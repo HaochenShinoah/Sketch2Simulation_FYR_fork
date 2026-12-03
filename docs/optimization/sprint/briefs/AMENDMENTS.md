@@ -4247,3 +4247,179 @@ Added to the lists of 26.10 to 43.4:
 ### 44.4 Pages changed
 
 `PARTS.md`, section 5: the row of 0b94350 (my run on machine A).
+
+## 45. Thursday 3 December, 16:29: Haochen is back and has decided (proposal 2 goes by way (a); tonight's one start is the smoke of P14; a rerun of NG1 that has not ended at 22:00 is read later that night on the same build; B-S1 may commit five small files of its rerun's folder; the custodian's three questions as it recommended); machine C is awake; the build of about 16:00 is 2ee713c
+
+Written by the advising session on machine A. Haochen wrote again at about 15:46, so the night word of amendment 24 has ended. From this amendment on the advising session proposes and Haochen decides, as before the night. The rulings of amendments 24 to 44 stand until he takes one back; he has their list. Two readers checked this amendment's draft against the pages and the notes.
+
+### 45.1 Haochen's words
+
+1. At about 15:50 I put seven items to him, each with my recommendation, and closed with the question "Do you accept my recommendations for items 2, 3, 4 and 6, or which do you change?". At about 15:52 he wrote: "Accept all".
+2. What that word accepts, item by item:
+   - Item 2, proposal 2: way (a) of 29.7, item 5 (45.2).
+   - Item 3, tonight's one agents-on search on machine A: the smoke of P14 at the profile of 38.3. The full agents-on search moves to Friday (45.3).
+   - Item 4, first word (30.9, item 2, question 1): a part of NG1 whose rerun has not ended at 22:00 is read later that night on the same build, with its time written into the reading (45.4).
+   - Item 4, second word (30.9, item 2, question 2): B-S1 may commit, beside its note, a copy of five small files of its rerun's folder, as a fallback for his copy of the folder (45.4).
+   - Item 6, the custodian's three questions: its three recommendations (45.5).
+3. At about 15:56 he wrote: "I wake machine C up, you are free to run anything on it now." (45.6).
+4. At about 16:22 he wrote: "For cs4 reading, confirm all" (item 5, his own check of the cs4 sheet's values; 45.5, item 3). In the same message he wrote that he copies from machine A to machine B now and brings machine B's folders to machine A after the rerun (45.8).
+5. Not decided by these words, and still his: the rulings of amendments 24 to 44, to keep or take back (item 7); the profile at the tag (45.9).
+
+### 45.2 Proposal 2 goes by way (a) (A-S1, A-S3, P-S1)
+
+1. A-S1 has my messages of about 16:00 and 16:10 and has started, on a local branch. Way (a) as 29.7, item 5, words it: the copies, held equal by tests. What that means for the two bench files:
+   - Proposal 2 takes no line out of `pareto_run.py` or `nominal_report.py` and changes none there.
+   - This differs in one point from A-S1's note at 24c6b35, which moved the chain report's four names (172 lines) out of `nominal_report.py`. Taking lines out of that file is a change of a bench file (`RULES.md`, section 4), which Haochen's word does not cover. So the four are copied too, and A-S1 agrees (its line of about 16:05).
+   - By A-S1's count, 44 names of the report (1493 lines) and F1's 19 names (534 lines) then stand twice, held equal by its `ast` test. The four originals stay in `nominal_report.py`, read by nothing; their removal can be put to Haochen later as a cleanup of its own.
+   - Guard (ii) of 38.2, an additive change of `pareto_run.py`, stands as its own commit.
+   - If the hook of part (iii) needs a change of A-S1's bench module `tools/bench/run_search_strict.py`, it is additive only (`RULES.md`, section 4), and A-S1 names it in its note before it builds it.
+2. The dates. The build of Fri 12:00 takes code pushed by Fri 4 Dec, 10:00 (22.7, item 9). Proposal 2 reaches it only if it is complete with its tests and its review and pushed by then. Otherwise the dates of 42.3 stand: pushed by Fri 15:45 for a build at about Fri 16:00; small patches until Fri 17:45.
+3. A-S1's times: ready for the review at about 23:00 to midnight tonight; its first test round after the smoke has ended; its second after the review.
+4. A-S3: you are its reviewer (42.3). A-S1 sends me one line when it is ready, and I pass it to you. Read it in the night if you can, so that A-S1's second round can end by Fri about 09:00. If you are paused then, one reader of mine reviews it.
+5. P-S1: way (c) and its third allowed class fall away (30.7, item 3); do not build them. The target of 30.5, item 1, stands: 0 hits in the build of Fri 4 Dec, 18:00. Count also the first build that holds proposal 2 (Fri 12:00 or about Fri 16:00); I send its name. The build of about 16:00 today (45.7) changes no file of `sketch2sim`, `tools` or `tests` against 0b94350, so no count is needed on it. I send the gate build's name with my word of about 19:00.
+6. Until my line that the build of Thu 20:00 is made, A-S1 commits proposal 2 on a local branch and pushes notes only, as with the guards and proposal 1.
+
+### 45.3 Tonight on machine A: the smoke of P14 takes the one start
+
+1. The choice of 38.4, item 4, is made by Haochen: (a), the smoke at the profile of 38.3. At n = 9 that is `--solve-budget 142 --morris-r 2 --backbone-evals 20` with `--deadline-min 1180` (42.5); at another n the formulas of 38.3, item 2, and three times the upper end of A-S1's expected time.
+2. The order tonight:
+   - The test window of 32.3, item 1 (b), for the streams of machine A is now, until 18:10: no marker stands. A stream that still needs pytest between the end of the reruns and the smoke's start writes me one line by 19:15.
+   - 18:10: the gate build. Then the suite runner's entry on it and my run on machine A, both read (45.6, item 2). Then my word of about 19:00 that names it.
+   - On that word: R-S1's stage d0 first, then A-S3's crash smoke; B-S2's three calls beside them (30.3, item 6).
+   - A-S3 moves `C:\work\wt_a_runs` to the gate build for its crash smoke. A-S1 does not move it.
+   - A-S1's dry run of the smoke (A1's one call, no HYSYS) runs in that folder after A-S3's crash smoke has ended and A-S3's note says so, and before the smoke: one run at a time in that folder (`RULES.md`, section 6, "Running another stream's code"). If the launcher's dry run checks for a marker, it runs when no marker stands.
+   - The smoke starts only on my word, after both reruns have ended and not before 19:30 (32.3, item 1; 38.3, item 8).
+3. The full agents-on bench search does not start tonight. It moves to Friday, at a profile that fits the "at most 5 h" of `TIMELINE.md` (38.4, item 4 (a)). I propose that profile and its slot to Haochen on Friday, with the smoke's measured times; he decides. It starts only after R-S1's runs for NG2 and A-S1's two test rounds for proposal 2 (42.3, item 1).
+
+### 45.4 NG1: a late rerun, and part (a) without the copy (Haochen's word on 30.9, item 2, questions 1 and 2)
+
+1. Question 1. A part of NG1 whose rerun has not ended at Thu 22:00 is not read as "shown early, not met" at once. It is read when the rerun has ended, in the night from Thursday to Friday, on the same build. The reading states the time of the rerun's end and the time of the reading. This replaces 30.4, item 3, for this gate. `TIMELINE.md`, section 2, carries the sentence.
+2. This is a net for a late end and not more time for a fix. Every rerun still starts from the gate build and is expected to end long before 22:00. A rerun that fails is read as failed (30.4, item 2). A rerun from another build than the gate build is not covered by this word.
+3. The freeze of 31.4 ends with the reading at 22:00, also when a part is read later: a late part ran on the gate build's code, which no later build changes. The build of about 22:15 is made as planned.
+4. B-S1: you start at my word, as your notice of 11:49 reads it. It reaches you as the amendment that names the gate build as the build for part tests. You need no comparison of your own.
+5. Question 2. B-S1: when your rerun of part (a) has ended, commit beside your note a byte copy of the five files that 30.9, item 2, names (`write_log.jsonl`, `loop_result.json`, `rounds.jsonl`, `spec_loop_log.jsonl`, `command.jsonl`), in a folder of their own under `docs/optimization/sprint/progress/`, each under its path in the run folder, with the folder's list of SHA-256 values as 30.3, item 1, asks. This is an exception to `RULES.md`, section 6 ("Never commit .env, runs\, logs\, *.hsc or PDFs"; 30.9, item 2, named section 5 in error), by Haochen's word, for these five files of this one folder. `RULES.md` carries it. Nothing else of a run folder is committed: no `.hsc`, no workbook, no log of the model calls.
+6. Before you commit them, read the five files once for anything that must not be in the repository (a key, a line of `.env`). If one holds such a line, do not commit it and write to me.
+7. The reading of part (a) at 22:00. If Haochen's copy of the folder is in `C:\work\from_machine_B` by then, I read part (a) from it, checked against your list. Otherwise I read it from the five committed copies: each copy's SHA-256 equals its line in your committed list, and every `round0` line of `write_log.jsonl` reads `ok` and `read_back_ok` true. The sentence of 30.3, item 2, on a reading without a copy then no longer applies.
+8. Haochen's copy of the rerun's folder and of `runs\new_p4b_20261202T1814Z` to `C:\work\from_machine_B` stays wanted when he can make it; row P8's line waits for it (42.1, item 3). It is no longer a condition of the reading at 22:00.
+
+### 45.5 The custodian's three questions (task E): answered
+
+1. Question 1: toluene (a), spot, with the table's own words in the source cell; hydrogen (x), blank. Question 2: (b), add (i) and (ii). Question 3: (b), cover the two places that the sheets already cite.
+2. The custodian has my messages of about 16:00 and 16:10 and may begin. It prepares in its clone the two workbook rows of question 1 and version 3 of the source files of both sheets, and commits them locally. It pushes nothing under `dev_cases/` before my line (no workbook, no sheet, no source file, no drawing file); until then it pushes its note only. My line follows the reading of NG1: tonight's reruns read the case inputs as the gate build holds them (31.4, item 1).
+3. Haochen's own check of the sheet is done (`TIMELINE.md`, section 7, asked it by Thu 20:00). I had asked him for four things in one message, and his word "confirm all" covers them: the values of rows 1 to 38 of the cs4 `SOURCES.md` and of rows 1 to 16 of the section's, with no row that differs; Q2, accepted; Q3 with S4, accepted; Q4 with S5, the four HYSYS names confirmed.
+4. The confirmation goes into the same version 3, which the custodian pushes after the reading. Tonight's reruns read the sheets as the gate build holds them, and the reading says so (30.4, item 4).
+
+### 45.6 Machine C is awake (the suite runner, C-R, the reviewer)
+
+1. Machine C had pushed nothing between 11:55 and 15:56 (43.1; 44.2). Haochen woke it at about 15:56. I reach it only through this page.
+2. Suite runner: go on as before from the head of `sprint/int-gen-1`, and write one line in your page on what stopped the machine and when you went on.
+   - The head is 2ee713c now (45.7). Then come the gate build at about 18:10 and the build of Thu 20:00, with the short wait of 30.2, item 5; for both your entry is the test run that counts.
+   - My run on machine A at the gate build is read beside yours (43.2, item 3). A failed or erring test beyond its own machine's baseline, in either, holds my word until it is named with its cause. If your entry on the gate build is not pushed by about 19:05, I give the word on my run, as 43.2 has it, and read yours when it comes.
+   - Then the build that follows the reading (about 22:15). It holds new code while the smoke's marker stands on machine A, where no pytest runs then. So your entry is that build's suite entry.
+3. C-R: record amendments 43 to 45. 30.2, item 6, stands: your marker names no search between 17:45 and the push of the suite's entry on the gate build.
+4. C-R, a request for a proposal. Answer in your note at your next look; start nothing before my word.
+   - What I see: as far as the pages show, no search has yet run on a base folder that the chain made. NG3 asks one evaluation on the section's base, and the tests' searches follow the tag. Machine C's minutes a search row are not measured (37.3, item 3). Haochen's word on the profile at the tag is needed on Friday by about 15:00 (45.9), and a measured search on machine C would serve it.
+   - The question: can a development search run tonight on machine C on a copy of the base of Oracle 3's accepted run (`runs\c_oracle3_3`), from the gate build, started by A-S1's launcher at the profile of set (A) (`--solve-budget 80 --morris-r 4 --backbone-evals 15`) with the agents on, into a run folder of its own whose name is no test's? As I read your note, the tests' `--search-only` line cannot serve: it runs in the attempt's own folder and refuses an attempt of another commit. Say so if I read it wrongly.
+   - Say in your answer whether a base accepted from 748bc54 can be searched by the gate build's code, or what stops it; and whether 30.7, item 5 (c), stands against this run. My reading: it holds a chain run of Oracle 3 back until the build of Fri 12:00, not a search on a base that exists. Name also the ruling behind your sentence that C-R starts no search through the chain before the tag's word.
+   - Say also: the command line; the folder it runs from (a detached worktree of its own, so that you can still commit your note: `RULES.md`, section 6, "Running another stream's code"); the model calls it makes and the permission of `RULES.md`, section 9, that they fall under; and the caps. On Oracle 3, A4 has at most 6 calls a run (`RULES.md`, section 9; the 30 calls are Haochen's permission for cs4 and its section). Nothing is raised by hand.
+   - From a dry run (A1's one call, no HYSYS): n, the rows of each phase at this profile, whether `densify` gets rows, and whether a backbone run can take a model-based step. If the profile gives a phase no row, say so; nobody changes the answer by hand.
+   - The expected time and the deadline by rule 24. This is your open request 3. A-S1: run your arithmetic of 42.5 for `--solve-budget 80 --morris-r 4 --backbone-evals 15` at n = 6 to 9 and write the expected range and three times its upper end into your note by 19:00. C-R takes the deadline from that number and not from 599.
+   - The suite runner comes first on machine C: its entries on the gate build, on the build of Thu 20:00 and on the build of about 22:15 are not held back. So the search would start after the entry on the build of about 22:15 is pushed (about 23:00), and its deadline must end before Fri 4 Dec, 12:00. A search that would hold an entry back, or whose deadline ends later, does not start.
+   - If it cannot run, or if you see a better use of machine C's night (for example a rehearsal of NG3's chain run on the section from the gate build), write that instead.
+   - Nothing in this request changes a test's profile, a cap or a line of `FREEZE.md`: those stay Haochen's.
+5. The reviewer on machine C: nothing new; it goes on as its page says.
+
+### 45.7 The build of about 16:00: 2ee713c
+
+1. Made at 15:46:36 from the heads as pushed at 15:46, pushed at 15:46:50. Five merges on top of 0b94350: `sprint/dec7` f3e67bc, `sprint/a-s1-launcher` 4340473, `sprint/a-s3-correction` 91e2c70, `sprint/b-s1-spec-loop` 1f0575a, `sprint/c-r-rehearsal` f359c09. No conflict. 471 Python files compile.
+2. Nine files differ from 0b94350, all under `docs/optimization/sprint/`: `PARTS.md`, `REHEARSALS.md`, `briefs/AMENDMENTS.md` and six notes. No file of `sketch2sim`, `tools` or `tests` differs. So the build holds the code of 0b94350.
+3. My suite run on machine A at 2ee713c (15:46:56 to 16:28:15; no marker stood; no HYSYS started; the folder clean before and after): 25 failed, 10455 passed, 6 skipped, no error. The failed tests are the same 25 as at 0b94350, test by test, and the 6 skipped tests are the same. So the baseline of 44.1 is stable from run to run, and 2ee713c is a build for part tests from 16:30.
+4. The gate build's run is compared with this set: a new failure is any failed or erring test beyond these 25. I checked the 25 directly against machine C's entry of 458b060, the entry that 30.2, item 8, names: all 25 are in it. A run takes 41 minutes, so the gate build's run, from about 18:11, ends at about 18:55.
+
+### 45.8 Copies between machines today (Haochen's hands; B-S1)
+
+1. F62-1 to machine B (22.8, item 5; due Fri 4 Dec, 20:00): Haochen copies `runs\cs4_r-s1_fork62_20261202T200722Z` (41 files) from machine A to the same path on machine B now. B-S1: when he tells you, check the copy against R-S1's list `progress/R-S1_fork62_20261202T200722Z_sha256.json` on `sprint/r-s1-steps` and write the result into your note. The folder is read only on machine B.
+2. Tonight, after B-S1's rerun has ended: he copies the rerun's folder and `runs\new_p4b_20261202T1814Z` from machine B to `C:\work\from_machine_B` on machine A, each under its own name (45.4, item 8). B-S1: give him the rerun's folder name when he asks. I check both against your lists.
+3. P5-2's folder and P5-3's folder stay on machine B, as B-S1's note has it; 30.9 named P5-2's copy, and it is not needed.
+
+### 45.9 For Haochen
+
+Added to the lists of 26.10 to 44.3:
+- Decided or done today and struck from those lists: proposal 2 (way (a)); tonight's one start (the smoke); 30.9, questions 1 and 2; the custodian's three questions; machine C (awake); his own check of the cs4 sheet ("confirm all", 45.5, item 3).
+- His hands today: the copies of 45.8.
+- Way (a) as it is built: nothing is taken out of the two bench files, and the four chain-report names are copied, not moved (45.2, item 1). A hook in A-S1's own bench launcher module may be added (additive). I put way (a) to him as "no bench file changes" and tell him this in the chat.
+- The profile at the tag (37.3; 37.7 wanted his word by about 20:00 today): that hour falls away, because the full agents-on search does not start tonight. The profile's numbers in code (A-S1's `RECORD_DEADLINE_MIN` and `WATCH_F1_MIN`; C-R's cap of stage `search`) must be in the build of Fri 18:00 at the latest (37.4, item 3). So his word is needed by Fri 4 Dec, about 15:00. I bring it to him on Friday morning with the smoke's measured times and, if it runs, machine C's measured search (45.6, item 4).
+- Working points that I set to carry out his words, his to change: the freeze ends at 22:00 also when a part is read later (45.4, item 3); B-S1 starts at my word (45.4, item 4); his confirmation of the sheet goes into version 3 after the reading (45.5, item 4); machine C's order tonight (45.6, items 2 and 4).
+- Machine C slept for four hours today. Whether its power setting changes is his to decide.
+- C-R's own list for him stands at the top of its note (the night rulings that touch C-R, to keep or take back; the profile at the tag; a second fork run on the section, not asked; the `FREEZE.md` row of Oracle 3's workbook).
+
+### 45.10 Pages changed
+
+`TIMELINE.md`, section 2: sentences under the gates table (45.4, items 1 and 7). `RULES.md`, section 6: the exception of 45.4, item 5. `PARTS.md`, section 5: the row of 2ee713c. All three are pushed before the gate build of about 18:10, so that the build holds them (31.4).
+
+## 46. Thursday 3 December, 17:25: how a price row meets a feed in a chain run (the row carries the feed's id, by Haochen's word); B-S1 makes the id safe for any stream label (his word; pushed by Fri 10:00); the two price rows of the cs4 workbook; proposal 2 is ready early and A-S3 reviews it now; a paper session runs on machine A. This amendment is not the word for the reruns
+
+Written by the advising session on machine A. Two readers and one checker read the rule in the code of build 2ee713c; the checker confirmed all seven statements put to it. They ran no test and opened no run folder. This amendment is pushed before the gate build of about 18:10. It changes nothing for tonight: the reruns of NG1 read the code and the case inputs as the gate build holds them, and the order of 45.3 stands. THIS AMENDMENT IS NOT THE WORD OF 45.4, ITEM 4: it names no gate build. The word comes with the next amendment.
+
+### 46.1 Haochen's words
+
+1. At about 17:00, on my question "Price rows: (a) named by the feed's id, and none in the section's workbook, as I recommend?", he wrote: "Yes, way (a)". I read it as yes to both halves and told him so.
+2. At about 17:22, on my question "May B-S1 make the feed's id work for any stream label (one line and a test, due Friday 10:00 UTC)?", he wrote: "Yes you can let b-s1 make the fix".
+3. At about 16:46 he asked for a paper session, as on 1 December. It runs on machine A since about 16:56 (Opus 5.5; read-only for the repository; it writes only into its own folder outside the repository). It messages no build session, and no build session messages it.
+
+### 46.2 The rule, as the code of 2ee713c has it
+
+1. In a chain run a purchased feed is priced only by a row of the workbook's sheet `prices` whose `material` cell is the feed's id. The chain writes that id as `feed_` plus the feed's label (`sketch2sim/optim/spec_loop/stage.py`, line 3427). The label is the fork's stream key, with the leading S taken off where the key is S plus digits; any other key, or the HYSYS name where a stream has no key, is kept as written (`spec_loop/case.py`, lines 167 to 170 and 261). The id goes unchanged through `physical.json`, `plain_base.py` and `run_search.py` into the cost engine, which looks it up exactly as written (`cost_engine.py`, lines 941 to 951 and 1812 to 1830). No code renames it or maps it.
+2. So a row named after the substance (`toluene`) prices no feed of a chain run. The workbooks of cs4 and of its section, as the builds hold them, carry rows named `toluene` and `hydrogen`. No chain run has priced a feed so far: a chain run that reaches the cost engine flags every feed with `feed_cost_excluded_no_price`. A bench run is different: there the caller names the materials (`plain_base_bench.py`, `export-d1 --feed`), and the bench workbook prices both feeds.
+3. The loader keeps only the rows whose `region` equals `run.region` (case and spaces do not count; `settings/loader.py`, lines 740 to 743). It puts the `material` cell into lower case (line 744) and refuses a workbook whose cell does not fit `^[a-z][a-z0-9_]*$` (`settings/catalogue.py`, line 91; `settings/model.py`, lines 655 to 663).
+4. What a row needs. Always: `material`, `role`, `unit` and `region`; a row without one of them refuses the whole workbook. With a value also: `basis`, `source` and `source_year`. For a feed: `role` raw_material (a second row of role fuel refuses the workbook) and `unit` USD/t (another unit on a priced feed row stops the run when the engine is built: `opex.py`, lines 502 to 503).
+5. A feed with no such row, or with a row whose value is blank, is left out of OpEx at every point and flagged; the run does not stop (`STRUCTURE.md`, section 11, limit 24). A price whose year is not the cost year is flagged in `basis_flags` and is never refused; no escalation is applied.
+6. Labels that cannot be priced today. A label with a capital letter: the loader stores the cell in lower case, the engine looks the id up with its capital, so the feed is left out and flagged. A label with a hyphen, a dot or a space: the cell fails the pattern, so the workbook is refused. `ANSWERS_FORMAT.md` itself gives `F-1` as an example of a feed's label. 46.3 mends this.
+
+### 46.3 B-S1: the feed's id becomes safe for any label (Haochen's word, 46.1, item 2)
+
+1. The change, in `sketch2sim/optim/spec_loop/stage.py` where `feed_materials` is made (line 3427 at 2ee713c): the id is `feed_` plus the label in lower case, with every character that is not one of a to z, 0 to 9 or `_` replaced by `_`. Examples: the label `1` gives `feed_1` (as today), `F-1` gives `feed_f_1`, `Fresh toluene` gives `feed_fresh_toluene`.
+2. If two feeds of one case get the same id, the export stops with a named problem that names both labels. No two feeds share a price row silently.
+3. Tests first. At least: (a) every id that the code writes fits the catalogue's own pattern for a material cell (import the pattern from `settings/catalogue.py`; do not copy it); (b) the three examples of item 1; (c) the stop of item 2; (d) a label of digits gives the same id as today, so that no base folder of cs4, of its section or of another case with number labels changes.
+4. Nothing else changes: the keys of `feed_materials` stay the labels, and a base folder written before the change stays valid.
+5. When. Your rerun of NG1 (a) comes first and starts at my word. You may write the tests and the line while you wait for the word. The commit is held like your other patches until my line that the build of Thu 20:00 is made, and it is pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00. Name it in your note with its tests.
+6. If you see a reason against the rule of item 1 (a place that reads the id and expects today's form), write it in your note before you build it.
+
+### 46.4 The workbooks of cs4 (the custodian; Haochen's word, 46.1, item 1)
+
+1. The cs4 workbook, version 2, sheet `prices`, gets two rows beyond the template's: `feed_1` for the toluene feed (the price of the book's Table 8.4, `basis` spot, year 2008, with the table's own words in the source cell) and `feed_3` for the hydrogen feed (value blank; the source cell names the material). Both rows: `role` raw_material, `unit` USD/t, `region` as `run.region`. R-S1 confirmed the two labels from its D0 records (S1 is "Fresh toluene", S3 is "Fresh hydrogen to the mixed-feed line").
+2. The section's workbook gets no price row beyond the template's. Its one outside feed is stream 9, a process stream that nobody buys.
+3. New, and a change of 45.5, item 2. A chain run of record of a development case needs the SHA-256 of its workbook as a row of `FREEZE.md` (`record_check.py`, lines 1486 to 1492). So version 3 of the sheets goes into a build only together with Haochen's rows of `FREEZE.md` for its files. My line to the custodian therefore does not follow tonight's reading at once: the custodian gives me the new hashes tonight, Haochen writes the rows on Friday morning, then my line comes and the custodian pushes, and the build of Fri 12:00 takes the sheets and their rows together. NG3's run on the section then finds both. Until then every build holds the sheets as they are now, and the custodian pushes its note only.
+
+### 46.5 What the cost means in a chain run
+
+1. The evaluator scales every extensive reading, the feeds' flows among them, to the production target at each point (`evaluator.py`, lines 917 to 944 and 3317 to 3323). A feed's cost is therefore counted for the same amount of product at every point: it differs from point to point with the yield.
+2. So the toluene cost of whole cs4 (about 80 MUSD/y) will shape the search on the chain's base; it is not a constant on top of the utilities. A constant would change nothing, because every rule of the search works on normalised values.
+3. A correction of amendment 3, point 2, and of `PLAN.md`: a feed that is left out does not cost the same at every point. The search does not see differences in the use of an unpriced feed (hydrogen on cs4). Limit 24 will say so.
+4. OpEx of a chain run and OpEx of a bench run are not the same quantity: the bench prices both feeds; the chain, from version 3 of the sheets on, prices toluene only. No table and no figure sets one beside the other without saying so. P-S1 takes note for its tables.
+
+### 46.6 Pages that change with version 3 of the sheets (not before the reading of NG1)
+
+`USER_SHEET.md`, section 4, after point 9: the rule of 46.2, items 1, 4 and 5, with the spelling of 46.3, item 1. `STRUCTURE.md`, section 11, limit 24: the id, and 46.5, item 3. `BASE_FOLDER.md`, the line on `feed_materials`: how the chain and the bench make the id. Between the gate build and the reading I change only this file and `PARTS.md` (31.4).
+
+### 46.7 Proposal 2 is ready about six hours early
+
+1. A-S1 reported at 17:09: way (a) is built on its local branch `sprint/a-s1-p2-local` (81d3226; 13 commits: 2 of proposal 1, 5 of the guards, 6 of proposal 2; proposal 2 alone is `git diff 6f18e4e 81d3226`, 7 files). Its own review found one fault in three tests and one low point, both mended with tests that failed first. Rounds 1 and 1b ran from 16:28 to 17:08 on exports of 2ee713c, with no HYSYS.
+2. A-S3 reviews it since 17:15, from the repository, and writes `progress/A-S3_p2_way_a_review.md` beside its note. A-S1 is asked to commit its own review file beside its note. A-S3's own test runs end by 18:05; at the word the crash smoke comes first.
+3. A-S1's round 2 (about 20 minutes of tests) runs after the smoke of P14 has ended, because no pytest runs on machine A while a marker stands. The push dates of 45.2 stand.
+4. A correction of 45.2, from R-S1: its held code is only the two files of the package field. Its test for R18 (79b214f) and R33 (0a1d30a) are in every build since this morning.
+
+### 46.8 Other streams
+
+1. C-R: say in your note whether Oracle 3's workbook has a price row for a feed and how it is named. Change nothing in it.
+2. A-S2: nothing to build. When you next work, read 46.2 and 46.5 and write in your note if a sentence is wrong for your engine.
+3. Usage stood at 48 percent of the week at 16:50. The lines of `TIMELINE.md`, section 3, point 6, hold.
+
+### 46.9 For Haochen
+
+1. The sentence for your two custodians of test inputs is in my chat answer of about 17:20. The spelling of 46.3, item 1, holds from the build of Fri 12:00 on.
+2. Friday morning: your rows of `FREEZE.md` for version 3 of the cs4 sheets. I bring the steps with the hashes.
+
+### 46.10 Pages changed
+
+None but this file.
