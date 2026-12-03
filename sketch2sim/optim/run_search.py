@@ -993,6 +993,13 @@ def chain_basis(base: pb.PlainBase) -> dict[str, Any]:
         "components": list(base.gate_inputs.component_order),
         "origin_counts": dict(note.get("origin_counts") or {}),
         "choices": choices,
+        # amendment 23, R40: each energy stream that D0 removed; None for a base whose
+        # note was exported before the record of them
+        pb.HANDOVER_REMOVED: (
+            [dict(e) for e in note[pb.HANDOVER_REMOVED] if isinstance(e, Mapping)]
+            if isinstance(note.get(pb.HANDOVER_REMOVED), list)
+            else None
+        ),
     }
 
 

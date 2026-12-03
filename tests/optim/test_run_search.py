@@ -2416,3 +2416,30 @@ def test_a_screening_estimate_that_reads_no_manifest_utility_is_refused(monkeypa
     base = types.SimpleNamespace(d0_record={}, manifest={}, physical={})
     with pytest.raises(rs._Refused, match="utilities_from_manifest"):
         rs._default_engine({"sha256": "s"}, "plan", base)
+
+
+# -- amendment 23, R40: the chain report names the energy streams that D0 removed ------------
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+def test_the_chain_report_names_each_unit_built_adiabatic(tmp_path, recorded):
+    # failing first: F2's chain report said nothing of a drawn energy stream that D0 removed
+    removed = [
+        {"unit_id": "R-SYNTH", "member": "SYNTHETIC member", "to": ["pfreactorop"],
+         "energy_streams": ["E-SYNTH"], "adiabatic": True},
+        {"unit_id": "F-SYNTH", "member": "SYNTHETIC member", "to": ["heaterop"],
+         "energy_streams": ["Q-SYNTH"], "adiabatic": False},
+    ]
+    changes = {pb.HANDOVER_REMOVED: removed} if recorded else {}
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop", handover=h.handover_json(**changes))
+    assert rs.chain_basis(pb.check_folder(case.base))[pb.HANDOVER_REMOVED] == (removed if recorded else None)
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    text = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+    if recorded:
+        assert "- R-SYNTH (pfreactorop): built adiabatic; its drawn energy stream E-SYNTH removed by D0" in text
+        assert "- F-SYNTH (heaterop): its drawn energy stream Q-SYNTH removed by D0" in text
+    else:  # a base exported before R40: never "none"
+        assert "Not recorded: this base's hand-over note was exported before" in text
+        assert "None: D0 removed no drawn energy stream." not in text

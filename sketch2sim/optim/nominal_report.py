@@ -3672,7 +3672,32 @@ def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
         ),
         "### Variables\n\n"
         + _table(["Variable", "Lower", "Base", "Upper", "Searched"], rows),
+        _removals_section(basis),
     )
+
+
+def _removals_section(basis: Mapping) -> str:
+    """One line per unit whose drawn energy stream D0 removed with a substitution of its
+    closed list (the hand-over note's ``d0_removed_energy_streams``, amendment 23, R40); a
+    unit built adiabatic (a reactor built as adiabatic beds) says so."""
+    title = "### Energy streams removed by D0\n\n"
+    removed = basis.get("d0_removed_energy_streams")
+    if not isinstance(removed, list):
+        return title + (
+            "Not recorded: this base's hand-over note was exported before the note named "
+            "them (amendment 23)."
+        )
+    lines = []
+    for entry in removed:
+        if not isinstance(entry, Mapping):
+            continue
+        streams = [str(s) for s in entry.get("energy_streams") or ()]
+        noun = "energy stream" if len(streams) == 1 else "energy streams"
+        built = ", ".join(map(str, entry.get("to") or ())) or "its substitute"
+        what = f"its drawn {noun} {', '.join(streams)} removed by D0"
+        adiabatic = "built adiabatic; " if entry.get("adiabatic") is True else ""
+        lines.append(f"- {entry.get('unit_id')} ({built}): {adiabatic}{what}")
+    return title + ("\n".join(lines) if lines else "None: D0 removed no drawn energy stream.")
 
 
 def write_chain_report(
