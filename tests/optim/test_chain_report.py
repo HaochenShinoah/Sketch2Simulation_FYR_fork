@@ -150,6 +150,22 @@ def _top_imports(path: Path) -> set[str]:
     return out
 
 
+def _unknown_uses(chain: Path, sources: dict[Path, tuple[str, ...]]) -> dict[str, list[str]]:
+    """Each copy in ``chain`` that uses a name that is not a copy, not a name the chain module
+    imports and not a builtin, with those names. ``sources``: each original module's path,
+    with the names copied from it."""
+    _lines, copies = _definitions(chain)
+    imported = _top_imports(chain)
+    out: dict[str, list[str]] = {}
+    for _path, names in sources.items():
+        builtin = set(dir(builtins))
+        for name in names:
+            unknown = _free(copies[name][0]) - set(copies) - imported - builtin
+            if unknown:
+                out[name] = sorted(unknown)
+    return out
+
+
 # -- the copies ------------------------------------------------------------------------------
 
 
@@ -188,10 +204,7 @@ def test_the_chain_module_holds_the_copies_and_their_imports_only():
             assert isinstance(node, ast.Expr) and isinstance(node.value.value, str)  # the docstring
         elif not isinstance(node, (ast.Import, ast.ImportFrom)):
             assert (type(node), node.lineno) in held, f"line {node.lineno}: not a copy, an import or the docstring"
-    imported = _top_imports(CHAIN)
-    for name, (nodes, first, _last) in chain.items():
-        unknown = _free(nodes) - copied - imported - set(dir(builtins))
-        assert not unknown, f"{name} (line {first}) uses {sorted(unknown)}"
+    assert _unknown_uses(CHAIN, {SOURCES["pareto_run"]: F1_NAMES, SOURCES["nominal_report"]: REPORT_NAMES}) == {}
     reached = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -206,6 +219,31 @@ def test_the_chain_module_holds_the_copies_and_their_imports_only():
             continue
         reached += [(node.lineno, m) for m in modules if BENCH_REPORT & set(m.split("."))]
     assert reached == []
+
+
+def test_a_builtin_name_bound_at_the_top_of_an_original_is_not_a_builtin_for_its_copy(tmp_path):
+    """A-S3's review of proposal 2, nit 2: a name that an original's module binds at its top
+    (an import, a definition or an assignment, also inside an ``if`` or a ``try`` there) is
+    that module's object, even where a builtin has the same name, so a copy that uses it is
+    held to import it (the next test then holds the import to the original's object). A name
+    bound inside a function stays local to it. Failing first: every builtin name was
+    subtracted, so a copy that used ``pow`` without the original's ``from math import pow``
+    passed."""
+    functions = (
+        "def square(x):\n    return pow(x, 2)\n\n\n"
+        "def shown(x):\n    return repr(abs(x))\n\n\n"
+        "def largest(x):\n    max = 1\n    return max + len(x)\n\n\n"
+        "def biggest(x):\n    return max(x)\n"
+    )
+    original, chain = tmp_path / "original.py", tmp_path / "chain.py"
+    imports = "from math import pow\n\ntry:\n    from json import dumps as repr\nexcept ImportError:\n    pass\n"
+    original.write_text(imports + "\n\n" + functions, encoding="utf-8")
+    copied = {original: ("square", "shown", "largest", "biggest")}
+    chain.write_text('"""A chain module."""\n\n\n' + functions, encoding="utf-8")
+    assert _unknown_uses(chain, copied) == {"square": ["pow"], "shown": ["repr"]}
+    imports = "from json import dumps as repr\nfrom math import pow\n"
+    chain.write_text('"""A chain module."""\n\n' + imports + "\n\n" + functions, encoding="utf-8")
+    assert _unknown_uses(chain, copied) == {}  # imported: the next test holds them to the original's
 
 
 def test_each_name_the_copies_import_is_the_object_their_originals_use():

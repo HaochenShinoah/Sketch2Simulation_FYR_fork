@@ -2526,6 +2526,37 @@ def test_f1_and_f2_of_a_bench_base_that_return_no_outcome_are_f1s_failure(tmp_pa
     assert case.manifest()["invocations"][-1]["ended"] == f"stop: F1/F2 failed: {rs.F1_NO_OUTCOME}"
 
 
+def test_a_bench_hook_that_cannot_take_step_9s_call_is_refused_before_hysys(tmp_path):
+    """A-S3's review of proposal 2, nit 1: a hook that can be called but cannot take step 9's
+    call of F1 and F2 for a bench base, ``(search_dir, run_id=..., evaluator=...,
+    bench_report=True)``, the evaluator only with the cold verification, is refused as a hook
+    that cannot be called is: exit 2, before C0 writes and before HYSYS, at any arm and in a
+    dry run. A hook that lacks only the evaluator runs without the cold verification. Failing
+    first: such a hook passed step 1; at the engine arm it failed only at step 9, after the
+    whole search, with a ``TypeError`` (exit 5), and at the random arm and in a dry run it
+    passed."""
+    from sketch2sim.optim import pareto_run
+
+    def no_bench_report(search_dir, *, run_id, evaluator=None):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, evaluator=evaluator)
+
+    def no_evaluator(search_dir, *, run_id, bench_report=True):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, bench_report=bench_report)
+
+    refused = ((no_bench_report, False), (no_bench_report, True), (no_evaluator, True), (print, False))
+    for i, (hook, verify) in enumerate(refused):
+        for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+            case = Case(tmp_path / f"{i}_{arm}_{dry_run}")
+            standin = h.StandIn()
+            code = case.run(arm=arm, standin=standin, dry_run=dry_run, verify_front=verify, finish_bench=hook)
+            assert code == rs.EXIT_SETTINGS, (hook.__name__, verify, arm, dry_run, case.output[-1:])
+            assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+            assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
+    case = Case(tmp_path / "no_evaluator", budget=10)
+    assert case.run(arm="engine", finish_bench=no_evaluator) == rs.EXIT_DONE, case.output  # no --verify-front
+    assert "error" not in case.summary()["front"]
+
+
 # -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------
 
 
