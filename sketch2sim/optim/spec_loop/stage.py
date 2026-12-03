@@ -2914,6 +2914,7 @@ def run_loop_stage(
             proposals=door.written,
             trays=trays,
             log=log,
+            top_products=top_products_of(build, str(case.column_label)),
         )
         rounds.note(
             "done",
@@ -3363,6 +3364,77 @@ def energy_stream_entry(
     return entry
 
 
+def top_products_of(build: Any, column: str) -> dict[str, str]:
+    """The column's products that leave at the top, by role
+    (``d0_driver.TOP_PRODUCT_ROLES``: the distillate, and the overhead vapour of a
+    partial condenser), each as its HYSYS name."""
+    return {
+        role: build.streams.get(stream, stream)
+        for role, stream in build.column_products.get(column, {}).items()
+        if role in d0_driver.TOP_PRODUCT_ROLES
+    }
+
+
+def _known(value: float | None) -> float | None:
+    """``value``, or None where it is no number HYSYS knows (its empty value)."""
+    if value is None or not math.isfinite(value) or value <= -32766:
+        return None
+    return value
+
+
+def column_pressures(
+    lookup: Callable[[str, str], Any],
+    registry: Any,
+    *,
+    tray_section: str,
+    top_products: Mapping[str, str],
+    reads: Mapping[str, Mapping[str, float | None]],
+) -> dict[str, dict[str, Any]]:
+    """The pressure record (amendment 30, 30.7, item 5 (d); C-R's request 1 (b)): after
+    stage ``loop``, the pressure of the column's top stage and the pressure of each
+    product that leaves at the top (:func:`top_products_of`), as HYSYS gives them in the
+    solved case, each under its own name (``top_stage``; the product's role). The top
+    stage is read as :func:`base_reads_for` reads it (``tray_section``
+    ``TopStagePressure``, in kPa); a product's pressure is the export's own read of the
+    product (``read_streams``: ``material_stream`` ``Pressure.GetValue``), else read
+    here. Each entry gives the registry's word on its read (``verified``). A value that
+    cannot be read, or HYSYS's empty value, is null, with ``why``. The record changes
+    nothing in the case."""
+    try:
+        value: float | None = float(
+            lookup("tray_section", tray_section).TopStagePressure.GetValue("kPa")
+        )
+        why = "unknown"
+    except Exception as error:  # noqa: BLE001 - recorded with why
+        value, why = None, f"{type(error).__name__}: {error}"
+    top: dict[str, Any] = {
+        "object": tray_section,
+        "member": "TopStagePressure",
+        "unit": "kPa",
+        "value": _known(value),
+        "verified": registry.is_verified("tray_section", "TopStagePressure", "get"),
+    }
+    if top["value"] is None:
+        top["why"] = why
+    out: dict[str, dict[str, Any]] = {"top_stage": top}
+    missing = sorted({s for s in top_products.values() if s not in reads})
+    read = {**reads, **(read_streams(lookup, missing) if missing else {})}
+    verified = registry.is_verified("material_stream", "Pressure.GetValue", "call")
+    for role, stream in sorted(top_products.items()):
+        got = read.get(stream, {}).get("Pressure")
+        entry: dict[str, Any] = {
+            "stream": stream,
+            "member": "Pressure",
+            "unit": "kPa",
+            "value": _known(got),
+            "verified": verified,
+        }
+        if entry["value"] is None:
+            entry["why"] = "not read" if got is None else "unknown"
+        out[role] = entry
+    return out
+
+
 def export_parts(
     dest: Path,
     *,
@@ -3383,6 +3455,7 @@ def export_parts(
     proposals: Sequence[Proposal],
     trays: Any,
     log: Callable[[str, dict], None],
+    top_products: Mapping[str, str] | None = None,
 ) -> dict[str, Path]:
     """The five export parts of ``STRUCTURE.md`` 4.6, read from the open case, in the
     forms of ``BASE_FOLDER.md``. ``gate_inputs.json`` is a claim: the acceptance checker
@@ -3452,6 +3525,15 @@ def export_parts(
         for s in u.products
     }
     reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds, *outlets}))
+    # the pressure record (30.7, item 5 (d)): the top stage's and the top products'
+    # pressures as HYSYS gives them after the loop, each under its own name
+    pressures = column_pressures(
+        lookup,
+        registry,
+        tray_section=f"{case.column}/Main Tower",
+        top_products=top_products or {},
+        reads=reads,
+    )
     units: dict[str, dict[str, Any]] = {}
     for unit in case.units:
         entry: dict[str, Any] = {"type": unit.hysys_type}
@@ -3529,6 +3611,7 @@ def export_parts(
             "beds_without_volume": [
                 b["hysys_name"] for b in physical["beds"] if "volume_m3" not in b
             ],
+            "pressures": pressures,
         },
     )
     return {k: v[0] for k, v in files.items()}
