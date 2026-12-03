@@ -1,8 +1,19 @@
-"""Stream A-S3: the ``e4_chooser`` hook that agent A2 needs, and (later steps) agent A4.
+"""Stream A-S3: the ``e4_chooser`` hook that agent A2 needs, agent A4 with the crash drill
+and the restart, the session's limit of restarts in a row, and the engine's opt-in after an
+unresolved backbone run.
 
 Stand-ins only: no test starts HYSYS (``fake_hysys.no_real_hysys``) and no test makes a
-live model call. The search here is the analytic stand-in of the four-phase tests, with
-three made-up candidates on [0, 1]; no number of a case is used.
+live model call. Three kinds of input (the outside reviewer's R52, 2 December):
+
+- most tests run the analytic stand-in of the four-phase tests, three made-up candidates
+  on [0, 1] with made-up objectives: no number of a case;
+- the tests on E1 over FakeHysys take the evaluator tests' stand-in files: the cs4
+  fixture's variable handles (``cs4_json``) with the fake's own test boxes and base values;
+- the tests through A-S1's launcher (``_through_launcher``, the H1-shape tests and
+  ``test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in``) read A-S1's launcher
+  fixtures, whose workbook is a copy of the cs4 bench workbook where the tree has it
+  (``a_s1_helpers.workbook_source``): bench part tests under RULES.md rule 21, never a
+  result.
 """
 
 from __future__ import annotations
@@ -2919,7 +2930,12 @@ def test_the_rehearsals_profile_goes_on_to_phase_3_on_the_stand_in(
     ``numerical_identity_unresolved``; before the change the search ended at 190 rows
     with no Bayesian row and no stop rule. With the launcher's engine call opted in (here
     patched, as the launcher's one line would do it) it ends on its solve budget with
-    Bayesian rows. Through A-S1's launcher: runs where the launcher is in the tree."""
+    Bayesian rows. Through A-S1's launcher: runs where the launcher is in the tree.
+
+    A bench part test under RULES.md rule 21 (the outside reviewer's R52): the profile's
+    numbers are the rehearsal's, and A-S1's fixtures copy the cs4 bench workbook. The same
+    rule on a neutral stand-in with made-up numbers is
+    ``test_phase_3_follows_a_backbone_whose_only_incomplete_run_is_unresolved``."""
     import functools
 
     rs = pytest.importorskip("sketch2sim.optim.run_search")
@@ -3190,6 +3206,35 @@ def test_a4_keeps_one_restart_in_reserve_under_the_sessions_own_limit():
     assert "no restart is left in reserve" in a4._why_not_available(
         "restart", CLUSTER, state
     )
+
+
+@pytest.mark.parametrize(
+    "limit, restarts, offered",
+    [(None, 1, True), (None, 2, False), (12, 10, True), (12, 11, False)],
+    ids=["default-1", "default-2", "cs4-10", "cs4-11"],
+)
+def test_the_observer_gives_a4_the_sessions_own_limit(tmp_path, limit, restarts, offered):
+    """Review of 2 December (the proposal, finding 6): the observer builds A4's state
+    from the session's own limit of restarts in a row (12 on cs4); a session without
+    the attribute counts as today's 3. The restart is offered while one stays in
+    reserve under that limit."""
+    session = FakeSession()
+    session.restarts_without_solve = restarts
+    if limit is not None:
+        session.max_restarts_without_solve = limit
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, ok=False), row(3, ok=False), row(4, ok=False), row(5)],
+    )
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    ((trigger, state),) = decider.asked
+    assert trigger.kind == "cluster"
+    assert state.max_restarts_without_solve == (3 if limit is None else limit)
+    assert ("restart" in a4.available_actions(trigger, state)) is offered
 
 
 def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
