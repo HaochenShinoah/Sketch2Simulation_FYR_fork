@@ -270,14 +270,20 @@ def fallback_params(
     case_basis: Any,
     defaults: Mapping[str, Any],
     condenser_temperature_C: float | None = None,
+    goals: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The labelled rule (origin ``rule``): the stage's pairs, the start goals of
     ``templates.start_pair`` (D = F z / x_D; the reflux ratio by
-    ``case_basis.default_reflux``), the start cap, an answered condenser temperature."""
+    ``case_basis.default_reflux``), the start cap, an answered condenser temperature.
+    ``goals``, when given, is the start that the stage's rule for a product at the bottom
+    gave (``start_rule.bottom_start``, H6), keyed as ``templates.start_pair`` keys its
+    own (``reflux_ratio``, ``distillate_kgmole_h``): the start goals are then its values,
+    and ``templates.start_pair`` is not called."""
     from .stage import FINAL_PAIR, START_PAIR
     from .templates import start_pair
 
-    goals = start_pair(flow, z, purity, alpha=alpha, case_basis=case_basis)
+    if goals is None:
+        goals = start_pair(flow, z, purity, alpha=alpha, case_basis=case_basis)
     params: dict[str, Any] = {
         "start_pair": list(START_PAIR),
         "final_pair": list(FINAL_PAIR),

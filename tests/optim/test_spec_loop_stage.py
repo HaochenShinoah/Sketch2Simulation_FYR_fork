@@ -1848,26 +1848,24 @@ def _product(stream: str, component: str = "Beta") -> dict:
     return {"stream": stream, "component": component, "purity": {"value": 0.99}}
 
 
-def test_a_binary_columns_heavier_component_drawn_at_the_bottom_stops_by_name(tmp_path):
-    """The start rule (D = F z / x_D) holds for a product at the top only. A binary column
-    of Alpha and Beta, Beta the heavier, drawn from the bottoms: the named stop
-    ``product_not_overhead``, with one question for the start goals."""
+def test_a_binary_columns_heavier_component_drawn_at_the_bottom_takes_the_bottom_rule(
+    tmp_path,
+):
+    """A binary column of Alpha and Beta, Beta the heavier, drawn from the bottoms: the
+    check before HYSYS returns its role, ``bottoms``, so the column part starts it by the
+    rule for a product at the bottom (``start_rule``, H6;
+    ``test_spec_loop_bottom_start.py``). With nothing lighter than its light key, that
+    rule's own stop, ``pure_distillate``, comes later, after round 0."""
     build = _neutral_build(tmp_path, [("W2", "distillate"), ("W3", "bottoms")])
-    with pytest.raises(stg.LoopStop) as stop:
-        stg.overhead_draw(build, "Q1", _product("N3"))
-    assert stop.value.code == "product_not_overhead"
-    [question] = stop.value.questions
-    assert question["id"] == "q_product_side_Q1" and question["about"] == "Q1"
-    assert (question["product_stream"], question["draw"]) == ("N3", "N3")
-    assert (question["role"], question["component"]) == ("bottoms", "Beta")
-    assert question["start_goals"] == ["distillate_rate", "reflux_ratio"]
+    assert stg.overhead_draw(build, "Q1", _product("N3")) == "bottoms"
 
 
-def test_a_product_that_leaves_at_the_bottom_through_a_pump_and_a_cooler_stops(
+def test_a_product_that_leaves_at_the_bottom_through_a_pump_and_a_cooler_is_traced(
     tmp_path,
 ):
     """A column of Alpha, Beta and Gamma whose product Beta leaves at the bottom: the draw
-    is traced up through the pump and the cooler to the bottoms."""
+    is traced up through the pump and the cooler to the bottoms, whose role the check
+    returns (H6)."""
     build = _neutral_build(
         tmp_path,
         [("W2", "distillate"), ("W3", "bottoms")],
@@ -1879,12 +1877,7 @@ def test_a_product_that_leaves_at_the_bottom_through_a_pump_and_a_cooler_stops(
             ("Q3", "W5", "single_out"),
         ],
     )
-    with pytest.raises(stg.LoopStop) as stop:
-        stg.overhead_draw(build, "Q1", _product("N5"))
-    assert stop.value.code == "product_not_overhead"
-    [question] = stop.value.questions
-    assert (question["product_stream"], question["draw"]) == ("N5", "N3")
-    assert question["role"] == "bottoms"
+    assert stg.overhead_draw(build, "Q1", _product("N5")) == "bottoms"
 
 
 @pytest.mark.parametrize("role", ["side_draw", "water_draw"])
@@ -1910,11 +1903,13 @@ def test_a_product_at_the_top_passes_also_through_a_cooler(tmp_path, role):
     assert stg.overhead_draw(build, "Q1", _product("N2", "Alpha")) == role
 
 
-def test_a_product_at_the_bottom_stops_the_loop_stage_before_hysys(chain, tmp_path):
-    """Amendment 21A, 21A.1, point 2: the stop sits in the path that the chain runs. The
-    sheet's product moves to the column's bottoms, as its heavier key: stage ``loop``
-    stops by name before HYSYS opens (before, the case was opened and the column part
-    stopped later on its keys)."""
+def test_a_product_at_the_bottom_passes_the_loop_stage_to_the_bottom_rule(
+    chain, tmp_path
+):
+    """Amendment 21A, 21A.1, point 2, with H6: the sheet's product moves to the column's
+    bottoms, as its heavier key. Stage ``loop`` no longer stops before HYSYS opens: the
+    column part starts the column by the rule for a product at the bottom
+    (``start_rule``), and the stand-in builds it."""
     sheet = json.loads((ORACLE2 / "answers.json").read_text(encoding="utf-8"))
     bottoms = "11"  # the crop's column bottoms, S11
     sheet["product"]["stream"] = bottoms
@@ -1925,13 +1920,15 @@ def test_a_product_at_the_bottom_stops_the_loop_stage_before_hysys(chain, tmp_pa
     argv = list(chain.argv)
     argv[argv.index("--answers") + 1] = str(path)
     code = command.main([*argv, "--stage", "loop"], hooks=chain.hooks)
-    assert code == command.EXIT["named_stop"]
-    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
-    assert stop["stage"] == "loop" and stop["stop"] == "product_not_overhead"
-    [question] = stop["questions"]
-    assert (question["about"], question["role"]) == ("T-101", "bottoms")
-    assert question["component"] == "Toluene"
-    assert not list((chain.folder / "loop").glob("*/work.hsc"))  # nothing opened
+    assert code == command.EXIT["ok"], _log(chain.folder)[-6:]
+    assert not (chain.folder / "questions.json").exists()
+    (path,) = (chain.folder / "loop").glob("*/start_pair.json")
+    start = json.loads(path.read_text(encoding="utf-8"))
+    # the product is the heavy key, at the sheet's purity in the bottoms
+    assert start["side"] == "bottom"
+    assert start["keys"][1] == sheet["product"]["component"]
+    assert start["x_bottoms"] == sheet["product"]["purity"]["value"]
+    assert (path.parent / "built.hsc").is_file()
 
 
 # -- the D0 record's read terms in the claim (amendment 25, 25.1, item 9) --------------------

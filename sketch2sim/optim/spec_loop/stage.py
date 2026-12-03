@@ -36,9 +36,10 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    place in the handle table (``recycle_places``) and a closing order that refuses the
    record or leaves out a Recycle (``closing_order``: :func:`long_order_plan`); so is a
    unit of a type the chain does not build (``no_template``, REVIEW_C's R26). So is a
-   product that does not leave the column at the top (:func:`overhead_draw`,
-   ``product_not_overhead``): the start rule below holds for a product at the top only.
-   The working case as opened is the checkpoint ``d0``.
+   product that leaves the column neither at the top nor at the bottom
+   (:func:`overhead_draw`, ``product_not_overhead``): the start rules below hold for a
+   product at the top or at the bottom. The working case as opened is the checkpoint
+   ``d0``.
 6. The parts of ``STRUCTURE.md`` 6.1 (:func:`order_of_parts`) on
    :class:`.free_rounds.FreeRounds`. The short order, with no Recycle: ``round0``,
    [``reaction``], ``column``, ``open_loop``. The long order: ``round0``,
@@ -57,7 +58,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    = F z / x_D, with z the light key's fraction, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
    heavy key is the component that boils next above the light key among the components
-   present in the column's feed, R35 (:func:`keys_of`); an error of ``case_basis`` is a
+   present in the column's feed, R35 (:func:`keys_of`); for a product drawn at the
+   bottom, the rule of :mod:`.start_rule` (H6: the product the heavy key, B = F z / x_B,
+   D = F - B), each of whose stops is named by its code; an error of ``case_basis`` is a
    named stop) and runs the column step (:func:`.column_step.run`: the column reset
    through the door, the start pair, then the final pair, purity with the reflux ratio,
    once the start pair has solved), passed when :func:`.column_step.column_state` reads
@@ -112,7 +115,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import column_step, d0_driver, step_calls, web_values
+from . import column_step, d0_driver, start_rule, step_calls, web_values
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -1130,18 +1133,26 @@ def read_feed(
     return (flow if good(flow) else None), (z if good(z) else None), fractions
 
 
+BOTTOM_PRODUCT_ROLES = ("bottoms",)
+"""The role of a column product at the bottom, as the fork's build names it: a product
+drawn there is started by the rule of :mod:`.start_rule` (H6), not by
+``templates.start_pair``."""
+
+
 def overhead_draw(
     build: d0_driver.ForkBuild, column: str, product: Mapping[str, Any]
 ) -> str:
     """The role of the column product that the sheet's product is drawn from, when that
-    product leaves at the top. The draw is traced as D0 traces it
+    product leaves at the top or at the bottom. The draw is traced as D0 traces it
     (``d0_driver._column_draw``: upstream through single-inlet units that are not
     columns; an untraced product is D0's stop ``UntracedProduct``). The column's start
-    rule, ``templates.start_pair`` (D = F z / x_D, the product as the light key), holds
-    for a product at the top only, so any other role (``bottoms``, ``side_draw``,
-    ``water_draw``) is the named stop ``product_not_overhead``, before HYSYS opens, with
-    one question for the start goals (amendment 20, 20.3, R1 (a); amendment 21A, 21A.1,
-    point 2). The rule for a product at the bottom (``start_rule``, H6) is not wired."""
+    rules hold for a product at the top (``templates.start_pair``: D = F z / x_D, the
+    product as the light key) and for one at the bottom (:data:`BOTTOM_PRODUCT_ROLES`;
+    :mod:`.start_rule`, H6: the product as the heavy key), so any other role
+    (``side_draw``, ``water_draw``) is the named stop ``product_not_overhead``, before
+    HYSYS opens, with one question for the start goals (amendment 20, 20.3, R1 (a);
+    amendment 21A, 21A.1, point 2). The column part takes its rule by the role returned
+    here."""
     label = str(product["stream"])
     key = d0_driver.match_stream(build, label)
     draw = d0_driver._column_draw(build, column, key, label)
@@ -1150,14 +1161,15 @@ def overhead_draw(
         for role, stream in build.column_products.get(column, {}).items()
     }
     role = roles[draw]
-    if role in d0_driver.TOP_PRODUCT_ROLES:
+    if role in d0_driver.TOP_PRODUCT_ROLES or role in BOTTOM_PRODUCT_ROLES:
         return role
     component = str(product["component"])
     raise LoopStop(
         "product_not_overhead",
         f"the product {component!r} in {label!r} is drawn from the {role} of {column!r}"
-        f" ({draw!r}); the column's start rule takes a product that leaves at the top"
-        " (D = F z / x_D), and this build has no rule for a product drawn elsewhere",
+        f" ({draw!r}); the column's start rules take a product that leaves at the top"
+        " (D = F z / x_D) or at the bottom (B = F z / x_B), and this build has no rule"
+        " for a product drawn elsewhere",
         [
             {
                 "id": f"q_product_side_{column}",
@@ -1207,6 +1219,32 @@ def _in_feed(fraction: Any) -> bool:
     except (TypeError, ValueError):
         return False
     return math.isfinite(x) and x > 0.0
+
+
+def start_rule_stop(
+    column: str, component: str, error: start_rule.StartRuleError
+) -> LoopStop:
+    """The named stop of a stop of the rule for a product at the bottom
+    (:class:`.start_rule.StartRuleError`, a ``ValueError``; H6): the rule's code (one of
+    ``start_rule.CODES``; ``pure_distillate`` for a feed with nothing lighter than the
+    light key) and its text, with one question for the start goals, as
+    ``product_not_overhead`` asks them. An error of ``case_basis`` is not of this kind: it
+    stays the stop ``start_pair_basis``."""
+    return LoopStop(
+        error.code,
+        str(error),
+        [
+            {
+                "id": f"q_bottom_start_{column}",
+                "about": column,
+                "asked": "the column's start goals: the distillate rate and the reflux"
+                " ratio to start from",
+                "why": f"the start rule for a product at the bottom stops: {error.code}",
+                "component": component,
+                "start_goals": ["distillate_rate", "reflux_ratio"],
+            }
+        ],
+    )
 
 
 def start_proposals(
@@ -2072,8 +2110,9 @@ def run_loop_stage(
                 "product_stream",
                 f"the product stream {product['stream']!r} is not a stream of the build",
             )
-        # the start rule takes a product at the top: else a named stop before HYSYS
-        overhead_draw(build, str(case.column_label), product)
+        # the start rules take a product at the top or at the bottom (H6): else a named
+        # stop before HYSYS; the column part takes its rule by the role
+        product_role = overhead_draw(build, str(case.column_label), product)
         # the free rounds' try length, before HYSYS and any model call: with the agents
         # on and none in the deps, the harness pin's, else HarnessMissing (R39)
         try_s = loop_try_s(deps)
@@ -2371,7 +2410,17 @@ def run_loop_stage(
                         }
                     ],
                 )
-            light, heavy = keys_of(component, boiling, feed_z)
+            # a product drawn at the bottom is the heavy key of start_rule's rule (H6),
+            # on the feed's whole composition; a stop of that rule is named by its code
+            bottom = product_role in BOTTOM_PRODUCT_ROLES
+            try:
+                light, heavy = (
+                    start_rule.bottom_keys(component, feed_z, boiling)
+                    if bottom
+                    else keys_of(component, boiling, feed_z)
+                )
+            except start_rule.StartRuleError as error:
+                raise start_rule_stop(label, component, error) from error
             top = next(
                 (
                     float(p.value)
@@ -2394,7 +2443,24 @@ def run_loop_stage(
                 alpha = case_basis.alpha_from_boiling_points(
                     boiling[light], boiling[heavy], top
                 )
-                pair = start_pair(flow, z, purity, alpha=alpha, case_basis=case_basis)
+                if bottom:
+                    z_lighter, z_heavier = start_rule.bottom_sides(
+                        feed_z, boiling, light, heavy
+                    )
+                    pair = start_rule.bottom_start(
+                        flow,
+                        feed_z[light],
+                        feed_z[heavy],
+                        purity,
+                        z_lighter=z_lighter,
+                        z_heavier=z_heavier,
+                        alpha=alpha,
+                        case_basis=case_basis,
+                    )
+                else:
+                    pair = start_pair(
+                        flow, z, purity, alpha=alpha, case_basis=case_basis
+                    )
                 params = column_step.fallback_params(
                     flow=flow,
                     z=z,
@@ -2407,7 +2473,12 @@ def run_loop_stage(
                         if case.partial and condenser_t is not None
                         else None
                     ),
+                    # the bottom rule's start goals: the top rule is not called again
+                    goals=pair if bottom else None,
                 )
+            except start_rule.StartRuleError as error:
+                # a ValueError too: caught before case_basis's errors (H6)
+                raise start_rule_stop(label, component, error) from error
             except (*basis_errors(case_basis), ValueError) as error:
                 # SeparationError, VolatilityError and their kind: review 3, should-fix 6
                 raise LoopStop(
@@ -2421,15 +2492,34 @@ def run_loop_stage(
                         }
                     ],
                 ) from error
-            _dump(
-                out / "start_pair.json",
+            # the bottom side's record names its own terms (H6): z_light and
+            # x_distillate would name the heavy key's fraction and the bottoms' purity
+            # wrongly
+            side_record: dict[str, Any] = (
                 {
+                    "side": "bottom",
+                    "feed": feed[0],
+                    "flow_kgmole_h": flow,
+                    "feed_z": feed_z,
+                    "keys": [light, heavy],
+                    "z_lighter": z_lighter,
+                    "z_heavier": z_heavier,
+                    "x_bottoms": purity,
+                }
+                if bottom
+                else {
                     "feed": feed[0],
                     "flow_kgmole_h": flow,
                     "z_light": z,
                     "feed_z": feed_z,
                     "x_distillate": purity,
                     "keys": [light, heavy],
+                }
+            )
+            _dump(
+                out / "start_pair.json",
+                {
+                    **side_record,
                     "boiling_points_C": {light: boiling[light], heavy: boiling[heavy]},
                     "top_kPa": top,
                     "alpha": alpha,
@@ -2914,6 +3004,7 @@ def run_loop_stage(
             proposals=door.written,
             trays=trays,
             log=log,
+            top_products=top_products_of(build, str(case.column_label)),
         )
         rounds.note(
             "done",
@@ -3305,6 +3396,37 @@ def base_reads_for(
     return out, left
 
 
+_NOT_IN_MATERIAL_ID = re.compile(r"[^a-z0-9_]")
+
+
+def feed_material_ids(labels: Sequence[str]) -> dict[str, str]:
+    """``physical.json``'s ``feed_materials`` (amendment 46, 46.3; Haochen's word, 46.1,
+    item 2): each purchased feed's label to its material id, ``feed_`` and the label in
+    lower case with every character other than ``a`` to ``z``, ``0`` to ``9`` and ``_``
+    replaced by ``_`` (``1`` -> ``feed_1``, as before the change; ``F-1`` ->
+    ``feed_f_1``; ``Fresh feed`` -> ``feed_fresh_feed``). So the id fits the sheet
+    catalogue's pattern for a ``material`` cell
+    (``settings.catalogue.MATERIAL_PATTERN``) whatever the label, and a row of
+    ``prices`` can price the feed (46.2). The keys stay the labels, in their order. Two
+    feeds whose labels give one id stop the export (``feed_id_shared``), naming both
+    labels."""
+    ids: dict[str, str] = {}
+    label_of: dict[str, str] = {}
+    for label in labels:
+        ident = "feed_" + _NOT_IN_MATERIAL_ID.sub("_", str(label).lower())
+        if ident in label_of:
+            raise LoopStop(
+                "feed_id_shared",
+                f"the feeds {label_of[ident]!r} and {label!r} get one material id"
+                f" {ident!r} (feed_ and the label in lower case, every character other"
+                " than a to z, 0 to 9 and _ replaced by _), so no row of the sheet's"
+                " prices can tell them apart",
+            )
+        label_of[ident] = label
+        ids[label] = ident
+    return ids
+
+
 def energy_stream_entry(
     hysys_name: str,
     given: Mapping[str, Any],
@@ -3363,6 +3485,77 @@ def energy_stream_entry(
     return entry
 
 
+def top_products_of(build: Any, column: str) -> dict[str, str]:
+    """The column's products that leave at the top, by role
+    (``d0_driver.TOP_PRODUCT_ROLES``: the distillate, and the overhead vapour of a
+    partial condenser), each as its HYSYS name."""
+    return {
+        role: build.streams.get(stream, stream)
+        for role, stream in build.column_products.get(column, {}).items()
+        if role in d0_driver.TOP_PRODUCT_ROLES
+    }
+
+
+def _known(value: float | None) -> float | None:
+    """``value``, or None where it is no number HYSYS knows (its empty value)."""
+    if value is None or not math.isfinite(value) or value <= -32766:
+        return None
+    return value
+
+
+def column_pressures(
+    lookup: Callable[[str, str], Any],
+    registry: Any,
+    *,
+    tray_section: str,
+    top_products: Mapping[str, str],
+    reads: Mapping[str, Mapping[str, float | None]],
+) -> dict[str, dict[str, Any]]:
+    """The pressure record (amendment 30, 30.7, item 5 (d); C-R's request 1 (b)): after
+    stage ``loop``, the pressure of the column's top stage and the pressure of each
+    product that leaves at the top (:func:`top_products_of`), as HYSYS gives them in the
+    solved case, each under its own name (``top_stage``; the product's role). The top
+    stage is read as :func:`base_reads_for` reads it (``tray_section``
+    ``TopStagePressure``, in kPa); a product's pressure is the export's own read of the
+    product (``read_streams``: ``material_stream`` ``Pressure.GetValue``), else read
+    here. Each entry gives the registry's word on its read (``verified``). A value that
+    cannot be read, or HYSYS's empty value, is null, with ``why``. The record changes
+    nothing in the case."""
+    try:
+        value: float | None = float(
+            lookup("tray_section", tray_section).TopStagePressure.GetValue("kPa")
+        )
+        why = "unknown"
+    except Exception as error:  # noqa: BLE001 - recorded with why
+        value, why = None, f"{type(error).__name__}: {error}"
+    top: dict[str, Any] = {
+        "object": tray_section,
+        "member": "TopStagePressure",
+        "unit": "kPa",
+        "value": _known(value),
+        "verified": registry.is_verified("tray_section", "TopStagePressure", "get"),
+    }
+    if top["value"] is None:
+        top["why"] = why
+    out: dict[str, dict[str, Any]] = {"top_stage": top}
+    missing = sorted({s for s in top_products.values() if s not in reads})
+    read = {**reads, **(read_streams(lookup, missing) if missing else {})}
+    verified = registry.is_verified("material_stream", "Pressure.GetValue", "call")
+    for role, stream in sorted(top_products.items()):
+        got = read.get(stream, {}).get("Pressure")
+        entry: dict[str, Any] = {
+            "stream": stream,
+            "member": "Pressure",
+            "unit": "kPa",
+            "value": _known(got),
+            "verified": verified,
+        }
+        if entry["value"] is None:
+            entry["why"] = "not read" if got is None else "unknown"
+        out[role] = entry
+    return out
+
+
 def export_parts(
     dest: Path,
     *,
@@ -3383,6 +3576,7 @@ def export_parts(
     proposals: Sequence[Proposal],
     trays: Any,
     log: Callable[[str, dict], None],
+    top_products: Mapping[str, str] | None = None,
 ) -> dict[str, Path]:
     """The five export parts of ``STRUCTURE.md`` 4.6, read from the open case, in the
     forms of ``BASE_FOLDER.md``. ``gate_inputs.json`` is a claim: the acceptance checker
@@ -3424,7 +3618,7 @@ def export_parts(
     defaults = load_defaults()
     physical = physical_for(
         case.plan,
-        feed_materials={label: f"feed_{label}" for label in case.feeds.values()},
+        feed_materials=feed_material_ids(list(case.feeds.values())),
         caps=(column_cap(defaults), column_cap(defaults, final=True)),
         sources={
             "molecular_weights": "; ".join(
@@ -3452,6 +3646,15 @@ def export_parts(
         for s in u.products
     }
     reads = read_streams(lookup, sorted({*column_unit.products, *case.feeds, *outlets}))
+    # the pressure record (30.7, item 5 (d)): the top stage's and the top products'
+    # pressures as HYSYS gives them after the loop, each under its own name
+    pressures = column_pressures(
+        lookup,
+        registry,
+        tray_section=f"{case.column}/Main Tower",
+        top_products=top_products or {},
+        reads=reads,
+    )
     units: dict[str, dict[str, Any]] = {}
     for unit in case.units:
         entry: dict[str, Any] = {"type": unit.hysys_type}
@@ -3529,6 +3732,7 @@ def export_parts(
             "beds_without_volume": [
                 b["hysys_name"] for b in physical["beds"] if "volume_m3" not in b
             ],
+            "pressures": pressures,
         },
     )
     return {k: v[0] for k, v in files.items()}
