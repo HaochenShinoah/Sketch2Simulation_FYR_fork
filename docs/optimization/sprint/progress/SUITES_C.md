@@ -1,6 +1,6 @@
 # SUITES_C: the suite runner on machine C
 
-STATE (2026-12-03 01:14 UTC): last commit tested: 0f76395 (with `-rfE --tb=line`: 9819 passed, 140 failed, 6 skipped, 6 errors; ended 01:12:39 UTC; against 458b060: 18 new failures, all in tests that 458b060 does not have, no new error, 1 gone); suite running: no; next round: about 01:47 UTC, with `-rfE --tb=line` and without `--basetemp`.
+STATE (2026-12-03 01:47 UTC): last commit tested: 0f76395 (with `-rfE --tb=line`: 9819 passed, 140 failed, 6 skipped, 6 errors; ended 01:12:39 UTC; against 458b060: 18 new failures, all in tests that 458b060 does not have, no new error, 1 gone); suite running: yes (afccab1, the night build of 3 Dec, 01:41, with `-rfE --tb=line` and without `--basetemp`, started 01:45:06 UTC; log and clock file `logs\suites_afccab1.*` in `C:\work\wt_c_suites_run`); next round: after this run ends (about 02:27 UTC) and the 30-minute wait, about 03:05 UTC.
 
 The suite runner of amendment 16C. It runs `tests\optim` and `tests\paper` on each new head of `sprint/int-gen-1` and writes only this note. It starts no HYSYS, makes no model call, installs nothing and judges nothing: a failed test is a line here.
 
@@ -60,6 +60,14 @@ Nothing of `FREEZE.md` and no older version of a page was read.
   - No other of those lines asks the suite runner for anything.
 
 ## Results (newest first)
+
+### afccab1 (with `-rfE --tb=line`): running
+
+- Commit: afccab127116e05a9f243ddc1c1efb57407f1d67, the head of `sprint/int-gen-1` at 01:44 UTC on 3 Dec (the night build of Thu 3 Dec, 01:41; its merge message says the suites of this build run on machine C). It holds 0f76395 (`git merge-base --is-ancestor`). Its new failures and the ones gone will be written against 0f76395. `git status` of the run folder before the run: detached at that commit, working tree clean.
+- Read before the run (fetch at 01:44 UTC): `sprint/dec7` at ad08096, with amendment 23. It does not tell the suite runner to stop (see "Decisions received").
+- C-R's marker `logs\notes_C\HYSYS_IN_USE_C-R.md`: absent at 01:45 UTC. No other Python process was running on machine C when the run started.
+- `tools\bench\cs4_settings\optim_settings.xlsx`: it exists in the run folder, and git tracks it at this commit (checked at 01:45 UTC).
+- Start: 2026-12-03 01:45:06 UTC. End: running.
 
 ### 0f76395 (with `-rfE --tb=line`): 9819 passed, 140 failed, 6 skipped, 6 errors
 
@@ -1711,6 +1719,13 @@ ERROR tests/optim/test_capex_gap_reporting.py::test_unrelated_w9_scope_does_not_
   - 22.7, item 8: 458b060 becomes the build for part tests once the suite runner's run on it shows no new failure against 02ebc53 run 2.
   - The rest of what the pages now say for this runner is in the section "Second pass on the pages at ea83504".
 - Haochen, in this session (2 Dec, about 23:15 UTC): "Amendment 22 is pushed (ea83504). Make your second pass on the pages at that commit." Done: the section "Second pass on the pages at ea83504".
+- `sprint/dec7` at 4521c93 (2 Dec, 23:56; read at 00:29 UTC on 3 Dec): it changes three rows of `RULES.md`, section 4 (A-S2's, B-S1's helper sessions' and R-S1's); nothing for the suite runner.
+- Amendment 23 (on `origin/sprint/dec7` at ad08096; read at about 01:45 UTC on 3 Dec): it does not tell the suite runner to stop. Read: its headings, 23.2 in full, and the lines that name the suite runner, `SUITES_C.md`, machine C or a stop.
+  - 23.8, to the suite runner: "nothing new. Keep your round as your prompt and 22.10 say".
+  - 23.2, item 1, point 3: the suite runner takes each new head of `sprint/int-gen-1` by itself (a round, then a wait of 30 minutes). Its run counts as the stream's test run of a commit for every test it runs. A test that machine C skips stays owed on machine A when no marker stands.
+  - 23.2, item 1, point 4: a night build is the build for no HYSYS run until the suite runner's entry shows no new failure against the last tested build.
+  - 23.5, item 7, and 23.8 (C-R, item 3): C-R may start Oracle 3 from 0f76395 once this note shows no new failure on it against 458b060.
+  - The pytest flag `-rfE` lists failed tests and errors, not skipped ones, so this note does not name the tests that machine C skips (6 on 0f76395). With `-rfEs` pytest would name them and give their reasons. This runner changes its flags only on a word of the advising session.
 
 ## Resume
 
