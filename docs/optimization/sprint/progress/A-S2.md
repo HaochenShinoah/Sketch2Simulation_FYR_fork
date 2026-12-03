@@ -203,7 +203,7 @@ Named before any code, as 47.3, items 1 to 3, and the message of 18:13 ask: the 
     4. `test_recovery.py`, `PINS` (line 61), the new entry ("1", "4") with the digest of the three entries before it, for `TestTable::test_the_table_digest_is_pinned_to_the_version_pair`.
     No other line of the three files changes (`git diff --stat`: 5 lines in 4 files).
   - By reading, these four are the only tests of the gate build b8e6c0f that assert "3": `git grep` of `evaluation_code_version` and `EVALUATION_CODE_VERSION` under `tests` finds no other. The others set the version with `monkeypatch`, leave the field out, or name it in a list of fields. The run then found a fifth test that pins the version through a digest (below), which no such search could see.
-  - **The fifth pin, a STOP** (written at about 18:54 UTC): the rise fails one more test in a frozen file, `test_evaluator.py`, line 1470, in `TestSearchIdentity::test_verified_components_match_the_preexisting_search_id`.
+  - **The fifth pin, a STOP** (written at about 18:54 UTC): the rise fails one more test in a frozen file, `TestSearchIdentity::test_verified_components_match_the_preexisting_search_id` of `test_evaluator.py`. Its assert begins on line 1470, and the digest it pins is on line 1472 (the question of 18:52 said line 1470; corrected at 18:56). The digest occurs nowhere else in the tree.
     - The test pins the search id at the current version on the fake input; at "4" the id is 48cf1a8adb37b69c3ed3120cc606e5cd93e2775a0cd83f42fe022c6f9724a2d5 (measured by the run below). That digest last changed at 5162cde, with the rise to "3".
     - The rest of the test pins the old v2 identity and is unaffected.
     - Haochen's word covers the four pins only, so A-S2 asked the advising session at 18:52 whether this one line may change too, in the same commit and nothing else in the file.
@@ -218,7 +218,8 @@ Named before any code, as 47.3, items 1 to 3, and the message of 18:13 ask: the 
       - `test_run_search.py` 127 passed (18:49:15 to 18:51:30);
       - `test_screening_engine.py` 115 passed, no skip (18:51:31 to 18:51:49);
       - `test_pareto_run.py` 2 failed, 22 passed (18:51:49 to 18:52:49): the same two tests as on the plain build, with the same errors (checked again at 18:53:17 to 18:53:37), so the rise adds no failure there;
-      - `test_pareto_verification.py` (it names the identity's fields): started at 18:52:49; its outcome goes into the next note.
+      - `test_pareto_verification.py` (it names the identity's fields) 175 passed (18:52:49 to 18:55:16);
+      - `test_engine_four_phase.py` (it leaves the field out of a record) 88 passed (18:55:16 to 18:55:52); no pytest after it.
 
 ## Parking (amendment 6)
 
