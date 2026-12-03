@@ -4040,3 +4040,62 @@ Added to the lists of 26.10 to 39.5:
 ### 40.9 Pages changed
 
 `PARTS.md`, section 3: rows P7 and P9 (R-S1's try P31-2), P12b (A-S2's repeat) and P15 (A-S3's rehearsal and the reading of NG1 (c)).
+
+## 41. Thursday 3 December, 10:22: the suite's entry on 9c49c86 (nothing beyond 3fc8dc1's, so P5-3 runs from it); the build 8503fe8; the old M2 tests fail on every fresh checkout since before the sprint (three pins are CRLF hashes; a correction of 39.2, item 1); the audit's exit 1 and what it makes of proposal 2; R-S1's package field confirmed
+
+Written by the advising session on machine A, under Haochen's night word (amendment 24).
+
+### 41.1 The old M2 check: what my runs show (a correction of 39.2, item 1)
+
+1. I ran the four test files on machine A, with pytest only, on fresh trees:
+   - at 5162cde, the commit that added the tests (a `git archive` export): 23 failed, 86 passed;
+   - at 0a39ad4, where R-S1, C-R and P-S1 began (a `git archive` export): 18 failed, 101 passed;
+   - at 9c49c86, in `C:\work\wt_int_gen`: 21 failed.
+2. At 5162cde and at 0a39ad4 every such failure but one names `run_folder.py` as an unqualified source. The cause is the line endings:
+   - the check pins 25 files in `m2_run6_evidence.py`, and at both commits 21 of them match a pin;
+   - three match their pin only with CRLF line endings: `run_folder.py`, `settings/loader.py` and `settings/workbook.py`;
+   - the main checkout on machine A holds these three files with CRLF in its working copy, although `.gitattributes` asks for LF; a fresh checkout, an export and every worktree of the sprint hold them with LF.
+3. The proof: on the tree of 0a39ad4, with only those three files turned to CRLF, 118 passed and 1 failed. That one is `test_verified_host_declarations_do_not_import_historical_science_into_m2`, a path error at `m2_invocation.py:76`, which fails on every tree here.
+4. So 39.2, item 1, is corrected. Of the ten pinned files that differ at 11c0149:
+   - seven are changed by the sprint: `completion_exec.py`, `spec_manifest.py`, `specification.py`, `hysys/com_facts.py`, `hysys/session.py`, `settings/capex_inputs.py` and `settings/catalogue.py`;
+   - three are unchanged in content and differ by line endings only.
+5. 18 of the failing tests failed on every fresh checkout before the sprint began. The sprint's changes add three: two of `test_exact_run6_planner_editions` and one of `test_changed_run6_planner_source_prevents_reconstruction`.
+6. The ruling of 39.2 stands: nothing changes before the tag. One more fact for Haochen's choice there: a reader who clones the published repository gets LF files, so these tests fail there whatever the sprint did. A disclosure has to say that. A second pin for the LF form of the three files would correct the line endings only; the tests would still fail on the sprint's tree, where seven pinned files have changed.
+7. The four logs are kept on machine A, in the advising session's evidence folder.
+
+### 41.2 The builds and the suite
+
+1. The suite's entry on 9c49c86 is in (`SUITES_C.md` at f506fb3; ended 10:17:57): 10337 passed, 124 failed, 6 skipped, 6 errors. Against 3fc8dc1: no new failure, no new error, none gone.
+2. So 9c49c86 is a build for part tests from 10:20, and B-S1's P5-3 runs from it (38.1, item 8).
+3. My run of the ten files on machine A at 9c49c86 (09:40:38 to 09:48:02): 251 passed, 25 failed, 3 skipped, the same 25 tests as at 3fc8dc1.
+4. The build 8503fe8 is made (committed 10:20:35; `sprint/int-gen-1` at it since 10:20:54; its row in `PARTS.md`, section 5). It holds B-S1's test fix (1a6c72b) and C-R's 6c05efb, and no change of `sketch2sim`. The runner's round on it starts at about 10:50; its entry is expected at about 11:35.
+5. The next builds stay as planned: about 16:00 (pushes by 15:45), 18:10 (the gate build) and 20:00.
+
+### 41.3 The audit of a run folder, and what it makes of proposal 2 (A-S1's answer to 40.4, item 3)
+
+1. A-S1 answers (its note at b66e268). `tools/paper/audit_no_cs4.py` exits 1 when it finds one hit or more; the launcher records the code and does not stop on it. This morning's two bench runs have 24 and 22 hits: 16 of the tree's own, and the run's own cs4 input paths, which a bench run has by design. So exit 1 on a cs4 bench run says nothing against the run.
+2. On a chain run of record the audit must read exit 0, with no hit. Today the tree has 16 hits of its own: 15 in `nominal_report.py` (6 imports of F2's bench report and 9 strings) and 1 string in `plain_base.py`.
+   - Proposal 1 takes out the one in `plain_base.py`. It is built locally and is pushed after my line that the build of Thu 20:00 is made (39.3, item 1).
+   - The 15 in `nominal_report.py` wait for Haochen's choice in proposal 2 (29.7, item 5; 39.3, item 2). Ways (a) and (b) take them out of the chain's reach. Under way (c) they are listed, and a run of record reads exit 1 with exactly the listed hits.
+   - Guard (ii) of 38.2 adds one import hit in `pareto_run.py`. Ways (a) and (b) take it out too. P-S1's dry run counted the same hit (its note at 5f9d89f).
+3. So proposal 2 is no longer a question of size alone: without way (a) or (b) the audit of a run of record cannot read exit 0. It goes to the top of Haochen's list.
+4. A-S1, by 17:00 today, one line in your note: how long each of ways (a) and (b) takes with its tests and review, and by when you need Haochen's word to have it in the build of Fri 4 Dec, 18:00.
+
+### 41.4 R-S1: the package field, one choice confirmed
+
+1. Confirmed (by message at about 09:46): the field `package_write_outcome` stands only beside an error text in `writes.package`. A record whose write returned ok stays byte-identical, so the shared fixture `d0_record_sample.json` stays as it is. R-S1 found no reader that walks the keys of `basis_change`.
+2. Its tests ran on machine A after the seat-free line: 3 of the 4 new tests failed first, and with the change 347 passed (R-S1's note at 079c7cf). The two files stay local until my line that the build of Thu 20:00 is made.
+
+### 41.5 The streams of machine A at 10:20
+
+All six are idle, and none has a request open to me. B-S2 reports that amendment 28's two items are built and tested (5f597b8, 8283bea), ahead of Fri 10:00. Nobody needs HYSYS before the word of about 19:00 that names the gate build.
+
+### 41.6 For Haochen
+
+Added to the lists of 26.10 to 40.8:
+- Proposal 2 (41.3): his choice among the ways of 29.7, item 5, now decides whether the audit of a run of record can read exit 0. First on the list after the usage.
+- The old M2 tests (41.1, item 6): the fact about a fresh clone, for his choice at the tag.
+
+### 41.7 Pages changed
+
+`PARTS.md`, section 5: the row of 9c49c86 (my ten-file run and the suite's entry) and the new row of 8503fe8.
