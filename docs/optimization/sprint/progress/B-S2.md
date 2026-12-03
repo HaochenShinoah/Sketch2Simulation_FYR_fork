@@ -1,5 +1,12 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, about 18:35 UTC: Haochen's word on A3's tables is "Both" (about 18:17; the advising session's message of 18:20). The exact changes are written before the build, in section "Both additions to A3's tables: the exact changes", as item 5 of the message asks. The build starts after tonight's three calls are accepted.**
+- **For the prompt audit:** `SYSTEM_PROMPT` stays. The user-message template gets one changed flags line and two new lines, quoted word for word in section 3 there.
+- **The allowed-cells check and `record_check` do not change.** `recheck`, in A3's file, becomes format-aware, so every answer stored in format 1 still passes item 5. Tonight's answer is checked by running `recheck` on it, as well as by a test.
+- **The reader's D1-2 numbers serve as one recorded check,** run on a scratch copy of D1-2's front, not as a test in the repository.
+- **The order:** the calls; the tests, failing first; the code; pytest when no marker stands; the checks; one line to the advising session, which names the reviewer; the push by Fri 10:00. The live check of A3 on the new tables follows on Friday: 1 of the 24, so 10 used.
+- Amendment 47 (0041fd9, E1's energy bound) asks nothing of B-S2. A3's Spearman cohort already leaves out a row without objective values.
+
 **Thu 3 Dec, about 17:55 UTC: B-S2's estimate on two additions to A3's input tables (the advising session's request of about 17:47) is in section "Estimate: two additions to A3's tables". Nothing is built. Tonight's three calls run on the gate build's code as planned. Haochen decides.**
 - **(a) Both descriptions are right at 2ee713c.** The front's price is only against the TAC-minimal point. The ranges span every verified point of F1's epsilon front, and no mark shows the strictly non-dominated points. The reader's numbers on D1-2 were checked with an independent script, and every one agrees.
 - **(d) B-S2's view:** addition 2 (a mark and a range table over the strictly non-dominated points) is worth doing before the tag. Addition 1 (the switch prices) only if Haochen wants the steps in the paper, and then together with addition 2.
@@ -83,6 +90,106 @@ Section "Questions for Haochen".
 - **Without the key** it is read as trays, as before.
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
+
+## Both additions to A3's tables: the exact changes, written before the build (Haochen's word "Both", about 18:17)
+
+The advising session's message of 18:20 asks for both additions of the estimate below. They are built after tonight's three calls are accepted, and they touch nothing before then. Item 5 of the message: if A3's prompt, its allowed-cells check or its judge must name the new cells, the exact change is written here before the build, and a changed prompt goes through the prompt audit. Only `sketch2sim/optim/agents/a3_tradeoff.py` and `tests/optim/test_agents_a3.py` change. No cell of today's tables changes its name, its value or its meaning.
+
+### 1. The formats
+
+- `FORMAT_1 = "b-s2-a3-1"` is today's table set.
+- `OUTPUT_FORMAT` becomes `"b-s2-a3-2"`, today's set plus the new cells below.
+- `build_tables(search_folder, rows, base_case_id, *, table_format=OUTPUT_FORMAT)`:
+  - Format 1 builds exactly today's cells, in today's order.
+  - Format 2 appends the new cells after them, and adds the flag `strict` to each point.
+- `A3Tables` gets a seventh field, `table_format`. It has a default, so the tests' six-field constructions stay valid.
+- A test pins format 1 by the tables' SHA-256 on the test file's front. The hash is computed by today's code (2ee713c) before any line changes.
+
+### 2. The new cells (format 2 only; ids are eval ids, marked as ids)
+
+- `strict_front/ids.<i>`: the strict points, in rising eval id.
+  - A point is strict when no other verified point is at least as good in all three objectives (`metrics_verified`) and better in one.
+  - A point without all three values is not strict.
+  - Two points with equal values are both strict.
+- `ranges_strict/<metric>.min`, `.max`, `.span` and `.span_pct_of_min` (the last only for a min above 0):
+  - over the strict points, for the five metrics of `ranges`, and for `tac_MUSD_y` from `derived`;
+  - the same rules as `ranges`, which itself stays as it is.
+- `counts/strict_front_points`.
+- `carbon_steps/start_eval_id`: the verified point with the lowest `derived.tac_USD_t`. On a tie, the lower CO2e wins, then the lower id.
+  - This is F1's TAC-minimal point when every point makes the same amount of product, as the evaluator's scaling to the production target ensures (46.5, item 1).
+  - On D1-2 it is 204, F1's own.
+- `carbon_steps/<k>.from_eval_id`, `<k>.to_eval_id`, `<k>.switch_price_USD_tCO2e`, `<k>.tac_USD_t_increase` and `<k>.co2e_kg_t_decrease`, for k = 0 to n - 1.
+  - The steps follow the lower convex hull of `derived.tac_USD_t` against `metrics_verified.co2e_kg_t` over the verified points that hold both values, starting at the start point.
+  - From the current point, the next is the point of lower CO2e with the least price: (TAC per tonne of the next minus TAC per tonne of the current) / (CO2e of the current minus CO2e of the next) x 1000. This is F1's formula and units.
+  - On equal prices (relative tolerance 1e-9) the step goes to the lowest CO2e, so collinear points between give no step of their own.
+  - The prices rise from step to step.
+  - Per tonne of product, this is the same hull as TAC per year against CO2e per year, because the amount of product is the same at every point. The D1-2 check below shows it: the reader worked per year, B-S2's script per tonne, and both gave the same three prices.
+- `counts/carbon_steps`: the number of steps, only when there is at least one. No cell holds a zero.
+
+### 3. The prompt: the exact change (the user-message template, `build_user_prompt`; for the prompt audit)
+
+`SYSTEM_PROMPT` does not change. For format-2 tables the template changes in two places; for format-1 tables it stays as today.
+
+**(i) The flags line.**
+- Today: `Point flags (knee, TAC-minimal, constraints at their limit):`
+- New: `Point flags (knee, TAC-minimal, constraints at their limit, strict):`
+
+**(ii) Two lines after the line on the table 'spearman', before the tables:**
+
+> A point is strict when no other verified point is at least as good in all three objectives and better in one. The front also keeps points that are not strict: a point leaves it only when another point is better in all three objectives, each by more than its own tolerance. The table 'ranges' spans every verified point; the table 'ranges_strict' spans only the strict points, whose ids are in the table 'strict_front'.
+
+> A point's implied_carbon_price_USD_tCO2e in the table 'front' is measured against the TAC-minimal point only; never give it for another pair of points. The table 'carbon_steps' follows the lower convex hull of TAC per tonne against CO2e per tonne, from start_eval_id, the point with the lowest TAC per tonne: step k gives the carbon price switch_price_USD_tCO2e at which the cheapest design, by TAC plus the carbon price times CO2e, changes from from_eval_id to to_eval_id, and how much TAC per tonne rises (tac_USD_t_increase) and CO2e per tonne falls (co2e_kg_t_decrease) at that step. A verified point that is neither start_eval_id nor the end of a step is the cheapest design at no carbon price (a tie at a switch price aside).
+
+When there is no step, the second line ends with one more sentence: `Here the table 'carbon_steps' holds no step.`
+
+These lines name only general quantities: no case, unit, value or substance. They fall under item 14 of the prompt reading (`PROMPT_READING.md`: the user-message templates of `a3_tradeoff.py`).
+
+### 4. The allowed-cells check and the judge: no change of their own
+
+- **The check (`check_answer`, `text_problems`).** It takes every cell of the tables, and an eval id of the front, as an allowed number, and its cite check takes any table and key. So the new cells join it by themselves. It names no table, so nothing in it changes.
+- **The judge (`record_check`'s item 5).** It calls A3's `recheck`, and `record_check.py` does not change. `recheck` changes in A3's file:
+  - It reads the stored record's `format`. A record without one is format 1. A format that A3 does not know is the one problem `a3_tradeoff.json: format <x> is not one that A3 knows`.
+  - It builds the tables of that format, compares their SHA-256 with the stored `tables_sha256` as today, and runs `check_answer` as today.
+  - So every answer stored in format 1 (Wednesday's, tonight's, the smoke's) is checked against today's table set.
+- **The fallback** (not a prompt). With strict points it states its ranges from `ranges_strict`: "On the strict points of the verified front, <metric> runs from <min> to <max>." Without them it uses today's sentence from `ranges`. With at least one step it adds one statement that lists the steps with their prices and cites their cells. It still passes A3's own check.
+
+### 5. Tests first (all in `tests/optim/test_agents_a3.py`; made-up fronts only)
+
+1. Format 1 gives today's tables: the pinned SHA-256, and the user prompt as today.
+2. A format-1 answer stored by today's code rechecks clean under the new code. A format-2 record whose new cells differ is caught. An unknown format is one problem.
+3. The strict set, on a made-up front where 2 of 6 verified points are strictly dominated, one of them with an equal objective. The ids, the flags, the count and `ranges_strict` equal the hand values.
+   - Two equal points are both strict.
+   - A point without an objective is neither strict nor in `ranges_strict`.
+   - `ranges` keeps its keys and values.
+4. The steps, on a made-up front of 6 points with two steps at hand-computed prices:
+   - A point above the hull is on no step, and collinear points give one step.
+   - At equal CO2e the lower TAC wins, and ties for the lowest TAC are handled.
+   - A point without TAC or CO2e is left out.
+   - The prices rise, and the first price equals F1's implied price of the step's end point.
+   - With no step there is no step cell and no count, and the prompt says so.
+5. A text that writes a switch price or a strict span passes the number check, and a made-up price fails.
+6. The format-2 fallback cites `ranges_strict` and `carbon_steps` and passes `check_answer`.
+7. The format-2 prompt holds the two lines and the new flags line word for word.
+8. Every test of the file today stays unchanged and passes.
+
+### 6. Checks after the tests, and the order
+
+- **D1-2, as one check (item 4).** `build_tables` of the new code is run on a scratch copy of D1-2's `pareto_front.json` and `hv_history.csv`, with D1-2's ledger rows. It must give:
+  - the strict points 204, 209, 210, 213, 216, 217 and 219;
+  - the steps 204 to 210, 210 to 213 and 213 to 217, at 14.36, 168.58 and 472.65 USD/t.
+
+  This is a check recorded here, not a test in the repository, for two reasons: a test may not need a run folder outside the repository, and cs4's run numbers stay out of the code and the tests (the made-up fronts test the same rules).
+- **Tonight's answer passes (item 3).** `recheck` of the new code runs on the stored A3 answers of `b-s2_a3_2` (tonight) and `b-s2_a3_1` (Wednesday), with the ledger rows of A3's input folder. Both must give no problem.
+- **The order:**
+  1. The three calls of NG1 (c), and their acceptance.
+  2. The pin of format 1 from today's code.
+  3. The tests, failing first.
+  4. The code.
+  5. pytest when the advising session says that no marker stands (about Fri 00:30 to 02:00).
+  6. The two checks above.
+  7. One line to the advising session, which names the reviewer.
+  8. The push by Fri 10:00, held until the advising session's line that the build of Thu 20:00 is made.
+- **The live check of A3 on the new tables, on Friday (item 6).** Run on the advising session's word, from the build that holds the change, in `C:\work\wt_b-s2_runs`, with tonight's inputs, into `b-s2_a3_3`. A dry run comes first. It is 1 call of the 24 (10 used then).
 
 ## Estimate: two additions to A3's tables (the advising session's request of about 17:47; written at about 17:55 UTC)
 
@@ -471,6 +578,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - at about 04:35, amendments 25, 26 and 27 recorded; B-S2's answer to 27.3, item 7, in its own section; a request line to B-S1 (the docstring of `d0_driver.py`) and a proposal to the advising session (`two_column_feeds` before the call). No code changed.
   - at about 16:40, amendments 35 to 45 (efe7088) recorded, with the line of 09:39 and the message of about 16:30; tonight's three calls made ready (their inputs equal their SHA-256 at 16:34; the runs folder clean at c75d50c; 8283bea in 2ee713c); the count checked (6 of 24); the window section corrected on the control's end-to-end test (43.3, item 3: the label fault of 38.2). No code changed;
   - at about 17:55, the estimate on two additions to A3's tables (the advising session's request of about 17:47), in section "Estimate: two additions to A3's tables". The reader's numbers were checked on D1-2's front and the same check was run on tonight's A3 input, with scratch scripts that read bytes only. Amendment 46 (2693a89) is read: nothing in it for B-S2. No code changed;
+  - at about 18:35, Haochen's word "Both" (the message of 18:20) recorded, and the exact changes of both additions written before the build (section "Both additions to A3's tables: the exact changes"); amendment 47 (0041fd9) read: nothing in it for B-S2. No code changed;
   - at about 08:30, the owed runs of the test window (08:23 to 08:28): R36's three wrong versions, the control, the one-name copy, the eight failing-first checks and this folder's tests, each as expected (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). No code changed;
   - at about 08:20, amendments 31 to 34 (1d13753) recorded; machine C's entries on night builds 5 and 6 read (the three tests of 8283bea with the chain's seam skipped on 325d136, then ran and passed on 11c0149); the line for A-S1 on how A1 gets its slots in the smoke (section "Task 6: how A1 gets its slots in the agents-on smoke"); the count corrected to 6 of 24 (32.6, item 2). No code changed.
   - at about 05:55, amendment 30 (4c786fb) recorded: the rerun of NG1 (c) moves to the gate build, from the word of about 19:00; the count of the agent-check calls without HYSYS written (6 of 24 used, 8 with B-S2's L0 calls). No code changed.
@@ -493,6 +601,10 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - The commit is B-S2's newest code commit pushed before the gate build: now 8283bea, with A1, A2 and A3 last changed at 5f597b8. Both are in 11c0149, in 3fc8dc1 and in 2ee713c (the build of about 16:00; checked at 16:32).
   - The check is `git merge-base --is-ancestor <commit> <gate build>`.
   - The line goes at the top of this note, before the calls, so that A-S1 can quote it for the smoke.
+- **Owed after the three calls are accepted: both additions to A3's tables** (Haochen's word "Both"; the advising session's message of 18:20; section "Both additions to A3's tables: the exact changes", whose section 6 gives the order).
+  - The steps: the pin of format 1 from today's code; the tests, failing first; the code; pytest when the advising session says that no marker stands; the D1-2 check and the recheck of tonight's and Wednesday's stored answers; one line to the advising session, which names the reviewer.
+  - The commits are held until the advising session's line that the build of Thu 20:00 is made, and pushed by Fri 4 Dec, 10:00 (15:45 at the latest).
+  - Then, on the advising session's word on Friday, the live check of A3 on the new tables, from the build that holds them: 1 of the 24 (10 used).
 - **Items 1 to 4 below are DONE** (Thu 3 Dec, 08:23 to 08:28, in the test window; section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). Item 5 stays optional. The list as planned:
 - **Owed, in this order, each when no marker stands, in the window of about 40 minutes that the advising session's word names (24.10, item 6; 27.1, item 2; 32.1, item 2: R-S1's HYSYS slot follows it, and a second window comes before 15:45, 32.6, item 5). What the window leaves undone waits for the next one:**
   1. **R36's three mutated copies, due Thu 3 Dec, 18:00** (23.4, item 3; 23.8, B-S2, item 2). The three wrong versions:
@@ -515,9 +627,10 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
   - from machine C: ~~the entry on night build 5~~ read at about 08:20, with night build 6's; next, the entry on the gate build, which the word of about 19:00 follows (30.2, item 8);
   - from A-S1: its one line after the agents-on smoke (32.3, item 6);
   - reading 3 of the prompt reading, on Haochen's word;
-  - Haochen's word on the two additions to A3's tables (section "Estimate: two additions to A3's tables"; the request of about 17:47). Nothing is built before it. If the word is yes: tests first, the format-aware recheck with them, the code held locally until the advising session's line that the build of Thu 20:00 is made, pytest after the markers fall, and a review by fresh agents.
+  - ~~Haochen's word on the two additions to A3's tables~~: it came at about 18:17, "Both" (the message of 18:20). The build is owed after the calls (item "Owed after the three calls are accepted" above);
+  - from the advising session: its line that no marker stands, for the pytest of A3's additions (item 7 of the message of 18:20); the name of the reviewer, after B-S2's line that the build is ready (item 8).
 - **State of the folders.** `C:\work\wt_b-s2_runs` is detached at c75d50c, clean, and not moved since Wed 22:10. There are 16 live model calls, none since Wed 21:17.
-- **At the next start:** `git fetch`; read every amendment after 46 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
+- **At the next start:** `git fetch`; read every amendment after 47 and this block; read the clock with a command before writing a time. `git status` must show a clean folder, or only the files of the change in hand. Then the first owed item that the marker allows.
 
 **Resumed on Wed 2 December at 14:49 UTC** under machine A's next account (the advising session started this session; start prompt `START_PROMPTS.md`, section D, "B-S2"). At the start the folder was clean at e7f75d8, as expected, and nothing unexpected was found: `C:\work\wt_b-s2_runs` clean and detached at 3708b9b (its last switch 14:16, the advising session's), no `b-s2_*` folder and no HYSYS marker in `logs\notes_A`, no file of this folder newer than the pause. The session of this stream that was opened by mistake on another stream's folder left nothing here.
 
@@ -602,11 +715,12 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS9 | Amendments 31 to 34 recorded (no message to B-S2 since 05:52); machine C's entries on night builds 5 and 6 read: the three tests of 8283bea with the chain's seam skipped on 325d136 and passed on 11c0149, which holds B-S1's `check_column_feeds`; the count corrected (6 of 24; 32.6, item 2); the line for A-S1 on A1's slots in the smoke (32.3, item 4 (b)); the one-line confirmation at the gate build and the notes-only rule from it planned (32.3, item 2; 34.2, item 7) | none (no code; no pytest before the advising session's message for the window) | 239399c |
 | RS10 | The owed runs of the test window (the advising session's message of about 08:22): R36's three wrong versions with the control, the one-name copy, the eight failing-first checks and this folder's tests; section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC" | this folder at 239399c: 356 passed, 7 skipped; every bed as expected; the control's end-to-end test stopped first by the bed (no `tools/`), then by the label fault of 38.2 (corrected at 16:40; 43.3, item 3) | bb51d16 |
 | RS11 | Amendments 35 to 45 recorded (the advising session's line of 09:39 and its message of about 16:30); tonight's three calls made ready: their inputs equal their SHA-256, the runs folder clean at c75d50c, 8283bea in 2ee713c, part (c)'s modules changed since Wednesday only by B-S2's four commits; the count checked against the other notes (6 of 24); the window section corrected on the control's end-to-end test (43.3, item 3) | none (no code; no test owed in the window until 18:10) | 38339ef |
-| RS12 | The estimate on two additions to A3's tables (the advising session's request of about 17:47): (a) to (d) in section "Estimate: two additions to A3's tables"; the reader's numbers checked on D1-2's front, and the same check run on tonight's A3 input; amendment 46 read | none (no code; scratch scripts on two front files' bytes) | the commit that adds this row |
+| RS12 | The estimate on two additions to A3's tables (the advising session's request of about 17:47): (a) to (d) in section "Estimate: two additions to A3's tables"; the reader's numbers checked on D1-2's front, and the same check run on tonight's A3 input; amendment 46 read | none (no code; scratch scripts on two front files' bytes) | c53817b |
+| RS13 | Haochen's word "Both" on A3's tables (the message of 18:20) recorded; the exact changes written before the build: the formats, the new cells, the prompt word for word for the prompt audit, no change to the check or to `record_check.py`, the tests, the checks and the order (section "Both additions to A3's tables: the exact changes"); amendment 47 read | none (no code; the start point and the equal product amount checked on both fronts' bytes) | the commit that adds this row |
 
 ## Next step
 
-The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 08:20): the owed list of the RESUME block, in the test window of 40 minutes that the advising session's message opens now that D1-2's marker is gone (32.1, item 2). **Done at 08:23 to 08:28** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"): R36's copies (due Thu 18:00), the one-name copy, the failing-first checks and this folder's tests, each as expected. No fix is owed. The second window before 15:45 has nothing owed of B-S2 but the optional TW-05. From the gate build until the build of Thu 20:00 is made, B-S2 pushes notes only (34.2, item 7). At the gate build's word: the one-line confirmation of 32.3, item 2, then, from about 19:00 to 21:30 UTC, the rerun of NG1 (c) (RESUME block; 30.3, item 4). 27.3, item 7, is answered and in the pages (28.3, item 2). Amendment 28's two tasks are built (5f597b8, 8283bea), and the stop of 8283bea runs on the real seam from night build 6. **Thu 3 Dec, about 16:40:** amendments 35 to 45 are recorded; the window until 18:10 needs no run of B-S2; the three calls are ready (inputs, folder, commit and count checked; RESUME block). **Thu 3 Dec, about 17:55:** the estimate on two additions to A3's tables is written (section "Estimate: two additions to A3's tables"). Haochen decides, and nothing is built before his word; tonight's three calls come first. Requests are read at every step (`git fetch`, the other notes).
+The order of amendment 13, 13.4, is done, the basis agent on whole cs4 on R-S1's new fork record included (20:43, from c75d50c, with the request line to R-S1). The list "Budgets and caps", R22, R28, R29 and R31 are done (61d686a, 64870f1, 50efec0). The reviewer's first live call is done too (21:12, from 5da8789), and the reviewer on P10-3's three refused cases (21:17). Next (Thu 3 Dec, 08:20): the owed list of the RESUME block, in the test window of 40 minutes that the advising session's message opens now that D1-2's marker is gone (32.1, item 2). **Done at 08:23 to 08:28** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"): R36's copies (due Thu 18:00), the one-name copy, the failing-first checks and this folder's tests, each as expected. No fix is owed. The second window before 15:45 has nothing owed of B-S2 but the optional TW-05. From the gate build until the build of Thu 20:00 is made, B-S2 pushes notes only (34.2, item 7). At the gate build's word: the one-line confirmation of 32.3, item 2, then, from about 19:00 to 21:30 UTC, the rerun of NG1 (c) (RESUME block; 30.3, item 4). 27.3, item 7, is answered and in the pages (28.3, item 2). Amendment 28's two tasks are built (5f597b8, 8283bea), and the stop of 8283bea runs on the real seam from night build 6. **Thu 3 Dec, about 16:40:** amendments 35 to 45 are recorded; the window until 18:10 needs no run of B-S2; the three calls are ready (inputs, folder, commit and count checked; RESUME block). **Thu 3 Dec, about 17:55:** the estimate on two additions to A3's tables is written (section "Estimate: two additions to A3's tables"). Haochen decides, and nothing is built before his word; tonight's three calls come first. **About 18:35:** his word is "Both" (the message of 18:20). The exact changes are written before the build (section "Both additions to A3's tables: the exact changes"). The build follows the accepted calls, with the push by Fri 10:00. Requests are read at every step (`git fetch`, the other notes).
 
 What the stand-in cannot show (for A-S1 and the advising session): no stand-in run reaches A3's answer, because F1 verifies no point there. A3 first meets a verified front in A-S1's model check without HYSYS on milestone 4's front (`live_check a3`, Thursday 14:00 to 19:00), so that check is worth running early in its slot.
 
@@ -1227,6 +1341,16 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message of 18:20 on Thu 3 Dec: Haochen's word on A3's tables is "Both"** (at about 18:17, on its question "A3's tables: the strict-front ranges only, or both additions?"); **and amendment 47** (`sprint/dec7` at 0041fd9, read at about 18:23). Received; amendment 48, the word, will carry the message.
+  - (1) Tonight is unchanged. The word comes at about 19:00 with the gate build's name (b8e6c0f; the advising session's suite run on it ends at about 18:52). The three calls run on that build's code and end by 21:30. The additions touch nothing before the calls are accepted.
+  - (2) Addition 2: a mark on each strictly non-dominated point, and a range table over those points. Addition 1: the switch prices as table cells, along the lower convex hull of TAC against annual CO2e. Both are additive: no cell of today's tables changes its name or its meaning.
+  - (3) The format-aware recheck goes inside A3's own file, so that every A3 answer stored before the change still passes item 5 of `record_check` on a later build. Tonight's accepted answer must still pass.
+  - (4) Tests first. The reader's numbers on D1-2 can serve as one check.
+  - (5) If the prompt, the allowed-cells check or the judge must name the new cells, the exact change goes in this note before the build, and a changed prompt goes through the prompt audit. **Done at about 18:35,** in section "Both additions to A3's tables: the exact changes": only the prompt changes; the check and `record_check.py` do not.
+  - (6) One live check of A3 on the new tables on Friday, counted in the agent-check calls.
+  - (7) No pytest on machine A while a marker stands (from the word until the smoke has ended, about Fri 00:30 to 02:00). The advising session says when it first finds none.
+  - (8) One line to the advising session when the build is ready; it names the reviewer. The commits are held like all code and pushed by Fri 4 Dec, 10:00, for the build of Fri 12:00; by Fri 15:45 at the latest.
+  - **47:** E1 marks a point whose energy use per tonne is above 100 times the base row's as a failed row with no objective values (A-S2 builds it). Nothing is asked of B-S2. A3's cohort (`_design_diagnostics`) already leaves out a row without objective values, and its front is F1's.
 - **The advising session's message of about 17:47 on Thu 3 Dec, and amendment 46** (`sprint/dec7` at 2693a89; read at about 17:46): received.
   - **The message:** a request for an estimate on two additions to A3's input tables, in this note by 18:50. A reader rebuilt A3's tables on D1-2's verified front and found two things: the front's price is only against the TAC-minimal point, and the ranges span the whole epsilon front. Build nothing. Tonight's three calls come first, on the gate build's code. Haochen decides. **Answered** in section "Estimate: two additions to A3's tables" (about 17:55).
   - **46:** nothing is asked of B-S2.
