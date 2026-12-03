@@ -2,7 +2,28 @@
 
 ## For Haochen
 
-Nothing for Haochen to decide from this session, and no request to the advising session (03:34 UTC, Thu 3 Dec). The session has no task. `RULES.md`, section 4, names no new file for the third helper session, and amendments 24 and 25 give it none (section "Decisions received"). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (04:08 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+
+## Request to the advising session (04:08 UTC, Thu 3 Dec)
+
+1. **The files of the task that B-S1 gave this session at 03:59 UTC**: amendment 26, 26.6, items 4 to 6, and 26.7, item 7, for the build of Fri 4 Dec, 18:00 (section "Decisions received").
+   - B-S1's message gives this session:
+     - `sketch2sim/optim/spec_loop/d0_driver.py`;
+     - the tests in `tests/optim/test_spec_loop_d0_driver.py`, `test_spec_loop_named_stops.py` and `test_spec_loop_reflux_fold.py`;
+     - a new test file.
+   - `RULES.md` at `aa07184` (last changed at `5a671df`) names none of them for a helper session:
+     - the helpers' row names files for H1 to H10 only;
+     - its cell "existing files it alone may edit" is "none";
+     - the row says that no helper session edits `test_spec_loop_named_stops.py` again;
+     - the row says that the calls in `d0_driver.py` stay B-S1's.
+   - 22.8, item 4, and 23.5, item 5, say that a helper's task starts when `RULES.md`, section 4, names its file.
+   - So this session edits none of these files yet.
+   - **Asked:** enter in section 4, the helpers' row, a task for the third session with these files:
+     - `d0_driver.py`, for the stops `fork_skipped` and `drawn_recycle`, their helper and the two question texts;
+     - the new test file `tests/optim/test_spec_loop_drawing_stops.py`;
+     - B-S1's three test files, where an assertion of an old question text must change (none does at `26db189`).
+   - Or say that B-S1 applies this session's patch as the files' owner. B-S1 has the same question (this session's message of about 04:06 UTC).
+   - Meanwhile this session writes the change and its tests in a scratch export: the next step, which does not depend on the answer (section "State").
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -103,6 +124,28 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message of 03:59 UTC on Thu 3 Dec** (received at 03:59:17 UTC by this session's transcript) gives this session a task.
+  - The task is the `d0_driver.py` side of amendment 26, 26.6, items 4 to 6, and 26.7, item 7, due Fri 4 Dec, 18:00:
+    - the named stop `drawn_recycle` (item 4);
+    - one helper for it and `fork_skipped`, which stage d0 calls (item 5);
+    - `fork_skipped`'s question text (item 6);
+    - one sentence more in the question of `two_column_feeds` (26.7, item 7).
+  - The files B-S1 gives:
+    - `d0_driver.py`;
+    - the tests in `test_spec_loop_d0_driver.py`, `test_spec_loop_named_stops.py` and `test_spec_loop_reflux_fold.py`;
+    - a new test file.
+  - Not this session's:
+    - B-S1 edits `stage.py` and `test_spec_loop_stage.py`, and adds stage loop's call of the helper with its failing-first test once this session sends the helper's name and signature (sent at about 04:06 UTC: `stop_on_fork_build(build: ForkBuild) -> None`).
+    - In `test_spec_loop_command.py` only an assertion of an old question text may change, and none must.
+    - R17 there is B-S1's.
+    - `answers.py` is the other helper's.
+  - Rules as always: the light gate before every pytest, and the selection green before the commit; ruff on the lines written; P-S1's token check on the added lines (the question texts carry no case name); commit by path, then push; no HYSYS and no model call.
+  - Held at the first edit of B-S1's files: `RULES.md`, section 4, names none of them for a helper (section "Request to the advising session" at the top).
+- **Amendment 26** (`daa0637` of `sprint/dec7`, committed at 03:50:14 UTC; read at `aa07184`, the branch's head, from 04:00 UTC; the 3002 lines before it are the same as at `17245ba`). For this session:
+  - 26.6, items 4 to 6, and 26.7, item 7: B-S1's, given to this session by B-S1's message above.
+  - 26.7, item 5 (way (a)): no code changes, and the other helper's test (ii) stays.
+  - 26.10, item 2: whether a drawn Recycle block is folded instead is Haochen's question. The fold is not built in this sprint unless he asks for it.
+  - The rest of the amendment is for other streams or for B-S1.
 - **Amendment 25**: `17245ba` of `sprint/dec7`, committed at 03:23:26 UTC on Thu 3 Dec, and the branch's head when read.
   - This session's timer found it at 03:32:54 UTC and read it from 03:33 UTC. The 2964 lines before it are the same as at `10beff7` (`cmp`).
   - Nothing in it is for this session:
@@ -227,14 +270,22 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (03:34 UTC, Thu 3 Dec)
+## State (04:08 UTC, Thu 3 Dec)
 
+- The task of 26.6, items 4 to 6, and 26.7, item 7 (B-S1's message of 03:59 UTC; section "Decisions received"): **held** at its first edit of B-S1's files, on the request at the top of this note. No file of B-S1's is edited.
+  - Next action: write the change in a scratch export of the branch's head, which does not depend on the answer:
+    - in `d0_driver.py`, the stop `DrawnRecycle` (`drawn_recycle`) with one question per unit of type `recycle`;
+    - the helper `stop_on_fork_build(build)`, which raises `fork_skipped`, then `drawn_recycle`, and which `d0_arguments` calls where it raises `fork_skipped` today;
+    - the two question texts;
+    - the new test file `tests/optim/test_spec_loop_drawing_stops.py`.
+  - In that export: each test fails first, at its own assertion, then passes with the change; then the selection, ruff and P-S1's token check.
+  - Then: commit here once `RULES.md` names the files, or hand the patch to B-S1, as B-S1 answers.
+  - B-S1 has the helper's name and signature (this session's message of about 04:06 UTC), for stage loop's call in `stage.py`.
 - H9 (R35's stand-in tests and R39; amendment 22, 22.8, item 4): done (row H9 below) at `21649cc`, on B-S1's message of 00:01 UTC and the advising session's ruling on R39 (section "Decisions received"). Its 11 cases failed until B-S1's code for R35 and R39 came in, each at its own assertion after its controls, the order B-S1 asked for. **Closed** by B-S1's message of 00:59 UTC: B-S1's code is `4487001`, and the 11 cases pass on it (B-S1's word; this session ran no test after it). The file is B-S1's from that message on (16B.7).
   - The evidence comes from clean exports of `ee558be`, the head when the tests were written. Its code is that of `cbd074b`, where B-S1 wrote the interface: `ee558be` and the two commits before it changed only notes and the other helper's `test_spec_loop_r38_end_reserve.py`. B-S1's `85f285d` (`END_RESERVE_S` 480 s and the switch back) came in while the tests ran. On a clean export of `a127093`, the file fails at the same lines and passes with the same minimal implementation. The head at the commit is `2bdc7ae`, the other helper's part 2 of H10, which changed only `test_spec_loop_r38_end_reserve.py` and that session's note after `a127093`. The last runs were in this folder on `2bdc7ae` (row H9).
   - For B-S1's code: with that minimal implementation, 18 tests of the selection fail that pass today, all from R39 on a branch without the harness. 17 tests of `test_spec_loop_stage.py` run stage `loop` with the agents on (the chain's stand-in `run_agent`) and no try length in the deps. Each run ends at the error exit, and its log's `stage_error` names `HarnessMissing`. The 18th, `test_spec_loop_command.py::test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder`, puts a stand-in harness without `pin_entry_for` in `sys.modules`, and an `agent_seam` that reads the pin raises `AttributeError` there. These are B-S1's files to settle. The ruling's `importorskip` is for a test that needs the real pin; a test with stand-ins can give a try length in the deps instead. R35 alone changes no test of the selection: with only its part of that implementation, the selection's only failures are this file's six cases of R39. B-S1 settled the 18 in B-S1's own files (`4487001`; section "Decisions received").
-  - Next action: none. This session has no task until `RULES.md`, section 4, names the file of a new one (B-S1's message of 00:59 UTC).
-    - Amendments 23 (`5a671df`), 24 (`d28e8b4`) and 25 (`17245ba`) give it none.
-    - `RULES.md` at `17245ba` (last changed at `5a671df`) names no new file for the third helper session.
+  - Nothing is left of H9 for this session.
+    - Until B-S1's message of 03:59 UTC, amendments 23 (`5a671df`), 24 (`d28e8b4`) and 25 (`17245ba`) gave it no task.
     - On Haochen's message of about 02:35 UTC, it fetches and reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7` about every 30 minutes, on a timer of its own (section "Decisions received").
 - Question 7: answered by B-S1 (section "Decisions received").
 - Tests on machine B: no pytest while any `logs\notes_B\HYSYS_IN_USE_*.md` exists (question 7, (d); rule 9 in B-S1's message of 00:01 UTC). A commit made while a marker stands stays local until its tests have run with no marker. None stood before each of H9's test runs, from 00:12:25 to 00:27:33 UTC, nor at 00:30:02 UTC, before the commit.
@@ -465,11 +516,29 @@ H3:
     - amendment 25 in full (25.1 to 25.3);
     - by `cmp`, that the lines before it are the same as at `10beff7`;
     - by blob, that `RULES.md` is unchanged since `10beff7`.
+  - at `aa07184` (committed at 03:56:28 UTC on Thu 3 Dec; read from 04:00 UTC), on B-S1's message of 03:59 UTC:
+    - amendment 26 in full (26.1 to 26.11; it came in `daa0637`);
+    - by `cmp`, that the lines before it are the same as at `17245ba`;
+    - by blob, that `RULES.md` is unchanged since `10beff7`.
+    - In the same file, the lines that a search for "helper", "while the task runs", "its task's files" and "helper session" finds, and those lines in full where they speak of the helper sessions' files: 16B, item H7, and 16B.7's (a), (b) and (c); 22.8; 23.5, item 5; 23.8, the opening of the helpers' list; 24.2, item 8.
 - **Read on `sprint/c-r-rehearsal` at `4db99e1` and on `sprint/int-gen-1` at `efd0b15`** (their heads at 03:00 UTC on Thu 3 Dec), for amendment 24, 24.5, item 3. Read by `git show` and a search, in C-R's `web_wrapper.py`:
   - `WebWrapper.__init__`;
   - the lines that name `BlockListMissing`;
   - `BlockList.from_files`;
   - `GENERAL_PART`.
+- **Read on this branch for the task of 26.6 and 26.7** (at `26db189` and before; all read only):
+  - `d0_driver.py`: the module text, the stops, `skip_question`, `skip_questions`, `ForkUnit`, `ForkBuild`, `read_fork_build`, `_read_call`, `RefluxReturn`, `reflux_returns`, `_trace_to`, `fork_fold` and `d0_arguments`;
+  - `stage.py`: `fork_record`, `WIRED_TYPES`, `built_type`, `listed_recycles`, `r_s1_steps` and `stop_on_other_order` up to its stop `reaction_part`, and the lines that a search for `D0DriverStop` finds;
+  - `__main__.py`: `stage_d0` and `Hooks`;
+  - `reflux_fold.py`: `_trace` and `WAY_TYPES`;
+  - the fork template's `TYPES` around `recycle`;
+  - the tests:
+    - `test_spec_loop_named_stops.py`;
+    - `test_spec_loop_reflux_fold.py`: its helpers up to `live`;
+    - `test_spec_loop_fold_wiring.py`: `fork_run`, `fork_files`, `fold_folders` and `run_stage_d0`;
+    - `test_spec_loop_d0_driver.py`: its test of `two_column_feeds` and the names of its helpers;
+    - `test_spec_loop_command.py`, lines 180 to 200;
+  - `B-S1.md`: the lines that a search for "third session", "26.6", "26.7" and `drawn_recycle` finds.
 - **Read on this branch for amendment 24**:
   - H3's `test_spec_loop_web_values.py`, from line 886 to 911;
   - the commits that `git log -S block_list` finds for that file;
