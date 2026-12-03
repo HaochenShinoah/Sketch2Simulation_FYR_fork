@@ -36,10 +36,11 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    and one release, so that the column feed is solved (its pass test: each of its
    slots has a write since the last reset and its latest write reads ok,
    :class:`.free_rounds.WriteTally`); ``column`` reads the
-   feed's flow and the light key's fraction for the start pair
-   (``templates.start_pair``: D = F z / x_D, the reflux ratio from
+   feed's flow and mole fractions for the start pair (``templates.start_pair``: D = F z
+   / x_D, with z the light key's fraction, the reflux ratio from
    ``case_basis.default_reflux`` on ``case_basis.alpha_from_boiling_points``; the
-   heavy key is the component that boils next above the light key; an error of
+   heavy key is the component that boils next above the light key among the components
+   present in the column's feed, R35 (:func:`keys_of`); an error of
    ``case_basis`` is a named stop) and runs the column step (:func:`.column_step.run`:
    the column reset through the door, the start pair, then the final pair, purity with
    the reflux ratio, once the start pair has solved), passed when
@@ -195,6 +196,10 @@ class LoopDeps:
     """``"open"`` in an open-book run (``--drawing-to-builder`` or ``--web``; section 9)."""
     drawing_to_builder: bool = False
     """``--drawing-to-builder``: the builder's calls carry the drawing (open book)."""
+    builder_try_s: float | None = None
+    """The free rounds' try length (s), when given (``__main__.agent_seam`` gives the
+    harness pin's with ``--agents on``). None: the stage asks :func:`builder_try_s` when
+    the agents are on (R39; :func:`loop_try_s`)."""
 
 
 @dataclass
@@ -424,16 +429,37 @@ def fork_build_writes(
 # -- the column, the pre-round and the start pair -------------------------------------------
 
 
+class HarnessMissing(RuntimeError):
+    """The agents are on and B-S2's harness (``agents._harness``) cannot be imported, so
+    the builder's try length has no pin to come from (R39). It is the command's error
+    exit, before HYSYS starts: the try length is never 0 with the agents on (the
+    advising session's ruling of 2 Dec, about 23:59 UTC: 0.0 in no tree)."""
+
+
 def builder_try_s() -> float:
     """The longest one try of the builder's call may take: the harness pin's
     ``deadline_s`` for ``builder`` (B-S2's ``agents._harness``, on the int-gen builds),
     so that no free round starts that would run into the end reserve (review T9-r,
-    finding 6). 0 where the harness is not in the tree."""
+    finding 6). :class:`HarnessMissing` where the harness cannot be imported (R39)."""
     try:
         from ..agents._harness import pin_entry_for
-    except ImportError:
-        return 0.0
+    except ImportError as error:
+        raise HarnessMissing(
+            "the agents are on and B-S2's harness (sketch2sim.optim.agents._harness)"
+            f" cannot be imported, so the builder's try length has no pin: {error}"
+        ) from error
     return float(pin_entry_for("builder").deadline_s)
+
+
+def loop_try_s(deps: LoopDeps) -> float:
+    """The free rounds' try length (R39): 0 with the agents off, and the harness is not
+    read; else the deps' ``builder_try_s`` when given; else :func:`builder_try_s`, which
+    raises :class:`HarnessMissing` where the harness cannot be imported."""
+    if deps.run_agent is None:
+        return 0.0
+    if deps.builder_try_s is not None:
+        return float(deps.builder_try_s)
+    return builder_try_s()
 
 
 def prepare_column(
@@ -927,19 +953,33 @@ def read_feed(
     stream: str,
     component: str,
     order: Sequence[str],
-) -> tuple[float | None, float | None]:
-    """The stream's flow (kgmole/h) and the component's mole fraction; None when unknown."""
+) -> tuple[float | None, float | None, dict[str, float | None]]:
+    """The stream's flow (kgmole/h) and the component's mole fraction, None when unknown;
+    and the stream's mole fractions by component (``order``), each None when it is not a
+    number, and empty when the read does not give one value per component. R35 takes
+    the heavy key among the components whose fraction is above 0 (:func:`keys_of`)."""
     obj = lookup("stream", stream)
     try:
         flow = float(obj.MolarFlow.GetValue("kgmole/h"))
     except Exception:  # noqa: BLE001 - unknown
         flow = None
     try:
-        z = float(list(obj.ComponentMolarFractionValue)[list(order).index(component)])
+        read = list(obj.ComponentMolarFractionValue)
+    except Exception:  # noqa: BLE001 - unknown
+        read = []
+    try:
+        z = float(read[list(order).index(component)])
     except Exception:  # noqa: BLE001 - unknown
         z = None
+    fractions: dict[str, float | None] = {}
+    if len(read) == len(order):
+        for name, value in zip(order, read):
+            try:
+                fractions[str(name)] = float(value)
+            except (TypeError, ValueError):
+                fractions[str(name)] = None
     good = lambda v: v is not None and math.isfinite(v) and v > 0  # noqa: E731
-    return (flow if good(flow) else None), (z if good(z) else None)
+    return (flow if good(flow) else None), (z if good(z) else None), fractions
 
 
 def overhead_draw(
@@ -987,17 +1027,38 @@ def overhead_draw(
     )
 
 
-def keys_of(component: str, boiling: Mapping[str, float]) -> tuple[str, str]:
+def keys_of(
+    component: str, boiling: Mapping[str, float], feed_z: Mapping[str, Any]
+) -> tuple[str, str]:
     """The light key (the product component) and the heavy key: the component that boils
-    next above it."""
+    next above it among the components present in the column's feed (R35). ``feed_z``
+    holds the column feed's mole fractions by component, as the stage reads them before
+    the start pair (:func:`read_feed`). A component is present when its fraction is a
+    number above 0, as ``start_rule.bottom_keys`` takes its keys, so a component of the
+    case that is absent from the feed (a fraction of 0, or none given) is never the
+    heavy key. The named stop ``no_heavy_key`` when no component of the feed boils
+    above the product."""
     tb = boiling[component]
-    heavier = sorted((t, c) for c, t in boiling.items() if t > tb)
+    present = {str(c) for c, x in feed_z.items() if _in_feed(x)}
+    heavier = sorted((t, c) for c, t in boiling.items() if t > tb and c in present)
     if not heavier:
         raise LoopStop(
             "no_heavy_key",
-            f"no component boils above {component}: the start pair has no heavy key",
+            f"no component of the column's feed boils above {component}: the start pair"
+            " has no heavy key",
         )
     return component, heavier[0][1]
+
+
+def _in_feed(fraction: Any) -> bool:
+    """A mole fraction that is a finite number above 0: the component is in the feed."""
+    if isinstance(fraction, bool):
+        return False
+    try:
+        x = float(fraction)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(x) and x > 0.0
 
 
 def start_proposals(
@@ -1258,6 +1319,9 @@ def run_loop_stage(
             )
         # the start rule takes a product at the top: else a named stop before HYSYS
         overhead_draw(build, str(case.column_label), product)
+        # the free rounds' try length, before HYSYS and any model call: with the agents
+        # on and none in the deps, the harness pin's, else HarnessMissing (R39)
+        try_s = loop_try_s(deps)
     except d0_driver.D0DriverStop as stop:  # LoopStop, and D0's own (NoUtility)
         path = d0_driver.write_questions(
             Path(folder.path), stop, run_id=run_id, stage="loop"
@@ -1421,16 +1485,23 @@ def run_loop_stage(
 
         def column_action() -> Any:
             feed = case.plan.unit(case.column).feeds
-            flow, z = (
+            flow, z, feed_z = (
                 read_feed(lookup, feed[0], component, case.component_order)
                 if feed
-                else (None, None)
+                else (None, None, {})
             )
             log(
                 "column_feed",
-                {"stream": feed[0] if feed else None, "flow_kgmole_h": flow, "z": z},
+                {
+                    "stream": feed[0] if feed else None,
+                    "flow_kgmole_h": flow,
+                    "z": z,
+                    "feed_z": feed_z,
+                },
             )
-            if flow is None or z is None:
+            # the heavy key is taken among the feed's components (R35), so the feed's
+            # fractions, one per component, are needed as much as its flow and z
+            if flow is None or z is None or not feed_z:
                 report = read_status(lookup, case.plan)
                 raise LoopStop(
                     "column_feed_unknown",
@@ -1444,7 +1515,7 @@ def run_loop_stage(
                         }
                     ],
                 )
-            light, heavy = keys_of(component, boiling)
+            light, heavy = keys_of(component, boiling, feed_z)
             top = next(
                 (
                     float(p.value)
@@ -1500,6 +1571,7 @@ def run_loop_stage(
                     "feed": feed[0],
                     "flow_kgmole_h": flow,
                     "z_light": z,
+                    "feed_z": feed_z,
                     "x_distillate": purity,
                     "keys": [light, heavy],
                     "boiling_points_C": {light: boiling[light], heavy: boiling[heavy]},
@@ -1621,7 +1693,7 @@ def run_loop_stage(
             images_b64=(image_b64,) if deps.drawing_to_builder else (),
             fixed_order=PlainChooser().order,
             io_s=OPEN_S,
-            try_s=builder_try_s() if deps.run_agent is not None else 0.0,
+            try_s=try_s,
         )
         parts = [
             Part("round0", round0_action, lambda last: tally.test(last, rounds.resets)),

@@ -533,9 +533,13 @@ def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
     def run_agent(**kwargs):
         return None
 
+    def pin_entry_for(agent):  # made up: the pin's deadline for any agent (R39)
+        return types.SimpleNamespace(deadline_s=77.0)
+
     package = types.ModuleType("sketch2sim.optim.agents")
     harness = types.ModuleType("sketch2sim.optim.agents._harness")
     harness.AgentContext, harness.run_agent = AgentContext, run_agent
+    harness.pin_entry_for = pin_entry_for
     package._harness = harness
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", package)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents._harness", harness)
@@ -543,6 +547,25 @@ def test_agents_on_takes_b_s2s_harness_with_a_context_in_the_run_folder(
     seam = command.agent_seam(folder, live=True)
     assert seam["run_agent"] is run_agent
     assert seam["agent_ctx"] == AgentContext(folder.path / "agents", True)
+    assert seam["builder_try_s"] == 77.0
+
+
+def test_agents_on_with_a_harness_without_its_pin_read_is_refused(
+    tmp_path, monkeypatch
+):
+    """R39: a harness that cannot give the builder's try length (no ``pin_entry_for``)
+    is refused at the seam, as a missing harness is, before any stage."""
+    import sys
+    import types
+
+    package = types.ModuleType("sketch2sim.optim.agents")
+    harness = types.ModuleType("sketch2sim.optim.agents._harness")
+    harness.AgentContext, harness.run_agent = object, lambda **kwargs: None
+    package._harness = harness
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", package)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents._harness", harness)
+    with pytest.raises(command.Refused, match="try length has no pin"):
+        command.agent_seam(command.RunFolder(tmp_path / "runs", "r1"), live=False)
 
 
 @pytest.mark.skipif(

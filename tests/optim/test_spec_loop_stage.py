@@ -233,6 +233,10 @@ def chain(tmp_path):
     hooks.loop = {
         "session_factory": lambda log: fake.session(log=log),
         "run_agent": Harness(),
+        # the free rounds' try length, given as the command's agent_seam gives the pin's
+        # (R39): 0.0, what the stage took on this branch before R39; the tests of R39
+        # (test_spec_loop_r35_r39.py) take it out or give their own
+        "builder_try_s": 0.0,
         "case_basis": helpers.STUB_CASE_BASIS,
         "properties": lambda session, components: {
             c: {
