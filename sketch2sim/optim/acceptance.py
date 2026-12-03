@@ -163,7 +163,7 @@ EXPECTED_DUTY_SIGN = {"heaterop": 1, "coolerop": 1}
 unit type, read in kW through its energy stream's ``HeatFlow.GetValue`` (a heater that
 heats and a cooler that cools both read a duty above zero; :data:`DUTY_SIGN_SOURCE`)."""
 DUTY_SIGN_SOURCE = (
-    "probe P1 (tools/hysys_probes/results/probe_20261029_041746.jsonl; registry entry "
+    "probe P1 of 29 Oct 2026 (its results file probe_20261029_041746.jsonl; registry entry "
     "energy_stream.HeatFlow.GetValue.call, verified): step read.A, a heater heating its feed "
     "to 600 C reads +2226.06 kW and a cooler cooling that stream from 600 to 40 C reads "
     "+2188.56 kW through their energy streams; step fail.heater_negative_duty, a heater whose "

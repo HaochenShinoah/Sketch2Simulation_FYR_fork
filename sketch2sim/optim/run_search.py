@@ -801,12 +801,16 @@ def left_behind(table: Any, before: frozenset[int] | None, sessions: Sequence[An
 F2_HAND_FILES: tuple[str, ...] = ("design_basis.json", "modelling_register.json")
 """The two hand-written files from which F2 writes its bench report (a bench run places
 them in its run folder; a chain run has neither)."""
-BENCH_MODULE = "python -m tools.bench.run_search_strict"
+BENCH_MODULE = "the bench launcher, the module run_search_strict of the repository's bench tools folder"
+"""The bench module named in words, never as a command line or a path: the chain's code
+holds no command that starts a bench module (P-S1's no-cs4 audit follows a command line
+written in a string of the chain; its request of 3 Dec, about 00:10)."""
 BENCH_F2_REFUSAL = (
     "this run folder holds F2's two hand-written files ({files}), and no bench costing is "
     "registered in this process: E1 would label the search with the chain's label, and F2's "
     "bench report, which loads the bench costing, would refuse the search's identity; start "
-    "a bench run through " + BENCH_MODULE + " (amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
+    "a bench run with " + BENCH_MODULE + ", which registers the bench costing first "
+    "(amendment 19, 19.3, D3; ruling (a) of 2 Dec)"
 )
 """The refusal (exit 2, before any HYSYS start) of a bench run started without the bench
 module: the search label depends on the costing registered when E1 reads it."""
@@ -815,8 +819,8 @@ COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
 cost engine (``cost_engine``). The strict engine of before the sprint is a bench engine:
 the launcher imports no strict cost module, and a bench run that needs it runs through
-``tools/bench/run_search_strict.py``, which gives the launcher its engine (amendment 19,
-19.3, D3)."""
+the bench launcher (:data:`BENCH_MODULE`), which gives the launcher its engine (amendment
+19, 19.3, D3)."""
 
 
 def _default_engine(
@@ -2429,7 +2433,7 @@ def main(
     prog: str = "python -m sketch2sim.optim.run_search",
 ) -> int:
     """The command line. ``make_engine``: the engine of a bench module that runs the
-    launcher with an engine of its own (``tools/bench/run_search_strict.py``; the run's
+    launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
     costing is then recorded as ``injected``); None: the chain's screening engine.
     ``prog``: the command as it was started, recorded in the run manifest (a bench
     module names itself, so that its command runs again as it ran)."""
@@ -2449,7 +2453,7 @@ def main(
         choices=COSTINGS,
         default="screening",
         help="CapEx: A-S2's screening estimate (the only one; a bench run with the strict "
-        "engine goes through tools/bench/run_search_strict.py)",
+        "engine goes through " + BENCH_MODULE + ")",
     )
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--deadline-min", type=float, required=True)
