@@ -1,5 +1,7 @@
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Thu 3 Dec, 19:04 UTC, at the word (amendment 48, f905eaf): B-S2's agents' commit 8283bea is in the gate build b8e6c0f, and so is 5f597b8, where A1, A2 and A3 last changed** (`git merge-base --is-ancestor` gives yes for both; B-S2's branch went into the build at c53817b; 32.3, item 2). **6 of the 24 agent-check calls are used before the three calls of NG1 (c); 9 after them.** The three calls run now from b8e6c0f, beside the reruns, with no HYSYS, and end by 21:30 (48.2, item 5).
+
 **Thu 3 Dec, about 18:25 UTC: Haochen's word on A3's tables is "Both" (about 18:17; the advising session's message of 18:20). The exact changes are written before the build, in section "Both additions to A3's tables: the exact changes", as item 5 of the message asks. The build starts after tonight's three calls are accepted.**
 - **For the prompt audit:** `SYSTEM_PROMPT` stays. The user-message template gets one changed flags line and two new lines, quoted word for word in section 3 there.
 - **The allowed-cells check and `record_check` do not change.** `recheck`, in A3's file, becomes format-aware, so every answer stored in format 1 still passes item 5. Tonight's answer is checked by running `recheck` on it, as well as by a test.
