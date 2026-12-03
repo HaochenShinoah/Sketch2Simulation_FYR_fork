@@ -259,7 +259,7 @@ How A-S1 builds them:
 - A-S3 reviews both, from a patch in the advising session's notes folder; A-S2 reads them against D2;
 - the list of 38.2, item 9 (the in-process tests on a chain base that now run with the bench label) comes with them.
 
-**BUILT LOCALLY, NOT PUSHED (3 Dec, 09:36 to 09:50 by the clock).** Three commits on the side branch `sprint/a-s1-guards-local`, from this branch at 0e1fad2:
+**BUILT LOCALLY, NOT PUSHED (3 Dec, 09:36 to 09:50 by the clock).** Three commits on the side branch `sprint/a-s1-guards-local`, from this branch at 0e1fad2, and two more at 12:09 for A-S3's two nits ("A-S3's review" below):
 - 0affbe7, the tests, first:
   - the harness `a_s1_fresh_run.py` gets the way `bench-flat`: a flat bench base, a run folder without the two hand-written files, the launcher alone. The ways `bench-alone` and `bench-flat` now pass the launcher by name;
   - the new test `test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys` expects exit 2, no session, the bench module named in the refusal, and no strict module loaded at the end;
@@ -271,7 +271,7 @@ How A-S1 builds them:
     - Step 0's refusal stays.
   - (ii) `pareto_run.py`: `main()` imports `scenario_run` after it reads its arguments and before `finish_nominal_search`. That import loads `scenario_evidence` and `metrics_engine`. It is inside `main()`, never at the module's import, as 40.3, item 4, rules.
 - 565f060, tests only (40.3, item 4, A-S2's second point): `test_pareto_run.py` gets the autouse fixture `bench_costing_registered`, like a2db818's, because `test_finish_and_repeat_stopped_e3` makes its search in the test's own process. The test of 38.2 (ii) keeps its own registration line.
-- FOR REVIEW: `A-S1_guards_38_2.patch` in the advising session's notes folder (0e1fad2..565f060, the three commits; regenerated at 10:12 with the test run's outcome), with `A-S1_guards_38_2_review.md` (what changes, and the points for A-S3 and for A-S2's reading against D2).
+- FOR REVIEW: `A-S1_guards_38_2.patch` in the advising session's notes folder (0e1fad2..3ca9894, the five commits; regenerated at about 12:13 with A-S3's two nits), with `A-S1_guards_38_2_review.md` (what changes, and the points for A-S3 and for A-S2's reading against D2).
 - THE TEST RUN, 09:52 TO 10:08:07 BY THE CLOCK (the seat free since 09:39, 40.7, item 1), with proposal 1's: ALL AS EXPECTED. No HYSYS (the fake backend).
   - Each pytest ran as `$env:PYTHONPATH = '<tree>'; python -m pytest -q -rfEs -p no:cacheprovider --basetemp=<TEMP>\a1o_<step> <nodes>` from its tree, with the fork's `.venv` Python. Each tree is an export (`git archive`) of the build 9c49c86:
     - `base`: the build as it is;
@@ -298,6 +298,30 @@ How A-S1 builds them:
   - Why it counts: the audit follows every import of a module it reaches, inside functions too, one hit per import line. The launcher, an entry module, imports `pareto_run` for F1.
   - When it goes: if proposal 2's part (iii) lands (ways (a) and (b)), the launcher no longer imports `pareto_run`. Under way (c) it joins the listed hits.
   - Guard (i) adds none.
+- A-S3'S REVIEW (amendment 42, 42.4; its message to A-S1, read by 12:08 by the clock): NO BLOCKER, NO SHOULD-FIX, TWO NITS. A-S3 read the three commits with `git show`, and one independent read-only reader, given only the code and the rulings, found the same. A-S3's check of `test_pareto_run.py` alone passes.
+  - ITS READING:
+    - guard (i) has the right condition and place: after `check_folder` and `check_image`, and before the drill check, the run name, the settings, A1, any write into the run folder and any HYSYS start. A chain base never meets it;
+    - in fresh interpreters on 0b94350 with the five files, importing `tools.bench.run_search_strict` registers the costing, and importing `run_search` or `pareto_run` alone registers nothing. So the crash smoke's path through the bench launcher is unchanged;
+    - guard (ii) sits inside `main()`, after the arguments and before `finish_nominal_search`, with nothing at import. 565f060's fixture works like a2db818's.
+  - ITS STEPS, on 0b94350 with each commit's files laid over it. This branch holds neither of A-S2's commits 0f1aad2 and ffea21e, and on this branch `test_pareto_run.py` passes whole at all four commits, so no step fails first here.
+    - `test_pareto_run.py`: 2 failed without the files and with 0affbe7, 1 failed with 192474a (node `[0]`, `ReportError`), 24 passed with 565f060;
+    - the CLI test fails with 0affbe7 and passes with 192474a and 565f060;
+    - test (i) gets exit 9 with 0affbe7 (the whole stand-in search ran) and passes with 192474a and 565f060.
+  - NIT 1 (`tests/optim/test_run_search.py:2416`): test (i) pins exit 2, no session, the bench module's name and an unregistered end, but not the guard's place. A guard moved below the settings or below C0's first write, still before HYSYS, keeps it green.
+    - FIXED in 3ba6d4b (tests, 12:09): `a_s1_fresh_run.py` reports whether the run folder exists after the run, and test (i) asserts that it does not. So a guard below C0's first write now fails it.
+    - Still open: the order among the steps before C0's first write (the drill check, the run name, the settings and A1). The test runs with the agents off, so none of those steps writes anything or calls a model there.
+  - NIT 2 (`sketch2sim/optim/run_search.py:824` to `830`): `BENCH_BASE_REFUSAL`'s reason, F2's refusal after the whole search, holds only at the engine arm, because F1 and F2 run only there (step 9). The refusal also meets a random or LHS run and a dry run, as 38.2 (i) names no arm.
+    - FIXED in 3ca9894 (code, 12:09): the words say that at the engine arm F2's bench report would refuse the identity, and ask every run on a bench base, at any arm and a dry run too, to start with the bench module.
+    - The refusal itself, its place and its exit do not change.
+  - THE TEST RUN OF THE TWO FIXES, 12:10:44 TO 12:14:42 BY THE CLOCK: AS EXPECTED. No HYSYS (the fake backend), no model call, and no marker stood.
+    - The trees are exports of the midday build 0b94350. The guards' five files are equal at 0e1fad2 and at 0b94350 (checked first), so each tree is the export with one commit's five files laid over it.
+    - Script: `A-S1_nits_run.py`; its log: `A-S1_nits_run_log.json`. Both are in the advising session's notes folder.
+    - THE NIT, SHOWN: guard (i) moved below C0's first write (`begin_invocation`), with the test as reviewed (565f060): "1 passed in 3.94s".
+    - FAILING FIRST: the same move with 3ba6d4b's test: "1 failed in 4.15s", on `assert result["run_folder"] is False` (`assert True is False`): exit 2 and no session, but the run folder had been made.
+    - PASSING:
+      - 3ba6d4b's test on the guards as built: "1 passed in 3.59s";
+      - with 3ca9894: test (i) "1 passed in 3.74s". The driver's `bench-flat` run gives exit 2, no session and no run folder, and its last lines carry the new words;
+      - with 3ca9894, each file alone: `test_run_search.py` "128 passed in 133.96s (0:02:13)", `test_pareto_run.py` "24 passed, 18 warnings in 59.49s", `test_run_search_strict.py` "3 passed in 1.17s", `test_plain_base.py` "88 passed in 5.18s".
 
 **38.2, ITEM 9: THE IN-PROCESS TESTS ON A CHAIN BASE THAT RUN WITH THE BENCH LABEL.** There are three runs, all in `test_run_search.py`. At 9c49c86 it is the only test file that runs the launcher in-process on a chain base (by a `git grep` of the tests for a chain-stage base and for the launcher's runs):
 - `test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files`;
@@ -713,7 +737,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, 11:50 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, 12:15 by the clock; A-S1 under machine A's account of about 01:00; read this first, then the block of 00:40 below, which still holds where this one says nothing).**
 
 - SINCE 09:06. Amendments 37 to 42 and the advising session's messages of 08:42 and 08:48 are under "Decisions received". Where they differ from the bullet NEXT below, they come first.
   - DONE:
@@ -724,11 +748,11 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
     - 40.4, item 3: the audit's exit 1 on a bench run, and exit 0 with no hit on a chain run of record (section "The audit's exit 1 on a bench run" at the top).
   - NEXT, in this order:
     - (7) THE TWO GUARDS of 38.2, item 6: guard (i) in `run_search.py` and guard (ii) in `pareto_run.py`, with the list of 38.2, item 9.
-      - BUILT LOCALLY, NOT PUSHED (09:36 to 09:50): 0affbe7 (tests), 192474a (code) and 565f060 (the fixture of 40.3, item 4) on the side branch `sprint/a-s1-guards-local`, from 0e1fad2. The list of 38.2, item 9, and the audit's one new hit (`pareto_run.py:721`) are in section "The label" at the top.
-      - The patch for A-S3's review, with the points for A-S2's reading against D2, is in the advising session's notes folder (`A-S1_guards_38_2.patch`, `A-S1_guards_38_2_review.md`), with 565f060 since 10:12.
+      - BUILT LOCALLY, NOT PUSHED (09:36 to 09:50): 0affbe7 (tests), 192474a (code) and 565f060 (the fixture of 40.3, item 4) on the side branch `sprint/a-s1-guards-local`, from 0e1fad2; for A-S3's two nits, 3ba6d4b (tests) and 3ca9894 (the refusal's words), 12:09, on the same branch. The list of 38.2, item 9, and the audit's one new hit (`pareto_run.py:721`) are in section "The label" at the top.
+      - The patch for A-S3's review, with the points for A-S2's reading against D2, is in the advising session's notes folder (`A-S1_guards_38_2.patch`, `A-S1_guards_38_2_review.md`), regenerated at about 12:13 as 0e1fad2..3ca9894, the five commits.
       - THE TEST RUN, with proposal 1's, 09:52 to 10:08:07: ALL AS EXPECTED. The tests failed first and passed with the code. Each file passed alone, and all passed with both diffs. `test_a4_correction.py`, `test_agents_e2e.py` and `test_pareto_run.py` fail alone on the build 9c49c86 (exit 9 or F2's `ReportError`) and pass with the guards. The outcomes are in section "The label" and in proposal 1's section.
       - They are pushed only after the line that the build of Thu 20:00 is made, for the build of Fri 4 Dec, 12:00 (cherry-picked onto this branch; the new ids go into this note).
-      - A-S2 read them against D2: nothing breaks (42.4, item 1). A-S3 reviews them this afternoon from `sprint/a-s1-guards-local` and sends its findings to A-S1 at once (42.4, item 2). Each finding and what A-S1 does with it go here.
+      - A-S2 read them against D2: nothing breaks (42.4, item 1). A-S3'S REVIEW (42.4, item 2): no blocker, no should-fix, two nits, both FIXED (3ba6d4b, 3ca9894) and tested 12:10:44 to 12:14:42 as expected (section "The label", "A-S3's review"). A-S3 re-reads the two commits.
     - (8) WRITTEN (37.4, item 2; 38.4, item 5; section "Tonight's full agents-on search" at the top); nothing started:
       - (a) D1-2's profile with the agents on and `--crash-drill-after 25` on `runs\cs4_base_run6b` with `runs\cs4_inputs\cs4_search.xlsx`. The whole run takes 10.8 to 13.2 h, with F1 up to 306 min, above `WATCH_F1_MIN`. `--deadline-min 2370`;
       - 38.4, item 5, checked: `densify` gets 11 rows at n = 9 and none at n = 10 in the worst case. r of at most 6 leaves at least 10 at every n from 8 to 13;
