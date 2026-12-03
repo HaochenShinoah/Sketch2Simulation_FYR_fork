@@ -1223,15 +1223,44 @@ def test_a_stage_basis_under_answers_to_questions_is_checked_as_well(tmp_path):
     assert _problems(sheet, source) == ["check 6: answers_to_questions[0] (a9): a stage basis outside the list"]
 
 
-def test_a_stage_basis_on_an_entry_of_another_quantity_is_checked_for_its_value_only(tmp_path):
-    """Check 6: every stage_basis is "trays" or "theoretical". The page adds no check of the
-    key on an entry of another quantity (amendment 23, 23.7, item 5), so a right value there
-    passes, as a basis or a pressure basis on another quantity does in this check."""
+@pytest.mark.parametrize("value", ["trays", "theoretical", "trayz", None])
+def test_a_stage_basis_on_an_entry_of_another_quantity_fails_check_6(tmp_path, value):
+    """Check 6: the key stage_basis stands only on an entry of quantity stage_count or
+    feed_stage; on an entry of another quantity it fails, whatever its value, with one problem
+    (amendment 24, 24.4, items 1 and 2; ANSWERS_FORMAT.md at d28e8b4, the row stage_basis and
+    check 6). values[0] is the feed's flow."""
     sheet, source = _sheets(tmp_path)
+    sheet["values"][0]["stage_basis"] = value
+    assert _problems(sheet, source) == [
+        "check 6: values[0] (a5): a stage basis on a quantity other than stage_count or feed_stage"
+    ]
+
+
+def test_a_stage_basis_on_another_quantity_under_answers_to_questions_fails_as_well(tmp_path):
+    """Check 8 applies check 6 to every entry under answers_to_questions (amendment 24, 24.4)."""
+    sheet, source = _sheets(tmp_path)
+    answer = dict(sheet["values"][0], id="a9", stage_basis="theoretical")
+    sheet["answers_to_questions"] = [{"id": "q_made_up", "answer": answer}]
+    assert _problems(sheet, source) == [
+        "check 6: answers_to_questions[0] (a9): a stage basis on a quantity other than stage_count or feed_stage"
+    ]
+
+
+def test_the_chain_refuses_a_stage_basis_on_a_flow_before_any_stage(tmp_path):
+    """Amendment 24, 24.4: the chain's free stage checks refuses the sheet, so no stage that
+    spends starts (with --fork-from, stage basis would make its paid calls before the first
+    stage that loads the sheet with B-S1's loader)."""
+    setup = Setup(tmp_path)
+    sheet = json.loads(setup.case["answers"].read_text(encoding="utf-8"))
     sheet["values"][0]["stage_basis"] = "trays"
-    assert _problems(sheet, source) == []
-    sheet["values"][0]["stage_basis"] = "trayz"
-    assert _problems(sheet, source) == ["check 6: values[0] (a5): a stage basis outside the list"]
+    setup.case["answers"].write_text(json.dumps(sheet, indent=1), encoding="utf-8")
+    helpers.reseal(setup.case)
+    assert setup.main() == run_case.EXIT["checks"]
+    assert [c["child"] for c in setup.children()] == ["checks", "audit"]
+    assert (
+        "problem: check 6: values[0] (a5): a stage basis on a quantity other than stage_count or feed_stage"
+        in setup.text("answer_check.txt")
+    )
 
 
 def test_a_given_count_with_a_stage_basis_is_compared_with_its_line_as_before(tmp_path):

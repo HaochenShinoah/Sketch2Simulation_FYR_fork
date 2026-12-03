@@ -508,6 +508,8 @@ PRESSURE_BASES = ("absolute", "gauge")
 STAGE_BASES = ("trays", "theoretical")
 """The values of `stage_basis` on an answer entry (amendment 23, point 10; ANSWERS_FORMAT.md,
 check 6); an entry without the key is read as trays."""
+STAGE_BASIS_QUANTITIES = ("stage_count", "feed_stage")
+"""The only quantities whose entries may carry `stage_basis` (amendment 24, 24.4)."""
 NOT_GIVEN = "not given"
 AUDITED_CLASSES = ("comparison only", "production target")
 TEXT_KEYS = ("provenance", "citation")
@@ -961,8 +963,8 @@ def iter_entries(sheet: Mapping[str, Any]) -> Iterable[tuple[str, Any]]:
 def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> list[str]:
     """Checks 1 to 6 and 8 of ANSWERS_FORMAT.md; check 7 is the workbook's own command. The
     package may be the literal "not given" (USER_SHEET.md, section 3). Every `stage_basis`
-    on an entry is "trays" or "theoretical" (check 6, amendment 23); the page adds no check
-    of the key on an entry of another quantity (23.7, item 5), and the source sheet's lines
+    is "trays" or "theoretical" (check 6, amendment 23) and stands on an entry of quantity
+    `stage_count` or `feed_stage` (check 6, amendment 24, 24.4); the source sheet's lines
     carry none, so checks 2 and 4 do not compare it."""
     problems: list[str] = []
     if not isinstance(sheet, Mapping) or not isinstance(source, Mapping):
@@ -1005,8 +1007,11 @@ def answer_problems(sheet: Any, source: Any, source_sha256: str, case: str) -> l
             problems.append(f"check 6: {label}: a basis outside the list")
         if quantity == "pressure" and entry.get("pressure_basis") not in PRESSURE_BASES:
             problems.append(f"check 6: {label}: a pressure basis outside the list")
-        if "stage_basis" in entry and entry["stage_basis"] not in STAGE_BASES:
-            problems.append(f"check 6: {label}: a stage basis outside the list")
+        if "stage_basis" in entry:
+            if quantity not in STAGE_BASIS_QUANTITIES:
+                problems.append(f"check 6: {label}: a stage basis on a quantity other than stage_count or feed_stage")
+            elif entry["stage_basis"] not in STAGE_BASES:
+                problems.append(f"check 6: {label}: a stage basis outside the list")
         location = entry.get("location") if isinstance(entry.get("location"), Mapping) else {}
         if quantity in ("flow", "composition") and not (
             location.get("kind") == "stream" and location.get("role") == "feed"
