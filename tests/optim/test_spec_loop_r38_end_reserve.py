@@ -1,20 +1,39 @@
 """Task H10 of B-S1's helper sessions (amendment 22, 22.8, items 4 and 9; 22.4, item 5):
-the stand-in test of ``stage.END_RESERVE_S``.
+the stand-in test of ``stage.END_RESERVE_S``, and R38's cases (a) and (b).
 
 The interface is B-S1's (``B-S1.md``, section H10, at cbd074b). The end reserve is what
 stage ``loop`` keeps from the wall deadline after the loop. It must cover the save of
 ``built.hsc``, the close of the case, a worst quit of the session and the export, which has
 no deadline of its own. Each term is read from the code. The test reads the new constant
 ``stage.EXPORT_MEASURED_S`` with ``getattr``, so on the code before it the test fails at
-its own assertion. No HYSYS, no model call.
+its own assertion.
+
+R38 (REVIEW_C.md, at 182f17f of ``sprint/c-review``): no test failed when the read-back
+after the fold's removal of the stream was taken out of ``reflux_fold.py``. Cases (a) and
+(b) run stage ``d0``'s structure step on a stand-in whose ``Remove`` makes only part of the
+removal. They use the stand-ins of ``test_spec_loop_fold_wiring.py`` and
+``test_spec_loop_reflux_fold.py``, imported, not edited. No HYSYS, no model call.
 """
 
 from __future__ import annotations
 
 import inspect
+import json
 
 from sketch2sim.optim.hysys import HysysSession
+from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import stage
+
+from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+from .test_spec_loop_fold_wiring import (
+    FOLD_DIR,
+    FOLD_RECORD,
+    FoldSession,
+    driver_record,
+    fork_files,
+    fork_run,
+    run_stage_d0,
+)
 
 EXPORT_SPAN_S = 0.311
 """What runs after the save of ``built.hsc`` with no deadline of its own, as B-S1 measured
@@ -53,3 +72,97 @@ def test_the_end_reserve_covers_the_save_the_close_a_worst_quit_and_the_export()
         f" least {EXPORT_SPAN_S} s; {today}"
     )
     assert stage.END_RESERVE_S >= needed, today
+
+
+# -- R38: the structure step's read-back, and step 7's ends ----------------------------------
+
+RETURNED, ONWARD = "N4", "N5"
+"""The build's names of the returned stream and of the tee's onward outlet, as the
+stand-in case holds them (``StandinCase``: the column U1 with the feeds N1 and N4, the
+tee U2 with the outlets N4 and N5)."""
+
+
+class _PartRemoval:
+    """The main flowsheet's ``MaterialStreams`` of a stand-in case whose ``Remove`` makes
+    only part of the removal. "stays": the stream stays in the main flowsheet and leaves
+    the tee's outlets (case (a)). "tee_keeps": the stream leaves the main flowsheet and
+    stays among the tee's outlets (case (b))."""
+
+    def __init__(self, case, how: str):
+        self._case, self._how = case, how
+
+    @property
+    def Names(self):
+        self._case.calls.append("MaterialStreams.Names")
+        return tuple(self._case.streams)
+
+    def Remove(self, name):
+        self._case.calls.append(f"MaterialStreams.Remove({name})")
+        if self._how == "stays":
+            self._case.outlets.remove(name)
+        else:
+            self._case.streams.remove(name)
+
+
+class PartRemovalSession(FoldSession):
+    """``FoldSession`` in mode "feed": the tray section's ``DeleteFeedStream`` takes the
+    returned feed off the column only, so the structure step makes its ``Remove``. That
+    ``Remove`` makes only part of the removal (:class:`_PartRemoval`)."""
+
+    def __init__(self, how: str):
+        super().__init__("feed")
+        self.how = how
+
+    def open(self, path):
+        case = super().open(path)
+        case.Flowsheet.MaterialStreams = _PartRemoval(case, self.how)
+        return case
+
+
+def _fold_on(tmp_path, monkeypatch, how: str):
+    """Stage ``d0`` on a stand-in run folder with one fold, its structure step on a
+    :class:`PartRemovalSession`: the exit code, D0's calls, the session and the fold
+    record's ``structure``."""
+    folder, spec, build = fork_run(tmp_path)
+    before = fork_files(folder)
+    session = PartRemovalSession(how)
+    code, calls = run_stage_d0(folder, monkeypatch, session)
+    assert fork_files(folder) == before
+    out = folder.fork_output_dir / FOLD_DIR
+    record = json.loads((out / FOLD_RECORD).read_text(encoding="utf-8"))
+    assert driver_record(folder)["fold"] == record
+    return code, calls, session, record["structure"]
+
+
+def _the_fold_does_not_pass(code, calls, session, structure) -> dict:
+    """The structure step ends at the removal's line, which reads back wrong: no release
+    and no save, the case is closed, the error exit, and D0 does not run. Returns the
+    removal's line."""
+    assert code == command.EXIT["error"] and calls == []
+    assert session.events == ["start", "open", "hold", "close", "quit"]
+    assert structure["ok"] is False and "structure step" in structure["error"]
+    assert structure["released"] is False and structure["saved"] is False
+    assert structure["closed"] is True
+    delete, remove = structure["lines"]
+    assert (delete["made"], delete["ok"]) == (True, True)
+    assert (remove["made"], remove["ok"]) == (True, False)
+    assert RETURNED in remove["error"]
+    return remove
+
+
+def test_r38_a_a_removal_that_leaves_the_stream_in_the_flowsheet_fails_the_fold(
+    tmp_path, monkeypatch
+):
+    code, calls, session, structure = _fold_on(tmp_path, monkeypatch, "stays")
+    remove = _the_fold_does_not_pass(code, calls, session, structure)
+    assert RETURNED in remove["read_back"]["material_streams"]
+    assert remove["read_back"]["tee_outlets"] == [ONWARD]
+
+
+def test_r38_b_a_tee_that_still_reads_the_returned_stream_fails_the_fold(
+    tmp_path, monkeypatch
+):
+    code, calls, session, structure = _fold_on(tmp_path, monkeypatch, "tee_keeps")
+    remove = _the_fold_does_not_pass(code, calls, session, structure)
+    assert RETURNED not in remove["read_back"]["material_streams"]
+    assert sorted(remove["read_back"]["tee_outlets"]) == [RETURNED, ONWARD]
