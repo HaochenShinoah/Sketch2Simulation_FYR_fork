@@ -2612,3 +2612,64 @@ def test_the_command_is_shown_only_by_a_usage_line_that_names_check():
     assert not shown("usage: python -m made.up.module checks [-h]\n")
     assert not shown("check\n")
     assert not shown("the check ran\nusage\n")
+
+
+# ---------------------------------------------------------------- amendment 33, 33.4, item 3 (a) and (b): the guard on the real module; colour
+
+B_S1_LOADER = helpers.ROOT / "sketch2sim" / "optim" / "spec_loop" / "answers.py"
+COLOURED_USAGE = (
+    "\x1b[1;34musage: \x1b[0m\x1b[1;35mpython -m sketch2sim.optim.spec_loop.answers check\x1b[0m [\x1b[32m-h\x1b[0m] \x1b[32mPATH\x1b[0m\n"
+    "\n"
+    "\x1b[1;34mpositional arguments:\x1b[0m\n"
+)
+COLOUR_KEYS = ("NO_COLOR", "PYTHON_COLORS", "FORCE_COLOR")
+
+
+def test_a_coloured_usage_line_still_shows_the_command():
+    """33.4, item 3 (b): the argparse of Python 3.14 and later colours its usage line on a
+    terminal, or anywhere under FORCE_COLOR or PYTHON_COLORS=1; the ANSI escape sequences are
+    taken out before the line is read, so colour neither shows nor hides the command."""
+    shown = run_case.check_command_shown
+    assert shown(COLOURED_USAGE)
+    assert shown("\x1b[1musage:\x1b[m python -m sketch2sim.optim.spec_loop.answers \x1b[1mcheck\x1b[m [-h] PATH\n")
+    assert not shown("\x1b[1;34musage: \x1b[0m\x1b[1;35mpython -m made.up.module\x1b[0m [-h] {run} ...\n")
+    assert not shown("\x1b[1;34musage: \x1b[0mpython -m made.up.module \x1b[1mchecks\x1b[0m [-h]\n")
+    assert not shown("\x1b[1;34mcheck\x1b[0m\n")
+
+
+def test_the_ask_runs_with_colour_off_whatever_the_chain_s_environment(tmp_path, monkeypatch):
+    """33.4, item 3 (b): the ask's child gets NO_COLOR=1 and PYTHON_COLORS=0 and no
+    FORCE_COLOR, also when the chain's own environment forces colour; every other child keeps
+    the chain's environment."""
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    monkeypatch.setenv("PYTHON_COLORS", "1")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    colour = {c["child"]: c["colour_env"] for c in setup.children()}
+    assert colour["loader_ask"] == {"NO_COLOR": "1", "PYTHON_COLORS": "0", "FORCE_COLOR": None}
+    for child in ("checks", "loader", "fork", "loop"):
+        assert colour[child] == {"NO_COLOR": None, "PYTHON_COLORS": "1", "FORCE_COLOR": "1"}, child
+    assert run_case.ASK_ENV == {"NO_COLOR": "1", "PYTHON_COLORS": "0"}
+
+
+@pytest.mark.skipif(
+    not B_S1_LOADER.is_file(),
+    reason="B-S1's sketch2sim/optim/spec_loop/answers.py is not in this tree; each build's suite runs this seam (amendment 33, 33.4, item 3 (a))",
+)
+def test_the_guard_lets_the_check_run_on_b_s1_s_real_module(tmp_path):
+    """33.4, item 3 (a): the ask runs as the chain runs it (its command, environment and
+    folder) against B-S1's real module of this tree, and the guard accepts the answer: exit 0
+    and a usage line that names check. The check itself, and every other child, stay the
+    stand-ins. A tree whose module has no command (a build before eb83f5d) fails here."""
+    setup = Setup(tmp_path)
+    stand_in = setup.hooks.child_command
+    setup.hooks.child_command = lambda child, argv: argv if child == "loader_ask" else stand_in(child, argv)
+    assert setup.main() == 0, setup.text("answer_check.txt")
+    asked = [e for e in setup.log() if e["event"] == "loader_ask"]
+    assert len(asked) == 1 and asked[0]["exit_code"] == 0 and asked[0]["command_shown"] is True, asked
+    assert [c["child"] for c in setup.children()][:3] == ["checks", "loader", "fork"]  # the real module answered the ask
+    answer = (setup.run / "stage_loader_ask.out.txt").read_text(encoding="utf-8")
+    assert run_case.check_command_shown(answer)
+    text = setup.text("answer_check.txt")
+    assert "B-S1's loader, the answer sheet loads: yes" in text and text.rstrip().endswith("result: pass")

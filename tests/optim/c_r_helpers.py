@@ -241,6 +241,7 @@ def child(name: str, plan_path: Path, argv: list[str]) -> int:
             "argv": argv,
             "live_env": os.environ.get("S2S_OPTIM_LIVE_LLM"),
             "client_timeout_env": os.environ.get("S2S_LLM_TIMEOUT"),
+            "colour_env": {key: os.environ.get(key) for key in ("NO_COLOR", "PYTHON_COLORS", "FORCE_COLOR")},
         }) + "\n")
     step = plan.get("stages", {}).get(name, {})
     code = int(step.get("exit", 0))

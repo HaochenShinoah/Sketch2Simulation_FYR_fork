@@ -488,6 +488,13 @@ as "the sheet loads", only when the ask ended with exit 0 and printed argparse's
 line naming ``check`` (:func:`check_command_shown`; B-S1's eb83f5d). A tree whose module
 holds B-S1's loader and not its command (a build before eb83f5d) ends both with exit 0 and
 prints nothing, so a check's exit 0 alone does not show that it ran."""
+ASK_ENV = {"NO_COLOR": "1", "PYTHON_COLORS": "0"}
+"""Amendment 33, 33.4, item 3 (b): the ask's child runs with argparse's colour off (Python
+3.14 on colours a terminal, or anywhere under FORCE_COLOR or PYTHON_COLORS=1; 3.13, machine
+C's, writes none). The child also gets no ASK_ENV_DROP, and :func:`check_command_shown` takes
+out ANSI escape sequences before it reads a line."""
+ASK_ENV_DROP = ("FORCE_COLOR",)
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 SETTINGS_EXITS = {2: "workbook_refused", 3: "blank_rows", 4: "run_folder"}
 EXIT_NAMES = {
     "checks": SETTINGS_EXITS,
@@ -2302,6 +2309,9 @@ class Chain:
         env = dict(self.env)
         if runs_live(self.args, child):
             env[LIVE_ENV] = "1"
+        if child == "loader_ask":  # argparse's colour off (33.4, item 3 (b))
+            env = {key: value for key, value in env.items() if key.upper() not in ASK_ENV_DROP}
+            env.update(ASK_ENV)
         try:
             if child in CLIENT_TIMEOUT_AGENTS:
                 env[CLIENT_TIMEOUT_ENV] = str(self.client_timeout_s(child, deadline_s))
@@ -2662,10 +2672,11 @@ def chain_error_location(error: BaseException) -> str:
 def check_command_shown(text: str) -> bool:
     """Whether a module's answer to ``check --help`` shows the command check (amendment 31,
     31.3, item 3): a line that begins with argparse's "usage:" and names ``check`` as a
-    word."""
+    word, read without its ANSI escape sequences (33.4, item 3 (b))."""
+    lines = (ANSI_ESCAPE.sub("", line) for line in text.splitlines())
     return any(
         line.strip().lower().startswith("usage:") and re.search(r"\bcheck\b", line) is not None
-        for line in text.splitlines()
+        for line in lines
     )
 
 
