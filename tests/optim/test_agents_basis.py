@@ -913,6 +913,146 @@ def test_stage_basis_and_stage_d0_give_one_stop_name_for_a_neutral_bottoms_retur
     assert result.stop == pytest.importorskip(REAL_FOLD_MODULE).BOILUP_CODE  # the bottoms' own name
 
 
+# -- D0's test of a column's feeds, before the paid call (amendment 28, 28.3, item 4) ----------
+#
+# Stage d0 stops on a column with other than one feed (`two_column_feeds`), and stage basis
+# made its paid call before that stop. Now stage basis calls D0's own test on the folded build
+# through the seam (B-S1's d0_driver function) and stops by D0's name and question before its
+# call, as it stops on column_count. The first three tests give the stage a made-up test of the
+# feeds; the last two give it the chain's seam and run where B-S1's function is in the checkout.
+
+TWO_FEEDS = "two_column_feeds"
+TWO_FEEDS_QUESTION = {  # made up, of the form of D0's question (d0_driver.d0_arguments)
+    "id": "q_column_feeds_CO1",
+    "about": "CO1",
+    "asked": "which single stream feeds the column",
+    "feeds": ["Feed", "Stream S55"],
+}
+
+
+def fold_to_a_new_build(returned):
+    """``fold_away``, giving a new build object, so that a test can tell the folded build
+    from the build as read."""
+    fold = fold_away(returned)
+
+    def new_build(unit_view, topology, build, answers=None):
+        folded = fold(unit_view, topology, build, answers)
+        return dataclasses.replace(folded, build=SimpleNamespace(**vars(build), folded=True))
+
+    return new_build
+
+
+def made_up_feeds_test(stop):
+    """A made-up test of the feeds in place of D0's: it keeps each build that it is given and
+    returns ``stop``."""
+    seen = []
+
+    def column_feeds(build):
+        seen.append(build)
+        return stop
+
+    return column_feeds, seen
+
+
+def test_a_column_with_two_feeds_stops_by_d0s_name_before_the_call(tmp_path):
+    stop = ba.D0Stop(TWO_FEEDS, "the column 'CO1' has 2 feeds in the fork's build; D0 takes one", (TWO_FEEDS_QUESTION,))
+    column_feeds, seen = made_up_feeds_test(stop)
+    seam = dataclasses.replace(return_seam(fold_to_a_new_build("S55")), column_feeds=column_feeds)
+    folder, fake, result = run(tmp_path, GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=seam)
+    assert result.exit_code == 6 and result.stop == TWO_FEEDS and result.outcome is None
+    assert fake.calls == [] and not (folder / "agents" / "llm_calls.jsonl").exists()
+    (build,) = seen
+    assert build.folded  # D0's test is given the folded build
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (record["stop"], record["questions"]) == (TWO_FEEDS, [TWO_FEEDS_QUESTION])
+    assert "2 feeds" in record["message"] and record["fold"]["returned"] == ["S55"]
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
+def test_a_build_that_passes_d0s_test_of_the_feeds_goes_on_to_the_call(tmp_path):
+    column_feeds, seen = made_up_feeds_test(None)
+    seam = dataclasses.replace(return_seam(fold_to_a_new_build("S55")), column_feeds=column_feeds)
+    folder, fake, result = run(tmp_path, GOOD, units=RETURN_UNITS, streams=RETURN_STREAMS, seam=seam)
+    assert result.exit_code == 0, result
+    assert len(fake.calls) == 1 and len(seen) == 1 and seen[0].folded
+
+
+def test_the_seam_takes_d0s_own_test_of_the_feeds_and_gives_its_named_stop():
+    class Stop(RuntimeError):  # as D0's D0DriverStop: a code, a text and the questions
+        code = "stop"
+
+        def __init__(self, message, questions=()):
+            super().__init__(message)
+            self.questions = [dict(q) for q in questions]
+
+    class TwoFeeds(Stop):
+        code = TWO_FEEDS
+
+    given = []
+
+    def check(build):
+        given.append(build)
+        if build == "two feeds":
+            raise TwoFeeds("the column 'Q1' has 2 feeds in the fork's build; D0 takes one", [{"id": "q_column_feeds_Q1"}])
+
+    d0 = SimpleNamespace(D0DriverStop=Stop, **{ba.COLUMN_FEEDS_FUNCTION: check})
+    column_feeds = ba.column_feeds_from_d0(d0)
+    assert column_feeds("one feed") is None
+    stop = column_feeds("two feeds")
+    assert (stop.name, stop.questions) == (TWO_FEEDS, ({"id": "q_column_feeds_Q1"},)) and "2 feeds" in stop.message
+    assert given == ["one feed", "two feeds"]
+    # a d0_driver without the function (a build before B-S1's change): no such test before the call
+    assert ba.column_feeds_from_d0(SimpleNamespace(D0DriverStop=Stop)) is None
+
+    def broken(build):
+        raise KeyError("units")
+
+    # any other error of D0's code is no named stop: it goes up (the stage's exit 8)
+    with pytest.raises(KeyError):
+        ba.column_feeds_from_d0(SimpleNamespace(D0DriverStop=Stop, **{ba.COLUMN_FEEDS_FUNCTION: broken}))("a build")
+
+
+def real_seam_with_d0s_feeds_test() -> ba.Seam:
+    """The chain's seam with D0's own test of the feeds; skipped where B-S1's d0_driver has no
+    such function yet (B-S1's function meets stage basis on sprint/int-gen-1)."""
+    seam = real_seam()
+    if seam.column_feeds is None:
+        pytest.skip(f"B-S1's d0_driver.{ba.COLUMN_FEEDS_FUNCTION} is not in this checkout")
+    return seam
+
+
+FORK_RECORDS = Path(__file__).with_name("fixtures") / "fork_records"
+FORK_RECORD_FILES = {  # a file of the fixture: its place in a run folder
+    "step7_unit_view.json": ba.UNIT_VIEW,
+    "step9_topology.json": ba.TOPOLOGY,
+    "hysys_combined_latest.py": ba.BUILD_SCRIPT,
+}
+
+
+@pytest.mark.parametrize("case", ["cs4_p1", "cs4_section"])
+def test_the_fork_records_of_the_fixtures_pass_d0s_test_of_the_feeds(tmp_path, case):
+    seam = real_seam_with_d0s_feeds_test()
+    source = FORK_RECORDS / case
+    if not source.is_dir():
+        pytest.skip(f"no fixture {source} in this checkout")
+    folder = tmp_path / "run"
+    for name, place in FORK_RECORD_FILES.items():
+        (folder / place).parent.mkdir(parents=True, exist_ok=True)
+        (folder / place).write_bytes((source / name).read_bytes())
+    record = ba.load_fork_record(folder, seam)
+    assert seam.column_feeds(record.build) is None, (case, record.fold_stops)
+
+
+def test_the_folded_return_passes_d0s_test_of_the_feeds_and_the_record_as_read_does_not(tmp_path):
+    seam = real_seam_with_d0s_feeds_test()
+    folder, sheet = neutral_run(tmp_path)
+    record = ba.load_fork_record(folder, seam)
+    assert record.folded == ("W4",) and seam.column_feeds(record.build) is None
+    as_read = ba.load_fork_record(folder, dataclasses.replace(seam, fold=None))  # nothing folded
+    stop = seam.column_feeds(as_read.build)
+    assert stop is not None and stop.name == TWO_FEEDS  # D0's own name, from D0's own test
+
+
 # -- refused once for each check of STRUCTURE.md 4.3, then accepted --------------------------
 
 
