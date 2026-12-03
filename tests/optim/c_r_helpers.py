@@ -574,7 +574,7 @@ def make_plant(folder: Path, run: str) -> dict[str, Any]:
 
 
 # made-up deadlines per try for the stand-in pin (the chain must pass on whatever the pin says)
-STAND_IN_PIN = {"basis": 600.0, "reviewer": 300.0}
+STAND_IN_PIN = {"basis": 600.0, "reviewer": 300.0, "*": 600.0}  # "*": the longest of the whole pin
 
 
 def stand_in_pin(agents, timeout_s: float) -> dict[str, float]:
