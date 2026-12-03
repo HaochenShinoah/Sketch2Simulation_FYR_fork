@@ -58,10 +58,8 @@ NEXT STEP, in this order:
 4. Dues: A4's caps (A-S1's launcher line; A-S3's test `d43c612`) by Thu 3 Dec, 18:00, before the agents-on smoke; if the marker still holds the tests then, write so here. The restart limit by Fri 4 Dec, 10:00. The follow-ups by Fri 4 Dec, 12:00 (code).
 
 THE WATCH OF D1-2 (it ended with this session at 00:40).
-- What it does: once a minute it reads the marker `logs
-otes_A\HYSYS_IN_USE_A-S1.md` (gone means the run ended or died; one more `hysys_pid` line means a HYSYS restart) and the size of the search's `evaluations.jsonl` under `runs\cs4_s1_design_2\search\` (no growth for 45 minutes means a hang). It reads files only.
-- To arm it again: the Monitor tool with the command `sh "C:/work/Sketch2Simulation_FYR_fork/logs/notes_A/a-s3_watch_d12.sh"` (its state file `logs
-otes_A-s3_watch_d12_state.txt` keeps the stall clock across re-arms; a Monitor lasts at most 30 minutes, so arm it again on each expiry).
+- What it does: once a minute it reads the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` (gone means the run ended or died; one more `hysys_pid` line means a HYSYS restart) and the size of the search's `evaluations.jsonl` under `runs\cs4_s1_design_2\search\` (no growth for 45 minutes means a hang). It reads files only.
+- To arm it again: the Monitor tool with the command `sh "C:/work/Sketch2Simulation_FYR_fork/logs/notes_A/a-s3_watch_d12.sh"` (its state file `logs\notes_A\a-s3_watch_d12_state.txt` keeps the stall clock across re-arms; a Monitor lasts at most 30 minutes, so arm it again on each expiry).
 - Write a line here only if the run hangs (45 minutes without a new line), dies or ends; the check at the backbone's end is the advising session's.
 - What it saw (from `runs\cs4_s1_design_2\work\<run id>\session_log.jsonl`): the first HYSYS start at 21:59:35 (66.5 s), then 6 restarts, each after a step timeout at 60 s, at most 2 in a row, and every start between 17.7 and 29.5 s:
   - 22:07:26, restart 1; 22:08:54, restart 2 in a row (both on Morris row 4, the solve and its retry); row 5 solved in 5.9 s and the count went back to 0;
