@@ -439,11 +439,6 @@ def _web_run(chain, tmp_path, harness, *, web=True, pages=None):
     return code, out, made
 
 
-ENDS = (command.EXIT["ok"], command.EXIT["unsolved"])
-"""How these runs may end: the web step is round 0's, and what the column step makes of
-the fill's estimate of the condenser temperature is not this file's."""
-
-
 def _round0_passed(out: Path) -> bool:
     rounds = _jsonl(out / "rounds.jsonl")
     return ("round0", "passed") in [(r["part"], r["action"]) for r in rounds]
@@ -467,7 +462,9 @@ def test_a_web_value_takes_the_place_of_the_models_estimate_in_round_0(chain, tm
 
     code, out, made = _web_run(chain, tmp_path, harness)
 
-    assert code in ENDS and _round0_passed(out), _events(chain.folder, "stage_error")
+    assert code == command.EXIT["ok"] and _round0_passed(out), _events(
+        chain.folder, "stage_error"
+    )
     assert len(made) == 1
     assert harness.schemas()[:4] == [
         "drawing_values",
@@ -510,7 +507,9 @@ def test_a_web_value_that_the_doors_check_refuses_leaves_the_estimate(chain, tmp
         chain, tmp_path, harness, pages={URL: (FAR_PAGE, "text/html")}
     )
 
-    assert code in ENDS and _round0_passed(out), _events(chain.folder, "stage_error")
+    assert code == command.EXIT["ok"] and _round0_passed(out), _events(
+        chain.folder, "stage_error"
+    )
     [line] = _lines_of(out, SLOT)
     assert line["source"] == "llm" and line["value"] == ESTIMATE
     [step] = _events(chain.folder, "web_step")
@@ -527,7 +526,9 @@ def test_without_web_the_stage_makes_no_web_call(chain, tmp_path):
 
     code, out, made = _web_run(chain, tmp_path, harness, web=False)
 
-    assert code in ENDS and _round0_passed(out), _events(chain.folder, "stage_error")
+    assert code == command.EXIT["ok"] and _round0_passed(out), _events(
+        chain.folder, "stage_error"
+    )
     assert "web_searches" not in harness.schemas()
     assert "web_values" not in harness.schemas()
     assert not (chain.folder / "web").exists() and not _events(chain.folder, "web_step")
@@ -535,6 +536,30 @@ def test_without_web_the_stage_makes_no_web_call(chain, tmp_path):
     assert line["source"] == "llm" and line["value"] == ESTIMATE
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["book"] == "closed"
+
+
+def test_the_fills_estimate_of_a_partial_condenser_is_written_under_the_fills_call(
+    chain, tmp_path
+):
+    """Found with the web step: round 0 leaves a partial condenser's temperature to the
+    column step. When the fill gave it as the model's own estimate, the column step
+    writes it under the fill's call (by ``builder``, the fill's call id), as round 0
+    writes the fill's values, so the door takes it, and the stage ends ``ok``."""
+    harness = Harness(
+        estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")}
+    )
+
+    code, out, made = _web_run(chain, tmp_path, harness, web=False)
+
+    assert code == command.EXIT["ok"], _events(chain.folder, "stage_error")
+    fill = harness.call_of("slot_values")["call_id"]
+    goals = [
+        (x["part"], x["source"], x["ref"], x["by"], x["call_id"], x["ok"])
+        for x in _jsonl(out / "write_log.jsonl")
+        if x["object_name"].endswith("/Condenser Temperature")
+        and x["member"] in ("Goal.SetValue", "GoalValue")
+    ]
+    assert goals == [("column", "llm", fill, "builder", fill, True)]
 
 
 # -- the open slots --------------------------------------------------------------------

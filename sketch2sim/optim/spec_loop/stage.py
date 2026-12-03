@@ -860,12 +860,22 @@ def _gate_inputs(model: Any, **fields: Any) -> Any:
         ) from error
 
 
+def _start_item(start: Proposal | DoorItem) -> DoorItem:
+    """A start goal as the door takes it, with its template slot; one given as a
+    :class:`DoorItem` keeps the caller that it names (``by``, ``call_id``)."""
+    p = start.proposal if isinstance(start, DoorItem) else start
+    item = DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
+    if isinstance(start, DoorItem):
+        item.reason, item.by, item.call_id = start.reason, start.by, start.call_id
+    return item
+
+
 def start_column(
     session: Any,
     lookup: Callable[[str, str], Any],
     case: CaseObjects,
     *,
-    starts: Sequence[Proposal],
+    starts: Sequence[Proposal | DoorItem],
     every: Sequence[str],
     door: Door,
     log: Callable[[str, dict], None],
@@ -880,7 +890,9 @@ def start_column(
     door's block (``column_flowsheet.Reset``), then, under one hold, the start pair (and a
     partial condenser's temperature) switched on with the start goals and every other
     specification off; ``ActiveSpecifications.Names`` read back must equal the wanted
-    set, else a named stop."""
+    set, else a named stop. A start goal given as a :class:`DoorItem` is written under
+    the caller that it names (the fill's model call for its estimate of a partial
+    condenser's temperature: ``column_step.run``'s ``condenser_call``)."""
     column = case.column
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
@@ -908,11 +920,7 @@ def start_column(
         log("column_reset", {"column": column, "reason": "after the pre-round"})
     switches = switch_pair(column, pair, case.spec_names, keep, every)
     result = door.write(
-        [DoorItem(p) for p in switches]
-        + [
-            DoorItem(p, slot_for(p.object_kind, p.member, p.access, p.slot))
-            for p in starts
-        ],
+        [DoorItem(p) for p in switches] + [_start_item(s) for s in starts],
         part=part,
         round_=round_,
         by=by,
@@ -2185,6 +2193,10 @@ def run_loop_stage(
             )
         calls_made = list(first.call_ids)
         accepted.extend(first.proposals)
+        # who gave the fill's values: its model call (the builder) or the fallback; they
+        # are written under it, in round 0 and (a partial condenser's temperature) at
+        # the column step
+        fill_by = "builder" if first.source == "llm" else "fallback"
         # an open-book run's web step (--web; STRUCTURE.md section 9): after the fill,
         # before round 0; each value it keeps takes its slot's place in round 0
         web_items: list[DoorItem] = []
@@ -2254,7 +2266,7 @@ def run_loop_stage(
             labels = {
                 "part": "round0",
                 "round_": rounds.round_,
-                "by": "builder" if first.source == "llm" else "fallback",
+                "by": fill_by,
                 "call_id": first.call_id,
             }
             if not long:
@@ -2451,6 +2463,15 @@ def run_loop_stage(
                     condenser_origin=(
                         (condenser_t.source, condenser_t.ref)
                         if by_rule and condenser_t is not None
+                        else None
+                    ),
+                    # the fill's model estimate of it goes under the fill's call, as
+                    # round 0's values do (amendment 26, 26.5, item 6 (a))
+                    condenser_call=(
+                        (fill_by, first.call_id)
+                        if by_rule
+                        and condenser_t is not None
+                        and condenser_t.source == "llm"
                         else None
                     ),
                     goal_refs=dict(rule_refs) if by_rule else None,

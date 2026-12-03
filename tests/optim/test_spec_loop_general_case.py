@@ -667,6 +667,8 @@ def test_round_0_fills_the_slots_from_the_sheet_and_defaults_csv(chain):
         "Q1:reboiler_pressure_drop": (0.0, "DEFAULT", "REBOILER-DP"),
     }
     assert all(w["problems"] == [] for w in written)
+    # each under the fill's caller: without the agents the fallback, under no call
+    assert {(w["by"], w["call_id"]) for w in written} == {("fallback", None)}
     # the partial condenser's temperature has no answer (no reflux drum was folded into
     # the column) and no row: the one question of the fill
     (fill,) = _events(chain, "fill")
