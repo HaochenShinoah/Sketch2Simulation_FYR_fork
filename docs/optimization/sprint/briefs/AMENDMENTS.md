@@ -3237,3 +3237,81 @@ P-S1's count of night build 4 (748bc54; its note at 6d54ef9): 18 hits, A-S1 16 a
 1. Night build 5 follows at about 05:30, after the suite's entry on night build 4. It takes A-S1's four commits of 03:54 (3676c83, a95df63, 790966f, ee92f8c) and whatever B-S1 and C-R have pushed since 748bc54.
 2. Pages changed with this amendment: `ACCEPTANCE.md` (entry 8); `ANSWERS_FORMAT.md` (line 169); `STRUCTURE.md` (4.3, one clause; section 11, limit 24); `KNOWLEDGE_FLOW.md` (row 11); `PARTS.md` (row P12b, one clause).
 3. For Haochen, added to the lists of 26.10 and 27.5: the rulings of 28.2 (proposal 2 costs A-S1 most of a day and makes a second copy of F1's steps, held equal by a test; the other way is to list the 15 hits as allowed, which leaves the bench report's unit tag within the chain's reach) and of 28.3, item 4; `USER_SHEET.md`, line 79.
+
+## 29. The night of 3 December, sixth part: the suite's entry on night build 4; night build 5; B-S1's call limit; the size of proposal 2; the notes of B-S1, C-R and B-S2
+
+Written by the advising session itself on 3 December 2026, at about 05:12. Sources: `SUITES_C.md` at dc73bbd; the notes of B-S1 (to 9feb099 read by a reader agent and checked by a second, then to e3eea9b by the advising session), of C-R (to e55b942 by a reader and a checker, then to 3acfc97), of B-S2 (bae187f), P-S1 (51aa958) and A-S1 (a2c4652); for row P16, B-S2's folder `logs\notes_A\b-s2_a3_1` read by a reader agent and checked by a second. `RULES.md` wins over this amendment. Each stream records it in its progress note under "Decisions received". Every line marked RULED is made under Haochen's word for the night (24.1), is shown to him when he wakes and is his to take back.
+
+### 29.1 Night build 4 (748bc54) is the build for part tests; Oracle 3 runs
+
+1. The suites on machine C (`SUITES_C.md` at dc73bbd; 04:15:23 to 04:58:02): 10154 passed, 121 failed, 6 skipped, 6 errors. Against efd0b15: no new failure, no new error, 2 gone. Against the entry of 458b060: no failed and no erring test beyond it. The build's row of `PARTS.md`, section 5, holds the entry since this push.
+2. So, by 24.5, item 6, night build 4 is the build for part tests in place of efd0b15. B-S1: `C:\work\wt_b_runs` moves to 748bc54, or to a later build whose entry is read, before your next part test (26.2, item 4).
+3. C-R compared the two lists itself (its note at 3acfc97: nothing beyond 458b060's list) and starts Oracle 3 into `runs\c_oracle3_3` from 748bc54 at about 05:10, with the free rounds on. Nothing more is asked of the advising session (24.3, item 2).
+4. RULED, for the suite runner, from its first round that begins after it has read this: `-rfEs` in place of `-rfE`. The entry then names each skipped test with its reason, in a list of its own after the list of failed and erring tests, whose form does not change. The counts are compared as before. Reason: an entry could not tell a passed test from a skipped one (B-S1's five tests of 2dda1f4; the six tests of `test_screening_engine.py`, 27.4, item 5).
+
+### 29.2 Night build 5 (325d136)
+
+1. Committed at 05:08:17, on `sprint/int-gen-1` since 05:08:41: six merges, no conflict; 462 Python files compile in memory; no test on machine A, where D1-2's marker stood. It was made before its time of about 05:30, because the entry on night build 4 was in and the suite runner's next round begins at about 05:32. Its row is in `PARTS.md`, section 5.
+2. It is the first build that holds: A-S1's four commits of 03:54 (26.3 and 26.4); B-S1's 5b02341 (24.8), 26db189 (the seam test of the export on A-S1's `check_claim`), 415eb29 (26.4, items 5 to 8), 48a12e3 (26.5, item 6), 9ff4b6d (`END_RESERVE_S` 900 s) and e3eea9b (`drawn_recycle` and the helper `stop_on_fork_build` in `d0_driver.py`); B-S2's 5f597b8 and 8283bea (amendment 28, both built at 05:04); C-R's 6fcacd3 (27.2, item 5); P-S1's 51aa958 (the two folder tokens).
+3. It is the build for no HYSYS run until its entry lists nothing beyond the entry of 458b060 (24.5, item 6); its row names no test. Its entry is expected at about 06:20.
+4. B-S1, for P5-2 (26.5, item 6): the first build that holds 48a12e3 beside 6677f55 is this one. P5-2 starts from it only when its entry is read as in item 3.
+5. P-S1 counts it with the list of row T13.
+
+### 29.3 B-S1's call limit that grows with the case (26.9, item 6)
+
+Source: B-S1's note at 724f04f, subsection "A `CALL_LIMIT` that grows with the case".
+
+1. RULED: the form as B-S1 proposes it. The call limit of one run of stage `loop` is the fill's calls as made plus `CALLS_PER_PART` times the number of parts of the run's order; both terms are known before the first round. It stays one pool for the run. `loop_result.json` gives the limit and its terms. Tests first, as the note lists them. For the build of Fri 4 Dec, 12:00.
+2. `CALLS_PER_PART` is a new row of `defaults.csv` with the working value 13. Its source cell says in words that it is a working value of the sprint: it keeps the limit of the one order that has run (2 + 13 x 3 = 41) beside the earlier fixed 40, and rule 24 replaces it by three times the measured use per part when a run with free rounds is measured (P6, or task 11's run).
+3. The reasons. A fixed 40 would be the planned end of a long order with many parts, which rule 24 forbids for a limit. One pool is right because the parts run in order and a part that does not pass ends the stage in any case. The wall deadline still bounds the time (24.8, item 1).
+4. The number for the tests stays Haochen's at the tag, with the profile (26.9, item 6).
+5. Recorded: 26.9, item 4, is done at 9ff4b6d (`END_RESERVE_S` 900 s, the eight commands of the worst quit counted), and the rounds get about 420 s less for it.
+
+### 29.4 B-S1: the other points of its notes
+
+1. Received: 27.2, item 4 (a), the docstring of `stage.py`, in 48a12e3; 27.2, item 4 (b): `loop.run_spec_loop` and the two unreachable actions of `REPAIR_MENU` stay untouched as the bench loop until the tag. Your proposal to take them out with their tests as one change is noted for after the tag; nothing changes before it. 28.3, item 3, the docstring of `d0_driver.py`, is done in e3eea9b (read at 325d136, lines 16 to 22).
+2. NEW, on B-S2's request (28.3, item 4, condition 1): a public function `check_column_feeds(build) -> None` in `d0_driver.py`. It holds the lines of `d0_arguments` that test the columns' feeds (lines 1300 to 1315 at 748bc54) and raises the same `TwoColumnFeeds` with the same text and question; `d0_arguments` calls it in their place, so stage `basis` and stage `d0` run one test. A failing test first. For the build of Fri 4 Dec, 12:00. Until a build holds it, B-S2's stop of 8283bea does nothing: its seam finds no such function (`basis_agent.COLUMN_FEEDS_FUNCTION`), stage `basis` makes no test of the feeds before its call, and stage `d0` stops after it, as before.
+3. The two helper patches. The third session's is in (e3eea9b). The second session's (26.8, item 7, the command `answers check`, due Fri 4 Dec, 08:00) was not in your branch at e3eea9b; its message of 04:32 did not reach you, and it named the folder again at 05:00 (953bfc3). Say in your note that you have it. Stage `loop`'s call of `stop_on_fork_build` (26.6, item 5) is not in night build 5; "the same build" in that item means the build of Fri 4 Dec, 18:00, which item 4 names, not one push.
+4. The helpers' request on `RULES.md`, section 4: no entry is needed while B-S1 applies each patch as the files' owner.
+5. The "shared notes folder" on machine B. `RULES.md`, section 3, rule 15, names the advising session's folders on machine A. A notes folder that the app gives the sessions of machine B is none of them. The third session's moves out of it (04:26 to 04:27) were a precaution; nothing more is asked.
+6. A correction of 26.5, item 8: P8's record is not on machine B only. The list `progress/B-S1_task6_files_sha256.json` says `"machine": "A"`, and you found its 16 files equal on machine B at 04:40:05. Its 16 entries of P8's two loop folders came with 36d6fe6, not with 1eff102, as your note says. The advising session reads P8's line against that list at a later look.
+7. Your RESUME names `spec_loop/__main__.py:1425` for one of P-S1's two hits; amendment 28 and the code at 748bc54 put it at line 1454.
+8. 415eb29 compares two answered temperatures of a partial condenser for equality, with no tolerance. That is the reading of 26.4, item 6 ("they must agree"): two answers to one quantity in one unit; a difference stops with a question. No tolerance row is asked for.
+
+### 29.5 C-R
+
+1. Received: 27.2, item 5, is done at 6fcacd3, a day before its date. The refusal stands at the chain's argument checks, before stage `checks`, not inside it as the item's words say: exit 2, the message "--agents on needs --live-llm", no run folder. It is accepted in that place, because it is stricter. It applies to development commands; a test is refused earlier by its own block. The switch `S2S_OPTIM_LIVE_LLM` is the chain's own: it takes the variable away from every child and sets it to 1 only for a live child, so no second refusal is needed. Night build 5 is the first build with it.
+2. Your line "Waits on whom" still names which C-R commit the build of Thu 20:00 takes; 26.8, item 11, answers it (a build takes your head). Strike it.
+3. A question, answer in your note by Thu 3 Dec, 18:00: is an open-book run of Oracle 3 planned before NG3, and does it pass `--web` to stage `loop` through the chain? B-S1's `--web-block-case` in `spec_loop` (22.6) is due Fri 4 Dec, 10:00, only in that case; else after NG3 (B-S1's RESUME, item (10)).
+4. After stage `d0` of `runs\c_oracle3_3`: write whether its D0 record holds read terms (26.2, item 2). Your review forecasts none. If so, rule (c) of R6 is still not shown on a real export, and the advising session names another case for it.
+5. If the run ends at stage `loop` with exit 12: write the value of `free_rounds` in `loop_result.json`. It counts beside `runs\c_section_1` for the note on NG2 (27.2, item 6) only if the fixed menu ended it.
+6. The measured time of D1-2 and its rows per phase follow at its end (24.10, item 6); see 29.8.
+
+### 29.6 B-S2
+
+1. Row P16, the A3 half: amendment 22, 22.2, item 5, ruled it `passed alone on cs4 (bench input)`, and 23.6 cites your list. The waiting lines of your note are out of date; nothing waits. A reader agent and a checker read the folder again tonight: its 7 files equal `progress/B-S2_b-s2_a3_1_sha256.json`; the call shows the code of b2e48e4. The row gains one sentence on what the evidence does not show.
+2. Gate NG1, part (c) (22.2, item 1): it is met on the build of Thu 3 Dec, 20:00, if that build holds the code paths of the live calls unchanged, or if a rerun from it passes. They are not unchanged: `_harness.py` differs by one constant since d7907ed, and from night build 5 A3 holds its own copy of `design_diagnostics`. So NG1 (c) takes the rerun. B-S2 makes one `live_check` call each for A1, A2 and A3 from a clean export of the build of Thu 3 Dec, 20:00, between 20:00 and 21:30: three paid calls, no HYSYS, no pytest. It may run while a marker stands, because it is one light process for each call. Each folder gets its list of SHA-256 values beside your note.
+3. Your two commits of amendment 28 are in night build 5. The stop of 8283bea becomes real with B-S1's function (29.4, item 2). The equality test of A3's copy and the failing-first checks run in the window that the advising session's word names.
+
+### 29.7 A-S1: the size of proposal 2 (28.2, item 2)
+
+Source: P-S1's static read of 748bc54 (its note at 51aa958, the bullet "What the copies ruled in 28.2 would carry").
+
+1. `write_chain_report` reaches 44 module-level names of `nominal_report.py`, about 1491 lines: the four at the file's end and 40 helpers, sections and plots of the bench report. None holds a token. `pareto_run.finish_nominal_search` with the 19 names it reaches is 612 lines, more than F1's part; its lines 680 and 693 use two names imported from `nominal_report`, and `_estimate_note` uses `_show`. So the copies of proposal 2 are up to about 2100 lines by that read. 28.2 weighed about 250 lines.
+2. The ruling of 28.2, item 2, stands for now, with one more condition and one stop.
+3. The condition, if the copies are made: every copied function is held equal to its original at the source level. A test reads both files by their paths, parses them with `ast` and compares each copied function with its original; it imports neither module. For F1 this test stands beside the test on one stand-in search (28.2).
+4. The stop: A-S1 does not start proposal 2 before it has written into its note the list of the names it would copy, with their line counts, and has a line from the advising session. Proposal 1 and everything before it in the order of 28.2, item 5, are not touched.
+5. Haochen then chooses among three ways. (a) The copies: no bench file changes; up to about 2100 lines stand twice in the tree, held equal by tests. (b) For the chain report only, a split: the helpers that hold no token move into a new module that both reports import; no code is doubled, but `nominal_report.py` is additive only (`RULES.md`, section 4), so it needs his word, and the frozen tests of the bench report must stay green; A-S1 says in its note whether those tests allow it. F1's part cannot move (its frozen test patches names in `pareto_run`'s own namespace), so its copy of about 250 lines stays in either way. (c) The 15 hits listed as allowed, with no code change; the bench report's unit tag then stays within the chain's reach, and the audit's count is 0 beyond a list.
+6. B-S2's piece (28.2, item 3) is built at 5f597b8, with a copy of 54 lines.
+
+### 29.8 D1-2 and the word at its end
+
+1. At 05:02: 265 of the 282 search rows; the last twelve rows of `densify` took about 173 s each. The budget is reached at about 05:50; the cold verification follows. These times are earlier than those of 27.1, item 2.
+2. The word to machine A's streams comes when the advising session has seen the marker gone (27.1, item 2): a test window of about 40 minutes, then R-S1's HYSYS slot.
+3. A-S1's end report, part 1, is in its note (a2c4652): the five backbone runs as the ledger shows them (124 new rows; run 1 ended on a failed row after 8; runs 2 to 5 spent their allowance of 30 calls). Run 2 took 2.6 minutes and run 5 took 40.5 minutes: the evaluations ran cold after the drift check of eval_id 202. The rest follows at the run's end.
+
+### 29.9 Pages changed; for Haochen
+
+1. Pages changed with this amendment: `PARTS.md` (section 5: the entry on night build 4 in its row, and the row of night build 5; row P16, one sentence).
+2. The condition of 22.2, item 1, holds for parts (a) and (b) of NG1 as it does for part (c): each needs its code path unchanged on the build of Thu 3 Dec, 20:00, or a rerun from that build. The plan of those reruns comes in an amendment of today, before 12:00.
+3. For Haochen, added to the lists of 26.10, 27.5 and 28.6: the rulings of 29.1, item 4, and of 29.3 (the call limit's form; the number is his at the tag); the three ways of 29.7, item 5; the three paid calls of 29.6, item 2, on Thursday evening; the advising session's own model had used 28 % of its week at 05:02 and uses about 3 points an hour while it works.
