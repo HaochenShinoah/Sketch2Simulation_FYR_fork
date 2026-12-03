@@ -10,12 +10,14 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. Five named stops come before any call: a
+carries ``source`` ``fallback``: a named stop. Six named stops come before any call: a
 drawn return of a column that the chain's fold function reports and does not fold (by
 that function's own name, as stage d0 stops; amendment 20, 20.2.2, point 11); a unit of a
 type that the chain cannot build (``unit_type``: neither a type of the build stage's
 templates nor a ``from`` type of D0's closed list; ``STRUCTURE.md`` section 1); a fork
-record with no column, or with more than one (``column_count``); a reactor that the
+record with no column, or with more than one (``column_count``); a column that has
+other than one feed in the folded build (``two_column_feeds``: stage d0's own test,
+through the seam, with its name and question; amendment 28, 28.3, item 4); a reactor that the
 closed list turns into beds and whose outlet comes back into it through units with one
 inlet and one outlet only, as an interstage cooler does (``reactor_form``; amendment 22,
 22.9, item 2: no member of the closed list builds a loop through the reactor); and a
@@ -217,6 +219,16 @@ class FoldStop:
 
 
 @dataclass(frozen=True)
+class D0Stop:
+    """A named stop of stage d0 that stage basis meets before its paid call, by D0's own test,
+    with D0's name and question (``two_column_feeds``; amendment 28, 28.3, item 4)."""
+
+    name: str
+    message: str
+    questions: tuple[Mapping[str, Any], ...] = ()
+
+
+@dataclass(frozen=True)
 class Folded:
     """What the fold of the fork record gives stage basis: the folded step 7, step 9 and
     build (the input unchanged when nothing is folded), the returned streams that it
@@ -250,7 +262,10 @@ class Seam:
     list); ``default_stages(**inputs)`` is the DEFAULT stage rule; ``fold(unit view,
     topology, build, answers)`` is the chain's one fold of a drawn reflux return
     (amendment 20, 20.2.2, point 5; B-S1's ``reflux_fold.fold_returns``), giving
-    :class:`Folded` (None: nothing is folded)."""
+    :class:`Folded` (None: nothing is folded); ``column_feeds(build)`` is D0's own test of
+    the columns' feeds (B-S1's ``d0_driver`` function :data:`COLUMN_FEEDS_FUNCTION`;
+    amendment 28, 28.3, item 4), called on the folded build, giving the :class:`D0Stop`
+    that it raises or None (None in place of the function: no such test before the call)."""
 
     package_list: tuple[str, ...]
     resolve_package: Callable[[str], str]
@@ -261,6 +276,7 @@ class Seam:
     unit_types: frozenset[str]
     default_stages: Callable[..., Any] | None = None
     fold: Callable[[Mapping[str, Any], Mapping[str, Any], Any, Mapping[str, Any] | None], Folded] | None = None
+    column_feeds: Callable[[Any], D0Stop | None] | None = None
     origin: str = "stand-in"
 
 
@@ -303,6 +319,7 @@ def load_seam() -> Seam:
         fold=fold_from_spec_loop(
             d0_driver, lambda answers: AnswerSheet(path=Path("answers.json"), sha256="", data=answers)
         ),
+        column_feeds=column_feeds_from_d0(d0_driver),
         origin="spec_loop.d0_driver, spec_loop/defaults.csv, case_basis",
     )
 
@@ -404,6 +421,38 @@ def detection_only(found: Sequence[Any], unit_view: Mapping[str, Any], topology:
             )
         )
     return Folded(unit_view=unit_view, topology=topology, build=build, stops=tuple(stops), rule=DETECTION_RULE)
+
+
+COLUMN_FEEDS_FUNCTION = "check_column_feeds"
+"""B-S1's function in ``d0_driver`` that holds D0's own test of the columns' feeds: on a fork
+build it raises the named stop ``two_column_feeds`` (``TwoColumnFeeds``) with D0's question,
+as ``d0_arguments`` does, and returns when every column has one feed (amendment 28, 28.3,
+item 4; the request line to B-S1 in B-S2's note)."""
+
+
+def column_feeds_from_d0(d0_driver: Any) -> Callable[[Any], D0Stop | None] | None:
+    """The seam's ``column_feeds``: D0's own test of the columns' feeds, called on a build,
+    giving the named stop that it raises (its ``code``, its text and its questions), or None
+    when the build passes. Any other error of D0's code goes up. None when ``d0_driver`` holds
+    no such function (a build before B-S1's change): stage basis then makes no such test
+    before its call, and stage d0 makes it after, as before amendment 28."""
+    check = getattr(d0_driver, COLUMN_FEEDS_FUNCTION, None)
+    named = getattr(d0_driver, "D0DriverStop", None)
+    if check is None or named is None:
+        return None
+
+    def column_feeds(build: Any) -> D0Stop | None:
+        try:
+            check(build)
+        except named as stop:
+            return D0Stop(
+                name=str(stop.code),
+                message=str(stop),
+                questions=tuple(dict(q) for q in getattr(stop, "questions", ())),
+            )
+        return None
+
+    return column_feeds
 
 
 # -- the user sheet ----------------------------------------------------------------------
@@ -1696,6 +1745,21 @@ def run_basis(
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_COLUMN_COUNT, None)
+
+    if seam.column_feeds is not None:  # amendment 28, 28.3, item 4: D0's own test, before the paid call
+        feeds_stop = seam.column_feeds(record.build)  # the folded build, as stage d0 tests it
+        if feeds_stop is not None:
+            record_file = _questions_file(
+                run_id=run_id,
+                stop=feeds_stop.name,
+                message=feeds_stop.message,
+                questions=[dict(q) for q in feeds_stop.questions],
+                inputs=inputs,
+                fold=fold,
+            )
+            path = out_dir / QUESTIONS_FILE
+            write_json_atomic(path, record_file)
+            return BasisResult(EXIT["named_stop"], run_id, path, feeds_stop.name, None)
 
     loops = reactor_loops(record)
     if loops:  # amendment 22, 22.9, item 2: a reactor form that no member of the closed list builds

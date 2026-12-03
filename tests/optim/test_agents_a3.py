@@ -258,3 +258,48 @@ def test_recheck_finds_a_changed_table(folder):
 
 def test_the_schema_is_strict():
     assert strict_schema_problems(a3.SCHEMA) == []
+
+
+# -- A3's own copy of the F2 report's design diagnostics (amendment 28, 28.2, item 3) ----------
+
+
+def diagnostics_rows():
+    """Rows that take every branch of the diagnostics: the six converged rows of ``rows()``
+    and its failed row; a row of another base and one of another origin (both left out); a
+    purity above 1, a missing metric, both at once, no metrics block, a flag, an infinity and
+    an integer too large for a float in place of a number (each counted or left out); and
+    two rows that tie with the first on CapEx, OpEx and CO2e."""
+    out = rows()
+    full = {"capex_MUSD": 2.5, "opex_MUSD_y": 4.5, "co2e_kg_t": 2.5, "energy_GJ_t": 3.5, "purity": 0.95}
+
+    def row(eval_id, metrics, *, base=BASE, origin="init"):
+        return {"eval_id": eval_id, "base_case_id": base, "origin": origin, "gate": {"status": "ok"}, "metrics": metrics}
+
+    first = dict(out[0]["metrics"])
+    out += [
+        row(20, full, base="another-base"),
+        row(21, full, origin="search"),
+        row(22, {**full, "purity": 1.2}),
+        row(23, {k: v for k, v in full.items() if k != "energy_GJ_t"}),
+        row(24, {**{k: v for k, v in full.items() if k != "opex_MUSD_y"}, "purity": -0.1}),
+        row(25, None),
+        row(26, {**full, "co2e_kg_t": True}),
+        row(27, {**full, "capex_MUSD": float("inf")}),
+        row(28, {**full, "capex_MUSD": 10**400}),
+        row(29, {**first, "energy_GJ_t": 2.0}),
+        row(30, first),
+    ]
+    return out
+
+
+def test_a3s_own_design_diagnostics_equal_the_f2_reports_on_the_same_rows():
+    # the original stays in the report's module (additive only); a test may import it, the
+    # chain may not (test_agents_a1_note.py)
+    from sketch2sim.optim import nominal_report
+
+    for base in (BASE, "another-base", "no-such-base"):
+        mine = a3._design_diagnostics(diagnostics_rows(), base)
+        assert mine == nominal_report.design_diagnostics(diagnostics_rows(), base), base
+    mine = a3._design_diagnostics(diagnostics_rows(), BASE)
+    assert mine["ids"] == [1, 2, 3, 4, 5, 6, 29, 30] and mine["counts"]["missing_metric"] == 6
+    assert mine["relations"]["equal", "equal"] == 1 and mine["relations"]["left", "equal"] == 1

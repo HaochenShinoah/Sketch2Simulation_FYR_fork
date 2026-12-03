@@ -405,7 +405,6 @@ ALLOWED_MODULES = {
     "sketch2sim.optim.engine.space",
     "sketch2sim.optim.evaluator",
     "sketch2sim.optim.hysys.com_facts",
-    "sketch2sim.optim.nominal_report",
     "sketch2sim.optim.run_folder",
     "sketch2sim.optim.spec_loop.answers",
     "sketch2sim.optim.variables",
@@ -440,3 +439,17 @@ def test_the_chain_modules_import_only_allowed_modules(module):
             elif name not in ALLOWED_MODULES:
                 found.append(name)
     assert found == [], found
+
+
+BENCH_REPORT_MODULES = ("nominal_report", "pareto_run")
+"""The two bench modules of the no-cs4 audit (amendment 28, 28.2, items 3 and 4): no module
+that the chain reaches imports them anywhere, at the top, inside a function, or by a dynamic
+import with a written name."""
+
+
+@pytest.mark.parametrize("module", CHAIN_MODULES)
+def test_the_chain_modules_name_neither_module_of_the_bench_report(module):
+    """Amendment 28, 28.2, items 3 and 4: a chain module of B-S2's does not name either
+    module, so it imports neither in any form (A3 has its own copy of the diagnostics)."""
+    source = Path(a1.__file__).with_name(f"{module}.py").read_text(encoding="utf-8")
+    assert [name for name in BENCH_REPORT_MODULES if name in source] == []
