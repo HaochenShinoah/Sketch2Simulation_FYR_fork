@@ -99,6 +99,13 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**21:37 UTC, Thu 3 Dec: MACHINE C'S ENTRY ON `edd73ed` IS READ: NO NEW FAILURE, SO NOTHING TO FIX AND NO REPLY OWED** (amendment 50, 50.2, item 2).
+- **The entry:** `SUITES_C.md` on `sprint/c-suites` at `2751ef5`, read at 21:36. The run went from 20:49:15 to 21:33:39 UTC: 10437 passed, 123 failed, 6 skipped, 6 errors.
+  - Against `d9b1d79`: no new failure, no new error, none gone, none changed.
+  - The 83 tests more than on `d9b1d79` all passed. Among them are the 4 of `tests/optim/test_r_s1_package_write.py`, which is new in this build (errors and skipped are the same tests as before).
+- **No test of R-S1's files fails or errs.** `completion_exec.py` is named only in the text of a known M2 failure of `test_m2_first_e1_attestation.py` (Q1: "unqualified M2 planning source"). That text is word for word the same in the entry on `d9b1d79`, which does not hold `7d0fbec`.
+- **The watcher ended at 21:36:33.** Nothing is owed now. From Fri 4 Dec, 20:00: machine A, this folder, until Mon 08:00 (amendment 32, 32.2).
+
 **21:29 UTC, Thu 3 Dec: AMENDMENT 51, 51.3, ITEM 7, ANSWERED (read only; no run, no test).** Gate NG1 is met (amendment 51, `6e9292d` on `sprint/dec7`, pushed 21:26). Part (b) was read from R-S1's rerun folder (51.3).
 - **What `basis_change.reaction_sets` of `d0_record.json` lists, and why it is empty tonight although the command carried `--reactions`:**
   - The field lists the reaction sets already attached to the case's fluid package (`ReactionPackage.ReactionSets.Names`). D0 reads them before it switches the property package.
