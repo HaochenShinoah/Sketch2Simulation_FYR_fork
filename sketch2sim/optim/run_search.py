@@ -12,9 +12,12 @@ folder, ``optimizer.seed`` from ``--seed``); copies ``base.hsc`` into
 ``<run folder>/work/<run_id>/``; builds E2's engine (``make_engine``) and E1 on a
 ``HysysSession`` (or a stand-in); runs the four-phase engine through
 ``monitor.guarded_search``, or a random / Latin-hypercube baseline through the same
-evaluator at the same budget; then F1/F2 (``pareto_run.finish_nominal_search``) for the
-engine arm. Every E1 row gets a paper-ledger line (``paper_log``); every run writes the
-hypervolume curve (when the fixed frame exists) and ``paper_summary.json``.
+evaluator at the same budget; then, at the engine arm, F1 and the chain report for a base made
+by the chain (the chain module ``chain_report``, which holds copies of them), or F1 and F2's
+bench report for a bench base, which the bench module hands over (``finish_bench``): the
+launcher imports neither module of the bench report (amendment 28, 28.2, item 2). Every E1
+row gets a paper-ledger line (``paper_log``); every run writes the hypervolume curve (when the
+fixed frame exists) and ``paper_summary.json``.
 
 Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
 5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
@@ -69,9 +72,11 @@ from typing import Any
 import numpy as np
 
 from sketch2sim.optim import evaluator as e1
-from sketch2sim.optim import cost_engine, metrics, monitor, nominal_report, paper_log, recovery
+from sketch2sim.optim import cost_engine, metrics, monitor, paper_log, recovery
 from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
+from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
+from sketch2sim.optim.chain_report import write_chain_report
 from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.engine.config import optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
@@ -834,6 +839,17 @@ BENCH_BASE_REFUSAL = (
 bench base without a registered costing, whatever the run folder holds: at the engine arm F1
 writes F2's bench report for every base without ``handover.json`` (step 9). 38.2 (i) names no
 arm, so a run at another arm and a dry run are refused the same way."""
+BENCH_HOOK_REFUSAL = (
+    "this plain base holds no hand-over note (handover.json), so it is a bench base, whose F1 "
+    "and F2 at the engine arm write the bench report; the launcher loads no module of the "
+    "bench report, and no caller handed over F1 and F2 of a bench base (finish_bench); start "
+    "every run on a bench base, at any arm and a dry run too, with " + BENCH_MODULE + ", "
+    "which hands them over (amendment 28, 28.2, item 2 (iii))"
+)
+"""The refusal (exit 2, right after the base is loaded and the costing checked, before any
+HYSYS start) of a run on a bench base without ``finish_bench``. As for
+:data:`BENCH_BASE_REFUSAL`, no arm is named: every run on a bench base starts from the bench
+module, which hands them over."""
 
 COSTINGS: tuple[str, ...] = ("screening",)
 """``--costing``: A-S2's screening estimate by equipment class, priced by the chain's
@@ -1411,6 +1427,7 @@ def run(
     verify_front: bool = False,
     make_session: Callable[[Path], Any] | None = None,
     make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    finish_bench: Callable[..., Any] | None = None,
     make_lookup: Callable[[Any, pb.PlainBase], Any] | None = None,
     clock: Callable[[], float] | None = None,
     sleep: Callable[[float], None] | None = None,
@@ -1445,7 +1462,13 @@ def run(
     """Run one search; returns the exit code (module docstring). Every argument after
     ``verify_front`` is a seam for tests or for the CLI (``audit``: the no-cs4 audit of the
     run folder at the end, :func:`run_audit` when None; ``watchdog``: the run-level
-    watchdog, a :class:`Watchdog` over ``work/<run_id>/watchdog.txt`` when None)."""
+    watchdog, a :class:`Watchdog` over ``work/<run_id>/watchdog.txt`` when None).
+    ``finish_bench``: F1 and F2 of a bench base (a base without ``handover.json``), F2's bench
+    report included, called at the engine arm as ``pareto_run.finish_nominal_search`` is
+    (``search_dir, run_id=..., evaluator=..., bench_report=True``); the bench module hands it
+    over (:data:`BENCH_MODULE`), as the launcher imports no module of the bench report
+    (amendment 28, 28.2, item 2 (iii)). None: a bench base is refused (exit 2, before HYSYS);
+    a base made by the chain never uses it."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -1489,6 +1512,7 @@ def run(
                 )
             ),
             costing=costing if make_engine is None else "injected",
+            finish_bench=finish_bench,
             make_lookup=make_lookup or _default_lookup,
             clock=clock,
             sleep=sleep,
@@ -1681,6 +1705,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_BASE, f"plain base: {error}") from None
     if base.handover is None and not _bench_costing_registered():
         raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
+    if base.handover is None and a["finish_bench"] is None:
+        raise _Refused(EXIT_SETTINGS, BENCH_HOOK_REFUSAL)
     if drill_after is not None and base.kind == "test":
         raise _Refused(
             EXIT_SETTINGS,
@@ -2383,10 +2409,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             folder.update_invocation(ended=message)
         except monitor.ErrorExit as error:
             code, message = EXIT_ERROR, f"error exit: {error.kind}: {error.message}"
-        # 9. F1 for the engine arm, with or without a cold verification (the last HYSYS)
+        # 9. F1 for the engine arm, with or without a cold verification (the last HYSYS): for a
+        # base made by the chain the chain module's copy of F1 (its report follows, below), for
+        # a bench base F1 and F2 as the bench module handed them over (amendment 28, 28.2,
+        # item 2); the launcher imports neither module of the bench report
         if code == EXIT_DONE and arm == "engine":
-            from sketch2sim.optim.pareto_run import finish_nominal_search
-
+            finish_nominal_search = (
+                finish_chain_search if base.handover is not None else a["finish_bench"]
+            )
             f1_ran = True
             try:
                 if a["verify_front"] and wall() >= deadline_at:
@@ -2451,7 +2481,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             and base.handover is not None
         ):  # F2 on a base made by the chain, without the two hand-written files
             try:
-                chain_report = nominal_report.write_chain_report(
+                chain_report = write_chain_report(
                     search_dir,
                     outcome.verification,
                     outcome.delivery,
@@ -2696,11 +2726,14 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     make_engine: Callable[[Mapping[str, Any], Any, pb.PlainBase], Any] | None = None,
+    finish_bench: Callable[..., Any] | None = None,
     prog: str = "python -m sketch2sim.optim.run_search",
 ) -> int:
     """The command line. ``make_engine``: the engine of a bench module that runs the
     launcher with an engine of its own (the bench launcher, :data:`BENCH_MODULE`; the run's
     costing is then recorded as ``injected``); None: the chain's screening engine.
+    ``finish_bench``: F1 and F2 of a bench base, which the bench module hands over (``run``);
+    None: a bench base is refused.
     ``prog``: the command as it was started, recorded in the run manifest (a bench
     module names itself, so that its command runs again as it ran)."""
     args = command_parser(prog).parse_args(argv)
@@ -2734,6 +2767,7 @@ def main(
         optimizer=optimizer,
         costing="injected" if make_engine is not None else args.costing,
         make_engine=make_engine,
+        finish_bench=finish_bench,
         protected=args.protected,
         marker=args.marker,
         hv_frame=args.hv_frame,

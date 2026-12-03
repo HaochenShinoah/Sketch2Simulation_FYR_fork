@@ -15,6 +15,12 @@ bench tool, never a chain step:
 
 Every other argument is the launcher's (``python -m sketch2sim.optim.run_search --help``).
 
+The launcher imports neither module of F2's bench report (amendment 28, 28.2, item 2 (iii)):
+this module hands it F1 and F2 of a bench base, ``pareto_run.finish_nominal_search``, which
+writes the bench report from the two hand-written files (the launcher refuses a bench base
+without them, exit 2). A base made by the chain takes the chain module's copy of F1 and the
+chain report whichever module starts the launcher.
+
 The bench's metrics engine takes its full-study engine on one run name,
 :data:`FULL_STUDY_NAME`, and no bench run of the launcher uses it: before it calls the
 launcher, this module refuses that name in its four places (:func:`full_study_refusal`).
@@ -31,7 +37,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from sketch2sim.optim import metrics_engine, run_search
+from sketch2sim.optim import metrics_engine, pareto_run, run_search
 from sketch2sim.optim import plain_base as pb
 
 FULL_STUDY_NAME = "cs4_full_study"
@@ -97,7 +103,9 @@ ENGINES: tuple[str, ...] = ("screening", "strict")
 
 def run(*, bench_engine: str = "screening", **launcher: Any) -> int:
     """``run_search.run`` as a bench run: the bench costing is registered (this module
-    loaded the bench's engine), and the engine is the bench's choice: ``screening``, the
+    loaded the bench's engine), F1 and F2 of a bench base are handed over
+    (``pareto_run.finish_nominal_search``, unless the caller gives its own ``finish_bench``),
+    and the engine is the bench's choice: ``screening``, the
     launcher's own (or the one the caller gives), or ``strict``. A run that
     :func:`full_study_refusal` refuses prints ``refused: <the reason>`` through the
     launcher's ``echo`` and returns its exit code, and the launcher is not called."""
@@ -110,6 +118,7 @@ def run(*, bench_engine: str = "screening", **launcher: Any) -> int:
         return code
     if bench_engine == "strict":
         launcher.update(make_engine=strict_engine, costing="injected")
+    launcher.setdefault("finish_bench", pareto_run.finish_nominal_search)
     return run_search.run(**launcher)
 
 
@@ -129,7 +138,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"refused: {reason}")
         return code
     make = strict_engine if known.bench_engine == "strict" else None
-    return run_search.main(rest, make_engine=make, prog=prog)
+    return run_search.main(rest, make_engine=make, finish_bench=pareto_run.finish_nominal_search, prog=prog)
 
 
 if __name__ == "__main__":
