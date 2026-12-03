@@ -118,6 +118,11 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 45** (`efe7088` of `sprint/dec7`, committed at 16:29:29 UTC). This session read it at 16:50 UTC on its timer, after `git fetch`. The 4249 lines before it are the same as in this session's copy of the file at `f3e67bc`.
+  - Haochen wrote again at about 15:46, so the night word of amendment 24 has ended: the advising session proposes and Haochen decides, as before the night. The rulings of amendments 24 to 44 stand until he takes one back.
+  - `RULES.md` changed in one line (blob `66dc4f8`, compared with this session's copy of blob `d05ce44`): section 6 gains an exception, by Haochen's word of about 15:52, under which B-S1 commits byte copies of five files of its NG1 (a) rerun's folder beside its note (45.4, item 5). It gives this session nothing to do.
+  - No item names this session. 45.4: B-S1 starts its rerun of part (a) at the advising session's word of about 19:00 that names the gate build; B-S1's message before it holds this session's pytest, as before. 45.7: the build of about 16:00 is `2ee713c`, with no change of code against `0b94350`. 45.8: B-S1 checks Haochen's copy of F62-1 on machine B.
+  - This session goes on with the timer of Haochen's message of about 02:35 until Haochen says otherwise.
 - **Amendment 44** (`f3e67bc` of `sprint/dec7`, committed at 14:10:11 UTC). This session read it at 14:19 UTC on its timer, after `git fetch`. The 4216 lines before it are the same as in this session's copy of the file at `d70d2e6`, and `RULES.md` is unchanged.
   - No item names this session. 44.1: the advising session's suite run on machine A at `0b94350` (25 failed, 10455 passed, 6 skipped; nothing beyond the known 25) makes `0b94350` a build for part tests and machine A's baseline. 44.2: machine B works (B-S1 and its two helper sessions recorded amendment 43 between 13:48 and 13:50; this session's commit is `b7f7ee4`), and machine C is taken as stopped.
 - **Amendment 43** (`d70d2e6` of `sprint/dec7`, committed at 13:29:29 UTC). This session read it at 13:48 UTC on its timer, after `git fetch`. The 4173 lines before it are the same as in this session's copy of the file at `c0d8b68`, and `RULES.md` is unchanged.
