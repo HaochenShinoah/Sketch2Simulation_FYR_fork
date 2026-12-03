@@ -24,6 +24,20 @@
 
 **HYSYS IN USE BY A-S1 SINCE 17:48:56 (2 Dec): row F1-2, the fresh bench search with the plateau rule switched off** (agents off, `--verify-front`, `--optimizer stopping.hv_window=1000`; marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`; wall deadline 21:48:58, then F1's re-solves; own HYSYS PID 57256; from `C:\work\wt_a_runs` at f72b66e, which nobody moves while it runs). While it holds HYSYS, no full suite runs on machine A (amendment 13, 13.3, point 4), and A-S1 runs no test file at all there. Row F1-1 ENDED at 17:46:26 with exit 5 (G1's restart limit at Morris row 24; "Tries", F1-1); the slot was free from 17:46:26 to 17:48:56. Earlier, kept: HYSYS in use by A-S1 from 17:15:41 (row F1-1, from `C:\work\wt_a_runs` at bc1d5d7). Earlier, kept: **HYSYS slot free since 16:47:57** (2 Dec: the rerun of the bench test of P10, row P10-2 under "HYSYS runs", PASSED and ended at 16:47:57; each of its four HYSYS sessions ended its own HYSYS and removed the marker; only 16716 and 24848 listed after). `C:\work\wt_a_runs` stays detached at bc1d5d7 (switched there by A-S1 at 16:43:45 from 0172814, with no run in it and no marker; `git status` clean). A-S1's next HYSYS is the fresh bench search (RESUME step 3b), which starts only once R-S1's note says that its d0 part test has ended or does not run now. Earlier, kept: the slot was free from 16:09 (P10-1 ended at 16:09:29); `C:\work\wt_a_runs` was switched by A-S1 at 16:05 from dec296a to 0172814.
 
+## Set (A)'s numbers for a search on machine C (amendment 45, 45.6, item 4; the advising session's message of about 17:45; 3 Dec, 17:46 to 17:48 by the clock; arithmetic only, nothing started)
+
+**THE NUMBER: at `--solve-budget 80 --morris-r 4 --backbone-evals 15`, n = 6 to 9 with every variable kept, the whole run takes 193 to 237 min (3.2 to 4.0 h). By rule 24 its deadline is three times the upper end: 3 x 237.3 = 712.0, so `--deadline-min 715`.**
+- The arithmetic is 42.5's, unchanged: `A-S1_profiles_setA.py` in the advising session's notes folder copies the row model, the rates and the two ends of `A-S1_profiles_1700.py`; its output is `A-S1_profiles_setA.txt` beside it.
+- The rates are D1-2's minutes a row on machine A, on cs4's bench base. F1 re-solves every search row: 80 x 1.087 = 86.9 min, under `WATCH_F1_MIN` (240). The agents and the drill take 25 min at the upper end. Machine C's minutes a row are not measured (37.3, item 3), and Oracle 3's flowsheet is not cs4's, so the number holds only as far as these rates carry over.
+- By n: 6: 193 to 215 min; 7: 200 to 223; 8: 208 to 230; 9: 215 to 237. At n = 9 with 6 kept: 207 to 230.
+- The two ends differ only in the agents' time. Neither end has a `densify` row: the budget cuts the backbone to 37 calls at most, fewer than D1-2's share of 75 (62).
+- For a start at about 23:00 (45.6, item 4): the expected end is Fri 02:12 to 02:57, and the deadline ends at Fri 10:55, before Fri 12:00. With 715, a start after Fri 00:05 ends its deadline after 12:00.
+- The launcher's watch can run past the deadline: the search's bound is deadline + overrun + `WATCH_TAIL_MIN` = 964 min (Fri 15:04), and with an F1 started just before the deadline 1084 min (Fri 17:04).
+
+**THE ROWS AGAINST C-R'S COUNT** (C-R's note read at its head 020c555, one commit after 1531c6c; its section "Answers to the advising session", 45.6, item 4, (1)):
+- A-S1's count agrees with C-R's at every n from 6 to 9, every variable kept. Before the backbone come 43, 49, 55 and 61 rows. The backbone gets 37, 31, 25 and 19 of its 75 calls, in runs of 15 + 15 + 7, 15 + 15 + 1, 15 + 10 and 15 + 4. `densify` gets no row at any n. A backbone run takes a model-based step only above 2k + 1 calls: two in each whole run at k = 6, none from k = 7.
+- It differs from C-R's count nowhere. One case beside C-R's: at n = 9 with k = 6 kept, 55 rows come before the backbone, and its whole first run takes two model-based steps. That fits C-R's rule, which counts by k.
+
 ## Proposal 2, way (a): built locally, not pushed; A-S3's review: no blocker, its two nits fixed (Haochen's word in the advising session's message of about 15:52, with its corrections of about 16:30; built 3 Dec, 15:55 to 16:50:21, the nits fixed 17:36:32 to 17:37:37 by the clock; tests on exports of the build 2ee713c, no HYSYS)
 
 **THE WORD (amendment 45 will carry it): proposal 2 goes, way (a) of 29.7, item 5.**
@@ -161,6 +175,18 @@
 - Nit 1: a hook that can be called but does not take step 9's call, for example one without `bench_report`, passes step 1. It fails only at step 9, after the whole search, with a `TypeError`: exit 5, not F1's exit 9. A-S3 suggests binding the hook's signature to step 9's call at step 1.
 - Nit 2: the second test of `test_chain_report.py` subtracts every builtin name. So a binding at an original's top that shadows a builtin used by a copy, such as a later `from math import pow`, would be held by neither the second test nor the third. There is none today. A-S3 suggests subtracting a builtin only where the original module does not bind the name.
 
+**A-S3'S ANSWERS TO A-S1'S FOUR POINTS: THE VERDICT STAYS NO BLOCKER.** They are in A-S3's addendum of about 17:35, at 9649010, the head of `origin/sprint/a-s3-correction`, section "A-S1's points for A-S3". Its line came in at about 17:41.
+- (1) The F1 cut is the right line. With `bench_report=False` the original returns inside the outer `with ExitStack() as custody:`, which is the function's last statement. No `try` or `finally` encloses it and nothing follows it, so the copy drops nothing.
+- (2) The `ast` equality is enough, and A-S3 asks for no calibrated stand-in.
+  - The copy has the same code, the same names and the same imported objects. Its module state is only read, and it does not look at itself.
+  - The one identity that differs is that of the four classes defined twice. The launcher names none of them, and it catches `StoredRunError` and `ReportError` as `ValueError`.
+  - Nit 2's fix covers more than such a test would.
+- (3) No other caller starts a bench base in the tree of 2ee713c. One that did would now be refused at step 1.
+- (4) The 13 module-level names are only read. `_PENDING` is the same file name in both copies, the one the original's readers look for.
+- For the record: the tip's 0 audit hits need proposal 1 and proposal 2 together.
+  - On the tree before proposal 2 (6f18e4e: proposal 1 and the guards), the 16 hits are `nominal_report.py`'s 15 and guard (ii)'s import in `pareto_run.main()`.
+  - On the build 2ee713c alone, they are the same 15 and `plain_base.py`'s 1, which proposal 1 takes away.
+
 **THE FIXES OF A-S3'S NITS: three more local commits on `sprint/a-s1-p2-local`, 17:36:32 to 17:37:37 by the clock.**
 - fe4dbef, the tests, failing first:
   - nit 1 (`test_run_search.py`): three hooks that can be called but cannot take step 9's call are refused at step 1 like None (exit 2, no session, no run folder), at the engine arm, the random arm and in a dry run. They are one without `bench_report` (with and without `--verify-front`), one without the evaluator (with `--verify-front`), and `print`. A hook that lacks only the evaluator runs without `--verify-front` to exit 0;
@@ -178,7 +204,8 @@
 **TEST ROUND 2: RUNNING from about 17:40 by the clock, before the seat goes to the advising session.** The 17:14 message allows it once A-S3's review and the fixes are done, and the advising session was told first. The trees are as in rounds 1 and 1b; the script is `A-S1_p2_round2.py` in the notes folder. No step starts at or after 18:04 or while a marker stands, and every step ends by 18:08. The results follow here.
 
 **NEXT.**
-- After the line that the build of Thu 20:00 is made: cherry-pick onto this branch, after proposal 1 and the guards, proposal 2's nine commits. Push by Fri 10:00 for the build of Fri 12:00 if complete, else by Fri 15:45.
+- A-S3 re-reads the three nit commits and sends A-S1 one line; the advising session asked for it at about 17:45.
+- If round 2 passes and the re-read finds nothing, proposal 2 is complete. The advising session's line that the build of Thu 20:00 is made releases it with the guards and proposal 1. Then A-S1 cherry-picks the 16 commits onto this branch (proposal 1's 2, the guards' 5, proposal 2's 9) and PUSHES BY 22:05 for the build of about 22:15. The note gives the final tip, round 2's result and the audit's count on the tip.
 
 ## Proposal 2: how long ways (a) and (b) take, and by when Haochen's word is needed for the build of Fri 18:00 (amendment 41, 41.3, item 4; 3 Dec, 10:23 to 10:32 by the clock; read only, nothing of proposal 2 built)
 
@@ -897,19 +924,21 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, about 17:42 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
+**RESUME (3 Dec, about 17:50 by the clock; read this first, then the block of 17:12 below, which still holds where this one says nothing).**
 
 - A-S3'S REVIEW OF PROPOSAL 2 came in at about 17:30: no blocker, no should-fix, two optional nits. Both are fixed on `sprint/a-s1-p2-local` (section "Proposal 2, way (a)" at the top):
   - fe4dbef, the tests, failing first;
   - e97f98d, nit 1;
   - bf3cfee, nit 2.
+- A-S3's answers to A-S1's four points (about 17:41) keep the verdict at no blocker. The advising session RULED at about 17:45 that the bench module's one changed line is inside the condition of 45.2, item 1.
 - The local branch holds 16 commits over 4340473: proposal 1's 2, the guards' 5 and proposal 2's 9, tip bf3cfee. Nothing of it is pushed.
-- TEST ROUND 2 runs from about 17:40, before 18:05, as the advising session's message of 17:14 allows; the advising session was told first. Its results follow in the section at the top.
+- TEST ROUND 2 runs from about 17:40, before 18:05, as the advising session agreed. Its results follow in the section at the top.
+- SET (A)'S NUMBERS (45.6, item 4) ARE WRITTEN, with the two lines against C-R's count (section "Set (A)'s numbers" at the top): 193 to 237 min at n = 6 to 9, `--deadline-min 715`. The rows agree with C-R's at every n.
 - NEXT, in this order:
-  - (1) After round 2: its results in this note, then one line to A-S3 with the three commits for its re-read, as for the guards' nits.
+  - (1) After round 2: its results in this note. A-S3 sends one line on its re-read of the three nit commits; the advising session asked it to.
   - (2) No pytest from 18:05. The advising session's suite run holds the seat from 18:11 to about 18:55; then the markers of the reruns and of the smoke stand.
   - (3) Tonight: item (4) of the block of 17:12, unchanged.
-  - (4) After the line that the build of Thu 20:00 is made: cherry-pick proposal 1, the guards and proposal 2 onto this branch, and push them by FRI 10:00 for the build of Fri 12:00, else by Fri 15:45. A part of round 2 that does not run before 18:05 runs after the smoke.
+  - (4) If round 2 passes and the re-read finds nothing: after the advising session's line that the build of Thu 20:00 is made, cherry-pick proposal 1, the guards and proposal 2 (16 commits) onto this branch and PUSH BY 22:05 for the build of about 22:15. The note then gives the final tip, round 2's result and the audit's count on the tip. A part of round 2 that did not run before 18:05 runs after the smoke.
   - (5) Point 16: no code before Haochen's word on `ACCEPTANCE.md`.
 
 **RESUME (3 Dec, about 17:12 by the clock; read this first, then the block of 12:20 below, which still holds where this one says nothing).**
@@ -1283,6 +1312,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of about 17:45 (read at about 17:45 by the clock).**
+- Round 2 on exports of 2ee713c, every step ended by 18:08: agreed. Its suite run on the gate build starts at 18:11.
+- A-S3 is asked to re-read the three nit commits (fe4dbef, e97f98d, bf3cfee) before the word and to send A-S1 one line.
+- If round 2 passes and the re-read finds nothing, proposal 2 is complete. The advising session releases it, with the guards and proposal 1, by its line that the build of Thu 20:00 is made. The build of about 22:15 takes it, so A-S1 pushes by 22:05. The note gives the final tip, round 2's result and the audit's count on the tip.
+- RULED: the one changed line of `tools/bench/run_search_strict.py`, the keyword added to the call in `main()`, is inside the condition of 45.2, item 1. Amendment 47 will say so.
+- Still due by 19:00: set (A)'s numbers (45.6, item 4), with two lines on whether A-S1's count of each phase's rows agrees with C-R's, and where it does not. Done at 17:48 (section "Set (A)'s numbers" at the top).
+- Tonight's order is unchanged. The dry run comes after A-S3's crash smoke has ended. The smoke of P14 starts on the advising session's word, not before 19:30.
 
 **The advising session's message of about 17:20 (read before 17:21:25 by the clock).**
 - A-S3 reads no file in the group's notes folder (its reading of `RULES.md`, section 3, rule 15). It reads proposal 2 from the shared repository, `git diff 6f18e4e 81d3226` on A-S1's local branch `sprint/a-s1-p2-local`, and this note.
