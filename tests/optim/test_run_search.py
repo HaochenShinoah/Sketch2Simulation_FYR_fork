@@ -2145,13 +2145,17 @@ def test_an_engine_without_the_opt_in_gets_no_keyword(tmp_path, monkeypatch):
     reason="the engine of this tree has no densify_after_unresolved (A-S3's opt-in)",
 )
 def test_the_profile_as_designed_reaches_the_bayesian_phase_and_its_budget(tmp_path, monkeypatch):
-    # A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
-    # 7 searched variables (purge held), the profile as designed (solve budget 282, Morris
-    # r 10, Sobol 2(d'+1), 30 calls per backbone run), the plateau rule off; the backbone's
-    # run 4 ends on numerical_identity_unresolved. With the launcher's opt-in the Bayesian
-    # phase starts and the search ends on its solve budget. Each Bayesian point is scripted
-    # from the engine's seed of its densify index (as A-S3's test of eb53977 does): the
-    # model's acquisition, about 2 minutes a row on machine A, would take hours here.
+    """A bench part test under RULES.md rule 21 (amendment 23, R52): it runs on the cs4 bench
+    workbook (``a_s1_helpers.workbook``) with the profile designed for cs4 (solve budget
+    282, Morris r 10, Sobol 2(d'+1), 30 calls per backbone run), so what it shows holds
+    alone on cs4 (bench input), never in the chain.
+
+    A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
+    7 searched variables (purge held), the plateau rule off; the backbone's run 4 ends on
+    numerical_identity_unresolved. With the launcher's opt-in the Bayesian phase starts and
+    the search ends on its solve budget. Each Bayesian point is scripted from the engine's
+    seed of its densify index (as A-S3's test of eb53977 does): the model's acquisition,
+    about 2 minutes a row on machine A, would take hours here."""
     from sketch2sim.optim.engine import loop
 
     def proposal(self, rows, centre, region, frame, required, seed):
