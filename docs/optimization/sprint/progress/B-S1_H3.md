@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (10:26 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (19:06 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -118,6 +118,11 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message of about 19:04 UTC**: B-S1's rerun of NG1 (a) starts now, from the gate build `b8e6c0f`, on machine B's HYSYS (48.2, item 2), into the folder `runs\new_ng1a-rerun_20261203T1903Z`; B-S1's note at `88d14f8` holds its two lines. Every pytest is held from that message until B-S1's line that the rerun has ended. At 19:04:51 UTC no pytest process ran on machine B, so this session sent no answer.
+- **Amendment 48** (`f905eaf9` of `sprint/dec7`, committed at 19:01:39 UTC). This session read it at 19:05 UTC, at B-S1's message, after `git fetch`. The 4473 lines before it are the same as in this session's copy of the file at `0041fd94`, and `RULES.md` is unchanged.
+  - It is the word for the reruns of NG1: the gate build is `b8e6c0f`, which holds the code and case inputs of `2ee713c` (48.1), and B-S1 starts its rerun of part (a) now (48.2, item 2).
+  - 48.2, item 8: the freeze of 31.4 holds until the reading at 22:00. Notes are pushed as always, and code stays local until the line that the build of Thu 20:00 is made; H6's patch waits for that line.
+  - No item names this session.
 - **Amendment 47** (`0041fd94` of `sprint/dec7`, committed at 18:12:37 UTC). This session read it at 18:23 UTC on its timer, after `git fetch`. The 4425 lines before it are the same as in this session's copy of the file at `2693a89`, and `RULES.md` is unchanged.
   - No item names this session, and it is not the word for the reruns. By Haochen's word, E1 records a point whose energy use per tonne of product is more than 100 times the base row's as failed (47.2); A-S2 builds it and A-S3 reviews it, for the build of Fri 12:00. 47.4, item 5: a search from a build that holds the bound has a new search id; nothing changes for tonight.
 - **Amendment 46** (`2693a89` of `sprint/dec7`, committed at 17:25:20 UTC). This session read it at 17:52 UTC on its timer, after `git fetch`. The 4358 lines before it are the same as in this session's copy of the file at `efe7088`, and `RULES.md` is unchanged.
@@ -368,7 +373,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (10:26 UTC, Thu 3 Dec)
+## State (19:06 UTC, Thu 3 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written and handed over** to B-S1 by message, sent at 08:00 UTC (`date -u` read just after the send: 08:00:26). The app queued the message for B-S1; it does not confirm the read. The patch waits for B-S1, who applies it as the files' owner after the gate build of about 18:10, for the build of Fri 4 Dec, 12:00. By amendment 34, 34.2, items 6 and 7, B-S1 commits it only once the advising session writes that the build of Thu 20:00 is made.
   - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
@@ -387,6 +392,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - Nothing is left for this session unless B-S1 asks for a change. From the start of P5-2 (expected at about 09:00) until B-S1's line "P5-2 has ended", it starts no pytest on machine B (B-S1's message of 08:22 UTC).
   - P5-2 ran from 09:12 to 09:18:10 UTC (B-S1's messages of 09:12 and 09:18). At 09:12:09 UTC no pytest process ran on machine B, so B-S1 had nothing of this session's to wait for, and this session ran none until B-S1's line "P5-2 has ended". Before P5-3 (from `9c49c86`, expected after about 10:15) B-S1 sends the same kind of message, and this session again starts no pytest until B-S1's line that it has ended.
   - P5-3 ran from 10:22 to 10:25:37 UTC (B-S1's messages of 10:22 and 10:25). At 10:22:03 UTC no pytest process ran on machine B, and this session ran none until B-S1's line "P5-3 has ended". B-S1's next HYSYS run is the rerun from the gate build (about 18:10), and B-S1 sends the same kind of message before it.
+  - B-S1's rerun of NG1 (a) started at about 19:04 UTC from the gate build `b8e6c0f` (B-S1's message; amendment 48, 48.2, item 2). At 19:04:51 UTC no pytest process ran on machine B. This session starts no pytest until B-S1's line that the rerun has ended.
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
