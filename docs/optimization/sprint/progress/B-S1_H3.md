@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (07:13 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (08:00 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -16,13 +16,15 @@ Amendment 22 (22.8, item 4) gives this session the task H9: stand-in tests of R3
 
 B-S1's message of 03:59 UTC on Thu 3 Dec gave this session H11, the `d0_driver.py` side of amendment 26, 26.6, items 4 to 6, and 26.7, item 7: the named stop `drawn_recycle`, one helper for the stops of the fork's build, and two question texts. `RULES.md`, section 4, names none of its files for a helper, so this session wrote it as a patch with its tests and evidence, outside the repository. B-S1 applied the patch unchanged, as the files' owner, in `e3eea9b`. The task has ended, and its files are B-S1's.
 
+B-S1's answer to question 8, received at about 07:26 UTC on Thu 3 Dec, gave this session H6's wiring: the start rule for a product drawn at the bottom, wired into `stage.py` (amendment 32, 32.6, item 4; amendment 30, 30.7, item 4 (e)). As for H11, it writes a patch on `ff8e30c` with its tests first, outside the repository. B-S1 applies it as the files' owner, after the gate build of about 18:10, for the build of Fri 4 Dec, 12:00. It commits the patch only once the advising session writes that the build of Thu 20:00 is made (amendment 34, 34.2, items 6 and 7; section "State").
+
 It is the third build session on machine B's account. That rests on Haochen's word: Haochen started its card (`B-S1.md`, "Decisions received", about 16:00 UTC; `RULES.md` section 8).
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
 ## Questions for B-S1
 
-8. **H6's wiring, as a patch** (amendment 30, 30.7, item 4 (e): a helper session may write the wiring as a patch, with its tests first, which B-S1 applies as the files' owner, as for H11). Asked by message at about 06:11 UTC: shall this session write it now?
+8. **H6's wiring, as a patch** (amendment 30, 30.7, item 4 (e): a helper session may write the wiring as a patch, with its tests first, which B-S1 applies as the files' owner, as for H11). Asked by message at about 06:11 UTC: shall this session write it now? **Answered** by B-S1's message, received at about 07:26 UTC: yes, now, tests first, on the base `ff8e30c`. Its scope is a product whose draw is at the bottom, so `product_not_overhead` stays for every other draw, as this session read it (section "Decisions received"). The patch is written (section "State").
    - What it would do: section "How B-S1 wires H6" below, in `stage.py`, for a product whose draw is at the bottom:
      - read the feed's whole composition;
      - call `bottom_keys`, `bottom_sides` and `bottom_start`;
@@ -116,6 +118,25 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 34** (`1d13753` of `sprint/dec7`, committed at 07:54:47 UTC). This session read it at about 08:01 UTC, at the step boundary after the hand-over, after `git fetch`. The 3650 lines before it are the same as at `166c0fa`, and `RULES.md` is unchanged.
+  - 34.2, item 6, on H6's wiring: the advising session accepts B-S1's plan, a patch applied after the gate build and not in it. B-S1 commits it to its branch only after the advising session writes that the build of Thu 20:00 is made.
+  - 34.2, item 7, for every stream: from the gate build, at about 18:10, until that line, notes only are pushed and new code stays unpushed. The patch is outside the repository and this session pushes only this note, so its work does not change.
+  - 34.2, item 4: B-S1 keeps the row `CALLS_PER_PART` out of the fill's prompt (`filler_prompt` of `values_agent.py`), for the build of Fri 4 Dec, 12:00. That change is B-S1's. The patch touches neither `values_agent.py` nor the fill's prompt.
+  - No other item names this session.
+  - A slip in this check: one command also piped `AMENDMENTS.md` at `166c0fa`, the head this session read at 07:43, into `git hash-object`. It printed the blob's hash only, the one recorded then, and no text. The check did not need it, since the head's first 3650 lines give the same hash. Rule 15 allows no sprint file at an older commit, so from now on the check hashes only the head's file.
+- **Amendment 33** (`166c0fa` of `sprint/dec7`, committed at 07:32:34 UTC). This session read it at 07:43 UTC on its timer, after `git fetch`. The 3577 lines before it are the same as at `94b212d`, and `RULES.md` is unchanged.
+  - No item names this session.
+  - For H6's wiring: 33.2, item 9 keeps the order of 30.7, item 4 (e). P5-2 comes before the pressure record and H6.
+  - 33.2, item 1: the rehearsal P5-2 that counts runs from the build of Thu 08:00 (`3fc8dc1`) or a later one, once its suite entry compares. Its marker on machine B may stand later than 07:45; this session checks before each pytest.
+- **B-S1's answer to question 8**, by message, received at about 07:26 UTC:
+  - Yes: write H6's wiring now, tests first, on the base `ff8e30c`, B-S1's head after row LIMIT, pushed at 07:25 UTC. The source is 32.6, item 4, and 30.7, item 4 (e) allows the patch.
+  - Work in a clean export of `ff8e30c` (`git archive`), not in this checkout's tracked files. The patch (git diff format, LF) and its evidence go to this session's scratchpad, and its path to B-S1 by message.
+  - The scope is that of the section "How B-S1 wires H6", for a product whose draw is at the bottom: the feed's whole composition; `bottom_keys`, `bottom_sides` and `bottom_start`; the start goals; the bottom side's record in `start_pair.json`; `StartRuleError` turned into a `LoopStop`.
+  - The new test file comes first, with stand-ins only. It must fail first on `ff8e30c` and pass with the patch; then the spec_loop tests run in the export.
+  - List each file and function the patch touches. Keep the change of `stage.py` to the H6 block, since B-S1 edits `stage.py` next for the pressure record (30.7, item 5 (d)).
+  - The light gate holds: no pytest while any `logs\notes_B\HYSYS_IN_USE_*.md` stands, checked before each run, every time from `date -u`.
+  - B-S1 lands it as the files' owner: it reads the patch, applies it, reruns the failing-first check and the selection, and commits it under its own row. That comes after the gate build of about 18:10, because the patch changes the column's start goals for a bottom draw and NG1's reruns run from the gate build (31.4's freeze). The target is the build of Fri 4 Dec, 12:00. A patch by Thu 17:00 is in time.
+  - As before: no model call, no HYSYS, no web request; this session commits only its note, by path.
 - **Amendment 32** (`94b212d` of `sprint/dec7`, committed at 07:05:52 UTC). This session read it at 07:12 UTC on its timer, after `git fetch`. The 3474 lines before it are the same as at `4177a04`, and `RULES.md` is unchanged.
   - 32.6, item 4 tells B-S1 that question 8 of this session (H6's wiring as a patch) is B-S1's to answer, and that 30.7, item 4 (e) allows the patch.
   - No other item names this session. B-S1's `41e88dd` (`--web-block-case` and stage loop's web step) is B-S1's.
@@ -305,7 +326,21 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (07:13 UTC, Thu 3 Dec)
+## State (08:00 UTC, Thu 3 Dec)
+
+- H6's wiring (B-S1's answer to question 8): **the patch is written and handed over** to B-S1 by message, sent at 08:00 UTC (`date -u` read just after the send: 08:00:26). The app queued the message for B-S1; it does not confirm the read. The patch waits for B-S1, who applies it as the files' owner after the gate build of about 18:10, for the build of Fri 4 Dec, 12:00. By amendment 34, 34.2, items 6 and 7, B-S1 commits it only once the advising session writes that the build of Thu 20:00 is made.
+  - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
+  - The patch is made against `ff8e30c`; its base blobs are the same at `427be04`, the branch head at 07:56 UTC. It holds four files:
+    - `stage.py`, 110 lines added and 20 removed: two sentences of the module docstring, the import of `start_rule`, `BOTTOM_PRODUCT_ROLES`, `overhead_draw` (a draw at the bottom passes), a new `start_rule_stop`, the role kept before HYSYS, and the H6 block of `column_action`;
+    - `column_step.py`, 8 added and 2 removed: `fallback_params` takes the keyword `goals`;
+    - `tests/optim/test_spec_loop_stage.py`, 29 added and 32 removed: the three tests of a draw at the bottom, which asserted `product_not_overhead`;
+    - the new `tests/optim/test_spec_loop_bottom_start.py`, 6 tests on H8's neutral case with the product moved to the bottoms.
+  - Fail-first: the new file on the unchanged code of `ff8e30c` gave 6 failed and 0 errored, each at its own assertion after its controls (07:51:47 to 07:52:07 UTC).
+  - With the patch, applied by `git apply` to a clean export of `ff8e30c`: the new file and the five test files the change reaches gave 193 passed and 7 skipped (07:52:35 to 07:54:18 UTC). The selection gave 1092 passed, 21 skipped, 4 xfailed and 0 failed (07:54:23 to 07:57:59 UTC).
+  - `ruff` 0.17.4 `check` and `format --check` are clean on the four files. P-S1's list (109 tokens, blob `4274d2e`, the same at `66c068c`) finds 0 hits in the added lines. `git apply --check` passes on the checkout at `427be04`.
+  - No marker stood before, during or after any of these runs.
+  - What the stand-in does not show: its column has no physics, and no run of the bottom rule has been on HYSYS.
+  - Nothing is left for this session unless B-S1 asks for a change.
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
@@ -342,7 +377,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 - H6: done (row H6 below) at `101319b`. The pure distillate is a stated limit, on the advising session's word. The limit's text in the docstring and the last of the hand working in the test comments came in `abf1dc8`.
   - Next action: B-S1 wires the three calls in `stage.py` (section "How B-S1 wires H6"). B-S1 writes by Fri 4 Dec, 10:00, whether H6 enters the build of Fri 12:00.
   - Waits on: B-S1, for the wiring. The advising session's word on the pure distillate came in amendment 22, 22.8, item 1: a stated limit this week, with way (c) its later choice.
-  - Until H6 is wired, a product at the bottom stops before HYSYS with `product_not_overhead`, in stage `loop` since B-S1's `d70963e` (row PNO; B-S1's message).
+  - Until H6 is wired, a product at the bottom stops before HYSYS with `product_not_overhead`, in stage `loop` since B-S1's `d70963e` (row PNO; B-S1's message). This session's patch of Thu 3 Dec wires it (the first point of this section); until B-S1 applies it, the stop stands.
   - Nothing is left for this session unless B-S1 asks for a change.
 - H3: done (row H3 below) at `c25ca2a`, and in the build 5da8789. Due NG2 (Fri 12:00).
   - Next action: B-S1 wires `--web` with task 9 (section "How B-S1 wires `--web`" below). Nothing is left for this session unless B-S1 asks for a change.
@@ -431,6 +466,8 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
    - The stage's tests can use `StandInWrapper` and `StandInHarness` from `tests/optim/test_spec_loop_web_values.py`.
 
 ## How B-S1 wires H6 (the start rule for a product at the bottom)
+
+This session's patch of Thu 3 Dec follows points 1 to 8 below (section "State"). Two points came out otherwise in the code of `ff8e30c`. Point 2 needed no change: since R35, `read_feed` gives every fraction of the feed by the component order. Point 4 needed a keyword `goals` in `column_step.fallback_params`, which otherwise runs the top rule itself.
 
 1. **Where.** `stage.py`, `column_action`, for a product whose draw is at the bottom: the side that the stop `product_not_overhead` reads from the fork build's column products. For a product at the top, the top rule (`keys_of`, `start_pair`) stays as it is.
 2. **The feed.** The rule needs the column feed's whole composition. Today `read_feed` reads one component's fraction. Read every fraction and pair it with the component order: `z = dict(zip(case.component_order, ComponentMolarFractionValue))`. Read the molar flow as now.
