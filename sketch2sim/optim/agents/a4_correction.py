@@ -1205,12 +1205,21 @@ def stored_state(
     rows: Sequence[Mapping[str, Any]],
     variables: Any,
     budget: int | None,
+    *,
+    max_restarts_without_solve: int | None = None,
 ) -> A4State:
     """The state A4 is shown for a trigger of a stored ledger: as the observer builds it,
     with no restart and no earlier decision (nothing was decided in that run), on the
-    menu of a run's default tier 1 (``A4State.tier``)."""
+    menu of a run's default tier 1 (``A4State.tier``). ``max_restarts_without_solve`` is
+    the run's limit of restarts in a row (the limit the run's session was made with; the
+    session's default 3 when it is not given), so that the prompt names the limit of the
+    run it stands for (review of the restart proposal, a point left for its owners;
+    Haochen's yes, amendment 22)."""
     from sketch2sim.optim import monitor
+    from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
+    if max_restarts_without_solve is None:
+        max_restarts_without_solve = MAX_RESTARTS_WITHOUT_SOLVE
     by_id = {r["eval_id"]: r for r in rows if "eval_id" in r}
     upto = [r for r in by_id.values() if r["eval_id"] <= trigger.at_eval_id]
     at = by_id.get(trigger.at_eval_id, {})
@@ -1228,6 +1237,7 @@ def stored_state(
         before_boundary=not any(
             r.get("origin") in ("init", "backbone", "densify") for r in upto
         ),
+        max_restarts_without_solve=max_restarts_without_solve,
     )
 
 
@@ -1245,7 +1255,14 @@ def _print(payload: Mapping[str, Any]) -> None:
 
 
 def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
+    from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
+
     folder, run = Path(args.live_check), Path(args.run_folder)
+    # the run's limit of restarts in a row that A4 is shown (main checks the option); its
+    # own name, since the harness path below reads the client's time limit into ``limit``
+    restart_limit = getattr(args, "restart_limit", None)
+    if restart_limit is None:
+        restart_limit = MAX_RESTARTS_WITHOUT_SOLVE
     try:
         from sketch2sim.optim.variables import load_variables
 
@@ -1281,6 +1298,7 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
         "search_folder": str(folder),
         "run_folder": str(run),
         "windows": [{"kind": t.kind, "rows": len(t.eval_ids)} for t in windows],
+        "restart_limit": restart_limit,
         "calls_at_most": len(windows),
         "working_folder": str(Path.cwd()),
         "key_file_in_working_folder": (Path.cwd() / ".env").is_file(),
@@ -1334,7 +1352,16 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
     decide = make_decider(ctx, run_agent=run_agent, record_outcome=record)
     reports = []
     for trigger in windows:
-        made = decide(trigger, stored_state(trigger, rows, variables, budget))
+        made = decide(
+            trigger,
+            stored_state(
+                trigger,
+                rows,
+                variables,
+                budget,
+                max_restarts_without_solve=restart_limit,
+            ),
+        )
         reports.append(
             {
                 "kind": trigger.kind,
@@ -1351,6 +1378,7 @@ def _live_check(args: Any, run_agent: Callable[..., Any] | None) -> int:
         {
             "check": AGENT,
             "run_folder": str(run),
+            "restart_limit": restart_limit,
             "calls": len(reports),
             "windows": reports,
         }
@@ -1411,7 +1439,19 @@ def main(
         default=MAX_LIVE_CHECK_CALLS,
         help=f"stored windows to ask (at most {MAX_LIVE_CHECK_CALLS})",
     )
+    parser.add_argument(
+        "--restart-limit",
+        type=int,
+        metavar="N",
+        help="with --live-check: the limit of restarts in a row that A4 is shown, the "
+        "one the run's session was made with (the session's default 3 when not given)",
+    )
     args = parser.parse_args(argv)
+    if args.restart_limit is not None:
+        if args.live_check is None:
+            parser.error("--restart-limit belongs to --live-check")
+        if args.restart_limit < 1:
+            parser.error("--restart-limit is a whole number of at least 1")
     if args.replay is not None:
         triggers = replay(args.replay)
         kinds: dict[str, list[int]] = {}

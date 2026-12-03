@@ -3246,3 +3246,145 @@ def test_a4s_prompt_names_the_sessions_limit_and_keeps_todays_words():
     assert "(the session refuses restart number 13 in a row)" in user(
         max_restarts_without_solve=12
     )
+
+
+# -- the review of the restart proposal: the points left for their owners (Haochen's yes,
+# amendment 22, point 1; the advising session's list of 3 December, item h) --------------
+
+
+def test_the_model_check_shows_a4_the_restart_limit_it_is_given(tmp_path, capsys):
+    """The model check L4 (``--live-check``) showed A4 the session's default limit of
+    restarts in a row (3) whatever the run's limit was. ``--restart-limit N`` gives it the
+    run's limit (the limit the run's session was made with): the plan names the limit,
+    and the prompt says that the session refuses restart number N + 1. Without the option
+    the plan names 3 and the prompt keeps today's words."""
+    folder = _stored(tmp_path, FAILURES)
+    args = ["--live-check", str(folder), "--windows", "1"]
+    run = ["--run-folder", str(tmp_path / "run")]
+    assert a4.main([*args, *run, "--restart-limit", "12"]) == 0
+    assert json.loads(capsys.readouterr().out)["restart_limit"] == 12
+    harness = FakeHarness(answer("continue"))
+    code = a4.main(
+        [*args, *run, "--live", "--restart-limit", "12"], run_agent=harness.run_agent
+    )
+    (call,) = harness.calls
+    assert code == 0
+    assert "(the session refuses restart number 13 in a row)" in call["prompts"][0]
+    capsys.readouterr()
+    other = ["--run-folder", str(tmp_path / "run_default")]
+    assert a4.main([*args, *other]) == 0
+    assert json.loads(capsys.readouterr().out)["restart_limit"] == 3
+    harness = FakeHarness(answer("continue"))
+    assert a4.main([*args, *other, "--live"], run_agent=harness.run_agent) == 0
+    (call,) = harness.calls
+    assert "(the session refuses a fourth in a row)" in call["prompts"][0]
+
+
+@pytest.mark.parametrize(
+    "extra, words",
+    [
+        (["--restart-limit", "0"], "--restart-limit is a whole number of at least 1"),
+        (["--restart-limit", "-2"], "--restart-limit is a whole number of at least 1"),
+        (["--restart-limit", "12.5"], "argument --restart-limit: invalid int value"),
+        (["--restart-limit", "twelve"], "argument --restart-limit: invalid int value"),
+    ],
+    ids=["zero", "negative", "fraction", "word"],
+)
+def test_the_model_check_refuses_a_restart_limit_the_session_would_refuse(
+    tmp_path, capsys, extra, words
+):
+    """The session takes a whole number of at least 1 (``hysys/session.py``), and so
+    does the model check; the option belongs to ``--live-check`` alone. Each refusal
+    names its reason (review of 3 December, finding 2: an exit alone also came from a
+    parser that did not know the option)."""
+    folder = _stored(tmp_path, FAILURES)
+    run = ["--run-folder", str(tmp_path / "run")]
+    with pytest.raises(SystemExit):
+        a4.main(["--live-check", str(folder), *run, *extra])
+    said = capsys.readouterr().err
+    assert words in said and "unrecognized arguments" not in said
+    for other in (["--replay", str(folder)], ["--check", str(folder)]):
+        with pytest.raises(SystemExit):
+            a4.main([*other, "--restart-limit", "12"])
+        said = capsys.readouterr().err
+        assert "--restart-limit belongs to --live-check" in said
+        assert "unrecognized arguments" not in said
+
+
+def test_the_model_check_on_the_harness_path_shows_a4_the_restart_limit(
+    tmp_path, capsys, monkeypatch
+):
+    """Review of 3 December, finding 1: on the path without an injected ``run_agent``
+    (the real model call) the check put the client's time limit into the name that held
+    the restart limit, so A4 was told that the session refuses "restart number 121.0"
+    when the time limit was 120 s. The harness and the settings module are stand-ins here
+    (no model is called and no key file is read): the prompt must name the restart limit
+    given (3 without the option), and the check's report names the limit it showed."""
+    import sys
+    import types
+
+    import sketch2sim
+    import sketch2sim.optim.agents as agents_package
+
+    harness = FakeHarness(answer("continue"), answer("continue"))
+    stand_in = types.ModuleType("sketch2sim.optim.agents._harness")
+    stand_in.run_agent = harness.run_agent
+    stand_in.record_outcome = harness.record_outcome
+    stand_in.AgentContext = lambda log_dir, live: SimpleNamespace(
+        log_dir=Path(log_dir), live=live
+    )
+    stand_in.pin_entry_for = lambda agent: SimpleNamespace(deadline_s=120.0)
+    settings = types.ModuleType("sketch2sim.config")
+    settings.LLM_TIMEOUT = 120.0  # at A4's deadline per try, so the check goes on
+    monkeypatch.setitem(sys.modules, stand_in.__name__, stand_in)
+    monkeypatch.setattr(agents_package, "_harness", stand_in, raising=False)
+    monkeypatch.setitem(sys.modules, settings.__name__, settings)
+    monkeypatch.setattr(sketch2sim, "config", settings, raising=False)
+    monkeypatch.setenv(a4.LIVE_ENV, "1")
+    folder = _stored(tmp_path, FAILURES)
+    args = ["--live-check", str(folder), "--windows", "1", "--live"]
+    run = ["--run-folder", str(tmp_path / "run")]
+    assert a4.main([*args, *run, "--restart-limit", "12"]) == 0
+    given = json.loads(capsys.readouterr().out)
+    other = ["--run-folder", str(tmp_path / "run_default")]
+    assert a4.main([*args, *other]) == 0
+    default = json.loads(capsys.readouterr().out)
+    first, second = harness.calls
+    assert "(the session refuses restart number 13 in a row)" in first["prompts"][0]
+    assert "(the session refuses a fourth in a row)" in second["prompts"][0]
+    assert (given["restart_limit"], default["restart_limit"]) == (12, 3)
+
+
+@pytest.mark.parametrize(
+    "limit, shown, source",
+    [
+        (None, 3, "default: the session names no limit"),
+        (12, 12, "session"),
+    ],
+    ids=["no-attribute", "set-by-the-session"],
+)
+def test_a4s_summary_names_the_restart_limit_it_is_shown_and_where_it_came_from(
+    tmp_path, limit, shown, source
+):
+    """The observer fell back to 3 without a word when the session named no limit of
+    restarts in a row (an older session or a stand-in). The fallback stays, because it
+    keeps the menu stricter, never looser; ``a4_summary.json`` now names the limit that
+    A4 is shown and where it came from, so that a run's record says which one held."""
+    session = FakeSession()
+    if limit is not None:
+        session.max_restarts_without_solve = limit
+    evaluator = FakeEvaluator(
+        [row(1, "base")],
+        script=[row(2, ok=False), row(3, ok=False), row(4, ok=False), row(5)],
+    )
+    decider = ScriptedDecider(decision("continue"))
+    observer = _observer(tmp_path, evaluator, decide=decider, session=session)
+    evaluate = observer.wrap(evaluator.evaluate)
+    for _ in range(4):
+        evaluate(request())
+    observer.close()
+    ((trigger, state),) = decider.asked
+    assert trigger.kind == "cluster" and state.max_restarts_without_solve == shown
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["restart_limit"] == {"value": shown, "source": source}
+    assert summary["format"] == monitor.SUMMARY_FORMAT  # an added key; the format stays

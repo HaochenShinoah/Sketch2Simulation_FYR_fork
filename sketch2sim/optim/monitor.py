@@ -87,7 +87,12 @@ from sketch2sim.optim.evaluator import (
     EvaluatorStop,
 )
 from sketch2sim.optim.gate import GateError
-from sketch2sim.optim.hysys import RestartLimit, SessionError, StartRefused
+from sketch2sim.optim.hysys import (
+    MAX_RESTARTS_WITHOUT_SOLVE,
+    RestartLimit,
+    SessionError,
+    StartRefused,
+)
 from sketch2sim.optim.hysys.processes import census
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
 
@@ -585,6 +590,22 @@ NOT_ASKED_RESERVE = "reserved for the crash trigger"
 NOT_DECIDED_END = "search ended"
 NOT_DECIDED_SUPERSEDED = "superseded on resume"
 SUMMARY_FORMAT = "a-s3-a4-summary-1"
+RESTART_LIMIT_FROM_SESSION = "session"
+RESTART_LIMIT_DEFAULT = "default: the session names no limit"
+
+
+def session_restart_limit(session: Any) -> tuple[int, str]:
+    """The limit of restarts in a row that A4 is shown, and where it came from: the
+    session's own ``max_restarts_without_solve`` (a keyword of ``hysys/session.py``, set by
+    whoever makes the session), or the session's default (3) when the session names none
+    (an older session, a stand-in). The default keeps A4's menu stricter, never
+    looser, and ``a4_summary.json`` names the source (review of the restart proposal, a
+    point left for its owners; Haochen's yes, amendment 22, point 1)."""
+    limit = getattr(session, "max_restarts_without_solve", None)
+    if limit is None:
+        return MAX_RESTARTS_WITHOUT_SOLVE, RESTART_LIMIT_DEFAULT
+    return int(limit), RESTART_LIMIT_FROM_SESSION
+
 
 PHASES: Mapping[str, str] = {
     "base": "base row",
@@ -1121,9 +1142,7 @@ class A4Observer:
             budget_used=int(ledger.search_row_count()),
             budget_total=budget,
             restarts_without_solve=int(self.session.restarts_without_solve),
-            max_restarts_without_solve=int(
-                getattr(self.session, "max_restarts_without_solve", 3)
-            ),
+            max_restarts_without_solve=session_restart_limit(self.session)[0],
             restarts_by_a4=self.restarts_by_a4,
             max_restarts_by_a4=self.settings.max_restarts_by_a4,
             cold=bool(getattr(self.evaluator, "cold", False)),
@@ -1361,16 +1380,28 @@ class A4Observer:
         except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
             self._fault("a4_summary.json", error)
 
+    def _restart_limit_record(self) -> dict[str, Any]:
+        """``restart_limit`` of ``a4_summary.json``: the limit of restarts in a row that A4
+        is shown and its source (``session_restart_limit``); a limit that cannot be read
+        is named, so that the summary is still written."""
+        try:
+            value, source = session_restart_limit(self.session)
+        except Exception as error:  # noqa: BLE001 - a fault of A4 never stops a search
+            return {"value": None, "source": f"unreadable: {type(error).__name__}"}
+        return {"value": value, "source": source}
+
     def summary(self) -> dict[str, Any]:
         """The counts of ``a4_summary.json`` (brief step 4), from the events log; the
         counts of the events are ``a4_correction.event_counts``, which ``check_a4``
-        recomputes."""
+        recomputes. ``restart_limit`` names the limit of restarts in a row that A4 is
+        shown and where it came from (an added key; the format stays)."""
         drill = self.events.of("crash_drill")
         waiting = self.events.of("crash_drill_waiting")
         return {
             "format": SUMMARY_FORMAT,
             "settings": self.settings.as_json(),
             "menu_tier": self.menu_tier,
+            "restart_limit": self._restart_limit_record(),
             **a4.event_counts(self.events.lines),
             "calls": self.calls,
             "a4_wall_s": round(self.a4_seconds, 3),
