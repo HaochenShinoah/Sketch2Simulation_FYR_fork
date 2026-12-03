@@ -2962,3 +2962,41 @@ RULED, both as B-S1 proposes, for the build of Fri 4 Dec, 12:00, each with a sta
 5. `FREEZE.md`: the SHA-256 of Oracle 3's workbook from the general template (C-R's c62f4c0: 4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871; Haochen's point 5, 23.1) is not entered yet. A development run does not read that row (`run_case.py`, `freeze_check`: a development input is held against `drawing.json` only), so Oracle 3 does not wait for it.
 6. When D1-2 ends: its measured time and its rows per phase, to C-R and into the proposal for the profile (22.11; `STRUCTURE.md`, section 12, point 15); the word to R-S1 for its HYSYS slot; the word to the streams of machine A for the tests they owe.
 7. To A-S1: a word on the key `backbone_runs` of `search.json` (its request).
+
+## 25. The night of 3 December, second part: the chain's export carries the D0 record's read terms (A-S1's finding on R6 (c)); the build for Oracle 3 gains one condition; `backbone_runs`
+
+Written by the advising session itself on 3 December 2026, at about 03:30. Three reader agents read the code for 25.1 before the ruling (the use of the claim's extra reads; the export; the consequences); no agent wrote or read this text. `RULES.md` wins over this amendment. Each stream records it in its progress note under "Decisions received". The marks are those of amendment 24.
+
+### 25.1 R6 (c): the chain's export writes no extra reads
+
+Source: A-S1's message of about 03:15 and its note at 0e640a3 of `sprint/a-s1-launcher`, section "A-S1's review of 5a83f8b..9d1756d"; three readers at 0e640a3, at 10ae240 of `sprint/b-s1-spec-loop` and in efd0b15.
+
+Facts, the readers', from the files named; none is shown by a run:
+
+1. Rule (c) of R6 (23.11, item 3; A-S1's f7d54e2; `acceptance.py`, lines 688 to 694) holds the claim's extra reads against the D0 record's read terms. A difference is a claim problem: no gate runs, and the stage ends with exit 13, `gate_inputs_mismatch`.
+2. B-S1's `export_parts` (`spec_loop/stage.py`, lines 2926 to 2940 at 10ae240; the same in efd0b15) builds the claim with no `extra_reads`, and nothing under `spec_loop` names them. The raw D0 record is at hand there as the argument `record`. The claim's energy streams come from `case.units`.
+3. The bench path writes them: `specification.gate_inputs` puts `invariant_reads(d0)` into the claim (`specification.py`, line 1686).
+4. The search uses them: `run_search` hands the base folder's gate inputs to the evaluator, which keeps `extra_reads` (`evaluator.py`, lines 1853 to 1855), and the gate reads them at every design point (`gate.py`, line 1040). The base folder takes its `gate_inputs.json` from the accept stage's checked claim (`plain_base.py`, lines 1454 to 1455 and 1609), and `checked_claim` changes only the weights and the pin.
+5. So, in every build so far, a base that the chain exports carries no read terms, and a search from it would gate on none of the D0 record's invariants. As far as the advising session knows, no search has started from a chain base yet: F1-1, F1-2 and D1-2 started from the bench base.
+6. No test in the tree pushes a claim of the real export through the checker (`test_acceptance.py` uses a hand-made claim; `test_run_case.py` stubs the accept stage). So the suites cannot show this fault.
+7. `invariant_reads` takes a `D0Record` object; `read_d0_record` is a strict reader that may refuse a general record; `specification.py` is the bench module of D1, and no file of `spec_loop` imports it.
+
+RULED:
+
+8. The export carries the read terms, and rule (c) stays as ruled. A-S1's second way, a fallback in the checker when the claim names none, is refused: it would hide the builder's omission, and the search would still gate without the terms.
+9. B-S1, in `export_parts`: `extra_reads` holds the D0 record's read terms, in the claim's read format, worked out from the raw record by a walk of your own over its completion blocks. They are the terms that `specification.invariant_reads` collects: each read, each total, each item of parts and the `of` of a relative tolerance, each once. Read that function and `acceptance.d0_reads` as the reference. Do not import `specification` into `spec_loop` and do not call `read_d0_record`: the chain does not depend on the bench module. A record with no terms gives an empty list. Tests first: (i) on a stand-in D0 record with a term of each kind the exported claim holds the expected reads, and on a record with none an empty list; (ii) a seam test: the claim that the real export writes passes the checker's rules (a) to (c) on the same D0 record, "when the tree has it" (A-S1 names the function in its note); (iii) one line in your note: do the claim's energy streams, taken from `case.units`, equal the D0 record's set on the development records (rule (a))? A-S1 checks the same on the copy of your P5 run folder and writes what it finds (item 11). Pushed as soon as it is ready; the latest is the build of Thu 3 Dec, 20:00.
+10. A-S1: rule (c) does not change. A-S1 names the seam function for B-S1's test, and adds one test that holds `acceptance.d0_reads` against the bench path's `invariant_reads` on the same records, so that the two cannot drift apart (a part test on bench input).
+11. A-S1 checks now, read-only, the real chain output that is on machine A (the copy of B-S1's run folder of part P5; 24.6): which of the rules (a), (b) and (c) that claim fails. One call of its own pure functions; no pytest and no HYSYS; allowed while the marker stands.
+12. The builds: f7d54e2 stays and goes into the night builds. Since the suites cannot show the fault, `PARTS.md`, section 5, names it in each build's row: a build that holds f7d54e2 and not B-S1's correction is the build for no chain run that reaches `accept`; and no search starts from a base that the chain exported before B-S1's correction.
+
+### 25.2 The build for Oracle 3 (24.3, item 2) gains one condition
+
+RULED under the night word: that build must also hold B-S1's correction of 25.1, item 9, beside the two changes of 24.2. A-S1's change of 24.2, item 9, is pushed (e2d87d7 and a4b49bd) and comes with night build 4. C-R: say in your note whether Oracle 3's D0 record holds read terms; the condition stands either way, because rule (a) on the claim's energy streams has not been checked on a real export yet.
+
+### 25.3 Other points of the hour
+
+1. Haochen, at about 02:57, word for word: "Okay I pasted to B and C and I am going to sleep now. Thank you and all the best！". So the block of 24.1, item 4, is pasted on machines B and C; the words "not checked" there are answered by his.
+2. `backbone_runs` (24.10, item 7; A-S1's note, line 189 at 5a83f8b). RULED at 02:51: the launcher writes the key `backbone_runs` into `search.json` from the engine's events (for each backbone run its report, with its objective calls, n and model steps). It is additive; a search with no backbone run writes an empty list; no reader may require the key, because the records of F1-1, F1-2 and D1-2 lack it; `record_check`'s item 7 prints it when it is there. Built by A-S1 at 2f48b3e and c74fce7 (pushed 03:15; not run on machine A). A-S3: this is the word that your request to A-S1 waited for (your note at b8067d1); D1-2's record stays as it was written, and no replay is asked.
+3. A-S1's correction of its R50 test is pushed (72d443d; 24.5, item 2), and so is its change of `FOLD_WAY` (a4b49bd; 24.2, item 9). Night build 4 takes them at about 04:10.
+4. B-S1: P-S1 has a request line for you in its note at 08bef00 of `sprint/p-s1-paper-tools`: `stage.py`, line 1193, loads R-S1's two step modules by a computed name that the no-cs4 audit cannot follow. The advising session has not ruled on it; answer P-S1 in your note.
+5. Night build 3 is efd0b15 (02:48; `PARTS.md`, section 5). It holds neither f7d54e2 nor the two corrections of 24.5.
