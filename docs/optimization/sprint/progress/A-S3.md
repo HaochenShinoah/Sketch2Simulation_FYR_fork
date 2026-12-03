@@ -7,7 +7,7 @@
 - `C:\work\wt_a_runs` is left detached at `11c0149`, clean.
 - The record is in "HYSYS runs", "Gate NG1 (c)", "The rehearsal"; the SHA-256 lists are beside this note.
 
-The start line went to the advising session at about 09:15 and the end line at about 09:18. The seat goes to A-S2's one evaluation on the advising session's line. No pytest runs on machine A until the advising session writes that the seat is free.
+The start line went to the advising session at about 09:15 and the end line at about 09:18. The seat went to A-S2's one evaluation at 09:20. **The seat is free since the advising session's line of 09:39** (no marker since about 09:37): pytest may run again in A-S3's own folders. No marker is planned until about 18:30, and HYSYS before then is asked of the advising session first. `C:\work\wt_a_runs` stays at `11c0149`; nobody moves it without the advising session's line.
 The reading of NG1 (c) was RULED on A-S3's proposal (the advising session's message headed 09:30, received at about 09:27) ("Gate NG1 (c)", "The reading of NG1 (c)"): it reads check lines 1 to 5, and on the crash smoke line 6 and the check's exit 1 are expected and not read.
 
 **PARKED again at about 09:23.** A-S3 waits for:
@@ -51,7 +51,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 09:28): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` until the advising session frees it by a line. After this morning's HYSYS runs no marker is planned until about 18:30. From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 09:40): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; the seat free since the advising session's line of 09:39, so pytest may run again in A-S3's own folders, and no marker is planned until about 18:30) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` until the advising session frees it by a line. After this morning's HYSYS runs no marker is planned until about 18:30. From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -94,6 +94,7 @@ OWED BY A-S3 (the advising session's message of 02:05, items e to h):
     - `test_finish_and_repeat_stopped_e3[0]` makes its search in the test process before any command runs. So the two guards alone do not make `test_pareto_run.py` pass when it runs by itself: the test process needs the costing registered too.
     - A-S1's autouse fixture in `test_run_search.py` (`a2db818`, 3 December, tests only) does this for the launcher's tests.
     - The review checks that guard (ii) comes with such a registration for `test_pareto_run.py`. A-S3's check runs that file alone in a fresh process, in a test window, and both of the test window's failing tests must pass there.
+    - The advising session's line of 09:39 names A-S2's two details for this review (38.2, item 8): guard (ii) goes in `pareto_run`'s `main()`, never at its import; and `tests/optim/test_pareto_run.py` needs a registration like `a2db818`'s fixture.
   The review is read only, by the rules of `RULES.md`, section 9; its findings go to A-S1 and to the advising session. A-S3's own checks for it: the two failing tests of the test window (RESUME, TESTS), and that the crash smoke's path through the wrapper stays as it is.
 
 OWED TO A-S3:
@@ -499,6 +500,7 @@ The rehearsal (3 December, on the advising session's line of 09:10; amendment 39
   - `A-S3_cs4_a4_console_20261203T0912Z_dry_sha256.json`: 6 files; `7089f58ed41a98bb1e7de2fc8d3a77f8892dc1338dfdbfe6c9be75ec23fdf0b2`.
   They were written by `sha_list.py` in A-S3's scratch folder, which reproduces Wednesday's two lists byte for byte. Each console folder holds the starter's own copy, `start_smoke.py`, with SHA-256 `845f8bca…`.
 - l. The end line went to the advising session at about 09:18. It gave each start's exit code, the pass rule, the census, the folder clean and the pricing. A line is proposed to the advising session; a rehearsal changes no status: `PARTS P15 (NG1 (c), rehearsal): from 11c0149 in C:\work\wt_a_runs, run folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_a4_smoke_20261203T0912Z (agents on, gpt-6.2-astra; its SHA-256 lists beside A-S3's note); dry run and run exit 0; the drill ended the run's own HYSYS once after search row 5 of 12, G1's restart read reopened, A4 decided continue from the model at the crash trigger (accepted on try 1), the action was applied and its outcome written, and six converged rows followed; check_a4 lines 1 to 5 pass, line 6 fails by design.`
+  - Taken by the advising session into `PARTS.md`, row P15, with the ruling on line 6. It first checked the line against the files at about 09:34: the three lists equal their folders (30, 6 and 6 files); the drill before eval_id 6; the crash trigger at eval_id 6; the decision `continue` from the model on try 1, applied before eval_id 7; 6 rows after, none failed; no fallback, no error; the manifest names `11c0149`. Both go out with amendment 40. No status changes.
 - m. Line 6 and gate NG1 (c), for the advising session's message of 09:20 (due in the note before 15:00):
   - No amendment item and no page line says in words that the check's line 6 lies outside what NG1 (c) reads. What the pages say:
     - `TIMELINE.md`, section 2, row NG1, (c): the gate reads `a4_events.jsonl` from A-S3's run folder. 30.3, item 5, says the same: "The gate reads `a4_events.jsonl`."
@@ -629,6 +631,14 @@ Still planned (amendment 30, 30.3, item 8): the rerun of the crash smoke, with 1
 
 ## Decisions received
 
+- **3 December, 09:39, the advising session (by message): THE SEAT IS FREE on machine A.** For A-S3:
+  - No marker stands since about 09:37: R-S1's repeat of P31-1 ended at 09:36:57 with exit 0, and its marker was removed. Pytest may run again in A-S3's own folders.
+  - No marker is planned until about 18:30. Whoever needs HYSYS before then asks the advising session first and waits for its line.
+  - `C:\work\wt_a_runs` stays at `11c0149`, and nobody moves it without the advising session's line.
+  - The rehearsal's line was checked against the files at about 09:34 and is written into `PARTS.md`, row P15, with the ruling on line 6. Both go out with amendment 40. No status changes (the rehearsal, item l).
+  - A-S3 reviews A-S1's two guards (38.2, item 8) with A-S2's two details: guard (ii) goes in `pareto_run`'s `main()`, never at its import; and `tests/optim/test_pareto_run.py` needs a registration like `a2db818`'s fixture (item k).
+  - The rerun of NG1 (c) starts on the word of about 19:00 that names the gate build, after R-S1's stage d0 (item j).
+  - Standing: pushes for the build of about 16:00 are due by 15:45. From the gate build (about 18:10) until the line that the build of Thu 20:00 is made, notes only (34.2, item 7). A-S3 has no code to push for 16:00: nothing is local.
 - **3 December, the advising session (by message headed 09:30, received at about 09:27 by A-S3's command clock).** RULED, as A-S3 proposed (the rehearsal, item m); it goes into the next amendment:
   - For NG1 (c), "the crash smoke ran" is read as P15's pass rule on the crash smoke, which lines 1 to 5 of `check_a4` check.
   - Line 6 is a line of the run of record and cannot hold on the crash smoke. Its FAIL and the check's exit 1 are expected there and not read. No gate changes.
