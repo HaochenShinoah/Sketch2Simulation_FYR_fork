@@ -1107,13 +1107,49 @@ def _attempt(call: Callable[[], Any]) -> str:
     return "ok"
 
 
+def _package_write_outcome(
+    before: str, package: str, write: str | None, after: str
+) -> str | None:
+    """The package write in plain words, for the record beside its raw result
+    ``writes["package"]`` when that result is an error text (the advising session's
+    ruling of 3 Dec 2026, 09:25 UTC); None when the write returned ``ok`` or none is
+    recorded, so such a record stays as it was.
+
+    On machine A, HYSYS refuses a write of the name the package already holds
+    (``com_error`` -2147352567 with the inner code -2147024809, E_INVALIDARG), so a
+    passed record held an error text there. The read-back decides, not the write.
+    The words are read from the record's own values only."""
+    if write is None or write == "ok":
+        return None
+    if after != package:
+        return (
+            f"The write of {package} raised; its error is kept in writes.package. The"
+            f" package reads back {after}, not the choice ({package}): the basis"
+            " change is the error exit."
+        )
+    if before == package:
+        return (
+            f"The package was already {package}. HYSYS refused the write of the same"
+            " name; its error is kept in writes.package. The read-back equals the"
+            f" choice ({package}), and the read-back decides."
+        )
+    return (
+        f"The write of {package} raised; its error is kept in writes.package. The"
+        f" package reads back {package}, the choice, and the read-back decides."
+    )
+
+
 @dataclass(frozen=True)
 class BasisChange:
     """What the one basis change wrote and what it read back.
 
     ``reaction_sets`` holds the sets read before the switch (empty, or D0 would have
     stopped). ``writes`` maps ``add:<species>``, ``remove:<species>`` and
-    ``package`` to ``ok`` or the error the call raised."""
+    ``package`` to ``ok`` or the error the call raised. When ``writes["package"]``
+    is an error text, the record adds ``package_write_outcome`` beside ``writes``:
+    the package write in plain words (:func:`_package_write_outcome`); ``writes``
+    keeps the raw result, and a record whose package write returned ``ok`` is
+    unchanged."""
 
     names_before: tuple[str, ...]
     package_before: str
@@ -1124,15 +1160,24 @@ class BasisChange:
     package_after: str
 
     def record(self) -> dict[str, Any]:
-        return {
+        record: dict[str, Any] = {
             "components_before": list(self.names_before),
             "package_before": self.package_before,
             "reaction_sets": list(self.reaction_sets),
             "package_written": self.package,
             "writes": dict(self.writes),
-            "components_after": list(self.names_after),
-            "package_after": self.package_after,
         }
+        outcome = _package_write_outcome(
+            self.package_before,
+            self.package,
+            self.writes.get("package"),
+            self.package_after,
+        )
+        if outcome is not None:  # beside the error text it explains
+            record["package_write_outcome"] = outcome
+        record["components_after"] = list(self.names_after)
+        record["package_after"] = self.package_after
+        return record
 
 
 @dataclass(frozen=True)
