@@ -458,6 +458,12 @@ def _a1_cards(log_dir: Path, call_id: str | None, answer: Any) -> dict[str, Any]
 def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.agents import a1_variables as a1
 
+    if args.cards and a1.CARD_SWITCH not in h.WIRED_CARD_AGENTS:  # refused, never ignored (amendment 126)
+        return _refuse_agent(
+            "A1",
+            "--cards a1: A1's handbook cards are not wired in this build (_harness.WIRED_CARD_AGENTS; step 2"
+            " of briefs/HANDBOOK_RAG_2026-12-04.md)",
+        )
     if not args.live:
         # the plan, and A1's slots on this base folder, built without a call or a write
         plan = _agent_plan("A1", args)

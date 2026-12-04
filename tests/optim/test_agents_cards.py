@@ -364,6 +364,14 @@ def test_card_lines_that_do_not_read_give_the_instruction_text_alone(tmp_path, h
     assert h.with_card_lines_where_read("The instructions.\n", good) == "The instructions.\n\n## Handbook cards\n"
 
 
+def test_the_wired_card_agents_are_those_whose_call_site_is_in_this_head():
+    """Amendment 126 (the readers' flags-1 and flags-2): one tuple of the agents whose call site is in
+    the build, in the order of CARD_AGENTS; the builder comes with step 4 (B-S1)."""
+    assert h.WIRED_CARD_AGENTS == ("basis", "a1", "reviewer")
+    assert [a for a in h.CARD_AGENTS if a in h.WIRED_CARD_AGENTS] == list(h.WIRED_CARD_AGENTS)
+    assert "WIRED_CARD_AGENTS" in h.__all__ and ba.WIRED_CARD_AGENTS is h.WIRED_CARD_AGENTS
+
+
 def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
     assert h.failed_retrieval(Boom("x"), 3) == h.failed_retrieval("Boom", 3)
     assert h.failed_retrieval(KeyError("card_id"), 0).by_query == () and h.failed_retrieval("X", 1).by_query == ((),)
@@ -857,6 +865,63 @@ def test_an_exception_after_the_retrieval_runs_the_basis_call_with_no_card(tmp_p
     assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record(error)
 
 
+def test_card_ids_that_raise_run_the_basis_call_off_shaped(tmp_path, monkeypatch):
+    """Amendment 126 (the readers' b_step1-1): PlanCards with its ids, card_inputs, the plan, the user
+    prompt and the schema stand in one try; card_ids itself raising runs the call with the off user
+    prompt and schema, and the record names the error's class, mode exact_only. The except branch
+    calls no card_ids (PlanCards(failed, (), ()))."""
+
+    def boom(retrieval, indexes=None):
+        raise Boom("the ids do not read")
+
+    monkeypatch.setattr(ba, "card_ids", boom)
+    folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD)
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]
+    assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True) and len(tool.calls) == 1
+    retrievals = _record_of(folder / "agents", "basis")["retrievals"]
+    assert retrievals == failed_record("Boom") and retrievals["mode"] == "exact_only"
+
+
+def _through(tool, change):
+    """A retrieval of ``tool`` with ``change`` applied: a stand-in that breaks what K-S1's tool holds."""
+    return lambda ctx, agent, queries: change(tool(ctx, agent, queries))
+
+
+def test_an_id_that_is_in_no_block_shown_is_in_no_enum_of_the_basis_call(tmp_path):
+    """The readers' b_step1-6: the enums hold the parts' ids that the retrieval also names in ids, and
+    none while it shows no block, so that no enum names a card that the model was not shown."""
+    no_block = _through(CardStandIn(), lambda r: dataclasses.replace(r, block=""))
+    _, fake, result, _ = run_basis_on(tmp_path / "none", tb.GOOD, handbook=no_block)
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert [fake.calls[0][k] for k in ("user_prompt", "json_schema")] == [off.calls[0][k] for k in ("user_prompt", "json_schema")]
+    fewer = _through(CardStandIn(), lambda r: dataclasses.replace(r, ids=tuple(i for i in r.ids if i != "MU-C1")))
+    _, fake, result, _ = run_basis_on(tmp_path / "fewer", on_answer(), handbook=fewer)
+    assert result.exit_code == 0, result
+    column = fake.calls[0]["json_schema"]["properties"]["column"]
+    assert column["properties"]["cards"]["items"]["enum"] == ["MU-S1", "MU-F1"]  # MU-C1 is in by_query alone
+
+
+def _no_file_in(folder: Path) -> bool:
+    return not folder.exists() or not any(folder.iterdir())
+
+
+def test_the_basis_command_refuses_its_switch_while_its_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): a command refuses --cards for an agent that
+    _harness.WIRED_CARD_AGENTS does not hold, with exit 2 and nothing written."""
+    monkeypatch.setattr(ba, "WIRED_CARD_AGENTS", ())
+    folder = tb.make_folder(tmp_path)
+    a, r = tb.write_sheet(tmp_path)
+    tool, fake = CardStandIn(), ScriptedModel(on_answer())
+    argv = ["--run-folder", str(folder), "--answers", str(a), "--reactions", str(r), "--cards", "basis"]
+    assert ba.main(argv, seam=tb.standin_seam()[0], call=fake, handbook=tool) == ba.EXIT["refused"] == 2
+    assert "not wired in this build" in capsys.readouterr().err
+    assert fake.calls == [] and tool.calls == [] and _no_file_in(folder / "agents")
+
+
 def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
     folder = tb.make_folder(tmp_path)
     a, r = tb.write_sheet(tmp_path)
@@ -1207,6 +1272,19 @@ def test_an_on_review_that_ends_in_an_exception_keeps_its_retrieval(tmp_path):
     keys = list(rec)
     assert rec["error_class"] == "PinMismatch" and keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
     assert rec["cards"] == ["reviewer"] and rec["retrievals"] == tool.returned[0].record
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_reviewer_command_refuses_its_switch_while_its_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): reviewer.main refuses --cards only for an agent that
+    _harness.WIRED_CARD_AGENTS does not hold."""
+    monkeypatch.setattr(rv, "WIRED_CARD_AGENTS", ("basis", "a1"))
+    run = make_review_run(tmp_path)
+    tool, fake = review_stand_in(), ScriptedModel(on_review())
+    assert rv.main(["--run-folder", str(run), "--cards", "reviewer"], call=fake, handbook=tool) == rv.EXIT["refused"] == 2
+    assert "not wired in this build" in capsys.readouterr().err
+    assert fake.calls == [] and tool.calls == [] and h.read_records(run / "agents") == []
+    assert not list(run.rglob("review.json"))
 
 
 @pytest.mark.usefixtures("tool_module")
@@ -1567,6 +1645,17 @@ def test_live_check_a1s_plan_names_the_switch_only_when_it_is_given(tmp_path, ca
     assert lc.main([*argv, "--cards", "a1"]) == 0
     assert json.loads(capsys.readouterr().out)["cards"] == ["a1"]
     assert not (tmp_path / "check").exists()  # a plan writes nothing
+
+
+def test_live_check_a1_refuses_its_switch_while_a1s_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): with a1 not in _harness.WIRED_CARD_AGENTS, --cards a1 is
+    refused with exit 2, a plan included, and nothing is written; left out, the plan stands."""
+    monkeypatch.setattr(h, "WIRED_CARD_AGENTS", ("basis", "reviewer"))
+    argv = _a1_check_argv(tmp_path)
+    assert lc.main([*argv, "--cards", "a1"]) == 2
+    assert "not wired in this build" in json.loads(capsys.readouterr().out)["refused"]
+    assert lc.main(argv) == 0 and "refused" not in json.loads(capsys.readouterr().out)
+    assert not (tmp_path / "check").exists()
 
 
 def _without_rows(answer):

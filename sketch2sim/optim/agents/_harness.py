@@ -200,6 +200,13 @@ CARD_AGENTS = ("basis", "a1", "reviewer", "builder")
 (``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 1, 4 and 8, item 4; amendment 119). A2, A3,
 A4 and the reader get none. The harness calls A1 ``A1``; the switch calls it ``a1``."""
 
+WIRED_CARD_AGENTS = ("basis", "a1", "reviewer")
+"""The agents whose call site is in this build; each step's push adds its name (amendment
+126; the readers' flags-1 and flags-2): the basis agent with step 1, A1 with step 2 and the
+reviewer with step 3, in the order of ``CARD_AGENTS``; the builder comes with step 4
+(B-S1). A command refuses ``--cards`` for an agent that this tuple does not hold, with exit
+2 and nothing written; A-S1's search command reads it for ``--cards a1``."""
+
 EMBEDDING_KEY = "embedding"
 """The top-level key of ``model_pin.json`` that holds the folder's embedding model
 (``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
@@ -1555,6 +1562,7 @@ __all__ = [
     "PinMismatch",
     "REJECTED",
     "TRY_FIELDS",
+    "WIRED_CARD_AGENTS",
     "answer_wrappers_in_place",
     "code_commit",
     "configured_model",

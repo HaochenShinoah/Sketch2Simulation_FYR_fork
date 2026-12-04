@@ -121,6 +121,7 @@ from sketch2sim.optim.design_basis import Reaction
 from sketch2sim.optim.run_folder import new_run_id, write_json_atomic
 
 from ._harness import (
+    WIRED_CARD_AGENTS,
     AgentContext,
     AgentOutcome,
     card_ids,
@@ -166,7 +167,10 @@ BASIS_BUDGET_S = 1500.0
 stage ``basis`` a cap of its own (C-R's, 30 minutes, with no grace), and three tries of the
 pin's 600 s could fill it; with this budget no try starts that could not end inside 25
 minutes, so the named stop and its ``questions.json`` are written before such a cap. With the
-cards on, the time of the retrieval (its embedding call) comes out of this budget."""
+cards on, the time of the retrieval (its embedding call) comes out of this budget: the tool's
+deadline is 60 s per started 256 texts, at most 720 s for a file of 3000 cards, so at least
+780 s remain and one try of the pin's 600 s still fits. No floor is set under it: a floor
+could let a try start that passes the stage's cap (the readers' b_step1-5)."""
 
 UNIT_VIEW = Path("fork/logs/step7_unit_view.json")
 TOPOLOGY = Path("fork/logs/step9_topology.json")
@@ -2252,15 +2256,25 @@ def _inputs(sheet: Sheet, record: ForkRecord) -> dict[str, str | None]:
     }
 
 
-def _on_call(
-    plan: Plan, retrieval: Any, parts: Mapping[str, Sequence[int]], system: str
-) -> tuple[Plan, str, str, dict[str, Any], dict[str, Any]]:
+def _shown_cards(retrieval: Any, parts: Mapping[str, Sequence[int]]) -> PlanCards:
+    """The ids shown for the package and for the column: those of the parts' queries that the
+    retrieval also names in ``ids``, and none when it shows no block, so that an enum never names
+    a card that the model was not shown (the readers' b_step1-6; K-S1's ``Retrieval`` holds this by
+    construction, a stand-in or a later version may not)."""
+    shown = set(retrieval.ids) if retrieval.block else set()
+    return PlanCards(
+        retrieval,
+        tuple(i for i in card_ids(retrieval, parts["package"]) if i in shown),
+        tuple(i for i in card_ids(retrieval, parts["column"]) if i in shown),
+    )
+
+
+def _on_call(plan: Plan, retrieval: Any, cards: PlanCards) -> tuple[Plan, str, dict[str, Any], dict[str, Any]]:
     """Step 1, with the agent's cards on: the plan with the ids shown and the card keys of its
-    inputs, the system prompt, the user prompt with the card block, the per-call schema, and
-    the record that goes to ``run_agent`` as ``retrievals``."""
-    cards = PlanCards(retrieval, card_ids(retrieval, parts["package"]), card_ids(retrieval, parts["column"]))
+    inputs, the user prompt with the card block, the per-call schema, and the record that goes
+    to ``run_agent`` as ``retrievals``."""
     plan = replace(plan, inputs={**plan.inputs, **card_inputs(retrieval)}, cards=cards)
-    return plan, system, user_prompt(plan), answer_schema(plan), dict(retrieval.record)
+    return plan, user_prompt(plan), answer_schema(plan), dict(retrieval.record)
 
 
 def run_basis(
@@ -2467,14 +2481,17 @@ def run_basis(
     if cards_on(ctx, AGENT):  # step 1: the retrieval right before the call, for the parts asked
         start = wall_clock()
         queries, parts = card_queries(asks, record.types[column])
-        try:  # the call site's own try (the page, section 3, item 11, as amended at 123)
-            system = system_prompt(cards=True)  # first: a build may hold the card lines' file out (section 6, item 6)
+        # ONE try (amendment 126; the readers' b_step1-1): the card lines, PlanCards with the ids,
+        # card_inputs, the plan, the user prompt and the schema. The card lines are read first, so
+        # that a file held out (section 6, item 6) asks no retrieval; retrieve_cards never raises.
+        try:
+            system = system_prompt(cards=True)
             retrieval = retrieve_cards(ctx, AGENT, queries)
-            plan, system, user, schema, retrievals = _on_call(plan, retrieval, parts, system)
+            plan, user, schema, retrievals = _on_call(plan, retrieval, _shown_cards(retrieval, parts))
         except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
             failed = failed_retrieval(error, len(queries))
-            lines = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
-            plan, system, user, schema, retrievals = _on_call(plan, failed, parts, lines)
+            system = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
+            plan, user, schema, retrievals = _on_call(plan, failed, PlanCards(failed, (), ()))
         inputs = plan.inputs
         budget -= wall_clock() - start  # the retrieval's time comes out of the call's budget
     else:
@@ -2563,6 +2580,13 @@ def main(
         ),
     )
     args = parser.parse_args(argv)
+    if args.cards and AGENT not in WIRED_CARD_AGENTS:  # refused, never ignored (amendment 126)
+        print(
+            f"basis: refused input: --cards {AGENT}: the basis agent's handbook cards are not wired in this"
+            " build (_harness.WIRED_CARD_AGENTS; step 1 of briefs/HANDBOOK_RAG_2026-12-04.md)",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
     ctx = AgentContext(
         log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards, handbook=handbook
     )
