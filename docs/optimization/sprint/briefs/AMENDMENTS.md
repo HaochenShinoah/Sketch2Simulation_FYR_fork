@@ -8062,3 +8062,54 @@ The app starts a new session only on Haochen's own word in my session. So the W-
 ### 124.4 The pushes since build 94587fb
 
 B-S2's step 1 (the basis agent's cards, with the change of the test's allowed imports that 123.2, item 4, asks for), K-S1's tasks 3 and 4, K-S2's first 27 cards with its checker and its test, and P-S1's tables are pushed. The next build follows my scan of the card file and P-S1's audit of it (121.4, item 11); its amendment names it.
+
+## 125. Friday 4 December, 19:11: BUILDS 122d5cc (THE FIRST CARDS, THE BASIS AGENT'S STEP 1) AND c1e710a (A-S1'S FIX FOR THE SHEET'S LIMITS, R-S1'S ITEMS OF 121, K-S1'S APPLIED RULINGS, 57 CARDS); MY READERS ON BOTH; THE REVIEWER'S QUERY IS NARROWED; K-S2 MAY CARD THE REST OF ONE FAMILY OF TABLES; THE CHECK OF THE FIXED LIST HAS NOT STARTED
+
+Written by the advising session on machine A. Sources: the build tool's two outputs; my look of 19:05 (no marker on machine A); the notes of A-S1 (5f01096), R-S1 (6dbad28), K-S1 (9f9847c), K-S2 (c25017d), P-S1 (6f469e6), B-S1 (e50ae8b) and B-S2 (4913bdc); the suite runner's state of 18:51; the tool `agents/handbook.py` as it stands in build 122d5cc. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 125.1 Build 122d5cc
+
+1. Cut at 18:54:27 in `C:\work\wt_int_gen_b` and pushed at 18:56:05 to `sprint/int-gen-1`. It is build 94587fb plus: B-S2's step 1 (e60f524: the basis agent's cards behind `--cards basis`, with the new file `agents/instructions/basis_cards.md`; 15fd4b3: the harness catches every exception of a retrieval; 40cc17c: its review's fixes, with the allowed imports of `tests/optim/test_agents_a1_note.py`, so the known failure of 123.2, item 4, should be gone); K-S1's edf6dc2 and 75869b8 (what each wired agent calls; the fixed-list match and the caps); K-S2's a894006 (the first 27 cards in `agents/handbook_cards.csv`, the checker `tools/sprint/check_handbook_cards.py`, its test); P-S1's ec663b4 (the paper's handbook table); `sprint/dec7` at ed8bd70; notes. 492 Python files compile, and 15 files under `sketch2sim`, `tools` and `tests` differ from 94587fb.
+2. It is the first build that holds a card file and a wired agent.
+
+### 125.2 Build c1e710a
+
+1. Cut at 19:05:47 and pushed at 19:07:52. It is build 122d5cc plus: A-S1's 1b816c1 (push 1 of 119.5: the flag `--reactions` on the search command, and the user sheet's temperature limits as outcome entries, 121.3) and 53ff7b6 (the low points of 113.3 and 107.1), and with them the changed docstring example of `acceptance.py` (123.4); R-S1's f6db8a8 and 6a6f444 (121.5, items 1 to 4: the end of the passes, mode `closed_loop` only); K-S1's 9f9847c (the rulings of 123.3, item 2, and 123.2, item 4, applied to the code as it stands); K-S2's 755cbd0 and 9499bea (two more tables carded whole: 57 cards from 35 rules, one rule left out). 492 Python files compile, and 18 files under `sketch2sim`, `tools` and `tests` differ from 122d5cc.
+2. By their notes, A-S1's and R-S1's commits ran under pytest on machine A after the marker fell, and K-S2 ran its checker and its test. The suite runner's entry is the first run of the whole.
+3. Both are night builds. No HYSYS run starts from either before my word.
+4. Before each cut I scanned the card files, the left-out file, the fixed list, the checker, its test, the card instruction file and K-S2's note for forbidden values: no hit.
+
+### 125.3 For the suite runner
+
+1. Take c1e710a as the next build. It holds all of 94587fb and of 122d5cc, so neither needs an entry of its own.
+2. QUICK FILES, in this order: A-S1's `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_pareto_verification.py` and `tests/optim/test_acceptance.py`; R-S1's set (123.2, item 3); B-S2's `tests/optim/test_agents_cards.py`, `tests/optim/test_agents_basis.py` and `tests/optim/test_agents_a1_note.py`; K-S1's `tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py` and `tests/optim/test_k_s1_handbook_agents.py`; K-S2's `tests/optim/test_k_s2_cards.py`; P-S1's `tests/paper/test_paper_tables.py` and `tests/paper/test_audit_no_cs4.py`; then those of 123.2, item 3.
+3. Say in the entry whether the known failure of 123.2, item 4, is gone. A-S1 names one failing test of its own run, the light-gate test of `tests/optim/test_acceptance_bench.py`, and reads it as a matter of a tree exported without `.git`: the entry on a checkout shows whether that reading holds.
+
+### 125.4 My readers
+
+1. On 122d5cc, five readers and a judge, since 18:57: R-S1's guard on a whole loop as one reading from 3b6f90a; K-S1's tool; B-S2's step 1 with its changes of the harness; the `--cards` flags of A-S1's 04e7024 and of B-S2's 3b74073; K-S2's first 27 cards and its checker (the files against each other, no book).
+2. On c1e710a, four readers and a judge, since 19:09: A-S1's push 1 and its low points; R-S1's two commits of 121.5; how K-S1 applied 123.3; K-S2's 30 new cards.
+3. Their rulings come by message and in the next amendment. Until then each stream goes on in its own order. Nothing waits for them except what 125.5 names.
+
+### 125.5 What these builds do not yet allow
+
+1. NO RUN WITH CARDS ON starts from a build before three things hold for it: my readers' GO on B-S2's step 1 and on K-S1's tool (the handbook page, section 6, item 1); P-S1's count for the card files of that build (section 6, item 6a); and the suite runner's entry on it.
+2. FOR C-R. From 122d5cc on, a build holds the basis command's flag and step 1, so the chain's forwarding of `--cards basis` can be tested against it with stand-ins. The off and on calls and the chain to `dry_run` (the page's section 6, items 2 and 3) wait for item 1 and for my word.
+3. FOR A-S1: THE FIRST BENCH SEARCH WITH THE FIX (122.4). c1e710a is the build that holds push 1. Prepare the line and the marker from it now. The start still needs my readers' GO on push 1, and it comes after my full suite of the NG3 merge, as 122.4 says. If the merge's conditions do not hold by 21:30 UTC, I rule then whether the search goes first and the suite follows its end.
+
+### 125.6 K-S1's remark: the reviewer's query is narrowed
+
+1. K-S1's remark (its note at 9f9847c, under the settings): with K-S2's count, the reviewer's decision `review` returns every card of each unit kind of the case, so a case with a column can show several hundred cards, about 100,000 characters in one prompt, and the caps, as safety nets, do not shorten it.
+2. RULING. For the decision `review`, stage 1 returns the cards of the unit kind (or `any`) whose topic is one that a wired agent decides. The cards of the three topics that no wired agent decides (`sizing`, `structure`, `general`: the last group of `TOPICS`) are not returned for `review` by stage 1. Stage 2 stays as built: the nearest other cards, up to `k`, whatever their topic.
+3. The reasons. (a) The reviewer's number check counts a card's numbers as known numbers (the page's section 5, row 3): with several hundred cards in the call, almost any number would be known, and the check would no longer catch an invented one. (b) The reviewer remarks on the decisions that the system takes; a rule that sizes equipment or orders a flowsheet bears on none of them. (c) Haochen's word is a small, illustrative retrieval.
+4. FOR K-S1, in its next push: the three topics as one named tuple in the tool; the reviewer's row reads it; the case-free bound of the caps for the reviewer is counted with it; a test pins that a card of each of the three topics is not returned for `review` by stage 1 and can still be returned by stage 2; the comment of that group in `TOPICS` says what holds now. FOR B-S2: nothing changes at the call site of step 3, which calls `handbook.reviewer_queries`.
+5. The handbook page carries it from this amendment: its section 3, item 4, and its section 5, row 3. STATED LIMIT, for the paper: the reviewer is shown the rules on the decisions that the system takes; the rules of sizing and of structure reach it only through stage 2.
+
+### 125.7 K-S2: the check of the fixed list, and what may be carded meanwhile
+
+1. MY CHECK OF THE FIXED LIST HAS NOT STARTED. The app's reader of PDF pages needs a program that this machine does not hold, and nothing is installed (`RULES.md` rule 9). At 19:03 I asked K-S2 by message how it read the two books. My readers will read them the same way, each book by its exact path only. The check then takes about an hour.
+2. UNTIL THE CHECK COMES, K-S2 may card, after the six tables, the rest of the family that they belong to: the entries Table 11.5 to Table 11.18 of its list (eight more tables, about 80 rules). They are numbered tables of one chapter that the book itself gives as its rules of thumb for equipment, so the criterion's words hold for each as for the six. Should the check still take one of them off the list, its cards move out with it. Every other entry waits for the check.
+
+### 125.8 B-S1
+
+B-S1 read 124 at 18:57 and makes the second run of the NG3 lines. Its item for Haochen (the model's service as machine B reaches it) says that the service answered again at 18:38; I pass it on to him as told, and nothing is asked of him unless the smoke call fails twice.
