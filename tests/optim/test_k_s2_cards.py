@@ -19,6 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "tools" / "sprint" / "check_handbook_cards.py"
+HANDBOOK_PY = ROOT / "sketch2sim" / "optim" / "agents" / "handbook.py"
 
 
 def _load_checker():
@@ -116,6 +117,46 @@ def test_the_made_up_files_pass(tmp_path):
 def test_a_field_of_a_card_is_checked(tmp_path, column, value, fragment):
     cards = [_with(CARDS[0], column, value), *CARDS[1:]]
     _one_problem(_report(tmp_path, cards=cards), fragment)
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "fragment"),
+    [
+        ("text", "A made-up rule over two lines.", "more than one line"),
+        ("text", "A made-up rule\x0bover two lines.", "more than one line"),
+        ("text", "A made-up rule\x85over two lines.", "more than one line"),
+        ("unit", "deg C", "the unit is blank, of more than one line"),
+        ("quantity", "made_up_ratio\n", "is not a name"),
+        ("card_id", "AA-01\n", "not of the shape"),
+        ("locator", "Table 1.1 rule 2\x1d; PDF p. 10", "one of more than one line"),
+    ],
+)
+def test_a_line_break_of_any_kind_is_refused(tmp_path, column, value, fragment):
+    """Any line break that ``str.splitlines`` knows, as K-S1's loader refuses it (K-S1's note,
+    Requests to K-S2, item 6)."""
+    cards = [_with(CARDS[0], column, value), *CARDS[1:]]
+    report = _report(tmp_path, cards=cards)
+    assert any(fragment in problem for problem in report.problems), report.problems
+    # a field with a line feed spans two lines of the file; the reader names the last
+    assert all(problem.startswith(("handbook_cards.csv line 2 ", "handbook_cards.csv line 3 ")) for problem in report.problems), report.problems
+
+
+def test_a_card_with_the_locator_of_a_left_out_part_is_refused(tmp_path):
+    """K-S1's loader drops a card whose source and locator equal a row of rules left out."""
+    part = (BOOK, CARDS[1][10], "the printed figure fails a check of its units")
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, part]), "the card AA-02 has this source and this locator")
+
+
+def test_no_more_cards_than_the_loader_takes(tmp_path):
+    files = _files(tmp_path)
+    report = check.check_files(
+        *files, unit_kinds=UNIT_KINDS, topics=TOPICS, max_sentence_chars=MAX_CHARS, max_cards=2
+    )
+    assert report.problems == ["handbook_cards.csv: 3 cards, more than the 2 that K-S1's loader takes in one file"]
+    report = check.check_files(
+        *files, unit_kinds=UNIT_KINDS, topics=TOPICS, max_sentence_chars=MAX_CHARS, max_cards=3
+    )
+    assert report.problems == []
 
 
 def test_a_card_id_is_used_once(tmp_path):
@@ -242,12 +283,42 @@ def test_a_rule_is_left_out_once(tmp_path):
 
 
 def test_every_reason_of_the_page_is_taken(tmp_path):
-    sources = [(BOOK, "Table 1.1", "9", "1", "7", "carded in part"), *SOURCES[1:]]
+    assert len(check.REASONS) == 7
+    assert check.REASONS[-1] == "the printed figure fails a check of its units"
+    sources = [(BOOK, "Table 1.1", "10", "1", "8", "carded in part"), *SOURCES[1:]]
     left_out = [
         (BOOK, f"Table 1.1 rule {number}; PDF p. 10", reason)
-        for number, reason in zip((3, 4, 5, 6, 7, 8), check.REASONS)
+        for number, reason in zip((3, 4, 5, 6, 7, 8, 9), check.REASONS, strict=True)
     ] + [LEFT_OUT[0], LEFT_OUT[1]]
     assert _report(tmp_path, sources=sources, left_out=left_out).problems == []
+
+
+PART = (BOOK, "Table 1.1 rule 2 (a made-up figure that fails); PDF p. 10", "the printed figure fails a check of its units")
+
+
+def test_a_part_of_a_carded_rule_is_left_out_beside_its_cards(tmp_path):
+    report = _report(tmp_path, left_out=[*LEFT_OUT, PART])
+    assert report.problems == []
+    assert (report.carded_rules, report.left_out_rules, report.left_out_parts) == (2, 2, 1)
+    assert "; 1 parts of carded rules left out;" in report.summary()
+
+
+def test_a_part_is_left_out_only_beside_a_card_of_its_rule(tmp_path):
+    part = (BOOK, "Table 1.1 rule 3 (a made-up figure that fails); PDF p. 10", PART[2])
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, part]), "only beside a card of that rule")
+
+
+def test_a_part_is_left_out_once(tmp_path):
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, PART, PART]), "the part stands on line 4 already")
+
+
+def test_a_rule_is_not_left_out_whole_and_in_part(tmp_path):
+    whole = (BOOK, "Table 1.1 rule 2; PDF p. 10", "not a rule for design")
+    sources = [(BOOK, "Table 1.1", "3", "1", "2", "carded whole"), *SOURCES[1:]]
+    report = _report(tmp_path, left_out=[*LEFT_OUT, PART, whole], sources=sources)
+    assert len(report.problems) == 2, report.problems
+    assert any("also holds the cards AA-01, AA-02" in problem for problem in report.problems)
+    assert any("left out whole on line 5, and a part of it here" in problem for problem in report.problems)
 
 
 @pytest.mark.parametrize(
@@ -277,6 +348,37 @@ def test_an_entry_stands_once_and_covers_no_other(tmp_path):
     _one_problem(_report(tmp_path, sources=sources), "stands twice")
 
 
+def test_a_note_may_end_with_one_remark(tmp_path):
+    """Amendment 127: an entry whose count is not yet recounted at the book says so in its note."""
+    remark = "not yet carded; the count is to be recounted at the book"
+    sources = [*SOURCES[:2], (OTHER, "List of rules", "4", "0", "0", remark)]
+    assert _report(tmp_path, sources=sources).problems == []
+    for note in ("not yet carded; ", "carded whole; a remark", "not yet carded;a remark"):
+        sources = [*SOURCES[:2], (OTHER, "List of rules", "4", "0", "0", note)]
+        _one_problem(_report(tmp_path, sources=sources), "the note must be 'not yet carded'")
+
+
+def test_one_book_under_two_source_strings_is_one_book(tmp_path):
+    """A book stands plain and with "(adapted from ...)" at the end; an entry or a prefix that
+    covers another is checked across both strings (the advising session's readers, k2_cards-5)."""
+    adapted = BOOK + " (adapted from Elder 1990)"
+    sources = [*SOURCES, (adapted, "Table 1.11", "2", "0", "0", "not yet carded")]
+    _one_problem(_report(tmp_path, sources=sources), "'Table 1.11' of this book stands twice")
+    sources = [*SOURCES, (adapted, "Table 1.1(a)", "2", "0", "0", "not yet carded")]
+    _one_problem(_report(tmp_path, sources=sources), "line 5: the prefix 'Table 1.1' of line 2 covers 'Table 1.1(a)'")
+    sources = [*SOURCES, (adapted, "Table 1.2", "2", "0", "0", "not yet carded")]
+    assert _report(tmp_path, sources=sources).problems == []
+
+
+def test_the_command_leaves_sys_path_as_it_was(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if Path(p or ".").resolve() != ROOT])
+    before = list(sys.path)
+    cards, sources, left_out = _files(tmp_path)
+    check.main(["--cards", str(cards), "--sources", str(sources), "--left-out", str(left_out)])
+    capsys.readouterr()
+    assert sys.path == before
+
+
 def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
     cards, sources, left_out = _files(tmp_path)
     cards.write_text("row_id,unit_kind,slot\n", encoding="utf-8")
@@ -288,6 +390,13 @@ def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
 
 
 def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys):
+    # An earlier test of the same run may have imported K-S1's module, which leaves the attribute
+    # ``handbook`` on the package; ``from sketch2sim.optim.agents import handbook`` reads that
+    # attribute before ``sys.modules`` (amendment 126, 126.8, item 3 (a)). monkeypatch puts the
+    # attribute and the entry back after the test.
+    import sketch2sim.optim.agents as agents_package
+
+    monkeypatch.delattr(agents_package, "handbook", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)
     cards, sources, left_out = _files(tmp_path)
     code = check.main(["--cards", str(cards), "--sources", str(sources), "--left-out", str(left_out)])
@@ -296,7 +405,10 @@ def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys)
 
 
 def test_the_command_takes_k_s1s_lists(tmp_path, capsys):
-    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    if not HANDBOOK_PY.exists():
+        pytest.skip("K-S1's handbook.py is not in this tree")
+    import sketch2sim.optim.agents.handbook as handbook
+
     assert {"column", "heater", "any"} <= set(handbook.UNIT_KINDS)
     assert {"stage_count", "outlet_temperature", "general"} <= set(handbook.TOPICS)
     cards, sources, left_out = _files(tmp_path)
@@ -308,7 +420,10 @@ def test_the_command_takes_k_s1s_lists(tmp_path, capsys):
 
 def test_the_trees_card_files_pass(capsys):
     """The tree's own three files with K-S1's lists (a build that holds both heads)."""
-    pytest.importorskip("sketch2sim.optim.agents.handbook")
+    if not HANDBOOK_PY.exists():
+        pytest.skip("K-S1's handbook.py is not in this tree")
+    import sketch2sim.optim.agents.handbook  # noqa: F401 - a broken module fails here, not as a skip
+
     code = check.main([])
     out = capsys.readouterr().out
     assert code == 0, out
