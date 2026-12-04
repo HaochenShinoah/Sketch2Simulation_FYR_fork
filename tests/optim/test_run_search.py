@@ -270,6 +270,10 @@ class Case:
             watchdog=self.watchdog,
             processes=standin.backend.table,  # the census of the light gate (review, B1)
             echo=self.output.append,
+            # the initial design rule (amendment 77) is off for the stand-in runs written
+            # before it, so that their small designs stay as they were; its own tests below
+            # (and every command-line test) run with it
+            init_rule=False,
         )
         arguments.update(changes)
         if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
@@ -532,6 +536,204 @@ def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, 
     capsys.readouterr()
     assert bench_main([*common, "--run-folder", str(case.runs / "x"), "--backbone-evals", "2"]) == 2
     assert "outside the workbook row's range" in capsys.readouterr().out
+
+
+# -- the initial design rule (amendment 77; proposal (A) of A-S1's note) ---------------------
+
+
+def _resolved(case, name="cs4_s1_test"):
+    return json.loads((case.runs / name / "settings_resolved.json").read_text(encoding="utf-8"))
+
+
+def _design(case, name="cs4_s1_test"):
+    return case.manifest(name)["invocations"][-1]["launcher"].get(rs.INIT_RULE_KEY)
+
+
+def _design_lines(case):
+    return [o for o in case.output if o.startswith("initial design")]
+
+
+def test_the_rule_raises_sobol_factor_for_two_searched_variables_and_says_why(tmp_path):
+    """Two searched variables (the stand-in holds six) at the workbook's sobol_factor 1: the
+    design guarantees 3 + 1 x 3 = 6 eps pair subjects (the base row with one Morris trajectory,
+    at least 3 distinct rows, and the Sobol points), where F1 needs 20 and the rule keeps 3
+    more, so the launcher raises it to 7 (24) before C0, as an override with the rule's
+    provenance; the record, the frozen settings and the dry run's two lines hold it
+    (conditions (b) and (d)). Failing first: the launcher had no rule."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 1, "value": 7, "by": rs.INIT_RULE_BY, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 24,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert overrides[-1] == {
+        "path": "optimizer.sobol_factor", "workbook": 1, "launcher": 7,
+        "provenance": rs.INIT_RULE_PROVENANCE,
+    }
+    block = _resolved(case)["optimizer"]["sobol_factor"]
+    assert (block["value"], block["provenance"]) == (7, rs.INIT_RULE_PROVENANCE)
+    lines = _design_lines(case)
+    assert lines[0] == (
+        "initial design: sobol_factor 7 for 2 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 1)"
+    )
+    assert lines[1].startswith(
+        "initial design enlarged from 1 x 3 to 7 x 3 Sobol points: F1 needs 20 usable eps "
+        "pairs and the rule keeps 3 more (23)"
+    )
+    assert lines[1].endswith(
+        "the base row with one Morris trajectory (at least 3 distinct rows, as the base can "
+        "repeat one Morris point) and the Sobol points guarantee 6 at 1 and 24 at 7"
+    )
+    assert len(lines) == 2
+
+
+def test_a_resume_reads_the_stored_value_and_computes_nothing(tmp_path, monkeypatch):
+    """Condition (b): the next invocation of the run folder (here a second dry run, as the run
+    after its dry run) reads the value from the run's first record and never computes it
+    again; an --optimizer sobol_factor other than the stored value, and a count of searched
+    variables other than the stored one, are refused (exit 4)."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    first, frozen = _design(case), _resolved(case)["optimizer"]["sobol_factor"]
+
+    def computed(*args, **kwargs):
+        raise AssertionError("the rule was computed again")
+
+    monkeypatch.setattr(rs, "initial_design_factor", computed)
+    case.output.clear()
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {**first, "stored": True}
+    assert _resolved(case)["optimizer"]["sobol_factor"] == frozen
+    lines = _design_lines(case)
+    assert lines[0].endswith("as the run folder's first record holds it (read, not computed again)")
+    assert lines[1].startswith("initial design enlarged from 1 x 3 to 7 x 3 Sobol points")
+    case.output.clear()
+    # the workbook's 1 given again as --optimizer would silently become the stored 7 (the review,
+    # point 5): refused
+    assert case.run(dry_run=True, init_rule=True, optimizer={"sobol_factor": "1"}) == rs.EXIT_RUN_FOLDER
+    assert any(
+        "--optimizer sobol_factor=1 is not the run folder's stored sobol_factor 7" in o
+        for o in case.output
+    ), case.output
+    case.output.clear()
+    case.variables.write_text(json.dumps(h.variables_json(held=HELD[1:])), encoding="utf-8")
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_RUN_FOLDER, case.output
+    assert any(
+        "first record of the initial design holds sobol_factor 7 for 2 searched variables" in o
+        and "this invocation has 3 and 1" in o
+        for o in case.output
+    )
+
+
+def test_the_rule_leaves_the_workbook_s_value_where_it_gives_the_pairs(tmp_path):
+    """Condition (a): seven searched variables (the stand-in's purge held, as the stand-in runs
+    of seven hold it) at the workbook's sobol_factor 3 already guarantee 8 + 3 x 7 = 29 pair
+    subjects, so the value stands: no override, the workbook's provenance, and a line that
+    says the design was not enlarged. (At the workbook's 2 the rule gives 3 for seven, 22
+    being too few; the workbook's 2 stands from eight up: the table of test_record_check.)"""
+    case = Case(tmp_path, held=("purge",))
+    case.workbook = h.workbook(tmp_path, budget=12, sobol_factor=3, name="three.xlsx")
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 7, "start": 3, "value": 3, "by": rs.INIT_RULE_BY, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 29,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert not [o for o in overrides if o["path"] == "optimizer.sobol_factor"]
+    block = _resolved(case)["optimizer"]["sobol_factor"]
+    assert block["value"] == 3 and not str(block["provenance"]).startswith("launcher:")
+    assert _design_lines(case) == [
+        "initial design: sobol_factor 3 for 7 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 3)",
+        "initial design not enlarged: the base row with one Morris trajectory (at least 8 "
+        "distinct rows) and 3 x 7 or more Sobol points guarantee 29; F1 needs 20 usable eps "
+        "pairs and the rule keeps 3 more (23), one pair per distinct converged base, Morris or "
+        "Sobol row",
+    ]
+
+
+def test_the_rule_s_value_stays_inside_the_workbook_row_s_range(tmp_path, monkeypatch):
+    """The rule's value is checked as an --optimizer value is (the review, point 4): above the
+    workbook row's range it is refused before C0 (exit 2)."""
+    monkeypatch.setattr(rs, "initial_design_factor", lambda searched, start: 1000)
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_SETTINGS, case.output
+    assert any(
+        "the initial design rule gives sobol_factor 1000 for 2 searched variables, outside the "
+        "workbook row's range" in o
+        for o in case.output
+    ), case.output
+
+
+def test_an_explicit_optimizer_sobol_factor_stands_and_the_rule_does_not_act(tmp_path):
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True, optimizer={"sobol_factor": "3"}) == 0, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 3, "value": 3, "by": rs.DESIGN_BY_OPTIMIZER, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 12,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert [o["provenance"] for o in overrides if o["path"] == "optimizer.sobol_factor"] == [
+        "launcher:--optimizer sobol_factor"
+    ]
+    lines = _design_lines(case)
+    assert lines[0] == (
+        "initial design: sobol_factor 3 for 2 searched variables, as given: --optimizer "
+        "sobol_factor (the launcher's rule does not act)"
+    )
+    assert lines[1].endswith("; 12 lies below the 23")
+
+
+def test_a_run_folder_from_before_the_rule_keeps_its_design(tmp_path):
+    """A run folder whose earlier invocation wrote a launcher record without the rule's (a
+    launcher before it; here the rule off) goes on as it began: the workbook's value stands."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True) == rs.EXIT_DONE, case.output
+    assert _design(case) is None and not _design_lines(case)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 1, "value": 1, "by": rs.DESIGN_BY_EARLIER, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 6,
+    }
+    assert _resolved(case)["optimizer"]["sobol_factor"]["value"] == 1
+
+
+def test_the_engine_s_initial_design_has_the_rule_s_points(tmp_path):
+    """The frozen value reaches the engine: 7 x (2 + 1) = 21 Sobol rows of origin init."""
+    case = Case(tmp_path, budget=30)
+    assert case.run(init_rule=True) == rs.EXIT_DONE, case.output
+    assert sum(1 for r in case.rows() if r["origin"] == "init") == 21
+
+
+def test_the_command_line_takes_the_rule_and_its_dry_run_shows_it(tmp_path, capsys, monkeypatch):
+    """The command line takes the rule at the engine arm; a baseline arm, which has no Sobol
+    design and no eps pairs, gets no rule: no line, no record, no override (the review,
+    point 3)."""
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
+    case = Case(tmp_path)
+    argv = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "engine", "--seed", "1", "--deadline-min", "5", "--dry-run",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ]
+    assert bench_main(argv) == 0
+    out = capsys.readouterr().out
+    assert (
+        "initial design: sobol_factor 7 for 2 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 1)"
+    ) in out
+    assert "initial design enlarged from 1 x 3 to 7 x 3 Sobol points" in out
+    assert _design(case, "cli")["value"] == 7
+    lhs = [str(case.runs / "lhs") if a == str(case.runs / "cli") else a for a in argv]
+    lhs[lhs.index("engine")] = "lhs"
+    assert bench_main(lhs) == 0
+    assert "initial design" not in capsys.readouterr().out
+    assert _design(case, "lhs") is None
+    assert _resolved(case, "lhs")["optimizer"]["sobol_factor"]["value"] == 1
 
 
 def test_variables_are_required_with_the_agents_off(tmp_path, observer_hook):

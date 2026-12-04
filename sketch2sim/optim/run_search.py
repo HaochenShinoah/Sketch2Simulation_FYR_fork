@@ -8,9 +8,10 @@
 
 From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
 folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
-folder, ``optimizer.seed`` from ``--seed``); copies ``base.hsc`` into
-``<run folder>/work/<run_id>/``; builds E2's engine (``make_engine``) and E1 on a
-``HysysSession`` (or a stand-in); runs the four-phase engine through
+folder, ``optimizer.seed`` from ``--seed``), and, at the engine arm, a third where the
+initial design rule raises ``optimizer.sobol_factor`` (:func:`initial_design`, amendment 77);
+copies ``base.hsc`` into ``<run folder>/work/<run_id>/``; builds E2's engine
+(``make_engine``) and E1 on a ``HysysSession`` (or a stand-in); runs the four-phase engine through
 ``monitor.guarded_search``, or a random / Latin-hypercube baseline through the same
 evaluator at the same budget; then, at the engine arm, F1 and the chain report for a base made
 by the chain (the chain module ``chain_report``, which holds copies of them), or F1 and F2's
@@ -78,11 +79,21 @@ from sketch2sim.optim import base_lookup
 from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
 from sketch2sim.optim.chain_report import write_chain_report
 from sketch2sim.optim.constraints import Read
-from sketch2sim.optim.engine.config import optimizer_settings
+from sketch2sim.optim.engine.config import KEEP_DEFAULT, optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
 from sketch2sim.optim.engine.record import SEARCH_JSON, RecordError, SearchRecord, read_json
 from sketch2sim.optim.engine.space import SearchSpec, SpaceError
+from sketch2sim.optim.record_check import (
+    F1_MIN_PAIRS,
+    INIT_RULE_BY,
+    INIT_RULE_KEY,
+    INIT_RULE_MARGIN,
+    INIT_RULE_PATH,
+    INIT_RULE_PROVENANCE,
+    initial_design_factor,
+    initial_design_floor,
+)
 from sketch2sim.optim.run_folder import RunFolder, RunFolderError, write_json_atomic
 from sketch2sim.optim.settings import (
     BlankRequiredRows,
@@ -108,14 +119,16 @@ __all__ = [
     "TooManyUnsized",
     "baseline_search",
     "command_parser",
+    "design_lines",
     "design_points",
     "engine_view",
+    "initial_design",
     "main",
     "run",
     "unsized",
 ]
 
-LAUNCHER_VERSION = "a-s1-2"
+LAUNCHER_VERSION = "a-s1-3"
 """Bumped by hand when a change can change a ledger row or a paper line."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
@@ -554,6 +567,150 @@ def _optimizer_override(
             f"--optimizer {key}={value} lies outside the workbook row's range [{low}, {high}]",
         )
     return _override(data, "optimizer", key, value, f"launcher:--optimizer {key}")
+
+
+# -- the initial design rule (proposal (A) of A-S1's note; amendment 77) ---------------------
+
+DESIGN_BY_OPTIMIZER = "--optimizer sobol_factor"
+"""``by`` of the record where ``--optimizer sobol_factor`` gives the value: it stands, and the
+rule does not act."""
+DESIGN_BY_EARLIER = "a run folder whose earlier invocations ran before the rule"
+"""``by`` of the record where the run folder's earlier invocations wrote a launcher record
+without the rule's: their value stands, so that the search goes on as it began."""
+
+
+def _earlier_design(run_folder: Path) -> tuple[bool, Mapping[str, Any] | None]:
+    """Whether an earlier invocation of the run folder wrote a launcher record, and the
+    rule's record (``INIT_RULE_KEY``) of the first one that holds it; read before C0."""
+    try:
+        manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    launchers = [
+        e["launcher"]
+        for e in manifest.get("invocations") or []
+        if isinstance(e, Mapping) and isinstance(e.get("launcher"), Mapping)
+    ]
+    stored = next(
+        (r[INIT_RULE_KEY] for r in launchers if isinstance(r.get(INIT_RULE_KEY), Mapping)),
+        None,
+    )
+    return bool(launchers), stored
+
+
+def initial_design(
+    run_folder: Path,
+    data: dict,
+    searched: int,
+    *,
+    start: int,
+    explicit: bool,
+    ranges: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict | None]:
+    """This invocation's ``optimizer.sobol_factor`` (amendment 77): the rule's record for the
+    launcher's record (``INIT_RULE_KEY``) and the override that sets it in ``data`` before C0
+    freezes it, or None where ``start`` (the workbook's value, or ``--optimizer``'s) stands.
+    The launcher calls it for the engine arm only: the baseline arms have no Sobol design
+    and no eps pairs.
+
+    The run folder's first record holds the value: a resume reads it there and computes
+    nothing, and a count of searched variables or a start other than the stored ones, or an
+    ``--optimizer sobol_factor`` other than the stored value, is refused (exit 4). A first
+    invocation takes :func:`initial_design_factor` of the number of searched variables,
+    inside the workbook row's range (else exit 2), unless ``--optimizer sobol_factor`` gives
+    the value (``explicit``): it stands, and the rule does not act. A run folder whose
+    earlier invocations ran before the rule keeps its start, as they ran. The frozen
+    settings then hold the value with its provenance, which F1 reads as every setting of
+    the run."""
+    earlier, stored = _earlier_design(run_folder)
+    if stored is not None:
+        value = stored.get("value")
+        if (
+            (stored.get("searched"), stored.get("start")) != (searched, start)
+            or isinstance(value, bool)
+            or not isinstance(value, int)
+            or value < start
+        ):
+            raise _Refused(
+                EXIT_RUN_FOLDER,
+                "the run folder's first record of the initial design holds sobol_factor "
+                f"{value!r} for {stored.get('searched')!r} searched variables and the start "
+                f"{stored.get('start')!r}, and this invocation has {searched} and {start}: "
+                "use another run folder",
+            )
+        if explicit and value != start:
+            raise _Refused(
+                EXIT_RUN_FOLDER,
+                f"--optimizer sobol_factor={start} is not the run folder's stored sobol_factor "
+                f"{value}: use another run folder",
+            )
+        by, read = stored.get("by"), True
+    elif earlier:
+        value, by, read = start, DESIGN_BY_EARLIER, False
+    elif explicit:
+        value, by, read = start, DESIGN_BY_OPTIMIZER, False
+    else:
+        value, by, read = initial_design_factor(searched, start), INIT_RULE_BY, False
+        low, high = ranges.get(INIT_RULE_PATH, (None, None))
+        if (low is not None and value < low) or (high is not None and value > high):
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"the initial design rule gives sobol_factor {value} for {searched} searched "
+                f"variables, outside the workbook row's range [{low}, {high}]",
+            )
+    override = (
+        _override(data, "optimizer", "sobol_factor", value, INIT_RULE_PROVENANCE)
+        if value != start
+        else None
+    )
+    record = {
+        "searched": searched,
+        "start": start,
+        "value": value,
+        "by": by,
+        "stored": read,
+        "pairs_needed": F1_MIN_PAIRS + INIT_RULE_MARGIN,
+        "pairs_floor": initial_design_floor(searched, value),
+    }
+    return record, override
+
+
+def design_lines(record: Mapping[str, Any]) -> list[str]:
+    """The two lines of the dry run and the run's log on the initial design (amendment 77,
+    condition (d)): its ``sobol_factor`` and where the value comes from; then why the design
+    was enlarged, or that it was not."""
+    n, start, value = record["searched"], record["start"], record["value"]
+    needed, floor = record["pairs_needed"], record["pairs_floor"]
+
+    def sobol(factor: int) -> str:
+        kept = min(n, KEEP_DEFAULT) + 1
+        return f"{factor} x {kept}" + ("" if n <= KEEP_DEFAULT else " or more")
+
+    if record["stored"]:
+        source = "as the run folder's first record holds it (read, not computed again)"
+    elif record["by"] == INIT_RULE_BY:
+        source = f"by the launcher's initial design rule (the workbook gives {start})"
+    else:
+        source = f"as given: {record['by']} (the launcher's rule does not act)"
+    lines = [f"initial design: sobol_factor {value} for {n} searched variables, {source}"]
+    reason = (
+        f"F1 needs {F1_MIN_PAIRS} usable eps pairs and the rule keeps {INIT_RULE_MARGIN} more "
+        f"({needed}), one pair per distinct converged base, Morris or Sobol row"
+    )
+    if value > start:
+        lines.append(
+            f"initial design enlarged from {sobol(start)} to {sobol(value)} Sobol points: "
+            f"{reason}; the base row with one Morris trajectory (at least {n + 1} distinct rows, "
+            "as the base can repeat one Morris point) and the Sobol points guarantee "
+            f"{initial_design_floor(n, start)} at {start} and {floor} at {value}"
+        )
+    else:
+        lines.append(
+            f"initial design not enlarged: the base row with one Morris trajectory (at least "
+            f"{n + 1} distinct rows) and {sobol(value)} Sobol points guarantee {floor}; {reason}"
+            + ("" if floor >= needed else f"; {floor} lies below the {needed}")
+        )
+    return lines
 
 
 # -- the baseline arms -----------------------------------------------------------------------
@@ -1468,6 +1625,7 @@ def run(
     dry_run: bool = False,
     solve_budget: int | None = None,
     optimizer: Mapping[str, Any] | None = None,
+    init_rule: bool = True,
     costing: str = "screening",
     hv_frame: str | os.PathLike[str] | None = None,
     frame_module: Any = None,
@@ -1501,7 +1659,10 @@ def run(
     (amendment 28, 28.2, item 2 (iii)). None, anything that cannot be called, or a callable
     that cannot take that call (the evaluator only with ``verify_front``): a bench base is
     refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
-    None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9)."""
+    None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9).
+    ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
+    command line always takes it, and only the stand-in tests written before the rule set it
+    False, so that their small designs stay as they were (no record, no line, no override)."""
     clock = clock or time.monotonic
     sleep = sleep or time.sleep
     wall = wall or time.monotonic
@@ -1556,6 +1717,7 @@ def run(
             dry_run=dry_run,
             solve_budget=solve_budget,
             optimizer=dict(optimizer or {}),
+            init_rule=init_rule,
             hv_frame=Path(hv_frame) if hv_frame is not None else None,
             frame_module=frame_module,
             fork=Path(fork) if fork is not None else None,
@@ -1862,6 +2024,25 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             + ", ".join(unserved),
         )
 
+    # the initial design rule (amendment 77): a function of the number of searched
+    # variables only, now that it is known and before C0 freezes the settings; the value
+    # goes into the run's record, where a resume reads it (initial_design). The engine arm
+    # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
+    design = None
+    if a["init_rule"] and arm == "engine":
+        design, design_override = initial_design(
+            run_folder,
+            data,
+            len(spec.searched),
+            start=early.sobol_factor,
+            explicit="sobol_factor" in (a["optimizer"] or {}),
+            ranges=loaded.ranges,
+        )
+        if design_override is not None:
+            overrides.append(design_override)
+        for line in design_lines(design):
+            echo(line)
+
     # 2. C0 with the launcher's overrides (read and checked above, before A1)
     drill_plan = None
     if drill_after is not None:
@@ -1928,6 +2109,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "arm": arm,
             "seed": seed,
             "overrides": overrides,
+            **({INIT_RULE_KEY: design} if design is not None else {}),
             "code_commit": commit,
             "code_dirty": dirty,
             "launcher_version": LAUNCHER_VERSION,

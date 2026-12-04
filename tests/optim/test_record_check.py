@@ -135,7 +135,16 @@ class Record:
             "overrides": [
                 {"path": "run.run_name", "provenance": "launcher:--run-folder"},
                 {"path": "optimizer.seed", "provenance": "launcher:--seed"},
+                # the initial design rule (amendment 77): 2 searched variables (x1, x2) at the
+                # workbook's 2 guarantee 3 + 2 x 3 = 9 pair subjects (the base row with one
+                # Morris trajectory, at least 3, and the Sobol points), so the rule gives 7 (24)
+                {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 7,
+                 "provenance": rc.INIT_RULE_PROVENANCE},
             ],
+            rc.INIT_RULE_KEY: {
+                "searched": 2, "start": 2, "value": 7, "by": "rule", "stored": False,
+                "pairs_needed": 23, "pairs_floor": 24,
+            },
             "crash_drill": {"after_rows": CRASH_ROW - 1, "budget": 150},
         }
 
@@ -170,6 +179,7 @@ class Record:
                 "optimizer": {
                     "solve_budget": {"value": 150, "provenance": "workbook:optimizer.solve_budget"},
                     "morris_r": {"value": 4, "provenance": "workbook:optimizer.morris_r"},
+                    "sobol_factor": {"value": 7, "provenance": rc.INIT_RULE_PROVENANCE},
                     "seed": {"value": 1, "provenance": "launcher:--seed"},
                 },
             },
@@ -563,6 +573,153 @@ def test_a_resume_must_be_the_same_command(tmp_path):
     assert statuses(result)[1] == "fail"
     assert "not the same command: code_commit differ" in details(result, 1)
     assert "2 commits" in details(result, 1)
+
+
+# -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------
+
+
+def test_the_initial_design_rule_is_a_function_of_the_searched_count_only():
+    """Condition (a) of amendment 77: the least sobol_factor at or above the workbook's whose
+    design guarantees F1's 20 usable eps pairs and 3 more (the base row with one Morris
+    trajectory, at least n + 1 distinct rows as the base can repeat one of its points, and
+    sobol_factor x (min(n, 6) + 1) Sobol points); the workbook's value stands where it already
+    gives them, and is never lowered."""
+    from sketch2sim.optim import pareto_verification
+
+    assert rc.F1_MIN_PAIRS == pareto_verification._MIN_PAIRS == 20 and rc.INIT_RULE_MARGIN == 3
+    at_two = {n: rc.initial_design_factor(n, 2) for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 20)}
+    assert at_two == {1: 11, 2: 7, 3: 5, 4: 4, 5: 3, 6: 3, 7: 3, 8: 2, 10: 2, 20: 2}
+    assert [rc.initial_design_factor(n, 1) for n in (7, 14, 15)] == [3, 2, 1]
+    assert rc.initial_design_factor(1, 12) == 12  # never lowered
+    for n in range(1, 30):
+        for start in (1, 2, 3):
+            value = rc.initial_design_factor(n, start)
+            assert rc.initial_design_floor(n, value) >= 23
+            assert value == start or rc.initial_design_floor(n, value - 1) < 23
+    pairs = ((1, 11), (2, 7), (6, 3), (7, 2), (7, 3), (8, 2), (10, 2))
+    assert [rc.initial_design_floor(n, f) for n, f in pairs] == [24, 24, 28, 22, 29, 23, 25]
+    for bad in (0, -1, 2.0, True, None, "2"):
+        with pytest.raises(ValueError, match="initial design rule"):
+            rc.initial_design_factor(bad, 2)
+        with pytest.raises(ValueError, match="initial design rule"):
+            rc.initial_design_factor(2, bad)
+
+
+def _searched(count):
+    """A change of variables.json to ``count`` searched variables (a non-empty opposed_by)."""
+
+    def change(data):
+        data["variables"] = [
+            {"id": f"x{i}", "opposed_by": ["capex_MUSD"] if i <= count else [], "provenance": "llm:A1"}
+            for i in range(1, max(count, 3) + 1)
+        ]
+
+    return change
+
+
+def _launcher_edit(change):
+    return lambda data: change(data["invocations"][0]["launcher"])
+
+
+def _sobol(value, provenance):
+    return lambda data: data["optimizer"].update(sobol_factor={"value": value, "provenance": provenance})
+
+
+def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
+    """Condition (c) of amendment 77: the fixture's run (2 searched variables, the workbook's
+    2, the rule's 7 in the record, the overrides and the frozen settings) passes item 1; a
+    count that needs no more, the record from before the rule, an override by another value
+    or by --optimizer, a record made with other constants of the rule, the rule's provenance
+    on another setting, and frozen settings that differ each fail it."""
+    assert statuses(Record(tmp_path / "fixture").check())[1] == "tag pending"
+
+    def item1(name, *edits):
+        record = Record(tmp_path / name)
+        for relative, change in edits:
+            record.edit(relative, change)
+        result = record.check()
+        return statuses(result)[1], details(result, 1)
+
+    status, text = item1("eight", ("variables.json", _searched(8)))  # the rule gives 2 for 8
+    assert status == "fail"
+    assert (
+        "initial_design holds sobol_factor 7 for 2 searched variables (by 'rule'; pairs 24 of 23); "
+        "the rule gives 2 for the 8 of variables.json and the start 2 (pairs 23 of 23)"
+    ) in text
+    assert "the overrides of optimizer.sobol_factor are" in text and "settings_resolved.json" in text
+
+    eight = {"searched": 8, "start": 2, "value": 2, "by": "rule", "stored": False,
+             "pairs_needed": 23, "pairs_floor": 23}  # fmt: skip
+
+    def as_eight(launcher):
+        launcher[rc.INIT_RULE_KEY] = eight
+        launcher["overrides"] = [o for o in launcher["overrides"] if o["path"] != "optimizer.sobol_factor"]
+
+    status, text = item1(
+        "eight stands",
+        ("variables.json", _searched(8)),
+        ("run_manifest.json", _launcher_edit(as_eight)),
+        ("settings_resolved.json", _sobol(2, "workbook:optimizer.sobol_factor")),
+    )
+    assert (status, text) == ("tag pending", "the tag sprint-freeze does not exist yet")
+
+    # seven searched variables at the workbook's 2 guarantee 8 + 2 x 7 = 22: the rule gives 3
+    status, text = item1("seven", ("variables.json", _searched(7)))
+    assert status == "fail" and "the rule gives 3 for the 7 of variables.json" in text
+
+    def other_constants(launcher):
+        launcher[rc.INIT_RULE_KEY]["pairs_needed"] = 20
+
+    status, text = item1("needed", ("run_manifest.json", _launcher_edit(other_constants)))
+    assert status == "fail"
+    assert "(by 'rule'; pairs 24 of 20); the rule gives 7 for the 2 of variables.json" in text
+
+    def elsewhere(launcher):
+        launcher["overrides"].append({"path": "optimizer.morris_r", "workbook": 4, "launcher": 5,
+                                      "provenance": rc.INIT_RULE_PROVENANCE})  # fmt: skip
+
+    status, text = item1(
+        "elsewhere",
+        ("run_manifest.json", _launcher_edit(elsewhere)),
+        ("settings_resolved.json",
+         lambda data: data["optimizer"].update(morris_r={"value": 5, "provenance": rc.INIT_RULE_PROVENANCE})),
+    )  # fmt: skip
+    assert status == "fail"
+    assert "overrides beyond the run folder and the seed: ['launcher:initial design rule']" in text
+    assert "settings: optimizer.morris_r was set by the launcher (launcher:initial design rule)" in text
+
+    status, text = item1("no record", ("run_manifest.json", _launcher_edit(lambda r: r.pop(rc.INIT_RULE_KEY))))
+    assert status == "fail" and "no initial_design record: made by a launcher before the initial design rule" in text
+
+    def another_value(launcher):
+        launcher["overrides"][-1]["launcher"] = 6
+        launcher[rc.INIT_RULE_KEY]["value"] = 6
+
+    status, text = item1(
+        "six",
+        ("run_manifest.json", _launcher_edit(another_value)),
+        ("settings_resolved.json", _sobol(6, rc.INIT_RULE_PROVENANCE)),
+    )
+    assert status == "fail" and "the rule gives 7" in text
+    assert "the overrides of optimizer.sobol_factor are" in text
+    assert "settings_resolved.json: optimizer.sobol_factor is 6" in text
+
+    def by_optimizer(launcher):  # as the launcher writes --optimizer sobol_factor=7
+        launcher["overrides"][-1] = {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 7,
+                                     "provenance": "launcher:--optimizer sobol_factor"}  # fmt: skip
+        launcher[rc.INIT_RULE_KEY].update(start=7, by="--optimizer sobol_factor")
+
+    status, text = item1(
+        "optimizer",
+        ("run_manifest.json", _launcher_edit(by_optimizer)),
+        ("settings_resolved.json", _sobol(7, "launcher:--optimizer sobol_factor")),
+    )
+    assert status == "fail" and "overrides beyond the run folder and the seed: ['launcher:--optimizer sobol_factor']" in text
+    assert "the overrides of optimizer.sobol_factor are" in text and "(by '--optimizer sobol_factor';" in text
+
+    status, text = item1("workbook's", ("settings_resolved.json", _sobol(2, "workbook:optimizer.sobol_factor")))
+    assert status == "fail" and "settings_resolved.json: optimizer.sobol_factor is 2" in text
+    assert "optimizer.sobol_factor was set by the launcher" not in text  # judged by the rule's check
 
 
 def test_the_command_line_writes_record_check_json(tmp_path, monkeypatch, capsys):

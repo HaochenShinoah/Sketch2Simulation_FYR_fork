@@ -23,7 +23,10 @@ The run of record's command (item 1) is fixed by the definition of done, as amen
 10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
 seed 1, the search profile that the run's own workbook gives (no override but the run
 folder and the seed, and no setting whose provenance is the launcher's), a wall deadline
-of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``.
+of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``. The one setting
+that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
+(:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
+the run's count of searched variables and the workbook's value, and no other.
 
 Then it follows the hash chain (STRUCTURE.md, 3.3; brief A-S1, intake, task 4) from the
 search back to the drawing, one line per link: links 10, 8 and 7 (the base folder the
@@ -62,17 +65,23 @@ from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from sketch2sim.optim import paper_log
+from sketch2sim.optim.engine.config import KEEP_DEFAULT
 from sketch2sim.optim.engine.loop import STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS
+from sketch2sim.optim.pareto_verification import _MIN_PAIRS as F1_MIN_PAIRS
 from sketch2sim.optim.run_folder import write_json_atomic
 
 __all__ = [
     "FORMAT",
+    "INIT_RULE_KEY",
+    "INIT_RULE_PROVENANCE",
     "OUTPUT",
     "RecordCheckError",
     "Seams",
     "check",
     "default_seams",
+    "initial_design_factor",
+    "initial_design_floor",
     "main",
     "write",
 ]
@@ -95,7 +104,57 @@ RECORD_SEED = 1
 RECORD_DEADLINE_MIN = 240.0
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
-with the profile of its own workbook as it stands."""
+with the profile of its own workbook as it stands (but the initial design rule's, below)."""
+
+# the launcher's initial design rule (proposal (A) of A-S1's note; amendment 77). Defined here,
+# beside the run of record's other definitions, so that the launcher and this check use one
+# function, and this check imports no launcher (a tree may lack the launcher's cost engine).
+INIT_RULE_KEY = "initial_design"
+"""The key of the launcher's record of each invocation (``run_manifest.json``) that holds the
+rule's ``searched``, ``start``, ``value``, ``by``, ``stored``, ``pairs_needed`` and
+``pairs_floor``."""
+INIT_RULE_PROVENANCE = "launcher:initial design rule"
+"""The provenance of ``optimizer.sobol_factor`` where the rule raised it."""
+INIT_RULE_PATH = "optimizer.sobol_factor"
+"""The one setting that the rule sets; its provenance on any other is an override."""
+INIT_RULE_BY = "rule"
+"""``by`` of a value that the rule gave (the others say why the rule did not act)."""
+INIT_RULE_MARGIN = 3
+"""The pair subjects that the rule keeps above F1's minimum of usable eps pairs, for rows that
+fail and pairs that are lost."""
+
+
+def initial_design_floor(searched: int, factor: int) -> int:
+    """The eps pair subjects that the initial design guarantees for ``searched`` searched
+    variables at ``sobol_factor`` = ``factor`` when each of its rows converges (the engine
+    makes one pair per converged row of origin base, screening or init, and none for a row
+    that E1 serves from the ledger): the base row with one Morris trajectory, at least
+    ``searched`` + 1 distinct rows (the trajectory's points are distinct, as each step moves
+    one more variable, and the base row can repeat one of them, where an initial value lies on
+    the Morris grid; a point that another trajectory repeats is served, so not counted); and
+    ``factor`` x (k + 1) scrambled Sobol points, with k the least count that E4's default and
+    A2 keep: every searched variable up to ``KEEP_DEFAULT``, at least ``KEEP_DEFAULT`` above
+    it."""
+    kept = min(searched, KEEP_DEFAULT)
+    return (searched + 1) + factor * (kept + 1)
+
+
+def initial_design_factor(searched: int, start: int) -> int:
+    """The launcher's initial design rule: the least ``sobol_factor`` at or above ``start``
+    (the workbook's value) whose design guarantees F1's minimum of usable eps pairs and
+    ``INIT_RULE_MARGIN`` more (:func:`initial_design_floor`). A function of the number of
+    searched variables only, with no case name; ``start`` stands wherever it already gives the
+    pairs (at ``start`` 2: from 8 searched variables up; at ``start`` 1: from 15 up)."""
+    for name, value in (("searched", searched), ("start", start)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(
+                f"the initial design rule takes a whole {name} of at least 1, not {value!r}"
+            )
+    factor = start
+    while initial_design_floor(searched, factor) < F1_MIN_PAIRS + INIT_RULE_MARGIN:
+        factor += 1
+    return factor
+
 
 AGENTS = ("A1", "A2", "A3", "A4")
 DRIVING = ("A1", "A2", "A3")
@@ -379,10 +438,13 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         extra = [
             o.get("provenance")
             for o in record.get("overrides") or []
-            if isinstance(o, Mapping) and o.get("provenance") not in OWN_OVERRIDES
+            if isinstance(o, Mapping)
+            and o.get("provenance") not in OWN_OVERRIDES
+            and (o.get("provenance"), o.get("path")) != (INIT_RULE_PROVENANCE, INIT_RULE_PATH)
         ]
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
+    problems.extend(_initial_design_problems(f))
     same = (
         "arm", "seed", "agents", "live_llm", "try_of_record", "deadline_min", "costing",
         "verify_front", "plain_base_sha256", "base_sha256", "workbook_sha256", "code_commit",
@@ -423,15 +485,95 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
     return (PENDING if pending else PASS), notes
 
 
+def _initial_design_problems(f: Folder) -> list[str]:
+    """Item 1's check of the launcher's initial design rule (amendment 77): each invocation
+    ran with exactly the rule's ``sobol_factor`` for the run's count of searched variables
+    (``variables.json``: a non-empty ``opposed_by``, the engine's rule W8) and the workbook's
+    value, and with no other: its record, its overrides and ``settings_resolved.json``."""
+    try:
+        data = _json(f.run / "variables.json")
+        settings = _json(f.run / "settings_resolved.json")
+    except (OSError, ValueError) as error:
+        return [f"the initial design rule cannot be checked: {error}"]
+    searched = sum(
+        1
+        for v in data.get("variables") or []
+        if isinstance(v, Mapping) and isinstance(v.get("opposed_by"), list) and v["opposed_by"]
+    )
+    problems: list[str] = []
+    wants: set[tuple[Any, int]] = set()
+    for n, record in enumerate(f.launchers, 1):
+        design = record.get(INIT_RULE_KEY)
+        if not isinstance(design, Mapping):
+            problems.append(
+                f"invocation {n}: no {INIT_RULE_KEY} record: made by a launcher before the "
+                "initial design rule"
+            )
+            continue
+        start = design.get("start")
+        try:
+            want = initial_design_factor(searched, start)
+        except ValueError as error:
+            problems.append(f"invocation {n}: {error}")
+            continue
+        wants.add((start, want))
+        # the record's own count of pairs too, so that a run made with other constants of the
+        # rule (F1's minimum, the margin, KEEP_DEFAULT) is named as such
+        needed, floor = F1_MIN_PAIRS + INIT_RULE_MARGIN, initial_design_floor(searched, want)
+        held = tuple(design.get(k) for k in ("searched", "value", "by", "pairs_needed", "pairs_floor"))
+        if held != (searched, want, INIT_RULE_BY, needed, floor):
+            problems.append(
+                f"invocation {n}: {INIT_RULE_KEY} holds sobol_factor {held[1]!r} for {held[0]!r} "
+                f"searched variables (by {held[2]!r}; pairs {held[4]!r} of {held[3]!r}); the rule "
+                f"gives {want} for the {searched} of variables.json and the start {start} "
+                f"(pairs {floor} of {needed})"
+            )
+        given = [
+            dict(o)
+            for o in record.get("overrides") or []
+            if isinstance(o, Mapping) and o.get("path") == INIT_RULE_PATH
+        ]
+        expected = (
+            [{"path": INIT_RULE_PATH, "workbook": start, "launcher": want,
+              "provenance": INIT_RULE_PROVENANCE}]
+            if want != start
+            else []
+        )
+        if given != expected:
+            problems.append(
+                f"invocation {n}: the overrides of optimizer.sobol_factor are {given}, "
+                f"not {expected}"
+            )
+    if len(wants) > 1:
+        problems.append(f"the invocations' {INIT_RULE_KEY} records differ: {sorted(wants, key=str)}")
+    elif wants:
+        [(start, want)] = wants
+        node = (settings.get("optimizer") or {}).get("sobol_factor") if isinstance(settings, Mapping) else None
+        value = node.get("value") if isinstance(node, Mapping) else None
+        provenance = node.get("provenance") if isinstance(node, Mapping) else None
+        by_launcher = isinstance(provenance, str) and provenance.startswith("launcher:")
+        if value != want or (by_launcher if want == start else provenance != INIT_RULE_PROVENANCE):
+            problems.append(
+                f"settings_resolved.json: optimizer.sobol_factor is {value!r} ({provenance!r}); "
+                f"the rule gives {want}"
+                + (f" ({INIT_RULE_PROVENANCE})" if want != start else " (the workbook's)")
+            )
+    return problems
+
+
 def _launcher_settings(node: Any, where: str = "") -> list[tuple[str, str]]:
     """Every resolved setting whose provenance is the launcher's, but the run folder's
-    name and the seed: the search profile then is not the one its workbook gives."""
+    name and the seed: the search profile then is not the one its workbook gives. The
+    initial design rule's ``sobol_factor`` is judged by :func:`_initial_design_problems`."""
     found: list[tuple[str, str]] = []
     if isinstance(node, Mapping):
         provenance = node.get("provenance")
         if isinstance(provenance, str) and provenance.startswith("launcher:"):
-            if provenance not in OWN_OVERRIDES:
-                found.append((where.rstrip("."), provenance))
+            path = where.rstrip(".")
+            if provenance not in OWN_OVERRIDES and (provenance, path) != (
+                INIT_RULE_PROVENANCE, INIT_RULE_PATH,
+            ):
+                found.append((path, provenance))
             return found
         for key, child in node.items():
             found.extend(_launcher_settings(child, f"{where}{key}."))
