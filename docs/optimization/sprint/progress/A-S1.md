@@ -1,5 +1,68 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## Amendment 81, 81.4: the four questions on `record_check` against a search started through the chain, ANSWERED (the advising session's message of about 08:40; Fri 4 Dec, written from 08:53 by the clock; read only: `record_check.py` at cb9f1fd, blob 702bcff, whose item 1 differs from A-S1's tip only in the initial design's part (2de0a96); `run_search.py`, `plain_base.py`, `agents/_harness.py` and `agents/a3_tradeoff.py`, `tools/sprint/run_case.py` and `tools/paper/audit_no_cs4.py` at cb9f1fd; `RULES.md` and `briefs/AMENDMENTS.md` at `sprint/dec7`'s tip e63bfcb; the git status of two trees on machine A, read with `--no-optional-locks`; one scratch repository for git's ignore order; no code change, nothing started on HYSYS; the bench search runs on)
+
+**QUESTION 1. (a) ONLY THE RUNS OF RECORD OF THE MINIMUM TARGET. `record_check` is not meant to pass on a search that the chain starts, a test's included.**
+- `RULES.md` section 1, minimum target, point 3: "record_check follows the hash chain between the two runs ... and prints PASS". The two runs are the chain run and the search run of whole cs4, else of fallback A (assisted) or fallback B (the section).
+- Their search is not the chain's search line. It is the launcher run by A-S1's own line on machine A, on the chain run's base folder: `STRUCTURE.md` 3.2's command, with `--agents on --live-llm --try-of-record --crash-drill-after K --verify-front`. `TIMELINE.md` section 6 has the two launches (the chain command on machine B, the search command on machine A) and then `record_check <search run folder> --chain-run <chain run folder>`.
+- So none of the runs of record is a bench run, and none is started by `run_case.py`'s stage `search`.
+
+**(b) ON A SEARCH THAT THE CHAIN STARTS, ALL THREE CONDITIONS FAIL TODAY, by construction (read at cb9f1fd; the 62.10 answer below found the same at 6da4cf3, and only the line numbers moved).**
+1. THE DEADLINE. Item 1 wants `deadline_min` equal to `RECORD_DEADLINE_MIN`, 240.0 (`record_check.py` 95; `_item1`, 357 to 423).
+   - With `--search-only`, the search's cap is the whole `--deadline-min` (`run_case.py` 2418 to 2419). So the launcher gets what is left after the reserve of 15 min (`stage_deadline_s`, 2245 to 2262; `RESERVE_MIN`, 371), written with `:g` (2080).
+   - Through the whole chain the cap is 240 (`STAGE_CAP_MIN`, 358 to 369). The search then gets exactly 240 only when 255 min or more are left as the stage starts.
+2. THE DRILL. Item 1 wants a `crash_drill` whose `after_rows` is an int. The chain's search line (`run_case.py` 2071 to 2096) has no `--crash-drill-after`. The launcher would refuse one anyway on a base of kind test (`run_search.py` 1743 to 1748). Item 6 (A4's decision at the crash trigger) needs the drill as well.
+3. THE OVERRIDES. The line always passes `--optimizer stopping.hv_window=1000` (`SEARCH_FIXED`, 418). It passes `--solve-budget`, `--morris-r` and `--backbone-evals` when they are given (2088 to 2095). Item 1 allows only `launcher:--run-folder` and `launcher:--seed` (`OWN_OVERRIDES`, 96), and it fails each setting that the launcher set (`_launcher_settings`, 426).
+- What passes on the chain's line: arm engine, seed 1 (the chain's default), the agents on with live calls, `code_dirty` false, one commit.
+- THE SMALLEST GENERAL CHANGE, IF THE CHECK WERE MEANT FOR IT: the switch `--test` of the 62.10 answer, in `record_check.py` only, with the chain unchanged.
+  - Item 1 would take the command from the chain's own record of the search line (`run_case_command_search.json`) and the deadline from `use_beside_limits.json`. It would allow the fixed pair and the profile flags, ask for no drill, and leave item 6 out.
+  - It is not built, and A-S1 does not propose it: a test is proved by its level, (c).
+  - On the advising session's word it would be built with stand-in tests in A-S1's own file. Its tests run after the marker has fallen.
+
+**(c) A TEST'S SEARCH IS PROVED BY ITS LEVEL, AND THE PAGES SAY SO.**
+- `RULES.md` 2.1: each test attempt reports the highest level it reached, with the evidence files of its table.
+  - L3: the search finished its budget or its logged deadline with all four phases, and at least 10 converged rows carry all three objectives (the E1 ledger, the phase records, the agents' records).
+  - L4: F1's re-solves pass, F2's tables exist, and A3's text cites only their numbers or its labelled fallback is used (F1's records, F2's tables, A3's record). "A test case runs fine" means L4.
+- The same section, after the table: on a test all four agents are on, L3 and L4 accept a labelled fallback, which is counted, and no crash drill is used. `RULES.md` section 1 says the same for the two tests. Item 1 and the minimum target's point 4 fail exactly what a test allows.
+- The chain writes the evidence: `level.json` (the level of 2.1; with `--search-only` the attempt's exit codes stand for its stages, `run_case.py` 2479), with the no-cs4 audit, `prompt_audit.txt` and `freeze_check.txt` beside it. FREEZE.md rule 10 has each attempt report its level.
+- Amendment 70, 70.7, item 3, says it in one line: `record_check` is the check of the runs of record, and no test level uses it. The section on 70.7, item 3, below reads it the same way.
+
+**QUESTION 2. THE TAG AND A FIX COMMIT: NO CONFLICT. Two tags by design (70.9, item 1).**
+- Item 1's tag is `sprint-freeze` (`FREEZE_TAG`, `record_check.py` 90), not `test-freeze`.
+  - It asks only that the tag hold the run's commit: `git merge-base --is-ancestor <commit> sprint-freeze` (411).
+  - While the tag does not exist, item 1 reads TAG PENDING, not FAIL (406 to 409).
+- `sprint-freeze` is set last: Mon 7 Dec 08:00, after the last start of a run of record (02:00) and the fix merge of 07:00. `RULES.md` section 1 says it "holds the commit of the runs of record".
+- "From the tag or from a fix commit that the log names" (`RULES.md` section 6, item 8; FREEZE.md rule 8) is the rule of a test attempt and of `test-freeze`. `record_check` does not check a test (question 1). So a test's fix commit never meets item 1.
+- A run of record after a fix:
+  - The fix enters `sprint/dec7` by a merge `--no-ff`, on Haochen's word (section 6, items 1, 5 and 7).
+  - The run starts from that merge commit with an empty git status (items 3 and 4).
+  - Once `sprint-freeze` is set on `sprint/dec7` after it, the tag holds that commit, so item 1 passes. The chain-record link passes for the same commit, as it lies on the first-parent line of `origin/sprint/dec7` (`dec7_commits`, 1608 to 1610).
+- Only a run at a commit that has not entered `sprint/dec7` when the tag is set fails item 1, and rightly: what is presented must be in the tag. A stream's own commit fails the first-parent link even once merged. So runs of record start from the merge commit, never from a stream's head.
+
+**QUESTION 3. THE AUDIT'S "+dirty": a true mark of the audited tree. The smallest cure is P-S1's file, one argument. The full reading is added to the section on 70.7, item 3, below.**
+- It arises only in a tree that holds the untracked copy. On machine A, read between 08:46 and 08:51 by the clock, that is the main checkout alone: its one untracked entry is `tools/hysys_probes/results/probe16_cs4_oracle.hsc`. The build worktree `C:\work\wt_a_runs` reads an empty status.
+  - The launcher audits its own code tree, and the chain's stage `audit` audits the chain's tree. So the bench search's own audit should read d84b70b8 without the mark.
+- `record_check` fails "+dirty" for a run of record by design: the audit must be of the run's exact commit. For a test it changes nothing. The audit's exit is 1 for hits only, so the chain's exit 7 and the level are untouched.
+- THE CURE: `tools/paper/audit_no_cs4.py` (P-S1's, `RULES.md` section 4) reads `git status --porcelain --untracked-files=no`, the rule of the launcher's own `code_dirty` (`plain_base.code_identity`, 257; `run_search.py` 1919). One argument and one stand-in test.
+- NOT A CURE:
+  - Moving the copy out of the checkout. The launcher's light gate finds each protected file by name, once, under the main checkout's `tools/*/results`. Without it, every start without `--protected` is refused, the chain's search line included.
+  - A machine-local exclude, which `.gitignore`'s `!` line outranks.
+- WITH NO CHANGE AT ALL: a run whose chain and launcher run from a clean worktree at the commit has neither mark, as A-S1's runs from `C:\work\wt_a_runs` show.
+
+**QUESTION 4. NO.**
+- The line (the section on C-R's timing search, below): "F2, A3 and the audit: about 3 min (the audit 9.8 s; A3's one call about 1 min). Up to 31 min with A3's cap of 3 tries of 600 s."
+- From it:
+  - 775 = 3 (174 + 75 + 3) + 15, and 760 = 3 (174 + 75 + 3), count A3 at its one measured call (A = 3 min). Only their upper ends, 1000 and 985, count A3 at its 30 minutes (A = 31).
+  - 255 (`WATCH_F1_MIN`) is F1's alone, and rightly so. The launcher's watchdog ends with the light gate, before F2 and A3 (`run_search.py` 228 to 230 and 2468; A3 at 2548 to 2551).
+  - 525 and 640 (`RECORD_DEADLINE_MIN`) are 3 T, the search alone. The launcher checks its wall deadline only between the search's rows and before F1 starts (2224; 2455 to 2463). F1, F2, A3 and the audit run after it, so A3 does not enter these two numbers by the code.
+- The reader is right on the code:
+  - A3's `write_tradeoff` calls `run_agent` without `budget_s` (`a3_tradeoff.py` 754 to 763). So A3 gets up to `MAX_TRIES` 3 tries of the pin's `deadline_s` 600 (`_harness.py` 91 and 226): 30 min.
+  - In the chain, the search child is stopped at its stage's deadline plus the grace of 5 min (`run_case.py` 2347; `GRACE_S`, 372). The launcher's search gets that same deadline.
+  - So F1, F2, A3 and the audit must fit into what the search leaves before it. A3 belongs in the sum of a test's search line at its 30 minutes.
+- AFTER THE BENCH SEARCH, the proposal counts A3 at 30 minutes, F2 and the audit as measured, and the reserve of 15 once (81.3, item 5). The 599 minutes of the old profile are superseded (81.3, item 5). Nothing is measured through the chain's `--stop-after search` (81.3, item 12).
+  - At the Oracle-3 estimate this gives 3 (174 + 75 + 31) + 15 = 855 for a test's search line and 840 for the stage's cap, against 775 and 760.
+  - `RECORD_DEADLINE_MIN` stays 3 T, as A-S1's own line has no outer limit after the search.
+
 ## Proposal (A), the launcher's initial design rule: BUILT AND PUSHED as 2de0a96, WITHOUT A TEST RUN ON MACHINE A (amendment 77, the advising session's word of about 07:39, its conditions (a) to (e); Fri 4 Dec, pushed at 08:37:37, written from 08:38 by the clock; A-S1's own marker stands, so no pytest; nothing started on HYSYS)
 
 - THE RULE IN ONE SENTENCE (condition (e), for Haochen's row of `FREEZE.md`): "Before it freezes the settings of an engine search, the search launcher raises the workbook's sobol_factor, for n searched variables, to the least value at which the base row with one Morris trajectory (at least n + 1 distinct rows) and sobol_factor x (min(n, 6) + 1) Sobol points give F1's 20 usable eps pairs and 3 more, and keeps the workbook's value where it already gives them (at the workbook's 2, from 8 searched variables up); the value and its reason stand in the run's record, which a resume and F1 read and never compute again."
@@ -27,6 +90,7 @@
    - On Oracle 3 that makes the search about 17 min SHORTER, since a densify row costs far more than an init row and its pair.
 4. ON A CASE LIKE ORACLE 3, WITH THE PLANNED RESTART (25 opens), estimated: the search about 174 min (C-R measured 294.8 without it), F1 about 75 min at its 194 front points, F2, A3 and the audit about 3 min.
    - By 62.10's forms this gives: `RECORD_DEADLINE_MIN` 525 (640 with the agents' caps), `WATCH_F1_MIN` 255, `STAGE_CAP_MIN['search']` 760, and a test's `--deadline-min` 775.
+   - THESE COUNT A3 AT ITS ONE MEASURED CALL, NOT AT ITS 30 MINUTES (81.4, question 4; the answer in the section at the top): only the upper ends 985 and 1000 do. The proposal after the bench search counts A3 at 30 minutes and the reserve once (81.3, item 5).
    - Today's bench search measures cs4's T and F with the planned restart (F1's first planned restarts included). PROPOSED: the numbers are set from the higher of the two cases once it has ended (about 11:30), as 62.10, item 2 plans.
 5. Against this profile for a run of record: on a 2-variable case it saturates the space, and most of the time goes to densify's acquisition in botorch's pure-Python form. F1 on such a case and A3 on Oracle 3 have never run. Details below.
 
@@ -256,6 +320,33 @@
 - F1, LEFT: `record_check` checks the runs of record only. A kind-test branch of item 1 is the switch `--test` proposed in the 62.10 answer below, to be built only on the advising session's word.
 - F3, LEFT: it is a choice of where the tag stands and where the tests start, which `RULES.md` section 6 already makes; it is not a fault of the code.
 - E14, LEFT: the protected copy belongs to the machine, not to the code. It bites the run of record too if the chain starts from the main checkout. So the runs of record start from a clean worktree at the tag, with an empty status (`RULES.md` section 6). Letting the link pass that one path would be a small change with its test, if Haochen and the advising session want it.
+
+**THE AUDIT'S "+dirty" (amendment 81, 81.4, question 3; added on Fri 4 Dec from 08:53 by the clock; read at cb9f1fd, and the git status of two trees on machine A read with `--no-optional-locks` between 08:46 and 08:51; no code change):**
+- WHAT IT IS.
+  - The no-cs4 audit writes `code_commit` as `<HEAD>+dirty` whenever `git status --porcelain` of the audited tree is not empty, untracked files included (`audit_no_cs4.py`, `_code_commit`, 836 to 853).
+  - The audited tree is the audit script's own repository, as no `--root` is given (1236):
+    - for the launcher's audit, the launcher's code tree (`run_search.run_audit`, 321 to 371);
+    - for the chain's stage `audit`, the chain's tree (`run_case.py` 2097 to 2098).
+- WHERE IT ARISES: only in a tree that holds the untracked copy.
+  - On machine A that is the main checkout alone: its one untracked entry is `tools/hysys_probes/results/probe16_cs4_oracle.hsc`. `.gitignore` un-ignores that name (E14 above), and no tip tracks it.
+  - The build worktree `C:\work\wt_a_runs` reads an empty status. So the bench search's own audit, at its end, should read d84b70b8 without the mark, as its launcher records do.
+- HOW `record_check` READS IT.
+  - For a run of record, the audit must be of the run's exact commit (`STRUCTURE.md` 3.3, point 5; `_audit_line`, 1657 to 1683). So "+dirty" fails the line "audit" for a run whose tree holds the copy.
+  - That is by design, not a fault of the check: the mark says that the tree was not the commit.
+  - For a test it changes nothing.
+    - The audit's exit is 1 for hits and 0 otherwise (`EXIT_HITS if result["hits"] else EXIT_CLEAN`). So the chain's exit 7 (the audit stage did not end with 0) and the level are untouched.
+    - No test level uses `record_check`.
+- THE SMALLEST CURE, P-S1'S FILE: `tools/paper/audit_no_cs4.py` (`RULES.md` section 4). Its `_code_commit` reads `git status --porcelain --untracked-files=no`, tracked changes only. That is the launcher's own rule for `code_dirty` (`plain_base.code_identity`, 257; `run_search.py` 1919).
+  - The change is one argument and one stand-in test: a tree with one untracked file reads the bare commit, and a changed tracked file still reads "+dirty".
+  - It is general: it covers any untracked file, not this one copy.
+  - The audit's 0 hits still hold for the commit. With no tracked change, the scanned files are the commit's files plus extra untracked ones. An extra file can add a hit but never hide one. Ignored files (the other HYSYS copies, `.env`) already pass today.
+- NOT A CURE:
+  - Moving the copy out of the checkout before the tag. The launcher's light gate finds each protected file by name, exactly once, under the main checkout's `tools/*/results` (`run_search.default_protected`, 477 to 490; `PROTECTED_NAMES`, 177; `fork_root`, 456).
+    - Without the copy, every launcher start without `--protected` is refused with exit 5 ("found 0 times"). That includes the chain's search line, which passes no `--protected`.
+    - Moving it elsewhere inside the checkout keeps it untracked.
+  - A machine-local line in `.git/info/exclude`. `.gitignore`'s `!` line outranks it: in a scratch repository with both lines, the file still reads `??`.
+- WITH NO CHANGE AT ALL: a run whose chain and launcher run from a clean worktree at the commit has neither mark, as E14 above says for the runs of record. The light gate still reads the main checkout's copy, through git's common directory.
+- WHOSE: the audit is P-S1's file, and the choice is the advising session's. A-S1 changes nothing.
 
 ## THE PLANNED RESTART'S CHECK ON HYSYS: PASSED, AND ALL FIVE POINTS SHOWN (60.9, item 4; line (B); Fri 4 Dec, written from 04:58 by the clock; read only from the two run folders, nothing started on HYSYS since run 1's end)
 
@@ -2110,12 +2201,13 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47 and 08:38; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38 and 08:53; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 07:39:39 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RUNS (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
   - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
-  - AT ITS END: the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4). One line to the advising session.
+  - AT ITS END: the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4), with A3 at its 30 minutes, the reserve of 15 once, the old profile's 599 minutes superseded, and nothing measured through the chain's `--stop-after search` (81.3, items 5 and 12). One line to the advising session.
   - PROPOSAL (A): BUILT AND PUSHED as 2de0a96 at 08:37:37, without a test run on machine A (the section at the top; the block under "Pushed without a test run on machine A"; its conditions in "Decisions received"). One review agent: no blocker, six points fixed once. AFTER THE MARKER FALLS: A-S1's own set (`test_record_check.py`; `test_run_search.py` in a build) with the failing-first checks. It is the profile of no run of record before Haochen's word.
+  - 81.4, THE FOUR QUESTIONS ON `record_check` AGAINST A SEARCH STARTED THROUGH THE CHAIN: ANSWERED from 08:53, read only, no code change (the section at the top; question 3's reading also in the section on 70.7, item 3). One line to the advising session after the push. Nothing to build unless the advising session asks for the switch `--test`.
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
     - Its tests on an export of a34da17 with the three files: 106 passed, 1 skipped.
@@ -2610,6 +2702,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 08:40 (Fri 4 Dec; amendment 81, 81.4, records it): four questions on `record_check` against a search started through the chain; read only; the answers by one line and in the note; the watch of the bench search comes first.**
+- (1) Item 1 of the check asks for the fixed deadline, a crash drill and no override beyond the run folder and the seed. Is the check meant to pass on a search started by the chain's search line? If it is, which conditions fail and what is the smallest general change in A-S1's own files; if it is not, which check proves such a search, and where the pages say so. This answer is needed first.
+- (2) How a fix commit made after the tests' tag is meant to pass item 1's tag condition (two tags by design).
+- (3) How the audit's mark of a tree that is not clean is read, in the paragraph on 70.7, item 3, with the smallest cure and its owner.
+- (4) Whether A-S1's deadline numbers count A3 at up to three tries of 600 s.
+- Also in the message: the old profile's 599 minutes are superseded (81.3, item 5), and a measure through the chain's stop after the search is cut at the stage's cap (81.3, item 12). The build for the fourth try of whole cs4 holds no A-S1 code beyond the night build before it.
+- A-S1's answers are in the section at the top, written from 08:53; the one line goes after the push. (1) Not meant: the check is for the runs of record, whose search is A-S1's own line; all three conditions fail on the chain's line by construction; a test is proved by its level. (2) No conflict: the check's tag is set last and holds every commit merged before it. (3) A true mark; the cure is one argument in P-S1's audit. (4) No: only the upper ends count A3 at 30 minutes.
 
 **The advising session's message read at about 07:39 (Fri 4 Dec; amendment 77 records it): THE BENCH SEARCH MAY START, and proposal (A) is to be built now.**
 - Its suite of the build for the third try ended at 07:38:01 with no new failure against the build of 05:14. No pytest and no marker stood at 07:38:29. The line of 73.3 starts from the code folder at the build of 05:14 after A-S1's fresh machine check; then one line with the start time and the marker's name.
