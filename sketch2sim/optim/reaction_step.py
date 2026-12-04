@@ -172,9 +172,10 @@ PAST_LIMIT_BOUND = "past_limit_bound"
 """The search end, in mode ``closed_loop`` only, where no length below the bound U and above the bed's longest short
 length is left ((a) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32): U, the shortest length that the call read past the limit, bounds every trial of
 the bed in the call, and a step that would reach it goes to the geometric middle of the longest short length and U.
-The end comes only where that middle would not lie below U, the bed's length already at or above it; with the lapse
-of the bound (:func:`_bound_lapse`) that does not happen where the bed's start is itself a length read past the
-limit. The bed is then not met unless its exit lies in its band."""
+The end comes only where that middle would not lie below U: the bed's length already within 1e-9 of U, or at or
+above it. The bed is then met only as any search's end meets it (in its band, or short of it where the rule of a
+levelled exit gives a reason). Where the loop moved away since U was read, the bound may lapse at the pass's start
+(:func:`_bound_lapse`)."""
 CONVERTED_AT_START = "converted_at_start"
 """The search end, in mode ``closed_loop`` only, where the bed's start read shows every reaction's base component
 converted (N5 of the panel's page; item 4 of the advising session's word of 15:23 UTC on 4 Dec): each distinct base
@@ -1669,10 +1670,6 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
 
     placed = sorted(trials, key=lambda t: t["length_m"])
     if [t for t in placed if gap(t) <= tol][0] is not trials[0]:
-        return False
-    if why == "base_component_converted":
-        return True  # (b1): converted where the call found it
-    if not closer or len(trials) < 4:
         return False
     if any(y["length_m"] < 2.0 * x["length_m"] * (1.0 - READ_BACK_REL_TOL) for x, y in zip(placed[-4:-1], placed[-3:])):
         return False  # the guard reads doublings
