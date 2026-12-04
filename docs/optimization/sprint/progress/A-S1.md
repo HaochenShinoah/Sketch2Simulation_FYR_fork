@@ -2462,11 +2462,28 @@ OWED:
 - THE TEST: four resumes, each changing one key against an invocation that gave all four (A4's call cap 30 to 4, its wall cap 1000 to 600, the restart limit 12 to 6, the wait step 30 to the code's default). Each fails item 1 with "invocation 2 is not the same command: <key> differ". The same caps give no such line.
 - OWED ON MACHINE A, after the resume's marker falls: `tests/optim/test_record_check.py` at A-S1's tip, and the failing-first check, which is the new test on an export without this commit and must fail on its first changed key. Both files were only parsed before the push.
 
+**Pushed on Fri 4 Dec at 10:08:32 (the clock read just after the push; the advising session's order read after 10:02, after A-S3's 01df8e9; the resume's marker stands, so no pytest ran on machine A, A-S1's own included):**
+
+| Commit | What | Test files owed |
+|---|---|---|
+| 68282106 | `run_search.A4_COUNTS` carries `withheld` into `paper_summary.json`. `withheld` comes from A-S3's 01df8e9: the actions withheld from A4's menu, by trigger kind and action, once per trigger. A summary written before 01df8e9 reads as `{}` through `A4_COUNTS_ABSENT`, each summary with its own zero, never an error. The other counts read as before | `tests/optim/test_run_search.py`: `test_a4s_withheld_actions_reach_paper_summary_and_an_older_summary_reads_zero` (new), and one line in the end-to-end stand-in test with the agents on; `tests/optim/test_record_check.py`: `test_a4s_withheld_actions_change_no_item` (new) |
+
+- `record_check` ACCEPTS THE NEW EVENT AND KEY, by reading, with 8db6ec80 included:
+  - items 2 and 8 take A4's decision at the crash trigger only (`crash_decision`);
+  - item 6 is A-S3's `check_a4`;
+  - item 7 reads no A4 line;
+  - item 8's notes read named keys of `a4_summary.json`.
+  So an `action_withheld` line and a `withheld` key change nothing. The new test makes the fixture hold both, with a cluster trigger and its decision, and wants every item as before.
+- OWED ON MACHINE A after the resume's marker falls:
+  - the three tests above, with the rest of the two files at A-S1's tip;
+  - the failing-first check: the launcher's new test, on an export without 68282106, must fail at `new["withheld"]`.
+  - The `record_check` test passes on the old code by design: it checks acceptance, not a change.
+
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41 and 10:01; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01 and 10:09; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 10:01:14 ON FRI 4 DEC: HYSYS IN USE BY A-S1. THE RESUME OF THE BENCH SEARCH RUNS (launcher PID 54548, run id `20261204T100115Z-e26406`; the section at the top). WHILE IT RUNS: no pytest on machine A, A-S1's own included; never stop it by hand; a HYSYS left behind, no progress for 30 min, or a run past its deadline: stop and ask Haochen. AT ITS END: the end report as the section at the top lists it, then one line. Then the tests owed for 8db6ec80 (the block under "Pushed without a test run on machine A").
+- SINCE 10:01:14 ON FRI 4 DEC: HYSYS IN USE BY A-S1. THE RESUME OF THE BENCH SEARCH RUNS (launcher PID 54548, run id `20261204T100115Z-e26406`; the section at the top). WHILE IT RUNS: no pytest on machine A, A-S1's own included; never stop it by hand; a HYSYS left behind, no progress for 30 min, or a run past its deadline: stop and ask Haochen. AT ITS END: the end report as the section at the top lists it, then one line. Then the tests owed for 8db6ec80 and 68282106 (the blocks under "Pushed without a test run on machine A"); 68282106 (A4's withheld actions carried into `paper_summary.json`, the advising session's order read after 10:02) was pushed at 10:08:32 while the marker stands.
 - SINCE ITS MESSAGE READ BEFORE 09:33 ON FRI 4 DEC: A RESUME OF THE BENCH SEARCH WITH `--a4-max-calls 4` WAS PREPARED, AND STARTED ON THE WORD (the section at the top: the flag accepted in code, the record, the exact line, about 2.5 hours).
   - THE START WORD CAME, read before 09:50 (amendment 84, 84.4, items 3 to 5; "Decisions received"). The resume starts as soon as its census finds no pytest on machine A. Its conditions: the review is in and its fixes are made once (the section at the top); the copy is checked file by file; Haochen has not said no. If he says no, the advising session says so, and A-S1 stops at the next safe point.
   - ORDERED by the same word (84.4, item 5): close the gap in `record_check`'s item 1 (A4's caps and the restart limits compared between invocations), with a test, pushed under "Pushed without a test run on machine A" while the marker stands.
@@ -2977,6 +2994,15 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's order read after 10:02 (Fri 4 Dec): carry A4's withheld actions into paper_summary.json; check that the record check accepts the new event and key.**
+- A-S3's piece, 01df8e9 on its branch, withholds stop from A4's menu at a cluster in the engine's last phase. It writes:
+  - a key withheld into a4_summary.json, with counts by kind and action, once per trigger;
+  - an event action_withheld into a4_events.jsonl.
+  Its review found that the launcher's A4_COUNTS does not carry the key into paper_summary.json.
+- ORDERED: carry it, so that the summary a paper cites shows how often a stop was withheld. A summary written before the change must still read as zero, not as an error. One test.
+- On the same pass, check that the record check, with A-S1's fix of item 1, accepts a folder that holds the new event and the new key.
+- Push under the block "Pushed without a test run on machine A" while the marker stands. Both pieces go into the next night build after the push; one line with the commit. The fix of item 1 is taken into the build cut at about 10:25.
 
 **The advising session's message read after 09:53 (Fri 4 Dec): the start word stands; the 2.5 hours accepted; the pytest hold arranged; (P3) not ordered.**
 - The start word of 09:50 stands: the start comes once the review's verdict is in and the census finds no pytest.
