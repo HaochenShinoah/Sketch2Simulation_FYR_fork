@@ -1,5 +1,21 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+**PROPOSED PARTS LINE FOR P14 (PARTS.md, section 2, rule 2; amendment 59, 59.3, item 2; written Fri 4 Dec from 00:08 by the clock):**
+
+`PARTS P14: passed alone on cs4 (bench input); run folder runs\cs4_min_smoke_2; commit b8e6c0f; the agents-on smoke on the bench base runs\cs4_base_run6b (A1 live with n = 10, profile 156/2/22, deadline 1310 min, crash drill after search row 25) ended on Thu 3 Dec at 23:11:49 with exit 0 on its budget stop at 156 search rows inside its deadline, with rows and a step of their own kind in all four phases (screening 22, init 14, backbone 104 with model-based steps in each of its 5 runs, densify 15) and A2's answer from the model on try 1, and every file of the run folder and of runs\cs4_min_smoke_2_logs is listed with its SHA-256 in progress/A-S1_cs4_min_smoke_2_sha256.json.`
+
+- THE LIST (rule 7), committed beside this note as `A-S1_cs4_min_smoke_2_sha256.json`:
+  - 294 files of `runs\cs4_min_smoke_2` (135,439,284 bytes) and 6 of `runs\cs4_min_smoke_2_logs` (16,112 bytes), each with its full SHA-256.
+  - Hashed on Fri 4 Dec at 00:06:14 by `hashlib` (`smoke_hash.py` in A-S1's scratch folder), read only. The sizes and modification times were unchanged after the reading.
+  - The newest file of each folder dates from Thu 23:11:49 (`run_manifest.json`, `run.out.txt`), the launcher's last line, so neither folder changed after the run's end.
+  - The list's SHA-256 as written: 44a2c8afe1f89db541257c2473eb70a007f4c10dddbd53f825106332cdd0a7c6.
+- The check command has not run on the folder (it waits for the advising session's word), so the folder holds no `record_check.json`. If it runs later, it adds that file, which this list does not hold.
+- The run's facts are in section "P14 test (2)", the block "THE SMOKE ENDED". Three statements of this note were out of date or misnamed, none bearing on the pass rule. They are corrected in place, on the advising session's reading (amendment 59): the last write of `search.json` (22:00:56, at the search's end); the deadline of 1295, which belonged to way (A) only (the run had 1310); and rows named by evaluation id (evaluation id 167 is search row 128).
+- THE TWO ASPENHYSYS ENTRIES 16716 AND 24848 ARE NOT THE SMOKE'S (the advising session's question 2, read only):
+  - The smoke's session log records both as `ended_listed`: listed entries with no thread, not running HYSYS, and not touched. It records them at 19:30:13, 20 s before the run's own first HYSYS, then again at each of G1's two restarts and at F1's start.
+  - The run's own HYSYS processes were 37628 (start 19:30:33, restart record 19:32:31), 18308 (start 19:32:49, timeout and restart 21:27:58), 30676 (start 21:28:18, exit 22:00:37) and F1's 12100 (start 22:00:56, exit 23:10:52).
+  - The two are the old entries that amendment 14.2 (2 Dec) dates to 13 and 17 November. `docs/optimization/AGENT_STRUCTURE_PLAN.md` logs them as `ended_listed` in probe 14 on 27 Nov, and every census of A-S1 since 2 Dec lists them.
+
 **HYSYS slot free since 23:10:53** (3 Dec: the smoke of P14 ENDED with exit 0 at 23:11:49, the launcher's last line. It stopped on `solve_budget` at 156 search rows. F1's verified front holds 81 points, finished, and F2's bench report is written. F1's HYSYS 12100 quit at 23:10:52; the launcher found the protected hashes unchanged and removed the marker by 23:10:53, when it cancelled its watch. A-S1's census at 23:12:13 and 23:13:42: AspenHysys 16716 and 24848 only, no python process, no marker, `C:\work\wt_a_runs` clean at b8e6c0f. Section "P14 test (2)", the block "THE SMOKE ENDED".) A-S1 starts nothing on HYSYS and runs no pytest before the advising session's no-marker line with the order of the HYSYS users (52.4, item 3).
 
 **HYSYS slot free since 08:13:14** (3 Dec: row D1-2 ENDED COMPLETE with exit 0 at 08:13:14, the launcher's last line. It stopped on `solve_budget` at 282 search rows. F1's verified front holds 103 points, finished, and F2's report is written. F1's HYSYS 47040 quit at 08:13:05. The launcher found the protected hashes unchanged and removed the marker. A-S1's census at 08:13:31: AspenHysys 16716 and 24848 only, no python process, no marker, `C:\work\wt_a_runs` clean at 70cb1a3. Section "D1-2's end report".) A-S1 starts nothing on HYSYS. Its test window starts on the advising session's message.
@@ -39,7 +55,7 @@
   - The design's 49 rows (base 1, Morris 4 x 8 = 32, Sobol up to 16) run warm, apart from the first open and a reopen after each failed row.
   - Then come the eps pairs, one reopen each, about one for each converged design row: F1-2 had 35, and the smoke had 36.
   - So the search's process reopens about 36 to 50 times. The planned restart comes before the 26th reopen, and about 10 to 25 reopens follow it.
-  - Budget 54 leaves 5 rows to the backbone, and the search then stops on its budget. Those 5 rows add 5 reopens only if they run cold, as every row from row 100 did in the smoke. No drift check comes in so few rows. No P14 condition is asked of this run.
+  - Budget 54 leaves 5 rows to the backbone, and the search then stops on its budget. Those 5 rows add 5 reopens only if they run cold, as every row from evaluation id 100 did in the smoke. No drift check comes in so few rows. No P14 condition is asked of this run.
   - F1 then reopens once for each candidate in its own fresh process. With more than 25 candidates it shows a planned restart too. With fewer, F1's path is the same E1 code that the eps pairs run, so the search part shows it on HYSYS.
   - IF G1 RESTARTS THE SEARCH'S PROCESS before its 26th reopen, the count starts again, and the planned restart comes later or not at all. The smoke had two G1 restarts in 156 rows: the planned drill and one timeout. This run has no drill.
     - If the session log holds no record `recycle` at the end, the run has not shown the restart, and A-S1 says so.
@@ -70,7 +86,7 @@
   - The launcher's `CopySession.open` hashes the working copy (`run_search.py` 992 to 997). Then `HysysSession.open` (`hysys/session.py` 623 to 636) closes the open case with `Close(False)` (629 to 630, 638 to 641), calls `SimulationCases.Open` and `Activate`, and only then writes the record `open` (635).
 - IS A CASE CLOSED AFTER ITS SAVE? Not at once: it is closed at the start of the next open (`session.py` 629 to 630). So HYSYS holds one case at a time, and each case is closed before the next one opens. The last case goes with the session's quit.
 - WHAT THE RECORDS CANNOT TELL: the session log writes `open` only after `Close(False)`, `SimulationCases.Open` and `Activate` have all returned, and `save_as` after `SaveAs`. Nothing between them is timed. So the records do not say which of those three calls grows, or split the Python part from them. Nor do they say why HYSYS slows; no memory figure is recorded.
-- WHAT THE RECORDS DO TELL. Three facts place the growth in the reopen:
+- WHAT THE RECORDS DO TELL. Three facts place the growth in the reopen. (Rows are named here by evaluation id, the ledger's order with the check rows; evaluation id 167 is search row 128.)
   - From each F1 point's `open` to its `save_as` stays at about 5 s. That covers the bed check, the writes, the solve, the gate's reads, the costing and `SaveAs`. `solve_s` is about 2 s at every point.
   - In the search, a row that did not reopen the case took about 3 s throughout, while each row that did reopen it took about 1.1 s more than the one before.
     - The warm rows 27 to 37 and 75 to 98 took 3 to 6 s each: no `open` was recorded in their time (19:32:56 to 19:34:01, and 19:50:16 to 19:52:24).
@@ -130,7 +146,7 @@
   - E1 refuses a new search row once that count reaches the budget (`_evaluate_locked`, lines 2166 to 2173, `BudgetSpent`). Phase 3 turns that into the stop `solve_budget` (`engine/loop.py`, `_densify`, lines 1352 to 1359).
   - At 21:48:16 the ledger held 194 rows: 154 search rows (base 1, screening 22, init 14, backbone 104, densify 13) and 40 check rows (eps_pair 36, drift_check 4). So 154 of 156.
 - HOW MANY ROWS DENSIFY MAY ADD: the budget less the search rows at phase 3's start, here 156 - 141 = 15. Its other stops: the plateau (switched off here, `hv_window` 1000), the trust region's collapse (`STOP_COLLAPSE`, `loop.py` line 1380) and no converged centre (line 1345).
-- Phase 3 here follows a COMPLETED backbone, the design's own path, not the opt-in. `search.json` holds no key `densify_after_unresolved_backbone`, which the engine writes when phase 3 starts after an unresolved backbone (`loop.py` lines 1582 to 1585). `search.json` was last written at 19:33:58, before phase 3's first row at 21:32:45. So the launcher's opt-in (`densify_after_unresolved` true in `launcher_search.json`) was not needed.
+- Phase 3 here follows a COMPLETED backbone, the design's own path, not the opt-in. `search.json` holds no key `densify_after_unresolved_backbone`, which the engine writes when phase 3 starts after an unresolved backbone (`loop.py` lines 1582 to 1585). When this was written (21:46 to 21:53), `search.json` had last been written at 19:33:58, before phase 3's first row at 21:32:45. It was written once more at 22:00:56, at the search's end, and still holds no such key (read on Fri 4 Dec at 00:06; corrected on the advising session's reading, amendment 59). So the launcher's opt-in (`densify_after_unresolved` true in `launcher_search.json`) was not needed.
 - Against A-S1's estimate (`A-S1_profiles_p14n10.txt`, n = 10 with 6 kept, as E4 kept through A2): densify at least 9 rows with every backbone run at 22 calls, 28 with D1-2's share. The run gives 15 at most (backbone 104 rows of 110 calls).
 
 **2. WHAT CAN STILL COME, AND WHEN.**
@@ -141,7 +157,7 @@
 - THEN F1'S COLD VERIFICATION in a fresh HYSYS (the launcher's step 9, `run_search.py` lines 2375 to 2402 at b8e6c0f): one verify row for each front candidate.
   - A1's answer on run 6b holds no outcome constraint, so every converged row is feasible: 153 of the 154 search rows at 21:48:16 (the one failed row is the drill's `com_error`), and row 195 too. In D1-2, F1 held in effect every feasible row (104 candidates against 100 feasible rows). So here about 155 verify rows.
   - At D1-2's 1.087 min a point that is about 168 min.
-  - This run's own rows show an evaluation time that grows inside one HYSYS session: the backbone's from 52 s at row 104 to 114 s at row 160, then 7 s at row 168 after G1's restart at row 167 (21:28:31), and 39 s again by row 194; the eps pairs' from 11 to 45 s. F1 starts on a fresh HYSYS, so its first points are fast, and without a restart later points slow down.
+  - This run's own rows show an evaluation time that grows inside one HYSYS session: the backbone's from 52 s at row 104 to 114 s at row 160, then 7 s at row 168 after G1's restart at row 167 (21:28:31), and 39 s again by row 194 (rows by evaluation id, the ledger's order with the check rows; evaluation id 167 is search row 128); the eps pairs' from 11 to 45 s. F1 starts on a fresh HYSYS, so its first points are fast, and without a restart later points slow down.
   - So F1 takes about 2.5 to 4.5 h. That is under its own watch, which is armed at F1's start with `WATCH_F1_MIN` 240 min plus the overrun.
 - THE MARKER goes when F1's HYSYS has ended (the census, then the gate; `run_search.py` lines 2415 to 2423). So machine A's HYSYS is free at about Fri 00:30 to 02:30, expected about 00:50 at D1-2's rate.
   - F2's report, A3 and the audit follow without HYSYS, a few minutes. The launcher's last line is expected a few minutes after the marker goes.
@@ -849,7 +865,7 @@ A part test on bench input, never a result. It takes machine A's HYSYS seat only
 - THE SMOKE'S OWN PARTS:
   - The crash drill after search row 25 came at 19:32:27 (`a4_summary.json`). Row 26 (init) failed `com_error`; it is the only failed row. G1 restarted HYSYS (37628, then 18308 from 19:32:49). A4 answered from the model on try 1 (continue, 14.1 s; call 20261203T193256Z-37a4cc).
   - The drill row lies outside A4's check window (rows 53 to 104), as the launcher's start line says: fine for a smoke. It is the planned `--crash-drill-after 25`.
-  - G1's second restart followed a 120 s timeout of HYSYS 18308 at 21:27:58. HYSYS 30676 ran from 21:28:18, and backbone row 167 was solved there and is ok. That makes 2 restarts in all, at most 1 in a row (limit 12).
+  - G1's second restart followed a 120 s timeout of HYSYS 18308 at 21:27:58. HYSYS 30676 ran from 21:28:18, and the backbone row of evaluation id 167 (search row 128) was solved there and is ok. That makes 2 restarts in all, at most 1 in a row (limit 12).
   - The check rows lie outside the budget: 36 eps pairs, 4 drift checks and 81 verify rows (121 in `paper_summary.json`).
   - Every model call was accepted on try 1 from `gpt-6.2-astra`, with no fallback: A1 (reused from the second dry run, 90.3 s), A2, A4 and A3; 33,749 tokens in all (`agents\summary.json`).
 - F1, F2, THE GATE, A3 AND THE AUDIT:
@@ -872,7 +888,7 @@ A part test on bench input, never a result. It takes machine A's HYSYS seat only
   - So F1 took 70 min, not 2.5 to 4.5 h, and the marker went at 23:10:53, not Fri 00:30 to 02:30.
   - The search's own end fell in the range given: its last row ended about 21:52:42, and its HYSYS quit at 22:00:37.
   - Point 2's row times from the paper ledger were counted from the run_id's 19:30:11: phase 3's first row at 21:32:45, and rows 182 to 194 from 21:32:45 to 21:46:09.
-    - The paper log counts from its own start, about 23 s later. This was checked on G1's restart at row 167 and on the drill.
+    - The paper log counts from its own start, about 23 s later. This was checked on G1's restart at evaluation id 167 and on the drill.
     - So those times are about 23 s early.
 - A FINDING FOR LONGER FRONTS: inside one HYSYS session, each F1 point takes about 1.1 s more than the one before.
   - In this run the time a point grew from 9 s to 98 s (the gaps between the 81 `verified\*.hsc` files).
@@ -924,7 +940,7 @@ A part test on bench input, never a result. It takes machine A's HYSYS seat only
 - THE PROFILE AT n = 10, by this section's two lines: `--solve-budget 156 --morris-r 2 --backbone-evals 22`. Counted with the build's own code (`A-S1_p14_rows.py`), every d from 1 to 10 fits: `densify` gets at least 1 row, and a model-based step is possible. At 142/2/20, d = 9 and d = 10 do not fit.
 - THE TIME at n = 10 (`A-S1_profiles_p14n10.py` in the advising session's notes folder; the row model, rates and ends of the 17:00 arithmetic copied unchanged, at (n, d) = (10, 10) and (10, 6)):
   - It first reproduces the ruled numbers at n = 9: 302 to 392 min, so 1180.
-  - At n = 10: the whole run 330 to 432 min (5.5 to 7.2 h), F1 at every row 169.5 min (under `WATCH_F1_MIN`). The deadline by rule 24 is 3 x 431.6 = 1294.8, so `--deadline-min 1295`. The bounds are 1544 min for the search and 1664 min with F1.
+  - At n = 10: the whole run 330 to 432 min (5.5 to 7.2 h), F1 at every row 169.5 min (under `WATCH_F1_MIN`). The deadline by rule 24 is 3 x 431.6 = 1294.8, so `--deadline-min 1295` in way (A); way (B), the one ruled and run, took 1310 (below). The bounds are 1544 min for the search and 1664 min with F1.
   - For a start at 19:45: the end Fri 01:15 to 02:56, the deadline Fri 17:20.
   - The crash drill's row 25 stays a Sobol row: Morris holds rows 2 to 23.
 - THE CATCH: the search identity holds `optimizer.backbone_evals_per_run`, while `optimizer.solve_budget` is left out of it (`settings/loader.py`, lines 82 to 94, at b8e6c0f).
@@ -1247,7 +1263,18 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+
+- SINCE ABOUT 00:03 ON FRI 4 DEC (amendment 59; "Decisions received"): DONE, at the top of the note and pushed with it:
+  - P14's PARTS line;
+  - the hash list `A-S1_cs4_min_smoke_2_sha256.json` beside the note (300 files);
+  - the answer on the AspenHysys entries 16716 and 24848 (not the smoke's);
+  - the three statements corrected.
+  - One line to the advising session goes after the push. If A-S1's session restarts first, send it then.
+- NEXT, each only on the advising session's line:
+  - Haochen's word on the planned restart: then review A-S3's and A-S2's parts and add the launcher's tests;
+  - the check run on HYSYS (the section at the top);
+  - the check command on the smoke's folder. Nothing in `runs\cs4_min_smoke_2` is touched before it.
 
 - THE SMOKE OF P14 ENDED at 23:11:49 with exit 0 (section "P14 test (2)", the block "THE SMOKE ENDED"). The marker has been gone since 23:10:53. The end line went to the advising session after 23:13:42. The advising session's two readers read every condition of P14's pass rule as met; its row changes with the next amendment.
 - THE NO-MARKER LINE CAME AT ABOUT 23:31 ("Decisions received"): pytest is free on machine A until a new marker stands; nobody starts HYSYS there before a line of the advising session that names the user; the check command on the smoke's folder waits for its word, and nothing in that folder is touched.
@@ -1289,7 +1316,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 - R-S1's rerun of NG1 (b) from b8e6c0f passed at 19:10 (its note at 3e62d0c). A-S3's crash smoke is next.
 - NEXT, in this order:
   - (1) DONE: the dry run, 19:16:34 to 19:18:01, exit 0 (section "P14 test (2)", the block "THE DRY RUN").
-  - (2) DONE: A1 kept n = 10 (from the model, try 1), so the profile is 156/2/22 with `--deadline-min 1295`. Written in section "P14 test (2)". The line went to the advising session at about 19:22, with the choice (A) or (B).
+  - (2) DONE: A1 kept n = 10 (from the model, try 1), so the profile is 156/2/22, with `--deadline-min 1295` in way (A). Way (B), the one ruled and run, took 1310. Written in section "P14 test (2)". The line went to the advising session at about 19:22, with the choice (A) or (B).
   - (3) WAITING for the advising session's choice and its word, not before 19:30. Never stop the smoke by hand.
     - (A): `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow -Budget 156 -BackboneEvals 22 -DeadlineMin 1295`.
     - (B): first `A-S1_smoke_dry.ps1 -Build b8e6c0f -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`; read A1's n; one line to the advising session. Then, on its word, `A-S1_smoke_start.ps1 -Build b8e6c0f -StartNow -RunName cs4_min_smoke_2 -Budget 156 -BackboneEvals 22 -DeadlineMin 1310`.
@@ -1683,6 +1710,20 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**Amendment 59 and the advising session's message about it (Fri 4 Dec; the amendment at 00:02, `origin/sprint/dec7` f85287d; read at about 00:03 by the clock). Three things, none needing HYSYS.**
+- P14 (59.3, item 2): both of its readers read every condition of the pass rule as met. The row rises when two things stand on this branch:
+  - (a) A-S1's line at the top of the note, in the form of PARTS.md, section 2, rule 2;
+  - (b) committed beside the note, the list of every file of the run folder and of its logs folder with its SHA-256 (rule 7).
+  - One line to the advising session when both are pushed.
+  - Three statements of the note were out of date or misnamed, none bearing on the pass rule: the last write of `search.json` (22:00:56); a deadline of 1295 where the run had 1310; and a backbone row named by its evaluation id 167, which is search row 128.
+  - DONE at the top of the note and beside it.
+- The two AspenHysys entries 16716 and 24848 stood on machine A at 23:31 with no marker, with no window, a working set of 0 MB and no readable start time. A-S1 looks in its records, read only, ending and starting nothing, and says in one line whether either is the smoke's. If not, the advising session asks Haochen whether a HYSYS of his own is open. ANSWERED at the top of the note: neither is the smoke's.
+- The planned restart (59.4, item 4): A-S1's plan for the short search on HYSYS is read.
+  - A-S2 and A-S3 agree with the design, with changes. One change is needed: no planned restart of a process that has already died.
+  - It still waits for Haochen's word, and nobody edits before the advising session's line.
+  - If the word comes, the check runs from a side build of the advising session's, which is not pushed to `sprint/int-gen-1`.
+- The bound line (973c517, 4ffb645) is in the next build, which the advising session makes once its suite at 1552ec5 has ended.
 
 **The advising session's answer on the planned restart, with one question (written 23:47, read at about 23:48 by the clock; it has read A-S1's note at a202393).**
 - Its two readers of the smoke's records found the same as A-S1's section on F1's growing time: about 1.1 s more a reopen, rows without a reopen at about 3 s, the reset at row 168, and a timeout of 120 s as the cause of the second restart.
