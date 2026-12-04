@@ -804,6 +804,7 @@ def test_fork_from_copies_the_fork_folder(tmp_path):
     assert setup.main("--fork-from", str(source)) == 0
     fork = next(line for line in setup.status() if line["stage"] == "fork")
     assert fork["mode"] == "copied" and fork["exit_code"] == 0 and fork["source"] == str(source.resolve())
+    assert fork["child_started"] is False  # a copy: no child (96.6, item 2)
     assert "fork" not in [c["child"] for c in setup.children()]
     assert (setup.run / "fork" / "fork_input.json").read_bytes() == (source / "fork_input.json").read_bytes()
     command = setup.json("run_case_command.json")
@@ -2167,9 +2168,10 @@ def test_one_ctrl_c_whose_second_census_leaves_a_hysys_says_so_in_the_last_line(
 
 
 def test_one_ctrl_c_in_a_search_only_command_says_that_the_attempts_search_is_spent(tmp_path, monkeypatch, capsys):
-    """81.2, item 1, the reader's addition: once the search's record is written, the folder
-    refuses every retry; where the process still runs, the stop record and a last line say
-    so. The search's new HYSYS is ended as at a deadline."""
+    """81.2, item 1, the reader's addition: an interrupted search is spent, its folder
+    refuses every retry (96.6, item 2: an interrupt is no stop before the child); where the
+    process still runs, the stop record and a last line say so. The search's new HYSYS is
+    ended as at a deadline."""
     setup = _attempt(tmp_path, {"search": {"sleep_s": 30}})
     setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
     hit = _one_ctrl_c(monkeypatch, "search")
@@ -2706,39 +2708,229 @@ def test_a_search_only_command_whose_search_stopped_leaves_the_folder_unsearchab
     """F4 and E3 (amendment 70, 70.6, item 3): a --search-only command whose search child
     stops (exit 2, the launcher refused its inputs; exit 6, its wall deadline, which the
     launcher itself could resume) ends with exit 4 and a stop record. A second --search-only
-    on the same folder is refused before any child, at its first test: the search's
-    command record is already written."""
+    on the same folder is refused before any child: the search's child had started, so it
+    is no retry of 96.6, item 2; the last line says that the search is spent."""
     setup = _attempt(tmp_path, {"search": {"exit": search_exit}})
+    capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["stopped"]
+    assert "every --search-only retry of it is refused" in _last_line(capsys)["note"]
     assert setup.json("stop_record_public.json")["error_class"] == error_class
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [True]
     assert (setup.run / run_case.SEARCH_RECORD).is_file()
     children = len(setup.children())
-    capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
-    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "refused: --search-only: the run folder already holds a search command" in err
+    assert f"(stage search, class {error_class}) is no stop of the search before its child" in err
     assert len(setup.children()) == children
 
 
-def test_a_search_only_command_stopped_by_a_marker_leaves_the_folder_unsearchable(tmp_path, capsys):
-    """F4 and E3 (amendment 70, 70.6, item 3): a marker in the marker's folder stops a
-    --search-only command with exit 5, before the search child and before any HYSYS. The
-    search's command record is already written, so a second --search-only is refused even
-    after the marker is gone."""
+# ---------------------------------------------------------------- amendment 96, 96.6, item 2: the retry
+
+
+def _stop_before_the_search_child(setup: Setup, how: str) -> int:
+    """One --search-only command of the attempt in ``setup`` whose search stops before its
+    child process starts: ``marker`` (a marker in the marker's folder), ``census`` (an
+    AspenHysys.exe runs), ``census_failed`` (the process table cannot be listed), ``pin``
+    (the harness's pin cannot be read, so the child is not started), ``left`` (as ``pin``,
+    while an AspenHysys.exe that is not the stage's own starts, so the second census leaves
+    it: exit 6) or ``deadline`` (no time left for the stage). The cause is taken away again
+    before the return; returns the command's exit code."""
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    if how == "marker":
+        setup.marker_dir.mkdir(parents=True, exist_ok=True)
+        other.write_text("in use", encoding="utf-8")
+    elif how == "census":
+        setup.table.start_hysys(555, started=42)
+    elif how == "census_failed":
+        setup.table.listing_fails = True
+    elif how in ("pin", "left"):
+
+        def pin(agents, timeout_s):
+            if list(agents) == ["*"]:
+                raise run_case.ChainError("the harness's pin could not be read (exit 1, ImportError)")
+            return helpers.stand_in_pin(agents, timeout_s)
+
+        setup.hooks.pin_reader = pin
+        if how == "left":
+            setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
+    else:
+        setup.hooks.stage_caps_s = {"search": 0.0}
+    try:
+        return _search_only(setup)
+    finally:
+        other.unlink(missing_ok=True)
+        setup.table.processes.pop(555, None)
+        setup.table.processes.pop(777, None)
+        setup.table.listing_fails = False
+        setup.hooks.pin_reader = helpers.stand_in_pin
+        setup.hooks.after_child = lambda child: None
+        setup.hooks.stage_caps_s = {}
+
+
+@pytest.mark.parametrize(
+    ("how", "code", "klass"),
+    [
+        ("marker", 5, "marker_present"),
+        ("census", 5, "hysys_running"),
+        ("census_failed", 5, "census_failed"),
+        ("pin", 4, "child_not_started"),
+        ("left", 6, "child_not_started"),
+        ("deadline", 4, "deadline"),
+    ],
+)
+def test_a_search_stopped_before_its_child_starts_again_in_the_same_folder(tmp_path, capsys, how, code, klass):
+    """96.6, item 2: a --search-only command whose search stopped before its child process
+    started (a marker, an AspenHysys.exe running, a census that failed, a child that could
+    not start, also with a new AspenHysys.exe left that was not its own (exit 6), no time
+    left) may be followed by a retry in the same folder, and its last line says so (after
+    the words on a HYSYS left, where one was). The retry moves the stopped command's records
+    into search_stopped_1 under their own names; the attempt's records and exit codes stay
+    as they are; the stop's line of search says that its child did not start, the retry's
+    that it did."""
+    setup = _attempt(tmp_path)
+    before = len(setup.children())
+    capsys.readouterr()
+    assert _stop_before_the_search_child(setup, how) == code
+    note = _last_line(capsys)["note"]
+    assert "may follow in this run folder" in note
+    assert note.startswith("An AspenHysys.exe may be left: ask Haochen. ") is (how == "left")
+    public = setup.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", klass)
+    assert [c["child"] for c in setup.children()[before:]] == ["audit"]
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["child_started"] is False and search[0]["exit_code"] is None
+    attempt = {name: (setup.run / name).read_bytes() for name in run_case.KEPT_AS.values()}
+    stopped = {name: (setup.run / name).read_bytes() for name in run_case.STOPPED_SEARCH_FILES if (setup.run / name).is_file()}
+    assert {run_case.SEARCH_RECORD, "stop_record.json", "stop_record_public.json", "level.json", run_case.USE_FILE, "prompt_audit.txt", "audit/no_cs4_audit.json"} <= set(stopped)
+
+    assert _search_only(setup) == 0
+    kept = setup.run / "search_stopped_1"
+    assert {name: (kept / name).read_bytes() for name in stopped} == stopped
+    assert {name: (setup.run / name).read_bytes() for name in run_case.KEPT_AS.values()} == attempt
+    assert not (setup.run / "stop_record.json").exists() and not (setup.run / "stop_record_public.json").exists()
+    assert setup.json(run_case.SEARCH_RECORD)["search_only"] is True  # the retry's own record
+    assert (setup.run / run_case.SEARCH_RECORD).read_bytes() != stopped[run_case.SEARCH_RECORD]
+    assert [c["child"] for c in setup.children()[before:]] == ["audit", "search", "audit"]
+    lines = setup.status()
+    assert [line["stage"] for line in lines][-4:] == ["search", "audit", "search", "audit"]
+    assert [line["child_started"] for line in lines if line["stage"] == "search"] == [False, True]
+    retry = [e for e in setup.log() if e["event"] == "search_retry"]
+    assert len(retry) == 1 and retry[0]["folder"] == "search_stopped_1" and retry[0]["moved"][-1] == run_case.SEARCH_RECORD
+    resumed = [e["attempt_exit_codes"] for e in setup.log() if e["event"] == "search_only"]
+    assert len(resumed) == 2 and resumed[1] == resumed[0]  # the attempt's codes, not the stopped command's
+    level = setup.json("level.json")
+    assert level["evidence"]["run_ids"]["search"] is not None and level["attempt"]["counts"] is True
+
+
+def test_each_stop_before_the_child_keeps_its_records_in_a_folder_of_its_own(tmp_path):
+    """Two stops before the child in a row (a marker, then the census), then the search: each
+    stopped command's records lie in its own folder, numbered in order; the attempt's
+    records are still its own, byte for byte; the use file holds each stopped command's own
+    entries, marked with its folder's name, and no "what" twice."""
+    setup = _attempt(tmp_path)
+    attempt_level = (setup.run / "level.json").read_bytes()
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    assert _stop_before_the_search_child(setup, "census") == run_case.EXIT["hysys_start"]
+    assert _search_only(setup) == 0
+    kept = run_case.kept_search_commands(setup.run)
+    assert [path.name for path in kept] == ["search_stopped_1", "search_stopped_2"]
+    classes = [json.loads((path / "stop_record_public.json").read_text(encoding="utf-8"))["error_class"] for path in kept]
+    assert classes == ["marker_present", "hysys_running"]
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [False, False, True]
+    assert (setup.run / "attempt_level.json").read_bytes() == attempt_level
+    assert setup.json("attempt_level.json")["level"] == "L2"
+    assert setup.json("level.json")["evidence"]["run_ids"]["search"] is not None
+    whats = [use["what"] for use in setup.json(run_case.USE_FILE)]
+    assert len(whats) == len(set(whats))
+    own = ["search", "audit", "chain_search_only"]
+    assert [w for w in whats if w.startswith(run_case.STOPPED_SEARCH)] == [f"search_stopped_{n} {w}" for n in (1, 2) for w in own]
+    assert whats[-3:] == own and whats[:-9] and all(w.startswith(run_case.ATTEMPT_MARK) for w in whats[:-9])
+
+
+def test_a_ctrl_c_in_the_audit_after_a_stop_before_the_child_leaves_the_retry_open(tmp_path, monkeypatch, capsys):
+    """The search stopped at a marker, then one Ctrl+C came in its audit: the search's child
+    never started, an interrupted audit writes no stop record, and the end line was written,
+    so the last line says that a retry may follow, and it runs."""
     setup = _attempt(tmp_path)
     setup.marker_dir.mkdir(parents=True, exist_ok=True)
     other = setup.marker_dir / "HYSYS_IN_USE_other.md"
     other.write_text("in use", encoding="utf-8")
-    before = len(setup.children())
-    assert _search_only(setup) == run_case.EXIT["hysys_start"]
-    assert setup.json("stop_record_public.json")["error_class"] == "marker_present"
-    assert [c["child"] for c in setup.children()[before:]].count("search") == 0
-    assert (setup.run / run_case.SEARCH_RECORD).is_file()
+    hit = _one_ctrl_c(monkeypatch, "audit")
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    assert len(hit) == 1
+    last = _last_line(capsys)
+    assert last["interrupted"] == "audit" and "may follow in this run folder" in last["note"]
     other.unlink()
+    assert _search_only(setup) == 0
+    assert (setup.run / "search_stopped_1" / "stop_record_public.json").is_file()
+
+
+def test_a_ctrl_c_before_the_search_child_is_no_stop_before_the_child(tmp_path, capsys):
+    """One Ctrl+C in the search stage outside the chain's wait (here while the harness's pin
+    is read): the chain holds no result and cannot tell whether the child had started, so
+    the line of search says null, the stop record's class is interrupted, and a retry is
+    refused."""
+    setup = _attempt(tmp_path)
+
+    def pin(agents, timeout_s):
+        if list(agents) == ["*"]:
+            raise KeyboardInterrupt
+        return helpers.stand_in_pin(agents, timeout_s)
+
+    setup.hooks.pin_reader = pin
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    assert "every --search-only retry of it is refused" in _last_line(capsys)["note"]
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["child_started"] is None and search[0]["interrupted"] is True
+    setup.hooks.pin_reader = helpers.stand_in_pin
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "(stage search, class interrupted) is no stop of the search before its child" in capsys.readouterr().err
+
+
+def _rewrite_lines(path: Path, change) -> None:
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    path.write_text("".join(json.dumps(line) + "\n" for line in change(lines)), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ("no_end_line", "has no end line after its start line"),
+        ("a_childs_result", "its stop record holds a child's result"),
+        ("an_unknown_start", "does not say that its child did not start"),
+        ("a_lost_line", "status.jsonl holds 0 lines of search for 1 search commands"),
+    ],
+)
+def test_a_retry_is_refused_unless_the_records_show_that_the_child_never_started(tmp_path, capsys, change, why):
+    """The retry rests on the stopped command's own records; each of these, made by hand
+    after a stop at a marker, refuses it before any child: no end line after the last start
+    line (the command may still run, or it was ended from outside); a stop record with a
+    child's result (a child ended at its deadline is of class deadline too); a line of search
+    whose child may have started; a search command without its line."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    if change == "no_end_line":
+        _rewrite_lines(setup.run / "run_case_log.jsonl", lambda lines: lines[:-1] if lines[-1]["event"] == "end" else pytest.fail("no end line"))
+    elif change == "a_childs_result":
+        (setup.run / "stop_record_public.json").write_text(json.dumps({**setup.json("stop_record_public.json"), "error_class": "deadline"}), encoding="utf-8")
+        (setup.run / "stop_record.json").write_text(json.dumps({**setup.json("stop_record.json"), "error_class": "deadline", "started": "2026-12-04T15:00:00Z"}), encoding="utf-8")
+    elif change == "an_unknown_start":
+        _rewrite_lines(setup.run / "status.jsonl", lambda lines: [{**line, "child_started": None} if line["stage"] == "search" else line for line in lines])
+    else:
+        _rewrite_lines(setup.run / "status.jsonl", lambda lines: [line for line in lines if line["stage"] != "search"])
     children = len(setup.children())
     capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
-    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "refused: --search-only: the run folder already holds a search command, and its search may not start again" in err
+    assert why in err
     assert len(setup.children()) == children
+    assert not (setup.run / "search_stopped_1").exists()
 
 
 # ---------------------------------------------------------------- amendment 22, 22.6: the web block list
