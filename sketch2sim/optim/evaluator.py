@@ -44,22 +44,26 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any, Protocol
 
 from pydantic import ValidationError
 
-from sketch2sim.optim import capex_costing, gate
+from sketch2sim.optim import gate
 from sketch2sim.optim import metrics as metrics_module
 from sketch2sim.optim.constraints import ConstraintError, Read, Reader, read_value
-from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
-from sketch2sim.optim.metrics_engine import (
-    FULL_STUDY_VERSION,
+from sketch2sim.optim.cost_engine import (
     READ_MEMBERS,
-    SCOPED_VERSION,
-    MetricsEngine,
+    SCREENING_SCOPE,
+    SCREENING_VERSION,
     costing_read_members,
-    full_study_selected,
     scaled_costing,
+)
+from sketch2sim.optim.hysys import (
+    HysysSession,
+    SessionError,
+    SessionTimeout,
+    StartRefused,
+    census,
 )
 from sketch2sim.optim.run_folder import _private_path, write_json_atomic
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
@@ -72,10 +76,6 @@ from sketch2sim.optim.variables import (
     check_ready_for_search,
     parse_variables,
 )
-
-if TYPE_CHECKING:
-    from sketch2sim.optim.m2_first_e1_attestation import FirstE1Pin
-    from sketch2sim.optim.m2_first_e1_point import FirstE1Point
 
 try:  # the lock of the second-writer guard (second task, point 4)
     import msvcrt
@@ -101,6 +101,13 @@ __all__ = [
     "QUIESCENCE_POLL_S",
     "REFERENCE_ORIGINS",
     "RAW_GROUPS",
+    "SIZING_FAILED",
+    "IMPLAUSIBLE_ENERGY",
+    "ENERGY_PLAUSIBILITY_K",
+    "RECYCLE_AFTER_OPENS",
+    "ENERGY_BOUND_QUANTITY",
+    "ENERGY_BOUND_OFF_NO_BASE",
+    "ENERGY_BOUND_OFF_NO_ENERGY",
     "RPC_GONE",
     "SEARCH_ORIGINS",
     "SETTINGS_READ",
@@ -122,6 +129,7 @@ __all__ = [
     "SearchIdentity",
     "converged",
     "drifted",
+    "energy_bound_record",
     "evaluator_inputs_sha256",
     "is_feasible",
     "metric_ranges",
@@ -146,7 +154,7 @@ VERIFIED_DIR = "verified"
 """The folder of the cases the ``verify`` rows save, ``verified/<eval_id>.hsc`` (point 4,
 point 12; A16d)."""
 
-EVALUATION_CODE_VERSION = "3"
+EVALUATION_CODE_VERSION = "4"
 """The version constant of the evaluation code in the search identity (point 13; A11b),
 bumped by hand when a code change can change a row."""
 
@@ -215,6 +223,43 @@ SETTING_MEMBERS: dict[str, tuple[str, ...]] = {
     ),
 }
 """The members a settings set may write, by object word (point 11)."""
+
+SIZING_FAILED = "sizing_failed"
+"""Sprint A-S2, Haochen's rule 4 (1 Dec 2026): a point whose HYSYS solve passed stage 1
+but whose screening CapEx cannot be sized or priced is a failed evaluation with this
+failure class, its reasons kept in the gate record and its raw reads kept in the row
+(the G2 ladder never runs on it). Only a screening engine produces it."""
+
+IMPLAUSIBLE_ENERGY = "implausible_energy"
+"""Amendment 47 (Haochen's word of 3 Dec 2026, about 18:10; sprint A-S2): E1's plausibility
+bound. A point whose energy per tonne of product is more than
+:data:`ENERGY_PLAUSIBILITY_K` times the base row's is not a design: a failed evaluation
+with this failure class, the ratio in the gate record's ``energy_bound`` block, and no
+objective values; its raw reads and its scale factor are kept as for a sizing failure.
+The base row is exempt; the launcher's one-in-ten stop does not count this class (it
+counts ``sizing_failed`` only); :func:`energy_bound_record` counts it."""
+
+ENERGY_PLAUSIBILITY_K = 100.0
+"""K of E1's plausibility bound (amendment 47, 47.2, item 2): one named constant, not a key
+of the workbook."""
+
+RECYCLE_AFTER_OPENS = 25
+"""E1's planned restart of HYSYS (amendment 59, 59.4, items 3 and 4, with Haochen's word of
+4 Dec 2026): before a reopen of ``base.hsc`` that comes anyway, E1 asks the session to end
+its own process and start a new one (its ``recycle()``) once the session has opened this
+many cases since its last start (its ``opens_since_start``). Each further open in one
+process takes longer, and a start costs time and can fail. One named constant, not a key
+of the workbook: a planned restart changes no row field and writes no G1 event, so the
+evaluation code's version stays (:meth:`Evaluator._planned_restart`)."""
+
+ENERGY_BOUND_QUANTITY = "energy_GJ_t"
+"""The bound's quantity: the metric of E2's engine output that the bound compares, the
+primary energy per tonne of product (amendment 47, 47.3, item 2)."""
+
+ENERGY_BOUND_OFF_NO_BASE = "no base row of this base case is stored"
+ENERGY_BOUND_OFF_NO_ENERGY = "the base row has no energy use to compare with"
+"""Why :func:`energy_bound_record` finds the bound off (amendment 47, 47.2, item 5): no
+stored base row, or a base row whose energy per tonne is missing, zero or below."""
 
 RAW_GROUPS: tuple[str, ...] = (
     "duties_kW",
@@ -293,6 +338,83 @@ _LOOKUP_MEMBERS = (
 class EvaluatorError(ValueError):
     """A request, an input or a ledger E1 refuses, or a step that cannot go on: in a run it
     is the error exit (A9b)."""
+
+
+class FirstPoint(Protocol):
+    """A fixed first evaluation that a bench driver passes (``first_e1_point``), with the
+    checks it carries. E1 imports no module of the bench for it (amendment 12, 12.3,
+    stream A-S2, point 3): it asks for this interface, and turns a refusal of one of these
+    checks (a ``ValueError``) into an :class:`EvaluatorError`, as it did before. The
+    members that E1 reads at solve (the column's stage count and the quench split) are
+    part of the interface, so an incomplete object is refused before any session call
+    (the advising session's ruling of 2 December 2026)."""
+
+    x: Mapping[str, float]
+    stages: int
+    quench_name: str
+    quench_splits: tuple[float, ...]
+
+    def check_catalogue(
+        self, manifest_sha256: str, catalogue: Any, base_case_id: Any
+    ) -> Any: ...
+
+    def variables_identity(self, base_case_id: Any) -> str: ...
+
+    def check_evaluator(
+        self,
+        inputs: Any,
+        search: Any,
+        reporting: Any,
+        areas: Any,
+        voids: Any,
+        flows: Any,
+    ) -> Any: ...
+
+    def check_paths(
+        self,
+        run_id: Any,
+        base_case_id: Any,
+        search_folder: Any,
+        base_case_path: Any,
+        identity: Any,
+        settings_sha256: Any,
+        pin: Any,
+    ) -> Any: ...
+
+    def check_invocation(
+        self, run_id: Any, base_case_id: Any, settings_digest: Any, identity: Any
+    ) -> Any: ...
+
+
+_FIRST_POINT_CHECKS: tuple[str, ...] = (
+    "check_catalogue",
+    "variables_identity",
+    "check_evaluator",
+    "check_paths",
+    "check_invocation",
+)
+
+
+_FIRST_POINT_MEMBERS: tuple[tuple[str, type], ...] = (
+    ("stages", int),
+    ("quench_name", str),
+    ("quench_splits", tuple),
+)
+"""The members that E1 reads at solve, each with its type."""
+
+
+def _check_first_point(point: Any) -> None:
+    """A first-E1 point has the interface of :class:`FirstPoint`, else E1 refuses it."""
+    members = [getattr(point, name, None) for name, _ in _FIRST_POINT_MEMBERS]
+    if (
+        not isinstance(getattr(point, "x", None), Mapping)
+        or not all(callable(getattr(point, name, None)) for name in _FIRST_POINT_CHECKS)
+        or not all(
+            isinstance(value, kind) and not isinstance(value, bool)
+            for value, (_, kind) in zip(members, _FIRST_POINT_MEMBERS)
+        )
+    ):
+        raise EvaluatorError("a verified first-E1 point is required")
 
 
 class FirstE1AdmissionError(EvaluatorError):
@@ -610,13 +732,7 @@ def _search_identity_inputs(
     if not isinstance(variables_json, Mapping) or not isinstance(settings, Mapping):
         raise EvaluatorError("variables.json and the settings are JSON objects")
     return {
-        "evaluation_code_version": (
-            FULL_STUDY_VERSION
-            if full_study_selected(settings)
-            else SCOPED_VERSION
-            if "capex_inputs" in settings
-            else EVALUATION_CODE_VERSION
-        ),
+        "evaluation_code_version": _evaluation_code_version(settings),
         "manifest_sha256": manifest_sha256,
         "settings_identity_sha256": settings_identity_sha256(dict(settings)),
         "variables_sha256": _sha256(_as_floats(dict(variables_json))),
@@ -629,7 +745,7 @@ def _bind_search_sources(
     variables_json: Any,
     settings: Mapping,
     *,
-    point: FirstE1Point | None = None,
+    point: FirstPoint | None = None,
     base_case_id: str | None = None,
 ) -> tuple[VariablesFile, dict]:
     """Initialize the identity and return the same detached inputs for a bound E1."""
@@ -647,14 +763,12 @@ def _bind_search_sources(
         if bounds_problems:
             raise EvaluatorError("; ".join(bounds_problems))
     else:
-        from .m2_first_e1_point import FirstE1Point
-        from .m2_invocation import MissingSource
-
-        if type(point) is not FirstE1Point:
-            raise EvaluatorError("a verified FirstE1Point is required")
+        _check_first_point(point)
         try:
             point.check_catalogue(manifest_sha256, variables, base_case_id)
-        except MissingSource as error:
+        except EvaluatorError:
+            raise
+        except ValueError as error:  # the point's refusal: a source is missing
             raise EvaluatorError(str(error)) from error
     if not isinstance(settings, Mapping):
         raise EvaluatorError("variables.json and the settings are JSON objects")
@@ -695,7 +809,7 @@ class SearchIdentity:
         variables: VariablesFile,
         settings: Mapping,
         *,
-        point: FirstE1Point | None = None,
+        point: FirstPoint | None = None,
         base_case_id: str | None = None,
     ) -> tuple[SearchIdentity, VariablesFile, dict]:
         identity = object.__new__(cls)
@@ -717,6 +831,27 @@ class SearchIdentity:
     def search_id(self) -> str:
         """SHA-256 of the four canonical inputs required by schema §12."""
         return _sha256(self.as_dict())
+
+
+def _costing_read_members() -> dict[str, tuple[str, str, str, str]]:
+    """The costing read members that E1 knows (amendment 19, 19.3, D2): the chain
+    engine's, and those of a registered costing, which win, so that a bench process keeps
+    the members it had before D2."""
+    members = dict(costing_read_members())
+    registered = metrics_module.registered_costing()
+    extra = None if registered is None else registered.get("costing_read_members")
+    if extra is not None:
+        members.update(extra())
+    return members
+
+
+def _evaluation_code_version(settings: Mapping[str, Any]) -> str:
+    """The search's code label (amendment 19, 19.3, D2): the label that a registered
+    costing gives the workbook (the bench engine registers the labels that E1 gave its
+    workbooks before), else E1's own :data:`EVALUATION_CODE_VERSION`."""
+    registered = metrics_module.registered_costing()
+    label = None if registered is None else registered["search_label"](settings)
+    return EVALUATION_CODE_VERSION if label is None else label
 
 
 def search_identity(
@@ -884,6 +1019,28 @@ def converged(row: Mapping[str, Any]) -> bool:
     return isinstance(record, Mapping) and record.get("status") == "ok"
 
 
+def _fails_on_balance_alone(record: Any) -> bool:
+    """Whether a gate record fails on the label ``balance`` alone (amendment 18, K7): the
+    rule of the base check, ``plain_base.balance_only``, mirrored here, and compared with
+    it by a test where the tree holds both. Its status is ``failed`` and its label
+    ``balance``, so by the gate's precedence no label before ``balance`` applies; the
+    pin's purity is not read as unmet (``spec_not_met``); and the product flow is not
+    ``gate.no_product``."""
+    if not isinstance(record, Mapping):
+        return False
+    if record.get("status") != "failed" or record.get("failure_label") != "balance":
+        return False
+    hidden = record.get("hidden") if isinstance(record.get("hidden"), Mapping) else {}
+    if hidden.get("purity_spec_met") is False:
+        return False
+    flow = hidden.get("product_flow_kgmole_h")
+    return not (
+        isinstance(flow, (int, float))
+        and not isinstance(flow, bool)
+        and gate.no_product(flow)
+    )
+
+
 def reference_cutoff(rows: Sequence[Mapping[str, Any]]) -> int | float:
     """The first stored backbone or densification evaluation ends the reference set."""
     return min(
@@ -959,6 +1116,79 @@ def drifted(
     return any(
         abs(mine[key] - theirs[key]) > DRIFT_FRACTION * ranges[key] for key in tested
     )
+
+
+# -- E1's plausibility bound (amendment 47; sprint A-S2) ------------------------------------
+
+
+def _energy_value(holder: Any) -> float | None:
+    """The bound's quantity of a row or of an engine output, ``metrics.energy_GJ_t``: a
+    finite real number, else None."""
+    found = holder.get("metrics") if isinstance(holder, Mapping) else None
+    value = found.get(ENERGY_BOUND_QUANTITY) if isinstance(found, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def _energy_bound_base(
+    rows: Sequence[Mapping[str, Any]], base_case_id: str
+) -> tuple[Mapping[str, Any] | None, float | None]:
+    """The stored base row of ``base_case_id`` (A13a: one per base case, its first row) and
+    its energy per tonne when that is a number above 0; None in its place turns the bound
+    off (amendment 47, 47.2, item 5)."""
+    base = next(
+        (
+            row
+            for row in rows
+            if isinstance(row, Mapping)
+            and row.get("origin") == "base"
+            and row.get("base_case_id") == base_case_id
+        ),
+        None,
+    )
+    value = None if base is None else _energy_value(base)
+    return base, (value if value is not None and value > 0 else None)
+
+
+def energy_bound_record(
+    rows: Sequence[Mapping[str, Any]], base_case_id: str
+) -> dict[str, Any]:
+    """The run's record of E1's plausibility bound (amendment 47, 47.2, items 4 and 5), from
+    a ledger's rows only: K, the label, the quantity, the stored base row's eval id and
+    value, whether the bound is on and why it is off, and the rows it failed (all of them,
+    and the search rows among them) with their eval ids."""
+    base, value = _energy_bound_base(rows, base_case_id)
+    failed = [
+        row
+        for row in rows
+        if isinstance(row, Mapping)
+        and row.get("base_case_id") == base_case_id
+        and isinstance(row.get("gate"), Mapping)
+        and row["gate"].get("status") == "failed"
+        and row["gate"].get("failure_label") == IMPLAUSIBLE_ENERGY
+    ]
+    if base is None:
+        off = ENERGY_BOUND_OFF_NO_BASE
+    elif value is None:
+        off = ENERGY_BOUND_OFF_NO_ENERGY
+    else:
+        off = None
+    return {
+        "K": ENERGY_PLAUSIBILITY_K,
+        "label": IMPLAUSIBLE_ENERGY,
+        "quantity": ENERGY_BOUND_QUANTITY,
+        "on": off is None,
+        "off_reason": off,
+        "base_eval_id": None if base is None else base.get("eval_id"),
+        "base_energy_GJ_t": value,
+        "failed": len(failed),
+        "failed_search_rows": sum(
+            1 for row in failed if row.get("origin") in SEARCH_ORIGINS
+        ),
+        "failed_eval_ids": [row.get("eval_id") for row in failed],
+    }
 
 
 # -- the ledger (point 4) ---------------------------------------------------------------------
@@ -1390,7 +1620,7 @@ def _metrics_read_plan(
             )
         group = _text(entry["group"], f"metrics read {index} group")
         key = _text(entry["key"], f"metrics read {index} key")
-        members = {**READ_MEMBERS, **costing_read_members()}
+        members = {**READ_MEMBERS, **_costing_read_members()}
         if group not in members:
             raise EvaluatorError(f"unknown metrics read group {group!r}")
         physical = (entry["object"], entry["member"], entry["unit"], entry["class"])
@@ -1453,7 +1683,7 @@ def _check_raw_reads(raw_reads: Any) -> dict[str, dict[str, Read]]:
         )
     out: dict[str, dict[str, Read]] = {}
     stream_names: dict[str, str] = {}
-    supplemental = costing_read_members()
+    supplemental = _costing_read_members()
     for group, reads in raw_reads.items():
         if group not in RAW_GROUPS and group not in supplemental:
             raise EvaluatorError(
@@ -1496,7 +1726,9 @@ class _Attempt:
     e2: dict[str, Any] = field(default_factory=dict)
     x: dict[str, float] | None = None
     caps: dict[str, Any] = field(default_factory=dict)
-    cost_point: capex_costing.CostPoint | None = None
+    cost_point: Any = None  # a registered costing's cost point (D2)
+    # K7: s, raw and the costs come from a second read after a gate failure on balance alone
+    balance_alone_read: bool = False
 
 
 class LadderStep:
@@ -1644,8 +1876,8 @@ class Evaluator:
         bed_void_fractions: Mapping[str, float] | None = None,
         ladder: Callable[[Any], Any] | None = None,
         validate_history: Callable[[Sequence[Mapping[str, Any]]], None] | None = None,
-        first_e1_point: FirstE1Point | None = None,
-        first_e1_pin: FirstE1Pin | None = None,
+        first_e1_point: FirstPoint | None = None,
+        first_e1_pin: Any = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -1730,8 +1962,6 @@ class Evaluator:
                 "member written by one set would stay on the case under the other"
             )
         if first_e1_point is not None:
-            from .m2_invocation import MissingSource
-
             try:
                 first_e1_point.check_evaluator(
                     inputs,
@@ -1750,7 +1980,9 @@ class Evaluator:
                     self.settings_sha256,
                     first_e1_pin,
                 )
-            except MissingSource as error:
+            except EvaluatorError:
+                raise
+            except ValueError as error:  # the point's refusal: a source is missing
                 raise EvaluatorError(str(error)) from error
         self._engine = metrics_engine
         engine_version = None
@@ -1791,28 +2023,59 @@ class Evaluator:
         )
         self._costing_reads = {
             group: self._raw_reads.pop(group)
-            for group in costing_read_members()
+            for group in _costing_read_members()
             if group in self._raw_reads
         }
-        self._full_study = full_study_selected(settings)
-        scoped_engine = isinstance(
-            metrics_engine, MetricsEngine
-        ) and engine_version in (SCOPED_VERSION, FULL_STUDY_VERSION)
-        if self._costing_reads or scoped_engine or self._full_study:
+        # Amendment 19, 19.3, D2: the scoped and the study engines are those of a
+        # registered costing (the bench engine registers itself when it is loaded);
+        # E1 names no bench module.
+        registered = metrics_module.registered_costing()
+        self._full_study = registered is not None and bool(
+            registered["full_study_selected"](settings)
+        )
+        scoped_engine = (
+            registered is not None
+            and isinstance(metrics_engine, registered["engine_class"])
+            and engine_version in registered["scoped_versions"]
+        )
+        # Sprint A-S2 (additive): the screening engine reads its port pressures
+        # through the intensive costing group, bound to its own read plan and to
+        # no costing binding of a study. D2: it is admitted by its declared scope and
+        # version, not by its class.
+        screening_engine = (
+            engine_version == SCREENING_VERSION
+            and getattr(metrics_engine, "costing_scope", None) == SCREENING_SCOPE
+            and not self._full_study
+        )
+        self._screening = screening_engine
+        if screening_engine:
+            expected = _check_raw_reads(
+                [
+                    r
+                    for r in metrics_engine.read_plan()
+                    if r["group"] in _costing_read_members()
+                ]
+            )
+            if self._costing_reads != expected:
+                raise EvaluatorError(
+                    "screening physical reads differ from the engine's port reads"
+                )
+        elif self._costing_reads or scoped_engine or self._full_study:
             if (
                 not scoped_engine
                 or "capex_inputs" not in settings
-                or self._full_study != (engine_version == FULL_STUDY_VERSION)
+                or self._full_study
+                != (engine_version == registered["full_study_version"])
                 or metrics_engine.costing_manifest_sha256 != self.manifest_sha256
             ):
                 raise EvaluatorError(
-                    "scoped physical reads require the authenticated cs4 costing plan"
+                    "scoped physical reads require an authenticated study costing plan"
                 )
             expected = _check_raw_reads(
                 [
                     r
                     for r in metrics_engine.read_plan()
-                    if r["group"] in costing_read_members()
+                    if r["group"] in _costing_read_members()
                 ]
             )
             if self._costing_reads != expected:
@@ -2000,8 +2263,6 @@ class Evaluator:
             raise EvaluatorError("evaluate takes a Request")
         self._check_request(request)
         if self._first_e1_point is not None:
-            from .m2_invocation import MissingSource
-
             try:
                 self._first_e1_point.check_invocation(
                     self.run_id,
@@ -2009,7 +2270,9 @@ class Evaluator:
                     self.settings_sha256,
                     self._search_identity,
                 )
-            except MissingSource as error:
+            except EvaluatorError:
+                raise
+            except ValueError as error:  # the point's refusal: a source is missing
                 raise EvaluatorError(str(error)) from error
             # Detach the checked inputs before a caller or a recovery callback can edit x.
             request = Request(self._first_e1_point.x, "base", acq_s=request.acq_s)
@@ -2339,6 +2602,7 @@ class Evaluator:
         except EvaluatorError:
             self._state = "dirty"  # an error exit in the middle of a point (R6.7)
             raise
+        self._energy_bound(request, attempt)  # amendment 47: E1's plausibility bound
         ok = attempt.record["status"] == "ok" and attempt.s is not None
         if self.session.app is None:
             self._state = "dead"
@@ -2360,7 +2624,8 @@ class Evaluator:
             and request.origin in SEARCH_ORIGINS
             and not attempt.timed_out
             and attempt.record["status"] == "failed"
-            and attempt.record["failure_label"] not in ("timeout", "no_product")
+            and attempt.record["failure_label"]
+            not in ("timeout", "no_product", SIZING_FAILED)
         )
 
     def _run_ladder(
@@ -2465,7 +2730,10 @@ class Evaluator:
             if self._started_fresh or self._warm_x is None
             else self._warm_x
         )
-        attempt = self._run_point(request.x, TOLERANCES[request.origin], times)
+        # K7: the keyword is passed only where it applies, so that every other call is
+        # the call it was (a stand-in that replaces the step takes no new keyword)
+        k7 = {"second_read": True} if self._balance_alone_read_applies(request) else {}
+        attempt = self._run_point(request.x, TOLERANCES[request.origin], times, **k7)
         if attempt.timed_out or attempt.s is None:
             return attempt
         attempt.e2 = self._cost_attempt(attempt)
@@ -2484,10 +2752,14 @@ class Evaluator:
         tolerances: str,
         times: list[float],
         reset_columns: tuple[str, ...] = (),
+        *,
+        second_read: bool = False,
     ) -> _Attempt:
         """One solve at x on the open case, and its gate: an attempt's core and a ladder
-        step's whole. Scaled results that overflow leave no usable scale factor: the
-        point is ``no_product`` (R5.6, the ported R5 tests)."""
+        step's whole. ``second_read`` lets the gate step read the case once more after a
+        failure on balance alone (K7; :meth:`_balance_alone_read_applies`). Scaled results
+        that overflow leave no usable scale factor: the point is ``no_product`` (R5.6,
+        the ported R5 tests)."""
         if self._first_e1_point is not None:
             self._check_bounds(x)
             x = dict(self._first_e1_point.x)
@@ -2506,7 +2778,10 @@ class Evaluator:
             if _is_rpc_gone(outcome.error):
                 raise _SessionCrash(record, outcome.step, "rpc_disconnect")
             return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
-        record, snapshot, s, costing = self._gate()
+        # K7: as in _attempt, the keyword only where it applies
+        record, snapshot, s, costing = (
+            self._gate(second_read=True) if second_read else self._gate()
+        )
         if record["failure_label"] == "timeout":
             return self._timed_out(record, self._reset_caps)
         read_error = record["hidden"]["com_error"]
@@ -2515,13 +2790,23 @@ class Evaluator:
                 raise _SessionCrash(record, "gate read", "rpc_disconnect")
         else:
             self.session.completed_solve()  # I1: only after a read that returned
-        attempt = _Attempt(record, False, s=s, x=x, caps=dict(self._reset_caps))
+        # K7: a failed record comes with a snapshot only from the second read
+        alone = snapshot is not None and record["status"] != "ok"
+        attempt = _Attempt(
+            record,
+            False,
+            s=s,
+            x=x,
+            caps=dict(self._reset_caps),
+            balance_alone_read=alone,
+        )
         if snapshot is not None and s is not None:
             try:
                 attempt.raw = self._raw(x, snapshot, s)
                 self._merge_costing(attempt.raw, costing, s)
                 if self._full_study:
-                    attempt.cost_point = capex_costing.CostPoint(
+                    cost_point = metrics_module.registered_costing()["cost_point"]
+                    attempt.cost_point = cost_point(
                         self.search_identity.search_id,
                         self.run_id,
                         self.ledger.next_eval_id(),
@@ -2530,6 +2815,8 @@ class Evaluator:
                     attempt.raw["costing_point"] = asdict(attempt.cost_point)
                 _finite_tree(attempt.raw)
             except (ConstraintError, OverflowError):
+                if alone:  # K7: the gate's record stays as the gate wrote it, uncosted
+                    return _Attempt(record, False, x=x, caps=dict(self._reset_caps))
                 stage1 = gate.classify(None, snapshot, self._inputs)
                 failed = gate.Stage1(
                     status="failed", failure_label="no_product", hidden=stage1.hidden
@@ -2757,7 +3044,17 @@ class Evaluator:
     def _prepare(self, *, fresh: bool) -> None:
         """Restart a dead session, or reopen ``base.hsc`` after a failed row, for a check
         row, when cold, and when someone else restarted or reopened the case (points 10
-        and 12; R6.1)."""
+        and 12; R6.1). Before such a reopen, a planned restart of HYSYS when one is due
+        (:meth:`_planned_restart`). One whose start is refused or times out leaves no
+        application, and G1's restart below takes over with its event and its count. The
+        session's False (its own process not found running) leaves the process as it was,
+        and the reopen meets a crash as it would without the planned restart."""
+        recycle = self._planned_restart(fresh)
+        if recycle is not None:
+            try:
+                recycle()
+            except (StartRefused, SessionTimeout):
+                pass  # no application now: G1's restart below, with its event and count
         if self.session.app is None:
             event = self._restart_event("session_unavailable")
             try:
@@ -2770,14 +3067,39 @@ class Evaluator:
                 ):
                     self._g1_events.append(event)
             return
-        if (
+        if self._reopen_due(fresh):
+            self._open()
+
+    def _reopen_due(self, fresh: bool) -> bool:
+        """Whether :meth:`_prepare` reopens ``base.hsc``: the one condition for the reopen
+        and for a planned restart before it."""
+        return (
             self.session.case is None
             or self.session.case is not self._case_seen
             or self.session.case_path != self._base
             or self._state in ("dirty", "dead")
             or (fresh and self._state != "fresh")
-        ):
-            self._open()
+        )
+
+    def _planned_restart(self, fresh: bool) -> Callable[[], Any] | None:
+        """The session's ``recycle`` when a planned restart of HYSYS comes before this
+        reopen (:data:`RECYCLE_AFTER_OPENS`), else None. Only before a reopen that comes
+        anyway (:meth:`_reopen_due`), and never before M2's first E1 point is admitted (its
+        start opens the case through :meth:`_restart_base`). Only on a session whose
+        application is there, that has opened at least K cases since its last start (an
+        int ``opens_since_start``) and that offers a callable ``recycle``. Each name is read
+        once, and a session without them (a fake, a session of an older build, a wrapper
+        that does not pass them through) has no planned restart. G2's ladder reopens
+        through :meth:`_open` and so never has one."""
+        if self.session.app is None or not self._reopen_due(fresh):
+            return None
+        if self._first_e1_point is not None and not self._first_e1_admitted:
+            return None
+        opens = getattr(self.session, "opens_since_start", None)
+        if type(opens) is not int or opens < RECYCLE_AFTER_OPENS:
+            return None
+        recycle = getattr(self.session, "recycle", None)
+        return recycle if callable(recycle) else None
 
     def _open(self) -> None:
         operation, step = "reopen", "write"
@@ -3135,9 +3457,13 @@ class Evaluator:
             observations["costing_read_issues"] = issues
         return observations, member_error
 
-    def _gate(self) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
+    def _gate(
+        self, *, second_read: bool = False
+    ) -> tuple[dict[str, Any], gate.Snapshot | None, float | None, dict]:
         """The gate with the scaling between its stages (points 1 and 8); the solver
-        object was taken under the solve's deadline (R6.8)."""
+        object was taken under the solve's deadline (R6.8). With ``second_read``, a gate
+        that fails on balance alone is followed by :meth:`_read_for_balance_alone` (K7);
+        its record is returned as the gate wrote it."""
         captured: dict[str, Any] = {}
         component = self._inputs.product.component
 
@@ -3176,7 +3502,19 @@ class Evaluator:
                     read_guard=read_guard,
                     stage2_reader=stage2_reader,
                 )
-                if self._costing_reads and record["status"] == "ok":
+                if second_read and not captured and _fails_on_balance_alone(record):
+                    try:
+                        self._read_for_balance_alone(captured)
+                    except Exception as error:
+                        if not (gate.is_timeout(error) or gate.is_com_error(error)):
+                            raise
+                        # K7, the ruling's condition 5: as for the gate's own read, the
+                        # read's COM error or timeout is the row's outcome
+                        outcome = gate.SolveOutcome(error=error, step="read")
+                        return self._failed_record(outcome), None, None, {}
+                if self._costing_reads and (
+                    record["status"] == "ok" or "snapshot" in captured
+                ):
                     observations, member_error = self._costing_observations()
             if member_error is not None:
                 # PID evidence is obtained after the COM read timer has settled.
@@ -3205,11 +3543,48 @@ class Evaluator:
             )
         return record, captured.get("snapshot"), captured.get("s"), observations
 
+    def _balance_alone_read_applies(self, request: Request) -> bool:
+        """K7 (amendment 18; the advising session's ruling of 2 December 2026, way (a),
+        condition 3, first choice): the second read is taken only for the base row of a
+        search, the row from which the launcher makes its frame, and only where there is
+        a cost to take: a cost engine, outside the full study and outside a fixed
+        first-E1 point."""
+        return (
+            request.origin == "base"
+            and self._engine is not None
+            and not self._full_study
+            and self._first_e1_point is None
+        )
+
+    def _read_for_balance_alone(self, captured: dict[str, Any]) -> None:
+        """K7: the gate measures no stage 2 after a failed stage 1, so a row whose gate
+        fails on balance alone has no snapshot and no scale factor. Read the solved case
+        once more, as the gate's own read does (under the read's deadline, or under the
+        timer that the costing reads keep open), and take the scale factor as the stage-2
+        reader does. The gate's record is not touched; a product flow that gives no
+        scale factor leaves the row uncosted."""
+        reads = [h for c in (self._constraints or {}).values() for h in c.reads()]
+        timer = (
+            nullcontext()
+            if self._costing_reads
+            else self.session.deadline(self._deadline_s("read"))
+        )
+        with timer, self._com_access(*_LOOKUP_MEMBERS, *self._snapshot_members):
+            snapshot = gate.read_snapshot(
+                self._lookup, self._solver, self._inputs, reads
+            )
+        flow = snapshot.find(self._product_read).value[self._inputs.product.component]
+        s = scale_factor(self._target_kg_h, flow, self._product_mw)
+        if s is not None:
+            captured.update(snapshot=snapshot, s=s)
+
     def _merge_costing(self, raw, costing, scale):
         """Use the same checked conversion for E1 and independently observed W9 reads."""
         if self._full_study:
             reference = {g: v for g, v in costing.items() if g != "costing_read_issues"}
-            target = scaled_costing(reference, self._costing_reads, scale)
+            target = scaled_costing(
+                reference, self._costing_reads, scale, members=_costing_read_members()
+            )
             raw.update(
                 target,
                 costing_reference=copy.deepcopy(reference),
@@ -3221,12 +3596,92 @@ class Evaluator:
 
     def _cost_attempt(self, attempt: _Attempt) -> dict[str, Any]:
         if not self._full_study:
-            return self._run_engine(attempt.raw)
+            # Brief A-S2 (cost, general), task 2: a screening engine that holds bed volumes
+            # of the base folder scales them by the point's own factor. Every other engine
+            # is called exactly as before (a stand-in or a wrapped _run_engine included).
+            if getattr(self, "_screening", False) and getattr(
+                self._engine, "base_bed_volumes_m3", None
+            ):
+                return self._sizing_outcome(
+                    attempt, self._run_engine(attempt.raw, scale_factor=attempt.s)
+                )
+            return self._sizing_outcome(attempt, self._run_engine(attempt.raw))
         # Only the admitting attempt reaches E2; ladder intermediates do not
         # supply their scale or native observations to the final cure.
         return self._run_engine(
             attempt.raw, scale_factor=attempt.s, cost_point=attempt.cost_point
         )
+
+    def _sizing_outcome(self, attempt: _Attempt, e2: dict[str, Any]) -> dict[str, Any]:
+        """Rule 4 of 1 Dec 2026 (sprint A-S2): a converged point the screening estimate
+        cannot price becomes a failed evaluation of class ``sizing_failed``."""
+        found = e2.get("metrics") if isinstance(e2, Mapping) else None
+        breakdown = e2.get("e2_breakdown") if isinstance(e2, Mapping) else None
+        marked = list((breakdown or {}).get("screening_failed") or ())
+        if (
+            getattr(self, "_screening", False)
+            and attempt.record["status"] == "ok"
+            and isinstance(found, Mapping)
+            and (found.get("capex_MUSD") is None or marked)
+        ):
+            flags = e2.get("e2_flags") or {}
+            capex_null = found.get("capex_MUSD") is None
+            attempt.record = {
+                **attempt.record,
+                "status": "failed",
+                "failure_label": SIZING_FAILED,
+                "sizing_failure": {
+                    "objective": "capex_MUSD" if capex_null else "co2e_kg_t",
+                    "reasons": [
+                        *(flags.get("capex_MUSD", ()) if capex_null else ()),
+                        *marked,
+                    ],
+                },
+            }
+        return e2
+
+    def _energy_bound(self, request: Request, attempt: _Attempt) -> None:
+        """Amendment 47 (Haochen's word of 3 Dec 2026, about 18:10; sprint A-S2): E1's
+        plausibility bound. A costed point of any origin but ``base`` (the checks too),
+        of any engine, whose ``energy_GJ_t`` is more than :data:`ENERGY_PLAUSIBILITY_K`
+        times the stored base row's is not a design: its record fails with
+        :data:`IMPLAUSIBLE_ENERGY` and the ratio, and it carries no objective values
+        (``metrics`` and ``derived`` null). The base row's value is read from this
+        search's ledger, so a resumed E1 and a check use it too. A sizing failure above
+        the bound takes the bound's class and keeps its reasons; a stage-1 failure is
+        left as it is; a point without the quantity is not compared; the bound is off
+        when the base row has no energy use. :meth:`_solve` calls it after the ladder and
+        before E1's next state, so the ladder never runs on such a point and the next
+        point reopens the base case (point 10)."""
+        if request.origin == "base" or attempt.timed_out:
+            return
+        record = attempt.record
+        if not (
+            record.get("status") == "ok" or record.get("failure_label") == SIZING_FAILED
+        ):
+            return
+        e2 = attempt.e2 if isinstance(attempt.e2, Mapping) else {}
+        value = _energy_value(e2)
+        if value is None:
+            return
+        base, base_value = _energy_bound_base(self.ledger.rows, self.base_case_id)
+        if base_value is None or not value > ENERGY_PLAUSIBILITY_K * base_value:
+            return
+        ratio = value / base_value
+        attempt.record = {
+            **record,
+            "status": "failed",
+            "failure_label": IMPLAUSIBLE_ENERGY,
+            "energy_bound": {
+                "K": ENERGY_PLAUSIBILITY_K,
+                "quantity": ENERGY_BOUND_QUANTITY,
+                "energy_GJ_t": value,
+                "base_energy_GJ_t": base_value,
+                "base_eval_id": base.get("eval_id"),
+                "ratio": ratio if math.isfinite(ratio) else None,
+            },
+        }
+        attempt.e2 = {**e2, "metrics": None, "derived": None}
 
     def _run_engine(
         self, raw: dict[str, Any], *, scale_factor=None, cost_point=None
@@ -3241,6 +3696,8 @@ class Evaluator:
                 if self._full_study
                 else {}
             )
+            if not self._full_study and scale_factor is not None:
+                kwargs = {"scale_factor": scale_factor}  # the screening engine (A-S2)
             out = self._engine(
                 results=copy.deepcopy(raw),
                 utilities=None if self._utilities is None else dict(self._utilities),
@@ -3329,6 +3786,14 @@ class Evaluator:
     ) -> dict[str, Any]:
         record = attempt.record
         ok = record["status"] == "ok" and attempt.s is not None
+        # A sizing failure keeps its solved reads (rule 4, sprint A-S2), and so do a row
+        # read again after a gate failure on balance alone (K7) and a row that E1's
+        # plausibility bound failed (amendment 47).
+        kept = attempt.s is not None and (
+            ok
+            or record.get("failure_label") in (SIZING_FAILED, IMPLAUSIBLE_ENERGY)
+            or attempt.balance_alone_read
+        )
         row: dict[str, Any] = {
             "eval_id": self.ledger.next_eval_id(),
             "run_id": self.run_id,
@@ -3344,8 +3809,8 @@ class Evaluator:
         row["n_solves"] = len(times)
         row["solve_s"] = math.fsum(times) / len(times) if times else None
         row["acq_s"] = request.acq_s
-        row["scale_factor"] = attempt.s if ok else None
-        row["raw"] = attempt.raw if ok else None
+        row["scale_factor"] = attempt.s if kept else None
+        row["raw"] = attempt.raw if kept else None
         row["e2_breakdown"] = attempt.e2.get("e2_breakdown")
         row["metrics"] = attempt.e2.get("metrics")
         row["derived"] = attempt.e2.get("derived")
@@ -3356,6 +3821,10 @@ class Evaluator:
             row["warm_start_noise"] = self._drift(row, request) if ok else True
         row["e2_flags"] = attempt.e2.get("e2_flags")
         row["recovery"] = None if recovery is None else recovery[1]
+        if attempt.balance_alone_read:
+            # K7, the ruling's condition 4: the scale factor, the raw reads and the metrics
+            # come from a second read after a gate failure on balance alone
+            row["balance_alone_second_read"] = True
         return row
 
     def _drift(self, row: dict[str, Any], request: Request) -> bool | None:

@@ -139,9 +139,19 @@ def fill_run(path: Path, **overrides) -> Path:
 
 
 @pytest.fixture
-def cs4_workbook(template_copy: Path) -> Path:
-    """The template with its run sheet filled for cs4: C0 accepts it as is."""
-    return fill_run(template_copy)
+def cs4_workbook(tmp_path: Path) -> Path:
+    """The cs4 bench workbook (part P12b: the template before the split, with the rows written
+    for cs4) with its run sheet filled for cs4: C0 accepts it as is."""
+    path = tmp_path / "optim_settings.xlsx"
+    shutil.copyfile(
+        Path(__file__).resolve().parents[2]
+        / "tools"
+        / "bench"
+        / "cs4_settings"
+        / "optim_settings.xlsx",
+        path,
+    )
+    return fill_run(path)
 
 
 @pytest.fixture

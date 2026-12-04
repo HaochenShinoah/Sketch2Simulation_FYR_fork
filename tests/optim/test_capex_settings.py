@@ -20,6 +20,8 @@ from sketch2sim.optim import settings
 from sketch2sim.optim.settings import TEMPLATE_PATH
 from sketch2sim.optim.settings.__main__ import main as settings_cli
 
+from .a_s2_helpers import BENCH_WORKBOOK  # part P12b: cs4's rows, bench input
+
 TIME = dt.datetime(2026, 11, 30, 12, 0, tzinfo=dt.timezone.utc)
 GROUP = ("tbl_capex_items", "tbl_capex_pressure", "tbl_capex_sizing")
 
@@ -121,6 +123,14 @@ def loaded(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
+def bench_loaded(tmp_path_factory):
+    file = fill(
+        BENCH_WORKBOOK, tmp_path_factory.mktemp("resolved_bench") / TEMPLATE_PATH.name
+    )
+    return settings.load_settings(file, now=TIME)
+
+
+@pytest.fixture(scope="module")
 def rebuilt_template(tmp_path_factory):
     script = (
         Path(__file__).resolve().parents[2] / "tools/optim/build_settings_template.py"
@@ -159,10 +169,10 @@ def full_study_book(tmp_path_factory):
 
 
 def test_full_study_selection_loads_and_freezes_only_approved_rows(
-    full_study_book, tmp_path, image, loaded
+    full_study_book, tmp_path, image, bench_loaded
 ):
     full = settings.load_settings(full_study_book, now=TIME)
-    old = loaded.data["capex_inputs"]
+    old = bench_loaded.data["capex_inputs"]
     new = full.data["capex_inputs"]
     assert full.data["run"]["run_name"]["value"] == "cs4_full_study"
     for field, expected in (
@@ -207,14 +217,14 @@ def test_full_study_selection_loads_and_freezes_only_approved_rows(
         )
         assert citation in row["source"]
         assert row["provenance"] == "workbook:capex_inputs.sizing." + ".".join(key)
-    assert full.data["sizing"] == loaded.data["sizing"]
+    assert full.data["sizing"] == bench_loaded.data["sizing"]
     bound = settings.run_c0(
         image, full_study_book, tmp_path / "runs", now=TIME, echo=None
     )
     assert bound.sha256 == settings.settings_sha256(full.data)
     assert settings.settings_identity_sha256(
         full.data
-    ) != settings.settings_identity_sha256(loaded.data)
+    ) != settings.settings_identity_sha256(bench_loaded.data)
     with closing(openpyxl.load_workbook(full_study_book)) as book:
         assert "liquid_holdup_time" in " ".join(
             str(c.value) for row in book["readme"] for c in row if c.value
@@ -329,13 +339,24 @@ def test_full_study_c0_rejects_invalid_sizing(
         cell(book, "tbl_capex_sizing", key, field).value = bad
 
     source = fill(full_study_book, tmp_path / "changed.xlsx", mutate)
+    # Amendment 19, 19.3, D4: these two cases break only an approved sizing basis of the
+    # cs4 study, which the bench check of a bench workbook refuses, not C0.
+    approval = (item, quantity, field, bad) in (
+        ("V-103", "liquid_holdup_time", "basis", "worked"),
+        ("V-103", "liquid_holdup_time", "item_or_service", "V-102"),
+    )
     with pytest.raises(settings.SettingsError, match=r"sizing!|capex_inputs.sizing"):
-        settings.run_c0(image, source, tmp_path / "runs", now=TIME, echo=None)
+        if approval:
+            from tools.bench.cs4_settings_rows import check_built_workbook
+
+            check_built_workbook(source)
+        else:
+            settings.run_c0(image, source, tmp_path / "runs", now=TIME, echo=None)
     assert not (tmp_path / "runs").exists()
 
 
-def test_scoped_rows_match_each_approved_purchase(loaded):
-    items = {row["item"]: row for row in loaded.data["capex_inputs"]["items"]}
+def test_scoped_rows_match_each_approved_purchase(bench_loaded):
+    items = {row["item"]: row for row in bench_loaded.data["capex_inputs"]["items"]}
     assert set(items) == {name for names, *_ in PURCHASES for name in names}
     fields = (
         "equipment_class",
@@ -405,8 +426,8 @@ def test_pressure_branches_match_the_approved_intervals_and_coefficients(loaded)
         assert "Table A.2" in row["source"]
 
 
-def test_sizing_scopes_and_worked_vs_assumed(loaded):
-    rows = loaded.data["capex_inputs"]["sizing"]
+def test_sizing_scopes_and_worked_vs_assumed(bench_loaded):
+    rows = bench_loaded.data["capex_inputs"]["sizing"]
     sizing = {(r["scope"], r["item_or_service"]): r for r in rows}
     assert {(key, r["value"], r["required_F"]) for key, r in sizing.items()} == {
         (("cs4", "E-103"), 285, 1),
@@ -450,7 +471,7 @@ def test_historical_layout_preserves_its_checked_identities(tmp_path, image):
                 book, "tbl_correlations", {"equipment_class": equipment}, "source"
             ).value = old_source
 
-    file = fill(TEMPLATE_PATH, tmp_path / "legacy.xlsx", historical_layout)
+    file = fill(BENCH_WORKBOOK, tmp_path / "legacy.xlsx", historical_layout)
     result = settings.run_c0(image, file, tmp_path / "runs", now=TIME, echo=None)
     assert result.data["loader_version"] == "0.2"
     assert "capex_inputs" not in result.data
@@ -480,7 +501,7 @@ def test_missing_one_of_three_tables_fails(tmp_path, missing):
         settings.load_settings(file)
 
 
-def test_table_row_order_is_irrelevant(tmp_path, loaded):
+def test_table_row_order_is_irrelevant(tmp_path, bench_loaded):
     def swap(book):
         for name in GROUP:
             ws, tbl = table(book, name)
@@ -489,25 +510,27 @@ def test_table_row_order_is_irrelevant(tmp_path, loaded):
                 a, b = ws.cell(r0 + 1, c), ws.cell(r1, c)
                 a.value, b.value = b.value, a.value
 
-    obj = settings.load_settings(fill(TEMPLATE_PATH, tmp_path / "reverse.xlsx", swap))
+    obj = settings.load_settings(fill(BENCH_WORKBOOK, tmp_path / "reverse.xlsx", swap))
     assert settings.settings_identity_sha256(
         obj.data
-    ) == settings.settings_identity_sha256(loaded.data)
-    assert settings.settings_sha256(obj.data) == settings.settings_sha256(loaded.data)
+    ) == settings.settings_identity_sha256(bench_loaded.data)
+    assert settings.settings_sha256(obj.data) == settings.settings_sha256(
+        bench_loaded.data
+    )
 
 
-def test_physical_edit_carries_through_search_identity(tmp_path, loaded):
+def test_physical_edit_carries_through_search_identity(tmp_path, bench_loaded):
     def factor(book):
         cell(book, "tbl_capex_items", {"item": "H-101"}, "F_BM0").value = 2.20
 
     changed = settings.load_settings(
-        fill(TEMPLATE_PATH, tmp_path / "changed.xlsx", factor), now=TIME
+        fill(BENCH_WORKBOOK, tmp_path / "changed.xlsx", factor), now=TIME
     )
     assert settings.settings_identity_sha256(
         changed.data
-    ) != settings.settings_identity_sha256(loaded.data)
+    ) != settings.settings_identity_sha256(bench_loaded.data)
     assert settings.settings_sha256(changed.data) != settings.settings_sha256(
-        loaded.data
+        bench_loaded.data
     )
     assert settings.apply_fills(changed, ()).data == changed.data
 
@@ -601,12 +624,12 @@ def test_scoped_row_errors(tmp_path, name, key, column, v, reason):
         cell(book, name, key, column).value = v
 
     with pytest.raises(settings.SettingsError, match=reason):
-        settings.load_settings(fill(TEMPLATE_PATH, tmp_path / "invalid.xlsx", edit))
+        settings.load_settings(fill(BENCH_WORKBOOK, tmp_path / "invalid.xlsx", edit))
 
 
-def test_normal_resolved_validator_rejects_forged_group(loaded):
+def test_normal_resolved_validator_rejects_forged_group(bench_loaded):
     for mutation in ("null_group", "wrong_version", "missing_section", "duplicate"):
-        data = copy.deepcopy(loaded.data)
+        data = copy.deepcopy(bench_loaded.data)
         if mutation == "null_group":
             data["capex_inputs"] = None
         elif mutation == "wrong_version":
@@ -619,14 +642,18 @@ def test_normal_resolved_validator_rejects_forged_group(loaded):
             settings.model.validate_resolved(data, ranges={}, origins={})
 
 
-def test_physical_shape_cannot_remove_heater_pressure(loaded):
-    data = copy.deepcopy(loaded.data)
+def test_physical_shape_cannot_remove_heater_pressure(bench_loaded):
+    # Amendment 19, 19.3, D4: the selected cs4 class is an approval of the cs4 study,
+    # which the bench check refuses, not C0.
+    from tools.bench.cs4_settings_rows import check_cs4_purchases
+
+    data = copy.deepcopy(bench_loaded.data)
     heater = next(i for i in data["capex_inputs"]["items"] if i["item"] == "H-101")
     heater.update(form="direct_module", pressure_profile=None)
     with pytest.raises(
         settings.SettingsError, match="does not match the selected cs4 class"
     ):
-        settings.model.validate_resolved(data, ranges={}, origins={})
+        check_cs4_purchases(data)
 
 
 def test_scope_without_all_three_tables_cannot_keep_new_version(loaded):
@@ -649,14 +676,14 @@ def test_all_registered_pressure_sides_checked(loaded):
         settings.model.validate_resolved(data, ranges={}, origins={})
 
 
-def test_unresolved_sizing_row_keeps_visible_reason_and_c0_can_freeze(loaded):
+def test_unresolved_sizing_row_keeps_visible_reason_and_c0_can_freeze(bench_loaded):
     row = next(
         row
-        for row in loaded.data["capex_inputs"]["sizing"]
+        for row in bench_loaded.data["capex_inputs"]["sizing"]
         if row["item_or_service"] == "V-101"
     )
     assert row["value"] is None and "storage" in row["source"]
-    with closing(openpyxl.load_workbook(TEMPLATE_PATH)) as book:
+    with closing(openpyxl.load_workbook(BENCH_WORKBOOK)) as book:
         text = " ".join(
             str(cell.value)
             for row in book["readme"].iter_rows()
@@ -679,7 +706,7 @@ def test_cli_copies_and_freezes_the_scoped_input_snapshot(tmp_path, image):
     blank = tmp_path / "new.xlsx"
     assert settings_cli(["new", str(blank)]) == 0
     assert blank.read_bytes() == TEMPLATE_PATH.read_bytes()
-    file = fill(blank, tmp_path / "cs4.xlsx")
+    file = fill(BENCH_WORKBOOK, tmp_path / "cs4.xlsx")
     assert settings_cli(["check", str(file)]) == 0
     root = tmp_path / "runs"
     assert settings_cli(["run", str(image), str(file), "--runs-root", str(root)]) == 0
@@ -756,7 +783,7 @@ def test_successive_c0_reports_three_compound_tables(tmp_path):
             },
         )
 
-    old_book, initial = freeze(TEMPLATE_PATH, "baseline.xlsx")
+    old_book, initial = freeze(BENCH_WORKBOOK, "baseline.xlsx")
     item_book, item = freeze(old_book, "item.xlsx", higher_material)
     pressure_book, pressure = freeze(item_book, "pressure.xlsx", revised_curve)
     _, added = freeze(pressure_book, "added.xlsx", earlier_sizing)
@@ -885,9 +912,17 @@ def test_public_scope_rejects_inapplicable_rows_before_freeze(
     image = tmp_path / "diagram.png"
     image.write_bytes(b"synthetic C0 input")
     root = tmp_path / "runs"
-    workbook = fill(TEMPLATE_PATH, tmp_path / "changed.xlsx", change)
+    workbook = fill(BENCH_WORKBOOK, tmp_path / "changed.xlsx", change)
     with pytest.raises(settings.SettingsError, match=reason):
-        settings.run_c0(image, workbook, root, now=TIME, echo=None)
+        # Amendment 19, 19.3, D4: a case whose reason is the text of an approval of the
+        # cs4 study breaks only that approval, which the bench check of a bench workbook
+        # refuses, not C0.
+        if reason in ("selected cs4 purchase", "approved sizing basis"):
+            from tools.bench.cs4_settings_rows import check_built_workbook
+
+            check_built_workbook(workbook)
+        else:
+            settings.run_c0(image, workbook, root, now=TIME, echo=None)
     assert not (root / "cs4_x41" / "run_manifest.json").exists()
 
 
@@ -896,7 +931,7 @@ def test_accepted_c0_freeze_feeds_real_scoped_costing(tmp_path):
 
     image = tmp_path / "diagram.png"
     image.write_bytes(b"synthetic C0 input")
-    workbook = fill(TEMPLATE_PATH, tmp_path / "valid.xlsx")
+    workbook = fill(BENCH_WORKBOOK, tmp_path / "valid.xlsx")
     frozen = settings.run_c0(image, workbook, tmp_path / "runs", now=TIME, echo=None)
     data = json.loads(frozen.path.read_text(encoding="utf-8"))
     quantity = "overall_heat_transfer_coefficient"
@@ -969,7 +1004,7 @@ def test_new_scoped_purchase_and_pressure_report_only_the_added_keys(tmp_path):
     image = tmp_path / "diagram.png"
     image.write_bytes(b"synthetic C0 input")
     run_folder = tmp_path / "runs"
-    base = fill(TEMPLATE_PATH, tmp_path / "baseline.xlsx")
+    base = fill(BENCH_WORKBOOK, tmp_path / "baseline.xlsx")
     settings.run_c0(image, base, run_folder, now=TIME, echo=None)
     extra = fill(base, tmp_path / "independent.xlsx", independent)
     result = settings.run_c0(image, extra, run_folder, now=TIME, echo=None)
@@ -1026,7 +1061,7 @@ def test_distinct_compound_keys_report_only_the_invalid_workbook_cell(
             )
         cell(book, "tbl_capex_sizing", first, column).value = invalid
 
-    rejected = fill(rebuilt_template, tmp_path / "rejected.xlsx", entries)
+    rejected = fill(BENCH_WORKBOOK, tmp_path / "rejected.xlsx", entries)
     with pytest.raises(settings.SettingsError) as error:
         settings.run_c0(image, rejected, tmp_path / "runs", now=TIME, echo=None)
     assert [problem.where.split(" [")[0] for problem in error.value.problems] == [
@@ -1108,7 +1143,7 @@ def test_custom_keys_preserve_their_origin_and_change_history(
         for key in keys:
             append_table_row(book, name, exemplar, key)
 
-    path = fill(TEMPLATE_PATH, tmp_path / "entries.xlsx", extra)
+    path = fill(BENCH_WORKBOOK, tmp_path / "entries.xlsx", extra)
     loaded = settings.load_settings(path, now=TIME)
     frozen = settings.run_c0(image, path, tmp_path / "runs", now=TIME, echo=None)
     records = frozen.data["capex_inputs"][section]

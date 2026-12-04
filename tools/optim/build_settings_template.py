@@ -22,18 +22,39 @@ cell, for decision 15 (2) of the plan (approved by Haochen on 2026-11-26): the
 distillation row ships 0.6, the efficiency Turton assumes for T-101 of cs4 and reports
 for an operating benzene-toluene column, and is no longer flagged.
 
+On 2026-12-02 (sprint stream A-S2, part P12b) the builder learned to build the general
+template (``--general``, and ``build(out, cs4_bench=False)``): it holds no row written for cs4 (no scoped purchase or sizing input of scope cs4,
+no price or heating-value row of the case's species), and the texts of its general rows
+name no case; every value of a general row is unchanged. The rows written for cs4 moved to
+the bench module tools/bench/cs4_settings_rows.py, which only the two bench builds read:
+``--cs4-bench`` writes the template as it stood before the split (tools/bench/
+cs4_settings/optim_settings.xlsx: the committed file holds that template's own bytes,
+and a fresh build equals it member for member but for the times in docProps/core.xml;
+the M2 bench driver takes a D1 workbook only under that file name) and
+``--cs4-full-study`` the full-study workbook. ``--readme-only`` refuses the bench
+workbook: a bench build rewrites it whole. Since amendment 19, 19.3, D4, each bench build
+checks the workbook it wrote against the approvals of the cs4 study
+(``check_built_workbook`` of the bench module; C0 no longer checks them) before it moves
+the workbook into place, so a workbook that breaks one never replaces the last good one.
+Since the switch of 2 December (Haochen's word of about 15:53, amendment 16B, H2), the default
+build is the general template, and the shipped template equals it; the tests that read a row
+written for cs4 read the bench workbook (``BENCH_IS_DEFAULT`` False).
+
 Once shipped, the template is the master: edit it in Excel (LibreOffice round trips of
 Excel Tables are untested). Running this script regenerates the template from scratch
 and overwrites it; ``--readme-only`` rewrites only the readme sheet from the loader's
 schema and keeps every data sheet as it is.
 
     python tools/optim/build_settings_template.py [--readme-only] [--out PATH]
+    python tools/optim/build_settings_template.py --general --out GENERAL.xlsx
+    python tools/optim/build_settings_template.py --cs4-bench --out tools/bench/cs4_settings/optim_settings.xlsx
     python tools/optim/build_settings_template.py --cs4-full-study --out STUDY.xlsx
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import textwrap
 from pathlib import Path
@@ -51,6 +72,7 @@ sys.path.insert(0, str(HERE))
 
 from turton_a1_openpytea import OPENPYTEA_COMMIT, TURTON_A1  # noqa: E402
 
+from sketch2sim.optim.settings.capex_inputs import GENERIC_SCOPE  # noqa: E402
 from sketch2sim.optim.settings.catalogue import (  # noqa: E402
     CAPEX_TABLES,
     CAPEX_U_UNIT,
@@ -300,18 +322,28 @@ TRAY_HEURISTICS = (
     "distillation of light hydrocarbons and aqueous solutions and of 10 to 20 % for gas "
     "absorption and stripping"
 )
-TRAY_T101 = (
-    "the shipped 0.6 is the efficiency Turton assumes for T-101 of cs4 (Problem 13.7, "
-    "and Example 11.2(e) with a margin of 10 %) and the average plate efficiency he "
-    "reports for an operating benzene-toluene column, a value he places within the range "
-    "found for such columns (section 21.3.2, Figures 21.16 and 21.18); Turton et al., 4th "
-    "ed. (2012), checked in the full text on 2026-11-26; decision 15 (2) of the plan"
-)
+TRAY_TURTON = "the shipped 0.6 is the low end of that range (DEFAULT)"
+
+
+def _tray_distillation_source(sentence: str) -> str:
+    if sentence == TRAY_TURTON:  # the general template: the range first, then the value
+        return f"W13 (change list of 2026-11-26): {TRAY_HEURISTICS}; {sentence}; {TRAY_SET_VALUE}"
+    return (
+        f"W13 (change list of 2026-11-26): {sentence}; it lies inside the range for "
+        f"distillation: {TRAY_HEURISTICS}; {TRAY_SET_VALUE}"
+    )
+
+
 TRAY_SET_VALUE = "an efficiency is a set value, never a search variable"
 TRAY_NOTE = (
     "Real trays = ceil(stages / efficiency), the stages of the tray section (condenser "
     "and reboiler excluded); column height and tray cost use them. C0 refuses 0 and "
     "any value above 1."
+)
+DRIVE_SOURCE = (
+    "Turton et al., 4th ed. (2012), Figure 8.7 (the efficiency of an electric drive against "
+    "its shaft power): one DEFAULT value for every drive of the class; the chart's value "
+    "depends on the shaft power, and a rule by shaft power is proposed for a ruling"
 )
 SIZING = {
     "tray_spacing_m": (
@@ -342,8 +374,7 @@ SIZING = {
         "columns",
         0,
         1,
-        f"W13 (change list of 2026-11-26): {TRAY_T101}; it lies inside the range for "
-        f"distillation: {TRAY_HEURISTICS}; {TRAY_SET_VALUE}",
+        _tray_distillation_source(TRAY_TURTON),
         2026,
         TRAY_NOTE,
     ),
@@ -440,7 +471,7 @@ SIZING = {
         "energy",
         0,
         1,
-        "Turton et al., 4th ed. (2012), Example 8.9(d) and Figure 8.7. C-101 shaft power is 49.1 kW.",
+        DRIVE_SOURCE,
         2012,
         "Electricity drawn is shaft power divided by drive efficiency.",
     ),
@@ -450,13 +481,18 @@ SIZING = {
         "energy",
         0,
         1,
-        "Turton et al., 4th ed. (2012), Example 8.9(f) and Figure 8.7. P-101 shaft power is 14.2 kW.",
+        DRIVE_SOURCE,
         2012,
         "Electricity drawn is shaft power divided by drive efficiency.",
     ),
 }
 
 PLAN_71 = f"{PLAN} section 7.1"
+SOLVE_BUDGET_CASE = "(a healthy run of the development case at budget 400)"
+MORRIS_R_NOTE = (
+    "M2 recomputes the kept set from 4 and 6 of the 10 trajectories on the first Morris run "
+    "of the development case, which fixes morris_r."
+)
 OPTIMIZER = {
     "solve_budget": (
         400,
@@ -464,7 +500,7 @@ OPTIMIZER = {
         "budget",
         10,
         100000,
-        f"{PLAN_71}; {PLAN} section 9.4 (a healthy cs4 run at budget 400)",
+        f"{PLAN_71}; {PLAN} section 9.4 {SOLVE_BUDGET_CASE}",
         2026,
         "Counts search rows (origins base, screening, init, backbone, densify); "
         "check rows are not counted (B2). A stop limit: outside the search "
@@ -478,8 +514,7 @@ OPTIMIZER = {
         100,
         PLAN_71,
         2026,
-        "M2 recomputes the kept set from 4 and 6 of the 10 trajectories on the "
-        "first cs4 Morris run, which fixes morris_r.",
+        MORRIS_R_NOTE,
     ),
     "sobol_factor": (
         2,
@@ -690,6 +725,31 @@ def _steam(
     }
 
 
+HP_STEAM_LATENT_SOURCE = (
+    "NIST Chemistry WebBook, saturation enthalpy difference at 42.013 bar absolute "
+    "(enthalpies 2799.8 and 1101.8 kJ/kg, read on 2026-12-02)"
+)
+"""The HP steam latent heat's source: the steam table's value, 1698.0 kJ/kg, since
+Haochen's word of 3 Dec 2026, about 00:01 (point 9; review R48); the bench build keeps
+the bench's own value and text (tools/bench/cs4_settings_rows.py)."""
+
+CW_HEAT_CAPACITY_SOURCE = (
+    "Cooling-water heat capacity in kJ/(kg K): 4.18, the heat capacity of liquid water "
+    "from 30 to 40 C at 1.0132 bar, 4.1793 to 4.1798 kJ/(kg K) in the NIST Chemistry "
+    "WebBook (read on 2026-12-02), rounded."
+)
+
+CW_DENSITY_SOURCE = (
+    "Water density in kg/m3: 1000, a rounded value (the NIST Chemistry WebBook gives 992.22 "
+    "to 995.65 kg/m3 for liquid water from 30 to 40 C at 1.0132 bar, read on 2026-12-02)."
+)
+
+FIRED_HEAT_SOURCE = (
+    "0.85 on NCV, inside the range of Table 11.11, item 13 (70-90 % on the lower heating "
+    "value), Turton et al., 4th ed., a general heuristics table; no case value"
+)
+"""The source cell of the row Fired Heat (amendment 18, K2, Haochen's word of 2 Dec 2026)."""
+
 UTILITIES = [
     _steam(
         "LP Steam",
@@ -712,8 +772,8 @@ UTILITIES = [
         "HP Steam",
         254,
         41,
-        1699.3,
-        "Turton et al., 4th ed. (2012), Example 8.9(a), E-101",
+        1698.0,
+        HP_STEAM_LATENT_SOURCE,
     ),
     {
         "utility": "Cooling Water",
@@ -738,8 +798,7 @@ UTILITIES = [
         "source": f"{UV_SOURCE}: a = 1.0e-4 + 3.0e-5 q^-1 (grass-roots row 7e-5 + "
         "2.5e-5 q^-1), b = 0.003, USD/m3, valid for 0.01 < q < 10 m3/s; levels 30 -> 40 C "
         f"(the cost basis; return below 45 C) from {TURTON_83}; HYSYS utility name read "
-        "by probe 2. Cooling-water heat capacity in kJ/(kg K) follows Turton et al., "
-        "4th ed. (2012), Example 8.9(b). Water density in kg/m3 follows Example 20.5.",
+        f"by probe 2. {CW_HEAT_CAPACITY_SOURCE} {CW_DENSITY_SOURCE}",
         "source_year": 2006,
     },
     {
@@ -782,9 +841,7 @@ UTILITIES = [
         "hysys_utility_tag": "Fired Heat (1000)",
         "efficiency": 0.85,
         "heating_value": "NCV",
-        "source": f"furnace efficiency 0.85 (NCV): {PLAN} sections 7.3 and 10.2, flagged "
-        "unsourced; the duty is priced as duty / efficiency at the prices sheet's fuel "
-        "price; HYSYS utility name read by probe 2",
+        "source": FIRED_HEAT_SOURCE,
         "source_year": 2026,
     },
 ]
@@ -803,35 +860,6 @@ PRICES = [
         "average 4.07 USD/Mcf (release 30 Oct 2026), divided by 1.037 MMBtu/Mcf (2024 heat "
         "content of gas delivered to consumers, EIA) and 1.055056 GJ/MMBtu: 3.72 USD/GJ "
         "(HHV); the published price covers 13.6 % of industrial deliveries",
-    },
-    {
-        "material": "toluene",
-        "role": "raw_material",
-        "value": 1033,
-        "unit": "USD/t",
-        "basis": "spot",
-        "source_year": 2008,
-        "region": "US",
-        "source": "Turton et al., 4th ed. (2012), Example 8.8(a). The arithmetic uses "
-        "1.033 USD/kg for toluene and Example 8.10 carries the resulting cost. "
-        "Table 8.4 dates the prices to August 2008. Its toluene entry was not yet "
-        "verified in K's 2026-11-28 record. The spot basis is assumed for this "
-        "project and is not yet verified.",
-    },
-    {
-        "material": "hydrogen",
-        "role": "raw_material",
-        "value": 973.5,
-        "unit": "USD/t",
-        "basis": "spot",
-        "source_year": 2008,
-        "region": "US",
-        "source": "Turton et al., 4th ed. (2012), Example 8.10 gives the price with no "
-        "source, date or basis. The price covers the whole hydrogen feed including "
-        "its methane. K converted 0.118 USD/std m3 "
-        "using 22.4 std m3/kmol and a feed molecular weight of 2.71502 kg/kmol. "
-        "The year 2008 is inferred from Table 8.4. The spot basis is assumed for "
-        "this project and is not yet verified.",
     },
 ]
 
@@ -864,46 +892,10 @@ EMISSIONS = [
     },
 ]
 
-COMPONENT_HEATING_VALUES = [
-    {
-        "component": "Hydrogen",
-        "value": 285.830,
-        "unit": "kJ/mol",
-        "basis": "HHV",
-        "source": "NIST Chemistry WebBook, liquid water formation enthalpy at 25 C. "
-        "Hydrogen gas to liquid water. CODATA, Cox, Wagman et al. (1984).",
-        "source_year": 1984,
-    },
-    {
-        "component": "Methane",
-        "value": 890.7,
-        "unit": "kJ/mol",
-        "basis": "HHV",
-        "source": "NIST Chemistry WebBook, gas-phase methane combustion enthalpy. "
-        "Pittam and Pilcher (1972).",
-        "source_year": 1972,
-    },
-    {
-        "component": "Benzene",
-        "value": 3300.9,
-        "unit": "kJ/mol",
-        "basis": "HHV",
-        "source": "K's calculation of 2026-11-28 (k_proposed_rows.md). Gas-phase "
-        "benzene HHV adds the NIST Chemistry WebBook liquid combustion magnitude "
-        "3267 and vaporization enthalpy 33.9 kJ/mol. The NIST average date is unknown.",
-        "source_year": 2026,
-    },
-    {
-        "component": "Toluene",
-        "value": 3957,
-        "unit": "kJ/mol",
-        "basis": "HHV",
-        "source": "K's calculation of 2026-11-28 (k_proposed_rows.md). Gas-phase "
-        "toluene HHV adds the NIST Chemistry WebBook liquid combustion magnitude "
-        "3920 and vaporization enthalpy 37 kJ/mol. The NIST average date is unknown.",
-        "source_year": 2026,
-    },
-]
+COMPONENT_HEATING_VALUES: list[dict] = []
+"""No heating value in the general template: a table of species is one whole published
+table, never a selection (RULES.md rule 19), and the chain's base folder credits no stream.
+A case that needs one adds it to its own workbook."""
 
 SINNOTT_121 = (
     "Sinnott & Towler, Chemical Engineering Design, SI ed. 2009 (Coulson & Richardson "
@@ -978,200 +970,9 @@ TURTON_4E = "Turton et al. (2012), Analysis, Synthesis, and Design of Chemical P
 CAPEX_BASE = f"{TURTON_4E} §7.3.7 Eq. 7.16; Appendix A, Eq. A.4 (base conditions)."
 
 
-def _cs4_capex_items():
-    """One purchased item per costing key, with actual and reference materials distinguished."""
-    rows = []
-    for keys, equipment, material, b1, b2, fm, chart_id, profile, basis in (
-        (
-            ("V-101",),
-            "Pressure vessels: Horizontal",
-            "Carbon steel",
-            1.49,
-            1.52,
-            1,
-            18,
-            "vessel_a2",
-            "Horizontal storage vessel; its working inventory is unresolved.",
-        ),
-        (
-            ("V-102", "V-103"),
-            "Pressure vessels: Vertical",
-            "Carbon steel",
-            2.25,
-            1.82,
-            1,
-            18,
-            "vessel_a2",
-            "Vertical flash drums.",
-        ),
-        (
-            ("R-101",),
-            "Pressure vessels: Vertical",
-            "316 stainless steel",
-            2.25,
-            1.82,
-            3.10,
-            20,
-            "vessel_a2",
-            "One reactor shell for both beds. Eq. A.2 has no hot-wall correction.",
-        ),
-        (
-            ("T-101",),
-            "Towers: Tray and packed",
-            "Carbon steel",
-            2.25,
-            1.82,
-            1,
-            18,
-            "vessel_a2",
-            "Column shell; the sieve trays are costed separately.",
-        ),
-        (
-            ("P-101A/B",),
-            "Pumps: Centrifugal",
-            "Carbon steel",
-            1.89,
-            1.35,
-            1.55,
-            38,
-            "centrifugal_pump",
-            "Project-selected centrifugal operating pump.",
-        ),
-        (
-            ("E-101", "E-102"),
-            "Heat exchangers: Floating head",
-            "316SS shell and tubes",
-            1.63,
-            1.66,
-            2.70,
-            5,
-            "floating_head",
-            "Table 1.7 floating-head exchanger.",
-        ),
-        (
-            ("E-103", "E-105"),
-            "Heat exchangers: Multiple pipe",
-            "Carbon steel",
-            1.74,
-            1.55,
-            1,
-            1,
-            "multiple_pipe",
-            "Table 1.7 multiple-double-pipe exchanger, costed on the multiple-pipe curve.",
-        ),
-        (
-            ("T-101/cond", "T-101/reb"),
-            "Heat exchangers: Floating head",
-            "CS shell and tubes",
-            1.63,
-            1.66,
-            1,
-            1,
-            "floating_head",
-            "Table 1.7. T-101 Q-Condenser is E-104; Q-Reboiler is E-106. Cost each duty separately.",
-        ),
-    ):
-        source = (
-            f"{TURTON_4E} Table A.1 (purchased curve); Table A.4 (B1/B2); "
-            f"Table A.3 ID {chart_id}, Fig. A.18 (F_M, chart read rounded to 0.05). Eq. A.4."
-        )
-        for key in keys:
-            rows.append(
-                dict(
-                    scope="cs4",
-                    item=key,
-                    equipment_class=equipment,
-                    material=material,
-                    form="equation_a4",
-                    B1=b1,
-                    B2=b2,
-                    F_M=fm,
-                    pressure_profile=profile,
-                    basis=basis,
-                    source=source,
-                    base_source=CAPEX_BASE,
-                )
-            )
-    for (
-        key,
-        equipment,
-        material,
-        form,
-        fm,
-        ref,
-        chart_id,
-        reference_id,
-        profile,
-        basis,
-    ) in (
-        (
-            "C-101A/B",
-            "Compressors, fans, & blowers: Compressor, centrifugal / axial / reciprocating",
-            "Carbon steel",
-            "direct_module",
-            2.75,
-            2.75,
-            1,
-            1,
-            None,
-            "Operating centrifugal compressor. Its carbon-steel reference has the same subtype.",
-        ),
-        (
-            "C-101A/B drive",
-            "Motors & generators: Explosion-proof",
-            "Electric, explosion-proof",
-            "direct_module",
-            1.50,
-            1.50,
-            13,
-            13,
-            None,
-            "Explosion-proof subtype is a project assumption. Table A.6 has no separate material split for this drive.",
-        ),
-        (
-            "H-101",
-            "Boilers, heaters, & furnaces: Nonreactive fired heater",
-            "316SS process tubes",
-            "fired_heater",
-            2.80,
-            2.15,
-            55,
-            53,
-            "fired_heater",
-            "Non-boiler heater with F_T = 1. Reference tubes are carbon steel at normal pressure.",
-        ),
-        (
-            "T-101 trays",
-            "Trays: Sieve",
-            "316 stainless steel",
-            "sieve_trays",
-            1.85,
-            1.00,
-            61,
-            60,
-            None,
-            "Carbon-steel reference trays keep the same size, count and Table A.5 quantity factor.",
-        ),
-    ):
-        rows.append(
-            dict(
-                scope="cs4",
-                item=key,
-                equipment_class=equipment,
-                material=material,
-                form=form,
-                F_BM=fm,
-                F_BM0=ref,
-                pressure_profile=profile,
-                basis=basis,
-                source=f"{TURTON_4E} Tables A.1 and A.5; Table A.6 ID {chart_id}, Fig. A.19 (chart read rounded to 0.05).",
-                base_source=f"{TURTON_4E} §7.3.7 Eq. 7.16, Table A.5; Table A.6 ID {reference_id}, Fig. A.19 (chart read rounded to 0.05).",
-            )
-        )
-    return rows
-
-
-CAPEX_ITEMS = _cs4_capex_items()
+CAPEX_ITEMS: list[dict] = []
+"""No scoped purchase in the general template: the scoped rows of a study (the cs4 study's
+in tools/bench/cs4_settings_rows.py) belong to that study's own workbook."""
 CAPEX_PRESSURE = [
     dict(
         pressure_profile=profile,
@@ -1207,96 +1008,56 @@ CAPEX_PRESSURE = [
         ("fired_heater", "process_tubes", "high", 10, 200, 0.1347, -0.2368, 0.1021),
     )
 ]
-CAPEX_SIZING = [
-    dict(
-        scope=scope,
-        item_or_service=name,
-        quantity=quantity,
-        value=value,
-        unit=unit,
-        required_F=factor,
-        basis=basis,
-        source=f"{TURTON_4E} {source}",
-    )
-    for scope, name, quantity, unit, value, factor, basis, source in (
-        (
-            "cs4",
-            "E-103",
-            "overall_heat_transfer_coefficient",
-            CAPEX_U_UNIT,
-            285,
-            1,
-            "conditional",
-            "Tables 1.5 and 1.7, Example 5.4. Rounded U×F = 284.615 W/(m²·K); use 285 only for the matched steam-heated liquid with project F = 1.",
-        ),
-        (
-            "cs4",
-            "E-105",
-            "overall_heat_transfer_coefficient",
-            CAPEX_U_UNIT,
-            850,
-            None,
-            "worked",
-            "Example 11.2(b), Table 11.11 rule 8. The liquid product cooler example uses F = 0.9. Its U does not prescribe a project F.",
-        ),
-        (
-            "generic",
-            "gas_gas",
-            "overall_heat_transfer_coefficient",
-            CAPEX_U_UNIT,
-            30,
-            None,
-            "generic_preliminary",
-            "Table 11.11 rule 8, p. 348. Generic preliminary gas–gas service only; no pressure-specific basis.",
-        ),
-        (
-            "cs4",
-            "compressed_gas_gas",
-            "overall_heat_transfer_coefficient",
-            CAPEX_U_UNIT,
-            None,
-            None,
-            "unresolved",
-            "Table 11.11 rule 8 gives no pressure-specific match. The compressed service has no approved U.",
-        ),
-        (
-            "cs4",
-            "V-102",
-            "working_fill_fraction",
-            "fraction",
-            0.5,
-            None,
-            "worked",
-            "Example 11.2(a), Table 11.6 rule 5. The worked high-pressure separator has half its vessel volume for liquid.",
-        ),
-        (
-            "cs4",
-            "V-103",
-            "working_fill_fraction",
-            "fraction",
-            0.5,
-            None,
-            "project_assumption",
-            "Project analogy to a two-phase separator; Table 11.6 rule 5, Table 1.7, Examples 5.4 and 11.2(a). The latter sizes V-102.",
-        ),
-        (
-            "cs4",
-            "V-101",
-            "working_fill_fraction",
-            "fraction",
-            None,
-            None,
-            "unresolved",
-            "Table 1.7 identifies a storage drum; Table 11.6 rules 5–6 do not establish its working inventory or normal fill.",
-        ),
-    )
-]
+GENERIC_SIZING = (
+    GENERIC_SCOPE,
+    "gas_gas",
+    "overall_heat_transfer_coefficient",
+    CAPEX_U_UNIT,
+    30,
+    None,
+    "generic_preliminary",
+    "Table 11.11 rule 8, p. 348. Generic preliminary gas–gas service only; no pressure-specific basis.",
+)
+"""The one general row of ``tbl_capex_sizing`` (scope ``generic``)."""
 
-# Preserve the licensed transcription and identify its confirmed fourth-edition
-# basis for exactly the purchased curves selected by the scoped assignments.
-_selected_classes = {row["equipment_class"] for row in CAPEX_ITEMS}
+
+def sizing_rows(tuples) -> list[dict]:
+    """The rows of ``tbl_capex_sizing`` from (scope, item or service, quantity, unit, value,
+    required F, basis, source after the book)."""
+    return [
+        dict(
+            scope=scope,
+            item_or_service=name,
+            quantity=quantity,
+            value=value,
+            unit=unit,
+            required_F=factor,
+            basis=basis,
+            source=f"{TURTON_4E} {source}",
+        )
+        for scope, name, quantity, unit, value, factor, basis, source in tuples
+    ]
+
+
+CAPEX_SIZING = sizing_rows((GENERIC_SIZING,))
+
+# Preserve the licensed transcription and identify its confirmed fourth-edition basis
+# for the ten purchased curves whose check is recorded (HYSYS facts section 17.2). The
+# bench build asserts that they are the classes of the cs4 study's scoped purchases.
+CHECKED_4E_CLASSES: tuple[str, ...] = (
+    "Pressure vessels: Horizontal",
+    "Pressure vessels: Vertical",
+    "Towers: Tray and packed",
+    "Pumps: Centrifugal",
+    "Heat exchangers: Floating head",
+    "Heat exchangers: Multiple pipe",
+    "Compressors, fans, & blowers: Compressor, centrifugal / axial / reciprocating",
+    "Motors & generators: Explosion-proof",
+    "Boilers, heaters, & furnaces: Nonreactive fired heater",
+    "Trays: Sieve",
+)
 for _correlation in CORRELATIONS:
-    if _correlation["equipment_class"] in _selected_classes:
+    if _correlation["equipment_class"] in CHECKED_4E_CLASSES:
         _correlation["source"] = (
             f"{TURTON_4E} Table A.1; OpenPyTEA cost_correlations.csv (MIT, "
             f"commit {OPENPYTEA_COMMIT[:7]}), checked in HYSYS facts §17.2."
@@ -1316,6 +1077,81 @@ WIDE = {
     "tbl_correlations": CORRELATIONS,
 }
 
+
+def _bench_rows():
+    """The bench module of the rows written for cs4 (imported only by the bench builds)."""
+    from tools.bench import cs4_settings_rows
+
+    return cs4_settings_rows
+
+
+def bench_tables() -> tuple[dict, dict]:
+    """The long rows and the wide tables of the cs4 bench workbook: the general template
+    plus the rows of tools/bench/cs4_settings_rows.py and the original texts."""
+    bench = _bench_rows()
+    items = bench.capex_items(TURTON_4E, CAPEX_BASE)
+    classes = {row["equipment_class"] for row in items}
+    if classes != set(CHECKED_4E_CLASSES):
+        raise SystemExit(
+            "the checked curves differ from the classes of the scoped purchases"
+        )
+    sizing = sizing_rows(
+        (*bench.SIZING_BEFORE_GENERIC, GENERIC_SIZING, *bench.SIZING_AFTER_GENERIC)
+    )
+    long = {sheet: dict(rows) for sheet, rows in LONG.items()}
+
+    def retext(sheet, key, index, text):
+        row = list(long[sheet][key])
+        row[index] = text
+        long[sheet][key] = tuple(row)
+
+    retext(
+        "sizing",
+        "tray_efficiency_distillation",
+        5,
+        _tray_distillation_source(bench.TRAY_T101),
+    )
+    for (sheet, key), text in bench.TEXTS.items():
+        retext(sheet, key, 5, text)
+    retext(
+        "optimizer",
+        "solve_budget",
+        5,
+        f"{PLAN_71}; {PLAN} section 9.4 {bench.OPTIMIZER_SOLVE_BUDGET_CASE}",
+    )
+    retext("optimizer", "morris_r", 7, bench.MORRIS_R_NOTE)
+    utilities = [
+        {
+            **row,
+            "latent_heat_kJ_kg": bench.HP_STEAM_LATENT_HEAT_KJ_KG,
+            "source": row["source"].replace(
+                HP_STEAM_LATENT_SOURCE, bench.HP_STEAM_LATENT_SOURCE
+            ),
+        }
+        if row["utility"] == "HP Steam"
+        else {
+            **row,
+            "source": row["source"]
+            .replace(CW_HEAT_CAPACITY_SOURCE, bench.CW_HEAT_CAPACITY_SOURCE)
+            .replace(CW_DENSITY_SOURCE, bench.CW_DENSITY_SOURCE),
+        }
+        if row["utility"] == "Cooling Water"
+        else {**row, "source": bench.FIRED_HEAT_SOURCE}
+        if row["utility"] == "Fired Heat"
+        else row
+        for row in UTILITIES
+    ]
+    wide = {
+        **WIDE,
+        "tbl_capex_items": items,
+        "tbl_capex_sizing": sizing,
+        "tbl_utilities": utilities,
+        "tbl_prices": [*PRICES, *bench.PRICES],
+        "tbl_heating_values": list(bench.HEATING_VALUES),
+    }
+    return long, wide
+
+
 CS4_STUDY_TITLE = "cs4_full_study settings"
 CS4_STUDY_INPUTS = {
     "run_name": ("cs4_full_study", "Dedicated full-study run folder."),
@@ -1330,6 +1166,9 @@ CS4_STUDY_INPUTS = {
 
 def cs4_study_tables():
     """Apply Haochen's full-study sizing choices to a separate set of rows."""
+    _, bench_wide = bench_tables()
+    CAPEX_ITEMS = bench_wide["tbl_capex_items"]  # noqa: N806
+    CAPEX_SIZING = bench_wide["tbl_capex_sizing"]  # noqa: N806
     study_items = [
         {
             **row,
@@ -1392,7 +1231,7 @@ def cs4_study_tables():
                 source=f"{TURTON_4E} {source}",
             )
         )
-    return {**WIDE, "tbl_capex_items": study_items, "tbl_capex_sizing": sizing}
+    return {**bench_wide, "tbl_capex_items": study_items, "tbl_capex_sizing": sizing}
 
 
 # Lists offered by Excel (inline lists only; the loader checks the values anyway).
@@ -1445,6 +1284,10 @@ WIDTHS = {
     "base_source": 60,
 }
 FLAG_MARKERS = ("restated", "unsourced", "placeholder", "not yet")
+CORRELATIONS_README = (
+    f"OpenPyTEA attribution. The {len(CHECKED_4E_CLASSES)} curves of the classes that a "
+    "scoped purchase may use cite their fourth-edition check."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -1452,8 +1295,8 @@ FLAG_MARKERS = ("restated", "unsourced", "placeholder", "not yet")
 # ---------------------------------------------------------------------------
 
 
-def long_rows(sheet: str) -> list[dict]:
-    defaults = LONG[sheet]
+def long_rows(sheet: str, long: dict | None = None) -> list[dict]:
+    defaults = (LONG if long is None else long)[sheet]
     specs = keys_of(sheet)
     missing = [s.key for s in specs if s.key not in defaults]
     extra = [k for k in defaults if f"{sheet}.{k}" not in KEYS_BY_ROW_ID]
@@ -1493,6 +1336,7 @@ def add_table(
     header = top + 1
     for j, name in enumerate(columns, start=1):
         ws.cell(header, j, name)
+    rows = rows or [{}]  # an empty Table keeps one blank row, which C0 skips
     for i, row in enumerate(rows, start=header + 1):
         unknown = set(row) - set(columns)
         if unknown:
@@ -1541,9 +1385,9 @@ def add_table(
     return last
 
 
-def flagged_values(wide=None) -> list[str]:
+def flagged_values(wide=None, long=None, correlations_line=None) -> list[str]:
     out = []
-    for sheet, defaults in LONG.items():
+    for sheet, defaults in (LONG if long is None else long).items():
         for key, (*_, source, _year, _note) in defaults.items():
             if source and any(m in source for m in FLAG_MARKERS):
                 out.append(f"{sheet}.{key}: {source}")
@@ -1560,15 +1404,24 @@ def flagged_values(wide=None) -> list[str]:
                 out.append(f"{table} '{name}': {source}")
     out.append(
         f"tbl_correlations: all {len(CORRELATIONS)} purchased curves retain the "
-        "OpenPyTEA attribution. Selected cs4 curves cite their fourth-edition check. "
-        "Their scoped material and pressure factors are in the two CapEx tables."
+        + (CORRELATIONS_README if correlations_line is None else correlations_line)
     )
     for (category, kind), text in SECOND_TRANSCRIPTION_DIFFERS.items():
         out.append(f"tbl_correlations '{category}: {kind}': {text}")
     return out
 
 
-def write_readme(ws, *, cs4_full_study=False, wide=None) -> None:
+def write_readme(
+    ws,
+    *,
+    cs4_full_study=False,
+    wide=None,
+    long=None,
+    correlations_line=None,
+    meanings=None,
+) -> None:
+    """The readme sheet. ``meanings`` ((Table, key or column) -> text) replaces the
+    catalogue's meaning of a column in a bench build, which keeps its original texts."""
     ws.column_dimensions["A"].width = 16
     for letter, width in zip("BCDEFGH", (30, 34, 10, 22, 10, 30, 100)):
         ws.column_dimensions[letter].width = width
@@ -1619,7 +1472,7 @@ def write_readme(ws, *, cs4_full_study=False, wide=None) -> None:
         ("What C0 does", README_REFUSALS),
         (
             "Values to check at M1 (restated, unsourced or placeholder in this version)",
-            flagged_values(wide),
+            flagged_values(wide, long, correlations_line),
         ),
         ("Third-party data", (notice,)),
     ):
@@ -1648,7 +1501,7 @@ def write_readme(ws, *, cs4_full_study=False, wide=None) -> None:
         start=1,
     ):
         ws.cell(r, j, name).font = Font(bold=True)
-    for row in readme_rows(cs4_full_study=cs4_full_study):
+    for row in readme_rows(full_study=cs4_full_study):
         r += 1
         values = (
             row.sheet,
@@ -1658,28 +1511,59 @@ def write_readme(ws, *, cs4_full_study=False, wide=None) -> None:
             row.units,
             row.required,
             row.limits,
-            row.meaning,
+            (meanings or {}).get((row.table, row.key), row.meaning),
         )
         for j, value in enumerate(values, start=1):
             ws.cell(r, j, value).alignment = wrap
     ws.freeze_panes = "A2"
 
 
-def build(out: Path, *, cs4_full_study: bool = False) -> None:
-    if cs4_full_study and out.exists() and out.samefile(TEMPLATE_PATH):
-        raise ValueError("a cs4 full-study build requires its own output workbook")
-    wide = cs4_study_tables() if cs4_full_study else WIDE
+BENCH_IS_DEFAULT = False
+"""False since the switch: the default build is the general template (A-S2, P12b)."""
+BENCH_WORKBOOK = REPO / "tools" / "bench" / "cs4_settings" / "optim_settings.xlsx"
+"""The bench workbook, which ``--cs4-bench`` writes and ``--readme-only`` refuses."""
+
+
+def build(
+    out: Path, *, cs4_full_study: bool = False, cs4_bench: bool | None = None
+) -> None:
+    if cs4_bench is None:
+        cs4_bench = BENCH_IS_DEFAULT and not cs4_full_study
+    if cs4_full_study and cs4_bench:
+        raise ValueError("choose one bench build")
+    if (
+        (cs4_full_study or (cs4_bench and not BENCH_IS_DEFAULT))
+        and out.exists()
+        and out.samefile(TEMPLATE_PATH)
+    ):
+        raise ValueError("a cs4 bench build requires its own output workbook")
+    long, correlations_line, meanings = None, None, None
+    if cs4_full_study or cs4_bench:
+        long, wide = bench_tables()
+        correlations_line = _bench_rows().CORRELATIONS_README
+        meanings = _bench_rows().README_MEANINGS
+        if cs4_full_study:
+            wide = cs4_study_tables()
+    else:
+        wide = WIDE
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     for sheet in SHEETS:
         ws = wb.create_sheet(sheet)
         if sheet == "readme":
-            write_readme(ws, cs4_full_study=cs4_full_study, wide=wide)
+            write_readme(
+                ws,
+                cs4_full_study=cs4_full_study,
+                wide=wide,
+                long=long,
+                correlations_line=correlations_line,
+                meanings=meanings,
+            )
             continue
         top = 1
         sheet_tables = [table for table in TABLES if table.sheet == sheet]
         for spec in sheet_tables:
-            rows = long_rows(sheet) if spec.form == "long" else wide[spec.name]
+            rows = long_rows(sheet, long) if spec.form == "long" else wide[spec.name]
             if cs4_full_study and sheet == "run":
                 for row in rows:
                     if row["key"] in CS4_STUDY_INPUTS:
@@ -1701,7 +1585,22 @@ def build(out: Path, *, cs4_full_study: bool = False) -> None:
     wb.properties.title = CS4_STUDY_TITLE if cs4_full_study else "optim_settings"
     wb.properties.creator = "tools/optim/build_settings_template.py"
     out.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(out)
+    if not (cs4_full_study or cs4_bench):
+        wb.save(out)
+        return
+    # Amendment 19, 19.3, D4: a bench workbook is checked where it is built, for the
+    # approvals of the cs4 study that C0 no longer checks
+    # (tools/bench/cs4_settings_rows.py::check_cs4_purchases). It is written beside its
+    # place and moved there only once the check passes, so a workbook that breaks an
+    # approval never takes the place of the last good one.
+    checking = out.with_name(f".{out.stem}.checking.xlsx")
+    wb.save(checking)
+    try:
+        _bench_rows().check_built_workbook(checking)
+    except Exception:
+        checking.unlink(missing_ok=True)
+        raise
+    os.replace(checking, out)
 
 
 def rewrite_readme(path: Path) -> None:
@@ -1713,6 +1612,9 @@ def rewrite_readme(path: Path) -> None:
         wb.create_sheet("readme", index),
         cs4_full_study=full_study,
         wide=cs4_study_tables() if full_study else WIDE,
+        long=bench_tables()[0] if full_study else None,
+        correlations_line=_bench_rows().CORRELATIONS_README if full_study else None,
+        meanings=_bench_rows().README_MEANINGS if full_study else None,
     )
     wb.save(path)
 
@@ -1727,14 +1629,31 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="build the approved study settings at a separate --out path",
     )
+    mode.add_argument(
+        "--cs4-bench",
+        action="store_true",
+        help="build the cs4 bench workbook (the template before the split) at a separate --out path",
+    )
+    mode.add_argument(
+        "--general",
+        action="store_true",
+        help="build the general template (no row written for cs4)",
+    )
     args = parser.parse_args(argv)
     if args.readme_only:
+        if args.out.resolve() == BENCH_WORKBOOK.resolve():
+            parser.error(
+                "the bench workbook keeps its own readme: rebuild it whole with --cs4-bench"
+            )
         rewrite_readme(args.out)
         print(f"Rewrote the readme sheet of {args.out}")
     else:
-        if args.cs4_full_study and args.out.resolve() == TEMPLATE_PATH.resolve():
-            parser.error("--cs4-full-study requires a separate --out path")
-        build(args.out, cs4_full_study=args.cs4_full_study)
+        if (
+            args.cs4_full_study or args.cs4_bench
+        ) and args.out.resolve() == TEMPLATE_PATH.resolve():
+            parser.error("a bench build requires a separate --out path")
+        bench = True if args.cs4_bench else False if args.general else None
+        build(args.out, cs4_full_study=args.cs4_full_study, cs4_bench=bench)
         print(f"Wrote {args.out}")
     return 0
 

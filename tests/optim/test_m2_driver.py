@@ -249,8 +249,10 @@ def synthetic_run3(tmp_path):
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim import specification as sp
     from sketch2sim.optim.hysys.com_facts import REGISTRY_PATH
-    from sketch2sim.optim.settings import TEMPLATE_PATH
     from tests.optim import standin_completed_case as st
+    from tests.optim.a_s2_helpers import (
+        BENCH_WORKBOOK as TEMPLATE_PATH,  # P12b: bench input
+    )
     from tests.optim.test_specification import BASIS, PRODUCT, REGISTRY
 
     m1 = tmp_path / "m1_cs4"
@@ -831,8 +833,10 @@ def test_late_alarm_and_exclusive_copy(tmp_path):
 def test_reconstruct_plan_through_original_inputs_without_oracle(tmp_path):
     from sketch2sim.optim import m2_driver as m
     from sketch2sim.optim.hysys.com_facts import REGISTRY_PATH
-    from sketch2sim.optim.settings import TEMPLATE_PATH
     from tests.optim import standin_completed_case as st
+    from tests.optim.a_s2_helpers import (
+        BENCH_WORKBOOK as TEMPLATE_PATH,  # P12b: bench input
+    )
 
     m1, host, receipt, original = synthetic_run3(tmp_path)
     base = m._admit(m1, host, receipt, "stand-in")

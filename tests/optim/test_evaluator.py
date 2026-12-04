@@ -1469,7 +1469,7 @@ class TestSearchIdentity:
         answered, frozen = cs4_json(), settings()
         assert (
             ev.search_identity(SHA, answered, frozen).search_id
-            == "6dd4436781c91b834aaef6f2bca596d71297d8756b1f0e2f78342223a147179f"
+            == "48cf1a8adb37b69c3ed3120cc606e5cd93e2775a0cd83f42fe022c6f9724a2d5"
         )
         monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "2")
         identity = ev.search_identity(SHA, answered, frozen)
@@ -1516,7 +1516,7 @@ class TestSearchIdentity:
                 changed_field
             }
             assert other.search_id != one.search_id
-        assert one.evaluation_code_version == "3"
+        assert one.evaluation_code_version == "4"
 
     def test_a_new_frozen_stop_budget_preserves_the_verified_search_identity(self):
         answered, first, later = cs4_json(), settings(budget=400), settings(budget=500)
@@ -4270,7 +4270,7 @@ class TestPortR4Construction:
     def test_k24_the_code_version_is_pinned_and_moves_the_id(
         self, monkeypatch
     ):  # M72, M73
-        assert ev.EVALUATION_CODE_VERSION == "3"
+        assert ev.EVALUATION_CODE_VERSION == "4"
         data, s = cs4_json(), settings()
         one = ev.search_id(SHA, data, s)
         monkeypatch.setattr(ev, "EVALUATION_CODE_VERSION", "test-next-version")

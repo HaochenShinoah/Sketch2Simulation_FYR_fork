@@ -18,66 +18,19 @@ from sketch2sim.optim.settings.catalogue import (
 )
 from sketch2sim.optim.settings.errors import Problem
 
-# These assignments identify the approved cs4 purchases. Numerical factors
-# and separately sourced rows for other studies remain workbook inputs.
-CS4_CLASSES = {
-    "Pressure vessels: Horizontal": ("equation_a4", "vessel_a2", ("V-101",)),
-    "Pressure vessels: Vertical": (
-        "equation_a4",
-        "vessel_a2",
-        ("V-102", "V-103", "R-101"),
-    ),
-    "Towers: Tray and packed": ("equation_a4", "vessel_a2", ("T-101",)),
-    "Pumps: Centrifugal": ("equation_a4", "centrifugal_pump", ("P-101A/B",)),
-    "Heat exchangers: Floating head": (
-        "equation_a4",
-        "floating_head",
-        ("E-101", "E-102", "T-101/cond", "T-101/reb"),
-    ),
-    "Heat exchangers: Multiple pipe": (
-        "equation_a4",
-        "multiple_pipe",
-        ("E-103", "E-105"),
-    ),
-    "Compressors, fans, & blowers: Compressor, centrifugal / axial / reciprocating": (
-        "direct_module",
-        None,
-        ("C-101A/B",),
-    ),
-    "Motors & generators: Explosion-proof": (
-        "direct_module",
-        None,
-        ("C-101A/B drive",),
-    ),
-    "Boilers, heaters, & furnaces: Nonreactive fired heater": (
-        "fired_heater",
-        "fired_heater",
-        ("H-101",),
-    ),
-    "Trays: Sieve": ("sieve_trays", None, ("T-101 trays",)),
-}
-CS4_PURCHASE_CLASSES = {
-    item: equipment
-    for equipment, (_, _, items) in CS4_CLASSES.items()
-    for item in items
-}
+# Amendment 19, 19.3, D4: the approvals of a study's own purchases and sizing bases are
+# checked where the study's workbook is built (a bench check), not by C0; C0 keeps the
+# general checks below.
 
 HEAT_TRANSFER = "overall_heat_transfer_coefficient"
 WORKING_FILL = "working_fill_fraction"
+GENERIC_SCOPE = "generic"
+"""The scope of a general row of the scoped CapEx tables: the value that the shipped
+template's rows carry (review R50: A-S1's ``record_check`` reads it from here)."""
 # A populated assignment must keep its supported kind of evidence and any
 # required F. An explicitly unresolved row may withhold a value in any study.
 SIZING_BASIS = {
-    ("cs4", "e-103", HEAT_TRANSFER): ("conditional", 1),
-    ("cs4", "e-105", HEAT_TRANSFER): ("worked", None),
-    ("cs4", "compressed_gas_gas", HEAT_TRANSFER): ("unresolved", None),
-    ("generic", "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
-    ("cs4", "v-101", WORKING_FILL): ("project_assumption", None),
-    ("cs4", "v-102", WORKING_FILL): ("worked", None),
-    ("cs4", "v-103", WORKING_FILL): ("project_assumption", None),
-    ("cs4", "v-101", "liquid_holdup_time"): ("project_assumption", None),
-    ("cs4", "v-103", "liquid_holdup_time"): ("project_assumption", None),
-    ("cs4", "r-101", "reference_shell_diameter"): ("project_assumption", None),
-    ("cs4", "r-101", "overall_to_bed_length_ratio"): ("project_assumption", None),
+    (GENERIC_SCOPE, "gas_gas", HEAT_TRANSFER): ("generic_preliminary", None),
 }
 SIZING_SERVICES = {key[:2] for key in SIZING_BASIS}
 
@@ -190,23 +143,6 @@ def _check_item(row, classes, profile_sides, where):
                 where(label + ".equipment_class"), "no matching purchased-cost class"
             )
         )
-    if row["scope"] == "cs4":
-        assigned_class = CS4_PURCHASE_CLASSES.get(row["item"])
-        if assigned_class is not None and equipment != assigned_class:
-            problems.append(
-                Problem(
-                    where(label + ".equipment_class"),
-                    f"the selected cs4 purchase {row['item']} uses {assigned_class}",
-                )
-            )
-        selected = CS4_CLASSES.get(equipment)
-        if selected is None or (form, profile) != selected[:2]:
-            problems.append(
-                Problem(
-                    where(label),
-                    "module form or pressure profile does not match the selected cs4 class",
-                )
-            )
     base = row["base_source"]
     if form == "equation_a4":
         if row["F_BM"] is not None or row["F_BM0"] is not None:
@@ -288,7 +224,7 @@ def _check_item(row, classes, profile_sides, where):
     return problems
 
 
-def _check_sizing(row, where, has_feed_drum_holdup):
+def _check_sizing(row, where):
     label = capex_row_path("sizing", row)
     problems = []
     value, basis, quantity = row["value"], row["basis"], row["quantity"]
@@ -302,14 +238,6 @@ def _check_sizing(row, where, has_feed_drum_holdup):
     required_f = row["required_F"]
     scope, item = _key(row, ("scope", "item_or_service"))
     supported = SIZING_BASIS.get((scope, item, quantity))
-    if (scope, item, quantity) == (
-        "cs4",
-        "v-101",
-        WORKING_FILL,
-    ) and not has_feed_drum_holdup:
-        # The historical storage drum has no working-inventory basis. The
-        # study's half-fill assumption belongs to its heater-feed holdup row.
-        supported = ("unresolved", None)
     if supported is not None:
         expected_basis, expected_f = supported
         if basis != "unresolved" and (basis, required_f) != supported:
@@ -317,9 +245,7 @@ def _check_sizing(row, where, has_feed_drum_holdup):
             if expected_f is not None:
                 message += f", requiring F={expected_f:g}"
             problems.append(Problem(where(label), message))
-    elif (scope, item) in SIZING_SERVICES or (
-        scope == "cs4" and quantity in STUDY_SIZING_UNITS
-    ):
+    elif (scope, item) in SIZING_SERVICES:
         problems.append(
             Problem(
                 where(label + ".quantity"),
@@ -327,7 +253,7 @@ def _check_sizing(row, where, has_feed_drum_holdup):
             )
         )
     if basis == "generic_preliminary" and (
-        scope != "generic" or quantity != HEAT_TRANSFER
+        scope != GENERIC_SCOPE or quantity != HEAT_TRANSFER
     ):
         problems.append(
             Problem(
@@ -433,11 +359,6 @@ def check_capex_inputs(data, where):
     classes = {entry["equipment_class"] for entry in data["correlations"]}
     for row in section["items"]:
         problems.extend(_check_item(row, classes, profiles, where))
-    sizing = section["sizing"]
-    has_feed_drum_holdup = any(
-        _key(row, _KEY_COLUMNS["sizing"]) == ("cs4", "v-101", "liquid_holdup_time")
-        for row in sizing
-    )
-    for row in sizing:
-        problems.extend(_check_sizing(row, where, has_feed_drum_holdup))
+    for row in section["sizing"]:
+        problems.extend(_check_sizing(row, where))
     return problems
