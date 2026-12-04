@@ -3920,7 +3920,7 @@ def test_a_walk_under_a_ceiling_of_an_eighth_reaches_the_kept_length_past_the_tr
     2**2.375, not met, and the passes ended ``no_bed_moved`` after two passes and 77 releases. Without the ceiling the
     same call meets it short of its band at 2**1.875 times its start, in one pass of seven releases."""
     params = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.125}}
-    _built, record, cut = _closed_from(_RisesThenFlat, V0, params=params, block_class=_LoopBlock)
+    _built, record, releases = _closed_from(_RisesThenFlat, V0, params=params, block_class=_LoopBlock)
     [bed] = record["result"]["beds"]
     first = record["result"]["passes"][0]["beds"][0]
     start = bed["trials"][0]["length_m"]
@@ -3932,7 +3932,7 @@ def test_a_walk_under_a_ceiling_of_an_eighth_reaches_the_kept_length_past_the_tr
     assert _k(walk[0]["volume_m3"]) == pytest.approx(3.875) and first["trial_count"] == 33 + 21
     assert _k(first["volume_m3"]) == pytest.approx(1.375)  # the bed stands at its kept volume
     assert first["met"] and first["short_of_band"] == "exit_no_closer"
-    assert record["result"]["passes_end"] == "settled" and len(record["result"]["passes"]) == 1 and cut == 53
+    assert record["result"]["passes_end"] == "settled" and len(record["result"]["passes"]) == 1 and releases == 53
     assert bed["met"] and _k(bed["volume_m3"]) == pytest.approx(1.375)  # the whole call
     _built, plain, releases = _closed_from(_RisesThenFlat, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
     [one] = plain["result"]["beds"]
@@ -3946,7 +3946,8 @@ def test_the_steps_of_the_walk_lie_outside_the_trial_budget() -> None:
     the write of the kept length does. So the bed walks to its kept length as with the default budget: the same ladder
     (``_WALK_LADDER``), the walk reached in nine steps, the bed at its start, one pass of 18 releases. Before the
     ruling the budget cut the walk after three steps, and each later pass searched from where the last walk stopped,
-    until the cap of passes (twelve passes, 144 releases, the bed not met at 2**16 times its start)."""
+    until the cap of passes (twelve passes, 144 releases, the bed not met at 2**16 times its start). Now the passes
+    end ``no_bed_moved`` after the one pass, the bed not met, as with the default budget."""
     params = {**_QUARTER, "trial_budget": 12}
     _built, record, releases = _closed_from(_Falling, V0, params=params, block_class=_LoopBlock)
     result = record["result"]
@@ -3957,7 +3958,8 @@ def test_the_steps_of_the_walk_lie_outside_the_trial_budget() -> None:
     assert sized["search_end"] == "two_steps_no_closer" and sized["trial_count"] == 19
     assert sized["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 9, "reached": True}
     assert _k(sized["volume_m3"]) == pytest.approx(0.0, abs=1e-9) and first[-1]["length_m"] == first[0]["length_m"]
-    assert len(result["passes"]) == 1 and releases == 18
+    assert len(result["passes"]) == 1 and releases == 18 and result["passes_end"] == "no_bed_moved"
+    assert not result["met"] and not result["beds"][0]["met"]
 
 
 class _FallsFrom(_LoopBlock):

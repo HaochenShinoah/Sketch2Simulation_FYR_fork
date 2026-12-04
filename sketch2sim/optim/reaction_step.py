@@ -2317,7 +2317,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     elif target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
         end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
-          and (walked is None or walked["reached"])  # medium 2: a walk not reached left it off its kept length
+          and (walked is None or walked["reached"])  # medium 2, kept as ruled: a walk not reached (only after a fall)
           and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
           and _short(inlets[-1], target, tol)):
         met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
