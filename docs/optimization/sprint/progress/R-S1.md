@@ -264,9 +264,20 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**05:14 UTC, Fri 4 Dec: PYTEST ON MACHINE A IS FREE AGAIN WHILE NO MARKER STANDS, UNTIL A-S1'S MARKER OF ABOUT 06:15. THE CHECK OF THE PLANNED RESTART HAS PASSED, AND THE SPAN OF 68.2 HAS ENDED** (amendment 72, 72.3; `5398cdf` on `sprint/dec7`, Fri 05:10; the advising session's message, received at 05:11 by machine A's clock; under the Decisions).
+- The order of 02:40 has ended. `RULES.md`, section 6, holds again as written: pytest on machine A only while no marker stands in `logs\notes_A`, looked for before each pytest.
+- The next marker on machine A is A-S1's, for the agents-on search on the bench, at about 06:15. From that marker on, no pytest runs on machine A, and the night-build rule holds again (`RULES.md`, section 6).
+- R-S1 owes no test run on machine A, so it runs none now (72.3, item 2, asks each stream that owes one to make it now and say so in its note).
+  - Nothing was owed at the entry of 21:37, Thu 3 Dec, and nothing is owed for 59.2 (the entry of 01:50).
+  - `4c701b6` was tested before its push (row A59-2). The advising session's full suite of the build `a34da17`, which holds it, found no new failure against `6da4cf3` (amendment 71). Its 24 failed tests are those of the old M2 check, none of R-S1's.
+- Gate NG3 holds at `a34da17`, with `search_end` in the build (72.5). The NG3 merge and the tag wait for Haochen.
+- B-S1's commit `aac28b3` (05:06) says that the second try of whole cs4 from `a34da17` ended at 05:03:59 with the chain's exit 4: the loop's exit 12, not solved; the builder stopped at its 40th call of 40, in part reaction. Amendment 72 (05:10; 72.5, item 4) still says that the try runs. Nothing about the try is asked of R-S1. If the builder called the reaction step there, the step's records hold each bed's `search_end`; R-S1 reads them only when the advising session asks.
+- Amendment 70, 70.7, item 1 (f), asks B-S1 that no row id of `defaults.csv` or `step_defaults.csv` is renamed or removed until the tests have ended; a new row is free. `step_defaults.csv` holds R-S1's step rows, so R-S1 keeps to it too.
+- Mended in this commit: in the two entries of 02:40 (here and under the Decisions), a line break had cut the folder name `logs\notes_A`. The script that wrote them had read the backslash and the n of `\notes_A` as a line break.
+- No answer was asked, so none was sent.
+
 **02:40 UTC, Fri 4 Dec: NO PYTEST AND NO HYSYS ON MACHINE A UNTIL THE ADVISING SESSION'S LINE THAT A-S1'S CHECK OF THE PLANNED RESTART HAS ENDED, WHETHER OR NOT A MARKER STANDS** (the advising session's message, received at 02:40 by machine A's clock; under the Decisions).
-- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs
-otes_A`, and a pytest started in that gap would run beside run 1.
+- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs\notes_A`, and a pytest started in that gap would run beside run 1.
 - Reading, notes and pushes are free.
 - `4c701b6` goes into the build that machine B waits for tonight, with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67). No answer was asked.
 
@@ -1116,9 +1127,15 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message received at 05:11 UTC, Fri 4 Dec** (by machine A's clock, read at 05:11:12 in the first step after it came; it cites amendment 72, `5398cdf` on `sprint/dec7`, Fri 05:10; no answer needed):
+  - (1) The check's runs are over, and the span of 68.2 has ended (72.3). Pytest on machine A is free again while no marker stands. This ends the order of 02:40.
+  - (2) The check of the planned restart passed. Its three commits enter the next build, which the advising session makes and tests now.
+  - (3) The next marker on machine A, A-S1's for the agents-on search on the bench, comes at about 06:15. A test run that R-S1 owes on machine A is made before it. From that marker on, the night-build rule holds again (`RULES.md`, section 6).
+    - R-S1 owes none (the RESUME entry of 05:14).
+  - (4) Gate NG3 holds at `a34da17` (72.5), with R-S1's bed entry (`search_end`, `4c701b6`) in the build.
+  - Amendment 72 was read at `5398cdf`. For R-S1 it holds only 72.3, item 2, which (3) restates. Amendment 70 was read, and amendments 68, 69 and 71 were searched at the same head for R-S1, its steps and its files: nothing in them is asked of R-S1. 70.7, item 1 (f), bounds `step_defaults.csv` (the RESUME entry of 05:14).
 - **The advising session's message received at 02:40 UTC, Fri 4 Dec** (by machine A's clock; no answer needed):
-  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs
-otes_A`.
+  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs\notes_A`.
     - Why: between the two runs no marker stands, and a pytest started in that gap would run beside run 1.
     - Reading, notes and pushes are free.
   - (2) For the record: `4c701b6` goes into the build that machine B waits for tonight, together with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67).
