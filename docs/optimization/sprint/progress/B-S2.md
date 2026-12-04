@@ -2,6 +2,23 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 11:52 UTC: THE QUESTION OF 89.5 IS ANSWERED FROM B-S2'S CODE. A1 assumes no fixed pair of the column's specifications. On purity with the distillate rate it never offers the inactive reflux ratio, but it offers no column specification at all** (the advising session's message received at about 11:48; amendment 89 at 11c69e03; the answer sent at about 11:49; read at `sprint/int-gen-1` bdf773f7, no run, no pytest).
+- **The rule** (`a1_slots._note_specs`, on a base with `handover.json`). A column specification gets a slot only when all three hold:
+  - the hand-over note holds its `GoalValue` write;
+  - its name says reflux or recovery (`SPEC_WORDS`);
+  - the note's last `IsActive` write for it is not false.
+- **The pair switch reaches the note.** The build's switch (`loop.switch_pair`) writes `IsActive` on every specification of the column through the door. The door reads it back through the column's `ActiveSpecifications.Names`, which the registry verifies (`verified_calls.csv`). The note's `values` keep each key's last write that was read back equal (`plain_base._values_of`).
+- **(1) On purity with the distillate rate** (the fifth try's `column_final`):
+  - the inactive reflux ratio is never offered; it goes to `no_slot` as "switched off in the base";
+  - the active distillate rate gets no slot either. A1 has no rule for it: its goal is written by `Goal.SetValue`, not `GoalValue`, and its name has no reflux or recovery word;
+  - purity is pinned by design.
+  - So that column keeps only its top pressure and its held stage count, and the search varies no column specification.
+- **(2) What A1 needs.** Neither `active_pair` nor a fixed final pair is needed to stay safe. To vary the column on that pair, A1 needs one new slot rule: the distillate rate as a flow written by `Goal.SetValue`, with a range. It is not built; it waits for the advising session's word.
+- **Limits:**
+  - a bench base without `handover.json` checks no activity (the D0 handle table's reflux and recovery specifications);
+  - a switch-off that was not read back equal would not reach the note, so A1 would then take the specification as active.
+- **Usage:** 79 % of the week at 11:43. Until Haochen has answered on the accounts, B-S2 starts one review agent for a piece (`RULES.md`, section 9) and no more. A-S1's marker stood at 11:49, so there is no pytest on machine A.
+
 **Fri 4 Dec, about 09:53 UTC: HOLD ON PYTEST ON MACHINE A, from the advising session's message of about 09:50 until A-S1's marker has come and gone (about 2.5 hours). Nothing further is ordered from B-S2** (amendment 84 at 2b4cba4c, 84.4, items 3 and 4).
 - **Why:** A-S1 resumes the bench search as a development run. Its launcher writes the marker `logs\notes_A\HYSYS_IN_USE_*.md` itself about 2 s after the start, and its census refuses the start while any pytest runs. A run in progress may finish; none starts after it.
 - **B-S2 has no pytest running.** Its last run, the bed, ended at 09:37:58. No process of B-S2 ran pytest at 09:52:05, and no marker stood then. B-S2 starts no pytest until the marker has come and gone.
@@ -1534,17 +1551,18 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 09:53 UTC.** Kept current from amendment 83 on (83.5 and 84.5: usage at 73 % of the week at 09:48; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
-- **HOLD ON PYTEST ON MACHINE A** (the advising session's message of about 09:50; 84.4, items 3 and 4): from that message until A-S1's marker has come and gone, about 2.5 hours from A-S1's start. Start no pytest on machine A in that time, even before the marker stands: A-S1's census refuses its start while any pytest runs. A live check of the basis agent (a model call) is not held.
+**CURRENT STATE, Fri 4 Dec, about 11:52 UTC.** Kept current from amendment 83 on (usage at 79 % of the week at 11:43; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+- **HOLD ON PYTEST ON MACHINE A** (the advising session's message of about 09:50; 84.4, items 3 and 4): from that message until A-S1's marker has come and gone, about 2.5 hours from A-S1's start. Start no pytest on machine A in that time, even before the marker stands: A-S1's census refuses its start while any pytest runs. A live check of the basis agent (a model call) is not held. The marker `HYSYS_IN_USE_A-S1.md` stood at 11:49.
+- **Reviews:** until Haochen has answered on the accounts, one review agent for a piece and no more (the message of about 11:48).
 - **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is acbaa5f6, the six points of 79.4, in the night builds e72795e and 9824c1c; machine C's suite reads 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
 - **`C:\work\wt_b-s2_runs`:** detached at e72795e since 09:16:56, clean. Its key file exists (existence only).
 - **Live model calls:** 23. The last is the basis agent's live check at e72795e (09:17:26, `b-s2_basis_6`): accepted on try 1. The agent-check calls of A1 to A4: 10 of the 24.
 - **Tests:** acbaa5f6's owed checks ran when the marker file was gone (the top of this note). Nothing is owed by test.
-- **Open, each on a word** (nothing is ordered from B-S2 at 09:50):
-  - from the advising session: its next word; the live check of A3 on format 2 (the 11th of the 24), after machine C's prompt audit at a9d5022;
+- **Open, each on a word** (nothing is ordered from B-S2 at 11:52):
+  - from the advising session: its next word; the live check of A3 on format 2 (the 11th of the 24), after machine C's prompt audit at a9d5022; A1's slot rule for a column's distillate-rate specification, should the column end on purity with the distillate rate (89.5; the top of this note);
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
 - **Rules now:** the hold above; after it, no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 84 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **At the next start:** `git fetch`; read every amendment after 89 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -1722,7 +1740,8 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS22 | The live check of the ranking at b9885b6 (77.4, item 6; 78.2, item 4): `C:\work\wt_b-s2_runs` moved to b9885b6; one call into `b-s2_basis_5` on byte copies of the stored input, accepted on try 1 with the gas tear after the compressor and `tear_cuts_feed` ['TEE_FROM_C-101A/B']; the refusal path replayed with a scripted model; the answer on a chain run's constraints (none) | one live call, accepted on try 1; the replay, with no model call: try 1 refused on S8, try 2 accepted | this note and `progress/B-S2_b-s2_basis_5_sha256.json`: the commit that adds this row |
 | RS23 | The five points of the reader on the ranked check and point (6) (the message of about 08:00; 79.4, item 2; the three messages delivered at 08:45): the ranking in the prompt, a capped walk that refuses nothing, `cycle_without_tear`, the tee rule, the split by side with the joined node and "may cross" where a side is missing, the page's sentence on the feeds that take a tear, and the test of keys 2 and 3; the limit's sentence for section 11; the changed prompt lines | no pytest (A-S1's marker file stood); ruff check; py_compile; scripts that print every value the assertions use (25 of 25); the review's probe on 16 graph variants; the bench replay on the bed d84b70b: the same lists, try 1 refused on S8, try 2 accepted; one review (read only), its points fixed once. Owed when the marker file is gone: B-S2's set, the bed, the failing-first check. **Run when it was gone:** the set 408 passed, 7 skipped; failing first 17 failed, as expected; the bed 973 passed, with the 26 known docs-path limits and nothing new | acbaa5f6, pushed without a test run on machine A; this note: 88b47122 |
 | RS24 | The live check of acbaa5f6 at e72795e (83.2, item 1): `C:\work\wt_b-s2_runs` moved to e72795e; one call into `b-s2_basis_6` on byte copies of the stored input, accepted on try 1, with the ranking per cycle in the prompt, the tears of b9885b6 and no `tear_cuts_feed` (the tee rule); amendment 83 recorded; the RESUME block's current state (83.5) | one live call, accepted on try 1; acbaa5f6's owed checks (row RS23) | this note and `progress/B-S2_b-s2_basis_6_sha256.json`: 4ea17482 |
-| RS25 | The hold on pytest on machine A until A-S1's marker has come and gone (the advising session's message of about 09:50; 84.4, items 3 and 4) and amendment 84 recorded; acbaa5f6 in 9824c1c; the RESUME block's current state updated (usage 73 % at 09:48) | none (no code; no pytest of B-S2 ran at 09:52:05) | this note: the commit that adds this row |
+| RS25 | The hold on pytest on machine A until A-S1's marker has come and gone (the advising session's message of about 09:50; 84.4, items 3 and 4) and amendment 84 recorded; acbaa5f6 in 9824c1c; the RESUME block's current state updated (usage 73 % at 09:48) | none (no code; no pytest of B-S2 ran at 09:52:05) | this note: e2300a23 |
+| RS26 | The answer to 89.5 from B-S2's code: A1 assumes no fixed pair of the column's specifications; on purity with the distillate rate it offers none (the inactive reflux ratio is switched off in the note, and A1 has no rule for the distillate rate); what A1 would need; amendments 85 to 89 read; the review cap until Haochen answers on the accounts | none (read only, at bdf773f7; no run, no pytest: A-S1's marker stands) | this note: the commit that adds this row |
 
 ## Next step
 
@@ -2401,6 +2420,12 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **The advising session's message received at about 11:48 on Fri 4 Dec (amendment 89, 89.5, at 11c69e03, 11:47), and amendments 85 to 89 read:** received.
+  - The question: does A1's variable list take for granted that the built case's column holds purity with reflux ratio? (1) Can A1 offer a variable on a specification that is inactive in the built case? (2) If so, what does A1 need: the pair read from `active_pair`, or a build stage that always ends on one fixed pair? Answer in one or two lines from B-S2's own code; no run, no pytest (A-S1's marker stands).
+  - Usage on this account is 79 % at 11:43. Until Haochen has answered on the accounts, start one review agent for a piece (`RULES.md`, section 9) and no more.
+  - Amendments 85 to 88 ask nothing of B-S2. 85.5, item 1, records the hold on pytest given at 09:52. 85.5, item 4, records the advising session's full suite of e72795e on machine A (09:17:02 to 10:00:40): 10826 passed, 24 failed, 6 skipped. The 24 are the same test names as at da2e270, so e72795e, with B-S2's six points, is read on machine A.
+  - **What B-S2 takes.** All of it. **Done:** the answer at about 11:49 (the top of this note). No code changed and no review was started.
 
 - **The advising session's message received at about 09:50 on Fri 4 Dec, with amendment 84** (`sprint/dec7` at 2b4cba4c, 09:45; 84.4, items 3 and 4): received.
   - "HOLD ON PYTEST, machine A: from now until A-S1's marker has come and gone (about 2.5 hours), start no pytest on machine A." A-S1 resumes the bench search as a development run. Its launcher writes the marker about 2 s after the start, and its census refuses the start while any pytest runs. A run in progress may finish; none starts after it.
