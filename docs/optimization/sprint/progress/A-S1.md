@@ -82,7 +82,9 @@ BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 
   - the case's read is inside the error's wrapping, and a redirect that is not a symbolic link is refused too.
   - Stated, no change: E1 can still refuse inside its solve after the move, for example while it holds an unfinished G1 evaluation. The case then stays moved, with its line, which says the point is to be solved again; a later verification solves it.
 
-## The dress rehearsal on the bench base (amendment 106, 106.3): STARTED AT 16:26:40 ON THE ADVISING SESSION'S START WORD OF 16:24, after its dry run passed with A1 from the model; IT RUNS (Fri 4 Dec, prepared from 14:50 by the clock; run id 20261204T162641Z-bc2de1; a rehearsal, no attempt of record)
+## The dress rehearsal on the bench base (amendment 106, 106.3): STARTED AT 16:26:40 ON THE ADVISING SESSION'S START WORD OF 16:24; ENDED WITH EXIT 0 (its last line at 18:40:02); F1 VERIFIED ITS FRONT AND A3 ANSWERED FROM THE MODEL; THE RECORD CHECK: ITEMS 2 TO 8 PASS, ITEM 1 WAITS FOR THE TAG, THE CHAIN LINK FAILS (a bench base has no chain run) (Fri 4 Dec, prepared from 14:50 by the clock; run id 20261204T162641Z-bc2de1; a rehearsal, no attempt of record)
+
+**ITS FRONT IS A FRONT WITHOUT THE USER'S LIMIT, AND NO NUMBER OF IT IS USED AS A RESULT** (amendment 121). No constraint judged any row (the finding of 119.5 at the top), so the sheet's reactor temperature limit was never applied.
 
 - THE RUN SO FAR (kept current; each report also goes to the advising session by message):
   - 16:24, the advising session's clock: THE START WORD. All four conditions held: both suite readings of 69fe5de clean, the readers' GO, the advising session's own run ended, and R-S1's test runs on machine A done.
@@ -117,6 +119,22 @@ BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 
     - F1 STARTED: the first verify row, row 228, at 18:07:22.
     - `run.err.txt` holds only warnings: botorch's Ninja, and a matrix made positive definite with a jitter of 1e-8.
     - No constraint judged any row (the section at the top): every converged row is marked feasible.
+  - F1'S END, A3'S RESULT, THE RUN'S END AND THE RECORD CHECK, reported to the advising session at about 18:42 in one message, whose first line says that the front is a front without the user's limit and that no number of it is used as a result:
+    - F1'S END, by 18:38:57 (the watch's milestone): `pareto_front.json` written. The run's last line gives the verification as `verified_front`, 90 verified points, finished, with two notes: D1.2's edits unavailable (no producing C0 invocation records the base key), and the estimate class and its accuracy band not established. The verify rows are 228 to 317.
+    - HYSYS at F1's end: the session log lists 11 starts and 11 ends, 8 recycles, 1 restart (the drill). F1's HYSYS, PID 50548, has gone; the only HYSYS processes left are 16716 and 24848, which are not A-S1's. Both protected cases are unchanged (the launcher's hashes before and after). The marker was removed at F1's end; no other marker stood.
+    - A3'S RESULT: from the model (source llm, 1 try, no fallback, call id 20261204T183849Z-b30c3a). `a3_tradeoff.json` and `a3_tradeoff.md` are written: one recommended point and five trade-off lines, with its rank correlations taken on the screening and initial rows, not on the front.
+    - THE RUN'S END: exit 0, its last line written at 18:40:02. Stop rule "collapse with no new row"; 166 of 220 search rows; 133.3 of 730 min; 1 HYSYS restart; A4 1 call (continue, from the model); code 69fe5dea with `code_dirty` false. The marker's copies ended with the launcher; `run.err.txt` holds only the warnings named above.
+    - THE RECORD CHECK (119.4), from 18:40:52 to 18:40:55, with the run's code (PYTHONPATH and the working folder `C:\work\wt_a_runs`, `--fork-root` the fork), exit 1:
+      - item 1 TAG PENDING: the tag `sprint-freeze` does not exist yet;
+      - item 2 PASS: 4 call ids linked;
+      - item 3 PASS: 0 held variables still held;
+      - items 4 and 5 PASS;
+      - item 6 PASS: 6 A4 lines;
+      - item 7 PASS: 164 converged rows with the three objectives; stop rule "collapse with no new row". Backbone run 3 (min co2e) ended on `hidden_failure` after 7 calls and 0 model steps; the other four ended on `call_limit` after 24 calls;
+      - item 8 PASS: A4 at the other triggers, no fallback, no error;
+      - the chain link FAILS: the chain run folder given is not a folder. A bench base has no chain run, and the default (the base's parent, the runs folder) is not one either and holds other runs, so `--chain-run` named a path in A-S1's scratch folder that does not exist;
+      - the verdict: "run of record: NO (a step)". `record_check.json` SHA-256 66815a1f01179039f82da384db2b3e840d7abf7f2d93b1619875d246d6d3a7bd; `llm_calls.jsonl` SHA-256 ada08580303dd1bcd295ec5ca982703017a76bc773950f91cd08f06ab9f51f49. The whole output is `A-S1_rehearsal_1_record_check.txt` in the shared notes folder.
+      - A first start, from A-S1's worktree folder, was refused with exit 2 (the agents' module missing): with `-m`, Python puts the working folder before PYTHONPATH, so it read the worktree's older tree. Nothing was written by it. The run of the check must start in the folder whose code runs.
 
 - THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
   - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
@@ -2856,9 +2874,9 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08 and 18:13; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13 and 18:47; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section "The dress rehearsal on the bench base", "THE RUN SO FAR").
+- THE DRESS REHEARSAL HAS ENDED (amendment 106, 106.3): exit 0, its last line at 18:40:02. F1's end, A3's result, the run's end and each item of the record check went to the advising session at about 18:42, in one message, and are in the section "The dress rehearsal on the bench base", "THE RUN SO FAR". Its front is a front without the user's limit, and no number of it is used as a result. A-S1's marker fell at F1's end; the watch and the marker's copies have ended. The sub-bullets below are kept from the run.
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
   - NEVER STOP IT BY HAND. No pytest on machine A, by anyone, while the marker stands. Nobody moves, switches or cleans `C:\work\wt_a_runs` (at 69fe5dea since 14:55:04).
   - In the background:
@@ -2867,11 +2885,12 @@ OWED:
   - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
   - No new row for 40 min: tell the advising session at once.
   - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
-  - THE SEARCH ENDED at 18:06:51 by "collapse with no new row" (166 search rows of 220); F1 runs since 18:07:22 ("THE RUN SO FAR"). Next stations: F1's end, A3's result, then the record check.
+  - THE SEARCH ENDED at 18:06:51 by "collapse with no new row" (166 search rows of 220); F1 ran from 18:07:22 and ended by 18:38:57; A3 answered; the run ended at 18:40:02; the record check ran at 18:40:52. Every station is reported.
   - DENSIFY'S PACE (read at 17:54): rows 220 to 227 came in 21 min, one row about every 3 min, with a gap of 13.5 min between rows 225 and 226 (17:29:19 to 17:42:53). In that gap HYSYS opened no case, so the time went to proposals. A proposal that lands on a point already solved is served without a new row, so a long gap is not a stall by itself. The interpreter was alive; HYSYS was recycled from PID 37892 to 39156 at 17:26:29, after 25 opens. The search's end comes later than the 18:45 first expected.
 - AMENDMENT 119 (the advising session's message of 17:50; "Decisions received"). After the rehearsal's stations, and with no pytest on machine A while the marker stands:
   1. 119.4: tell the advising session the record check's result AS SOON AS THE RUN HAS ENDED. It is one of the two conditions of the NG3 merge of 69fe5de tonight.
   2. 119.5: the proposal in this note, how the sheet's reactor temperature limit reaches the search as one outcome entry per bed with no new key of `handover.json`. Build only after the advising session's yes, with stand-in tests.
+     - THE YES CAME AT 18:14, with five changes (amendment 121; "Decisions received"). Push 1 is built in the worktree with its stand-in tests and NOT YET COMMITTED; with the marker fallen, its tests run on machine A first, then the push.
      - WRITTEN from 17:56 (the section at the top), with a finding: the rehearsal and the earlier agents-on bench search run with no constraint at all, and most of their points, all 85 verified points of the earlier one among them, break the sheet's reactor temperature limit. Three questions went to the advising session by message. NOT BUILT; it waits for the yes.
   3. A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the note line of the retrievals, the paper log's line. Pushed before C-R forwards `--cards`.
      - BUILT AND PUSHED as `04e70245` by 18:13:23, WITHOUT A TEST RUN ON MACHINE A (the BUILD REQUEST line at the top; the block under "Pushed without a test run on machine A"). Its two test files run on machine A after the marker falls, with the three files of the low points.
@@ -3425,6 +3444,16 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 18:14 (Fri 4 Dec): amendment 121 (119.5, the sheet's reactor temperature limit in the search: yes, with five changes; the order).**
+- Yes to points 1 to 8 of A-S1's proposal, with five changes:
+  1. Point 4: a looser entry is not refused. The sheet's entry is left out for a bed only where an entry on the same read with the same bound is at least as tight; beside a looser one it is added, and the record names the pair. A changed entry with the reserved prefix is still refused, as for `outlet_`.
+  2. The missing flag, in two pushes. Push 1: the flag, the entries and the record; where the hand-over note names a sheet and the flag is missing, each limit is named not applied (no sheet given to the search) and the run goes on. Push 2, once the advising session names the build that holds C-R's forwarding: the refusal in place of that line. Both before the cards' merge.
+  3. The bench profile takes `--reactions` with the bench sheet from the first bench search after push 1. The profile's fixed flags change on Haochen's word at the cards' merge, which the advising session asks for. For a bench base, the push says where its beds come from, and the limit is applied there, not named as not applied.
+  4. Point 7: the sheet's value exactly, with no allowance. Each entry of `sheet_limits.applied` gets the base row's slack, and one line is printed where the base row is past a limit. A stand-in pins that a base row a little past a limit does not stop the search. The note says what the search, F1, the verification, the report and the delivery each do with a base row that is not feasible; if one of them needs a feasible base row, A-S1 stops there and asks before building anything around it.
+  5. Point 6: `applied` also says where a limit is judged (`bed_outlets`); that the inlets are not judged is a limit to state. The key `sheet_limits` of the launcher record is named by amendment 121 until `STRUCTURE.md` is amended.
+- The rehearsal runs to its end as it is. Its front is a front without the user's limit, and no number of it is used as a result; the first line of each report on it says so.
+- The order for A-S1: the rehearsal's stations first; then push 1; then `--cards a1`. Push 1 goes as a night build without a test run if the marker still stands, with its QUICK FILES. The advising session's readers read push 1 before a bench search runs with it.
 
 **The advising session's message of 17:50 (Fri 4 Dec): amendment 119 (the handbook cards; the NG3 merge tonight; a gap on the user's limits in the search).**
 - All three of A-S1's tasks come after the rehearsal's stations, with no pytest on machine A while A-S1's marker stands.
