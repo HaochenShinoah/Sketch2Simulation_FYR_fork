@@ -58,13 +58,15 @@ Everything else is as the bench profile has it (the rehearsal's line). That incl
    - `base_row_slack` about -0.0023 and -0.0025 K: the base row's bed exits are a few mK past 655 C, as the smoke check read them. The output prints one line saying that the base row is past the limit, and the search goes on;
    - `record_check`: item 3 passes, and item 7 prints the sheet's line with lim01 applied at both bed outlets and nothing not applied.
 3. THE GATE JUDGES EACH ROW: every converged row holds both entries' signed and scaled slacks, and the rows whose bed exit is above 655 C count as not feasible. The watch counts them as the run goes.
-4. THE FRONT LIES INSIDE THE LIMIT: every point of `pareto_front.json` has both verified slacks at 0 or above, or the entry in its `at_limit` (within F1's width).
+4. THE FRONT, AS AMENDMENT 126 READS 122.4, ITEM 2 (from 19:40): every point of the verified front either lies inside the sheet's limit or lies past it by no more than F1's measured scaled-slack width for that entry and stands in `at_limit`. The report lists each such point with its entry id, its slack in K and the width in K (the entry's `physical_widths` in the front's `estimator_disclosure`). A point past the limit by more than the width is a failure of the check. `A-S1_limits_show.py` checks it in these terms (changed at about 19:40). Tried on three scratch folders: a point 2.3 mK past at a width of 4 mK and in `at_limit` passes; one 50 mK past fails; one 2.3 mK past but not in `at_limit` fails.
 5. THE STAGES END:
    - the search, F1, the verification, the report and the delivery all work with rows that are not feasible (what each does with them: the push 1 section below);
    - exit 0, with an end "done: engine search, stop ...";
    - `pareto_front.json`, `verified/`, `report.md`, `pareto/`, `recommended.hsc` and `a3_tradeoff.json` are in the search folder.
 
-**WAITS FOR:** the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
+**WAITS FOR:** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
+
+Before the readers' GO, it waited for: the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
 
 ## Amendment 121, push 1 of 119.5: BUILT AND PUSHED as `1b816c12`, with a test run on machine A (the user sheet's temperature limits judged in the search; Fri 4 Dec, built after the advising session's yes of 18:14, pushed by 18:58:58; nothing started on HYSYS)
 
@@ -2980,14 +2982,22 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59 and 19:26; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26 and 19:40; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 19:15 (amendment 122.4; the advising session's message 125.5, item 3): THE FIRST BENCH SEARCH WITH `--reactions` IS PREPARED AND NOT STARTED (the section at the top: the exact line, the three changes from the rehearsal's line for the advising session's ruling, the expected time, and what the run folder must show).
   - `C:\work\wt_a_runs` has been at c1e710a since 19:15:05.
   - The scripts, in the shared notes folder: `A-S1_limits_dry.ps1`, `A-S1_limits_start.ps1`, `A-S1_limits_watch.ps1` and `A-S1_limits_show.py`.
   - THE DRY RUN AND THE START COME ONLY ON THE ADVISING SESSION'S START WORD, after its readers' GO on push 1 and its full suite of the NG3 merge; at 21:30 it rules whether the search goes first if the merge's conditions do not hold by then.
   - Then: the watch and the marker's copies, the stations as for the rehearsal, and `A-S1_limits_show.py` after the end.
-  - The readers' rulings on push 1 are reported as they come. Push 2 waits for the build with C-R's forwarding.
+  - THE READERS' GO ON PUSH 1 CAME AT 19:40 (amendment 126; "Decisions received"). The start word follows the end of the advising session's full suite (until about 20:00). The line and the marker stay as they are; until the word: no dry run, no marker.
+  - 122.4, item 2, reads from 19:40 as amendment 126 gives it. The front's check allows a point past the limit by no more than F1's measured width, in `at_limit`. The report lists each such point with its entry id, its slack and the width in K. `A-S1_limits_show.py` follows it.
+  - TO BUILD (amendment 126), while the run holds HYSYS. They are pushed without a test run on machine A if A-S1's marker still stands, and their tests run after it falls:
+    - item 1: `record_check`, link 2 of the chain: each launcher's `sheet_limits.sha256` against `handover.json`'s `chain.user_sheet.reactions_sha256`, with two stand-in tests;
+    - item 2: `--cards a1` refused (exit 2) while the harness's `WIRED_CARD_AGENTS` does not hold a1, a missing tuple included;
+    - item 4: the sheet's SHA-256 and the cards switch stored in A1's record at a new run, and a resume refused (exit 2) where either differs; with the agents off, a `--variables` file holding the sheet's entries refused without a sheet.
+  - OWED (amendment 126, item 3): the key `cards` of `a1_outcome.json`, in the first push after a build holds B-S2's step 2, with a test that an off call writes today's bytes.
+  - LATER (amendment 126, item 7): the readers' low points of section 2 of their file, each taken or left with a reason in this note.
+  - Push 2 (exit 7 for a missing flag) waits for the build with C-R's forwarding.
 - THE DRESS REHEARSAL HAS ENDED (amendment 106, 106.3): exit 0, its last line at 18:40:02. F1's end, A3's result, the run's end and each item of the record check went to the advising session at about 18:42, in one message, and are in the section "The dress rehearsal on the bench base", "THE RUN SO FAR". Its front is a front without the user's limit, and no number of it is used as a result. A-S1's marker fell at F1's end; the watch and the marker's copies have ended. The sub-bullets below are kept from the run.
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
   - NEVER STOP IT BY HAND. No pytest on machine A, by anyone, while the marker stands. Nobody moves, switches or cleans `C:\work\wt_a_runs` (at 69fe5dea since 14:55:04).
@@ -3558,6 +3568,17 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 19:40 (Fri 4 Dec): the readers' rulings on push 1; amendment 126 repeats it.**
+- The readers say GO on push 1 for the bench search's start: GO WITH CHANGES, none of which blocks the start. This message is not the start word. The advising session's full suite on the merged tree runs under pytest on machine A until about 20:00; the start word follows its end.
+- Item 1 (medium): `record_check`, link 2 of the chain compares each launcher's `sheet_limits.sha256` with `handover.json`'s `chain.user_sheet.reactions_sha256`. No sheet constant enters item 1's want. Two stand-in tests.
+- Item 2 (medium): B-S2 adds one tuple to the harness, `WIRED_CARD_AGENTS`, naming the agents whose cards are wired in the commit. The launcher refuses `--cards a1` with the exit of settings while that tuple does not hold a1, a missing tuple included. This replaces the wait for the advising session's word on `--cards a1`.
+- Item 3 (low): the key `cards` of A1's record, read through the harness's `find_record`, in A-S1's first push after a build holds B-S2's step 2, with a test that an off call writes today's bytes.
+- Item 4 (low): the sheet's SHA-256 stored in A1's record at a new run, and a resume refused with the exit of settings where it differs. The same stored-key pattern for the cards switch, so that a resume with another `--cards` or another sheet is refused at launch.
+- Item 5: 122.4, item 2, reads from now: every point of the verified front either lies inside the sheet's limit or lies past it by no more than F1's measured scaled-slack width for that entry and stands in `at_limit`. The report lists each such point with its entry id, its slack in K and the width in K. A point past the limit by more than the width is a failure of the check. The bench search's report is written in these terms.
+- Item 6: two corrections of 121.3, item 2, for push 2: the refusal of a missing flag is exit 7, as A-S1 built it; with the flag missing, the record names the sheet as a whole as not applied (limit null), never a single entry.
+- Item 7: the readers' low points are A-S1's to take in a later push.
+- Keep the prepared line and marker as they are. Until the start word: no dry run, no marker.
 
 **The advising session's message after the build c1e710a (Fri 4 Dec, read before 19:15): 125.5, item 3, and amendment 122.4 (the first bench search with the user sheet's limits).**
 - Push 1 and the low points are in the build c1e710a.
