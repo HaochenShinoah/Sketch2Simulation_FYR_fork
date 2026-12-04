@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (10:18 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (10:33 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,11 +22,11 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (10:18 UTC, Fri 4 Dec)
+## RESUME (10:33 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
-- No hold stands: B-S1 released its hold of 09:12 UTC at 10:15 UTC, after the fourth try had ended (10:13:43 UTC, the chain's exit 4). A fifth try from `9824c1c` may start without a further amendment (amendment 85, 85.1), and a new hold from B-S1 is expected before it. This session never touches `C:\work\wt_b_runs` or `runs\`.
+- A hold stands since 10:33 UTC (B-S1's message of 10:33 UTC; the fifth try of the whole case from `9824c1c`, amendment 85, 85.1, item 2, and 86.2, item 1): no pytest and no python that runs tests on machine B until B-S1's message after the try. Notes and commits of this session's own files go on. This session never touches `C:\work\wt_b_runs` or `runs\`.
 - On B-S1's word, no pytest on machine B from B-S1's start message of a HYSYS run until its end line. Outside a hold, the light gate: no pytest while a `logs\notes_B\HYSYS_IN_USE_*.md` marker stands or a HYSYS process runs.
 - Usage guard (amendment 83, 83.5, and amendment 84, 84.5): 72 per cent of the week at 09:37 UTC (70 at 09:10); at the present rate 88 per cent comes at about noon. From 92 per cent every session pauses at a step boundary with its RESUME block written. This session keeps this block current at each step and pauses with it at 92 per cent. (The reset of amendments 65 and 66 was in at 02:20 UTC, at 47 per cent.)
 
@@ -126,6 +126,13 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **B-S1's message of 10:33 UTC**: a pytest hold on machine B from 10:33 UTC until B-S1's message after the fifth try of the whole case, which starts from `9824c1c` on amendment 85, 85.1, item 2, and 86.2, item 1, probably at about 10:40 UTC. This session starts no pytest and no python that runs tests on machine B until B-S1 releases the hold; its notes and commits of its own files go on. No pytest of this session ran: its last run had ended at 10:18:31 UTC, and at 10:32:56 UTC no runner of this session was alive. At that time a pytest run of another session ran (`-k spec_loop`, started at 10:30:50 UTC); no HYSYS process ran, and no marker stood. So this session had nothing to end and nothing to report to B-S1.
+- **Amendment 86** (`4a03374b` of `sprint/dec7`, committed at 10:25:47 UTC). This session read all of it at 10:33 UTC, at B-S1's message, after `git fetch`. The 6548 lines before it are the same as in this session's copy of the file at `5bc09653`, and `RULES.md` is unchanged.
+  - 86.1: the fourth try (from `cb9f1fd`, machine B, 09:42:30 to 10:14:16 UTC) ended unsolved at `reaction_closed`, the last of its ten parts, on the limit of 40 model calls. Nine parts passed, but four of the builder's six resets went behind the checkpoint of the last passed part, so the try shows no solved case and gate NG5 is not read from it. No release ran past its deadline (the longest took 38.1 s).
+  - 86.2: the fifth try starts from `9824c1c` on the three conditions of 85.1, item 2; B-S1 reads every reset again, and a "solved" counts only with the four readings of 82.3.
+  - 86.3: the night build `b40eb5d` holds R-S1's (q1) and (q2) and its stop for a case without beds, A-S3's withheld stop at A4 and A-S1's two pieces; it is the build for no HYSYS run until it is read and named.
+  - 86.4: the bench resume runs on machine A since 10:01:14 UTC; the pytest hold on machine A stands until A-S1's marker is gone.
+  - No item names this session.
 - **B-S1's message of about 10:15 UTC**: the pytest hold of 09:12 UTC is released as of 10:15 UTC. The fourth try ended at 10:13:43 UTC (the chain's exit 4 at 10:14:16 UTC), and B-S1's census at 10:15:18 UTC shows no marker, no `AspenHysys.exe` and no pytest process. This session may run pytest again; B-S1 starts two pytest runs of its own in `C:\work\wt_b_p47` and `C:\work\wt_b_suite`. No answer is needed. No new amendment since `5bc09653` (fetched at 10:15 UTC).
 - **Amendment 85** (`5bc09653` of `sprint/dec7`, committed at 10:02:44 UTC), read with amendment 84 (below).
   - 85.1: B-S1 started the fourth try at 09:42:30 UTC from `cb9f1fd`, on the runner's entry read at 09:41:42 UTC. A fifth try may start from the night build `9824c1c` without a further amendment when the fourth try has ended and the short form of its first reading stands in B-S1's note, the runner's entry on `9824c1c` is complete and names no failed and no erring test beyond its entry on `da2e270`, and no later amendment holds it. Its purpose is the reading of the ramp at `column_final` and after it; B-S1 may leave it out where it would teach nothing new.
@@ -554,7 +561,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (10:18 UTC, Fri 4 Dec)
+## State (10:33 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
@@ -588,6 +595,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - B-S1's full suite of `a34da17` on machine B (amendment 69) and then its HYSYS runs from `a34da17` (amendment 71, 71.2): from 03:33 UTC on Fri 4 Dec, by B-S1's messages of about 03:33 and 04:25 UTC, this session started no pytest and no HYSYS until B-S1's release of 05:05 UTC. B-S1 ran the suite in `C:\work\wt_b_suite` until 04:25:06 UTC; then came the run for NG3 again and the second try of the whole case, which ended at 05:03:59 UTC with the chain's exit 4 (its loop not solved at the 40th call of 40, in part reaction). At 03:32:51 UTC no pytest process and no HYSYS process ran on machine B. Since 05:05 UTC the light gate holds as before: no pytest while a `logs\notes_B\HYSYS_IN_USE_*.md` marker stands or a HYSYS process runs, and a new hold comes from B-S1 before any next HYSYS run.
   - The third try of the whole case from `da2e270` (amendment 77, 77.2): from B-S1's message of about 07:41 UTC, this session runs no pytest, starts no HYSYS and touches nothing under `C:\work\wt_b_runs` or `runs\` until B-S1's release message after the try has ended. This session's last test run had ended at 07:28:59 UTC; at 07:41:59 UTC no pytest process and no HYSYS process ran on machine B, and no marker stood. The try ended at 08:08:31 UTC with the chain's exit 4, and B-S1 released the hold at 08:09 UTC (its census of 08:08:48 UTC clean). This session ran no pytest from B-S1's message of about 07:41 UTC until that release.
   - The fourth try of the whole case from `cb9f1fd` (amendment 81, 81.1, items 3 and 4): from 09:12 UTC, by B-S1's message of about 09:11 UTC, this session runs no pytest on machine B until B-S1's next message, which comes when the try has ended. This session's last test run had ended at 09:05:47 UTC; at 09:11:46 UTC no pytest process and no HYSYS process ran on machine B, and no marker stood. The try ended at 10:13:43 UTC (the chain's exit 4 at 10:14:16 UTC), and B-S1 released the hold at 10:15 UTC (its census of 10:15:18 UTC clean). This session ran no pytest from 09:12 UTC until that release.
+  - The fifth try of the whole case from `9824c1c` (amendment 85, 85.1, item 2; amendment 86, 86.2, item 1): from 10:33 UTC, by B-S1's message of 10:33 UTC, this session starts no pytest and no python that runs tests on machine B until B-S1's message after the try. Its last test run had ended at 10:18:31 UTC; at 10:32:56 UTC no runner of this session was alive, no HYSYS process ran and no marker stood.
 
 - H11 (26.6, items 4 to 6, and 26.7, item 7; B-S1's message of 03:59 UTC): **done** (row H11 below). B-S1 applied this session's patch unchanged, as the files' owner, in `e3eea9b` (05:04:55 UTC), with its own lines for 28.3, item 3 in the module docstring. The request of 04:08 UTC to the advising session lapsed (section "Decisions received").
   - Stage loop's call of `stop_on_fork_build` is B-S1's `1922d75`, with its own test file `tests/optim/test_spec_loop_fork_stops_in_loop.py` (B-S1's message of 05:17 UTC).
