@@ -3093,11 +3093,12 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12 and 21:30; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12, 21:30 and 21:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - **HOLD SINCE ABOUT 21:11 (the advising session's message; "Decisions received"):** THE BENCH SEARCH WAITS FOR THE ADVISING SESSION'S RELEASE MESSAGE. Haochen said yes to tonight's NG3 merge, so the advising session's full suite on the merged tree runs on machine A with no marker standing (about 50 minutes, then the push). Neither R-S1's message nor 22:30 UTC starts the search now. No `HYSYS_IN_USE_*` marker on machine A and no HYSYS until the release. A-S1's waiter for 22:30 was stopped at 21:12. The release is expected at about 22:15 UTC; on it, the start as prepared (the hand-over block in RESUME).
 - SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09. HELD since about 21:11 (the bullet above).
   - EVENT (i) HAS COME, UNDER THE HOLD: R-S1's message, read at about 21:30. Its push for the seventh try went out at 21:29 (`sprint/r-s1-steps`, fa3c40f..48da127, a fast-forward), its tests on machine A ended at 21:28:15, and it runs no pytest and no ruff on machine A until A-S1's marker falls. Under the hold it starts nothing: the search starts at once on the advising session's release message, without waiting for 22:30. A-S1 told R-S1 that the search is held.
+  - THE HOLD STAYS UNTIL ABOUT 22:40 UTC (the advising session's message, read at about 21:57; "Decisions received"). Its release message still starts the search, and nothing prepared changes. If 22:50 UTC passes without that message, A-S1 asks the advising session; a waiter of A-S1's wakes it at 22:50.
   - IT STARTS AT THE FIRST OF TWO EVENTS: (i) R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; (ii) 22:30 UTC by the clock. Haochen's own word wins over both.
   - 126.7 (the readers' low points) IS BUILT AND PUSHED as `371eeb49` by 20:18:44, with a test run on machine A: 515 passed, 0 failed. Each point is taken or left with its reason (the section "126.7").
   - THE READERS' RULINGS ON 4334c2c (the message of 20:36) ARE BUILT AND PUSHED as `b3ad1c88` by 20:57:28, with a test run on machine A: 526 passed, 0 failed, in six files, and the two tests added last passed alone after them. Each point is taken or left with its reason (the section "The readers' rulings on the build 4334c2c").
@@ -3713,6 +3714,12 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 21:57 (Fri 4 Dec): the hold of the bench search stays until about 22:40 UTC.**
+- Its release message still starts the search; nothing prepared changes.
+- Why: its readers gave no GO for the seventh try on R-S1's push, and R-S1 needs pytest on machine A for one change (about half an hour). The try is the night's first aim, so its tests come before A-S1's marker.
+- The merge's suite ends at about 22:01; the advising session pushes the merge then and names its head with the release.
+- Nothing is owed by A-S1 meanwhile. If 22:50 UTC passes without its message, A-S1 asks it.
 
 **The advising session's message read at about 21:11 (Fri 4 Dec): HOLD THE BENCH SEARCH UNTIL ITS WORD.**
 - Haochen said yes to tonight's NG3 merge. The advising session's full suite on the merged tree runs on machine A now, and no marker may stand while it runs (about 50 minutes, then the push).
