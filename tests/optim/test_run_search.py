@@ -1224,6 +1224,177 @@ def test_a_variables_file_without_a1s_record_is_refused(tmp_path, chooser_hook, 
     assert any("has no record of A1" in o for o in case.output) and agents.calls["A1"] == 1
 
 
+# -- the handbook's switch --cards (amendment 119; briefs/HANDBOOK_RAG_2026-12-04.md, 3 and 4) --
+
+
+@dataclasses.dataclass(frozen=True)
+class CardsContext:
+    """The shape of B-S2's ``AgentContext`` that the switch needs: ``log_dir`` and ``live``, and
+    the hook's two fields, ``cards`` (empty by default) and ``handbook`` (None by default)."""
+
+    log_dir: Path
+    live: bool = False
+    cards: frozenset = frozenset()
+    handbook: object = None
+
+
+class CardsAgents(StubAgents):
+    """StubAgents whose context has the hook's fields. A1 keeps the context it gets and, when
+    its cards are on, writes the tool's log as K-S1's tool would: two retrievals of A1 and one
+    line that is not a retrieval."""
+
+    def __init__(self, **sources):
+        super().__init__(**sources)
+        self.contexts = []
+
+    def hooks(self, timeout=600.0):
+        return dataclasses.replace(
+            super().hooks(timeout),
+            context=lambda log_dir, live: CardsContext(log_dir=log_dir, live=live),
+        )
+
+    def propose(self, base_folder, skeleton, ctx):
+        self.contexts.append(ctx)
+        if "a1" in ctx.cards:
+            log = Path(ctx.log_dir) / paper_log.HANDBOOK_LOG
+            log.parent.mkdir(parents=True, exist_ok=True)
+            lines = [
+                json.dumps({"seq": 1, "agent": "a1", "mode": "embedding"}),
+                json.dumps({"seq": 2, "agent": "a1", "mode": "exact_only"}),
+                "not a line of the log",
+            ]
+            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return super().propose(base_folder, skeleton, ctx)
+
+
+def test_cards_a1_reaches_the_agents_context_the_launcher_record_and_the_paper_summary(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Section 3, item 11 and section 4: --cards a1 sets the field ``cards`` of the context
+    that A1 to A4 get, by dataclasses.replace on the context of hooks.context(log_dir, live);
+    the launcher record holds the switch, and paper_summary.json the retrievals of the search
+    run's log per agent and by mode (exact_only counted beside the others, never a failure)."""
+    case = Case(tmp_path, budget=12)
+    agents, a4 = CardsAgents(), StubA4()
+    code = case.run(arm="engine", **agents_on(agents, a4), live_llm=True, cards="a1")
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    [ctx] = agents.contexts
+    assert ctx.cards == frozenset({"a1"}) and ctx.live is True and ctx.handbook is None
+    assert ctx.log_dir == run / "agents"
+    [decider] = a4.deciders  # A4 gets the same context; it is no wired agent
+    assert decider.cards == frozenset({"a1"})
+    assert case.manifest()["invocations"][-1]["launcher"]["cards"] == ["a1"]
+    handbook = case.summary()["handbook"]
+    assert handbook == {
+        "cards": ["a1"],
+        "log": str(run / "agents" / paper_log.HANDBOOK_LOG),
+        "present": True,
+        "retrievals": 2,
+        "by_agent": {"a1": {"embedding": 1, "exact_only": 1}},
+        "unreadable": 1,
+    }
+
+
+def test_without_cards_the_context_the_record_and_the_paper_summary_are_todays(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=12)
+    agents = CardsAgents()
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 0, case.output
+    [ctx] = agents.contexts
+    assert ctx.cards == frozenset()  # the context as hooks.context returns it
+    assert case.manifest()["invocations"][-1]["launcher"]["cards"] is None
+    assert "handbook" not in case.summary()
+    assert not (case.runs / "cs4_s1_test" / "agents" / paper_log.HANDBOOK_LOG).exists()
+
+
+@pytest.mark.parametrize(
+    "value, words",
+    [
+        ("basis", "takes only a1, not basis"),
+        ("a1,reviewer", "takes only a1, not reviewer"),
+        ("builder", "takes only a1, not builder"),
+        ("", "is a comma-separated list of agents"),
+        ("a1,", "is a comma-separated list of agents"),
+        ("a1,a1", "names an agent twice"),
+    ],
+)
+def test_cards_takes_only_a1_and_only_once(tmp_path, chooser_hook, observer_hook, value, words):
+    case = Case(tmp_path, budget=12)
+    agents, standin = CardsAgents(), h.StandIn()
+    code = case.run(arm="engine", **agents_on(agents), live_llm=True, cards=value, standin=standin)
+    assert code == 2 and any(words in o for o in case.output), case.output
+    assert agents.contexts == [] and standin.sessions == []
+    assert not (case.runs / "cs4_s1_test").exists()  # refused before anything is written
+
+
+def test_cards_needs_the_agents_on_and_the_live_model(tmp_path, chooser_hook, observer_hook):
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine", cards="a1") == 2  # the agents off
+    agents = CardsAgents()
+    assert case.run(arm="engine", **agents_on(agents), cards="a1") == 2  # not live
+    refusals = [o for o in case.output if "--cards needs --agents on and --live-llm" in o]
+    assert len(refusals) == 2, case.output
+    assert agents.contexts == [] and not (case.runs / "cs4_s1_test").exists()
+
+
+def test_cards_on_a_context_without_the_field_is_refused_before_anything_is_written(
+    tmp_path, chooser_hook, observer_hook
+):
+    """A tree without B-S2's hook: StubAgents' context, a namespace, takes no field cards."""
+    case = Case(tmp_path, budget=12)
+    agents, standin = StubAgents(), h.StandIn()
+    code = case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1", standin=standin)
+    assert code == 2 and any("takes no cards" in o for o in case.output), case.output
+    assert agents.calls["A1"] == 0 and standin.sessions == []
+    assert not (case.runs / "cs4_s1_test").exists()
+
+
+def test_with_cards_sets_only_the_field_and_leaves_the_context_alone_without_the_switch():
+    ctx = CardsContext(log_dir=Path("agents"), live=True)
+    assert rs.with_cards(ctx, None) is ctx
+    switched = rs.with_cards(ctx, ("a1",))
+    assert switched.cards == frozenset({"a1"}) and switched.log_dir == ctx.log_dir
+    assert switched.live is True and ctx.cards == frozenset()
+    assert rs.parse_cards(None) is None and rs.parse_cards(" a1 ") == ("a1",)
+    assert rs.parse_cards(["a1"]) == ("a1",)
+
+
+def test_the_command_line_takes_cards_and_hands_it_to_run(monkeypatch):
+    """C-R's forwarding reads the child's parser (section 4, item 1): --cards is a flag of the
+    search command, and main hands it to run as given; left out, None."""
+    seen = []
+    monkeypatch.setattr(rs, "run", lambda **k: seen.append(k) or 0)
+    argv = ["--base", "b", "--workbook", "w.xlsx", "--run-folder", "runs/x", "--arm", "engine",
+            "--seed", "1", "--deadline-min", "60"]
+    assert rs.main([*argv, "--agents", "on", "--live-llm", "--cards", "a1"]) == 0
+    assert rs.main(argv) == 0
+    assert seen[0]["cards"] == "a1" and seen[1]["cards"] is None
+    assert rs.command_parser().parse_args([*argv, "--cards", "a1"]).cards == "a1"
+
+
+def test_handbook_counts_reads_a_log_by_agent_and_mode(tmp_path):
+    log = tmp_path / "agents" / paper_log.HANDBOOK_LOG
+    assert paper_log.handbook_counts(log) == {
+        "log": str(log), "present": False, "retrievals": 0, "by_agent": {}, "unreadable": 0,
+    }
+    log.parent.mkdir()
+    lines = [
+        json.dumps({"agent": "a1", "mode": "exact_only"}),
+        json.dumps({"agent": "a1"}),  # no mode: not a retrieval
+        "[1]",
+        "",
+        json.dumps({"agent": "basis", "mode": "embedding"}),
+    ]
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    counts = paper_log.handbook_counts(log)
+    assert counts["retrievals"] == 2 and counts["unreadable"] == 2
+    assert counts["by_agent"] == {"a1": {"exact_only": 1}, "basis": {"embedding": 1}}
+    log.write_bytes(b"\xff\xfe")
+    assert "error" in paper_log.handbook_counts(log)
+
+
 def stub_outcome():
     return types_ns(
         report="report.md", delivery=None, finished=True, source_notes=[],

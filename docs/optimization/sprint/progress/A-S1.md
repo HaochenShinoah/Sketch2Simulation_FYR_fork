@@ -1,6 +1,8 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
+BUILD REQUEST: `04e70245` on `sprint/a-s1-launcher`: amendment 119, A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` on the search command (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the retrievals' note lines of `record_check`, and the key `handbook` of `paper_summary.json`. Pushed by 18:13:23 UTC (Fri 4 Dec) WITHOUT A TEST RUN ON MACHINE A: A-S1's marker stands for the dress rehearsal (RULES.md section 6, night builds; the block under "Pushed without a test run on machine A"). QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. It goes into a build before C-R's forwarding of `--cards` (119.3, the order of the pushes). It holds nothing of the low points of 113.3 and 107.1, which stay uncommitted until their tests run.
+
+BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
 ## Amendment 119, 119.5: how the sheet's reactor temperature limit reaches the search, A PROPOSAL, NOT BUILT; and a finding: THE REHEARSAL AND THE EARLIER AGENTS-ON BENCH SEARCH RUN WITH NO CONSTRAINT AT ALL, AND MOST OF THEIR POINTS BREAK THE SHEET'S LIMIT (Fri 4 Dec, written from 17:56 by the clock, while the rehearsal's densify phase ran; read only: A-S1's tip; `reaction_step.py` and `step_defaults.csv` at the tip of `sprint/int-gen-1`, a3db70d4; the bench sheet at that tip; the records of the rehearsal and of `runs/cs4_agents_220_1`; nothing built, nothing started)
 
@@ -107,6 +109,14 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
     - Rows at 17:24:38, 220 in all: base 1, screening 44, init 14, eps_pair 58, backbone 99, drift_check 3, densify 1. The paper ledger has 220 rows too. A rough count finds 2 rows with a failure mark, eval 171 among them.
     - No other A4 trigger; 6 A4 lines in all. HYSYS is PID 37892; the session log has 6 starts, 6 ends listed, 4 recycles and 1 restart.
     - `run.err.txt` holds only botorch's warning that its fused C++ kernel is missing (Ninja), so it falls back to pure Python (8 lines).
+  - THE SEARCH'S END, reported to the advising session at about 18:08:
+    - The search ended by its stop rule "collapse with no new row": densify's trust region collapsed on proposals that landed on points already solved. Its last new row was row 227, at 17:45:23. `search.json` was written at 18:06:51.
+    - 166 search rows of the budget's 220: base 1, screening 44, init 14, backbone 99 in 5 runs, densify 8. Check rows: eps_pair 58, drift_check 3.
+    - A4: 1 call, at the drill's crash trigger; no other trigger, no fallback, no error.
+    - The search's HYSYS, PID 39156, quit at 18:06:18 (not killed). F1's HYSYS started at 18:06:51, PID 50548.
+    - F1 STARTED: the first verify row, row 228, at 18:07:22.
+    - `run.err.txt` holds only warnings: botorch's Ninja, and a matrix made positive definite with a jitter of 1e-8.
+    - No constraint judged any row (the section at the top): every converged row is marked feasible.
 
 - THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
   - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
@@ -2618,6 +2628,11 @@ The advising session's message after 08:13 opened the window to 08:55, with no t
 
 ## Pushed without a test run on machine A
 
+**`04e70245`, the handbook's switch (amendment 119, A-S1's row), pushed by 18:13:23 on Fri 4 Dec while A-S1's marker stands for the dress rehearsal.** Its test files are owed: the suite runner's entry on the build that takes it is their first run, and A-S1 runs them on machine A after the marker falls, fixes its own failures once and pushes again.
+- `tests/optim/test_run_search.py`: eight new tests (the context, the launcher record and the summary with `--cards a1`; today's run without it; the refusals of other names, of an empty or repeated name, without `--agents on` and `--live-llm`, and of a context without the field; the command line; the counts of the log).
+- `tests/optim/test_record_check.py`: three new tests (`cards` in `same`; item 8's note line; the chain record line's note line).
+- Checked before the push: `py_compile` on the five files; ruff has no new finding (those left were there before). The staged `record_check.py` and `test_record_check.py` are HEAD's files with the cards edits alone, so the low points of 113.3 and 107.1 stay uncommitted in the worktree.
+
 (The advising session's ruling of 2 Dec, 23:37: pushed by A-S1 at about 23:38, with no pytest on machine A while D1-2's marker stands. Machine C's suite runner on the night build counts as their test run for every test it runs; A-S1 reads its note `SUITES_C.md` at about 01:20, fixes its own failures locally and pushes again.) The twelve code commits of the night, cherry-picked in order onto this branch from the local line (the second column is the local commit named in the earlier blocks):
 
 | Commit | Local | What | Test files owed |
@@ -2841,7 +2856,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55 and 18:03; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08 and 18:13; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section "The dress rehearsal on the bench base", "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2852,12 +2867,15 @@ OWED:
   - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
   - No new row for 40 min: tell the advising session at once.
   - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
+  - THE SEARCH ENDED at 18:06:51 by "collapse with no new row" (166 search rows of 220); F1 runs since 18:07:22 ("THE RUN SO FAR"). Next stations: F1's end, A3's result, then the record check.
   - DENSIFY'S PACE (read at 17:54): rows 220 to 227 came in 21 min, one row about every 3 min, with a gap of 13.5 min between rows 225 and 226 (17:29:19 to 17:42:53). In that gap HYSYS opened no case, so the time went to proposals. A proposal that lands on a point already solved is served without a new row, so a long gap is not a stall by itself. The interpreter was alive; HYSYS was recycled from PID 37892 to 39156 at 17:26:29, after 25 opens. The search's end comes later than the 18:45 first expected.
 - AMENDMENT 119 (the advising session's message of 17:50; "Decisions received"). After the rehearsal's stations, and with no pytest on machine A while the marker stands:
   1. 119.4: tell the advising session the record check's result AS SOON AS THE RUN HAS ENDED. It is one of the two conditions of the NG3 merge of 69fe5de tonight.
   2. 119.5: the proposal in this note, how the sheet's reactor temperature limit reaches the search as one outcome entry per bed with no new key of `handover.json`. Build only after the advising session's yes, with stand-in tests.
      - WRITTEN from 17:56 (the section at the top), with a finding: the rehearsal and the earlier agents-on bench search run with no constraint at all, and most of their points, all 85 verified points of the earlier one among them, break the sheet's reactor temperature limit. Three questions went to the advising session by message. NOT BUILT; it waits for the yes.
   3. A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the note line of the retrievals, the paper log's line. Pushed before C-R forwards `--cards`.
+     - BUILT AND PUSHED as `04e70245` by 18:13:23, WITHOUT A TEST RUN ON MACHINE A (the BUILD REQUEST line at the top; the block under "Pushed without a test run on machine A"). Its two test files run on machine A after the marker falls, with the three files of the low points.
+     - Not yet: item 1's `want` takes the switch once the profile fixes it at the tag (section 4, item 2).
 - BEFORE THE START, from 15:10: the rehearsal was prepared and waited for the start word. The bullets below are kept from then.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
   - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.

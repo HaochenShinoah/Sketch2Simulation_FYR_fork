@@ -117,6 +117,7 @@ __all__ = [
     "SIZING_FAILED",
     "A4Hooks",
     "AgentHooks",
+    "CARDS_AGENTS",
     "DeadlineReached",
     "LightGate",
     "TooManyUnsized",
@@ -127,8 +128,10 @@ __all__ = [
     "engine_view",
     "initial_design",
     "main",
+    "parse_cards",
     "run",
     "unsized",
+    "with_cards",
 ]
 
 LAUNCHER_VERSION = "a-s1-3"
@@ -230,6 +233,13 @@ A1_RECORD_FILE = "a1_outcome.json"
 """A1's outcome (source, call id, fallback reason, tries) with the SHA-256 of the
 ``variables.json`` it wrote, in the run folder's ``agents`` folder: a resume reuses that
 file only with this record, and judges it by the switch for tries of record."""
+CARDS_AGENTS: tuple[str, ...] = ("a1",)
+"""The agents of the search that take the handbook's cards: A1 only. The switch ``--cards``
+names none (left out) or these; the chain's other names (``basis``, ``reviewer``,
+``builder``) are refused here (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1)."""
+CARDS_KEY = "cards"
+"""The key of each invocation's launcher record that holds the switch: the names given, or
+None when the flag is left out (section 4, item 2); never written into ``handover.json``."""
 OUTLET_ENTRIES_KEY = "outlet_entries"
 """The key of A1's record that holds the entries the launcher added to A1's answer, one per
 outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
@@ -1586,6 +1596,49 @@ def default_agent_hooks() -> AgentHooks:
     )
 
 
+def parse_cards(value: str | Sequence[str] | None) -> tuple[str, ...] | None:
+    """The switch ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1): None
+    when it is left out, so the command is today's; otherwise the names, a comma-separated
+    list, sorted. Each must be one of :data:`CARDS_AGENTS` and given once; anything else
+    raises ValueError (the launcher refuses the run, exit 2)."""
+    if value is None:
+        return None
+    given = value.split(",") if isinstance(value, str) else list(value)
+    names = [str(n).strip() for n in given]
+    if not names or not all(names):
+        raise ValueError(
+            f"--cards is a comma-separated list of agents ({', '.join(CARDS_AGENTS)}), not {value!r}"
+        )
+    unknown = [n for n in names if n not in CARDS_AGENTS]
+    if unknown:
+        raise ValueError(
+            f"--cards on the search command takes only {', '.join(CARDS_AGENTS)}, not "
+            f"{', '.join(unknown)} (the chain command passes each child its own agents)"
+        )
+    if len(set(names)) != len(names):
+        raise ValueError(f"--cards names an agent twice: {value!r}")
+    return tuple(sorted(names))
+
+
+def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
+    """The agents' context with the switch set: ``dataclasses.replace`` on the context that
+    ``hooks.context(log_dir, live)`` returns, whose two-argument call does not change
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). With the switch left out
+    (None) the context is returned as it is, untouched. A context that takes no field
+    ``cards`` (a tree without B-S2's hook in ``agents/_harness.py``), or that refuses the
+    names, is refused (exit 2)."""
+    if cards is None:
+        return ctx
+    try:
+        return dataclasses.replace(ctx, **{CARDS_KEY: frozenset(cards)})
+    except Exception as error:  # noqa: BLE001 - TypeError without the field, the harness's own refusal
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--cards: the agents' context on this tree takes no cards ({type(error).__name__}: "
+            f"{error}); B-S2's hook in agents/_harness.py gives AgentContext the field",
+        ) from None
+
+
 OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
 """(object, member, unit) of the drawn outlet's flow that B3 records (``acceptance.OUTLET_FLOW``)."""
 
@@ -1802,6 +1855,7 @@ def run(
     agents: bool = False,
     live_llm: bool = False,
     try_of_record: bool = False,
+    cards: str | Sequence[str] | None = None,
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
     restart_limit: int | None = None,
@@ -1828,6 +1882,7 @@ def run(
     that cannot take that call (the evaluator only with ``verify_front``): a bench base is
     refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
     None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9).
+    ``cards``: the switch ``--cards`` (:func:`parse_cards`; None: left out, today's command).
     ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
     command line always takes it, and only the stand-in tests written before the rule set it
     False, so that their small designs stay as they were (no record, no line, no override)."""
@@ -1893,6 +1948,7 @@ def run(
             agents=agents,
             live_llm=live_llm,
             try_of_record=try_of_record,
+            cards=cards,
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             restart_limit=restart_limit,
@@ -1973,6 +2029,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--try-of-record needs --agents on")
     if a["variables"] is None and not agents:  # A1 proposes them (amendment 3, item 2)
         raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
+    try:  # the handbook's switch (briefs/HANDBOOK_RAG_2026-12-04.md, section 4)
+        cards = parse_cards(a["cards"])
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, str(error)) from None
+    if cards is not None and not (agents and a["live_llm"]):
+        raise _Refused(
+            EXIT_SETTINGS, "--cards needs --agents on and --live-llm, as on the chain command"
+        )
     hooks: AgentHooks | None = None
     if agents:
         hooks = a["agent_hooks"] or default_agent_hooks()
@@ -1985,6 +2049,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"longer than the pin's longest deadline ({longest:g} s): set "
                     f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
                 )
+        if cards is not None:  # a context without the field: refused before anything is written
+            with_cards(hooks.context(Path(a["run_folder"]) / AGENTS_DIR, bool(a["live_llm"])), cards)
         if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
             raise _Refused(
                 EXIT_SETTINGS,
@@ -2119,7 +2185,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # a resume reuses it without calling A1 again
     ctx = None
     if hooks is not None:
-        ctx = hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"]))
+        ctx = with_cards(hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"])), cards)
         written = run_folder / "variables.json"
         a1_file = run_folder / AGENTS_DIR / A1_RECORD_FILE
         if written.exists():
@@ -2310,6 +2376,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "agents": agents,
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
+            CARDS_KEY: list(cards) if cards is not None else None,
             "agent_outcomes": state.get("agents"),
             "outlet_check": outlets,
             "a4_observer": a4 is not None,
@@ -2993,6 +3060,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except Exception as error:  # noqa: BLE001 - recorded; the exit code stays (review, S3)
             counts = {"error": f"{type(error).__name__}: {error}"}
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
+    if cards is not None:  # the retrievals per agent and by mode, for the paper (section 11)
+        summary[paper_log.HANDBOOK_KEY] = {
+            CARDS_KEY: list(cards),
+            **paper_log.handbook_counts(run_folder / AGENTS_DIR / paper_log.HANDBOOK_LOG),
+        }
     summary["crash_drill"] = drill_plan
     summary["light_gate"] = {  # for the check command's item 7
         "marker": str(light.marker),
@@ -3088,6 +3160,12 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
     parser.add_argument("--agents", choices=("off", "on"), default="off")
     parser.add_argument("--live-llm", action="store_true")
     parser.add_argument(
+        "--cards",
+        metavar="AGENTS",
+        help="the agents that get the handbook's cards, a comma-separated list: here only "
+        "a1 (left out: no agent); needs --agents on and --live-llm",
+    )
+    parser.add_argument(
         "--try-of-record",
         action="store_true",
         help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
@@ -3179,6 +3257,7 @@ def main(
         agents=args.agents == "on",
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
+        cards=args.cards,
         crash_drill_after=args.crash_drill_after,
         restart_limit=args.restart_limit,
         restart_wait_step_s=args.restart_wait_step_s,
