@@ -100,6 +100,14 @@
 
 **THE DRY RUN PASSED: 06:00:55 TO 06:02:23 BY THE CLOCK, EXIT 0, FROM `C:\work\wt_a_runs` AT d84b70b8 (code_dirty false); A1 ANSWERED LIVE, ONE TRY, NO FALLBACK; n = 10. SO D = 1555 MIN. THE CENSUS AT 06:02:56 IS CLEAN. ACCEPTED BY THE ADVISING SESSION (its message of about 06:08). THE START WAITS FOR ITS LINE "THE BENCH SEARCH MAY START" (amendment 73, 73.3), NOW EXPECTED AT ABOUT 07:40 (its message of about 06:57; never before it). Right before the start, the census again.**
 
+**THE SEARCH STARTED AT 07:39:39 BY THE CLOCK on the advising session's line "THE BENCH SEARCH MAY START" (read at about 07:39; amendment 77). It runs from `C:\work\wt_a_runs` at d84b70b8 with `--deadline-min 1555`.**
+- THE CENSUS at 07:39:00: no marker; no pytest (the advising session's suite of da2e270 ended at 07:38:01); `C:\work\wt_a_runs` clean at d84b70b8 with its `.env` (existence only); 0 rows and no file written in the run folder since the dry run; AspenHysys 16716 and 24848 only; no launcher.
+- THE START SCRIPT's checks passed at 07:39:39. Launcher PID 15632; the marker names the interpreter's PID, 48012.
+- THE MARKER `logs\notes_A\HYSYS_IN_USE_A-S1.md`: run id `20261204T073940Z-0f9d57`, start 07:39:41, deadline 2026-12-05 09:34:40, HYSYS PID 34716 (started 07:39:42), and the line "started by". The drill is after search row 110; the Morris rows end at row 45.
+- The start script's own shell returned only once its time limit ended: the launcher holds its output pipe. That shell stays in the background until the launcher ends, and nobody stops it, since stopping it could end the launcher.
+- `-Copies` and the waiter (stop and ask on 30 min without a new row, or after 240 min) run in A-S1's session from about 07:47.
+- The one line went to the advising session at about 07:47.
+
 **CAN THIS SEARCH END AS C-R'S DID, WITH FEWER THAN 20 ε PAIRS? NO BY THE COUNT (the advising session's question read at about 07:37; A-S1's answer sent at about 07:37, before its start line; by the code, no run).**
 - THE DECIDING FACT: n = 10 is fixed. The run reuses A1's stored answer from the dry run (`variables.json` 8a4c5e2f...), and the start script refuses any other.
 - The pair subjects: 1 base row, plus the Morris rows, plus 2 x (k + 1) init rows.
@@ -2011,8 +2019,12 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59 and 07:35; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35 and 07:47; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 07:39:39 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RUNS (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
+  - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
+  - AT ITS END: the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4). One line to the advising session.
+  - PROPOSAL (A), TO BUILD NOW (the message of about 07:39, its conditions (a) to (e) in "Decisions received"): in A-S1's own files only, with stand-in tests written but NOT RUN while the marker stands, one review agent, and a push under "Pushed without a test run on machine A". A-S1 runs its own set after the marker has fallen. It is the profile of no run of record before Haochen's word.
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
     - Its tests on an export of a34da17 with the three files: 106 passed, 1 skipped.
@@ -2507,6 +2519,19 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 07:39 (Fri 4 Dec; amendment 77 records it): THE BENCH SEARCH MAY START, and proposal (A) is to be built now.**
+- Its suite of the build for the third try ended at 07:38:01 with no new failure against the build of 05:14. No pytest and no marker stood at 07:38:29. The line of 73.3 starts from the code folder at the build of 05:14 after A-S1's fresh machine check; then one line with the start time and the marker's name.
+- Proposal (A) is built now, on A-S1's branch, in A-S1's own files only, for the next build. Its conditions:
+  - (a) the rule is a function of the number of searched variables only, with no case name, and it leaves the default where the default already gives the pairs;
+  - (b) the value it sets is written into the run's record, so that a resume and F1's replay read it and never compute it again;
+  - (c) `record_check` accepts exactly the rule's value for the run's count and no other;
+  - (d) the dry run and the run's log show the value and one line that says why the initial design was enlarged;
+  - (e) one sentence in the note states the rule in words, for Haochen's row of the freeze page.
+- It is the profile of no run of record before Haochen's word; the profile is his. A development run may use it once a build that holds it has its suite reading.
+- While A-S1's marker stands, no pytest runs on machine A, A-S1's own included. So: the stand-in tests are written, one review agent reads the change, and it is pushed under "Pushed without a test run on machine A". The suite runner on machine C reads the night build that holds it, and A-S1 runs its own set after the marker has fallen.
+- The deadline numbers: as proposed, from the higher of the two cases once the bench search has ended, written in the note as a proposal; nothing changes before Haochen's word.
+- The two limits of the method (a variable held though a constraint opposes it; a held variable stays at its base value, not at its better bound) go into the advising session's list for Haochen and the paper's limits. No change of A1 or of rule W8 now.
 
 **The advising session's question read at about 07:37 (Fri 4 Dec), before its start line: can the agents-on bench search end with fewer than 20 ε pairs, as C-R's timing search did?**
 - By the code, no run: what fixes the number of ε pairs, and how many the bench search has at 220 / 4 / 24 for the smallest number of variables that A1 and the screening can leave. Can it fall below 20 (yes, no, or not bounded without a run, with the one deciding fact)?
