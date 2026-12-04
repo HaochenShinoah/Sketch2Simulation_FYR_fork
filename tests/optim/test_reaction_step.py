@@ -1565,6 +1565,7 @@ class _Used(h.StepFakeHysys):
     RISE_K_S_PER_KMOL = 1000.0
     link_base = 0.0
     dawn: int | None = None
+    dusk: int | None = None  # from this many releases on, the feed holds none of it
 
     def step_solve(self) -> None:
         self.step_releases += 1
@@ -1572,6 +1573,8 @@ class _Used(h.StepFakeHysys):
         feed = streams[self.step_beds[0][1]]
         if self.dawn is not None and self.step_releases >= self.dawn and feed.T is not None:
             feed.set(feed.T, feed.P, {**feed.flows, self.step_base: 1e-5})
+        if self.dusk is not None and self.step_releases >= self.dusk and feed.T is not None:
+            feed.set(feed.T, feed.P, {**feed.flows, self.step_base: 0.0})
         for i, (name, inlet, outlet) in enumerate(self.step_beds):
             bed, source = self.step_case.Flowsheet.Operations.items[name], streams[inlet]
             if i:
@@ -1605,15 +1608,19 @@ def _used(beds, base_in_feed: float, params=None, lim=(340.0, "max"), T_feed=300
 
 
 def test_a_later_bed_whose_inlet_an_earlier_bed_used_up_is_met_with_no_sizing_target() -> None:
-    hysys, block, record = _used(TWO_BEDS, 0.02, _given(9.0))
+    hysys, block, record = _used(TWO_BEDS, 0.02, _given(2.5))
     assert record["error"] is None, record["error"]
     first, second = record["result"]["beds"]
+    assert math.isclose(first["volume_m3"], 5.0, rel_tol=1e-9)  # its search ends at 5 m3, from 2.5
     # the first bed uses the base component up 20 K above its feed: met short of its band (the rule of 23041be)
     assert first["met"] and first["short_of_band"] == "base_component_converted"
     assert second["met"] and second["short_of_band"] == second["search_end"] == rs.ABSENT
     assert len(second["trials"]) == 1 and second["conversion"] is None  # no search: no volume moves its exit
     assert second["outlet_temperature_C"] == first["outlet_temperature_C"] - hysys.link_cooling_K
-    assert math.isclose(second["volume_m3"], 9.0, rel_tol=1e-9)  # the volume of the bed before it, kept
+    assert math.isclose(second["volume_m3"], 2.5, rel_tol=1e-9)  # the first volume of the bed before it, kept
+    rules = (rs.FIRST_VOLUME_RULE, rs.KEPT_VOLUME_RULE, rs.PREVIOUS_VOLUME_RULE)
+    assert {e["ref"] for e in block.log if e.get("name") == "Bed-B" and e.get("ref") in rules} == {
+        rs.PREVIOUS_VOLUME_RULE}
     assert record["ok"] and record["result"]["met"]
 
 
@@ -1634,6 +1641,7 @@ def test_with_no_base_component_and_no_volume_in_the_case_the_step_stops_and_ask
     text = json.dumps(record["error"], default=str)
     assert "holds none of the reactions' base components" in text and "give volume_m3 for it" in text
     assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].ReactionSet is None  # it stopped before the set
+    assert "reaction_package_manager.ReactionSets.Add.call" not in {e.get("label") for e in block.log}
 
 
 def test_a_bed_with_no_base_component_keeps_a_given_volume_and_runs_no_search() -> None:
@@ -1659,6 +1667,9 @@ def test_a_bed_with_no_base_component_and_no_limit_or_an_exit_in_its_band_is_met
     hysys, block, record = _used(ONE_BED, 0.0, _given(3.0), T_feed=339.0)
     [bed] = record["result"]["beds"]
     assert bed["met"] and bed["search_end"] == "in_band" and bed["short_of_band"] == rs.ABSENT and record["ok"]
+    hysys, block, record = _used(ONE_BED, 0.0, _given(3.0), lim=(290.0, "min"))
+    [bed] = record["result"]["beds"]
+    assert bed["met"] and bed["search_end"] == bed["short_of_band"] == rs.ABSENT and record["ok"]
 
 
 def test_a_closed_loop_whose_bed_holds_no_base_component_settles_in_one_pass_with_its_volume_kept() -> None:
@@ -1690,3 +1701,19 @@ def test_a_bed_met_with_no_reaction_whose_base_component_returns_is_sized_again_
     assert result["passes"][0]["beds"][0]["short_of_band"] == rs.ABSENT
     first = result["beds"][0]
     assert first["met"] and first["short_of_band"] == "base_component_converted" and first["conversion"] > 0
+
+
+def test_a_bed_whose_base_component_vanishes_after_its_sizing_is_met_at_the_snapshot() -> None:
+    """The review of 70728b5, item 1: the first bed is sized in its band while it reacts; the base component then
+    vanishes while the second bed is sized. At the snapshot the first bed holds none of it and lies in its band: it is
+    met with no sizing target, and the loop ends met, not settled and unmet."""
+    hysys, block, built = _used(TWO_BEDS, 0.02, _given(9.0), T_feed=339.0)
+    assert built["ok"], built["error"]
+    hysys.dusk = hysys.step_releases + 1  # from the next release on, none of it in the feed
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    first = result["beds"][0]
+    assert result["met"] and result["settled"] and len(result["passes"]) == 1 and record["ok"]
+    assert first["met"] and first["short_of_band"] == rs.ABSENT and first["search_end"] == "in_band"
+    assert first["conversion"] is None and first["outlet_temperature_C"] == 339.0
