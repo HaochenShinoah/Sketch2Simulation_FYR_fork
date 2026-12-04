@@ -62,6 +62,19 @@ the call.
 
 The log holds no key and no request header: prompts are the agents' own texts, and an
 error text is cut short and has anything shaped like a key or a bearer token removed.
+
+The handbook hook (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, items 7, 8 and 11;
+amendment 119). ``AgentContext.cards`` names the agents whose handbook cards are on (by
+their switch names, ``CARD_AGENTS``; empty by default), and ``AgentContext.handbook`` is the
+retrieval callable ``retrieve(ctx, agent, queries)`` or None. A wired agent asks
+:func:`retrieve_cards`, which returns None and calls nothing while the switch does not name
+the agent; with ``handbook`` None it imports ``agents.handbook`` inside the function (no
+module imports it at module level). ``run_agent`` takes ``retrievals`` only when the agent is
+on; the call record then gets the keys ``cards`` (the switch) and ``retrievals`` beside
+``book``, and only then. :func:`keep_embedding_pin` writes the folder's embedding model as
+the top-level key ``embedding`` of ``model_pin.json`` (never under ``agents``) at the first
+retrieval and refuses another model later (``PinMismatch``). With the switch left out, every
+prompt, record and pin file is what it was before the hook.
 """
 
 from __future__ import annotations
@@ -178,6 +191,15 @@ first returns ``(response, stripped params)``, the second the polled final respo
 PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_version", "live")
 """The pin entry's fields that a later call of the same agent must repeat."""
 
+CARD_AGENTS = ("basis", "a1", "reviewer", "builder")
+"""The agents that may get handbook cards, by the switch's names, in the profile's order
+(``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 1, 4 and 8, item 4; amendment 119). A2, A3,
+A4 and the reader get none. The harness calls A1 ``A1``; the switch calls it ``a1``."""
+
+EMBEDDING_KEY = "embedding"
+"""The top-level key of ``model_pin.json`` that holds the folder's embedding model
+(``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
+
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
 _MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
 _MAX_ERROR = 500  # characters of an error text kept in the log
@@ -271,7 +293,13 @@ class AgentContext:
     the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
     context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests.
     ``book`` is ``"open"`` only in an open-book run (``STRUCTURE.md`` section 9): then,
-    and only then, the ``builder`` may send the drawing as an image."""
+    and only then, the ``builder`` may send the drawing as an image.
+
+    ``cards`` names the agents whose handbook cards are on (a frozenset of names of
+    ``CARD_AGENTS``; empty by default: no agent), and ``handbook`` is the retrieval callable
+    ``retrieve(ctx, agent, queries)``, or None for the tool of ``agents.handbook``
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). The search sets ``cards``
+    with ``dataclasses.replace`` on the context it builds."""
 
     log_dir: Path
     live: bool = False
@@ -281,6 +309,17 @@ class AgentContext:
     deadline_s: float | None = None
     call: Callable[..., llm.LLMResult] | None = None
     book: str | None = None
+    cards: frozenset[str] = frozenset()
+    handbook: Callable[..., Any] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.cards, frozenset) or not all(isinstance(name, str) for name in self.cards):
+            raise HarnessError(f"cards must be a frozenset of agent names, not {self.cards!r}")
+        unknown = sorted(self.cards - frozenset(CARD_AGENTS))
+        if unknown:
+            raise HarnessError(f"cards names no wired agent: {unknown}; the switch takes {list(CARD_AGENTS)}")
+        if self.handbook is not None and not callable(self.handbook):
+            raise HarnessError(f"handbook must be a callable or None, not {type(self.handbook).__name__}")
 
     def settings_for(self, agent: str, *, live: bool) -> dict[str, Any]:
         """The model, effort, output cap and deadline of one agent's call."""
@@ -569,6 +608,66 @@ def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
             raise PinMismatch(f"{agent}: the call does not keep the folder's pin ({shown})")
 
 
+def keep_embedding_pin(log_dir: Path, model: str) -> dict[str, Any]:
+    """The folder's embedding model (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 8).
+
+    At the folder's first retrieval, ``model`` (as the tool resolved it for the call) is written
+    into ``model_pin.json`` as the top-level key ``EMBEDDING_KEY``, ``{"model", "fixed_at_utc"}``,
+    under the write lock and beside the agents' entries, never under ``agents``. A later
+    retrieval with the same model gets the kept entry back; one with another model is refused
+    with ``PinMismatch``, before any embedding call (the tool then ends ``exact_only``). The
+    tool calls it only when some agent is on, so a run without cards has no such key."""
+    if not isinstance(model, str) or not model.strip():
+        raise HarnessError(f"the embedding model must be a non-empty string, not {model!r}")
+    with _write_lock:
+        pin = read_pin(log_dir)
+        old = pin.get(EMBEDDING_KEY)
+        if old is None:
+            entry = {"model": model, "fixed_at_utc": _utc_now()}
+            pin[EMBEDDING_KEY] = entry
+            _write_json(Path(log_dir) / PIN_FILE, pin)
+            return dict(entry)
+        if not isinstance(old, dict) or old.get("model") != model:
+            pinned = old.get("model") if isinstance(old, dict) else old
+            raise PinMismatch(
+                f"embedding: the retrieval does not keep the folder's pin (model: pinned {pinned!r}, asked {model!r})"
+            )
+        return dict(old)
+
+
+# -- the handbook hook (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11) -------------
+
+
+def cards_on(ctx: AgentContext, agent: str) -> bool:
+    """Whether the switch names ``agent`` (one of ``CARD_AGENTS``)."""
+    if agent not in CARD_AGENTS:
+        raise HarnessError(f"{agent!r} is no wired agent of the handbook; the switch takes {list(CARD_AGENTS)}")
+    return agent in ctx.cards
+
+
+def retrieve_cards(
+    ctx: AgentContext,
+    agent: str,
+    queries: Sequence[tuple[str | None, str | None, str | None]],
+) -> Any | None:
+    """The agent's retrieval when its cards are on, else None (and nothing is called).
+
+    ``queries`` are tuples ``(unit_kind, hysys_type, decision)`` that the agent's code built
+    from closed fields. The callable is ``ctx.handbook``; when that is None the tool of
+    ``agents.handbook`` is imported here, inside the function, so that no wired module imports
+    it at module level. The returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``,
+    ``block``, ``mode``, ``seqs`` and ``record`` (the mapping for ``run_agent``'s
+    ``retrievals``)."""
+    if not cards_on(ctx, agent):
+        return None
+    retrieve = ctx.handbook
+    if retrieve is None:
+        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
+
+        retrieve = handbook.retrieve
+    return retrieve(ctx, agent, list(queries))
+
+
 # -- the answered model and the response id (amendment 57, 57.5) ----------------------
 
 _ANSWER_RETURNS_PAIR = {"_invoke_with_param_fallback": True, "_wait_for_background_response": False}
@@ -714,6 +813,7 @@ def run_agent(
     fallback: Callable[[str], Any],
     images_b64: tuple[str, ...] = (),
     budget_s: float | None = None,
+    retrievals: Mapping[str, Any] | None = None,
 ) -> AgentOutcome:
     """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
 
@@ -726,7 +826,14 @@ def run_agent(
     does not, the call ends at once in its labelled fallback with the reason ``deadline``,
     and its record is written (with ``budget``). A command whose process has a cap of its
     own passes a budget below that cap, so that the fallback is recorded before the cap
-    ends the process. Without it, the tries run as before."""
+    ends the process. Without it, the tries run as before.
+
+    ``retrievals`` (optional) is the handbook retrieval's ``record`` (its ``seq`` values and the
+    card ids shown), passed only when the switch names the agent
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): the call record then gets the
+    keys ``cards`` (the switch, in ``CARD_AGENTS``'s order) and ``retrievals`` beside ``book``.
+    Without it the record is what it was before the hook; the record's format name is the same."""
+    on = _card_switch(agent, ctx, retrievals)
     if budget_s is not None and (
         isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not budget_s > 0
     ):
@@ -763,7 +870,7 @@ def run_agent(
             settings=None, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
             inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
             n_images=len(images), source="fallback", reason=LLM_DISABLED, tries=[],
-            value=value, answer=None, book=ctx.book,
+            value=value, answer=None, book=ctx.book, cards=on,
         )
         _write_json(log_dir / f"{agent}_{call_id}.json", record)
         return AgentOutcome(agent, call_id, value, "fallback", LLM_DISABLED, 0, ())
@@ -903,6 +1010,7 @@ def run_agent(
             if budget_s is not None
             else None
         ),
+        cards=on,
     )
     _write_json(log_dir / f"{agent}_{call_id}.json", record)
     errors = tuple(tuple(t["validation_errors"]) for t in tries)
@@ -954,6 +1062,7 @@ def _record(
     answer: Any,
     book: str | None = None,
     budget: Mapping[str, Any] | None = None,
+    cards: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     record = _record_fields(
         agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
@@ -962,9 +1071,40 @@ def _record(
         n_images=n_images, source=source, reason=reason, tries=tries, value=value,
         answer=answer, book=book,
     )
+    if cards is not None:  # only a call whose agent's cards are on: ``cards`` and ``retrievals`` beside ``book``
+        ordered: dict[str, Any] = {}
+        for key, item in record.items():
+            ordered[key] = item
+            if key == "book":
+                ordered.update(cards)
+        record = ordered
     if budget is not None:
         record["budget"] = dict(budget)  # only a call with a wall budget has the field
     return record
+
+
+_SWITCH_NAME = {"basis": "basis", "A1": "a1", "reviewer": "reviewer", "builder": "builder"}
+"""The harness's name of each wired agent -> its name in the switch (``CARD_AGENTS``)."""
+
+
+def _card_switch(agent: str, ctx: AgentContext, retrievals: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The record's two keys of a call whose agent's cards are on, or None without
+    ``retrievals``. ``retrievals`` for an agent that the switch does not name is refused
+    before any try: an off call's record stays what it was before the hook."""
+    if retrievals is None:
+        return None
+    if not isinstance(retrievals, Mapping):
+        raise HarnessError(f"{agent}: retrievals must be a mapping (the retrieval's record), not {type(retrievals).__name__}")
+    name = _SWITCH_NAME.get(agent)
+    if name is None or name not in ctx.cards:
+        raise HarnessError(
+            f"{agent}: retrievals are passed only when the switch names the agent "
+            f"(cards: {[n for n in CARD_AGENTS if n in ctx.cards]})"
+        )
+    return {
+        "cards": [n for n in CARD_AGENTS if n in ctx.cards],
+        "retrievals": to_jsonable(dict(retrievals)),
+    }
 
 
 def _record_fields(
