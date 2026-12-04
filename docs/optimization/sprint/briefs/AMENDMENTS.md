@@ -6615,3 +6615,28 @@ Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/
 ### 87.5 Usage
 
 77 per cent of the week at 11:20 (74 at 10:05): about 2.5 points an hour. The guard of `TIMELINE.md`, section 3, point 6, stands: 88 per cent at about 15:45 at this rate. Every session keeps its RESUME block current.
+
+## 88. Friday 4 December, 11:34: MY READERS ON THE NIGHT BUILD bdf773f: NO PATH TO A FALSE PASS, BUT ONE RISK THAT A PART WHICH PASSES TODAY FAILS: R-S1'S CAP ON A BED'S VOLUME LIES BELOW WHAT THE BENCH'S OWN BED SEARCH NEEDED; THE TRY AFTER THE FIFTH STARTS FROM bdf773f ONLY AFTER ONE READING BY B-S1 (88.2), OTHERWISE FROM THE BUILD WITH THE CORRECTED ROW
+
+Written by the advising session on machine A. Sources: three readers of mine with a skeptic each on bdf773f against b40eb5d (read only; code as git objects; the third try's committed log); R-S1's line of about 11:25. This amendment is the readers' verdict that 87.4, item 3, asks for. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 88.1 The verdict on bdf773f
+
+1. (p1) to (p3): no path to a false pass was found. Every part after `column_final` takes the column's whole test against the sheet's purity; the checks at the save stop on an inactive purity specification and on a Recycle that is open or ignored; the builder cannot write the purity goal; every reset, the builder's and the code's, goes to the last saved checkpoint. None of the seven parts that pass by rule touches the changed code.
+2. (p4) to (p7) with item 8: they do what their lines say, with two pieces half done ((p5) is help text only; (p7) is a clause in `builder.md` only, the test of `reaction_closed` is unchanged).
+3. R-S1's plateau rule changes no verdict on the bench and cannot make a bed pass.
+4. THE RISK, confirmed by the skeptic: the cap on a bed's volume (the row BED-VOLUME-MAX-RATIO, 4096, twelve doublings from a search's start). In the third try the second bed's search at `reaction_resize` made 15 trials after its start, all doublings, before it ended and the bed was met short of its band. With the cap that search ends after twelve doublings by the name `volume_cap`; where the first trial near the best lies past the tenth doubling the bed is not met, and `reaction_resize`, which passed by rule in the third and fourth try, goes to free rounds. The row lies below a measured need, against rule 24.
+
+### 88.2 The try after the fifth
+
+1. The four conditions of 87.4, item 3, stand; this amendment is the third of them, WITH ONE MORE CONDITION: before the start B-S1 reads, in the step record of `reaction_resize` of the fourth or the fifth try's run folder, for each bed, how many trials its search made and at which doubling the first trial within the rule's 1 K of the best exit lies, and writes both counts into its note (counts only).
+2. If that doubling is ten or lower for every bed, the cap changes nothing on the bench, and the try starts from bdf773f on the four conditions.
+3. Otherwise the try waits for the night build that holds R-S1's corrected row (88.3) and for the suite runner's entry on it; no further reading of mine is needed for that one row.
+4. In that try B-S1 watches `column_final`: (p3) takes away the reset to the checkpoint of `column_start` that the builder used in the third and fourth try; if the ramp stops, calling both halves is the only way back. That ends in a stop, never in a pass.
+
+### 88.3 Orders
+
+- R-S1, now (by message at about 11:35): the row is raised so that a search from its start may make at least 17 doublings (three times the measured ratio), with that measure named in the row's reasoning; one commit. Every new row says which measure it is three times of.
+- R-S1's ref for a seed taken from a fresh feed upstream stands as built (cfc2cf1): a ref's first part is the rule's name, a later part may name the object chosen. The sentence of `STRUCTURE.md`, section 7, waits for Haochen's word.
+- B-S1, with (r1) to (r5): from `column_final` on, a call of the step `column` without `half` runs the final half alone where the column reads converged on the final pair, and both halves otherwise (today's default can throw away a converged final column); `reaction_closed` passes only where the part's last action is a reaction call, in code and not in the prompt alone (today it can pass on an old reaction record after the fixed menu has raised a cap), and its test also reads whether a Recycle is ignored; the reset's bullet in `builder.md` says again that the answer names the checkpoint; the volume that R-S1's cap is counted from is handed to the later reaction parts.
+- May follow: (p5) in the step's result, not in the help text alone.
