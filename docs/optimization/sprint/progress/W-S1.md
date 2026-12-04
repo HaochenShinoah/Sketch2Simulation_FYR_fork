@@ -1,6 +1,6 @@
-FOR THE ADVISING SESSION: the three readers' findings are fixed once and pushed (cd30bc79: 95 stand-in tests pass, and the done line holds on cs4, cs4_separation and oracle3), Haochen approved the layout at 19:52, and the BUILD REQUEST below waits for the tag; I ask your ruling on two points (Requests, items 2 and 3: a difference of key order alone, and the refusals of files that the loaders accept); 20:10 UTC, Fri 4 Dec.
+FOR THE ADVISING SESSION: 128.8, item 3 is applied: each of the seven refusals that stay names its place and its rule (key `rule`). That push is b63e4c92: 105 stand-in tests pass, and the done line is unchanged. The condition of 128.8, items 2 and 3, does not hold at the basis stage (a stand-in test of the two loaders, and the build's code; Requests, items 2 and 3). So, by A.9's own clause, key order, a missing `limits` key and a DEFAULT entry without its `value` key stay refusals for now. If you rule that the prompt's text does not count, I build `key_order` and `absent_key` in about 30 minutes. The BUILD REQUEST names b63e4c92 and waits for the tag. 20:56 UTC, Fri 4 Dec.
 
-BUILD REQUEST: head cd30bc79 of `sprint/w-s1-case-sheet` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. After the NG3 merge the head moves to `sprint/w-s1-case-sheet-r2` (the re-cut of section 2, item 6), and this line then names it.
+BUILD REQUEST: head b63e4c92 of `sprint/w-s1-case-sheet` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. After the NG3 merge the head moves to `sprint/w-s1-case-sheet-r2` (the re-cut of section 2, item 6), and this line then names it.
 
 # W-S1: the case workbook (progress note)
 
@@ -12,17 +12,26 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
 
 - Done:
   - The package `sketch2sim/optim/case_sheet/`: the catalogue, the strict reader, the writer, the conversion both ways, the comparison, the six commands (`new`, `check`, `to-json`, `from-json`, `roundtrip`, `compare`), `self-check`, and the made-up examples.
-  - Two test files: `tests/optim/test_case_sheet.py` (29 tests) and `tests/optim/test_case_sheet_edges.py` (66 tests).
+  - Two test files: `tests/optim/test_case_sheet.py` (29 tests) and `tests/optim/test_case_sheet_edges.py` (76 tests).
   - The early look, sent at 19:19 UTC. Haochen approved the layout at 19:52 UTC, so it stands unchanged.
   - One review by three reader agents, fixed once in cd30bc79 (section "The review").
-  - The done line from cd30bc79 on the three development cases (Log, about 20:04 UTC).
+  - The done line from cd30bc79 (Log, about 20:04 UTC), and again from b63e4c92's package (Log, 20:49 UTC).
+  - 128.8, item 3, in b63e4c92: each refusal names its rule (Decisions taken, item 22). The stand-in test of the two loaders for 128.8, items 2 and 3 is in the same push.
 - Next:
-  - Watch each new amendment for the one that reports the NG3 merge (126.9 says an amendment names it). At the next step boundary after it, make the re-cut:
+  - Wait for the advising session's answer to my message of about 20:40 (Requests, items 2 and 3).
+    - If it rules that the prompt's text does not count, then:
+      - `compare.py` lists a difference of key order alone as `key_order`, as it lists `number_type`;
+      - `from-json` takes a reactions file without `limits` and a DEFAULT entry without `value`, each with a line `absent_key` at its place;
+      - `roundtrip` and `compare` list the same places;
+      - the refusal tests of these three cases become tests of the listed lines;
+      - push, and the BUILD REQUEST names the new head.
+    - Else nothing changes.
+  - Watch each new amendment for the one that reports the NG3 merge. 128.1, item 2: the merge waits for Haochen's answer on one question. At the next step boundary after that amendment, make the re-cut:
     - `git fetch origin; git switch -c sprint/w-s1-case-sheet-r2 --no-track origin/sprint/dec7; git checkout sprint/w-s1-case-sheet -- sketch2sim/optim/case_sheet "tests/optim/test_case_sheet*.py" docs/optimization/sprint/progress/W-S1.md`;
     - commit, push to `sprint/w-s1-case-sheet-r2`, tell the advising session;
     - delete `C:\work\w_s1_run`, and from then on run in the branch folder;
     - run the tests and the done line once more there, and make the BUILD REQUEST name the new head.
-  - Act on the advising session's rulings on Requests, items 2 and 3, if they change what the converter does: one more push, with its tests.
+  - 127.3: the bench search starts on R-S1's message or at 22:30 UTC, whichever comes first. From its marker on, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A".
 - A successor must know:
   - Until the re-cut, the code runs only in the run folder. The branch's tree lacks `spec_loop/answers.py` and `reaction_step.py`.
   - Before each run, copy the package and the two test files into the run folder, byte for byte.
@@ -40,6 +49,14 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
    - Today a JSON file whose keys stand in another order than the formats' order gets no twin. `from-json` refuses it (the line `not_held`, then a line `order` with the place), and `roundtrip` ends with exit 4. This is what A.9 asks: "It also compares key and list order".
    - A test file in custody that a hand or another tool wrote in another order would then give an exit code and nothing else.
    - Should a difference of key order alone, in an object and never in a list, be listed apart as `number_type` is (a line with the place, and exit 0)? Until you rule, I keep A.9 as it reads.
+   - ANSWERED: by the advising session's message of 20:36 and by 128.8, item 2. A.9 is changed: the difference is listed apart where a stand-in test shows that the file's loader gives the same result for shuffled keys. Where a loader reads the order of an object's keys, the refusal stays for that object.
+   - MY FINDING. I sent it by message at about 20:40. The stand-in test is `test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences`, on made-up files.
+     - `reaction_step.read_reactions` gives the same result for shuffled keys.
+     - `spec_loop.answers.load_answers` gives an equal dict, but hands each object's keys on in the file's order.
+     - In build 29cd860, the basis stage (`sketch2sim/optim/agents/basis_agent.py`) reads both files with `load_sheet`, through `_load_sheet_file` and `completion_run.load_json`.
+     - Its `user_prompt` writes `json.dumps(sheet_for_prompt(...))` of each file into the model's prompt, and `sheet_for_prompt` keeps each object's key order.
+     - So a loader of the chain reads the order of every object of both files, and the refusal stays for every object.
+     - This changes if the advising session rules that the prompt's text does not count, because a twin is never the input of a run of record. Until then, `from-json` refuses (the line `not_held`, then each `order` line with its rule) and `roundtrip` ends with exit 4. The test `test_keys_in_another_order_are_refused_and_named_by_their_object` pins this.
 3. To the advising session, also for A.20: the refusals of files that the loaders accept. The workbook refuses the cases below, either by the formats' pages or because one cell cannot hold the content:
    - a limit's unit outside the units that `ANSWERS_FORMAT.md` gives temperature and pressure (`USER_SHEET.md` 2.2 names those units);
    - two reactions of one name (the reaction sheets name a reaction by its name);
@@ -51,8 +68,16 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
    - a stage count, feed stage or condenser type under `values` that no column holds;
    - an answered question without its id or its answer.
    Each is off the format, or one cell cannot hold it, so I keep them all. Say if any should be taken.
+   - ANSWERED: by the message of 20:36 and by 128.8, item 3.
+     - The other seven stay refusals, each with a message that names the place and the format's rule. Since b63e4c92 each such line ends with its rule (Decisions taken, item 22), and a stand-in test pins each one with its place.
+     - Two absences become listed lines (`absent_key`), on the condition of item 2: a reactions file without `limits`, and a DEFAULT entry with no `value` key.
+   - MY FINDING, by the same stand-in test:
+     - `read_reactions` reads a file without `limits` as one with `[]`;
+     - `load_answers` keeps a DEFAULT entry without `value` apart from one with `null` (alike by `.get`, not as dicts);
+     - the basis stage's prompt shows both forms apart, as in item 2.
+   - So both stay refusals on the same reading, each line with its rule (`RULE_LIMITS`, `RULE_DEFAULT_VALUE`). The same ruling would change all three.
 
-No request addressed to W-S1 was found in the progress notes of the other branches at 19:52 UTC.
+No request addressed to W-S1 was found in the progress notes of the other branches at 20:53 UTC (they name W-S1 only where they sum up amendments).
 
 ## Decisions received
 
@@ -64,6 +89,15 @@ No request addressed to W-S1 was found in the progress notes of the other branch
   - 126.10, item 2: the early look is with Haochen since 19:44, and I change the layout once on his words. It also holds the ruling on my request (Requests, item 1). My head enters no build before the tag.
   - 126.7, item 7: from the bench search's marker on, no pytest runs on machine A. I look before every test run.
 - Haochen's words, written to me directly in this session at about 19:52 UTC: "Thank you I like the workbook layout, you can proceed". So the layout of the early look stands, unchanged. I told the advising session by message at 19:52.
+- The advising session's message of 20:36 UTC: its rulings on Requests, items 2 and 3, which 128.8 then wrote down. Its item 4: the custody step (A.20) stays after each test's attempts of record; nothing of the package runs on a test's file before that, and I never see such a file.
+- Amendment 127 (`613e327c`, read at 20:41 UTC):
+  - 127.3: the bench search starts on R-S1's message or at 22:30 UTC, whichever comes first. Its marker stops every pytest on machine A for about 2.5 hours.
+  - 127.10, item 2: every session on machine A keeps its RESUME block current at every push.
+- Amendment 128 (`8c93f694`, read at 20:46 UTC). It was written from the messages up to 20:40, so it does not answer my message of about 20:40.
+  - 128.1, item 2: the NG3 merge waits for Haochen's answer on one question, so the re-cut does not come yet.
+  - 128.1, item 5 and 128.8, item 1: the layout stands.
+  - 128.8, items 2 and 3: A.9 is changed, and the brief's sentence with it (Requests, items 2 and 3). The seven refusals stay, each with its place and its rule.
+  - 128.8, item 4: the BUILD REQUEST waits for the tag. W-S1's request 1 (module-level names in `reaction_step.py`) comes after the tag.
 
 ## Questions for Haochen
 
@@ -87,7 +121,7 @@ No request addressed to W-S1 was found in the progress notes of the other branch
     - Exit codes: 0 done, 2 usage, 3 refused (also a fault of a path), 4 the contents differ, 5 internal.
 11. Headers are found by their names, so a person may move a column. A single sheet (`case`, `product`) is read from row 2 only.
 12. `check` reads the form and the structure only; the real loaders run in `to-json`, on the files it wrote.
-13. Key order and list order are compared as A.9 says, so a difference of key order is a difference (Requests, item 2).
+13. Key order and list order are compared as A.9 says, so a difference of key order is a difference. Amendment 128 lists it apart only where no loader reads the order. The basis stage reads the order of every object, so the difference stays a difference (Requests, item 2). The order of a mapping of names (a composition, a stoichiometry) is the order of its rows, so the workbook keeps it.
 14. The converter reads a JSON file as strictly as `design_basis.load_json` does (UTF-8; no NaN or Infinity; no number too large for a float; no key twice). A stand-in test holds the two readers equal on ten made-up files.
 15. A path is named by its role (`dest`, `record`, `out`, `workbook`, `source`) or by the converter's own fixed file names, never by the name that the user typed.
 16. The text rules:
@@ -106,6 +140,16 @@ No request addressed to W-S1 was found in the progress notes of the other branch
 21. The known limits, also in the package's docstring:
     - A whole float, `-0.0` among them, comes back as an int, and is listed as `number_type`.
     - openpyxl drops `x005F_` from a text of the string table as it reads it.
+22. Each line of a refusal names its rule in words (key `rule`), after the place (128.8, item 3).
+    - By its code: `not_in_list`, `duplicate`, `empty_text`, `blank_text`, `spaces`, `text`, `order`, `not_held` (`tables.RULES`).
+    - Where a general code (`shape`, `empty`, `orphan`) stands for one rule, the line names that rule:
+      - a reactions file's version, and its limits;
+      - a DEFAULT entry's value;
+      - a question's id and its answer;
+      - a column's row under `values`;
+      - a fitted range's note.
+      These are the constants `RULE_*` of `tables.py`.
+    - Each rule is a fixed text, never a value. Lines of other codes are unchanged.
 
 ## The review
 
@@ -147,6 +191,8 @@ From cd30bc79, on the committed files of the three development cases (equal to b
 - The converted files hold no CR.
 - They differ from the hand files only in the lines of the whole-valued floats: 7 and 1 for cs4, 2 for cs4_separation, 2 for oracle3.
 
+From b63e4c92's package (20:49 UTC, into `C:\work\w_s1_run\_out\done3`): the same exit codes, the same counts and the same places.
+
 The numbers whose type changes (float in the hand file, int in the twin), by key:
 - cs4, `answers.json`: `values[1].value[0]`, `values[1].value[1]`, `values[1].value[2]`, `values[1].value[3]`, `values[4].value`, `values[5].value[2]`, `values[5].value[3]`.
 - cs4, `reactions.json`: `reactions[0].kinetics.parameter_sets[0].constants[0].value`.
@@ -172,3 +218,18 @@ For the custodian's task 7 (A.6), the command lines in a detached copy at the na
   - Run-folder results: ruff clean; `self-check` exit 0; both test files, 95 passed (no marker stood).
   - The done line ran into `_out\done2`.
   - Commit cd30bc79, pushed with this note's commit.
+- 20:10 UTC: note commit 9be2cc9e pushed (the BUILD REQUEST; Requests, items 2 and 3 put to the advising session).
+- 20:36 UTC: the advising session's rulings on Requests, items 2 and 3, by message.
+- 20:37 to 20:40 UTC: I read the loaders and the basis stage on `sprint/int-gen-1`. About 20:40: a message to the advising session that the condition does not hold at the basis stage.
+- 20:41 UTC: amendment 127 read; no marker stood.
+- 20:42 to 20:52 UTC: the rule of each refusal (item 22), the rule added to nine existing tests, and ten new stand-in tests:
+  - seven pin a refusal with its place and its rule;
+  - one shows the two loaders on made-up files;
+  - one shows that the order of a mapping of names is kept;
+  - one checks the rule texts.
+  The message of b63e4c92 counts them as "ten and one"; the count here is the right one. A probe of the loaders, printing booleans only, wrote its made-up files into `_out\probe128`.
+- 20:46 UTC: amendment 128 read; its 128.8 binds, and the brief's A.9 changed with it.
+- 20:48 and 20:52 UTC, in the run folder: `self-check` exit 0, ruff clean, 104 and then 105 passed. No marker stood.
+- 20:49 UTC: the done line from b63e4c92's package into `_out\done3`: unchanged.
+- 20:53 UTC: no request to W-S1 in the other branches' notes.
+- 20:56 UTC: commit b63e4c92 and this note's commit, pushed.
