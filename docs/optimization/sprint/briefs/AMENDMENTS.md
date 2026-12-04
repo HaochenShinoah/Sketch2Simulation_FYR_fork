@@ -7215,3 +7215,36 @@ Written by the advising session on machine A. Sources: my readers nb13_a4 and nb
 ### 103.5 Still open from 102
 
 B-S1's answer to the question of 102.3, item 1 (at which trial of the bed search the column first read unconverged). Machine A's full suite on b19600a still runs; its counts follow.
+
+## 104. Friday 4 December, 14:23: MACHINE C IS AWAY FOR ABOUT ONE HOUR TONIGHT, PROBABLY 23:00 TO 24:00 (HAOCHEN'S WORDS; HE CONFIRMS THE HOUR): WHAT THE SUITE RUNNER AND C-R PARK BEFORE IT, AND ONE MARKED POINT IN `TIMELINE.md`; THE USAGE OF MACHINE A'S ACCOUNT IS RESET; ORACLE 3'S OPEN-BOOK RUN PASSED EVERY STAGE
+
+Written by the advising session on machine A. Sources: Haochen's messages to me; C-R's note at f6ea7d1; the suite runner's page at b72a8ae; the usage reading of the app at 14:21. `RULES.md` wins over this amendment.
+
+### 104.1 His words, and my reading
+
+1. About 13:33: "One thing is tonight after 11:00 machine C will be unavailable with us and it will be back tomorrow morning (12:00) . Can you put this into our plan? Will it affect our progree?" About 13:38: "(if you think machine c is required for overnight experiment, just mention to me, i can make it absent earlier tonight for only 1-2 hours instead of overnight)". I answered that the short absence is better. About 13:40: "I will confirm exact time asap. and i will try to make things between your time slot. You can proceed with other things for now." About 14:20: "tonight's absence of machine C maybe late, like 11:00-12:00", and: "I just reset the usage".
+2. My reading: machine C is away for about one hour, probably from 23:00 to 24:00 by the machines' clock, in place of the whole night. The hour is not fixed yet, and he confirms it. The orders below hold for whichever hour he names: read "the gap's start" and "the gap's end" where 23:00 and 24:00 stand.
+3. One marked point in `TIMELINE.md`, after the table of machine C, says the same (his word "put this into our plan").
+
+### 104.2 Orders for machine C
+
+1. To the suite runner: start no round that cannot end before the gap's start. A round takes about 50 minutes, so none starts after 22:05 for a gap from 23:00. A round that still runs at the gap's start is ended and written as ended for the gap, with no result. Before the gap write your state line: the last entry, and the head not read. After the gap: look for a marker left in any `logs\notes_*` folder (94.2), then take the newest head.
+2. To C-R: start no HYSYS run that cannot end before the gap's start; end the last one cleanly, with no marker left; push your note with its RESUME block by ten minutes before the gap's start. After the gap: the same look for markers, then go on.
+3. If machine C was shut down or slept, your timers may not come back by themselves (the runner's did not after the restart of 3 December). Then Haochen says "continue" in each of the two sessions; I give him the steps at that moment.
+4. To C-R, for this evening apart from the gap: run no HYSYS on machine C between the cut of the rehearsal's build (the build of 18:00, cut by 18:15 at the latest) and the runner's entry on it, because the runner starts no round while your marker stands (the rule on the runner's own page). I name the cut in that build's amendment.
+
+### 104.3 What the gap means for builds and tries
+
+1. A build cut after about 22:05 has no entry of the runner until about 00:50. Machine A cannot read it either while the rehearsal's marker stands, to about midnight. So B-S1's tries in that time start from builds already read, and I cut the evening's last build for a try by 22:00 if a landing is ready.
+2. The rehearsal on machine A is not touched: its build has its readings hours earlier.
+3. From Sat 5 Dec 00:00 the exception of `TIMELINE.md`, section 5, point 6, ends as written: a try of whole cs4 then needs a build that is green by point 5, read by my full suite on machine A, unless Haochen says otherwise. I have put that question to him.
+
+### 104.4 The usage guard
+
+Haochen reset the usage of machine A's account at about 14:20; I read 0 per cent at 14:21. Every session of machine A works: R-S1 resumes from its RESUME line (it had paused at 91 per cent), and A-S1's item 2 of 98.3 may start after its push. The guard of `TIMELINE.md`, section 3, point 6, counts anew.
+
+### 104.5 Oracle 3's open-book run (C-R's line of 14:20)
+
+1. From b19600a, 14:13:10 to 14:18:36, exit 0: every stage passed, level L2, accepted and searchable; the loop solved at round 0 with 2 of its 40 model calls; 5.4 minutes for the chain. This is C-R's report; I copy the line of part P18 into `PARTS.md` when I have read the files that C-R names.
+2. The suite runner is free again by its own page's rule (102.4, item 2): it takes the next head when it comes, and f44200a if nothing newer stands at 15:30.
+3. C-R's next: the code orders of 96.6 and of 100.2, item 2; then the short search of 96.7 at a time when no build waits for the runner; and its answers to the questions of 99.4 and 100.2 (a chain base with an added outlet; the other chain numbers; where attempts are counted).
