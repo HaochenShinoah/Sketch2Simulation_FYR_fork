@@ -7541,3 +7541,35 @@ Written by the advising session on machine A. Sources: my page workflow of 15:29
 1. `STRUCTURE.md`: section 12, the rows of points 15 and 16 as closed; section 3.2 (what a run of record's line must carry); section 10, point 3 (the audit's output keys); section 2, the row of S2 (it leaves out the trigger of an unconverged base); three more items for section 11 (A4 at a resume; what the check of A3's statements does not catch; what follows a fallback of A3).
 2. `KNOWLEDGE_FLOW.md`, the line of A4's settings: the two flags change its numbers per run.
 3. I bring them to him in one list, with the texts. Until then the amendments are their source.
+
+## 113. Friday 4 December, 15:58: THREE CLAUSES OF AMENDMENT 112'S PAGE TEXTS CORRECTED ON A-S3'S READING; B-S1'S BUILD REQUEST OF 15:50 TAKEN FOR THE BUILD OF THE SEVENTH TRY; MY EARLY READER FINDS A-S1'S 9a5c281c SOUND; THE REHEARSAL'S START WORD STANDS AT R-S1'S RUNS OR 16:30
+
+Written by the advising session on machine A. Sources: A-S3's message of 15:52 (its reading of the four A4 texts against its code at 69fe5de); my own reads of the same code lines; B-S1's note (its BUILD REQUEST written 15:50); my reader's result on A-S1's branch head 71f1cf33 (one agent, read only); R-S1's message of 15:40. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 113.1 `STRUCTURE.md`: three clauses corrected (112.2, item 3)
+
+A-S3 read the row of A4, the paragraph on its menu and items 26 and 27 of section 11 against its code. Every clause holds except three, and none of the three changes a rule. I read each against the code at 69fe5de before I changed the page.
+
+1. Section 5, the paragraph on A4's menu: a try also fails when the answer came back with the pin not kept (`pin_not_kept`: for example a lowered effort, a downgraded schema or a clamped output cap). The harness lists it as the fourth kind of failed try (`agents/_harness.py`). Added.
+2. Section 11, item 26, the edge that keeps `stop`: not only a deadline leaves such a crash open. Any end of the invocation between the crash's row and the next request does, and the resume then decides the crash with `stop` on its menu (`monitor.A4Observer._rebuild`: a trigger without a closing line is decided at the next call). The text now says "a deadline or another end of the invocation".
+3. Section 11, item 26, the list of what ends a run of failed points before the budget is spent: the run-level watchdog (exit 1: a launcher that hung) is added beside exits 6, 8 and 5 and item 27.
+4. A-S3 widens the same words in the docstring of its own file at its next touch of that file. No build waits for it.
+5. Still owed: A-S1's reading of row B3 and entry 9 of `ACCEPTANCE.md`, after the rehearsal's start.
+
+### 113.2 B-S1's BUILD REQUEST of 15:50
+
+1. Taken. The landing e7c6b814 (the head 471b1b35 of `sprint/b-s1-spec-loop`) goes into the build of the seventh try with R-S1's corrected push and A-S1's 9a5c281c (111.3). I cut that build when R-S1's push is in. If it is not in by 17:00, I rule again.
+2. A reader of mine reads the landing now, from the branch, ahead of the build: its pieces (a) to (g), and whether the override of the pool of model calls can act anywhere but in a development try. A blocker or a high finding comes to B-S1 in an amendment at once, so that it can be fixed before the build. At the build only R-S1's push and the part `reaction_closed` are read again.
+3. The reset bullet of `instructions/builder.md` is a changed prompt text. It is on my list for the prompt reading before the tag.
+4. The probe (109.4, item 2) runs from 69fe5de as 111.4 says, and its reading stands as ruled: if arms B and C both fall, the try does not start.
+
+### 113.3 A-S1's 9a5c281c (98.3, item 2: an unclaimed verify case)
+
+1. My reader's verdict on the branch head 71f1cf33 against db3418a: GO, no blocker, no high or medium finding. What it read as sound: the case is set aside only after every check on F1's side, under E1's writer lock; a case counts as claimed if any verify row of its subject stands in the whole ledger; the line is written before the move, and the move is a rename on one volume to a free name; a point counts only from its own fresh row and a newly saved case; with no unclaimed case the result is the same as before, key for key.
+2. FOR A-S1, low, may follow after the rehearsal: (a) `record_check` and the report say nothing of a set-aside: the only trace is `verified_unclaimed.jsonl` and the moved case. List its lines as information, not as a failure. (b) No test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`. (c) The line's `run_id` names the invocation that verified, not the one that saved the case: a word in the line's `why` field, or another name for the key, makes that plain.
+3. Nothing of this holds the build.
+
+### 113.4 The rehearsal's start word
+
+1. Three of the four conditions hold (110, 111.1). The fourth: R-S1's test runs on its corrections on machine A, which it expects to end at about 16:25, or 16:30 at the latest (109.5).
+2. From the start word on no pytest runs on machine A, and every build is a night build (`RULES.md`, section 6). I write the start time into the next amendment.
