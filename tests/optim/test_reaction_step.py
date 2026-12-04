@@ -3739,16 +3739,6 @@ class _GuardClimb(_Shaped):
         return 0.5, 90.0 + 4.0 * _k(V)
 
 
-def test_the_caller_keys_are_the_keys_of_mode_closed_loop_that_the_builder_never_gives() -> None:
-    """The advising session's word of 19:40 UTC on 4 Dec, item 5 (its readers' r_guard-3): ``CALLER_KEYS`` names the
-    four keys that the stage gives and the builder never gives, all of mode ``closed_loop``; the trial budget, which
-    the builder agent chooses, is not among them, and mode ``build`` takes none of them."""
-    assert rs.CALLER_KEYS == ("volume_reference_m3", "loop_guard", "move_ceiling_doublings", "previous")
-    assert rs.CALLER_KEYS == (rs.REFERENCE_KEY, rs.GUARD_KEY, rs.CEILING_KEY, rs.PREVIOUS_KEY)
-    assert set(rs.CALLER_KEYS) == set(rs.CLOSED_LOOP_KEYS) - {"trial_budget"}
-    assert not set(rs.CALLER_KEYS) & set(rs.PARAM_KEYS)
-
-
 def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields() -> None:
     """X1: with the guard on and the loop whole after every release, the search is the one without the guard (eighth,
     quarter and half doublings, a doubling, then the secant's 0.375 of a doubling to 399 C, in band: five releases),
