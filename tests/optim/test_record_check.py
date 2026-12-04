@@ -487,6 +487,29 @@ def test_the_call_log_and_its_links(tmp_path):
     assert "A4 call a4-missing: no accepted live try" in details(record.check(), 2)
 
 
+def test_a4s_withheld_actions_change_no_item(tmp_path):
+    """The advising session's check after A-S3's 01df8e9: an event ``action_withheld`` in
+    a4_events.jsonl and the key ``withheld`` in a4_summary.json change no item's status, as
+    items 2, 6, 7 and 8 select A4's lines by their event and read named keys."""
+    record = Record(tmp_path)
+    withheld = {
+        "event": "action_withheld", "trigger_id": "t2", "kind": "cluster", "action": "stop",
+        "reason": "stop is withheld in the last phase", "phase": "densify", "phase_now": "densify",
+    }
+    record.edit_lines(
+        "search/" + "s" * 64 + "/a4_events.jsonl",
+        lambda lines: lines.extend([
+            {"event": "trigger", "trigger_id": "t2", "kind": "cluster", "eval_ids": [40, 41, 42], "at_eval_id": 42},
+            withheld,
+            {"event": "decision", "trigger_id": "t2", "kind": "cluster", "call_id": "a4-t2", "source": "llm",
+             "fallback_reason": None, "action": "continue"},
+        ]),
+    )
+    record.edit("search/" + "s" * 64 + "/" + rc.A4_SUMMARY, lambda data: data.update(withheld={"cluster: stop": 1}))
+    result = record.check()
+    assert statuses(result) == {1: "tag pending", **{n: "pass" for n in range(2, 9)}}, result
+
+
 def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
     record = Record(tmp_path)
     result = record.check(seams=seams(check_a4=lambda search, run_folder=None: a4_lines(failing=(4,))))
@@ -573,6 +596,36 @@ def test_a_resume_must_be_the_same_command(tmp_path):
     assert statuses(result)[1] == "fail"
     assert "not the same command: code_commit differ" in details(result, 1)
     assert "2 commits" in details(result, 1)
+
+
+def test_a_resume_must_keep_a4_s_caps_and_the_restart_limits(tmp_path):
+    """Amendment 84, 84.4, item 5: a resume of a run of record with A4's call cap lowered
+    (which silences A4, as its observer rebuilds the calls made), with another wall cap of
+    A4, or with other restart limits fails item 1, each by its key; a value left to the
+    code's default (None) differs from a value given; the same caps pass."""
+    caps = {"restart_limit": 12, "restart_wait_step_s": 30, "a4_max_calls": 30, "a4_wall_cap_s": 1000}
+
+    def resumed(name, **changed):
+        record = Record(tmp_path / name)
+
+        def resume(data):
+            first = data["invocations"][0]
+            launcher = {**first["launcher"], **caps}
+            data["invocations"][0] = {
+                **first, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**first, "launcher": {**launcher, **changed}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    assert "not the same command" not in details(resumed("same"), 1)
+    for key, value in (("a4_max_calls", 4), ("a4_wall_cap_s", 600), ("restart_limit", 6),
+                       ("restart_wait_step_s", None)):
+        result = resumed(key, **{key: value})
+        assert statuses(result)[1] == "fail", key
+        assert f"invocation 2 is not the same command: {key} differ" in details(result, 1)
 
 
 # -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------

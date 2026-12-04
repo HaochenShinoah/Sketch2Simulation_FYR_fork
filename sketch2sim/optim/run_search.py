@@ -1343,12 +1343,21 @@ A4_COUNTS: tuple[str, ...] = (
     "errors_by_kind",
     "not_asked",
     "not_decided",
+    "withheld",
     "restarts_by_a4",
     "restarts_by_g1",
     "drill",
 )
 """The counts of ``a4_summary.json`` (format ``a-s3-a4-summary-1``) that
-``paper_summary.json`` carries (A-S3's request 5)."""
+``paper_summary.json`` carries (A-S3's request 5). ``withheld`` came later (A-S3's
+01df8e9: the actions withheld from A4's menu, counted by trigger kind and action, once per
+trigger, such as ``stop`` at a cluster in the engine's last phase), so that the summary a
+paper cites shows how often a stop was withheld; a summary written before it reads as
+:data:`A4_COUNTS_ABSENT` says."""
+
+A4_COUNTS_ABSENT: dict[str, Any] = {"withheld": {}}
+"""What a count that an older ``a4_summary.json`` lacks reads as: no action withheld, a
+zero and never an error. A count not named here reads as None, as before."""
 
 
 def default_a4_hooks() -> A4Hooks:
@@ -1388,7 +1397,7 @@ def a4_counts(search_dir: Path, summary_file: str) -> dict[str, Any] | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return {"unreadable": f"{type(error).__name__}: {error}"}
-    counts = {k: data.get(k) for k in A4_COUNTS}
+    counts = {k: data.get(k, copy.deepcopy(A4_COUNTS_ABSENT.get(k))) for k in A4_COUNTS}
     counts["format"] = data.get("format")
     counts["file_sha256"] = paper_log.sha256_of(path)
     return counts
