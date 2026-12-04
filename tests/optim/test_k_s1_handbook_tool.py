@@ -28,13 +28,21 @@ NINE = tuple(f"SI-0{n}" for n in range(1, 10))
 
 @pytest.fixture(autouse=True)
 def no_service(monkeypatch):
-    """The fork's ``embed_texts`` fails the test if any path of the tool calls it."""
+    """The fork's ``embed_texts`` is replaced by a function that keeps each call and raises.
+    The tool runs its embedder in a thread of its own and turns any exception into
+    ``exact_only``, so the raise alone could not fail a test: the kept calls are checked
+    when the test ends."""
     from sketch2sim import llm
 
+    calls: list[tuple] = []
+
     def refuse(*args, **kwargs):
+        calls.append(args)
         raise AssertionError("the fork's embed_texts was called in a test")
 
     monkeypatch.setattr(llm, "embed_texts", refuse)
+    yield calls
+    assert calls == [], "the fork's embed_texts was called in a test"
 
 
 @pytest.fixture()
@@ -177,7 +185,10 @@ def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, change
         ("text", "x" * 301, "301 characters"),
         ("text", "", "blank"),
         ("text", "one line\nand another", "more than one line"),
-        ("quantity", "q" * 65, "longer than 64"),
+        ("text", "one line and another", "more than one line"),
+        ("text", "one line\x85and another", "more than one line"),
+        ("quantity", "q" * (hb.MAX_LABEL_CHARS + 1), f"longer than {hb.MAX_LABEL_CHARS}"),
+        ("unit", "k Pa", "more than one line"),
         ("low", "abc", "not a number"),
         ("typical", "inf", "not finite"),
         ("low", "70", "low must be below high"),
@@ -202,10 +213,30 @@ def test_the_loader_refuses_a_card(files, column, value, words):
 def test_a_card_at_the_longest_sentence_is_taken(files):
     def change(rows):
         rows[8]["text"] = "y" * hb.MAX_SENTENCE_CHARS
+        rows[8]["quantity"] = "q" * hb.MAX_LABEL_CHARS
         return rows
 
     rewrite_cards(files[0], change)
     assert "SI-09" in [card.card_id for card in hb.load_cards(*files).cards]
+
+
+def test_two_cards_without_an_id_refuse_only_themselves(files):
+    def change(rows):
+        rows[0]["card_id"] = rows[1]["card_id"] = ""
+        return rows
+
+    rewrite_cards(files[0], change)
+    loaded = hb.load_cards(*files)
+    assert loaded.error is None and len(loaded.cards) == 7
+    assert sum("(no id)" in problem for problem in loaded.problems) == 2
+
+
+def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
+    with open(files[1], "a", encoding="utf-8", newline="") as handle:
+        handle.write(f"{hb.STAND_IN_SOURCE},,1,0,0,a made-up line\n")
+    loaded = hb.load_cards(*files)
+    assert loaded.error is None and len(loaded.cards) == 9
+    assert sum("no source or no locator_prefix" in problem for problem in loaded.problems) == 1
 
 
 # -- stage 1 and stage 2 ---------------------------------------------------------------------------
@@ -276,8 +307,9 @@ def test_the_vector_cache_holds_no_card_text_and_no_forbidden_key(files, ctx):
     assert tuple(cache) == hb.VECTOR_KEYS
     assert cache["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
     assert cache["embedding_model"] == MODEL and cache["text_form"] == hb.TEXT_FORM
-    assert tuple(sorted(cache["card_vectors"])) == NINE
-    assert len(cache["query_vectors"]) == 2
+    loaded = hb.load_cards(*files)
+    assert sorted(cache["card_vectors"]) == sorted(hb.text_key(hb.card_embed_text(card)) for card in loaded.cards)
+    assert len(cache["card_vectors"]) == 9 and len(cache["query_vectors"]) == 2
     for card in hb.FIXTURE_CARDS:
         assert card.text not in raw and card.locator not in raw
     keys: set[str] = set()
@@ -304,6 +336,66 @@ def test_a_cache_of_another_file_model_or_form_is_not_used(files, ctx, field):
     assert len(embedder.calls[0]) == 9 + 1 and got.mode == "embedding"
 
 
+def test_a_partial_cache_embeds_only_the_cards_it_lacks(files, ctx):
+    embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    path = ctx.log_dir / hb.VECTORS_FILE
+    cache = json.loads(path.read_text(encoding="utf-8"))
+    card = hb.FIXTURE_CARDS[0]
+    del cache["card_vectors"][hb.text_key(hb.card_embed_text(card))]
+    path.write_text(json.dumps(cache), encoding="utf-8")
+    embedder = hb.StandInEmbedder()
+    got = embedding_tool(files, embedder)(ctx, "a1", [HEATER_OUT])
+    assert embedder.calls == [[hb.card_embed_text(card)]] and got.mode == "embedding"
+
+
+def test_a_changed_meaning_embeds_its_cards_again(files, ctx, monkeypatch):
+    embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    changed = {**hb.TOPICS, "pressure_drop": "a changed made-up meaning"}
+    monkeypatch.setattr(hb, "TOPICS", types.MappingProxyType(changed))
+    embedder = hb.StandInEmbedder()
+    embedding_tool(files, embedder)(ctx, "a1", [HEATER_OUT])
+    again = [card for card in hb.load_cards(*files).cards if card.topic == "pressure_drop"]
+    assert again and embedder.calls == [[hb.card_embed_text(card) for card in again]]
+
+
+@pytest.mark.parametrize("raw", ["not json", "[" * 100000, '{"card_vectors": 1}'])
+def test_a_cache_that_cannot_be_read_is_written_again(files, ctx, raw):
+    path = ctx.log_dir / hb.VECTORS_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(raw, encoding="utf-8")
+    embedder = hb.StandInEmbedder()
+    got = embedding_tool(files, embedder)(ctx, "a1", [HEATER_OUT])
+    assert got.mode == "embedding" and len(embedder.calls[0]) == 9 + 1
+    assert tuple(json.loads(path.read_text(encoding="utf-8"))) == hb.VECTOR_KEYS
+
+
+def test_the_cache_keeps_what_another_call_wrote_meanwhile(files, ctx):
+    embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    path = ctx.log_dir / hb.VECTORS_FILE
+    inner = hb.StandInEmbedder()
+
+    def embedder(texts, model):  # another agent call writes the cache while this one embeds
+        cache = json.loads(path.read_text(encoding="utf-8"))
+        cache["query_vectors"]["a made-up query of another call"] = [1.0, 0.0]
+        path.write_text(json.dumps(cache), encoding="utf-8")
+        return inner(texts, model)
+
+    embedding_tool(files, embedder)(ctx, "a1", [COLUMN_REFLUX])
+    queries = json.loads(path.read_text(encoding="utf-8"))["query_vectors"]
+    assert "a made-up query of another call" in queries and len(queries) == 3
+
+
+def test_cached_vectors_of_another_length_end_exact_only(files, ctx):
+    embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    path = ctx.log_dir / hb.VECTORS_FILE
+    cache = json.loads(path.read_text(encoding="utf-8"))
+    cache["card_vectors"] = {key: [1.0, 0.0] for key in cache["card_vectors"]}
+    path.write_text(json.dumps(cache), encoding="utf-8")
+    got = embedding_tool(files)(ctx, "a1", [COLUMN_REFLUX])  # a new query, embedded at the stand-in's length
+    assert got.mode == "exact_only" and got.ids == ("SI-04",)
+    assert "not of one length" in log_lines(ctx)[-1]["error"]
+
+
 def test_the_log_line(files, ctx):
     embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
     first, second = log_lines(ctx)
@@ -313,13 +405,19 @@ def test_the_log_line(files, ctx):
     assert first["agent"] == "a1" and (first["query_index"], first["queries_in_call"]) == (0, 2)
     assert (first["unit_kind"], first["hysys_type"], first["decision"]) == HEATER_OUT
     assert (first["match_unit_kind"], first["match_topic"], first["problem"]) == ("heater", "outlet_temperature", None)
+    book = {card.card_id: card for card in hb.FIXTURE_CARDS}
+
+    def entry(card_id, stage, score):  # the book and the locator stay in the log (section 3, items 7 and 9)
+        return {"card_id": card_id, "stage": stage, "score": score, "source": book[card_id].source, "locator": book[card_id].locator}
+
     assert first["returned"] == [
-        {"card_id": "SI-05", "stage": "exact", "score": None},
-        {"card_id": "SI-06", "stage": "exact", "score": None},
-        {"card_id": "SI-08", "stage": "nearest", "score": 0.8},
-        {"card_id": "SI-09", "stage": "nearest", "score": 0.2},
-        {"card_id": "SI-01", "stage": "nearest", "score": 0.0},
+        entry("SI-05", "exact", None),
+        entry("SI-06", "exact", None),
+        entry("SI-08", "nearest", 0.8),
+        entry("SI-09", "nearest", 0.2),
+        entry("SI-01", "nearest", 0.0),
     ]
+    assert first["returned"][0]["locator"] == f"{hb.STAND_IN_PREFIX} rule 5"
     assert first["cut"] == [] and first["mode"] == "embedding" and first["embedding_model"] == MODEL
     assert (first["cards_for_query"], second["cards_for_query"]) == (5, 4)
     assert first["cards_for_call"] == second["cards_for_call"] == 9
@@ -334,13 +432,25 @@ def test_the_log_line(files, ctx):
     assert (first["card_file_error"], first["cards_refused"]) == (None, 2)
 
 
-def test_a_refused_query_is_logged_without_its_free_text(files, ctx):
-    got = embedding_tool(files)(ctx, "builder", [(None, "heaterop", "Heater E-1 outlet"), (None, "heaterop", "duty")])
+@pytest.mark.parametrize(
+    ("agent", "query", "problem"),
+    [
+        ("builder", (None, "heaterop", "Widget E-1 outlet"), "the field decision is not an identifier (a closed field)"),
+        ("builder", ("Widget", "T100", "widget_fraction"), hb.NOT_IN_TABLE),  # shaped as identifiers, on no list
+        ("a1", ("heater\n", "heaterop", "outlet_temperature"), "the field unit_kind is not an identifier (a closed field)"),
+        ("Widget E-1 outlet", HEATER_OUT, hb.NO_WIRED_AGENT),
+    ],
+)
+def test_no_free_text_reaches_the_log(files, ctx, agent, query, problem):
+    got = embedding_tool(files)(ctx, agent, [query, (None, "heaterop", "duty")])
     assert got.by_query[0] == ()
     (line, _) = log_lines(ctx)
-    assert line["decision"] is None and "not an identifier" in line["problem"]
-    assert line["returned"] == [] and line["match_topic"] is None
-    assert "Heater E-1" not in (ctx.log_dir / hb.LOG_FILE).read_text(encoding="utf-8")
+    assert line["problem"] == problem and line["returned"] == [] and line["match_topic"] is None
+    assert line["agent"] == (agent if agent in hb.AGENTS else None)
+    assert line["unit_kind"] in (None, "heater") and line["hysys_type"] in (None, "heaterop")
+    raw = (ctx.log_dir / hb.LOG_FILE).read_text(encoding="utf-8")
+    for text in ("Widget", "E-1", "T100", "widget_fraction", "heater\\n"):
+        assert text not in raw
 
 
 def test_a_call_with_no_resolvable_query_makes_no_embedding_call(files, ctx):
@@ -350,16 +460,43 @@ def test_a_call_with_no_resolvable_query_makes_no_embedding_call(files, ctx):
     assert embedder.calls == [] and pins.calls == []
     assert not (ctx.log_dir / hb.VECTORS_FILE).exists()
     (line,) = log_lines(ctx)
-    assert "not in the table of basis" in line["problem"] and line["error"] is None
+    assert line["problem"] == hb.NOT_IN_TABLE and line["error"] is None
+    assert (line["unit_kind"], line["hysys_type"], line["decision"]) == ("column", "distillation", None)
 
 
 def test_the_cap_per_decision_never_cuts_an_exact_card(files, ctx, monkeypatch):
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 1)
     got = make_tool(files)(ctx, "reviewer", [("column", "distillation", "review")])  # the guard: exact only
-    assert got.by_query == (("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07"),)
+    assert got.by_query == (("SI-01", "SI-02", "SI-03", "SI-04", "SI-06"),)
     (line,) = log_lines(ctx)
     assert line["cut"] == [] and line["over_cap"] is True
-    assert (line["cards_for_query"], line["cards_for_call"], line["max_cards_per_decision"]) == (6, 6, 1)
+    assert (line["cards_for_query"], line["cards_for_call"], line["max_cards_per_decision"]) == (5, 5, 1)
+
+
+def test_the_review_leaves_each_undecided_topic_to_stage_two(tmp_path, ctx):
+    """Amendment 125, section 6: a card of each topic that no wired agent decides is not returned
+    for ``review`` by stage 1, and can still be returned by stage 2."""
+    assert hb.UNDECIDED_TOPICS == ("sizing", "structure", "general")
+    extra = tuple(
+        hb.Card(f"SI-{n}", "column", topic, f"A made-up rule for tests on a made-up {topic} choice.",
+                f"made_up_{topic}", "-", None, None, None, hb.STAND_IN_SOURCE, f"{hb.STAND_IN_PREFIX} rule {n}")
+        for n, topic in ((12, "structure"), (13, "general"))
+    )
+    files = hb.write_fixture_files(tmp_path / "files", (*hb.FIXTURE_CARDS, *extra))
+    undecided = {"SI-07": "sizing", "SI-12": "structure", "SI-13": "general"}
+    loaded = hb.load_cards(*files)
+    assert {card.card_id: card.topic for card in loaded.cards if card.topic in hb.UNDECIDED_TOPICS} == undecided
+    review = ("column", "distillation", "review")
+
+    exact = make_tool(files)(ctx, "reviewer", [review])  # the guard: stage 1 only
+    assert exact.mode == "exact_only" and exact.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06")
+
+    got = embedding_tool(files)(ctx, "reviewer", [review])
+    stages = {card["card_id"]: card["stage"] for card in got.cards}
+    assert got.mode == "embedding"
+    assert [card_id for card_id, stage in stages.items() if stage == "exact"] == list(exact.ids)
+    assert {card_id: stages.get(card_id) for card_id in undecided} == dict.fromkeys(undecided, "nearest")
+    assert hb.cap_bounds(loaded.cards) == (5, 11)  # the bound per decision counts no undecided card
 
 
 @pytest.mark.parametrize(
@@ -394,12 +531,16 @@ def test_the_caps_margin_check_fails_on_four_made_up_cards(tmp_path, monkeypatch
     loaded = hb.load_cards(*hb.write_fixture_files(tmp_path / "four", hb.FIXTURE_CARDS[:4]))
     assert [card.card_id for card in loaded.cards] == ["SI-01", "SI-02", "SI-03", "SI-04"]
     assert hb.cap_bounds(loaded.cards) == (4, 4)  # column: three cards and the one of any
-    assert hb.cap_margin_problems(loaded.cards) == []
+    assert hb.cap_bounds(hb.STAND_IN_CARDS) == (5, 7)  # SI-07, of the topic sizing, is not counted
+    assert hb.cap_margin_problems(loaded.cards) == [] and hb.label_margin_problem(loaded.cards) is None
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 3)
     monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 3)
+    monkeypatch.setattr(hb, "MAX_LABEL_CHARS", 3)
     problems = hb.cap_margin_problems(loaded.cards)
     assert len(problems) == 2
     assert "bound_per_decision (4)" in problems[0] and "bound_per_call (4)" in problems[1]
+    longest = max(len(text) for card in loaded.cards for text in (card.quantity, card.unit))
+    assert hb.label_margin_problem(loaded.cards) == f"the label limit (3) is below three times the longest label ({longest})"
 
 
 # -- failures: every retrieval of the agent call is exact_only ----------------------------------------
@@ -414,6 +555,7 @@ def test_the_caps_margin_check_fails_on_four_made_up_cards(tmp_path, monkeypatch
         (hb.StandInEmbedder(vectors=lambda texts: [[float("nan")]] * len(texts)), "not finite"),
         (hb.StandInEmbedder(vectors=lambda texts: ["abc"] * len(texts)), "no list of lists of numbers"),
         (hb.StandInEmbedder(vectors=lambda texts: None), "no list of lists of numbers"),
+        (hb.StandInEmbedder(vectors=lambda texts: [[10**400]] * len(texts)), "no list of lists of numbers"),
     ],
 )
 def test_a_failed_embedding_call_ends_exact_only(files, ctx, embedder, words):
@@ -425,6 +567,17 @@ def test_a_failed_embedding_call_ends_exact_only(files, ctx, embedder, words):
         assert line["mode"] == "exact_only" and words in line["error"]
         assert line["embedding_model"] == MODEL and all(item["stage"] == "exact" for item in line["returned"])
     assert not (ctx.log_dir / hb.VECTORS_FILE).exists()
+
+
+def test_any_error_in_stage_two_ends_exact_only_with_the_exact_cards(files, ctx, monkeypatch):
+    def broken(*args):
+        raise KeyError("a made-up key")
+
+    monkeypatch.setattr(hb, "query_embed_text", broken)
+    got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
+    assert got.mode == "exact_only" and got.by_query == (("SI-05", "SI-06"), ("SI-04",))
+    for line in log_lines(ctx):
+        assert line["error"].startswith("stage 2 failed: KeyError") and line["mode"] == "exact_only"
 
 
 def test_the_deadline_ends_the_call_exact_only(files, ctx, monkeypatch):
@@ -515,6 +668,7 @@ def test_a_live_call_uses_the_forks_embedder_and_model(files, ctx, monkeypatch):
 
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(hb.LIVE_ENV, "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)  # were the patch below bypassed, the fork's call fails closed
     stand_in = hb.StandInEmbedder()
     monkeypatch.setattr(llm, "embed_texts", stand_in)
     ctx.live = True
@@ -528,11 +682,13 @@ def test_a_live_call_uses_the_forks_embedder_and_model(files, ctx, monkeypatch):
 # -- the entry point ----------------------------------------------------------------------------------
 
 
-def test_no_log_folder_no_file_and_no_embedding(files):
+def test_no_log_folder_no_file_and_no_embedding(files, tmp_path):
     embedder = hb.StandInEmbedder()
     got = embedding_tool(files, embedder)(None, "a1", [HEATER_OUT])
     assert got.mode == "exact_only" and got.ids == ("SI-05", "SI-06") and got.seqs == ()
     assert embedder.calls == []
+    assert [path.name for path in tmp_path.iterdir()] == ["files"]  # nothing written beside the three files
+    assert sorted(path.name for path in (tmp_path / "files").iterdir()) == sorted(path.name for path in files)
 
 
 def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
@@ -541,9 +697,43 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
 
     monkeypatch.setattr(hb, "load_cards", broken)
     got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
-    assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only" and got.seqs == ()
+    assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only"
+    assert got.record["error_class"] == "RuntimeError" and got.seqs == (1, 2) and got.record["seqs"] == [1, 2]
+    lines = log_lines(ctx)
+    assert [line["problem"] for line in lines] == [hb.TOOL_FAILED, hb.TOOL_FAILED]
+    assert all(line["error"] == "the tool failed: RuntimeError" for line in lines)
     assert "the retrieval failed" in capsys.readouterr().err
     assert hb.HandbookTool()(ctx, "a1", None).by_query == ()
+
+
+def test_queries_that_raise_when_read_give_no_card(files, ctx):
+    def queries():
+        yield HEATER_OUT
+        raise ValueError("a made-up error of the caller's queries")
+
+    got = embedding_tool(files)(ctx, "a1", queries())
+    assert got.by_query == () and got.ids == () and got.record["error_class"] == "ValueError"
+
+
+def test_a_log_that_cannot_be_written_leaves_the_cards(files, ctx, capsys):
+    (ctx.log_dir / hb.LOG_FILE).mkdir(parents=True)  # a folder where the log file would be
+    got = make_tool(files)(ctx, "a1", [HEATER_OUT])
+    assert got.ids == ("SI-05", "SI-06") and got.seqs == () and got.record["seqs"] == []
+    assert "the log was not written" in capsys.readouterr().err
+
+
+def test_a_torn_last_line_of_the_log_is_passed_over(files, ctx):
+    tool = make_tool(files)
+    tool(ctx, "a1", [HEATER_OUT])
+    path = ctx.log_dir / hb.LOG_FILE
+    torn = b'{"seq": 2, "agent": "a1", "cut short \xe2\x82'  # a write cut short, inside a character
+    with open(path, "ab") as handle:
+        handle.write(torn)
+    second, third = tool(ctx, "a1", [HEATER_OUT]), tool(ctx, "a1", [HEATER_OUT])
+    assert (second.seqs, third.seqs) == ((2,), (3,))
+    lines = path.read_bytes().split(b"\n")
+    assert lines[1] == torn and lines[-1] == b""
+    assert [json.loads(line)["seq"] for line in lines if line and line != torn] == [1, 2, 3]
 
 
 def test_retrieve_is_the_tool_with_its_defaults(files, ctx, monkeypatch):
