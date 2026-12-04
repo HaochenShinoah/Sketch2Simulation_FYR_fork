@@ -39,6 +39,16 @@ def test_unit_kinds_are_a1s_kinds_plus_air_cooler_and_any():
     assert hb.UNIT_KINDS == (*dict.fromkeys(KIND_OF_TYPE.values()), "air_cooler", "any")
 
 
+def test_the_forks_air_cooler_has_its_kind():
+    assert dict(hb.EXTRA_TYPE_KIND) == {"aircoolerop": "air_cooler"}
+    assert not set(hb.EXTRA_TYPE_KIND) & set(hb.TYPE_KIND)
+    assert set(hb.UNIT_KINDS) - {hb.ANY} == set(hb.TYPE_KIND.values()) | set(hb.EXTRA_TYPE_KIND.values())
+    assert hb.unit_kind_of_type("aircoolerop") == "air_cooler" and hb.unit_kind_of_type("heaterop") == "heater"
+    assert hb.unit_kind_of_type("somethingop") is None and hb.unit_kind_of_type(None) is None
+    assert hb.resolve("reviewer", (None, "aircoolerop", "review")) == hb.Resolved("air_cooler", None, None)
+    assert hb.reviewer_queries(["aircoolerop"]) == [hb.CardQuery("air_cooler", "aircoolerop", "review")]
+
+
 def test_topics_hold_the_five_of_the_rows_and_the_basis_decisions():
     rows = load_handbook(HANDBOOK_CSV)
     assert len(rows) == 27
@@ -74,6 +84,7 @@ def test_settings_are_fixed_numbers():
     assert hb.K_NEAREST >= 1
     assert hb.MAX_CARDS_PER_DECISION >= 3 * hb.K_NEAREST
     assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
+    assert hb.MAX_CARDS_IN_FILE == hb.MAX_CARDS_PER_CALL  # a call over the whole file never passes the cap
     assert hb.MAX_SENTENCE_CHARS == 300
     assert hb.EMBED_DEADLINE_S == 60.0
     assert hb.EMBED_DEADLINE_S >= 3 * hb.LONGEST_MEASURED_EMBED_S
@@ -223,6 +234,43 @@ def test_the_cap_per_call_cuts_nearest_cards_first(monkeypatch):
     assert got.ids == ("SI-02", "SI-05")
     assert cut == [["SI-04"], ["SI-06"]]
     assert got.record["embedding_model"] == "m"
+
+
+def test_an_exact_card_is_never_cut(monkeypatch):
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 1)
+    cards = {card.card_id: card for card in hb.STAND_IN_CARDS}
+    column = hb.Resolved("column", None, None)
+    returned = [
+        hb.Returned(column, ((cards["SI-02"], "nearest", 0.1),)),
+        hb.Returned(column, ((cards["SI-02"], "exact", None), (cards["SI-04"], "nearest", 0.9))),
+    ]
+    got, cut = hb.assemble(returned, mode="embedding", seqs=(1, 2), card_file_sha256="x", embedding_model="m")
+    shown = {card["card_id"]: card for card in got.cards}
+    assert "SI-02" in got.ids and "SI-04" not in got.ids
+    assert (shown["SI-02"]["stage"], shown["SI-02"]["query"], shown["SI-02"]["score"]) == ("exact", 1, None)
+    assert cut == [[], ["SI-04"]]
+    assert got.by_query == (("SI-02",), ("SI-02",))
+    two_exact = [hb.Returned(column, ((cards["SI-02"], "exact", None), (cards["SI-03"], "exact", None)))]
+    both, cut = hb.assemble(two_exact, mode="exact_only", seqs=(1,), card_file_sha256="x", embedding_model=None)
+    assert both.ids == ("SI-02", "SI-03") and cut == [[]]
+    assert hb.over_caps(two_exact) == [True] and hb.over_caps(returned) == [False, False]
+
+
+def test_the_cap_per_decision_bounds_the_nearest_cards_only(monkeypatch):
+    assert hb.nearest_budget(0) == hb.K_NEAREST
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 2)
+    assert [hb.nearest_budget(n) for n in (0, 1, 2, 3)] == [2, 1, 0, 0]
+    over_one_query = [hb.Returned(hb.Resolved("column", None, None), tuple((c, "exact", None) for c in hb.STAND_IN_CARDS[1:4]))]
+    assert hb.over_caps(over_one_query) == [True]
+
+
+def test_the_caps_hold_three_times_the_bounds_of_the_commits_card_file():
+    """RULES.md rule 24 on the real card file: it runs in every build that holds K-S2's cards."""
+    if not hb.CARDS_CSV.is_file():
+        pytest.skip("K-S2's card file is not in this tree")
+    loaded = hb.load_cards()
+    assert loaded.error is None, loaded.error
+    assert hb.cap_margin_problems(loaded.cards) == [], hb.cap_bounds(loaded.cards)
 
 
 def test_the_self_check_passes(capsys):
