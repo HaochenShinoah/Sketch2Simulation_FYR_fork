@@ -164,6 +164,121 @@ def test_an_existing_set_name_is_a_named_stop() -> None:
     assert record["error"]["class"] == "stop"
 
 
+# -- amendment 59, 59.2: a call of mode build after a build --------------------------------------------------------------
+
+
+def test_a_build_after_a_build_is_refused_with_the_next_step_and_changes_nothing() -> None:
+    """The second call (a larger start volume, as in the first try of a whole case) is refused before any write, and
+    its one problem says what to do next: reset to the part's last checkpoint first, then any write, then one call;
+    and what a given volume does (the start of the search, or kept when no search runs)."""
+    hysys, _block, first = _run(ONE_BED, target=340.0)
+    assert first["error"] is None and first["ok"], first["error"]
+    length = hysys.step_case.Flowsheet.Operations.Item("Bed-A").TubeLengthValue
+    block = h.FakeBlock(hysys)
+    again = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {"beds": {"Bed-A": {"volume_m3": 9.0}}},
+                   limits=(limit(340.0),))
+    error = again["error"]
+    assert error["class"] == "stop" and error["case_changed"] is False and error["fatal"] is False
+    assert error["undo"] == {} and again["result"] is None and again["ok"] is False
+    labels = [str(e.get("label")) for e in block.log]
+    assert "hold" not in labels and "basis_manager.StartBasisChange.call" not in labels
+    assert not [e for e in block.log if e.get("access") == "put" or ".put" in str(e.get("label"))]
+    assert hysys.step_case.Flowsheet.Operations.Item("Bed-A").TubeLengthValue == length
+    [text] = error["problems"]
+    assert "'RX-9 kinetic set'" in text and "this call changed nothing" in text
+    assert ("reset to the part's last checkpoint first; then make any write the new build needs, and call the step "
+            "once with every bed value you want") in text
+    assert "volume_m3" in text and "a search by trial starts there" in text
+    assert "unless its exit already lies in the band next to the limit" in text
+    assert "(a larger trial_budget lets it try more)" in text
+    assert ("the bed ends at the trial whose exit comes nearest the limit without passing it, or at the last "
+            "trial when no trial stays within it") in text
+    assert "Without a limit, or when the bed does not solve at that volume, the bed keeps it." in text
+
+
+def test_a_build_from_a_larger_start_on_a_case_without_the_set_is_searched_into_the_same_band() -> None:
+    """What the refusal says of a given volume, where a search runs: on a case without the set (as the part's last
+    checkpoint is), a start of 9 m3 is moved by the search into the band of the limit, as the start of the rule is."""
+    _hysys, _block, first = _run(ONE_BED, target=340.0)
+    _hysys2, _block2, again = _run(ONE_BED, target=340.0, params={"beds": {"Bed-A": {"volume_m3": 9.0}}})
+    assert first["error"] is None and again["error"] is None, (first["error"], again["error"])
+    a, b = first["result"]["beds"][0], again["result"]["beds"][0]
+    assert a["met"] and b["met"] and again["ok"]
+    assert all(338.0 - 1e-9 <= bed["outlet_temperature_C"] <= 340.0 for bed in (a, b))
+    assert math.isclose(b["first_volume_m3"], 9.0, rel_tol=1e-9) and len(b["trials"]) > 1
+    assert b["volume_m3"] < 9.0 - 1.0  # the search moved the volume; the start was only where it began
+
+
+def test_a_given_volume_whose_exit_already_lies_in_the_band_is_kept_after_one_trial() -> None:
+    """The refusal's "unless its exit already lies in the band next to the limit": a start whose exit is 339 C under
+    a limit of 340 C (the fixture's volume for it) is not searched; the bed keeps it and is met."""
+    in_band = -h.StepFakeHysys.V_SCALE * math.log(1 - (339.0 - 300.0) / h.StepFakeHysys.DT_AD)
+    _hysys, _block, record = _run(ONE_BED, target=340.0, params={"beds": {"Bed-A": {"volume_m3": in_band}}})
+    assert record["error"] is None and record["ok"], record["error"]
+    bed = record["result"]["beds"][0]
+    assert len(bed["trials"]) == 1 and bed["met"]
+    assert math.isclose(bed["volume_m3"], in_band, rel_tol=1e-9)
+
+
+class _UnsolvedAbove(h.StepFakeHysys):
+    """The invented case, but a bed's outlet reads unknown above a volume (an outlet that does not solve there)."""
+
+    UNSOLVED_ABOVE_M3 = 8.0
+
+    def step_solve(self) -> None:
+        super().step_solve()
+        streams = self.step_case.Flowsheet.MaterialStreams.items
+        for name, _inlet, outlet in self.step_beds:
+            if self.step_case.Flowsheet.Operations.items[name].volume > self.UNSOLVED_ABOVE_M3:
+                streams[outlet].clear()
+
+
+def test_a_bed_that_does_not_solve_at_its_given_volume_keeps_it_and_no_search_runs() -> None:
+    """The refusal's last sentence: with a limit, a bed whose outlet is unknown at its given volume is not searched;
+    it keeps that volume and ends unsolved, a result and no error."""
+    hysys = _UnsolvedAbove(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
+                           feed=("Feed-1", 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()], {"beds": {"Bed-A": {"volume_m3": 9.0}}},
+                    limits=(limit(340.0),))
+    assert record["error"] is None, record["error"]
+    bed = record["result"]["beds"][0]
+    assert len(bed["trials"]) == 1 and not bed["solved"] and not bed["met"] and not record["ok"]
+    assert math.isclose(bed["volume_m3"], 9.0, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("label", "set_added"),
+    [
+        ("reaction_package_manager.ReactionSets.Add.call", False),
+        ("reaction_package_manager.Reactions.Add.call", True),
+        ("kinetic_reaction.Reactants.Add.call", True),
+    ],
+)
+def test_an_error_from_the_sets_add_on_before_any_put_says_the_case_changed(label: str, set_added: bool) -> None:
+    """ReactionSets.Add changes the case although it is no put, and it counts before its call, as a put does (a call
+    that raises may still have acted). An error there or after it, before the first put, may leave the set in the
+    case once the undo has ended the basis change; so the record says case_changed, and the caller resets to the
+    checkpoint. Without that, the next build would meet the refusal above."""
+    hysys = h.fake(ONE_BED)
+    block = h.FakeBlock(hysys)
+    original = block.call
+
+    def call(at, fn, record):
+        if at == label:
+            raise RuntimeError("an invented fault of the call")
+        return original(at, fn, record)
+
+    block.call = call
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {})
+    error = record["error"]
+    assert error["class"] == "RuntimeError" and error["fatal"] is False
+    assert error["undo"] == {"basis_change_ended": True, "released": True}
+    assert not [e for e in block.log if e.get("access") == "put"]
+    names = list(hysys.step_case.BasisManager.ReactionPackageManager.ReactionSets.Names)
+    assert ("RX-9 kinetic set" in names) is set_added
+    assert error["case_changed"] is True
+
+
 def test_step_defaults_rows_have_sources_and_no_bench_origin() -> None:
     rows = rs.load_defaults()
     for name in ("PFR-DIAMETER", "PFR-PRESSURE-DROP", "PFR-SEGMENTS", "BED-TRIALS", "STEP-RELEASE-S",

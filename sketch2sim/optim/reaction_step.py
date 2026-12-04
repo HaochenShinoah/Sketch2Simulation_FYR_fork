@@ -670,8 +670,10 @@ def run(
     ``ok``, ``seconds``, ``error``); the caller writes it. ``mode`` (fixed by the caller's part): ``build`` builds
     the set and sizes the beds; ``closed_loop`` sizes the existing beds in passes, at most ``max_passes`` (default:
     the row BED-PASSES-MAX). ``ok`` is the result's ``met``. After an error the step ends an open basis change and
-    releases a held solver; ``error.case_changed`` says that the case holds writes of the step (reset it to the
-    checkpoint), and ``error.fatal`` that the case cannot be used (HYSYS gone, or the undo failed)."""
+    releases a held solver; ``error.case_changed`` says that the case may hold writes of the step (a value put, or
+    the reaction set that mode build added and the reactions after it; counted before the call, since a call that
+    raises may still have acted: reset it to the checkpoint), and ``error.fatal`` that the case cannot be used
+    (HYSYS gone, or the undo failed)."""
     begun = clock()
     record: dict[str, Any] = {"step": STEP, "params": dict(params) if isinstance(params, Mapping) else params,
                               "result": None, "ok": False, "seconds": 0.0, "error": None}
@@ -726,7 +728,18 @@ def _execute(
     if components != order:
         raise ReactionStepError(f"the package lists the components {components}, not the D0 record's order {order}")
     if set_name in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
-        raise ReactionStepError(f"the case already holds a reaction set named {set_name!r}")
+        # amendment 59, 59.2: refused, not resized (sizing an existing set is mode closed_loop's); the text names the
+        # next step and what a given volume does (``_size``: a search runs only with a limit and a known start)
+        raise ReactionStepError(
+            f"the case already holds a reaction set named {set_name!r}: mode build makes its set once per case, so "
+            "this call changed nothing. To build again with other values, reset to the part's last checkpoint first; "
+            "then make any write the new build needs, and call the step once with every bed value you want. When a "
+            "bed has a limit and solves at its given volume_m3, a search by trial starts there and, unless its exit "
+            "already lies in the band next to the limit, tries other volumes (a larger trial_budget lets it try "
+            "more); the bed ends at the trial whose exit comes nearest the limit without passing it, or at the last "
+            "trial when no trial stays within it. Without a limit, or when the bed does not solve at that volume, "
+            "the bed keeps it."
+        )
     present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
     clash = [law.reaction for law in laws if law.reaction in present]
     if clash:
@@ -752,6 +765,7 @@ def _execute(
     # 2. the reaction set, one basis change under the hold
     io.hold()
     io.start_change(bm)
+    io.writes += 1  # the set and the reactions added stay in the case after the undo, as the values put do
     rset = io.call("reaction_package_manager.ReactionSets.Add.call", lambda: rpm.ReactionSets.Add(set_name), name=set_name)
     for law in laws:
         sheet = f"reactions.json:{law.reaction}"
