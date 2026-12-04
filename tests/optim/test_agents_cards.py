@@ -697,6 +697,41 @@ def test_with_the_switch_off_the_commits_tool_leaves_no_trace(tmp_path):
     _assert_no_trace_of_the_tool(run / "agents")
 
 
+def test_with_the_real_tool_a_switch_that_names_only_other_agents_leaves_no_trace(tmp_path):
+    """The readers' f_code-6 on 29cd860, first test (taken by the advising session's message of about
+    21:50, item 4): with K-S1's tool in the tree and ``ctx.handbook`` None, so that an agent that took
+    itself for on would retrieve through the real tool and leave its log, a call whose switch names
+    only other agents writes no ``handbook_log.jsonl`` and no key ``embedding`` in ``model_pin.json``:
+    the basis agent with cards {'a1'}, the reviewer with {'basis'}, A1 with {'reviewer'}. Skipped
+    where the tool is not in the tree."""
+    pytest.importorskip(TOOL_NAME)
+
+    folder = tb.make_folder(tmp_path / "basis", tb.UNITS, tb.STREAMS)
+    answers, reactions = tb.write_sheet(tmp_path / "basis", None)
+    ctx = AgentContext(log_dir=folder / "agents", call=ScriptedModel(tb.GOOD), cards=frozenset({"a1"}), handbook=None)
+    result = ba.run_basis(folder, answers, reactions, ctx=ctx, seam=tb.standin_seam(tb.UNITS)[0])
+    assert result.exit_code == 0, result
+    rec = _record_of(folder / "agents", "basis")
+    assert rec["inputs_sha256"] == OFF_PINS["basis"] and "cards" not in rec and "retrievals" not in rec
+    _assert_no_trace_of_the_tool(folder / "agents")
+
+    run = make_review_run(tmp_path / "review")
+    ctx = AgentContext(log_dir=run / "agents", call=ScriptedModel(tr.GOOD), cards=frozenset({"basis"}), handbook=None)
+    result = rv.run_review(run, ctx=ctx)
+    assert result.exit_code == 0, result
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["inputs_sha256"] == OFF_PINS["reviewer"] and "cards" not in rec and "retrievals" not in rec
+    _assert_no_trace_of_the_tool(run / "agents")
+
+    agents = tmp_path / "a1" / "run" / "agents"
+    ctx = AgentContext(log_dir=agents, call=ScriptedModel(ta.good_answer()), cards=frozenset({"reviewer"}), handbook=None)
+    result = a1.propose(a1_inputs(tmp_path / "a1"), ctx, reader=None, handbook=ta.ROWS)
+    assert result.outcome.source == "llm"
+    rec = _record_of(agents, "A1")
+    assert rec["inputs_sha256"] == OFF_PINS["A1"] and "cards" not in rec and "retrievals" not in rec
+    _assert_no_trace_of_the_tool(agents)
+
+
 # -- step 1: the basis agent's cards (the page, section 5, step 1) -----------------------------------
 
 MADE_UP_CARDS = {
