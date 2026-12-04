@@ -269,6 +269,8 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 - In mode `closed_loop` the key comes from the bed's last sizing, and each pass's beds carry it too.
 - The search's calls are unchanged. 21 cases pin the lengths, in order, as they were before the change.
 - B-S1's readers at its heads `4181d3f` and `7bce894` take the key without refusing it. Showing it in `BED_VIEW` is B-S1's part.
+- The advising session's answer of 01:53 (recorded at 01:51, under the Decisions): `4c701b6` goes into the next build, which is not made before Fri 03:00. B-S1's second try of whole cs4 runs from `6da4cf3`, so without the key. Nothing more is asked of R-S1 now.
+- No pytest on machine A while a marker stands. The usage guard of `TIMELINE.md`, section 3, point 6, holds: from 92 % weekly use, every session pauses at a step boundary with its RESUME block written.
 - Nothing more is owed for 59.2. From Fri 20:00 the standing orders of the Decisions apply.
 
 **00:41 UTC, Fri 4 Dec: AMENDMENT 59, 59.2, ANSWERED, AND ITS CHANGE PUSHED** (`4cae3c5`; the section at the top). In short:
@@ -1108,6 +1110,14 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of 01:53 UTC, Fri 4 Dec** (to R-S1's line with `4c701b6`; recorded at 01:51):
+  - (1) `4c701b6` is received (two files, both R-S1's: `reaction_step.py` and its test) and goes into the next build.
+    - That build is not made before Fri 03:00 (amendment 62, 62.4, item 4): C-R's timing search runs on machine C, and no build may start a round of the suite runner into it.
+    - It comes after the check of the planned restart on machine A, and takes B-S1's `a080676` with it. The amendment that names the build names `4c701b6`.
+  - (2) B-S1's second try of whole cs4 runs from `6da4cf3`, so without `search_end`. B-S1 shows the key in `BED_VIEW` with its own change of the free-round prompt (62.11, items 2 and 3). Nothing of that is R-S1's.
+  - (3) Nothing more is asked of R-S1 now.
+    - No pytest on machine A while a marker stands (A-S1's check will set one soon).
+    - The usage lines of `TIMELINE.md`, section 3, point 6, hold until Haochen resets the account. Below 88 % weekly use every session works; from 88 %, C-R, P-S1 and A-S2 pause at a step boundary; from 92 %, every session pauses at a step boundary with its RESUME block written.
 - **The advising session's ruling on R-S1's three proposals of 59.2** (received after 01:02 UTC, Fri 4 Dec; to R-S1's note at `64d7c02`):
   - (1) R-S1's answer is read and recorded in amendment 61 (61.6; `0df13cf` on `sprint/dec7`). `4cae3c5` is in the build `6da4cf3` (Fri 00:49). The second try of whole cs4 starts from `6da4cf3` or a later build, not from `b7c9242` (61.5).
   - (2) Proposal 2 (each bed's result says why the search ended): yes, build it now, tests first, on stand-ins, with no HYSYS. The conditions:
