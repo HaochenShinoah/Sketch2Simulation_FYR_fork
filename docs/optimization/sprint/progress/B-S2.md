@@ -2,6 +2,16 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 07:26 UTC: ONE LIVE CHECK OF THE RANKING IS GRANTED, from the next build, on the same stored input as the check at da2e270** (the advising session's message received at about 07:25).
+- 8bdf6f2c is taken for the next build. The three answers to its reader's points stand, and they go into the amendment in B-S2's words. Layout (c) is settled.
+- The check is one call of the basis agent from the build that the advising session names: a night build, since A-S1's marker rises at about 07:40. It is no HYSYS run, so it does not wait for the build's suite reading.
+  - The input: a new folder `logs\notes_A\b-s2_basis_5` holding byte copies of the `fork` folder of `b-s2_basis_4`. Today's folder, with its call and its model pin, stays as it is.
+  - The advising session expects the agent's first answer to be refused on the gas line, then the problem line it sees, then the second try. The agent reads the new prompt and may tear after the compressor at once; the line reports what happens.
+  - The line to the advising session: the tries, the problem line as the agent saw it, the tears by their units, and what `tear_cuts_feed` recorded.
+- Where a run folder holds these records: section "The ranked tear check", block "Where a reader of a run folder finds the record".
+- Until then nothing is owed. No pytest on machine A from the advising session's start message to A-S1 until A-S1's marker falls (about 11:15).
+- Row 21 of "Live model calls" had lost its folder name to an escape in a script; it reads `logs\notes_A\b-s2_basis_4` again.
+
 **Fri 4 Dec, about 07:23 UTC: B-S2 PUSHED 8bdf6f2c. The ranked tear check: on each cycle a tear must rank first, by lying on no once-through path, then by the fewest units cut off, then by the fewest links lost; all units count** (the advising session's messages of about 06:46, item 3, and 07:05; section "The ranked tear check" below).
 - Pushed at 07:23:52 without a further line, as the message of about 06:46 allows. Held as fe4acbb; the review's points were fixed once in 8bdf6f2c.
 - Tests:
@@ -304,6 +314,16 @@ Section "Questions for Haochen".
   - `tear_cuts_feed.<stream>` (source code) names the units that see no fresh feed while the Recycle is open: the reactor and the units after it up to the exchanger. They start on the Recycle's seed only.
   - The check never refuses a cycle's only stream that can take a Recycle.
   - The stand-in test of a replaced tank shows the same path. With the return out of the ranking, the stream that ranks first still cuts a unit off and lies on a once-through path. It is accepted and recorded by both choices.
+
+**Where a reader of a run folder finds the record** (the advising session's message of about 07:25: "That record is the sign to look for in a run").
+- **`tear_cuts_feed`** is in `<run folder>\basis\<run_id>\basis_block.json`, in the list `choices`.
+  - Its entry has `what` "tear_cuts_feed.<stream>", `value` the units cut off, a `reason`, `source` "code" and `call_id` null.
+  - `tear_waiver.<stream>` and `tear_check.once_through` stand in the same list.
+- **A refused tear's problem line** is in the agent record `<run folder>\agents\basis_<call_id>.json`:
+  - under `errors` (one list per try) and `transcript.tries[k].problems`;
+  - as the agent saw it, in the next try's `transcript.tries[k+1].user_prompt`, after "The checks in code found these problems:".
+  - The try's line in `agents\llm_calls.jsonl` holds it too, as `validation_errors`.
+- **After three refused tries** the stage writes `basis\<run_id>\questions.json` instead of the block.
 
 **The reader's three points** (the advising session's reader on the tear check at da2e270, message of about 07:06: "go, no blocker").
 1. **The port that a tear enters.**
@@ -2006,8 +2026,7 @@ Count: **21**. Each line: time (UTC), agent, check folder, call id, tries, outco
 18. Thu 3 Dec 19:04:36, `A1` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a1_3`, `20261203T190436Z-2899c8`, 1 try, accepted (same section).
 19. Thu 3 Dec 19:04:37, `A3` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a3_2`, `20261203T190437Z-5bd7ac`, 1 try, accepted (same section).
 20. Fri 4 Dec 01:04:13, `A1` on `gpt-6.2-astra` (the live check of 202a9a3, build 6da4cf3; amendment 61, 61.3), `logs\notes_A\b-s2_a1_4`, `20261204T010413Z-6afdd5`, 1 try, accepted; the first call with a line in `agents/llm_answers.jsonl`, whose `answered_model` reads `gpt-6.2-astra` (the top of this note). The 10th of the 24 agent-check calls.
-21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs
-otes_A-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
+21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs\notes_A\b-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
 
 ## Proposed PARTS lines
 
@@ -2056,6 +2075,17 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message received at about 07:25 on Fri 4 Dec**: received.
+  - 8bdf6f2c is taken for the next build. The three answers to its reader's points stand as given and go into the amendment in B-S2's words:
+    - no difference from D0 can be reached with today's types;
+    - ranking first on one cycle is enough;
+    - added outlets can only add once-through paths.
+  - Layout (c) is settled: a return into a two-sided exchanger takes a Recycle and cuts no unit off, so the ranking chooses it. Where only the feed-side stream takes one, the check accepts it and records `tear_cuts_feed`. That record is the sign to look for in a run, and the note says where a reader of a run folder finds it.
+  - Its word for ONE live check of the ranking, from the next build, on the same stored input as today's check. It should show the agent's first answer refused on the gas line, the problem line it then sees, and the second try.
+    - The advising session names the build when it is made: a night build, since A-S1's marker rises at about 07:40.
+    - The check is no HYSYS run, so it does not wait for the build's suite reading.
+    - The line: the tries, the problem line as the agent saw it, the tears by their units, and what `tear_cuts_feed` recorded.
+  - Until then nothing is owed. No pytest on machine A from its start message to A-S1 until A-S1's marker falls (about 11:15).
 - **The advising session's messages of about 06:57, 07:05 and 07:06 on Fri 4 Dec**: received.
   - About 06:57: "THE BUILD IS da2e270". It asks for the live check of the basis agent from that build, with a line before 07:35: the tries, whether the answer was accepted, where each tear lies, the waiver, and the problem line if refused. Made from 06:57 to 06:58, and passed (the block of about 07:00 at the top of this note).
   - About 07:05: "build it as specified, ALL units count". It accepts that on the bench the gas tear moves from before the recycle compressor to after it. No other count.
