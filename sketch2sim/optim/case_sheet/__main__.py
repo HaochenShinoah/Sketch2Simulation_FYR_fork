@@ -1,0 +1,99 @@
+"""The command line of the converter: ``python -m sketch2sim.optim.case_sheet COMMAND``.
+
+Each problem is printed as one JSON line on standard output. A usage error prints the
+fixed usage text and the line ``{"code": "usage"}`` (exit 2), and never echoes what was
+typed. No command prints a traceback: an error of the converter itself prints the line
+``{"code": "internal"}`` and ends with exit 5.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import warnings
+from typing import Any, NoReturn
+
+USAGE, INTERNAL, INTERRUPTED = 2, 5, 130
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:  # noqa: ARG002 - the message may echo input
+        sys.stderr.write(self.format_usage())
+        _print({"code": "usage"})
+        raise SystemExit(USAGE)
+
+
+def _print(line: dict[str, Any]) -> None:
+    sys.stdout.write(json.dumps(line, ensure_ascii=True) + "\n")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = _Parser(prog="python -m sketch2sim.optim.case_sheet",
+                     description="The case workbook and its converter.")
+    commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
+    new = commands.add_parser("new", help="write the empty workbook")
+    new.add_argument("dest")
+    check = commands.add_parser("check", help="read and check a workbook; write nothing")
+    check.add_argument("workbook")
+    to_json = commands.add_parser("to-json", help="write the JSON files and the record")
+    to_json.add_argument("workbook")
+    to_json.add_argument("--out", required=True)
+    to_json.add_argument("--source-sheet", dest="source_sheet")
+    from_json = commands.add_parser("from-json", help="write the workbook that holds the files")
+    from_json.add_argument("--answers", required=True)
+    from_json.add_argument("--reactions")
+    from_json.add_argument("--record")
+    from_json.add_argument("dest")
+    roundtrip = commands.add_parser("roundtrip", help="from-json then to-json, in memory")
+    roundtrip.add_argument("--answers", required=True)
+    roundtrip.add_argument("--reactions")
+    compare = commands.add_parser("compare", help="a workbook's content against the files")
+    compare.add_argument("--workbook", required=True)
+    compare.add_argument("--answers", required=True)
+    compare.add_argument("--reactions")
+    commands.add_parser("self-check", help="the converter's own check, in memory")
+    return parser
+
+
+def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
+    from . import commands
+
+    if args.command == "new":
+        return commands.run_new(args.dest)
+    if args.command == "check":
+        return commands.run_check(args.workbook)
+    if args.command == "to-json":
+        return commands.run_to_json(args.workbook, args.out, args.source_sheet)
+    if args.command == "from-json":
+        return commands.run_from_json(args.answers, args.reactions, args.dest, args.record)
+    if args.command == "roundtrip":
+        return commands.run_roundtrip(args.answers, args.reactions)
+    if args.command == "compare":
+        return commands.run_compare(args.workbook, args.answers, args.reactions)
+    from . import selfcheck
+
+    return selfcheck.run()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            code, lines = _run(args)
+    except KeyboardInterrupt:
+        return INTERRUPTED
+    except Exception:  # noqa: BLE001 - an error of the converter is named, never shown
+        _print({"code": "internal"})
+        return INTERNAL
+    for line in lines:
+        _print(line)
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(INTERRUPTED)

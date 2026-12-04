@@ -1,0 +1,170 @@
+"""Tables in memory, problem lines, and the rules of a cell's content.
+
+A :class:`Table` is one sheet as rows of cells: the reader makes it from a workbook, and
+``from-json`` makes it from the two JSON files before it writes the workbook. The rules of
+a cell's content (:func:`check_cells`) are the same for both, so ``from-json`` refuses
+what ``check`` would refuse, naming the same cell.
+
+A :class:`Problem` is one line of a command's output. It names a code and a place: a sheet
+and a cell, or a file and a key path. It never holds a value, an id or a label of the
+sheet: a key path names a key of the two formats by its name and any other key (a
+component, a constant) by its position.
+"""
+
+from __future__ import annotations
+
+import datetime
+import math
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from openpyxl.utils import get_column_letter
+
+from . import catalogue as cat
+
+__all__ = [
+    "Problem",
+    "Table",
+    "check_cells",
+    "is_number",
+    "is_whole",
+    "make_table",
+    "number_survives",
+]
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One problem: a code and a place (sheet and cell, or file and key path)."""
+
+    code: str
+    sheet: str | None = None
+    cell: str | None = None
+    file: str | None = None
+    where: str | None = None
+    extra: tuple[tuple[str, str], ...] = ()
+
+    def line(self) -> dict[str, str]:
+        """The output line: ``code`` first, then the place, in a fixed order."""
+        out = {"code": self.code}
+        for key in ("sheet", "cell", "file", "where"):
+            value = getattr(self, key)
+            if value is not None:
+                out[key] = value
+        out.update(self.extra)
+        return out
+
+
+def is_number(value: Any) -> bool:
+    """A number of JSON: an int or a float, never a bool."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_whole(value: Any) -> bool:
+    """A whole number: an int, or a finite float with no fraction."""
+    if not is_number(value):
+        return False
+    return isinstance(value, int) or (math.isfinite(value) and float(value).is_integer())
+
+
+def number_survives(value: Any) -> bool:
+    """Whether a number comes back from a cell as the same number.
+
+    openpyxl writes a number with '%.16g' and reads it back as an int when the text has
+    no '.', 'e' or 'E', else as a float; Excel keeps at most 17 significant digits too.
+    A float that needs 17 significant digits changes in value, and so does an int of more
+    than 16 digits.
+    """
+    if not is_number(value) or not math.isfinite(value):
+        return False
+    text = "%.16g" % value
+    back: int | float = float(text) if any(c in text for c in ".eE") else int(text)
+    return back == value
+
+
+_NUMBER_TEXT = re.compile(r"[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?%?", re.ASCII)
+_DATES = (datetime.datetime, datetime.date, datetime.time, datetime.timedelta)
+
+
+def _number_text(text: str) -> bool:
+    return _NUMBER_TEXT.fullmatch(text.strip()) is not None
+
+
+@dataclass
+class Table:
+    """One sheet as rows: ``rows`` holds (row number, {column: value}) for each row that
+    is not blank; an absent column is an empty cell."""
+
+    sheet: cat.Sheet
+    letters: dict[str, str]
+    rows: list[tuple[int, dict[str, Any]]] = field(default_factory=list)
+
+    def cell(self, row: int, column: str) -> str:
+        """The address of a cell, such as ``G7``."""
+        return f"{self.letters[column]}{row}"
+
+    def problem(self, code: str, row: int, column: str | None = None) -> Problem:
+        """A problem at a cell, or at the row's first cell when no column is named."""
+        name = column if column is not None else self.sheet.columns[0].name
+        return Problem(code, sheet=self.sheet.name, cell=self.cell(row, name))
+
+
+def make_table(sheet: cat.Sheet, rows: Iterable[Mapping[str, Any]]) -> Table:
+    """A table in the catalogue's column order, its rows numbered from 2."""
+    letters = {c.name: get_column_letter(i) for i, c in enumerate(sheet.columns, 1)}
+    table = Table(sheet, letters)
+    for number, row in enumerate(rows, 2):
+        table.rows.append((number, dict(row)))
+    return table
+
+
+def _kind_of(sheet: cat.Sheet, column: cat.Column, row: Mapping[str, Any]) -> str:
+    if column.kind != cat.VALUE:
+        return column.kind
+    kind = cat.value_kind(row.get("quantity"))
+    return {cat.COMPOSITION: cat.COMPOSITION, cat.TEXT: cat.TEXT, cat.COUNT: cat.COUNT}.get(
+        kind, cat.NUMBER
+    )
+
+
+def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
+    """The code of what is wrong with a cell's value for its kind; None when it fits.
+
+    ``value`` is a value of Python as the cell holds it (str, int, float or bool); an
+    empty cell is never passed.
+    """
+    if isinstance(value, _DATES):
+        return "date"
+    if kind == cat.COMPOSITION:
+        return "composition_value"
+    if kind in (cat.TEXT, cat.WORD):
+        if not isinstance(value, str):
+            return "not_text"
+        if kind == cat.WORD and value not in column.choices:
+            return "not_in_list"
+        return None
+    # NUMBER or COUNT
+    if isinstance(value, str):
+        return "number_text" if _number_text(value) else "not_number"
+    if not is_number(value) or not math.isfinite(value):
+        return "not_number"
+    if kind == cat.COUNT and not is_whole(value):
+        return "not_whole"
+    return None
+
+
+def check_cells(tables: Mapping[str, Table]) -> list[Problem]:
+    """The problems of the cells' contents: a text where a number belongs, number text, a
+    word outside its list, a count that is not whole, a value on a composition's row."""
+    problems: list[Problem] = []
+    for table in tables.values():
+        for number, row in table.rows:
+            for column in table.sheet.columns:
+                if column.name not in row:
+                    continue
+                code = cell_problem(_kind_of(table.sheet, column, row), column, row[column.name])
+                if code:
+                    problems.append(table.problem(code, number, column.name))
+    return problems
