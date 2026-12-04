@@ -2,6 +2,21 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 07:00 UTC: THE LIVE CHECK OF THE BASIS AGENT AT da2e270 PASSED. Accepted on try 1, no refused try, no waiver, and every tear lies on a stream that returns into its loop** (the advising session's message of about 06:57: "THE BUILD IS da2e270 ... Make the live check of the basis agent from it now"; line sent at about 06:59).
+- The build: da2e270 on `sprint/int-gen-1` (pushed 06:56). It holds ad1ecf2d (`git merge-base --is-ancestor`), R-S1's c8e98ab and B-S1's bb98565. Its `basis_agent.py`, `basis.md`, `completion.py`, `_harness.py`, `llm.py` and `config.py` equal ad1ecf2d's (blobs 6101deba, 39bfabbf, 0cf37117, a469d217, fcda9893, 7d379960).
+- The switch (`RULES.md`, section 6): `C:\work\wt_b-s2_runs` moved from 6da4cf3 to da2e270 at 06:57:34 (`git checkout --detach`). `git status --porcelain` was empty before, after the switch and after the call. The key file's existence was checked; it was not read.
+- The input: `logs\notes_A\b-s2_basis_4` (made at 06:34), byte copies of the four fork files of `b-s2_basis_3`, R-S1's fork record, with their hashes equal to R-S1's list. The cs4 sheet of the build: `answers.json` 8cc1478c… and `reactions.json` a48658bd…, the same as at P2.
+- A check without a call: the build's module imports from the runs folder, with `WALK_CAP` 100000 and the fold in the seam. The basis agent has no dry run of its own.
+- The call: 20261204T065753Z-fd9bdd on `gpt-6.2-astra`, from 06:57:53 to 06:58:32. Exit 0, block written, source llm, 1 try, accepted. `llm_calls.jsonl` and `llm_answers.jsonl` hold one line each (answered_model `gpt-6.2-astra`, response_id filled).
+- The tears, all on no once-through path (the build's `once_through` marks none of them):
+  - 'P-101A/B return to V-101': from TEE_FROM_P-101A/B into V-101 (RCY-1);
+  - S11: from T-101 into V-101 (RCY-2);
+  - S8: from TEE_FROM_V-102_OVERHEAD into C-101A/B (RCY-3).
+- The block: `basis\20261204T065753Z-3892db\basis_block.json`, sha256 943f38ea8fa08773ca0c174259bb2f39ca75ed48220cc4bb211e7b2f78e11340. Substitutions: H-101 as a heater, R-101 as two beds.
+- The folder's list: `progress/B-S2_b-s2_basis_4_sha256.json`, 9 files, sha256 6044f26f25f976eb3ef01789f5a7be541d08c0761d313ff12061474ba471ad83.
+- Live model calls: 21.
+- Next: the next build, the ranking as the second and third keys (the message of about 06:46, item 3; the three layouts of the message of 06:44, point 4). It is built on a local branch with stand-in tests and one review, and pushed without a further line.
+
 **Fri 4 Dec, about 06:56 UTC: B-S2 PUSHED ad1ecf2d. A tear is a recycle stream: no tear lies on a once-through path** (amendment 75, 75.2; the advising session's task of about 06:05, corrected at about 06:30; section "The once-through tear check" below).
 - Pushed at 06:55:14 on the advising session's push line of about 06:12: "push the commit when its stand-in tests have passed and your review agent's points are fixed once, by 07:15, without a further line of mine". 07:30 was accepted at 06:30. "B-S2 PUSHED" was sent at about 06:56.
 - Tests:
@@ -313,7 +328,7 @@ Section "Questions for Haochen".
   - No reader of the choices breaks: the reviewer agent's known names take the string value "not completed" and skip list values.
   - The waiver holds per tear: a tear on a cycle with no way out stands for all its cycles, as rule 4 reads.
 
-**The live check of the basis agent** (the message of 06:12, item 3): from the build that the advising session names after the cut of 07:15, with a line to it before 07:55. Recorded below when made.
+**The live check of the basis agent** (the message of 06:12, item 3): made at da2e270, the build that holds ad1ecf2d (call 20261204T065753Z-fd9bdd, 06:57:53 to 06:58:32). It was accepted on try 1, with no refused try and no waiver. Its three tears, 'P-101A/B return to V-101', S11 and S8, all lie on no once-through path (the block at the top of this note, about 07:00).
 
 **Limits.**
 - The IR joins every inlet of a unit to every outlet. A unit with two sides, such as a fired heater's fuel and stack or an exchanger's two sides, can give the walk a path that the plant does not have.
@@ -1843,7 +1858,7 @@ None. This stream never starts HYSYS and opens no `.hsc`.
 
 ## Live model calls
 
-Count: **20**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
+Count: **21**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
 
 1. Wed 2 Dec 14:52:03, `L0`, `logs\notes_A\b-s2_L0`, `20261202T145203Z-07278a`, 1 try, accepted (section "L0").
 2. Wed 2 Dec 14:59:24, `A2`, `logs\notes_A\b-s2_a2_1`, `20261202T145924Z-42049d`, 1 try, accepted (section "live_check a2").
@@ -1865,6 +1880,8 @@ Count: **20**. Each line: time (UTC), agent, check folder, call id, tries, outco
 18. Thu 3 Dec 19:04:36, `A1` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a1_3`, `20261203T190436Z-2899c8`, 1 try, accepted (same section).
 19. Thu 3 Dec 19:04:37, `A3` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a3_2`, `20261203T190437Z-5bd7ac`, 1 try, accepted (same section).
 20. Fri 4 Dec 01:04:13, `A1` on `gpt-6.2-astra` (the live check of 202a9a3, build 6da4cf3; amendment 61, 61.3), `logs\notes_A\b-s2_a1_4`, `20261204T010413Z-6afdd5`, 1 try, accepted; the first call with a line in `agents/llm_answers.jsonl`, whose `answered_model` reads `gpt-6.2-astra` (the top of this note). The 10th of the 24 agent-check calls.
+21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs
+otes_A-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
 
 ## Proposed PARTS lines
 
