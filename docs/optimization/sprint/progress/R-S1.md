@@ -269,7 +269,7 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 - In mode `closed_loop` the key comes from the bed's last sizing, and each pass's beds carry it too.
 - The search's calls are unchanged. 21 cases pin the lengths, in order, as they were before the change.
 - B-S1's readers at its heads `4181d3f` and `7bce894` take the key without refusing it. Showing it in `BED_VIEW` is B-S1's part.
-- The advising session's answer of 01:53 (recorded at 01:51, under the Decisions): `4c701b6` goes into the next build, which is not made before Fri 03:00. B-S1's second try of whole cs4 runs from `6da4cf3`, so without the key. Nothing more is asked of R-S1 now.
+- The advising session's answer headed 01:53 (received and recorded at 01:51 by machine A's clock, under the Decisions): `4c701b6` goes into the next build, which is not made before Fri 03:00. B-S1's second try of whole cs4 runs from `6da4cf3`, so without the key. Nothing more is asked of R-S1 now.
 - No pytest on machine A while a marker stands. The usage guard of `TIMELINE.md`, section 3, point 6, holds: from 92 % weekly use, every session pauses at a step boundary with its RESUME block written.
 - Nothing more is owed for 59.2. From Fri 20:00 the standing orders of the Decisions apply.
 
@@ -1110,7 +1110,7 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
-- **The advising session's message of 01:53 UTC, Fri 4 Dec** (to R-S1's line with `4c701b6`; recorded at 01:51):
+- **The advising session's message headed 01:53 UTC, Fri 4 Dec** (to R-S1's line with `4c701b6`; received and recorded at 01:51 by machine A's clock):
   - (1) `4c701b6` is received (two files, both R-S1's: `reaction_step.py` and its test) and goes into the next build.
     - That build is not made before Fri 03:00 (amendment 62, 62.4, item 4): C-R's timing search runs on machine C, and no build may start a round of the suite runner into it.
     - It comes after the check of the planned restart on machine A, and takes B-S1's `a080676` with it. The amendment that names the build names `4c701b6`.
