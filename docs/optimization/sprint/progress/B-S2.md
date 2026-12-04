@@ -2,6 +2,16 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 07:50 UTC: AMENDMENT 77 IS READ. A-S1'S MARKER STANDS ON MACHINE A UNTIL ABOUT 11:15: NO PYTEST. THE PROPOSAL ON A1 AND A VARIABLE THAT ONLY A CONSTRAINT OPPOSES IS WRITTEN** (the advising session's message received at about 07:40; amendment 77 at b08fc3b3, 07:39).
+- 77.4 records three things:
+  - the live check at da2e270 (items 1 to 4);
+  - 8bdf6f2c with B-S2's three answers (item 5);
+  - the word for ONE live check of the ranking (item 6).
+- 77.5, item 5, is the reader's go on the tear check at da2e270, with its three points. 77.4, item 5, records them as answered. Nothing else in amendment 77 is asked of B-S2.
+- The marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` stood at 07:40:43. From then on no pytest runs on machine A, and B-S2 checks for the marker before any pytest run.
+- The next build comes when the third try's first reading is in and B-S1 has pushed its pieces (77.6, item 4). It is a night build, and the advising session names it by message. Then comes the one live check of the ranking: one call from `C:\work\wt_b-s2_runs`, moved by B-S2, with no pytest.
+- The proposal on A1 (item 4 of the message) is in section "A1 and a variable that only a constraint opposes". No code and no prompt change before Haochen's word.
+
 **Fri 4 Dec, about 07:26 UTC: ONE LIVE CHECK OF THE RANKING IS GRANTED, from the next build, on the same stored input as the check at da2e270** (the advising session's message received at about 07:25).
 - 8bdf6f2c is taken for the next build. The three answers to its reader's points stand, and they go into the amendment in B-S2's words. Layout (c) is settled.
 - The check is one call of the basis agent from the build that the advising session names: a night build, since A-S1's marker rises at about 07:40. It is no HYSYS run, so it does not wait for the build's suite reading.
@@ -261,6 +271,31 @@ Section "Questions for Haochen".
 - **Without the key** it is read as trays, as before.
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
+
+## A1 and a variable that only a constraint opposes (the advising session's message of about 07:40, item 4; 77.7, item 7; read only; a proposal for Haochen, nothing changed)
+
+**The question.** A-S1's analysis of C-R's timing search (its note at 13e3014, read at the tip f975b297 of `sprint/a-s1-launcher`) names two limits around A1:
+- A1 can hold a variable though a constraint opposes it.
+- A held variable stays at its base value, not at its better bound.
+
+What does A1's prompt say today, and would a general wording make a wrong hold less likely?
+
+**What A1's prompt says today** (`sketch2sim/optim/agents/a1_variables.py`, `SYSTEM_PROMPT`, lines 807 to 821, the same file as at da2e270):
+- "keep: true to search it, false to hold it at its base value."
+- "opposed_by: for a kept variable, the ids of the objectives or outcome constraints that pull it in opposite directions (moving it one way improves one of them and worsens another); this trade-off is why it is searched."
+- Its last paragraph: "Hold a variable when no trade-off opposes it."
+- Code accepts an outcome constraint's id in `opposed_by` (lines 982 and 1017 to 1023). So a variable that only a constraint opposes may be kept, but the prompt says so only by inference.
+  - It never names the case where every objective improves one way until a constraint stops it.
+  - Its last sentence reads most easily as a conflict among the objectives.
+- **A1 sees a constraint only through a skeleton** (`constraints_of`, lines 740 to 742). Without `--variables` (a chain run), its input lists no constraint. Its file then writes `"constraints": []` with the three process objectives (lines 942 to 944). There no wording helps: A1 cannot name a constraint that it is not shown. Which form C-R's run on Oracle 3 used is not read here.
+
+**A general wording** (a proposal; no prompt change before Haochen's word):
+1. After the line on `opposed_by`: "An outcome constraint counts as one side of a trade-off: when every objective improves in one direction until an outcome constraint would be broken (a reflux ratio lowered against a purity floor), keep the variable and name those objectives and that constraint."
+2. In place of the last sentence: "Hold a variable only when moving it either way changes no objective and no outcome constraint, or worsens them all. When every objective improves in one direction and nothing in the input stops it, hold it too, and say in the justification which direction improves: a held variable stays at its base value."
+- **Sentence 1** makes a wrong hold less likely wherever the constraint is in A1's input.
+- **Sentence 2** makes the model look in both directions before it holds a variable. Where nothing stops the improving direction, it writes that direction down, so a reader of A1's record sees what the hold gives up.
+- **The second limit stays.** The engine holds a held variable at its `initial` (rule W8, `engine/space.py`, a frozen file), and a variable with no opposing objective or constraint has no trade-off to name. Keeping it would make `opposed_by` mean more than a trade-off, and that would change what W8 reads.
+- **If Haochen takes it:** the change is two sentences of `SYSTEM_PROMPT` and A1's prompt test, plus a stand-in test: a reflux-like slot against a purity floor in a skeleton, whose scripted answer keeps it with the constraint's id. Then A1's live check is made again on the advising session's word, since the prompt changes.
 
 ## The ranked tear check: the once-through key first, then the units cut off, then the links lost (the advising session's messages of about 06:46, item 3, 07:05 and 07:06, Fri 4 Dec; held as fe4acbb, its review's points fixed in 8bdf6f2c, pushed at 07:23:52 UTC)
 
@@ -2075,6 +2110,12 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message received at about 07:40 on Fri 4 Dec, and amendment 77** (`sprint/dec7` at b08fc3b3, pushed 07:39): received.
+  - Amendment 77 is pushed: da2e270's suite reading is in with no new failure, and the third try is released on machine B. A-S1 has had its start message since 07:38.
+  - Item 1: A-S1's marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` stands until about 11:15. From the marker on, no pytest runs on machine A; check for the marker before every pytest run. It stood at 07:40:43.
+  - Item 2: for B-S2, 77.4 (the live check; item 5 records 8bdf6f2c with the three answers; item 6, the word for ONE live check of the ranking) and 77.5, item 5.
+  - Item 3: the next build is made when the third try's first reading is in and B-S1 has pushed its pieces (77.6, item 4). It is a night build, named by message. Then the one live check: one call of the basis agent, no pytest, from `C:\work\wt_b-s2_runs` moved by B-S2.
+  - Item 4: read only. A-S1's analysis (its note at 13e3014) names two limits around A1. B-S2 writes in its note what A1's prompt says today on a variable that only a constraint opposes, and whether a general wording would make a wrong hold less likely. It is a proposal for Haochen; no code and no prompt change before a word. Done: section "A1 and a variable that only a constraint opposes".
 - **The advising session's message received at about 07:25 on Fri 4 Dec**: received.
   - 8bdf6f2c is taken for the next build. The three answers to its reader's points stand as given and go into the amendment in B-S2's words:
     - no difference from D0 can be reached with today's types;
