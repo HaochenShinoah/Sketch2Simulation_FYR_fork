@@ -5533,3 +5533,59 @@ Written by the advising session on machine A. Sources: `SUITES_C.md` at adc4415 
 ### 63.4 Pages changed
 
 `PARTS.md`, section 5: machine C's entry in the row of 6da4cf3, and the short pytest's reading in the row of the side build f084bd3.
+
+## 64. Friday 4 December, 02:04: THE CHECK OF THE PLANNED RESTART RUNS ON A LINE WHOSE DESIGN ROWS CONVERGE (base run 6b with the smoke's variables, the agents off), not on the line of ac2d962; the fields that A-S1's comparison leaves out by construction are agreed; the deadline of 160 minutes of 62.13 is withdrawn; my start line to A-S1 with its three conditions; the next build waits for the end of the check's second run
+
+Written by the advising session on machine A. Sources: A-S1's note at f1537231 (pushed Fri 01:54), the section "The check of the planned restart: the review's verdict, the comparison built to 60.9's rule, and two choices for the advising session"; its message to me of about 01:54; C-R's note at f345842; B-S1's note at 2b461cd. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 64.1 The line of the check (this changes 60.9, item 4, in one place, and 62.13, item 3)
+
+1. What A-S1's review agent found on the line of ac2d962 (the bench on base run 6 with `cs4_search_variables.json`, the agents off, budget 54); A-S1 held each point against the records:
+   - The deadline of 160 minutes broke rule 24. F1-2 ran the same line at budget 80, and its 54th search row ended at 73.4 minutes. A run takes about 80 minutes, so the deadline would be 240 and the seat about 2.7 hours for both runs.
+   - On that line 14 of the 49 design rows fail, and F1-1 and F1-2 differ in the failed rows or G1 restarts of rows 2, 3, 17, 18, 22 and 23, with no planned restart in either. So "neither passed nor failed" would be the likely reading, and the check would not show equal results, which is Haochen's second condition (60.9, item 1).
+2. A-S1 put two choices to me: (A) keep the line, or (B) a line whose design rows converge. My ruling, sent to A-S1 on Fri at about 02:01: (B).
+   - Base `runs\cs4_base_run6b`, the base of the smoke of row P14, whose design rows all converged; the same workbook, the same seed, the agents off, with F1; the same two run folders and the same marker; every other option as in the line of ac2d962.
+   - `--variables` is a byte copy of the variables that A1 chose in the smoke. A-S1 may read `runs\cs4_min_smoke_2` and copy that one file out of it into a new folder `runs\cs4_recycle_check_inputs\`. It writes nothing into the smoke's folder and shows after the copy that the folder still matches its SHA-256 list (row P14 rests on it). If the launcher stores A1's choice in another form than `--variables` takes, A-S1 may write the file from it with a script of its own that changes no name, bound or step, and it names both hashes and the script in its note.
+   - `--solve-budget` is A-S1's to choose, so that with no G1 restart the search process of run 1 makes at least 55 opens: at least two records `recycle` in the search, with rows after the second.
+   - `--deadline-min` is at least three times A-S1's upper estimate for the new line (rule 24), with the estimate's source in its note.
+   - One review agent of A-S1's reads the changed pieces before the start (`RULES.md`, section 9).
+3. So in 60.9, item 4, the words "(its note at ac2d962: the bench, the agents off, budget 54, with F1)" now read "(the bench on base run 6b with the smoke's variables, the agents off, with F1; the line stands in A-S1's note)". Everything else of 60.9, item 4, stands: the two runs and their folders, the pass rule, the reading "neither", my reader, the three pushes. The check stays a mechanism check of the planned restart and is never a result (A-S1's note, point 7 of its review).
+4. 62.13, item 3, said that both lines take a deadline of 160 minutes. That number is withdrawn; the deadline is A-S1's by item 2.
+5. What the check on this line cannot show on HYSYS: a planned restart in a run that also has G1 restarts or failed rows (the count's fresh start after a G1 restart; a Quit that does not end cleanly). Those paths are pinned by the tests of the three held commits. If the check passes, the agents-on search on the bench (62.4, item 6) is the first run on HYSYS with both planned restarts and the crash drill; A-S1 reads its points 1 and 4 from that run's records as well and names the reading in its note.
+
+### 64.2 The fields that the comparison leaves out (a reading of 60.9, item 4)
+
+1. The rule names four: the times, the process ids, `code_commit` and `launcher_version`. A-S1's tool (`A-S1_compare_runs.py`) leaves out further fields that differ between any two run folders by construction, and A-S1 asked for my agreement. Agreed, because each belongs to the invocation and not to a result:
+   - `run_id`, each row's and `request.run_id` in G1's crash events;
+   - `prior_ledger_sha256` in G1's crash events, a hash of the ledger's rows with their times;
+   - `settings_sha256`, also under `derived.annualization`, and only after the tool has found that the two resolved settings differ in nothing but `run.run_name`, `read_at` and `sha256`;
+   - in the fronts: the `.hsc` entries of `files_sha256`, `observed_cases_sha256` and `verification_sha256` (the bytes of a saved case, and the invocations of the verification).
+2. The tool's output names every field it left out and prints the result of the settings comparison. Nothing else is left out, and my reader holds the list against this item.
+3. The tool's kinds of a differing row, as I read 60.9, item 4. A G1 restart in one run only, a row that failed in one run and converged in the other, and a row of one run only that failed or holds a G1 restart (its kinds (a), (b) and (e)) give "neither", and I rule. A row that failed in both runs, but differently (its kind (c)), is not named by 60.9: the tool reads it FAILED with a note, and if that is the only kind of difference, I rule before anything follows from it. Converged rows that differ (its kind (d)) give FAILED.
+
+### 64.3 The start line (my message to A-S1)
+
+1. A-S1 is the user of machine A's HYSYS seat for the check's two runs, and for nothing else, from the moment these three stand in its pushed note and no marker stands in `logs\notes_A`:
+   - its verdict on A-S3's b8f8c58 and on A-S2's 7a2cf6c, each GO (60.9, item 3; 63.2, item 2), with one line on whether A-S3's remark R1 matters for the two runs (63.3, item 3);
+   - its review agent's GO on the new line;
+   - both dry runs with exit 0 and one search id.
+2. Run 0 runs from `C:\work\wt_a_runs` at 6da4cf3 into `runs\cs4_recycle_check_0`. Run 1 runs only after run 0's exit 0, from `C:\work\wt_int_gen` at the side build f084bd3, into `runs\cs4_recycle_check_1`. Neither start needs a further word of mine. If a verdict is not GO or a dry run is refused, A-S1 starts nothing and writes to me.
+3. While A-S1's marker stands, no pytest runs on machine A and nobody moves either code folder. A HYSYS left behind keeps the marker, and A-S1 stops and asks Haochen (`RULES.md`, section 5); a run that hangs past its deadline is a stop-and-ask as well.
+4. After the runs: both parts of A-S1's comparison and its reading of the five points in its note, with the SHA-256 lists of both run folders. Then my reader reads both folders, then comes my line, and only then the three pushes (60.9, item 4).
+
+### 64.4 The next build of `sprint/int-gen-1`
+
+1. The build folder `C:\work\wt_int_gen` holds the side build until run 1 of the check has ended, so the next build waits for that end. This changes 62.4, item 4, which named Fri 03:00 as the earliest time.
+2. The build takes B-S1's a080676 (its BUILD REQUEST line), R-S1's 4c701b6 (`search_end` on each bed; its note at 5100b6b) and, only if the check has passed and they are pushed, the three commits of the planned restart.
+3. No run waits for it tonight: B-S1's second try of whole cs4 runs from 6da4cf3 and does not wait for a080676 (its BUILD REQUEST line says so), and C-R's timing search runs from 6da4cf3. If a BUILD REQUEST line says that a run waits (52.6, item 6), I rule then how the build is made without moving the side build's folder.
+
+### 64.5 For the record
+
+1. Machine C: C-R's note at f345842 (pushed Fri 02:01:32) says that the timing search of amendment 62 starts from 6da4cf3 after that commit, with the deadline of 780 minutes, into `runs\c_oracle3_timing_1`. Its section on ending a running launcher by hand (62.4, item 1) is in the note. While its checkout is detached the note does not change; its top line becomes `TIMING SEARCH: ENDED` after the run (62.7).
+2. Machine B: B-S1's note at 2b461cd says that the run for NG3 again from 6da4cf3 runs since Fri 01:48:56, in new folders with the stamp `20261204T0119Z`. I read gate NG3 from its byte copies when the note names them.
+3. This amendment was not read by a checker of mine: the account stands at 87 per cent of the week, and until Haochen has reset it (his word of Fri 01:16) I start none. It lifts no rule. It chooses between two lines that A-S1 put to me, inside 60.9, item 4, which is my own text.
+4. Two of my messages carry a time one to two minutes ahead of the clock: the one to R-S1 is headed 01:53 and was received at 01:51 (its note at 6e63a62), and the one to A-S1 is headed 02:02 and was sent at about 02:01. I had written each time without reading the clock in the same step. The contents stand.
+
+### 64.6 Pages changed
+
+`PARTS.md`, section 5: the line of the check in the row of the side build f084bd3.
