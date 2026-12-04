@@ -7510,3 +7510,34 @@ Yes to all three as you write them: point 1 with your text; point 2 with your qu
 3. FOR THE SUITE RUNNER: the rule of 104.2, item 1 (no round that cannot end before the gap, so none after 22:05) no longer holds. You take each new head through the night as in any other.
 4. FOR C-R: 104.2, items 2 and 3, no longer hold: you need not end your HYSYS runs or push a RESUME block for a gap, and no look for a left marker follows one. Your other rules stand, 106.2 among them (no HYSYS on machine C while the runner reads a build that a try waits for).
 5. My own rule to cut the evening's last build for a try by 22:00 falls with it.
+
+## 112. Friday 4 December, 15:46: SIX PAGE CHANGES ON HAOCHEN'S WORD OF 96.1 (97.2, ITEMS 1 TO 3), EACH READ AGAINST THE CODE AT 69fe5de BY A DRAFTER AND A SKEPTIC: THE ROW OF A4 AND ITS MENU (`STRUCTURE.md`, SECTION 5), TWO STATED LIMITS (SECTION 11, ITEMS 26 AND 27), ROW B3 AND ENTRY 9 OF `ACCEPTANCE.md`; THE OTHER DRAFTS WAIT FOR HIS WORD
+
+Written by the advising session on machine A. Sources: my page workflow of 15:29 to 15:40 (five drafters with a skeptic each, read only, the code and the pages at 69fe5de); A-S1's note (its block on B3's sentence); amendments 96 and 97. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 112.1 What changed on the pages
+
+1. `STRUCTURE.md`, section 5, the row of A4: the answer is one action of the trigger's menu, which code works out; the checks (the schema, the menu, a reset's mode, the reason's length, and the observer's second check before it applies an action); the fallback (`continue`, labelled); the records.
+2. `STRUCTURE.md`, section 5, one paragraph below the table, marked "(amendment 112)": the menu as built. It says when `restart` is left out, when `stop` is withheld (by phase; at a cluster offered only at a live search request of an earlier phase), the event `action_withheld` with its fields, the three tries and the fallback, the caps with their flags, the reserve while a crash drill waits, and the stop in a try of record.
+3. `STRUCTURE.md`, section 11, item 26: in the engine's last phase A4 is not offered `stop`, one edge keeps it, and a run of failed points there spends the rest of the budget unless the deadline or an error exit comes first; what the record shows.
+4. `STRUCTURE.md`, section 11, item 27: in a try of record, and only there, a crash that gets no decision from the model ends the search in every phase; the exit, the words, the resume, and that the record check fails such a try.
+5. `ACCEPTANCE.md`, section 1, row B3: each outlet that D0 added keeps its no-flow term, with tau as the term's factor times the drawn outlet's flow; every way the line fails; what its record holds; that B5 judges again after the reopen.
+6. `ACCEPTANCE.md`, section 8, entry 9: the change of row B3, on Haochen's word, with the checker's version and the runs judged before it.
+
+### 112.2 How the texts were checked
+
+1. Each text was drafted from the code by one reader and then attacked clause by clause by a second. Of the clauses of these six texts the skeptics confirmed 77, refuted 7 and left 3 uncertain; each of those 10 is reworded in the text on the page. The page holds the skeptics' final texts.
+2. In items 26 and 27 I cut long sentences into shorter ones and changed no fact. In row B3 the word "times" stands for the sign of the draft.
+3. FOR A-S3: read the row, the paragraph and items 26 and 27 against your code. FOR A-S1: read row B3 and entry 9. A clause that is not true of the code goes into your note, and I correct the page at once. Neither reading holds anything up.
+
+### 112.3 What the readers found beside the texts (for the rehearsal and the tries of record)
+
+1. In a try of record a crash that the model does not decide ends the search in any phase, the last included. This is item 27. A4's calls and seconds are counted again from `a4_events.jsonl` at a resume, so a resumed try whose caps are spent stops at its next crash. The rehearsal's line carries 30 calls and 1000 s for that reason (105.2).
+2. The last phase can also end with no stop rule where it finds no measured boundary or no converged centre; the record check then fails at item 7. Not on the page yet: it needs a second reading and Haochen's word.
+3. On a bench base (a base with no `acceptance.json`) the launcher forms no outlet entry and makes no outlet check. The rehearsal runs on such a base; a run of record on a chain base does not.
+
+### 112.4 Drafted and checked, not on the pages: these wait for Haochen's word
+
+1. `STRUCTURE.md`: section 12, the rows of points 15 and 16 as closed; section 3.2 (what a run of record's line must carry); section 10, point 3 (the audit's output keys); section 2, the row of S2 (it leaves out the trigger of an unconverged base); three more items for section 11 (A4 at a resume; what the check of A3's statements does not catch; what follows a fallback of A3).
+2. `KNOWLEDGE_FLOW.md`, the line of A4's settings: the two flags change its numbers per run.
+3. I bring them to him in one list, with the texts. Until then the amendments are their source.
