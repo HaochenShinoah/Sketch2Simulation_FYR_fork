@@ -1,0 +1,222 @@
+"""Stand-in tests of the handbook tool's contract (stream K-S1; briefs/HANDBOOK_RAG_2026-12-04.md,
+section 3, items 4, 10 and 11). No service is called and no file of a run is written: the
+cards are the module's made-up stand-in cards, which name no process and no species."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from sketch2sim.optim.agents import handbook as hb
+from sketch2sim.optim.agents.a1_variables import HANDBOOK_CSV, KIND_OF_TYPE, load_handbook
+
+
+def test_the_names_the_page_fixes_exist():
+    assert hb.AGENTS == ("basis", "a1", "reviewer", "builder")
+    assert hb.CardQuery._fields == ("unit_kind", "hysys_type", "decision")
+    fields = set(hb.Retrieval.__dataclass_fields__)
+    assert {"cards", "ids", "by_query", "block", "mode", "seqs", "record"} <= fields
+    assert hb.MODES == ("embedding", "exact_only")
+    assert hb.LOG_FILE == "handbook_log.jsonl"
+    assert hb.VECTORS_FILE == "handbook_vectors.json"
+    assert hb.PIN_KEY == "embedding"
+    assert hb.CARD_COLUMNS == (
+        "card_id", "unit_kind", "topic", "text", "quantity", "unit",
+        "low", "high", "typical", "source", "locator", "marker",
+    )
+    assert hb.SOURCE_COLUMNS == ("source", "locator_prefix", "rules_in_the_book", "cards", "left_out", "note")
+    assert hb.LEFT_OUT_COLUMNS == ("source", "locator", "reason")
+    assert callable(hb.retrieve)
+
+
+def test_unit_kinds_are_a1s_kinds_plus_air_cooler_and_any():
+    assert dict(hb.TYPE_KIND) == dict(KIND_OF_TYPE)
+    assert hb.UNIT_KINDS == (*dict.fromkeys(KIND_OF_TYPE.values()), "air_cooler", "any")
+
+
+def test_topics_hold_the_five_of_the_rows_and_the_basis_decisions():
+    rows = load_handbook(HANDBOOK_CSV)
+    assert len(rows) == 27
+    assert {row.slot for row in rows} == {
+        "outlet_pressure", "outlet_temperature", "top_pressure", "reflux_ratio", "stage_count",
+    }
+    for row in rows:  # the first 27 cards keep their kind and slot (as topic)
+        assert row.unit_kind in hb.UNIT_KINDS
+        assert row.slot in hb.TOPICS
+    assert {"property_package", "feed_stage", "stage_count"} <= set(hb.TOPICS)
+    assert all(hb.FIELD_SHAPE.match(topic) for topic in hb.TOPICS)
+
+
+def test_each_table_names_only_listed_values():
+    assert set(hb.TABLES) == set(hb.AGENTS)
+    for agent, table in hb.TABLES.items():
+        for decision, entry in table.items():
+            assert hb.FIELD_SHAPE.match(decision), (agent, decision)
+            assert entry.topic is None or entry.topic in hb.TOPICS, (agent, decision)
+            assert entry.unit_kind is None or entry.unit_kind in hb.UNIT_KINDS, (agent, decision)
+    assert set(hb.TABLES["basis"]) == {"property_package", "stage_count", "feed_stage"}
+    assert dict(hb.TABLES["reviewer"]) == {"review": hb.Decision(None)}
+    assert set(hb.A1_SLOT_NAMES) <= set(hb.TABLES["a1"])
+
+
+def test_the_builder_table_covers_the_template_slot_names():
+    templates = pytest.importorskip("sketch2sim.optim.spec_loop.templates")
+    names = {slot.name for slots in templates.TEMPLATES.values() for slot in slots}
+    assert names <= set(hb.TABLES["builder"])
+
+
+def test_settings_are_fixed_numbers():
+    assert hb.K_NEAREST >= 1
+    assert hb.MAX_CARDS_PER_DECISION >= 3 * hb.K_NEAREST
+    assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
+    assert hb.MAX_SENTENCE_CHARS == 300
+    assert hb.EMBED_DEADLINE_S == 30.0
+
+
+@pytest.mark.parametrize(
+    ("agent", "query", "expected"),
+    [
+        ("basis", ("any", None, "property_package"), ("any", "property_package")),
+        ("basis", ("column", "distillation", "feed_stage"), ("column", "feed_stage")),
+        ("a1", ("heater", "heaterop", "outlet_temperature"), ("heater", "outlet_temperature")),
+        ("a1", ("stream", None, "temperature"), ("any", "outlet_temperature")),
+        ("builder", (None, "coolerop", "pressure_drop"), ("cooler", "pressure_drop")),
+        ("builder", (None, "distillation", "condenser_pressure_drop"), ("column", "pressure_drop")),
+        ("builder", (None, "feed", "composition"), ("any", "feed")),
+        ("builder", (None, "valveop", "outlet_pressure"), ("valve", "outlet_pressure")),
+        ("reviewer", ("column", "distillation", "review"), ("column", None)),
+        ("reviewer", (None, "somethingop", "review"), ("any", None)),
+    ],
+)
+def test_a_query_resolves_by_its_agents_table(agent, query, expected):
+    resolved = hb.resolve(agent, query)
+    assert resolved.problem is None
+    assert (resolved.unit_kind, resolved.topic) == expected
+
+
+@pytest.mark.parametrize(
+    ("agent", "query", "words"),
+    [
+        ("basis", ("column", "distillation", "reflux_ratio"), "not in the table"),
+        ("a1", ("heater", "heaterop", "spec_goal"), "not in the table"),
+        ("builder", (None, "heaterop", "Heater E-1 outlet"), "not an identifier"),
+        ("builder", ("heater", "heater op", "duty"), "not an identifier"),
+        ("builder", (None, "heaterop", None), "no decision"),
+        ("A1", ("heater", "heaterop", "outlet_temperature"), "no wired agent"),
+        ("a1", ("heater", "heaterop"), "three fields"),
+    ],
+)
+def test_a_query_off_the_closed_fields_returns_no_card(agent, query, words):
+    resolved = hb.resolve(agent, query)
+    assert resolved.problem is not None and words in resolved.problem
+    got = hb.stand_in()(None, agent, [query])
+    assert got.by_query == ((),)
+    assert got.ids == () and got.block == ""
+
+
+def test_stage_one_matches_the_kind_or_any_and_the_topic():
+    cards = hb.STAND_IN_CARDS
+    ids = [c.card_id for c in hb.exact_matches(cards, "heater", "outlet_temperature")]
+    assert ids == ["SI-05", "SI-06"]  # file order
+    assert [c.card_id for c in hb.exact_matches(cards, "any", "outlet_temperature")] == ["SI-06"]
+    every_topic = [c.card_id for c in hb.exact_matches(cards, "column", None)]
+    assert every_topic == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07"]
+
+
+def test_the_stand_in_returns_the_shape_of_a_retrieval():
+    tool = hb.stand_in()
+    queries = hb.basis_queries(package=True, stages=True, feed_stage=True, column_type="distillation")
+    got = tool(None, "basis", queries)
+    assert got.mode == "exact_only"
+    assert got.ids == ("SI-01", "SI-02", "SI-03")
+    assert got.by_query == (("SI-01",), ("SI-02",), ("SI-03",))
+    assert got.seqs == (1, 2, 3)
+    assert [c["query"] for c in got.cards] == [0, 1, 2]
+    assert {c["stage"] for c in got.cards} == {"exact"}
+    assert got.record == {
+        "seqs": [1, 2, 3],
+        "ids": ["SI-01", "SI-02", "SI-03"],
+        "mode": "exact_only",
+        "card_file_sha256": tool.digest,
+        "embedding_model": None,
+    }
+    json.dumps(got.record)
+    again = tool(None, "basis", queries[:1])
+    assert again.seqs == (4,)
+    assert tool.calls[0] == ("basis", tuple(queries))
+
+
+def test_the_block_shows_only_what_the_model_may_see():
+    got = hb.stand_in()(None, "reviewer", hb.reviewer_queries(["distillation"]))
+    lines = got.block.splitlines()
+    assert lines[0] == hb.BLOCK_HEADING and "DEFAULT" in lines[0]
+    shown = [json.loads(line) for line in lines[1:]]
+    assert [s["card_id"] for s in shown] == list(got.ids)
+    for item in shown:
+        assert tuple(item) == hb.PROMPT_FIELDS
+    assert "stand-in (no book)" not in got.block and "no table" not in got.block
+
+
+def test_a_card_shown_for_two_queries_is_shown_once():
+    queries = [("heater", "heaterop", "outlet_temperature"), ("cooler", "coolerop", "outlet_temperature")]
+    got = hb.stand_in()(None, "a1", queries)
+    assert got.by_query == (("SI-05", "SI-06"), ("SI-06",))
+    assert got.ids == ("SI-05", "SI-06")
+    assert hb.ids_for(got, [1]) == ("SI-06",)
+    assert hb.ids_for(got, [1, 0]) == ("SI-06", "SI-05")
+
+
+def test_the_schema_fragment_and_the_inputs():
+    assert hb.cards_schema(()) is None
+    assert hb.cards_schema(["SI-02", "SI-03", "SI-02"]) == {
+        "type": "array",
+        "items": {"type": "string", "enum": ["SI-02", "SI-03"]},
+    }
+    got = hb.stand_in()(None, "basis", [("any", None, "property_package")])
+    assert hb.inputs_of(got) == {
+        "handbook_cards_sha256": got.record["card_file_sha256"],
+        "handbook_embedding_model": None,
+    }
+
+
+def test_a1s_related_block_leaves_out_the_rows_shown():
+    got = hb.stand_in()(None, "a1", [("heater", "heaterop", "outlet_temperature")])
+    block, ids = hb.block_without(got, ["SI-05"])
+    assert ids == ("SI-06",)
+    assert block.splitlines()[0] == hb.RELATED_HEADING
+    assert hb.block_without(got, ["SI-05", "SI-06"]) == ("", ())
+
+
+def test_the_query_helpers():
+    assert hb.basis_queries(package=False, stages=True, feed_stage=False, column_type="distillation") == [
+        hb.CardQuery("column", "distillation", "stage_count")
+    ]
+    pairs = [("heater", "heaterop", "outlet_temperature"), ("heater", "heaterop", "outlet_temperature")]
+    assert hb.a1_queries(pairs) == [hb.CardQuery("heater", "heaterop", "outlet_temperature")]
+    assert hb.reviewer_queries(["heaterop", "heaterop", "coolerop"]) == [
+        hb.CardQuery("heater", "heaterop", "review"),
+        hb.CardQuery("cooler", "coolerop", "review"),
+    ]
+    assert hb.builder_queries([("heaterop", "duty"), ("heaterop", "duty")]) == [
+        hb.CardQuery(None, "heaterop", "duty"),
+        hb.CardQuery(None, "heaterop", "duty"),
+    ]
+
+
+def test_the_cap_per_call_cuts_nearest_cards_first(monkeypatch):
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 2)
+    cards = hb.STAND_IN_CARDS
+    returned = [
+        hb.Returned(hb.Resolved("column", "stage_count", None), ((cards[1], "exact", None), (cards[3], "nearest", 0.2))),
+        hb.Returned(hb.Resolved("heater", "outlet_temperature", None), ((cards[4], "exact", None), (cards[5], "nearest", 0.9))),
+    ]
+    got, cut = hb.assemble(returned, mode="embedding", seqs=(7, 8), card_file_sha256="x", embedding_model="m")
+    assert got.ids == ("SI-02", "SI-05")
+    assert cut == [["SI-04"], ["SI-06"]]
+    assert got.record["embedding_model"] == "m"
+
+
+def test_the_self_check_passes(capsys):
+    assert hb.self_check() == 0
+    assert "FAIL" not in capsys.readouterr().out
