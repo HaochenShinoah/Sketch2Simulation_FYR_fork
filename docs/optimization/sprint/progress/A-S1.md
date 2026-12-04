@@ -2773,7 +2773,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32 and 16:38; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38 and 16:40; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2794,6 +2794,11 @@ OWED:
     - (c) the docstring of `OutletPlace.term` gives a bench unit's term as its example; a neutral one is wanted, for the audit;
     - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
     - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
+    - (c), (d) and (e) MADE from 16:41 in this worktree, NOT COMMITTED, as the low points of 113.3 below (the same rule: tests first, after the marker falls):
+      - (c) `OutletPlace.term`'s docstring gives the form `<unit id>:<port>:no_flow`;
+      - (d) in `test_acceptance.py`: a factor written as text (one more case of the table of the term's form), an empty `add_outlets` list, and a negative flow judged by its size (five cases);
+      - (e) the deadline test of `test_record_check.py` now also shows item 1 failing 729, 731 and 1000 min.
+    - (a) and (b) NOT MADE: they change the checker's verdicts, so they would need a new `CHECKER_VERSION` and an entry of `ACCEPTANCE.md`. They wait for an order.
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
   - DONE by 16:32, after the start (the section third from the top): every clause of row B3 and entry 9 is true of the code at 69fe5de, so nothing is to be corrected. One precision for entry 9: the old M2 harness wrote the term's limit for its one isolated E1 point and never judged a base. The order was: AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
   - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
@@ -2805,8 +2810,8 @@ OWED:
       - (a) `record_check` item 7 lists each line of `verified_unclaimed.jsonl` as information (`_set_aside_lines`), with one new test in `test_record_check.py`;
       - (b) two new tests in `test_pareto_verification.py`: a stop between the line and the move, and a junction in place of the folder;
       - (c) the key `run_id` of both lines is now `verifying_run_id`, with one sentence in the docstring.
-      Ruff: no new finding; the seven findings of the two `record_check` files were there before.
-    - OWED: run the two test files on machine A after the marker falls, fix once, then one commit, a push and a BUILD REQUEST line. Never commit them before: a note's push would take them along untested.
+      Ruff: no new finding in any of the six files; the findings that remain were there before.
+    - OWED: run the three test files (`test_pareto_verification.py`, `test_record_check.py`, `test_acceptance.py`) on machine A after the marker falls, fix once, then one commit, a push and a BUILD REQUEST line. Never commit them before: a note's push would take them along untested.
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
