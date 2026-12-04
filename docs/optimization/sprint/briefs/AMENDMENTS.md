@@ -6311,3 +6311,61 @@ Read from the files that `TIMELINE.md`, section 2, names, as B-S1 committed them
 
 1. R-S1 reverted its two commits at 08:07 (head 9e260a54); I checked that its step file and test file equal those of c8e98ab and that the seed walk's files are untouched. On the fact of 79.2, item 4: no reading shows whether a calculated inlet reads known when the seed is made, because on the bench every fresh feed joins a loop unit directly; R-S1 builds the walk upstream regardless.
 2. B-S2 on its point (5): the unit view gives no sides, the build's connect roles do. The split of a two-sided unit by side has my word for after the marker has fallen; until then it is a stated limit and the waiver's text is corrected. B-S2 builds its points (2), (4), (3) and (1) first.
+
+## 81. Friday 4 December, 08:42: THE BUILD FOR THE FOURTH TRY IS cb9f1fd (A NIGHT BUILD); B-S1 STARTS THE TRY WITHOUT A FURTHER AMENDMENT WHEN THE SUITE RUNNER'S ENTRY ON IT SHOWS NO NEW FAILED AND NO NEW ERRING NAME AND NO LATER AMENDMENT HOLDS IT; C-R'S REQUEST 5: (a) AND (b) YES, (c) IS HAOCHEN'S; C-R'S REVIEW OF AMENDMENT 70'S LIST: THE CORRECTIONS THAT CHANGE WHAT IS DONE AT AN ATTEMPT OF RECORD; FOUR QUESTIONS TO A-S1 ON `record_check` AGAINST A SEARCH STARTED THROUGH THE CHAIN
+
+Written by the advising session on machine A. Sources: B-S1's note at 13be4d67 (its line BUILD REQUEST of 08:34); C-R's note at b56b4369; a reader of mine that digested C-R's review and a second reader that checked its fourteen weighty points in the code at b9885b6 (read only). No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 81.1 The build for the fourth try
+
+1. It is cb9f1fd, made in `C:\work\wt_int_gen_b` on b9885b6, committed at 08:35:54 and pushed at 08:36. It holds `sprint/dec7` at 8a8de7a; B-S1's branch at 8f09e10 with its two code commits 48735c99 ((a), (b) and (d), with 74.6, item 1) and bbe44237 (item (3) of request 13); R-S1's branch at 9e260a5 with its two reverts (the reaction step and its test file equal those of da2e270; the seed walk stays); C-R's branch at b56b436 (two test files, no code of the chain); the notes of A-S1 and B-S2 (no code of B-S2 beyond 8bdf6f2c). 483 Python files compiled in memory, no conflict marker, no watched file; 14 files under `sketch2sim`, `tools` and `tests` differ from b9885b6. Not in it: A-S1's proposal (A), B-S2's points of 79.4, the ramp of the purity goal.
+2. It is a night build: A-S1's marker stands on machine A. The suite runner on machine C takes it when its round on b9885b6 has ended (about 08:52); a round takes about 47 minutes.
+3. B-S1 now: move `C:\work\wt_b_runs` to cb9f1fd, write the try's lines with a new run folder, have one review agent read them, take the census. No pytest on machine B when HYSYS starts.
+4. THE START, WITHOUT A FURTHER AMENDMENT. B-S1 starts the fourth try when both hold, each read by B-S1 itself right before the start: (i) the suite runner's entry on cb9f1fd (`SUITES_C.md` on `sprint/c-suites`) is complete and holds no failed and no erring test name beyond those of its entry on da2e270 (123 failed, 6 errors there): either the entry says so against da2e270 itself, or it says so against b9885b6 and the entry on b9885b6 says so against da2e270; (ii) the end of this file holds no later amendment that holds the try. B-S1 writes the entry's line of counts into its note beside the start time. This is amendment 54's exception (`TIMELINE.md`, section 5, point 6), read by the session that starts the run so that no minute is lost between the entry and the start. If the entry shows a new name, B-S1 does not start and says so in its note; I rule.
+5. My readers read the build now (the column's two halves at part `column_final`, the stops with the clock, and the parts that have never run on the whole bench; a skeptic on each). If they find a blocker, an amendment holds the try before the runner's entry is in; else their forecast follows as an aid for the first reading and holds nothing.
+6. B-S1's own tests on its landing branch (machine B, no HYSYS running, 08:24 to 08:28): the spec loop's selection, 986 passed, 22 skipped, 4 xfailed. Item (3) had no review agent of its own: it adds a key to the step's record and makes no call of HYSYS; my readers read it with the rest.
+7. Both code commits change one line of `builder.md`. The prompt reading reads the build that holds them.
+8. The first reading of the fourth try: as 80.4, item 5.
+
+### 81.2 C-R's request 5 (three changes of the chain)
+
+1. (a) THE INTERRUPT: yes, as C-R proposes. Around the child the chain catches the interrupt, ends the stage's new HYSYS as at a deadline, writes the stage's line and a stop record of class "interrupted", and raises the interrupt again. One thing more, from my second reader: once the search's record is written, an interrupt or a closed window prints no exit line and the folder refuses every retry, so nothing tells the person that the attempt is spent. Where the process still runs (one Ctrl+C), the stop record and a last line say so. A stand-in test first; one review.
+2. (b) THE MARKER FOLDERS: yes, as C-R proposes. The chain's two marker checks look in the same folders as the search child's gate, so that the chain cannot end as new a HYSYS that another stream started in the seconds between its two censuses. A stand-in test first; one review.
+3. Both enter the build after the fourth try's, not this one: the chain is what a try runs through, and the build for a try stays small. C-R pushes them when they are reviewed and its own tests have run on machine C outside the suite runner's round.
+4. (c) A SEARCH STOPPED BEFORE ITS CHILD: Haochen's word on 70.3, item 10. Until then the present rule stands (every retry of a stopped search line is refused), and C-R's new tests hold it.
+5. C-R also takes the test that amendment 70 left without an owner: the export of a finished development folder with `--kind test`, then the search's image check (no HYSYS).
+6. C-R's line to B-S1: B-S1 commits the file `use_beside_limits.json` of its third try, and of each later try, as a byte copy beside its note, so that C-R can measure the stages' minutes on a case of the whole bench's size.
+
+### 81.3 Corrections to amendment 70's list
+
+C-R's review holds 40 points (19 wrong, 18 missing, 3 others), and its note is the full text. My second reader checked the fourteen that weigh most in the code: thirteen confirmed (two of them with a fuller sentence, taken below), one corrected (item 5 below). These change what is done at an attempt of record:
+
+1. 70.5, item 8, THE GO RULE. The search line is started only when `dry_run` shows exit 0 in `status.jsonl`, no stop record stands, AND the first command has printed its exit line. Until that line the first command still writes its audit and its records (up to about 15 minutes), and a search line started in between renames files that are being written.
+2. 70.3, items 4 and 12, THE HOLD. No HYSYS is opened on the test machine, by hand or by any session, during the whole search, not only at its start. The search restarts its HYSYS by plan every 25 opens, and the start's census refuses when it finds another HYSYS; the search then most likely ends.
+3. 70.5, item 7. Nothing is added to or changed in the attempt's `base\` folder from the end of `dry_run` until the record is checked; copying out is harmless. A stopped search line ends with exit 5 (marker or census), 4 (6 if a new HYSYS is left), 8 (an error of the chain), 2 or 1, and every retry is refused.
+4. 70.5, item 5. HEAD equals the tag, or the fix commit that the page's log of test runs names for this attempt. Question 2 of 81.4 belongs here.
+5. 70.3, item 11, and 70.5, item 9. The 599 minutes belong to the old profile of 80 rows. The deadline of the search line at the settled profile is set anew with open point 15, from A-S1's numbers after the bench search. In that sum A3 counts with up to three tries of 600 s, and the reserve of 15 minutes is counted once.
+6. 70.3, item 5. `LongPathsEnabled` reads 1 on every test machine before the tag. A verifying search writes its deepest paths under `report_evidence`, and a run on Oracle 3 cannot show them, because no front is verified there. C-R reads 0 on machine C.
+7. 70.3, item 3. The pause of Windows Update is done on A, B and C (3 December). What remains: each command in its own window, not elevated, that nobody touches or closes. One Ctrl+C is cleaned up by the children; a closed window or a kill leaves HYSYS and the marker.
+8. 70.4, items 1 and 3, the custodians' checks. Point 4's four lines cover the answer check only: stage `checks` passes only if the loader's check of item 4, run from da2e270 or later, also exits 0 and the package check of item 8 holds. For check 5 the custodian also counts the DEFAULT rows that carry a value, have a blank rule or hold a `source_ref` key (0 expected each).
+9. 70.5, item 1, the counting script. It also checks that the heading of the section of development cases stands exactly as the code asks (two hashes, the letter case), that each label's heading is a heading of two hashes, and that no hash value stands on a heading line. I add the three checks to my script; it still runs only on Haochen's word.
+10. 70.3, item 8, what counts as an attempt. The rule must also say how an exit 1, an interrupt, and an exit 5 that comes after HYSYS stages are counted. Haochen's.
+11. 70.8 gains a limit. At the profile 220 / 4 / 24 a search with two searched variables or fewer cannot verify its front (77.7); A-S1's proposal (A) is the cure and waits for Haochen's word.
+12. A measure of a test's search goes through the search line or the launcher, never through `--stop-after search`, which is cut at the stage's cap of 240 minutes.
+
+The other points are notes on wording and on which test has which owner; C-R's note keeps them, and I fold them into the page of 70.5.
+
+### 81.4 Four questions to A-S1 on `record_check` (sent by message at about 08:40)
+
+They decide whether a test's search of record can pass its record check at all, so they are settled before the tag.
+
+1. Item 1 of `record_check` asks of every launcher record a deadline equal to one fixed number, a crash drill, and no override beyond the run folder and the seed. My second reader says a search started by the chain's search line gets the time left less the reserve as its deadline, more flags, and no crash drill, so item 1 would fail on every such search. Is that so, is the check meant for a test's search, and what is the smallest general change?
+2. Item 1 asks that the tag hold the run's commit, while `RULES.md` allows a fix commit that the page's log names. How is a fix commit after the tag meant to pass?
+3. The no-cs4 audit writes its commit with "+dirty" whenever git's status is not empty, and one untracked file of an old probe makes it so on every machine; `record_check` then fails the audit's commit. The smallest cure, and whose file?
+4. Do A-S1's deadline numbers count A3 with up to three tries of 600 s?
+
+C-R says in its note what the chain passes to the launcher on a search line (the deadline, the flags, a crash drill or none), so that the two notes agree.
+
+### 81.5 The five variables that A1 held on Oracle 3 (C-R's summary; 77.7, item 8)
+
+Each hold has one form: a move one way costs duty or power, and nothing in the run's inputs rewards it. None names a constraint, and the run had none (79.5). So the method worked as designed. By the same reasons the other way would save, and a held variable stays at its base value, so the run tried none of those moves; whether a limit that is missing from the inputs forbids them (a purity for the reflux, a product temperature for the coolers) is not in the record. For Haochen, with the profile and the list of limits.
