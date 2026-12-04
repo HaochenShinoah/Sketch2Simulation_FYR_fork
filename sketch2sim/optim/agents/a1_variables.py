@@ -48,6 +48,21 @@ closed menu (amendment 6, decision 11).
   K8: no span is invented around a base value); a structural entry is held with the
   neighbouring whole numbers as its bounds; ``class`` ``guess``, ``confidence``
   ``FALLBACK_CONFIDENCE``.
+- **Handbook cards** (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 5, step 2, with the
+  words of amendment 123 under its table), only when the switch names ``a1`` (``ctx.cards``;
+  the harness's own name of A1 stays ``A1``). Right before the call, code asks the harness's
+  retrieval once, with one query per pair of unit kind and slot that A1 forms and the HYSYS
+  type of the slot's equipment (K-S1's ``a1_queries``). Today's handbook rows stay as they
+  are. The tool's other cards (``block_without``: those that are not among the rows shown)
+  come after them in the user prompt, under their own heading, for context only, and
+  ``instructions/a1_cards.md`` follows the instructions in the system prompt. Where a card
+  is shown, each variable of a per-call schema carries the required field ``cards``, an enum
+  of every id shown (as a row or in the block). A1's cards stay in its answer (the call
+  record), never in ``variables.json``: ``handbook_row``, the checks and the fallback do not
+  change. ``a1_input.json`` gets ``handbook_cards_sha256`` and ``handbook_embedding_model``,
+  only when on. A failed retrieval, or an exception of what follows it, gives the call with
+  no card block and no field ``cards``, and its record names the error's class. With the
+  switch left out, the prompts, the schema and ``a1_input.json`` are as before.
 
 Code writes ``id``, ``equipment``, ``kind``, ``unit``, ``hysys_handle`` (unchanged from
 the skeleton), ``initial`` (the base value) and ``provenance`` (``default:<row_id>``
@@ -68,7 +83,18 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from sketch2sim.optim.agents._harness import AgentContext, AgentOutcome, run_agent
+from sketch2sim.optim.agents._harness import (
+    AgentContext,
+    AgentOutcome,
+    card_inputs,
+    cards_field,
+    cards_on,
+    failed_retrieval,
+    retrieve_cards,
+    run_agent,
+    with_card_lines,
+    with_card_lines_where_read,
+)
 from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.design_basis import load_json
 from sketch2sim.optim.evaluator import EvaluatorError, write_kind
@@ -85,6 +111,10 @@ AGENT = "A1"
 SCHEMA_NAME = "a1_variables"
 INPUT_FILE = "a1_input.json"
 INPUT_FORMAT = "b-s2-a1-input-1"
+CARD_SWITCH = "a1"
+"""A1's name in the handbook switch (``ctx.cards``); the harness's own name stays ``AGENT``."""
+CARD_INSTRUCTIONS = Path(__file__).with_name("instructions") / "a1_cards.md"
+"""A1's card lines, after ``SYSTEM_PROMPT`` only when its cards are on (the page, section 4, item 3)."""
 PLAIN_BASE_FORMAT = "s2s-plain-base-1"
 HANDOVER_FORMAT = "s2s-handover-1"
 HANDOVER_VALUE_KEYS = ("object_kind", "object_name", "member", "value", "unit", "source", "ref")
@@ -821,7 +851,9 @@ Choose ranges wide enough to show the trade-offs and narrow enough that the base
 Use each id exactly once. Answer with one JSON object that follows the schema."""
 
 
-def build_user_prompt(data: Mapping[str, Any]) -> str:
+def build_user_prompt(data: Mapping[str, Any], related: str = "") -> str:
+    """The user prompt; ``related``, the block of the tool's other cards (only when A1's cards
+    are on), comes right after the handbook rows. Without it the prompt is as before."""
     lines = [
         "Objectives (all minimized unless stated):",
         json.dumps(data["objectives"], ensure_ascii=False),
@@ -834,15 +866,19 @@ def build_user_prompt(data: Mapping[str, Any]) -> str:
         "Handbook rows (DEFAULT values with their sources; each slot lists the rows that fit it):",
         json.dumps(data["handbook_rows"], ensure_ascii=False, indent=1),
     ]
+    if related:
+        lines.append(related)
     if data.get("answers"):
         lines += ["User answers:", json.dumps(data["answers"], ensure_ascii=False)]
     lines.append("Give keep and bounds for every variable and bounds for every structural entry.")
     return "\n".join(lines)
 
 
-def build_schema(slots: Sequence[Slot]) -> dict[str, Any]:
+def build_schema(slots: Sequence[Slot], card_ids: Sequence[str] = ()) -> dict[str, Any]:
     """The strict schema of one call: the ids are closed lists; a case without a
-    structural entry has no ``structural`` list."""
+    structural entry has no ``structural`` list. With ``card_ids`` (the ids shown in a call
+    whose cards are on), each variable gets the required field ``cards``, an enum of them;
+    with none, the schema is as before."""
     variable_ids = [s.id for s in slots if not s.structural]
     structural_ids = [s.id for s in slots if s.structural]
     schema: dict[str, Any] = {
@@ -890,6 +926,11 @@ def build_schema(slots: Sequence[Slot]) -> dict[str, Any]:
     if not structural_ids:
         del schema["properties"]["structural"]
         schema["required"] = ["variables"]
+    field = cards_field(card_ids)
+    if field is not None:
+        item = schema["properties"]["variables"]["items"]
+        item["properties"]["cards"] = field
+        item["required"].append("cards")
     return schema
 
 
@@ -1135,6 +1176,54 @@ def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | N
 
 
 @dataclass(frozen=True)
+class A1Call:
+    """What one A1 call sends: ``a1_input.json``'s data, the prompts and the schema, with the
+    retrieval's record (the call record's ``retrievals``) only when A1's cards are on."""
+
+    data: dict[str, Any]
+    system_prompt: str
+    user_prompt: str
+    schema: dict[str, Any]
+    retrievals: dict[str, Any] | None = None
+
+
+def _on_call(
+    data: Mapping[str, Any], slots: Sequence[Slot], retrieval: Any, related: str, ids: Sequence[str], system: str
+) -> A1Call:
+    on = {**data, **card_inputs(retrieval)}
+    return A1Call(on, system, build_user_prompt(on, related), build_schema(slots, ids), dict(retrieval.record))
+
+
+def card_call(
+    ctx: AgentContext, inputs: A1Inputs, slots: Sequence[Slot], rows: Sequence[HandbookRow], data: Mapping[str, Any]
+) -> A1Call:
+    """The call of A1 with its cards on (the page, section 5, step 2, with the words of amendment
+    123): one query per pair of unit kind and slot, with the HYSYS type of the slot's equipment;
+    the tool's other cards as the related block; the enum of a variable's cards is every id shown.
+
+    K-S1's tool is imported here, only when on. Everything after the card lines is in this
+    function's own try (amendment 123, 123.3, item (b)): on any exception the call runs with no
+    card block and no field ``cards``, and its record is the failed retrieval's. The card lines
+    are read first, because a build may hold the file out (the page, section 6, item 6)."""
+    queries: list[Any] = []
+    try:
+        system = with_card_lines(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
+        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - only when on (the page, section 3, item 11)
+
+        queries = list(
+            handbook.a1_queries(
+                (s.unit_kind, getattr(inputs.operations.get(s.equipment), "type", None), s.slot) for s in slots
+            )
+        )
+        retrieval = retrieve_cards(ctx, CARD_SWITCH, queries)
+        related, _ = handbook.block_without(retrieval, {row.row_id for s in slots for row in _rows_for(s, rows)})
+        return _on_call(data, slots, retrieval, related, tuple(retrieval.ids), system)
+    except Exception as error:  # noqa: BLE001 - a retrieval never fails a run (the page, section 3, item 5)
+        system = with_card_lines_where_read(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
+        return _on_call(data, slots, failed_retrieval(error, len(queries)), "", (), system)
+
+
+@dataclass(frozen=True)
 class A1Result:
     variables_json: dict
     outcome: AgentOutcome
@@ -1154,7 +1243,8 @@ def propose(
 ) -> A1Result:
     """One A1 call: the slots, ``a1_input.json``, the model's answer checked in code, or
     the labelled fallback. Refuses a second call into a folder that holds
-    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file)."""
+    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file). With
+    A1's cards on (``ctx.cards`` names ``a1``), the call is :func:`card_call`'s."""
     rows = tuple(load_handbook() if handbook is None else handbook)
     registry = registry or load_registry()
     if inputs.skeleton is None:
@@ -1168,6 +1258,11 @@ def propose(
     if input_path.exists():
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
     data = build_input(inputs, slots, rows, answers)
+    if cards_on(ctx, CARD_SWITCH):
+        call = card_call(ctx, inputs, slots, rows, data)
+    else:
+        call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(slots))
+    data = call.data
     for forbidden in DROPPED_FROM_SKELETON:
         if _has_key(data, forbidden):
             raise A1InputError(f"the prompt input holds the key {forbidden!r}")
@@ -1185,12 +1280,13 @@ def propose(
     outcome = run_agent(
         agent=AGENT,
         ctx=ctx,
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=build_user_prompt(data),
-        schema=build_schema(slots),
+        system_prompt=call.system_prompt,
+        user_prompt=call.user_prompt,
+        schema=call.schema,
         schema_name=SCHEMA_NAME,
         validate=lambda answer: check_answer(answer, inputs, slots, rows, registry),
         fallback=fallback,
+        retrievals=call.retrievals,
     )
     return A1Result(
         variables_json=outcome.value,
@@ -1210,12 +1306,15 @@ def _has_key(value: Any, key: str) -> bool:
 
 
 __all__ = [
+    "A1Call",
     "A1InputError",
     "A1Inputs",
     "A1Result",
     "AGENT",
     "BENCH_NOTE",
     "Bed",
+    "CARD_INSTRUCTIONS",
+    "CARD_SWITCH",
     "DROPPED_FROM_SKELETON",
     "HANDOVER_FORMAT",
     "HandOverNote",
@@ -1234,6 +1333,7 @@ __all__ = [
     "build_input",
     "build_schema",
     "build_user_prompt",
+    "card_call",
     "check_answer",
     "check_file",
     "fallback_file",
