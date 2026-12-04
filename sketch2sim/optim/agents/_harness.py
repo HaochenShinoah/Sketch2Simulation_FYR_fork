@@ -69,10 +69,13 @@ their switch names, ``CARD_AGENTS``; empty by default), and ``AgentContext.handb
 retrieval callable ``retrieve(ctx, agent, queries)`` or None. A wired agent asks
 :func:`retrieve_cards`, which returns None and calls nothing while the switch does not name
 the agent; with ``handbook`` None it imports ``agents.handbook`` inside the function (no
-module imports it at module level). ``run_agent`` takes ``retrievals`` only when the agent is
-on; the call record then gets the keys ``cards`` (the switch) and ``retrievals`` beside
-``book``, and only then. :func:`keep_embedding_pin` writes the folder's embedding model as
-the top-level key ``embedding`` of ``model_pin.json`` (never under ``agents``) at the first
+module imports it at module level). Once the agent is on it never raises: a failure of the
+import or of the callable gives :func:`failed_retrieval` (amendment 123, 123.3). ``run_agent``
+and :func:`record_agent_error` take ``retrievals`` only when the agent is on; the call record
+then gets the keys ``cards`` (the switch) and ``retrievals`` beside ``book``, and only then.
+A context without the two fields reads as off. :func:`keep_embedding_pin` writes the
+folder's embedding model as the top-level key ``embedding`` of ``model_pin.json`` (never
+under ``agents``) at the first
 retrieval and refuses another model later (``PinMismatch``). With the switch left out, every
 prompt, record and pin file is what it was before the hook.
 """
@@ -664,98 +667,90 @@ def card_switch(text: str, accepted: Sequence[str]) -> frozenset[str]:
     return frozenset(names)
 
 
-def cards_on(ctx: AgentContext, agent: str) -> bool:
-    """Whether the switch names ``agent`` (one of ``CARD_AGENTS``)."""
+def _switch(ctx: Any) -> frozenset[str] | tuple[()]:
+    """The agents that the switch names: none for a context without the field (None, or a
+    stand-in namespace; amendment 123, 123.3, item (b))."""
+    return getattr(ctx, "cards", None) or ()
+
+
+def cards_on(ctx: Any, agent: str) -> bool:
+    """Whether the switch names ``agent`` (one of ``CARD_AGENTS``); off for a context without
+    the field. A name that is no wired agent is refused."""
     if agent not in CARD_AGENTS:
         raise HarnessError(f"{agent!r} is no wired agent of the handbook; the switch takes {list(CARD_AGENTS)}")
-    return agent in ctx.cards
+    return agent in _switch(ctx)
 
 
-class RetrievalShapeError(HarnessError):
-    """A retrieval that lacks an attribute of the contract, or holds one of another shape: a
-    failure of ``retrieve`` like any exception that it raises (the page, section 3, item 11)."""
+EXACT_ONLY = "exact_only"
+"""The ``mode`` of a retrieval whose stage 2 did not run, and of a failed one (K-S1's name)."""
 
 
 @dataclass(frozen=True)
 class FailedRetrieval:
-    """What a wired call site holds when the lazy import of the tool or ``retrieve`` raised, or
-    returned no retrieval of the contract's shape (the page, section 3, item 11): no card is
-    shown, so the call runs with no card block and no field ``cards``; its ``record``, the call
-    record's ``retrievals``, names the error's class and nothing else. A retrieval never fails a
-    run (the page, section 3, item 5)."""
+    """A failed retrieval (the page, section 3, item 11, as amended at 123): the attributes of a
+    retrieval with no card, so that the call runs with no card block and no field ``cards``. Its
+    ``record``, the call record's ``retrievals``, has the keys of a retrieval's record, the mode
+    ``exact_only`` and the error's class (``error_class``, as :func:`record_agent_error` names
+    it), never its text. A retrieval never fails a run (the page, section 3, item 5)."""
 
-    error: str
+    error_class: str
     by_query: tuple[tuple[str, ...], ...]
     cards: tuple[Mapping[str, Any], ...] = ()
     ids: tuple[str, ...] = ()
     block: str = ""
-    mode: str | None = None
+    mode: str = EXACT_ONLY
     seqs: tuple[int, ...] = ()
 
     @property
     def record(self) -> dict[str, Any]:
-        return {"error": self.error}
+        return {
+            "seqs": [],
+            "ids": [],
+            "mode": self.mode,
+            "card_file_sha256": None,
+            "embedding_model": None,
+            "error_class": self.error_class,
+        }
 
 
-def _ids(value: Any) -> bool:
-    return isinstance(value, (tuple, list)) and all(isinstance(item, str) for item in value)
-
-
-def retrieval_problem(retrieval: Any, queries: int) -> str | None:
-    """Why ``retrieval`` is not of the contract's shape for a call of ``queries`` queries (the
-    page, section 3, item 11), or None: a string ``block``, a mapping ``record``, ``ids``, one
-    entry of ids in ``by_query`` per query, and mappings in ``cards``."""
-    missing = [name for name in ("cards", "ids", "by_query", "block", "record") if not hasattr(retrieval, name)]
-    if missing:
-        return f"the retrieval has no attribute {', '.join(missing)}"
-    if not isinstance(retrieval.block, str):
-        return "the retrieval's block is no string"
-    if not isinstance(retrieval.record, Mapping):
-        return "the retrieval's record is no mapping"
-    if not _ids(retrieval.ids):
-        return "the retrieval's ids are no sequence of ids"
-    by_query = retrieval.by_query
-    if not isinstance(by_query, (tuple, list)) or len(by_query) != queries or not all(_ids(e) for e in by_query):
-        return f"the retrieval's by_query does not hold one sequence of ids for each of the {queries} queries"
-    if not isinstance(retrieval.cards, (tuple, list)) or not all(isinstance(c, Mapping) for c in retrieval.cards):
-        return "the retrieval's cards are no sequence of mappings"
-    return None
+def failed_retrieval(error: BaseException | str, n_queries: int) -> FailedRetrieval:
+    """The shape of a failed retrieval for a call of ``n_queries`` queries (amendment 123, 123.3,
+    item (a)): it lives here, not in the tool, because the import of the tool may be the very
+    thing that failed. ``error`` is the exception, or its class's name."""
+    name = error if isinstance(error, str) else type(error).__name__
+    return FailedRetrieval(name, tuple(() for _ in range(max(0, int(n_queries)))))
 
 
 def retrieve_cards(
-    ctx: AgentContext,
+    ctx: Any,
     agent: str,
     queries: Sequence[tuple[str | None, str | None, str | None]],
 ) -> Any | None:
     """The agent's retrieval when its cards are on, else None (and nothing is called).
 
     ``queries`` are tuples ``(unit_kind, hysys_type, decision)`` that the agent's code built
-    from closed fields. The callable is ``ctx.handbook``; when that is None the tool of
-    ``agents.handbook`` is imported here, inside the function, so that no wired module imports
-    it at module level. The returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``,
-    ``block``, ``mode``, ``seqs`` and ``record`` (the mapping for ``run_agent``'s
-    ``retrievals``).
+    from closed fields. The callable is the context's ``handbook`` (read as the switch is: None
+    for a context without the field); when that is None the tool of ``agents.handbook`` is
+    imported here, inside the function, so that no wired module imports it at module level. The
+    returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``, ``block``, ``mode``,
+    ``seqs`` and ``record`` (the mapping for ``run_agent``'s ``retrievals``).
 
-    Every exception of the lazy import and of ``retrieve``, and a returned object that is not of
-    the contract's shape, gives a :class:`FailedRetrieval` instead (the page, section 3, item 11:
-    each wired call site, which calls this function, catches them): the call then runs with no
-    card block and no field ``cards``, and its record's ``retrievals`` names the error's class."""
+    Once the agent is on, this function never raises (the page, section 3, item 11, as amended
+    at 123): every exception of the lazy import and of the callable gives
+    :func:`failed_retrieval` instead. A name that is no wired agent still raises. It checks no
+    shape of what the callable returns: each wired call site wraps what follows in its own try."""
     if not cards_on(ctx, agent):
         return None
     queries = list(queries)
     try:
-        retrieve = ctx.handbook
+        retrieve = getattr(ctx, "handbook", None)
         if retrieve is None:
             from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
 
             retrieve = handbook.retrieve
-        retrieval = retrieve(ctx, agent, queries)
-        problem = retrieval_problem(retrieval, len(queries))
-        if problem is not None:
-            raise RetrievalShapeError(problem)
+        return retrieve(ctx, agent, queries)
     except Exception as error:  # noqa: BLE001 - every exception of a retrieval (the page, section 3, item 11)
-        return FailedRetrieval(type(error).__name__, tuple(() for _ in queries))
-    return retrieval
+        return failed_retrieval(error, len(queries))
 
 
 # What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),
@@ -806,6 +801,23 @@ def with_card_lines(system_prompt: str, path: Path) -> str:
     the card lines of its own file (the page, section 4, item 3). An agent that is off gets its
     instruction text alone, byte for byte as before."""
     return system_prompt.rstrip("\n") + "\n\n" + Path(path).read_text(encoding="utf-8")
+
+
+def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
+    """The system prompt of an on call that ends as a failed retrieval: with the card lines where
+    their file reads, else the instruction text alone. A build may hold a card instruction file
+    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run."""
+    try:
+        return with_card_lines(system_prompt, path)
+    except OSError:
+        return system_prompt
+
+
+def wall_clock() -> float:
+    """The clock of the calls' wall budgets, as :func:`run_agent` reads it: a call site that
+    spends time before the call (a retrieval of handbook cards) takes it out of the budget that
+    it passes, so that the fallback is still recorded before its command's cap."""
+    return _clock()
 
 
 # -- the answered model and the response id (amendment 57, 57.5) ----------------------
@@ -1211,13 +1223,7 @@ def _record(
         n_images=n_images, source=source, reason=reason, tries=tries, value=value,
         answer=answer, book=book,
     )
-    if cards is not None:  # only a call whose agent's cards are on: ``cards`` and ``retrievals`` beside ``book``
-        ordered: dict[str, Any] = {}
-        for key, item in record.items():
-            ordered[key] = item
-            if key == "book":
-                ordered.update(cards)
-        record = ordered
+    record = _after_book(record, cards)  # only a call whose agent's cards are on: ``cards`` and ``retrievals``
     if budget is not None:
         record["budget"] = dict(budget)  # only a call with a wall budget has the field
     return record
@@ -1235,16 +1241,29 @@ def _card_switch(agent: str, ctx: AgentContext, retrievals: Mapping[str, Any] | 
         return None
     if not isinstance(retrievals, Mapping):
         raise HarnessError(f"{agent}: retrievals must be a mapping (the retrieval's record), not {type(retrievals).__name__}")
+    switch = _switch(ctx)
     name = _SWITCH_NAME.get(agent)
-    if name is None or name not in ctx.cards:
+    if name is None or name not in switch:
         raise HarnessError(
             f"{agent}: retrievals are passed only when the switch names the agent "
-            f"(cards: {[n for n in CARD_AGENTS if n in ctx.cards]})"
+            f"(cards: {[n for n in CARD_AGENTS if n in switch]})"
         )
     return {
-        "cards": [n for n in CARD_AGENTS if n in ctx.cards],
+        "cards": [n for n in CARD_AGENTS if n in switch],
         "retrievals": to_jsonable(dict(retrievals)),
     }
+
+
+def _after_book(record: dict[str, Any], keys: Mapping[str, Any] | None) -> dict[str, Any]:
+    """``record`` with ``keys`` (a call's ``cards`` and ``retrievals``) right after ``book``."""
+    if keys is None:
+        return record
+    ordered: dict[str, Any] = {}
+    for key, item in record.items():
+        ordered[key] = item
+        if key == "book":
+            ordered.update(keys)
+    return ordered
 
 
 def _record_fields(
@@ -1326,11 +1345,23 @@ def find_record(log_dir: Path, call_id: str) -> Path:
     return matches[0]
 
 
-def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, value: Any) -> str:
+def record_agent_error(
+    ctx: AgentContext,
+    agent: str,
+    error: BaseException,
+    value: Any,
+    retrievals: Mapping[str, Any] | None = None,
+) -> str:
     """Record an agent call that ended in its labelled fallback because the agent's own
     code failed around the call (a refused pin, a fault in building a prompt): source
     ``fallback``, reason ``agent_error``, no try, the error's class and short text.
-    Returns the record's call id. For an agent that must never raise (A2 inside a run)."""
+    Returns the record's call id. For an agent that must never raise (A2 inside a run).
+
+    ``retrievals``, which a call site passes only when its agent's cards are on, gives the
+    record the same two keys as :func:`run_agent` right after ``book`` (``cards`` and
+    ``retrievals``), so an on call that ends in an exception keeps its retrieval (amendment
+    123, 123.3, item (d)). Without it the record is as before."""
+    keys = _card_switch(agent, ctx, retrievals)
     call_id = new_call_id()
     now = _utc_now()
     record = {
@@ -1358,7 +1389,7 @@ def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, valu
         "error": redact(error),
         "transcript": {"system_prompt": None, "tries": []},
     }
-    _write_json(Path(ctx.log_dir) / f"{agent}_{call_id}.json", record)
+    _write_json(Path(ctx.log_dir) / f"{agent}_{call_id}.json", _after_book(record, keys))
     return call_id
 
 
