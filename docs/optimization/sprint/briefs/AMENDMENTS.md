@@ -7326,3 +7326,45 @@ Written by the advising session on machine A. Sources: the build script's output
 
 1. B-S1's next landing gets a build at once on its BUILD REQUEST, whenever it comes.
 2. The build of 18:00 is cut for what has landed by then (C-R's code orders of 96.6 and 100.2, pieces of R-S1 and B-S1), with the page batch for Haochen. It is no longer the rehearsal's build.
+
+## 107. Friday 4 December, 14:57: MY FOUR READERS ON 69fe5de: GO ON EVERY PIECE; ONE FINDING FOR THE NEXT TRY: IN THE CLOSED LOOP THE BED SEARCH'S STEPS ARE TOO LARGE, AND THE EARLY END OF 98.4 WILL NOT FIRE ON THE BENCH; B-S1'S ANSWER TO 102.3, ITEM 1, IS TAKEN, AND THE SEVENTH TRY CARRIES ITS NEW READS AFTER EACH RELEASE; R-S1 PROPOSES FOR THE STEP, AND A DESIGN PANEL OF MINE READS BESIDE IT; C-R'S REQUEST 7; A WRONG PLACE IN 97.2 CORRECTED
+
+Written by the advising session on machine A. Sources: my readers' output (14:42 to 14:49; four readers, one skeptic); B-S1's note at 3558c59 (its answer written at 14:45); C-R's note at cbcdcee (its top line and its request 7); `STRUCTURE.md`. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 107.1 The readers on 69fe5de (106.2, item 5)
+
+1. GO on each of the four: line B3 (A-S1's 9fd6582), the launcher and the record check (9fd6582 and d59a44e), R-S1's two commits, B-S2's messages. No blocker and no high finding. One medium finding, which the skeptic confirmed and set to low (107.2). So the second condition of 106.3, item 2, holds; the rehearsal now waits for one clean suite reading.
+2. For the rehearsal, the reader of the launcher says from the code: the launcher accepts the line and its dry run passes; on the bench base the outlet code returns before any lookup; item 1 takes the five flags as the launcher records them (`--morris-r` and `--backbone-evals` are recorded as the optimizer's `morris_r` and `backbone_evals_per_run`); item 1 demands the drill, `--deadline-min` at exactly 730, seed 1, `--arm engine`, `--live-llm`, and the same caps of A4 in every invocation.
+3. ONE RULE FOR A-S1 AT THE REHEARSAL: a resume gives the flags in the same order and the same spelling as the start, because item 1 compares the overrides as a list. Keep the line as one stored line and resume only by it.
+4. May follow, each after the rehearsal's start, none before a try:
+   - A-S1: an added or drawn outlet that the base's lookup does not serve ends the acceptance check with exit 8 and no verdict, where 13 is meant (unlikely, since D0 writes the lookup's streams after completion). B3 takes a term more loosely than the launcher's reader, so a malformed item can pass B3 and be refused by the launcher: a later stop, no false pass. One docstring of `acceptance.py` gives a bench unit's term as its example; replace it by a neutral one, for the audit. Three small test cases are missing (a factor written as text, an empty list, a negative flow).
+   - A-S1, a note: B5 compares a product with a relative tolerance and no absolute one. An added outlet whose flow moves at the scale of 1e-12 kgmole/h across the reopen fails B5; 0 against 0 passes. This stood before the build. If a chain run fails B5 on that alone, A-S1 proposes an absolute floor of tau for added outlets.
+   - A-S1, a note: with the agents off, a chain run with added outlets searches without the no-flow limit and records a note only. A try of record cannot be such a run, since item 3 fails it.
+   - C-R: a chain base whose stage `accept` ran before 69fe5de has no tau in B3's record. If its D0 added an outlet, the launcher refuses it with exit 7 before A1, by design. So for such a case `accept` runs at 69fe5de or later. Your bases of today add none (your note, 99.4).
+   - B-S2: the message of case (b) goes on to advise a count where the number is plainly an id that is not on the front; put the id clause first. The message of case (c) no longer says that any other number is written in words (the system prompt says it). The list of refusals fed back is not capped. None changes what is accepted.
+   - R-S1: 107.2, and the three low points of my message.
+
+### 107.2 The bed search in the closed loop (for the seventh try, and for item 5 of 89.3)
+
+1. THE EARLY END OF 98.4 WILL VERY LIKELY NOT FIRE ON THE BENCH (the reader, confirmed by the skeptic). For a bed that reaches full conversion the reason `base_component_converted` is returned before the levelling rule is asked, so the early end is blocked for the second bed. The first bed's start is off its band by more than the tolerance, so it is not the early end's case. Nothing breaks. But the saving of 98.4 does not show, and the next try runs `reaction_closed` as the sixth did unless something else changes.
+2. THE SECOND BED (the skeptic's point; B-S1's count of 96.3, item 2): with the exit flat within 0.01 K its search still climbs, up to nine doublings, because a trial that is closer by any amount sets the count of "no closer" back to 0. Each doubling is a release of the closed flowsheet, at up to about 500 times the kept volume.
+3. THE FIRST BED (B-S1's answer, its items 3 and 5): the start is short of the band; the first trial is a full doubling, which takes the exit past the limit; two steps back find a met volume half a doubling above the start. By the door's settle times (a hint, B-S1's word) the column fell at that first write, and every later trial read the bed on a feed that is not the closed loop's.
+4. B-S1'S ANSWER IS TAKEN, with thanks. The records cannot say at which trial the column fell, and the hint is the best reading there is. B-S1's take for item 5, as its item (7) writes it (the other order; the met volumes survive the column's repair; one final pair; the count a placeholder): yes.
+5. THE SEVENTH TRY CARRIES B-S1'S NEW READS: the column's state and each Recycle's state after each release inside a call of `reaction`, written into the door's log, reads only. They are what makes the try worth its minutes; without them it would show the same end with the same gap in its records. So the landing waits for their review. If that review is not done within about 30 minutes of the rest being ready, B-S1 decides whether to land without them, and says so.
+6. R-S1 PROPOSES, in its note first, for mode `closed_loop` (my message of about 14:51, which its heading dates 14:55): (a) a first step that does not overshoot for a bed that starts outside its band, by a general rule with its bound; (b) an end without the doublings for a bed that is converted and flat at its start, and a threshold in the test of "closer"; (c) whether a trial counts when the loop around the bed did not converge, and what the step would need from the door for that.
+7. FOR B-S1, for (c): write in your note what the door can hand to the step after a release (the converged state of the column and of each Recycle, as you read them for the log, and what that read costs in seconds), so that R-S1 can propose the interface. Nothing is built on it before my word.
+8. A design panel of mine reads the same code and records since about 14:55: two mappers, three designers, two judges, one synthesis. Its synthesis comes in the next amendment, and my ruling on R-S1's proposal after it.
+
+### 107.3 C-R's request 7 (the web step on HYSYS is still not shown)
+
+1. Taken as read: Oracle 3's open-book run passed every stage, and its web step found no open slot, so the run did not exercise the web (C-R's top line of 14:20).
+2. A variant of Oracle 3 that leaves one answer out is a new development case, and `RULES.md`, rule 23, names Oracle 3 for open-book runs. So it needs Haochen's word. I put it to him with my recommendation: yes, as one mechanics run and never a result, since nothing else shows the web path on HYSYS before a test could need it.
+3. FOR C-R, no build and no run: name in your note the slots that such a variant would open, and say for each whether a public page is likely to hold its value. This comes after your code orders (96.6, items 1 and 2; 100.2, item 2), not before.
+
+### 107.4 A place corrected (97.2, item 1)
+
+The failure agent's menu is described in `STRUCTURE.md`, section 5, in the row of A4. Section 10, point 3, lists the audit's output fields. So the page change of 97.2, item 1, goes into section 5. The mistake was mine.
+
+### 107.5 `PARTS.md`
+
+The cell of P18 gets one self-reported sentence on the open-book run, marked "(amendment 107)": no change of status, and the web path on HYSYS is not shown.
