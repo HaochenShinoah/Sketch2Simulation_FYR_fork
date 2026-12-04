@@ -66,7 +66,9 @@ Everything else is as the bench profile has it (the rehearsal's line). That incl
    - exit 0, with an end "done: engine search, stop ...";
    - `pareto_front.json`, `verified/`, `report.md`, `pareto/`, `recommended.hsc` and `a3_tradeoff.json` are in the search folder.
 
-**WAITS FOR:** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
+**THE START WORD CAME AT 20:05, WITH ITS CONDITION (amendment 127; "Decisions received"; the hand-over block in RESUME):** the search starts at the first of two events: R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest, or 22:30 UTC by the clock. Then the dry run, the start, the watch and the marker's copies as prepared.
+
+**WAITED FOR (until 20:05):** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
 
 Before the readers' GO, it waited for: the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
 
@@ -3019,8 +3021,38 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40 and 19:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58 and 20:09; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09.
+  - IT STARTS AT THE FIRST OF TWO EVENTS: (i) R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; (ii) 22:30 UTC by the clock. Haochen's own word wins over both.
+  - Until then A-S1 takes 126.7 (the readers' low points) with pytest as usual. What is not pushed at the start waits for the marker's fall.
+  - At the start, before anything: no `HYSYS_IN_USE_*` marker anywhere, and no pytest of A-S1. It is no run of record. The start time goes into this note, pushed.
+- **HAND-OVER FOR A NEW ACCOUNT (amendment 127, item 4): what a successor needs to take up this search from this note alone.** Machine A's account may be used up at about midnight UTC, perhaps before the search ends.
+  - THE RUN FOLDER: `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`. Its logs are in `runs\cs4_limits_1_logs`: `line.json` (the stored line), `checks.txt`, `started_by.txt` (the start time and the launcher's PID, written only at the start), `run.out.txt` and `run.err.txt` (the launcher's output), `watch_state.json` and `marker_copy.txt`.
+  - THE CODE: the build c1e710a, detached in `C:\work\wt_a_runs`. Nobody moves it until the run has ended.
+  - THE LINE: the code block in the section at the top, stored once by the dry run in `line.json`. A resume takes exactly that line, and only on the advising session's word.
+  - THE MARKER: `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md`, the launcher's own (`--marker`). The launcher writes it at its start and removes it itself after F1, when its HYSYS work is over (the line "marker removed: ..." in `run.out.txt`). While it stands, nobody starts a pytest on machine A.
+  - THE PROCESS: the start script starts the launcher with `Start-Process`, as a process of its own. When the script ends, no shell lives above it, so the launcher does not depend on A-S1's turn: the rehearsal's launcher ran on the same way across A-S1's turns. The Windows job of A-S1's shell does not kill its processes when it closes (no kill-on-close, read at 20:06). The watch and the marker's copies only report; the run needs neither.
+  - THE SCRIPTS, in the shared notes folder (read only): `A-S1_limits_dry.ps1` (SHA-256 76daebc5...), `A-S1_limits_start.ps1` (0a7bc34b...), `A-S1_limits_watch.ps1` (aaef0953...) and `A-S1_limits_show.py` (884e7888...). The PowerShell ones run as `powershell -NoProfile -ExecutionPolicy Bypass -File <script> ...`. The Python one runs as `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -I -B <script> C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`.
+  - IF NOT YET STARTED (no `started_by.txt`), on the first of the two events:
+    1. the dry script with `-Build c1e710a -Code C:\work\wt_a_runs` (about 2 min; it must end with the dry run's exit 0);
+    2. the start script with the same arguments and `-StartNow` (it returns within 5 min, once the marker names the run);
+    3. in the background: the start script with `-Build c1e710a -Code C:\work\wt_a_runs -Copies`, and the watch with no argument.
+  - IF RUNNING:
+    - Never stop it by hand. Never restart or resume it without the advising session's word.
+    - Start the watch again after each of its events. Start the copies again once if they have ended while the launcher lives.
+    - Report to the advising session and here at each station: the backbone's end, the search's end, F1's end, A3's result and the run's end.
+    - Report at once: a converged row that the sheet's entries do not judge, no new row for 40 min, HYSYS left behind, or the launcher's deadline passed.
+  - HOW TO TELL THAT THE SEARCH HAS ENDED: all four of these hold:
+    - (a) the launcher's PID in `started_by.txt` no longer names a running python process started at that time;
+    - (b) `run.out.txt` ends with the launcher's summary line, a JSON object that begins `{"run_id":`, after the line "marker removed: ...";
+    - (c) `run_manifest.json`'s last invocation has its `ended` set (with exit 0 it reads "done: engine search, stop ...");
+    - (d) the marker is gone.
+  - THE MARKER IS REMOVED ONLY AFTER THE END, by the launcher. If the launcher's process is gone and the marker still stands, or a HYSYS of the run is left behind: remove nothing and end no process. Tell the advising session, and remove the marker only on its word.
+  - AFTER THE END, report each item to the advising session and here:
+    - `A-S1_limits_show.py` on the run folder: items 1 to 5 of "WHAT THE RUN FOLDER MUST SHOW"; exit 0 only where each holds;
+    - the record check, run from the code folder: `$env:PYTHONPATH = 'C:\work\wt_a_runs'; Set-Location C:\work\wt_a_runs; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -B -m sketch2sim.optim.record_check C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1 --fork-root C:\work\Sketch2Simulation_FYR_fork --chain-run <a path that is no folder>`. A bench base has no chain run, so its link fails, as in the rehearsal; item 1 waits for the tag.
+  - THE EXPECTED TIME: about 2.5 h from the start, up to about 4.5 h. For a start at 22:30, the end comes by about 01:00, at the latest by about 03:00. The launcher's own deadline is 730 min (exit 6, resumable; F1 is not started after it).
 - SINCE 19:15 (amendment 122.4; the advising session's message 125.5, item 3): THE FIRST BENCH SEARCH WITH `--reactions` IS PREPARED AND NOT STARTED (the section at the top: the exact line, the three changes from the rehearsal's line for the advising session's ruling, the expected time, and what the run folder must show).
   - `C:\work\wt_a_runs` has been at c1e710a since 19:15:05.
   - The scripts, in the shared notes folder: `A-S1_limits_dry.ps1`, `A-S1_limits_start.ps1`, `A-S1_limits_watch.ps1` and `A-S1_limits_show.py`.
@@ -3605,6 +3637,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 20:05 (Fri 4 Dec; amendment 127): the start word for the first bench search with `--reactions`, with its condition.**
+- Its full suite on machine A ended at 20:03:34 (the merged tree, the same 24 known failures, no new one). Nothing of it runs under pytest now.
+- The search starts at the first of two events, and the message is the word for both: R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; or 22:30 UTC by the clock. Why it waits: A-S1's marker stops every pytest on machine A for about 2.5 hours, and R-S1's push holds the seventh try, the plan's longest open item. The bench search has room until Saturday morning.
+- At the start, as prepared: the build c1e710a in the code folder, the line and the marker as written, the run folder `runs\cs4_limits_1`. First look that no other marker stands and that no pytest of A-S1 runs. It is no run of record. The start time goes into the note, pushed.
+- Until then A-S1 works on 126.7 with pytest as usual. What is not pushed at the start waits for the marker's fall.
+- The account: machine A's weekly usage stood at 49 % at 20:03 and rises by about 13 points an hour, so it may be used up at about midnight UTC, perhaps before the search ends. Before the start, the RESUME block must let a new account take up the search from the note alone: the run folder, the line, the marker's file name, how to tell that the search has ended, and that the marker is removed only after that. The search's process must not depend on A-S1's turn.
+- Haochen's own word wins over it.
 
 **The advising session's message of 19:40 (Fri 4 Dec): the readers' rulings on push 1; amendment 126 repeats it.**
 - The readers say GO on push 1 for the bench search's start: GO WITH CHANGES, none of which blocks the start. This message is not the start word. The advising session's full suite on the merged tree runs under pytest on machine A until about 20:00; the start word follows its end.
