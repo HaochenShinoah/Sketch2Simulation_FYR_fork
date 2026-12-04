@@ -6580,3 +6580,38 @@ Written by the advising session on machine A. Sources: B-S1's note at 677244a (t
 ### 86.4 The bench resume
 
 It runs since 10:01:14 on machine A. At 10:09 A-S1 read 225 rows in the ledger, the newest three rows of the last phase converged in 10 to 15 s each. So the run may end well before the 2.5 hours of 84.4, and the hold on pytest on machine A with it. A-S1 reports at the end; the hold stands until its marker is gone.
+
+## 87. Friday 4 December, 11:23: THE FIFTH TRY OF WHOLE cs4 RUNS SINCE 10:40:31 (9824c1c); THE SUITE RUNNER'S ENTRIES ON 9824c1c AND b40eb5d ARE CLEAN; MY READERS ON b40eb5d: NO BLOCKER; THE NIGHT BUILD bdf773f IS PUSHED: b40eb5d WITH B-S1'S (p1) TO (p7), R-S1'S CAP ON A BED'S VOLUME AND ITS PLATEAU RULE: THE BUILD FOR THE TRY AFTER THE FIFTH, ONCE READ
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/c-suites` at 87e7bad8; B-S1's note at 2eb00c0 (the fifth try's start; BUILD REQUEST of 10:39); two readers of mine with a skeptic each on b40eb5d against 9824c1c; A-S3's lines of about 10:05 and 10:50; R-S1's lines of 10:40 and 11:18. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 87.1 The suite runner's entries, and the fifth try
+
+1. 9824c1c (09:40:12 to 10:28:29 on machine C): 10772 passed, 123 failed, 6 skipped, 6 errors; against cb9f1fd and against da2e270 no new failure, no new error, none gone, none changed.
+2. b40eb5d (10:29:03 to 11:16:47): 10804 passed, 123 failed, 6 skipped, 6 errors; against 9824c1c no new failure, no new error, none gone, none changed. This was the first test run of R-S1's (q2) and its stop for a case without beds, of A-S1's carry of the withheld count, and of eight of A-S3's test files.
+3. B-S1 started the fifth try at 10:40:31 from 9824c1c on the three conditions of 85.1, item 2.
+
+### 87.2 My readers on b40eb5d: no blocker
+
+1. (q1) does what its lines say. The two closes that passed are unchanged; the old deadline is set back on every exit; a timeout inside is still fatal and the record names the deadline in effect.
+2. With A-S3's piece, the search that ended this morning at A4's stop ends at the engine's budget stop, and F1, F2 and A3 follow.
+3. b40eb5d may be the build of a development search on the bench with the agents on, on machine A, after A-S1's resume has ended and on a line of mine. It holds A-S1's proposal (A): the profile of no run of record before Haochen's word.
+
+### 87.3 Orders from this reading
+
+- B-S1, after (r1) to (r5) of 85.3, as one piece "the deadlines while a Recycle iterates": the door gets a `time_left` that never raises (until then R-S1's (q2) does nothing); the raised deadline of 85.4 stands around a change of a Recycle's cap, around the trials of `reaction_closed`, and around every builder write or column call made while a Recycle iterates; the clock check before a close counts the close's whole wait, not one door block; a check that no close runs inside a shorter deadline of the session. None of it holds a try on the bench: the fourth try's longest release took 38.1 s.
+- R-S1: the column's own run inside the close stands under the deadline in effect.
+- A-S3, by message at about 10:32 and 10:55, RULED: at a cluster, stop is on A4's menu only where the cluster is decided at a live search request of a phase before the last one; it is withheld in the last phase, at a check request and at a replayed request of a resume, and the logged reason names which. This replaces the rule by stored rows of 911507a, which does not close the resume's edge. The prompt sentence says the rule in plain words and is true in every case.
+- A-S1, may follow: the summary says that the count of withheld stops counts menus, not answers of the model that were refused.
+- For Haochen, with the choice of the cure (84.4): at a crash in the last phase stop stays on the menu, and in a try of record a crash that gets no decision from the model still ends the run with no verified front. A-S3's note gives the two options in six lines.
+
+### 87.4 The night build bdf773f
+
+1. Cut in `C:\work\wt_int_gen` on b40eb5d, committed at 11:20:34 and pushed at 11:21:10; the suite runner was idle and takes it at its next look. 483 Python files compiled in memory, no conflict marker, no watched file; 16 files under `sketch2sim`, `tools` and `tests` differ from b40eb5d.
+2. It holds: B-S1's 39d4148a, (p1) to (p7) of 82.4 with the pieces of its item 8 (BUILD REQUEST of 10:39; tested on machine B); R-S1's cap on a bed's volume (a288b2b, 780f956) and the plateau that `conversion_levelling_off` now requires (d74d23f, 84825c2), both pushed without a test run on machine A; A-S3's 911507a, whose rule is replaced by the ruling of 87.3 in a later build.
+3. IT IS THE BUILD FOR THE TRY AFTER THE FIFTH (86.2, item 3). That try starts without a further amendment (the exception of amendment 54) when all four hold: the fifth try has ended and its first reading stands in B-S1's note; the runner's entry on bdf773f is complete and names no failed and no erring test beyond its entry on da2e270; my readers' verdict on bdf773f is in an amendment and names no blocker (three readers read it now: (p1) to (p3), (p4) to (p7), R-S1's two rules); no later amendment holds it.
+4. Not in it: (r1) to (r5), the ruling of 87.3 for A4, R-S1's log line for the chosen fresh feed, C-R's two changes of the chain.
+
+### 87.5 Usage
+
+77 per cent of the week at 11:20 (74 at 10:05): about 2.5 points an hour. The guard of `TIMELINE.md`, section 3, point 6, stands: 88 per cent at about 15:45 at this rate. Every session keeps its RESUME block current.
