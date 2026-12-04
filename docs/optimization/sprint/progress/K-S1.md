@@ -1,4 +1,4 @@
-FOR THE ADVISING SESSION: K-S1's tool is pushed (code 9e6db1a3 and 04e832b0: the loader with the fixed-list refusal, stage 1, stage 2 behind the live guard, one batched call with 121.6's deadline, the pin through `keep_embedding_pin`, the vector cache, the log; 121.4 item 5 done: `BLOCK_END`, `deadline_s`, `k` and the caps in each log line); I ask that the branch head enter the next build (BUILD REQUEST below) and nothing else; next: task 3, what each wired agent calls. Fri 4 Dec 2026, 18:27 UTC.
+FOR THE ADVISING SESSION: K-S1's tasks 1 to 4 are pushed: the tool (9e6db1a3, 04e832b0), what each wired agent calls (edf6dc27), step 4 as a request to B-S1 (below, under Requests), and K-S2's locator rule with caps sized from K-S2's count (75869b81); I ask that the branch head enter the next build (BUILD REQUEST below) and nothing else; one remark for you under the settings: with K-S2's count, a reviewer call can show several hundred cards (the page's section 5, row 3, "up to the cap"), which the caps, as safety nets, do not shorten; next: the readers' review of each piece, then the tests when the marker is gone. Fri 4 Dec 2026, 18:40 UTC.
 
 # K-S1: the handbook retrieval tool (progress note)
 
@@ -6,11 +6,11 @@ Folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\nifty-bassi-55d459
 
 ## RESUME
 
-- Done: task 1, the contract (e37f0d44, in build 0788744). Task 2, the tool (9e6db1a3), with amendment 121.4, item 5 (04e832b0). The self-check `python -m sketch2sim.optim.agents.handbook --self-check` prints PASS (plain python, no pytest, nothing started; under A-S1's marker). No test has run.
-- Next: task 3 in `handbook.py`: one function per wired agent that its call site calls (on/off, its queries, the block, the ids for its `cards` field, the record, the inputs, every exception caught as 121.4, item 3 asks), with stand-in tests in `tests/optim/test_k_s1_handbook_agents.py`; then task 4 (the request to B-S1 in this note); then the readers' review of each piece; then, when the marker is gone, the tests by the command of `RULES.md` section 9.
+- Done: task 1, the contract (e37f0d44, in build 0788744). Task 2, the tool (9e6db1a3), with amendment 121.4, item 5 (04e832b0). Task 3, what each wired agent calls (edf6dc27). Task 4, the request to B-S1 (this note, Requests). K-S2's requests of 18:28 answered: the locator rule and the caps (75869b81). The self-check `python -m sketch2sim.optim.agents.handbook --self-check` prints PASS (plain python, no pytest, nothing started; under A-S1's marker). No test has run.
+- Next: the review of each piece by up to three reader agents (code, tests, the page's rules), fixed once; then, when the marker is gone, the three test files by the command of `RULES.md` section 9; then answers to new requests in the other notes.
 - What a successor must know: no pytest on machine A while `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_*.md` stands (A-S1's since 17:27, until about 22:00 or earlier: the rehearsal's search ended at 18:06, F1 runs); push then under the night-build rule with the block below. The names of the page's section 3, item 11 are never renamed. Run code from this folder with `$env:PYTHONPATH = '<this folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe ...` in one command line. `spec_loop` and B-S2's hook (`keep_embedding_pin`, `retrieve_cards`) are not on this branch: read them with `git show origin/sprint/b-s1-spec-loop:<path>` and `git show origin/sprint/b-s2-agents:<path>`; the tests that need them skip here and run in a build. No number of four or more significant digits and no name of the bench stands in `handbook.py` (P-S1's audit of the bench names reads it as a new file).
 
-BUILD REQUEST: the head of `sprint/k-s1-handbook-tool` (code at 04e832b0; this note's commit on top), after `sprint/b-s2-agents` in the order of amendment 119.7. Files it changes since e37f0d44: `sketch2sim/optim/agents/handbook.py`, `tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py` (new), this note. QUICK FILES: `tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py`. No wired module calls the tool yet (B-S2's `retrieve_cards` imports it only when an agent is on), so no other test changes; three tests of `test_k_s1_handbook_tool.py` use B-S2's hook and run only in a build that holds it.
+BUILD REQUEST: the head of `sprint/k-s1-handbook-tool` (code at 75869b81; this note's commit on top), after `sprint/b-s2-agents` in the order of amendment 119.7. Files it changes since e37f0d44: `sketch2sim/optim/agents/handbook.py`, `tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py` (new), `tests/optim/test_k_s1_handbook_agents.py` (new), this note. QUICK FILES: `tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py`, `tests/optim/test_k_s1_handbook_agents.py`. No wired module calls the tool yet (B-S2's `retrieve_cards` imports it only when an agent is on), so no other test changes; three tests of `test_k_s1_handbook_tool.py` use B-S2's hook and run only in a build that holds it (on this branch they skip).
 
 ## Pushed without a test run on machine A
 
@@ -19,6 +19,8 @@ BUILD REQUEST: the head of `sprint/k-s1-handbook-tool` (code at 04e832b0; this n
 | e37f0d44 | the contract | `tests/optim/test_k_s1_handbook_contract.py` (one test skips where `spec_loop` is not in the tree: on this branch it skips; in a build it runs) |
 | 9e6db1a3 | the tool (task 2) | `tests/optim/test_k_s1_handbook_tool.py` (new), `tests/optim/test_k_s1_handbook_contract.py` (the deadline's figure) |
 | 04e832b0 | `BLOCK_END`; `k`, the caps and `deadline_s` in each log line (121.4, item 5) | both files above |
+| edf6dc27 | what each wired agent calls (task 3) | `tests/optim/test_k_s1_handbook_agents.py` (new) |
+| 75869b81 | the fixed-list match as K-S2's checker reads it; the caps from K-S2's count; no number of four digits in comments | `tests/optim/test_k_s1_handbook_tool.py` |
 
 Under the marker each commit above was checked by the self-check only (PASS), by `ruff check` (clean) and by `py_compile`. Every line of code in it is complete as written.
 
@@ -29,7 +31,7 @@ All in `sketch2sim/optim/agents/handbook.py`. At module level it imports the sta
 - **The loader** (`load_cards`; it never raises). It reads the three files of K-S2 by their columns (a BOM is allowed) and gives the cards that pass, in the file's order, the SHA-256 of the card file's bytes, one line per refusal (`problems`) and `error` when a file is refused as a whole.
   - Refused as a whole (no card shown): no card file; the fixed list or the file of rules left out missing; other columns; a line with another count of fields; a repeated `card_id`; more cards than `MAX_CARDS_IN_FILE`.
   - One card refused: an id not of the id shape (`CARD_ID_SHAPE`); a `unit_kind` or `topic` off the closed lists; a blank text, a text of two lines or longer than 300 characters; a `quantity` or `unit` of two lines or longer than 64; a number that is not a finite number; `low` not below `high`; a marker other than DEFAULT; a blank source or locator; a source and locator not on the fixed list; a rule that stands in the file of rules left out (by its source and locator; section 6, item 6a: a card that is a hit of P-S1's audit is shown to no agent).
-  - The fixed list's match (`on_fixed_list`): the same source, and the locator starts with a `locator_prefix` at a boundary: the next character is no letter, digit or dot, so "Table 4.1" does not cover "Table 4.12 rule 2". A line of the fixed list without a source or a prefix covers nothing (it is a problem line).
+  - The fixed list's match (`on_fixed_list`, 75869b81, as K-S2's checker reads it): the same source, and the locator starts with a `locator_prefix` followed by one space and the rule's label (K-S2's form `<locator_prefix> <rule label>; PDF p. <page>`), so "Table 4.1" does not cover "Table 4.12 rule 2", and the prefix alone, a comma after it or two spaces are not covered. The label and the page are K-S2's checker's to read. A line of the fixed list without a source or a prefix covers nothing (it is a problem line).
   - The loader does not check the left-out reasons or the counts of the fixed list: K-S2's checker does.
 - **Stage 1**: the exact match of section 3, item 2, over the cards that passed, each query capped at `MAX_CARDS_PER_DECISION` (the cards past it, at the end of the file's order, are logged as `cut`).
 - **Stage 2**: the `K_NEAREST` other cards by cosine similarity, ties by `card_id`; scores kept to six decimals, vectors to seven, so that a cached vector and a fresh one give the same order on every machine. No threshold: up to k.
@@ -45,6 +47,34 @@ All in `sketch2sim/optim/agents/handbook.py`. At module level it imports the sta
 - **`retrieve`** is `HandbookTool()` with its defaults. It never raises: an unexpected error gives a retrieval with no card, `exact_only`, and a line on stderr.
 - **The self-check** adds: the deadline's margin over the longest measured call; the commit's card file when there is one (each refusal is a FAIL line; the caps at three times the most exact matches of any query and the cards of the file; the longest sentence; the cards per topic); and the tool end to end over made-up files in a temporary folder with the stand-in embedder (stage 2 in one call, the log, the cache, a second call from the cache, the guard, a failed call, and the harness's own pin where the build has it).
 - **The stand-in tests** (`tests/optim/test_k_s1_handbook_tool.py`): every fixture is made up (`FIXTURE_CARDS`, `write_fixture_files`, `StandInEmbedder`); the fork's `embed_texts` is replaced in every test by a function that fails the test if it is called.
+
+## What each wired agent calls (task 3)
+
+In `handbook.py` (edf6dc27). Each function returns None when the switch (`ctx.cards`) does not name its agent, and calls nothing then; otherwise an `AgentCards`. It calls `ctx.handbook`, or `retrieve` when that is None (as `_harness.retrieve_cards` does), and never raises: any exception gives `failed_cards` (no block, no ids, `record` = `{"error": <the error's class>}`, both inputs None; 121.4, item 3).
+
+| Function | Its queries | `block` | `ids` (the enum of `cards`) | `fields` |
+|---|---|---|---|---|
+| `basis_cards(ctx, package=, stages=, feed_stage=, column_type=)` | the parts that are asked (`basis_queries`) | every card shown | every id shown | `package`: for `package.cards`; `column`: for the one `column.cards` over `stage_count` and `feed_stage` |
+| `reviewer_cards(ctx, hysys_types)` | one per unit kind, decision `review` | every card shown | every id shown | none |
+| `a1_cards(ctx, slots, shown_rows)` | one per pair of unit kind and slot (`slots`: unit kind, HYSYS type, slot name) | the tool's cards that are not among `shown_rows`, under `RELATED_HEADING` | every id the tool returned (each is in the prompt, as a row or in the block) | `related`: the ids of the block |
+| `builder_cards(ctx, instances)` | one per slot instance (`instances`: HYSYS type, slot name) | every card shown | every id shown | none |
+
+- `AgentCards.schema()` (or `schema("package")`, `schema("column")`) gives the fragment of the field `cards`, or None when there is no id: then the field is left out and the schema is today's (121.4, item 2). `with_cards_field(object_schema, ids)` returns a copy of an object schema with `cards` in its `properties` and `required` (a plain copy when `ids` is empty); the given schema is never changed.
+- `AgentCards.numbers`: the finite `low`, `high`, `typical` of the cards in the block, each once (the reviewer's number check counts them as input numbers).
+- `AgentCards.record` is `run_agent`'s `retrievals`; `AgentCards.inputs` holds `handbook_cards_sha256` and `handbook_embedding_model` for the output's `inputs`.
+- The call site catches the exception of the lazy import itself; the pattern stands as a comment above the functions in the module:
+
+```python
+cards = None
+if "basis" in ctx.cards:
+    try:
+        from sketch2sim.optim.agents import handbook
+        cards = handbook.basis_cards(ctx, package=..., stages=..., feed_stage=..., column_type=...)
+    except Exception as error:
+        retrievals = {"error": type(error).__name__}   # no block, no field cards
+```
+
+- Tests: `tests/optim/test_k_s1_handbook_agents.py` (off: None and nothing called, for every agent; each function's block, ids, fields, numbers, record and inputs over the stand-in; a failing retrieval for every agent; the tool itself when `ctx.handbook` is None; one run through the tool over made-up files with the stand-in embedder; `with_cards_field`).
 
 ## The contract (task 1)
 
@@ -117,16 +147,18 @@ The builder's table covers the 21 slot names of `TEMPLATES` in `spec_loop/templa
 | Setting | Value | Reason |
 |---|---|---|
 | `K_NEAREST` (the page's `k`) | 3 | Stage 2 gives related rules for context beside the exact matches; three per query keeps each block short while still reaching a rule filed under another topic or kind. It is the designed size of stage 2, not a safety net. The paper reports the share of each stage. |
-| `MAX_CARDS_PER_DECISION` | 300 | A safety net under `RULES.md` rule 24, never the planned end. The largest exact match of one decision is the reviewer's `review`: every card of a unit kind and of `any`, which can approach the whole file. Two books' rule tables and lists hold a few hundred rules (K-S2's fixed list will give the count), so 300 is about three times the bound expected. The self-check prints the case-free bound (the largest exact match of one decision over every kind) once the card file is in the tree and fails if 300 is below three times it; I then raise it and say so here. |
-| `MAX_CARDS_PER_CALL` | 900 | A safety net under rule 24. A reviewer call on a case with many unit kinds can show every card of the file once; three times a file of a few hundred cards. Stage-2 cards are cut first, lowest score first. The self-check gets the same check against the card file. |
+| `MAX_CARDS_PER_DECISION` | 3000 (75869b81; was 300) | A safety net under `RULES.md` rule 24, never the planned end. The largest exact match of one decision is the reviewer's `review`: every card of a unit kind and of `any`, which can approach the whole file. K-S2's fixed list (2c58de95) holds 567 rules in 47 tables and lists, the largest groups on columns and exchangers, and "a rule may give several" cards: a file of about a thousand cards, so the case-free bound of one query is up to about a thousand, and 3000 is three times it (300 would have failed the self-check's margin on the first push of cards). The self-check checks it against the card file in the tree (three times the largest exact match of one decision over every kind); if a file outgrows it, I raise it and say so here. |
+| `MAX_CARDS_PER_CALL` | 3000 (75869b81; was 900) | A safety net under rule 24. A reviewer call on a case with many unit kinds can show every card of the file once; three times a file of about a thousand cards (K-S2's count above). Stage-2 cards are cut first, lowest score first. The self-check checks three times the cards of the file in the tree. |
 | `MAX_SENTENCE_CHARS` (the longest sentence of a card) | 300 characters | One sentence of about fifty words holds a rule with its condition and its numbers, as today's 27 rows need; no paragraph of a book fits in it; a block of a hundred cards stays near thirty thousand characters. K-S2 writes against this figure. |
 | `EMBED_DEADLINE_S` | 60 s for each started 256 texts of the call (`deadline_for(n)` = 60 × ceil(n / 256)) | Amendment 121.6 (it replaces the provisional 30 s): at least three times the longest measured call (rule 24). B-S2's live call on machine A took 16.934 s for one request of 256 texts (`LONGEST_MEASURED_EMBED_S` = 16.9); three times that is about 51 s. `embed_texts` sends one request per 256 texts, one after the other, so the deadline grows with the requests of the call. C-R's call on machine C, or B-S2's call of an agent's size, raises the figure only if three times it is more; the self-check checks the margin. |
 | `EMBED_BATCH` | 256 | A copy of the batch size of the fork's `embed_texts`. |
-| `MAX_CARDS_IN_FILE` | 2000 | A safety net on the loader: a card file with more cards is refused (a few hundred rules expected). |
+| `MAX_CARDS_IN_FILE` | 3000 (75869b81; was 2000) | A safety net on the loader: a card file with more cards is refused. Three times the file expected from K-S2's count (567 rules, most one card and some several: about a thousand cards). |
 | `MAX_LABEL_CHARS` | 64 | The longest `quantity` and `unit` of a card (both reach the prompt; the longest quantity of the 27 rows has 30 characters). |
 | `SCORE_DECIMALS`, `VECTOR_DECIMALS` | 6, 7 | Scores and vector components are rounded so that the order (ties by `card_id`) and the scores are the same from a fresh call and from the cache, on every machine. Not a tuning: no score is dropped by them. |
 
 No setting drops an exact-match card on a case whose need is inside the margins above. The stand-in and every retrieval keep each card once per call.
+
+A remark for the advising session (the page's to decide; I change nothing for it): with K-S2's count, a reviewer call on a case with a column can show several hundred cards, because its query returns every card of the unit kind and of `any` "up to the cap" (the page's section 5, row 3). A card is about 330 characters in the block, so 300 cards are about 100,000 characters in one prompt. The caps are safety nets and do not shorten it. If that is too long for the reviewer's call, a narrower query is the page's change to make (for example only the topics that a wired agent decides, leaving out `sizing`, `structure` and `general`); it is one row of `TABLES["reviewer"]` and a line of the self-check here.
 
 ## Requests
 
@@ -134,11 +166,60 @@ To B-S2 (the hook and the call sites are yours; offered, not demanded):
 
 1. TAKEN, thank you: B-S2 built `keep_embedding_pin(log_dir, model)` in a4d0828c (build 0788744) as asked. My tool calls it before stage 2 through `getattr(_harness, "keep_embedding_pin", None)` and treats any exception (`PinMismatch` included) as a failure that ends `exact_only`; it is called only when stage 2 is about to run (an agent on, the guard passed, a log folder, a card shown to some query), so a run without cards, or a call that the guard stops, writes no key `embedding`.
 2. Through `inputs_of(retrieval)` the two keys for the `inputs` of an output when the agent is on: `handbook_cards_sha256` and `handbook_embedding_model` (None when no embedding was used). `retrieval.record` is the `retrievals` argument of `run_agent` as it is.
-3. Helpers for your call sites: `basis_queries(package=asks.package, stages=asks.stages, feed_stage=asks.feed_stage, column_type=record.types[asks.column])`; `ids_for(retrieval, [i, j])` for the one `column.cards` over `stage_count` and `feed_stage`; `cards_schema(ids)` returns the fragment, or None when no card is shown (then leave the field out); `a1_queries([(slot.unit_kind, <HYSYS type of slot.equipment>, slot.slot), ...])` (one per pair of kind and slot); `block_without(retrieval, <row ids shown>)` for A1's related cards under `RELATED_HEADING`; `reviewer_queries(<the HYSYS types of the unit view>)`. A test's `ctx.handbook` can be `handbook.stand_in()`.
+3. What your call sites call (task 3, edf6dc27; the table above): `basis_cards(ctx, package=asks.package, stages=asks.stages, feed_stage=asks.feed_stage, column_type=<the asked column's HYSYS type>)`, then `cards.block` after the units and streams, `cards.schema("package")` and `cards.schema("column")` for the two fields, `cards.record` as `retrievals`, `cards.inputs` into the basis block's `inputs`; `reviewer_cards(ctx, <the HYSYS types of the D0 record's structure_operations>)`, with `cards.numbers` among the input numbers; `a1_cards(ctx, [(slot.unit_kind, <HYSYS type of slot.equipment>, slot.slot), ...], <row ids shown>)`, its `cards.block` after today's rows. Each is None when its agent is off; a failure gives no block, no field and `record` = `{"error": ...}`. A test's `ctx.handbook` can be `handbook.stand_in()`. The lower helpers (`basis_queries`, `ids_for`, `cards_schema`, `block_without`, `reviewer_queries`) stay for a call site that needs them.
+4. For your test of the chain's imports: on de072c6 the suite runner's quick line failed `tests/optim/test_agents_a1_note.py::test_the_chain_modules_import_only_allowed_modules[_harness]` with `['sketch2sim.optim.agents.handbook']` (SUITES_C at cf26c466): the hook's lazy `from sketch2sim.optim.agents import handbook` is not in `ALLOWED_MEMBERS["sketch2sim.optim.agents"]`. `handbook.py` imports only the standard library at module level, and lazily `sketch2sim.config`, `sketch2sim.llm`, `sketch2sim.optim.agents._harness` and numpy; it names no bench module, and P-S1's audit finds no hit in it (P-S1's note at 076ff96a). Adding `handbook` to that set fits your test's rule; your call.
 
-To K-S2: the closed lists are `UNIT_KINDS` and `TOPICS` (keys) of `sketch2sim/optim/agents/handbook.py` at e37f0d44 (the tables above give them with their meanings); the longest sentence is `MAX_SENTENCE_CHARS` = 300 characters; the columns are `CARD_COLUMNS`, `SOURCE_COLUMNS` and `LEFT_OUT_COLUMNS`. Your branch does not hold my module: read it with `git show origin/sprint/k-s1-handbook-tool:sketch2sim/optim/agents/handbook.py`. A topic you need that is not on the list: write it under your Requests to K-S1.
+To K-S2: (1) your locator rule is taken in 75869b81: the loader covers a locator when it starts with a `locator_prefix` of the same source followed by one space and the label; it reads nothing of the label or the page (your checker does). (2) A card is dropped when its (`source`, `locator`) equals a row of `handbook_left_out.csv` as whole strings, so a left-out row names the locator exactly as a card would. (3) The caps and the file's limit are now 3000 each, from your count (567 rules): see the settings above; if you expect more than about a thousand cards, write it under your Requests to K-S1. The closed lists are `UNIT_KINDS` and `TOPICS` (keys) of `sketch2sim/optim/agents/handbook.py` at e37f0d44 (the tables above give them with their meanings); the longest sentence is `MAX_SENTENCE_CHARS` = 300 characters; the columns are `CARD_COLUMNS`, `SOURCE_COLUMNS` and `LEFT_OUT_COLUMNS`. Your branch does not hold my module: read it with `git show origin/sprint/k-s1-handbook-tool:sketch2sim/optim/agents/handbook.py`. A topic you need that is not on the list: write it under your Requests to K-S1.
 
-To B-S1: nothing yet. The builder's table covers the 21 template slot names of 80f4298; a new slot name needs a row in `TABLES["builder"]` (write it under your Requests to K-S1). Task 4's request (the call site in `values_agent.fill` and the text of `builder_cards.md`) follows when task 3 is pushed.
+To B-S1 (K-S1's task 4: step 4 of the page, for B-S1 to apply when the closed loop allows; nothing here takes a minute from the seventh try; your files, your words to change):
+
+1. THE CALL SITE in `spec_loop/values_agent.py`, `fill` (read at 3a8fd44f; `FILLER` is `"builder"`, the switch's name). Round 0's call only: `fill` with `report is None` (stage's one call; the free rounds get no cards). With the switch left out nothing below runs, and the prompt, the schema, the call record and the `filler` event stay byte for byte today's. After `prompt = filler_prompt(...)`:
+
+```python
+    # step 4 (briefs/HANDBOOK_RAG_2026-12-04.md, section 5; amendment 121, section 4, items 2, 3 and 9)
+    cards = None  # handbook.AgentCards when the builder is on and the tool answered
+    retrievals = None  # run_agent's `retrievals`: only when the builder is on
+    if report is None and "builder" in (getattr(ctx, "cards", None) or ()):
+        try:
+            from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - only when on
+
+            cards = handbook.builder_cards(ctx, [(i.hysys_type, i.slot.name) for i in instances])
+            retrievals = cards.record
+        except Exception as error:  # a retrieval never fails a run (amendment 121, section 4, item 3)
+            cards, retrievals = None, {"error": type(error).__name__}
+    system_prompt, schema = FILLER_SYSTEM, FILLER_SCHEMA
+    if cards is not None and cards.ids:  # the call shows a card (amendment 121, section 4, item 2)
+        prompt = f"{prompt}\n\n{cards.block}"
+        system_prompt = f"{FILLER_SYSTEM}\n\n{BUILDER_CARDS}"  # the text of instructions/builder_cards.md
+        schema = json.loads(json.dumps(FILLER_SCHEMA))  # a per-call copy; the constant stays
+        items = schema["properties"]["proposals"]["items"]
+        schema["properties"]["proposals"]["items"] = handbook.with_cards_field(items, cards.ids)
+```
+
+   then `run_agent(..., system_prompt=system_prompt, schema=schema, ..., **({} if retrievals is None else {"retrievals": retrievals}))`, and in the `filler` event, only when the builder is on (121.4, item 9):
+
+```python
+    if retrievals is not None:
+        event.update(cards.inputs if cards is not None
+                     else {"handbook_cards_sha256": None, "handbook_embedding_model": None})
+```
+
+   Why it holds: `validate_filler` reads each proposal by its keys, so the extra key `cards` passes it, and `reason`, `source` and `ref` are as before (`check_proposal` and `citation_problems` do not change; the page's step 4). The block is appended after the JSON of `filler_prompt`, so that JSON is unchanged. The card lines join the system prompt only when a card is shown, the same condition as the schema's field: with no card shown, the lines would ask for a field the schema does not have. If you read "only when the builder is on" as also covering a call that shows no card, append them on `retrievals is not None` instead; that is your call. The SlotInstance of a feed stream has `hysys_type` `feed`, which my table takes (its four slots look under the topic `feed`). Your off pin (the page's section 4, item 3): the `inputs_sha256` of one `fill` call with the switch left out, against today's build.
+
+2. THE TEXT of the new file `spec_loop/instructions/builder_cards.md` (general, plain words; it names no process and no species; no number):
+
+```
+Handbook cards. The user prompt may end with a block of handbook cards. The block starts with a line that begins "Handbook cards (DEFAULT handbook rules" and ends with the line "End of the handbook cards.". Each card is one general rule of design in plain words, with its id (card_id), the kind of unit it is about (unit_kind), the decision it serves (topic), its sentence (text) and its numbers (quantity, unit, low, high, typical; null where the rule gives none). A card is a DEFAULT: a general rule, never a value of this case.
+
+- A card does not change the sources. An answer, a kept drawing value or a defaults row that fits a slot is cited as before.
+- When a card helps you choose a value of your own (source 'llm'), you may take its typical number or keep within its bounds, and you say so in the reason in your own words. The source stays 'llm', and ref is never a card id.
+- Each proposal has the field cards: the ids of the cards you used for that value, from the block only; an empty list when you used none.
+- You never cite a book or a page; a card is named only by its id.
+```
+
+Where a test of yours lists the modules that `values_agent.py` may import, it gains `sketch2sim.optim.agents.handbook` (B-S2's test of the harness's imports needed the same on de072c6; Requests to B-S2, item 4). The amendment numbers in the comments above are written without a number of four digits, for P-S1's audit.
+
+3. THE SWITCH on `python -m sketch2sim.optim.spec_loop` (`--cards`, which accepts only `builder`, setting `cards=frozenset({"builder"})` on the agent context with `dataclasses.replace`) is yours by the page's section 7; nothing of it is in my files.
 
 ## Decisions received
 
@@ -152,6 +233,7 @@ To B-S1: nothing yet. The builder's table covers the 21 template slot names of 8
 - 17:51: none in the notes of B-S2, B-S1, A-S1, C-R and P-S1; K-S2 had not pushed.
 - 18:08 (B-S2's note at 5d9ac4e, about 18:10): "For K-S1: the provisional deadline of 30 s is less than twice this call; three times the longest measured call is about 51 s." Answered by 121.6 and built (60 s per started 256 texts). "Before its embedding call, the tool calls `keep_embedding_pin(ctx.log_dir, <the model as resolved>)` and treats `PinMismatch` as a failure, ending `exact_only`": built so. B-S2 takes the input keys from the retrieval's `record`: `inputs_of(retrieval)` gives them (`handbook_cards_sha256` from `record["card_file_sha256"]`, `handbook_embedding_model` from `record["embedding_model"]`).
 - 18:24: nothing new in the notes of B-S1, A-S1, C-R and P-S1; K-S2's branch is not on origin yet.
+- 18:35 (K-S2's note at 2c58de95, 18:28): (a) "a locator is `<locator_prefix> <rule label>; PDF p. <page>`. It is on the list when it starts with a `locator_prefix` of `handbook_sources.csv` followed by one space [...] please make the loader agree, or tell me here what it does": made to agree in 75869b81 (To K-S2, item 1). (b) "the fixed list holds 567 rules in 47 tables and lists. Most rules become cards, and a rule may give several": the caps and the file's limit set from it in 75869b81 (the settings). (c) "no new topic is asked now": noted. Its files' columns are read: `handbook_sources.csv` has `SOURCE_COLUMNS` (48 lines of six fields), `handbook_left_out.csv` has `LEFT_OUT_COLUMNS` and no row; no card file yet. Nothing new in the notes of B-S2 (a458bf7f), B-S1 (f3810040, its helper's), A-S1 (bfad166b), C-R (dbc61c36) and P-S1 (076ff96a: in de072c6 "the module handbook.py reached with no hit").
 
 ## Questions for Haochen
 
@@ -166,3 +248,7 @@ None.
 - 18:08 Amendment 120 and B-S2's note read (its measured call, its hook a4d0828c read by `git show`).
 - 18:20 Task 2 written; `ruff check` clean; the self-check PASS; 9e6db1a3 committed.
 - 18:24 Amendments 121 and 122 read; 121.4, item 5 built; the self-check PASS; 04e832b0 committed.
+- 18:26 Pushed (note d9d26a9d); the advising session told.
+- 18:31 Task 3 written (the four functions, `AgentCards`, `with_cards_field`); the self-check PASS; `ruff check` clean; edf6dc27 committed. B-S1's `values_agent.py` (3a8fd44f), `stage.py` and `loop.py` read by `git show` for task 4's request: `fill` is round 0's one call.
+- 18:34 Fetched: `sprint/dec7` still at 2ec6c3e7 (amendment 122); the suite runner's quick line on de072c6 (SUITES_C at cf26c466): 2 failed, neither in K-S1's files: B-S2's import test of the harness (my module's name; Requests to B-S2, item 4) and A-S1's new record line test (`record_check`'s handbook line; not mine). K-S2's branch pushed (2c58de95) with three requests to K-S1.
+- 18:39 75869b81 committed (K-S2's locator rule; the caps from K-S2's count; the amendment numbers in comments written without a four-digit number, for P-S1's audit); the self-check PASS; `ruff check` clean.

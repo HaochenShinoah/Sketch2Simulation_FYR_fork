@@ -102,9 +102,12 @@ def test_the_loader_takes_the_cards_on_the_fixed_list(files):
 @pytest.mark.parametrize(
     ("source", "locator", "covered"),
     [
-        ("book A", "List 4.1 rule 2; p. 9", True),
-        ("book A", "List 4.1", True),
-        ("book A", "List 4.1, rule 3", True),
+        ("book A", "List 4.1 rule 2; PDF p. 9", True),
+        ("book A", "List 4.1 rule 4a (a made-up remark); PDF p. 9", True),
+        ("book A", "List 4.1 note a", True),
+        ("book A", "List 4.1", False),  # the prefix alone names no rule
+        ("book A", "List 4.1, rule 3", False),  # not the prefix and one space
+        ("book A", "List 4.1  rule 3", False),  # two spaces
         ("book A", "List 4.12 rule 2", False),
         ("book A", "List 4.1.2 rule 1", False),
         ("book A", "List 4.1a rule 1", False),
@@ -112,7 +115,7 @@ def test_the_loader_takes_the_cards_on_the_fixed_list(files):
         ("book A", "Other list 4.1 rule 2", False),
     ],
 )
-def test_the_fixed_list_covers_a_locator_at_a_boundary(source, locator, covered):
+def test_the_fixed_list_covers_a_locator_of_its_prefix_and_one_space(source, locator, covered):
     assert hb.on_fixed_list(source, locator, [("book A", "List 4.1")]) is covered
     assert hb.on_fixed_list(source, locator, [("book A", "")]) is False
 
@@ -318,7 +321,9 @@ def test_the_log_line(files, ctx):
         {"card_id": "SI-01", "stage": "nearest", "score": 0.0},
     ]
     assert first["cut"] == [] and first["mode"] == "embedding" and first["embedding_model"] == MODEL
-    assert (first["k"], first["max_cards_per_decision"], first["max_cards_per_call"]) == (3, 300, 900)
+    assert (first["k"], first["max_cards_per_decision"], first["max_cards_per_call"]) == (
+        hb.K_NEAREST, hb.MAX_CARDS_PER_DECISION, hb.MAX_CARDS_PER_CALL
+    )
     assert first["deadline_s"] == 60.0
     assert isinstance(first["latency_s"], float) and first["latency_s"] >= 0 and first["error"] is None
     assert first["embedded_texts"] == 11
