@@ -1520,6 +1520,7 @@ def _execute(
         "law_after_release": after,
         "first_release": timing,
         "target": None if target is None else asdict(target),
+        "limits_not_applied": limits_not_applied(limits, unit_id),  # amendment 119, 119.5, item 3
         "beds": results,
         "met": bool(results) and all(r["met"] for r in results),
     }
@@ -1720,6 +1721,7 @@ def _execute_closed_loop(
         "mode": "closed_loop",
         "set_name": set_name,
         "target": None if target is None else asdict(target),
+        "limits_not_applied": limits_not_applied(limits, unit_id),  # amendment 119, 119.5, item 3
         "band_K": 2 * tol,
         "max_passes": cap,
         "passes": passes,
@@ -1743,6 +1745,26 @@ def _target(limits: Sequence[Limit], unit_id: str) -> Limit | None:
     if found and found[0].unit != "C":
         raise ReactionStepError(f"{found[0].id}: a temperature limit in {found[0].unit!r}; the step reads C")
     return found[0] if found else None
+
+
+def limits_not_applied(limits: Sequence[Limit], unit_id: str) -> list[dict[str, Any]]:
+    """The limits of the user's sheet that the step does not apply (amendment 119, 119.5, item 3: a limit that the
+    code does not apply is never dropped silently), each named by its ``id``, its unit (``unit_label``, the sheet's
+    ``location.label``) and its kind (``quantity`` and ``bound``), with ``why``. The step applies one limit alone: the
+    temperature limit on the reactor's unit (:func:`_target`), the target and the ceiling of each bed's sizing. A
+    limit of another kind, or on another unit, has no effect in the step (nor, by 119.5, item 1, anywhere else in the
+    base's build). The result of both modes names them (``limits_not_applied``), in the sheet's order; the stage keeps
+    the step's whole record (``steps/<n>_<step>.json``, STRUCTURE.md 4.6), so the base's record names them there. A
+    call sizes the beds of one unit: where the sheet gives a temperature limit on another reactor unit, this call
+    names it, and the call that sizes that unit applies it (its ``target``)."""
+    out = []
+    for x in limits:
+        if x.quantity == "temperature" and x.unit_label == unit_id:
+            continue  # the reactor's temperature limit: applied
+        why = (f"a limit on another unit: this call sizes the beds of {unit_id}" if x.unit_label != unit_id
+               else f"a {x.quantity} limit: the step applies the temperature limit alone")
+        out.append({"id": x.id, "unit_label": x.unit_label, "quantity": x.quantity, "bound": x.bound, "why": why})
+    return out
 
 
 def _first_volumes(io: _Steps, laws, beds, bed_params, order, density,

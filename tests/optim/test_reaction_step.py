@@ -25,6 +25,38 @@ def limit(value: float, bound: str = "max") -> rs.Limit:
     return rs.Limit("lim-1", "temperature", "RX-9", bound, value, "C")
 
 
+def test_a_limit_that_the_step_does_not_apply_is_named_in_its_result_and_never_dropped_silently() -> None:
+    """Amendment 119, 119.5, item 3: the step applies one limit alone, the temperature limit on the reactor's unit
+    (the target and the ceiling of each bed's sizing). A limit of another kind on that unit, or a limit on another
+    unit, is named in the result of both modes (``limits_not_applied``), by its id, its unit and its kind, with why,
+    in the sheet's order; none is named where the sheet gives the reactor's temperature limit alone. The call with
+    the two limits beside it sizes the beds as the call without them."""
+    applied = limit(340.0)
+    pressure = rs.Limit("lim-2", "pressure", "RX-9", "max", 30.0, "bar")
+    elsewhere = rs.Limit("lim-3", "temperature", "COL-1", "min", 120.0, "C")
+    named = [
+        {"id": "lim-2", "unit_label": "RX-9", "quantity": "pressure", "bound": "max",
+         "why": "a pressure limit: the step applies the temperature limit alone"},
+        {"id": "lim-3", "unit_label": "COL-1", "quantity": "temperature", "bound": "min",
+         "why": "a limit on another unit: this call sizes the beds of RX-9"},
+    ]
+    assert rs.limits_not_applied((applied,), "RX-9") == [] and rs.limits_not_applied((), "RX-9") == []
+    assert rs.limits_not_applied((pressure, applied, elsewhere), "RX-9") == named
+    calls = {}
+    for sheet in ((applied,), (pressure, applied, elsewhere)):
+        hysys = _UsedUp(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
+                        feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+        block = h.FakeBlock(hysys)
+        built = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], _given(9.0), limits=sheet)
+        loop = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=sheet, mode="closed_loop")
+        assert built["error"] is None and loop["error"] is None, (built["error"], loop["error"])
+        calls[len(sheet)] = built["result"], loop["result"]
+    assert [r["limits_not_applied"] for r in calls[1]] == [[], []]
+    assert [r["limits_not_applied"] for r in calls[3]] == [named, named]
+    assert [[b["volume_m3"] for b in r["beds"]] for r in calls[3]] == [[b["volume_m3"] for b in r["beds"]]
+                                                                      for r in calls[1]]
+
+
 def test_read_reactions_reads_entries_and_limits(tmp_path: Path) -> None:
     data = {
         "format": "s2s-reactions-1", "case": "x", "version": 1,
@@ -1100,11 +1132,11 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
     _block, built = CASES["two beds to 340 C"]()
     _block, loop = CASES["closed loop"]()
     assert set(built["result"]) == {"mode", "set_name", "reactions", "law_after_release", "first_release", "target",
-                                    "beds", "met"}
+                                    "limits_not_applied", "beds", "met"}  # the limits not applied: 119.5, item 3
     assert all(set(b) == BUILD_BED_KEYS | added for b in built["result"]["beds"])
     result = loop["result"]
-    assert set(result) == {"mode", "set_name", "target", "band_K", "max_passes", "passes", "passes_end", "time_stop",
-                           "settled", "beds", "sizings_met", "met"}
+    assert set(result) == {"mode", "set_name", "target", "limits_not_applied", "band_K", "max_passes", "passes",
+                           "passes_end", "time_stop", "settled", "beds", "sizings_met", "met"}
     assert all(set(b) == LOOP_BED_KEYS | added for b in result["beds"])
     for p in result["passes"]:
         assert set(p) == {"pass", "beds", "trials", "off", "after"}
