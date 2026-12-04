@@ -24,6 +24,7 @@ import pytest
 
 import sketch2sim.optim.agents as agents_package
 from sketch2sim.optim.agents import _harness as h
+from sketch2sim.optim.agents import a1_slots
 from sketch2sim.optim.agents import a1_variables as a1
 from sketch2sim.optim.agents import basis_agent as ba
 from sketch2sim.optim.agents import live_check as lc
@@ -34,7 +35,9 @@ from sketch2sim.optim.agents._harness import (
     PinMismatch,
     run_agent,
 )
+from sketch2sim.optim.hysys.com_facts import load_registry
 from tests.optim import test_agents_a1 as ta
+from tests.optim import test_agents_a1_note as tn
 from tests.optim import test_agents_basis as tb
 from tests.optim import test_agents_reviewer as tr
 from tests.optim.agents_guard import (
@@ -380,6 +383,56 @@ def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
     assert {"FailedRetrieval", "failed_retrieval"} <= set(h.__all__)  # both exported (amendment 123, 123.3 (a))
 
 
+class _SeqsThatRaise:
+    @property
+    def seqs(self):
+        raise Boom("the seqs do not read")
+
+
+def test_a_failed_retrieval_keeps_the_seqs_of_a_retrieval_that_had_returned():
+    """The readers' e_a1cards-3 (amendment 128): where the exception comes at the call site after the
+    retrieval had returned, the failed record keeps that retrieval's seqs, so that the tool's log lines
+    and the call's record can be tied; with no retrieval, or seqs that are not a list or tuple of ints,
+    it keeps none, and it never raises (it runs in the call site's except branch)."""
+    kept = h.failed_retrieval(Boom("x"), 2, types.SimpleNamespace(seqs=(4, 5)))
+    assert kept.seqs == (4, 5) and kept.record == {**failed_record("Boom"), "seqs": [4, 5]}
+    assert h.failed_retrieval("Boom", 1, types.SimpleNamespace(seqs=[6])).record["seqs"] == [6]
+    assert kept.by_query == ((), ()) and kept.ids == () and kept.block == ""
+    for returned in (
+        None, types.SimpleNamespace(), types.SimpleNamespace(seqs=5), types.SimpleNamespace(seqs=("4",)),
+        types.SimpleNamespace(seqs=(True,)), types.SimpleNamespace(seqs=(4.0,)), "retrieved", _SeqsThatRaise(),
+    ):
+        got = h.failed_retrieval("Boom", 1, returned)
+        assert got.seqs == () and got.record == failed_record("Boom"), returned
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"card_file_sha256": b"\x00" * 32, "embedding_model": None},
+        {"card_file_sha256": "c" * 64, "embedding_model": 5},
+        {"card_file_sha256": float("nan"), "embedding_model": "made-up-embedding"},
+    ],
+)
+def test_card_inputs_are_texts_or_none_and_anything_else_raises_a_type_error(record):
+    """The readers' e_a1cards-2: card_inputs raises inside each call site's try, so that nothing that
+    JSON cannot write (or that is no text) reaches an agent's output."""
+    with pytest.raises(TypeError):
+        h.card_inputs(types.SimpleNamespace(record=record))
+    good = types.SimpleNamespace(record={"card_file_sha256": MADE_UP_DIGEST, "embedding_model": "made-up-embedding"})
+    assert h.card_inputs(good) == {"handbook_cards_sha256": MADE_UP_DIGEST, "handbook_embedding_model": "made-up-embedding"}
+    assert h.card_inputs(types.SimpleNamespace(record={})) == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+@pytest.mark.parametrize("ids", [(7,), ("MU-1", None), ("MU-1", b"MU-2")])
+def test_a_card_id_that_is_no_text_never_reaches_a_schema(ids):
+    """The readers' e_a1cards-2: cards_field raises TypeError for an id that is not a text, inside the
+    call site's try, so that the provider never sees an enum that it would refuse on every try."""
+    with pytest.raises(TypeError):
+        h.cards_field(ids)
+    assert h.cards_field(("MU-1", "MU-1", "MU-2"))["items"] == {"type": "string", "enum": ["MU-1", "MU-2"]}
+
+
 def test_the_retrieval_is_returned_as_it_is_with_no_check_of_its_shape(tmp_path):
     """Amendment 123, 123.3, item (a): retrieve_cards checks no shape of what the callable returns;
     each wired call site wraps what follows in its own try."""
@@ -583,6 +636,65 @@ def test_off_pin_of_a1(tmp_path):
     rec = _record_of(tmp_path / "run" / "agents", "A1")
     assert rec["inputs_sha256"] == OFF_PINS["A1"]
     assert "cards" not in rec and "retrievals" not in rec
+
+
+OFF_PIN_A1_PRESENTED = "8fdb0c078190c4e9c74cb0b7321fdb663c2d651833d80999b3c41081d3229dc3"
+"""The ``inputs_sha256`` of one off call of A1 on the presented path (a base with its hand-over
+note, the slots of ``a1_slots.slots_for``), with the builders of ``test_agents_a1_note``: taken on
+Fri 4 Dec at about 20:42 UTC in scratch copies of builds 69fe5de and 7f2b498 and on B-S2's
+worktree, by a script that called the same builders and ran no pytest (the same figure in the
+three; the readers' e_a1cards-5 (a)). The skeleton path's figure there was ``OFF_PINS["A1"]``."""
+A1_INPUT_OFF_SHA256 = {
+    "skeleton": "ccf4cf7adc3538ddc7872ccb22c5af532b19eabfd53c1e9a17df6e0951c218c6",
+    "presented": "73b97ebe9f4064577edc57bace2a13668d94a07cf9fc25a00f8a5ce1481d0821",
+}
+"""The SHA-256 of the bytes of ``a1_input.json`` of an off call on each path, taken the same way
+in the same three places (the readers' e_a1cards-5 (b): byte for byte as at 7f2b498, before
+step 2)."""
+
+
+def run_a1_presented(tmp_path):
+    """A1 off on the presented path, with the builders of ``test_agents_a1_note``."""
+    inputs = a1.load_base_inputs(tn.write_base(tmp_path / "base"))
+    slots, _ = a1_slots.slots_for(inputs, None, load_registry())
+    ctx = AgentContext(log_dir=tmp_path / "run" / "agents", call=ScriptedModel(tn.answer_for(slots)))
+    return a1.propose(inputs, ctx, reader=None)
+
+
+def test_off_pin_of_a1_on_the_presented_path(tmp_path):
+    """The readers' e_a1cards-5 (a): with the switch left out, A1's call on the presented path, the
+    search's path, is that of builds 69fe5de and 7f2b498."""
+    result = run_a1_presented(tmp_path)
+    assert result.outcome.source == "llm", result.outcome.errors
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["inputs_sha256"] == OFF_PIN_A1_PRESENTED and "cards" not in rec and "retrievals" not in rec
+
+
+@pytest.mark.parametrize("path", ["skeleton", "presented"])
+def test_a1_input_json_off_is_that_of_7f2b498_byte_for_byte(tmp_path, path):
+    """The readers' e_a1cards-5 (b): with the switch left out, ``a1_input.json`` is byte for byte
+    that of build 7f2b498 (before step 2), on each path."""
+    if path == "skeleton":
+        run_a1_off(tmp_path, ta.good_answer())
+    else:
+        run_a1_presented(tmp_path)
+    data = (tmp_path / "run" / "agents" / a1.INPUT_FILE).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == A1_INPUT_OFF_SHA256[path]
+
+
+def test_with_the_switch_off_the_commits_tool_leaves_no_trace(tmp_path):
+    """The readers' e_a1cards-5 (f): with K-S1's tool in the tree, ``ctx.handbook`` None and the
+    switch off, A1 on both paths, the basis agent and the reviewer write no ``handbook_log.jsonl``
+    and no key ``embedding`` in ``model_pin.json``. Skipped where the tool is not in the tree."""
+    pytest.importorskip(TOOL_NAME)
+    run_a1_off(tmp_path / "skeleton", ta.good_answer())
+    _assert_no_trace_of_the_tool(tmp_path / "skeleton" / "run" / "agents")
+    run_a1_presented(tmp_path / "presented")
+    _assert_no_trace_of_the_tool(tmp_path / "presented" / "run" / "agents")
+    folder, _, _ = tb.run(tmp_path / "basis", tb.GOOD)
+    _assert_no_trace_of_the_tool(folder / "agents")
+    run, _, _ = tr.review(tmp_path / "review", tr.GOOD)
+    _assert_no_trace_of_the_tool(run / "agents")
 
 
 # -- step 1: the basis agent's cards (the page, section 5, step 1) -----------------------------------
@@ -883,7 +995,8 @@ def test_card_ids_that_raise_run_the_basis_call_off_shaped(tmp_path, monkeypatch
     """Amendment 126 (the readers' b_step1-1): PlanCards with its ids, card_inputs, the plan, the user
     prompt and the schema stand in one try; card_ids itself raising runs the call with the off user
     prompt and schema, and the record names the error's class, mode exact_only. The except branch
-    calls no card_ids (PlanCards(failed, (), ()))."""
+    calls no card_ids (PlanCards(failed, (), ())). The failed record keeps the seqs of the retrieval
+    that had returned (the readers' e_a1cards-3, amendment 128)."""
 
     def boom(retrieval, indexes=None):
         raise Boom("the ids do not read")
@@ -896,7 +1009,8 @@ def test_card_ids_that_raise_run_the_basis_call_off_shaped(tmp_path, monkeypatch
     assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]
     assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True) and len(tool.calls) == 1
     retrievals = _record_of(folder / "agents", "basis")["retrievals"]
-    assert retrievals == failed_record("Boom") and retrievals["mode"] == "exact_only"
+    assert tool.returned[0].seqs == (1, 2, 3)
+    assert retrievals == {**failed_record("Boom"), "seqs": [1, 2, 3]} and retrievals["mode"] == "exact_only"
 
 
 def _through(tool, change):
@@ -1362,6 +1476,24 @@ def test_an_exception_after_the_retrieval_runs_the_review_with_no_card(tmp_path)
 
 
 @pytest.mark.usefixtures("tool_module")
+def test_an_exception_after_a_returned_retrieval_keeps_its_seqs_in_the_reviewers_record(tmp_path):
+    """The readers' e_a1cards-3 at the reviewer's site, with e_a1cards-2's check of card_inputs: an
+    embedding model that is not a text raises inside the call site's try; the review runs with no card,
+    and its failed record keeps the seqs of the retrieval that had returned."""
+    inner = review_stand_in()
+    bad = _through(inner, lambda r: dataclasses.replace(r, record={**r.record, "embedding_model": 5}))
+    run, fake, result, _ = run_review_on(tmp_path, tr.GOOD, handbook=bad)
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"] and fake.calls[0]["json_schema"] == rv.SCHEMA
+    assert inner.returned[0].seqs == (1, 2, 3, 4)
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["retrievals"] == {**failed_record("TypeError"), "seqs": [1, 2, 3, 4]}
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert {k: inputs[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+@pytest.mark.usefixtures("tool_module")
 def test_an_on_review_that_ends_in_an_exception_keeps_its_retrieval(tmp_path):
     """Amendment 123, 123.3, item (d): a pin that differs ends the call before any try; the record
     of record_agent_error keeps the switch and the retrieval after book."""
@@ -1764,6 +1896,87 @@ def test_a_card_lines_file_that_does_not_read_runs_the_a1_call_as_a_failed_retri
     assert _record_of(tmp_path / "run" / "agents", "A1")["retrievals"] == failed_record(error)
 
 
+def _a1_enum(fake):
+    item = fake.calls[0]["json_schema"]["properties"]["variables"]["items"]
+    return item["properties"]["cards"]["items"]["enum"] if "cards" in item["properties"] else None
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a1s_enum_names_no_id_that_the_model_is_not_shown(tmp_path):
+    """The readers' e_a1cards-1, as the basis agent's site since c9d74ab5: A1's enum holds only the
+    retrieval's ids that stand in the related block or as a handbook row shown. An id that the
+    retrieval names with no card (MU-Z9), or a row of the table that is not shown (T-SPAN), is in no
+    enum; with no card at all, only the row shown (T-HX) stays, and the user prompt is the off one."""
+    more = _through(a1_stand_in(), lambda r: dataclasses.replace(r, ids=(*r.ids, "MU-Z9", "T-SPAN")))
+    result, fake, _ = run_a1_on(tmp_path / "more", a1_on_answer(), handbook=more)
+    assert result.outcome.source == "llm", result.outcome.errors
+    assert _a1_enum(fake) == list(A1_IDS)
+    assert "MU-Z9" not in fake.calls[0]["user_prompt"] and '"row_id": "T-SPAN"' not in fake.calls[0]["user_prompt"]
+    no_card = _through(a1_stand_in(), lambda r: dataclasses.replace(r, cards=()))
+    result, fake, _ = run_a1_on(tmp_path / "rows", a1_on_answer(), handbook=no_card)
+    assert result.outcome.source == "llm", result.outcome.errors
+    assert _a1_enum(fake) == ["T-HX"]
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]  # no related block
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_record_value_that_json_cannot_write_runs_the_a1_call_with_no_card(tmp_path):
+    """The readers' e_a1cards-2 (a record value that is not JSON-safe): card_inputs raises inside A1's
+    try, so the call runs as for a failed retrieval and ``a1_input.json`` is written, with the two keys
+    null; the failed record keeps the seqs of the retrieval that had returned (e_a1cards-3)."""
+    inner = a1_stand_in()
+    bad = _through(inner, lambda r: dataclasses.replace(r, record={**r.record, "card_file_sha256": b"\x00" * 32}))
+    result, fake, _ = run_a1_on(tmp_path, ta.good_answer(), handbook=bad)
+    assert result.outcome.source == "llm", result.outcome.errors
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert fake.calls[0]["system_prompt"] == a1_card_system_prompt()
+    assert inner.returned[0].seqs == tuple(range(1, len(A1_QUERIES) + 1))
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["cards"] == ["a1"] and rec["retrievals"] == {**failed_record("TypeError"), "seqs": list(inner.returned[0].seqs)}
+    assert {k: a1_input_of(tmp_path)[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_card_id_that_is_no_text_runs_the_a1_call_with_no_card(tmp_path):
+    """The readers' e_a1cards-2 (an id that is not a string): a card shown whose id is 7 reaches
+    cards_field, which raises inside A1's try; the call runs with the off user prompt and schema, and
+    the failed record keeps the seqs of the retrieval that had returned (e_a1cards-3)."""
+    inner = a1_stand_in()
+    card = {**_made_up_card(A1_CARDS["stage_count"][0], 6), "card_id": 7}
+    bad = _through(inner, lambda r: dataclasses.replace(r, cards=(*r.cards, card), ids=(*r.ids, 7)))
+    result, fake, _ = run_a1_on(tmp_path, ta.good_answer(), handbook=bad)
+    assert result.outcome.source == "llm", result.outcome.errors
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["retrievals"] == {**failed_record("TypeError"), "seqs": list(inner.returned[0].seqs)}
+    assert rec["retrievals"]["seqs"]
+
+
+def test_a1_queries_that_raise_run_the_a1_call_with_no_card(tmp_path, tool_module, monkeypatch):
+    """The readers' e_a1cards-5 (d): the tool's a1_queries raising (inside A1's try, before the
+    retrieval) asks no retrieval; the call runs as for a failed retrieval: the off user prompt and
+    schema, the card lines, and a record with no seqs that names the error's class."""
+
+    def boom(*args, **kwargs):
+        raise Boom("the queries do not form")
+
+    monkeypatch.setattr(tool_module, "a1_queries", boom)
+    result, fake, tool = run_a1_on(tmp_path, ta.good_answer())
+    assert result.outcome.source == "llm" and tool.calls == []
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert fake.calls[0]["system_prompt"] == a1_card_system_prompt()
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["cards"] == ["a1"] and rec["retrievals"] == failed_record("Boom")
+    assert {k: a1_input_of(tmp_path)[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
 def _a1_check_argv(tmp_path) -> list[str]:
     base = ta.write_base(tmp_path / "base")
     skeleton = tmp_path / "skeleton.json"
@@ -1816,15 +2029,39 @@ def _without_rows(answer):
 
 @pytest.mark.usefixtures("tool_module")
 def test_live_check_a1_runs_with_cards_on_and_reports_their_counts(tmp_path, capsys):
+    """The counts of the cards (no id, no text), with the readers' e_a1cards-4: ``in_justification``,
+    how many of the ids shown stand in a variable's justification of ``variables.json`` (here MU-H2,
+    twice, in two variables: one id). A-S1 prints it as a note line, never a failure."""
     tool = a1_stand_in()
     answer = _without_rows(a1_on_answer({"HX1_T": ["MU-H2"], "TEE1_split": ["MU-T1", "MU-H2"]}))
+    by_id = {v["id"]: v for v in answer["variables"]}
+    by_id["HX1_T"]["justification"] = "Inside the heater's usual outlet range, as MU-H2 says."
+    by_id["FL1_P"]["justification"] = "Around the base pressure (MU-H2; not MU-H20)."
     code = lc.main([*_a1_check_argv(tmp_path), "--live", "--cards", "a1"], call=ScriptedModel(answer), handbook=tool)
     out = capsys.readouterr().out
     assert code == 0, out
     assert [agent for agent, _ in tool.calls] == ["a1"]
     rec = _record_of(tmp_path / "check" / "agents", "A1")
     assert rec["cards"] == ["a1"] and rec["retrievals"] == tool.returned[0].record
-    assert json.loads(out)["cards"] == {"mode": "exact_only", "shown": len(A1_IDS), "named": 2}
+    assert json.loads(out)["cards"] == {"mode": "exact_only", "shown": len(A1_IDS), "named": 2, "in_justification": 1}
+
+
+def test_in_justification_counts_each_id_shown_once_as_a_whole_id():
+    """The readers' e_a1cards-4: an id counts once, wherever and however often it stands, and only as a
+    whole id (MU-S1 is not in MU-S10 nor in MU-S1-b nor in XMU-S1); anything that is not a list of ids
+    or not ``variables.json``'s mapping gives 0."""
+    written = {"variables": [
+        {"id": "A", "justification": "As MU-S1 and MU-S1 say; see also XMU-H2 and MU-T10."},
+        {"id": "B", "justification": "T-HX."},
+        {"id": "C", "justification": None},
+        "no mapping",
+    ]}
+    assert lc.in_justification(["MU-S1", "MU-H2", "T-HX", "MU-S1", "MU-T1", 7, ""], written) == 2
+    assert lc.in_justification(["MU-T10"], written) == 1
+    for text in ("see MU-S10", "see MU-S1-b", "see XMU-S1", "see MU-S1_b"):
+        assert lc.in_justification(["MU-S1"], {"variables": [{"justification": text}]}) == 0, text
+    for ids, data in ((None, written), ("MU-S1", written), (["MU-S1"], None), (["MU-S1"], {"variables": None}), (["MU-S1"], [])):
+        assert lc.in_justification(ids, data) == 0
 
 
 def test_live_check_a1_without_the_switch_reports_no_cards(tmp_path, capsys):

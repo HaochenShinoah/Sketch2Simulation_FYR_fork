@@ -2484,12 +2484,13 @@ def run_basis(
         # ONE try (amendment 126; the readers' b_step1-1): the card lines, PlanCards with the ids,
         # card_inputs, the plan, the user prompt and the schema. The card lines are read first, so
         # that a file held out (section 6, item 6) asks no retrieval; retrieve_cards never raises.
+        retrieval = None
         try:
             system = system_prompt(cards=True)
             retrieval = retrieve_cards(ctx, AGENT, queries)
             plan, user, schema, retrievals = _on_call(plan, retrieval, _shown_cards(retrieval, parts))
         except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
-            failed = failed_retrieval(error, len(queries))
+            failed = failed_retrieval(error, len(queries), retrieval)  # keeps a returned retrieval's seqs
             system = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
             plan, user, schema, retrievals = _on_call(plan, failed, PlanCards(failed, (), ()))
         inputs = plan.inputs

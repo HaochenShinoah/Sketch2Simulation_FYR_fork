@@ -441,18 +441,33 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
     }
 
 
-def _a1_cards(log_dir: Path, call_id: str | None, answer: Any) -> dict[str, Any]:
+def _a1_cards(log_dir: Path, call_id: str | None, answer: Any, written: Any = None) -> dict[str, Any]:
     """Counts only, when A1's cards are on (``--cards a1``): the retrieval's mode, how many ids
-    it showed, how many distinct ids the accepted answer names, and the class of a failed
-    retrieval's error. No card id and no text."""
+    it showed, how many distinct ids the accepted answer names, how many of the ids shown stand
+    in a variable's justification of ``variables.json`` (``written``; the card lines say never
+    there, and no answer is refused for it: a count, for A-S1's note line, the readers'
+    e_a1cards-4), and the class of a failed retrieval's error. No card id and no text."""
     record = next((r for r in h.read_records(log_dir) if call_id is not None and r.get("call_id") == call_id), {})
     retrievals = record.get("retrievals") if isinstance(record.get("retrievals"), Mapping) else {}
     variables = answer.get("variables") if isinstance(answer, Mapping) else None
     named = {c for v in variables or [] if isinstance(v, Mapping) for c in v.get("cards") or [] if isinstance(c, str)}
     out = {"mode": retrievals.get("mode"), "shown": len(retrievals.get("ids") or []), "named": len(named)}
+    out["in_justification"] = in_justification(retrievals.get("ids"), written)
     if retrievals.get("error_class"):
         out["error_class"] = retrievals["error_class"]
     return out
+
+
+def in_justification(ids: Any, written: Any) -> int:
+    """How many distinct ids of ``ids`` stand, as a whole id, in the justification of any variable
+    of ``written`` (``variables.json``'s mapping); 0 for anything else."""
+    variables = written.get("variables") if isinstance(written, Mapping) else None
+    texts = [v["justification"] for v in variables or [] if isinstance(v, Mapping) and isinstance(v.get("justification"), str)]
+    shown = dict.fromkeys(i for i in ids or [] if isinstance(i, str) and i) if isinstance(ids, (list, tuple)) else {}
+    return sum(
+        1 for card_id in shown
+        if any(re.search(rf"(?<![\w-]){re.escape(card_id)}(?![\w-])", text) for text in texts)
+    )
 
 
 def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
@@ -511,7 +526,7 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         answer = next((r.get("answer") for r in h.read_records(ctx.log_dir)
                        if r.get("call_id") == result.outcome.call_id), None)
     if h.cards_on(ctx, "a1"):
-        extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer)
+        extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer, result.variables_json)
     return _agent_report("A1", args, result.outcome.call_id, result.outcome.source,
                          result.outcome.fallback_reason, answer, extra)
 
