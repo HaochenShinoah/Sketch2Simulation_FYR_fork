@@ -478,8 +478,9 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
     problems.extend(_initial_design_problems(f))
-    # a resume is the same command: the launcher's records as given, A4's caps and the restart
-    # limits included, where None (the code's own default) differs from a value given
+    # a resume is the same command: the launcher's records as given, A4's caps, the restart
+    # limits and the handbook's switch included, where None (the code's own default, or no
+    # switch) differs from a value given
     # (amendment 84, 84.4, item 5: a resume with A4's call cap lowered silences A4, as its
     # observer rebuilds the calls made from a4_events.jsonl)
     same = (
@@ -487,6 +488,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "verify_front", "plain_base_sha256", "base_sha256", "workbook_sha256", "code_commit",
         "overrides", "crash_drill",
         "restart_limit", "restart_wait_step_s", "a4_max_calls", "a4_wall_cap_s",
+        "cards",  # briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 2
     )
     for n, record in enumerate(f.launchers[1:], 2):
         differ = [k for k in same if record.get(k) != f.launchers[0].get(k)]
@@ -1033,7 +1035,35 @@ def _item8(f: Folder, seams: Seams, git: Any) -> Result:
         f"{others.get('fallbacks_by_kind_and_reason')}, errors {others.get('errors_by_kind')}, "
         f"not asked {others.get('not_asked')}, not decided {others.get('not_decided')}"
     ]
+    switched = any(record.get("cards") for record in f.launchers)
+    retrievals = _handbook_note("the search run", f.agents / paper_log.HANDBOOK_LOG, switched)
+    if retrievals is not None:  # beside the fallbacks; never a problem
+        notes.append(retrievals)
     return (FAIL, problems + notes) if problems else (PASS, notes)
+
+
+def _handbook_note(which: str, log: Path, switched: bool) -> str | None:
+    """The note line of the handbook's retrievals in one run folder, per agent and by mode
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 8; :func:`paper_log.handbook_counts`):
+    information printed beside the fallbacks. An ``exact_only`` retrieval never fails an item
+    or the chain's record line. None, so that the output is today's, where the run gave no
+    switch and holds no log."""
+    counts = paper_log.handbook_counts(log)
+    if not counts["present"] and not switched:
+        return None
+    where = f"handbook retrievals of {which} ({AGENTS_DIR}/{paper_log.HANDBOOK_LOG})"
+    if not counts["present"]:
+        return f"{where}: none, no log"
+    if "error" in counts:
+        return f"{where}: not readable ({counts['error']})"
+    parts = [
+        f"{agent} {sum(modes.values())} (" + ", ".join(f"{m} {n}" for m, n in modes.items()) + ")"
+        for agent, modes in counts["by_agent"].items()
+    ]
+    text = f"{where}: {'; '.join(parts) if parts else 'none'}"
+    if counts["unreadable"]:
+        text += f"; {counts['unreadable']} line(s) not readable"
+    return text
 
 
 ITEMS: tuple[tuple[int, Callable[..., Result]], ...] = (
@@ -1911,6 +1941,11 @@ def _chain_record_line(f: "Folder", chain: ChainRun, git: Any) -> dict[str, Any]
     for entry in chain.handover.get("fallbacks") or ():
         text = f"a fallback of the {entry.get('agent')} agent ({entry.get('reason')})"
         (problems if entry.get("agent") in CHAIN_AGENTS else notes).append(text)
+    retrievals = _handbook_note(
+        "the chain run", chain.run / AGENTS_DIR / paper_log.HANDBOOK_LOG, bool(command.get("cards"))
+    )
+    if retrievals is not None:  # beside the fallbacks; never a problem
+        notes.append(retrievals)
     return _link("chain record", "the chain run was a run of record", problems, notes)
 
 

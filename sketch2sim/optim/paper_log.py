@@ -8,7 +8,9 @@ Three files in the search folder, beside E1's ledger:
   variable vector, the objectives, and the run's code and input hashes;
 * ``hv_curve.csv``: ``eval_index, hv_feasible_normalised, n_feasible``;
 * ``paper_summary.json``: the run's arm, seed, budget, rows, checks, stop rule, wall
-  time, restarts, feasible share, final hypervolume, front size and exit code.
+  time, restarts, feasible share, final hypervolume, front size and exit code; with the
+  handbook's switch ``--cards``, also the handbook's retrievals per agent and by mode
+  (:func:`handbook_counts`).
 
 The hypervolume frame has one definition only, A-S2's ``hv_frame`` module
 (``fixed_frame``, ``normalise``, ``hypervolume_curve``, ``write_frame``); this module
@@ -31,6 +33,8 @@ from sketch2sim.optim.evaluator import SEARCH_ORIGINS
 
 __all__ = [
     "FIELDS",
+    "HANDBOOK_KEY",
+    "HANDBOOK_LOG",
     "HV_CURVE",
     "OBJECTIVES",
     "PAPER_LEDGER",
@@ -41,6 +45,7 @@ __all__ = [
     "CAPEX_LABEL",
     "OBJECTIVE_LABELS",
     "front_size",
+    "handbook_counts",
     "hv_curve",
     "load_frame_module",
     "paper_row",
@@ -51,6 +56,14 @@ PAPER_LEDGER = "paper_ledger.jsonl"
 HV_CURVE = "hv_curve.csv"
 PAPER_SUMMARY = "paper_summary.json"
 USE_KEY = "use_beside_limits"
+HANDBOOK_LOG = "handbook_log.jsonl"
+"""The handbook tool's log in a run folder's ``agents/`` (K-S1;
+``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): one JSON line per retrieval, with
+its ``agent`` and its ``mode``, ``embedding`` or ``exact_only``."""
+HANDBOOK_KEY = "handbook"
+"""The key of ``paper_summary.json`` with the switch ``cards`` and :func:`handbook_counts` of
+the search run's log, written only when ``--cards`` was given, so that a run without the
+switch writes today's file (section 11: the retrieval counts by mode and the log's folder)."""
 """The key of ``paper_summary.json`` that gives each use of the run beside its limit
 (amendment 23, 23.8, A-S1, item 5; R41; Haochen's point 6): a list of objects
 ``{"what", "use", "limit", "unit"}``, ``limit`` null where none applies, written by
@@ -369,6 +382,47 @@ def sha256_of(path: str | os.PathLike[str] | None) -> str | None:
     if path is None or not Path(path).is_file():
         return None
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def handbook_counts(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """The retrievals of one handbook log (:data:`HANDBOOK_LOG`), per agent and by mode:
+    ``log`` (the path), ``present``, ``retrievals`` (the lines counted), ``by_agent``
+    (``{agent: {mode: count}}``, sorted) and ``unreadable`` (the lines that are not a JSON
+    object with a text ``agent`` and ``mode``); ``error`` where the file cannot be read. A log
+    that does not exist counts 0. It judges nothing: an ``exact_only`` retrieval is counted
+    beside the others and never fails anything (section 3, item 8)."""
+    log = Path(path)
+    out: dict[str, Any] = {
+        "log": str(log),
+        "present": log.is_file(),
+        "retrievals": 0,
+        "by_agent": {},
+        "unreadable": 0,
+    }
+    if not out["present"]:
+        return out
+    try:
+        text = log.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return {**out, "error": f"{type(error).__name__}: {error}"}
+    by_agent: dict[str, dict[str, int]] = {}
+    for raw in text.splitlines():
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            line = None
+        agent = line.get("agent") if isinstance(line, dict) else None
+        mode = line.get("mode") if isinstance(line, dict) else None
+        if not (isinstance(agent, str) and agent and isinstance(mode, str) and mode):
+            out["unreadable"] += 1
+            continue
+        modes = by_agent.setdefault(agent, {})
+        modes[mode] = modes.get(mode, 0) + 1
+        out["retrievals"] += 1
+    out["by_agent"] = {agent: dict(sorted(m.items())) for agent, m in sorted(by_agent.items())}
+    return out
 
 
 def write_summary(folder: str | os.PathLike[str], summary: Mapping[str, Any]) -> Path:

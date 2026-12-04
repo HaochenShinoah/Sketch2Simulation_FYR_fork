@@ -523,6 +523,37 @@ def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
     assert statuses(result)[8] == "fail" and "a fallback (llm_error)" in details(result, 8)
 
 
+def test_item_8_prints_the_search_runs_handbook_retrievals_beside_the_fallbacks(tmp_path):
+    """Section 3, item 8: item 8 prints the retrievals of the search run's
+    agents/handbook_log.jsonl per agent and by mode as a note line; an exact_only retrieval
+    never fails the item. A run with no switch and no log prints no such line (today's
+    output); a run with the switch and no log says so."""
+    record = Record(tmp_path)
+    assert "handbook retrievals" not in details(record.check(), 8)
+    lines = [
+        {"seq": 1, "agent": "a1", "mode": "exact_only"},
+        {"seq": 2, "agent": "a1", "mode": "exact_only"},
+        {"seq": 3, "agent": "a1", "mode": "embedding"},
+    ]
+    (record.agents / "handbook_log.jsonl").write_text(
+        "".join(json.dumps(x) + "\n" for x in lines) + "{\n", encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert (
+        "handbook retrievals of the search run (agents/handbook_log.jsonl): "
+        "a1 3 (embedding 1, exact_only 2); 1 line(s) not readable"
+    ) in details(result, 8)
+
+    record = Record(tmp_path / "switched")
+    record.edit("run_manifest.json", lambda data: data["invocations"][0]["launcher"].update(cards=["a1"]))
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert (
+        "handbook retrievals of the search run (agents/handbook_log.jsonl): none, no log"
+    ) in details(result, 8)
+
+
 def test_the_search_rows_and_the_session_log(tmp_path):
     record = Record(tmp_path)
     record.edit_lines(
@@ -626,6 +657,33 @@ def test_a_resume_must_keep_a4_s_caps_and_the_restart_limits(tmp_path):
         result = resumed(key, **{key: value})
         assert statuses(result)[1] == "fail", key
         assert f"invocation 2 is not the same command: {key} differ" in details(result, 1)
+
+
+def test_a_resume_with_another_handbook_switch_is_not_the_same_command(tmp_path):
+    """briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 2: ``cards`` is in item 1's ``same``
+    tuple, so a resume with another switch is not the same command; a switch left out (None)
+    differs from one given."""
+
+    def resumed(name, first, second):
+        record = Record(tmp_path / name)
+
+        def resume(data):
+            head = data["invocations"][0]
+            launcher = {**head["launcher"], "cards": first}
+            data["invocations"][0] = {
+                **head, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**head, "launcher": {**launcher, "cards": second}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    assert "not the same command" not in details(resumed("same", ["a1"], ["a1"]), 1)
+    for name, first, second in (("given_then_not", ["a1"], None), ("not_then_given", None, ["a1"])):
+        result = resumed(name, first, second)
+        assert statuses(result)[1] == "fail", name
+        assert "invocation 2 is not the same command: cards differ" in details(result, 1)
 
 
 # -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------
@@ -1143,6 +1201,30 @@ def test_a_fallback_of_the_builder_fails_and_one_of_the_reviewer_is_printed(tmp_
     chain = chain_for(record, tmp_path / "second", keep_fallback=True, before_export=reviewer)
     result = record.check(git=ChainGit(chain))
     assert links(result)["chain record"]["status"] == "pass", result["links"]
+
+
+def test_the_chain_record_line_prints_the_chain_runs_handbook_retrievals(tmp_path):
+    """Section 3, item 8: the chain record line prints the retrievals of the chain run's
+    agents/handbook_log.jsonl per agent and by mode, beside its fallbacks; an exact_only
+    retrieval never fails the line."""
+    from .test_plain_base import _lines as chain_lines
+
+    record = Record(tmp_path)
+
+    def log(chain):
+        chain_lines(chain.run / "agents" / "handbook_log.jsonl", [
+            {"seq": 1, "agent": "basis", "mode": "embedding"},
+            {"seq": 2, "agent": "reviewer", "mode": "exact_only"},
+            {"seq": 3, "agent": "basis", "mode": "exact_only"},
+        ])
+
+    chain = chain_for(record, tmp_path, before_export=log)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "pass", result["links"]
+    assert (
+        "handbook retrievals of the chain run (agents/handbook_log.jsonl): "
+        "basis 2 (embedding 1, exact_only 1); reviewer 1 (exact_only 1)"
+    ) in link_text(result, "chain record")
     assert "a fallback of the reviewer agent (timeout)" in link_text(result, "chain record")
 
 
