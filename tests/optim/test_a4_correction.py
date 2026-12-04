@@ -296,6 +296,12 @@ def _kinds(folder):
     return [line["event"] for line in _events(folder)]
 
 
+# a phase before the last one, where a crash keeps today's menu, stop included (amendment
+# 96, 96.5, item 3): the tests of a crash's mechanics run their crash there, since the
+# stand-in's rows and requests are of the last phase by default
+EARLY = "backbone"
+
+
 def test_a4_settings_are_the_decided_values_and_refuse_bad_ones():
     s = monitor.A4Settings()
     assert (s.cluster_window, s.cluster_threshold, s.cooldown_rows) == (10, 3, 10)
@@ -310,7 +316,8 @@ def test_a4_settings_are_the_decided_values_and_refuse_bad_ones():
 
 def test_a_crash_row_is_decided_at_the_start_of_the_next_call(tmp_path):
     evaluator = FakeEvaluator(
-        [row(1, "base")], script=[row(2, crash=True, restart_pid=77), row(3)]
+        [row(1, "base")],
+        script=[row(2, EARLY, crash=True, restart_pid=77), row(3, EARLY)],
     )
     stored_when_asked = []
 
@@ -324,9 +331,9 @@ def test_a_crash_row_is_decided_at_the_start_of_the_next_call(tmp_path):
     )
     evaluate = observer.wrap(evaluator.evaluate)
     assert evaluate.__self__ is evaluator  # the engine checks its E1 port as before
-    evaluate(request())
+    evaluate(request(EARLY))
     assert stored_when_asked == [] and pids == [77] and _kinds(tmp_path) == ["trigger"]
-    evaluate(request())
+    evaluate(request(EARLY))
     assert stored_when_asked == [2]  # decided before row 3 was solved
     assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
     trigger, made, applied = _events(tmp_path)
@@ -445,7 +452,12 @@ def test_a4_takes_the_cs4_caps_from_its_caller_and_keeps_its_own_defaults(tmp_pa
 def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp_path):
     evaluator = FakeEvaluator(
         [row(1, "base")],
-        script=[row(2, crash=True), row(3), row(4, crash=True), row(5)],
+        script=[
+            row(2, EARLY, crash=True),
+            row(3, EARLY),
+            row(4, EARLY, crash=True),
+            row(5, EARLY),
+        ],
     )
     decider = ScriptedDecider(
         RuntimeError("a fault in the prompt"), decision("continue")
@@ -453,7 +465,7 @@ def test_an_exception_in_the_decider_is_logged_and_the_next_trigger_is_asked(tmp
     observer = _observer(tmp_path, evaluator, decide=decider)
     evaluate = observer.wrap(evaluator.evaluate)
     for _ in range(4):
-        evaluate(request())
+        evaluate(request(EARLY))
     assert _kinds(tmp_path) == [
         "trigger",
         "a4_error",
@@ -471,12 +483,14 @@ def test_an_answer_the_trigger_does_not_offer_is_an_a4_error_and_nothing_is_appl
     tmp_path,
 ):
     session = FakeSession()
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     decider = ScriptedDecider(decision("restart"))  # never offered at a crash trigger
     observer = _observer(tmp_path, evaluator, decide=decider, session=session)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
-    evaluate(request())
+    evaluate(request(EARLY))
+    evaluate(request(EARLY))
     assert _kinds(tmp_path) == ["trigger", "a4_error"]
     assert "'restart' is not available" in _events(tmp_path)[1]["error"]
     assert session.log == [] and len(evaluator.calls) == 2
@@ -484,13 +498,15 @@ def test_an_answer_the_trigger_does_not_offer_is_an_a4_error_and_nothing_is_appl
 
 def test_a_session_error_inside_an_applied_action_passes_through(tmp_path):
     session = FakeSession(fail="close")
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     decider = ScriptedDecider(decision("reset", reset_mode="once"))
     observer = _observer(tmp_path, evaluator, decide=decider, session=session)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
+    evaluate(request(EARLY))
     with pytest.raises(SessionError, match="could not be closed"):
-        evaluate(request())
+        evaluate(request(EARLY))
     assert _kinds(tmp_path) == ["trigger", "decision", "apply_failed"]
     assert len(evaluator.calls) == 1  # the next point was never solved
 
@@ -516,28 +532,41 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
     observer = _observer(tmp_path, evaluator, decide=decide, stop_on_fallback=switch)
     evaluate = observer.wrap(evaluator.evaluate)
     evaluate(request())
+    # the crash lies in the last phase (the stand-in's rows), where stop is withheld
+    # from A4's menu (amendment 96, 96.5, item 3); the switch still ends a try of
+    # record at a crash that the model did not decide, whatever the menu holds (the
+    # stated limit of 96.5, item 3)
     if switch:
         with pytest.raises(monitor.A4Stop) as stopped:
             evaluate(request())
         assert stopped.value.reason == f"crash trigger not decided by the model: {why}"
         assert len(evaluator.calls) == 1  # no HYSYS time is spent after it
         assert "applied" not in _kinds(tmp_path)
+        asked = how != "off"  # the menu is worked out only when A4 is asked
+        assert (a4.WITHHELD_EVENT in _kinds(tmp_path)) == asked
     else:
         evaluate(request())
         assert len(evaluator.calls) == 2
         if how == "fallback":
-            assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
-            assert _events(tmp_path)[1]["source"] == "fallback"
+            assert _kinds(tmp_path) == [
+                "trigger",
+                a4.WITHHELD_EVENT,
+                "decision",
+                "applied",
+            ]
+            assert _events(tmp_path)[2]["source"] == "fallback"
 
 
 def test_the_action_stop_raises_a4stop_before_the_next_point(tmp_path):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     decider = ScriptedDecider(decision("stop", reason="the restarts do not cure it"))
     observer = _observer(tmp_path, evaluator, decide=decider)
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
+    evaluate(request(EARLY))
     with pytest.raises(monitor.A4Stop) as stopped:
-        evaluate(request())
+        evaluate(request(EARLY))
     assert stopped.value.reason == (
         "stop chosen at the crash trigger: the restarts do not cure it"
     )
@@ -546,22 +575,22 @@ def test_the_action_stop_raises_a4stop_before_the_next_point(tmp_path):
 
 
 def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_path):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True)])
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, EARLY, crash=True)])
     first = _observer(tmp_path, evaluator, decide=ScriptedDecider())
-    first.wrap(evaluator.evaluate)(request())
+    first.wrap(evaluator.evaluate)(request(EARLY))
     first.close(search_returned=False)  # a resumable stop: the trigger stays open
     assert _kinds(tmp_path) == ["trigger"]
     assert (tmp_path / a4.SUMMARY_FILE).is_file()
 
-    evaluator.script = [1, 2, row(3)]  # the resumed search: two served rows, one new
+    evaluator.script = [1, 2, row(3, EARLY)]  # the resumed search: two served rows, one new
     decider = ScriptedDecider(decision("continue"))
     second = _observer(tmp_path, evaluator, decide=decider)
     assert second._pending is not None and second._pending.kind == "crash"
     evaluate = second.wrap(evaluator.evaluate)
-    evaluate(request())
+    evaluate(request(EARLY))
     assert len(decider.asked) == 1  # decided at the first call, before anything else
-    evaluate(request())
-    evaluate(request())
+    evaluate(request(EARLY))
+    evaluate(request(EARLY))
     second.close(search_returned=True)
     assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
 
@@ -571,7 +600,7 @@ def test_a_resume_decides_an_open_trigger_once_and_never_asks_a_closed_one(tmp_p
     assert third._pending is None and third.calls == 1
     evaluate = third.wrap(evaluator.evaluate)
     for _ in range(3):
-        evaluate(request())
+        evaluate(request(EARLY))
     assert third_decider.asked == []
     assert _kinds(tmp_path) == ["trigger", "decision", "applied", "outcome"]
 
@@ -610,14 +639,16 @@ def test_guarded_search_without_an_observer_hands_the_search_evaluate_itself():
 
 
 def test_guarded_search_wraps_evaluate_and_closes_the_observer_first(tmp_path):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     observer = _observer(
         tmp_path, evaluator, decide=ScriptedDecider(decision("continue"))
     )
 
     def search(evaluate, rows, **kwargs):
-        evaluate(request())
-        evaluate(request())
+        evaluate(request(EARLY))
+        evaluate(request(EARLY))
         return "done"
 
     guard = _Guard()
@@ -628,7 +659,9 @@ def test_guarded_search_wraps_evaluate_and_closes_the_observer_first(tmp_path):
 
     folder = tmp_path / "stopped"
     folder.mkdir()
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     observer = _observer(
         folder, evaluator, decide=ScriptedDecider(decision("stop", reason="enough"))
     )
@@ -881,16 +914,19 @@ def test_the_actions_open_for_each_trigger_are_worked_out_in_code():
     def menu(trigger, **changes):
         return list(a4.available_actions(trigger, _state(trigger, **changes)))
 
-    assert menu(CRASH) == ["continue", "reset", "stop"]  # G1 restarted already
     backbone = {"phase": "COBYQA backbone"}  # before the last phase
+    base = {"phase": "base row"}  # the base row's own phase
+    assert menu(CRASH, **backbone) == ["continue", "reset", "stop"]  # G1 restarted
+    assert menu(CRASH) == ["continue", "reset"]  # the last phase: no stop (96.5)
     assert menu(CLUSTER, **backbone) == ["continue", "reset", "restart", "stop"]
     assert menu(CLUSTER) == ["continue", "reset", "restart"]  # the last phase: no stop
-    assert menu(BASE) == ["continue", "reset", "restart", "stop"]
+    assert menu(BASE, **base) == ["continue", "reset", "restart", "stop"]
+    assert menu(BASE) == ["continue", "reset", "restart"]  # shown in the last phase
     assert "restart" not in menu(CLUSTER, restarts_without_solve=2)
     assert "restart" not in menu(CLUSTER, restarts_by_a4=2)
     assert "shrink_bound" in menu(CLUSTER, **TIER2)
     assert "shrink_bound" not in menu(CLUSTER, tier=2)  # after the boundary
-    assert menu(BASE, **TIER2) == ["continue", "reset", "restart", "stop"]
+    assert menu(BASE, **base, **TIER2) == ["continue", "reset", "restart", "stop"]
     assert "relax_limit" not in menu(CLUSTER, tier=3)  # no limit of class heuristic
     cold = a4.available_actions(CLUSTER, _state(CLUSTER, cold=True))
     assert cold["reset"] == {"reset_mode": ["once"]}
@@ -1144,12 +1180,14 @@ def test_the_prompt_holds_fractions_counts_and_ids_only():
 
 
 def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp_path):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[row(2, EARLY, crash=True), row(3, EARLY)]
+    )
     harness = FakeHarness(answer("reset", reset_mode="once"))
     observer = _observer(tmp_path, evaluator, decide=_decider(harness))
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
-    evaluate(request())
+    evaluate(request(EARLY))
+    evaluate(request(EARLY))
     made = _events(tmp_path)[1]
     assert (made["event"], made["source"], made["call_id"]) == (
         "decision",
@@ -3903,18 +3941,84 @@ def test_a_cluster_before_the_last_phase_still_offers_stop(tmp_path, origin):
     assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
 
 
-def test_a_crash_in_the_last_phase_still_offers_stop(tmp_path):
+def test_a_crash_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(tmp_path):
+    """The advising session's decision on Haochen's word (4 December, amendment 96, 96.5,
+    item 3): in the last phase stop is withheld at a crash as well, by the same allow
+    rule and with the same event, which names the case ``last phase`` and the crash's own
+    reason. The crash's menu is otherwise today's: continue and reset (G1 has restarted
+    the simulator already), and the run goes on."""
     decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
     observer, evaluator, script = _asked_in(tmp_path, "densify", decider, crash=True)
-    with pytest.raises(monitor.A4Stop, match="stop chosen at the crash trigger"):
-        _run(observer, evaluator, len(script))
+    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    observer.close(search_returned=True)
+    assert len(evaluator.calls) == len(script)
     trigger, state = decider.asked[0]
-    assert trigger.kind == "crash" and state.phase == LAST
-    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "stop"]
-    assert a4.withheld_actions(trigger, state) == {}
-    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
-    # an unconverged base keeps its stop too, whatever phase it were shown
-    assert list(a4.available_actions(BASE, _state(BASE)))[-1] == "stop"
+    assert (trigger.kind, trigger.at_eval_id) == ("crash", 2)
+    assert (state.phase, state.phase_now, state.resumed) == (LAST, LAST, False)
+    assert state.last_phase_stored is True  # the crash's own row is one of it
+    assert a4.withheld_case(trigger, state) == "last phase"
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset"]
+    assert a4.withheld_actions(trigger, state) == {"stop": a4.STOP_WITHHELD_CRASH}
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    assert "'stop' is not available for this trigger" in _events(tmp_path)[2]["error"]
+    line = _events(tmp_path)[1]
+    assert (line["kind"], line["action"], line["case"]) == ("crash", "stop", "last phase")
+    assert line["reason"] == a4.STOP_WITHHELD_CRASH == a4.LAST_PHASE_REASONS["crash"]
+    assert "at this crash" in line["reason"] and "are not checked" in line["reason"]
+    assert (line["phase"], line["phase_now"]) == (LAST, LAST)
+    assert (line["resumed"], line["last_phase_stored"]) == (False, True)
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["withheld"] == {"crash: stop": 1}
+
+
+def test_an_unconverged_base_in_the_last_phase_offers_no_stop(tmp_path):
+    """Amendment 96, 96.5, item 3, at an unconverged base. The engine stores its base row
+    first and asks next for a row of phase 0, so on HYSYS this trigger is decided before
+    the last phase; the rule is the same at any request: here the stand-in asks at a
+    request of the last phase, and then on a resume whose ledger holds a row of it."""
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    evaluator = FakeEvaluator([], script=[_fail(1, "base"), row(2, "densify")])
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, 2)  # no A4Stop: the stop is refused
+    assert len(evaluator.calls) == 2
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, trigger.at_eval_id) == ("base_unconverged", 1)
+    assert (state.phase, state.phase_now) == ("base row", LAST)
+    assert (state.resumed, state.last_phase_stored) == (False, False)
+    assert a4.withheld_case(trigger, state) == "last phase"
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "restart"]
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    line = _events(tmp_path)[1]
+    assert (line["kind"], line["case"]) == ("base_unconverged", "last phase")
+    assert line["reason"] == a4.STOP_WITHHELD_BASE
+    assert line["reason"] == a4.LAST_PHASE_REASONS["base_unconverged"]
+    assert "at this unconverged base" in line["reason"]
+    observer.close(search_returned=True)
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["withheld"] == {"base_unconverged: stop": 1}
+    # the base trigger left open, decided at a resume's replayed base request: the ledger
+    # holds a row of the last phase, so the stored rows withhold its stop
+    folder = tmp_path / "resume"
+    folder.mkdir()
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    stored = [_fail(1, "base"), row(2, "backbone"), row(3, "densify")]
+    evaluator = FakeEvaluator(stored, script=[1])
+    observer = _observer(folder, evaluator, decide=decider)
+    observer.wrap(evaluator.evaluate)(request("base"))  # no A4Stop: the stop is refused
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, state.resumed) == ("base_unconverged", True)
+    assert (state.phase, state.phase_now) == ("base row", "base row")
+    assert state.last_phase_stored is True
+    assert a4.withheld_case(trigger, state) == "last phase"
+    line = _events(folder)[1]
+    assert (line["event"], line["case"], line["reason"]) == (
+        WITHHELD,
+        "last phase",
+        a4.STOP_WITHHELD_BASE,
+    )
+    assert (line["resumed"], line["last_phase_stored"]) == (True, True)
 
 
 def test_the_prompt_and_the_check_hold_the_withheld_stop():
@@ -3927,15 +4031,15 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert list(json.loads(user.split(ACTIONS_NOW)[1]))[-1] == "stop"
     # the system prompt says the allow rule in plain words, and why
     sentence = (
-        "At a cluster it is offered only when the cluster is decided at a search "
-        f"point of a phase before the last one ({LAST}), other than the first point "
-        "after a resume. It is not offered in the last phase, where a stop would stop "
-        "the search before the engine's own stop rule, and until that rule ends the "
-        "search the points found are not checked; nor at a check point (one that "
-        "checks an earlier result) or at the first point after a resume (one that "
-        "replays a stored point), whose phase is not the phase the search goes on "
-        "in. The phase shown is that of the cluster's last row, so the point at "
-        "which the cluster is decided can lie in a later phase."
+        "It is not offered once the search has reached its last phase "
+        f"({LAST}), where a stop would stop the search before the engine's own stop "
+        "rule, and until that rule ends the search the points found are not checked. "
+        "At a cluster it is offered only when the cluster is decided at a search point "
+        "of a phase before the last one, other than the first point after a resume: "
+        "not at a check point (one that checks an earlier result) or at the first point "
+        "after a resume (one that replays a stored point), whose phase is not the phase "
+        "the search goes on in. The phase shown is that of the trigger's last row, so "
+        "the point at which the trigger is decided can lie in a later phase."
     )
     assert sentence in " ".join(a4.SYSTEM_PROMPT.split())
     # the check refuses it with why, and keeps it where it is offered
@@ -3944,7 +4048,11 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert problems == [
         a4.STOP_WITHHELD + "; choose one of ['continue', 'reset', 'restart']"
     ]
-    for trigger, shown in ((CLUSTER, earlier), (CRASH, _state(CRASH)), (BASE, _state(BASE))):
+    for trigger, shown in (
+        (CLUSTER, earlier),
+        (CRASH, _state(CRASH, phase="COBYQA backbone")),
+        (BASE, _state(BASE, phase="base row")),
+    ):
         made, problems = a4.validate(answer("stop"), trigger, shown)
         assert problems == [] and made.action == "stop"
     # a cluster of the backbone asked at the first request of the last phase: no stop
@@ -3976,9 +4084,12 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert a4.withheld_case(CLUSTER, late) == "resume"
     late = _state(CLUSTER, phase_now=a4.CHECK_PHASE)
     assert a4.withheld_case(CLUSTER, late) == "check point"
-    # a crash and an unconverged base keep today's menu in each of the three cases
+    # a crash and an unconverged base (amendment 96, 96.5, item 3): before the last
+    # phase today's menu, also at a check request and at the first request of a
+    # resume; once the search has reached its last phase (the request, the row or a
+    # stored row) no stop, the case named "last phase" with the kind's reason
     for changes in (
-        {"phase": LAST},
+        {"phase": "COBYQA backbone"},
         {"phase": "COBYQA backbone", "phase_now": a4.CHECK_PHASE},
         {"phase": "COBYQA backbone", "phase_now": "base row", "resumed": True},
     ):
@@ -3986,6 +4097,25 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
             shown = _state(trigger, **changes)
             assert a4.withheld_case(trigger, shown) is None
             assert list(a4.available_actions(trigger, shown))[-1] == "stop"
+    stored = {"last_phase_stored": True}
+    for changes in (
+        {"phase": LAST},
+        {"phase": "COBYQA backbone", "phase_now": LAST},
+        {"phase": LAST, "phase_now": a4.CHECK_PHASE},
+        {"phase": LAST, "phase_now": "base row", "resumed": True},
+        {"phase": a4.CHECK_PHASE, "phase_now": a4.CHECK_PHASE, **stored},
+        {"phase": a4.CHECK_PHASE, "phase_now": "base row", "resumed": True, **stored},
+    ):
+        for trigger, why in (
+            (CRASH, a4.STOP_WITHHELD_CRASH),
+            (BASE, a4.STOP_WITHHELD_BASE),
+        ):
+            shown = _state(trigger, **changes)
+            assert a4.withheld_case(trigger, shown) == "last phase"
+            assert a4.withheld_actions(trigger, shown) == {"stop": why}
+            assert "stop" not in a4.available_actions(trigger, shown)
+            made, problems = a4.validate(answer("stop"), trigger, shown)
+            assert made is None and problems[0].startswith(why)
     # through the decider: the refusal is fed back once and the next try is accepted
     harness = FakeHarness(answer("stop"), answer("continue"))
     made = _decider(harness)(CLUSTER, state)
@@ -4272,3 +4402,264 @@ def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_reco
         assert len(failed) >= 3 and trigger["failure_labels"].count(None) == len(
             trigger["eval_ids"]
         ) - len(failed)
+
+
+@pytest.mark.parametrize("origin", ["screening", "init", "backbone"])
+def test_a_crash_and_an_unconverged_base_before_the_last_phase_keep_stop(tmp_path, origin):
+    """Amendment 96, 96.5, item 3: outside the last phase a crash and an unconverged base
+    keep today's menu, stop included, and a stop chosen there ends the search as before."""
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer, evaluator, script = _asked_in(tmp_path, origin, decider, crash=True)
+    with pytest.raises(monitor.A4Stop, match="stop chosen at the crash trigger"):
+        _run(observer, evaluator, len(script))
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "crash"
+    assert state.phase == state.phase_now == monitor.PHASES[origin] != LAST
+    assert (state.resumed, state.last_phase_stored) == (False, False)
+    assert a4.withheld_case(trigger, state) is None
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "stop"]
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    folder = tmp_path / "base"
+    folder.mkdir()
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    evaluator = FakeEvaluator([], script=[_fail(1, "base"), row(2, origin)])
+    observer = _observer(folder, evaluator, decide=decider)
+    with pytest.raises(monitor.A4Stop, match="stop chosen at the base_unconverged trigger"):
+        _run(observer, evaluator, 2)
+    trigger, state = decider.asked[0]
+    assert (state.phase, state.phase_now) == ("base row", monitor.PHASES[origin])
+    assert a4.withheld_case(trigger, state) is None
+    menu = list(a4.available_actions(trigger, state))
+    assert menu == ["continue", "reset", "restart", "stop"]
+    assert _kinds(folder) == ["trigger", "decision", "applied"]
+
+
+@pytest.mark.parametrize(
+    "stored, script, seen, case",
+    [
+        # live: a crash of the backbone asked at a drift check request: today's menu
+        (
+            [],
+            [row(2, "backbone", crash=True), row(3, "drift_check"), row(4, "backbone")],
+            ("COBYQA backbone", a4.CHECK_PHASE, False, False),
+            None,
+        ),
+        # live: a crash of the last phase asked at a drift check request
+        (
+            [],
+            [row(2, "densify", crash=True), row(3, "drift_check"), row(4, "densify")],
+            (LAST, a4.CHECK_PHASE, False, True),
+            "last phase",
+        ),
+        # live: a crash at a drift check of the last phase, asked at the next densify request
+        (
+            [],
+            [row(2, "densify"), row(3, "drift_check", crash=True), row(4, "densify")],
+            (a4.CHECK_PHASE, LAST, False, True),
+            "last phase",
+        ),
+        # on a resume: a crash at a drift check of the backbone, left open by a deadline
+        (
+            [row(2, "backbone"), row(3, "drift_check", crash=True)],
+            [1],
+            (a4.CHECK_PHASE, "base row", True, False),
+            None,
+        ),
+        # on a resume: a crash at a drift check of the last phase, left open by a deadline
+        (
+            [row(2, "densify"), row(3, "drift_check", crash=True)],
+            [1],
+            (a4.CHECK_PHASE, "base row", True, True),
+            "last phase",
+        ),
+        # the stated limit (review of this change, should-fix 1): a crash on the
+        # backbone's last row, left open by a deadline at the first request of the last
+        # phase, which the launcher checks before the observer's pre-hook; decided on the
+        # resume with no row of the last phase stored, it keeps stop, though decided live
+        # at that request it would lose it
+        (
+            [row(2, "backbone"), row(3, "backbone", crash=True)],
+            [1],
+            ("COBYQA backbone", "base row", True, False),
+            None,
+        ),
+    ],
+)
+def test_a_crash_at_a_check_request_or_a_resume_keeps_or_loses_stop_by_its_phase_alone(
+    tmp_path, stored, script, seen, case
+):
+    """Amendment 96, 96.5, item 3, where two cases would hold: the cases ``resume`` and
+    ``check point`` are a cluster's, so at a crash only the last phase withholds stop, and
+    its line names ``last phase`` whatever the request. Before the last phase a crash
+    decided at a check request or at the first request of a resume keeps stop; in it, its
+    stop is withheld at such a request too, by the crash's row, by the request or by a
+    stored row of the last phase (a crash at a drift check, on a resume). The last case
+    pins the stated limit of ``a4.withheld_case``: the stored rows show only a phase the
+    search has reached."""
+    decider = ScriptedDecider(decision("continue"))
+    evaluator = FakeEvaluator([row(1, "base"), *stored], script=script)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    if stored:  # the same command again: the crash left open is decided first
+        assert observer._pending is not None and observer._pending.kind == "crash"
+        observer.wrap(evaluator.evaluate)(request("base"))
+    else:
+        _run(observer, evaluator, len(script))
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "crash" and len(decider.asked) == 1
+    assert (state.phase, state.phase_now, state.resumed, state.last_phase_stored) == seen
+    assert a4.withheld_case(trigger, state) == case
+    menu = list(a4.available_actions(trigger, state))
+    assert menu == (["continue", "reset", "stop"] if case is None else ["continue", "reset"])
+    withheld = [e for e in _events(tmp_path) if e["event"] == WITHHELD]
+    if case is None:
+        assert withheld == []
+    else:
+        assert [(w["case"], w["reason"]) for w in withheld] == [
+            ("last phase", a4.STOP_WITHHELD_CRASH)
+        ]
+        assert (withheld[0]["resumed"], withheld[0]["last_phase_stored"]) == seen[2:]
+    assert "a4_error" not in _kinds(tmp_path)  # continue is on every menu
+
+
+def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_again(
+    tmp_path,
+):
+    """The stated limit of amendment 96, 96.5, item 3: in a try of record a crash of the
+    last phase that the model does not decide ends the search before the next point,
+    though stop is withheld from A4's menu there. The crash has its closing line, so the
+    same command run again resumes: the resumed observer has nothing pending, asks
+    nothing again for that crash, and the search goes on."""
+    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    decider = ScriptedDecider(a4.fallback("rejected_3"))
+    first = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=True)
+    evaluate = first.wrap(evaluator.evaluate)
+    evaluate(request())
+    with pytest.raises(monitor.A4Stop, match="crash trigger not decided by the model"):
+        evaluate(request())
+    first.close(search_returned=False)
+    assert _kinds(tmp_path) == ["trigger", WITHHELD, "decision"]
+    assert _events(tmp_path)[1]["case"] == "last phase"
+    assert _events(tmp_path)[2]["source"] == "fallback"
+    assert len(evaluator.calls) == 1  # row 3 was never solved
+
+    evaluator.script = [1, 2, row(3)]  # the same command again: two served rows, one new
+    again = ScriptedDecider()
+    second = _observer(tmp_path, evaluator, decide=again, stop_on_fallback=True)
+    assert second._pending is None
+    evaluate = second.wrap(evaluator.evaluate)
+    for _ in range(3):
+        evaluate(request())
+    second.close(search_returned=True)
+    assert again.asked == [] and evaluator.ledger.rows[-1]["eval_id"] == 3
+    assert _kinds(tmp_path) == ["trigger", WITHHELD, "decision"]
+
+
+@pytest.mark.parametrize(
+    "changes, case",
+    [
+        ({"resumed": True, "phase_now": a4.CHECK_PHASE}, "resume"),  # resume first
+        ({"resumed": True, "phase_now": "base row"}, "resume"),  # its row: the last phase
+        ({"phase_now": a4.CHECK_PHASE}, "check point"),  # its row: the last phase
+        (
+            {"resumed": True, "phase_now": a4.CHECK_PHASE, "last_phase_stored": True},
+            "resume",
+        ),
+        (
+            {
+                "phase": "COBYQA backbone",
+                "phase_now": "COBYQA backbone",
+                "last_phase_stored": True,
+            },
+            None,
+        ),
+    ],
+)
+def test_where_two_cases_hold_at_a_cluster_the_first_in_the_rules_order_is_named(
+    changes, case
+):
+    """Amendment 91, 91.3 (tests owed): at a cluster the cases are tried in the allow
+    rule's order, resume, check point, last phase, and the first that holds is named with
+    its own reason: resume before check point. The stored rows do not enter a cluster's
+    rule (the ruling of about 10:55): in a live run a cluster is never decided at a search
+    request of an early phase once a row of the last phase is stored."""
+    shown = _state(CLUSTER, **changes)  # the cluster's row: the last phase, unless changed
+    assert a4.withheld_case(CLUSTER, shown) == case
+    if case is None:
+        assert a4.withheld_actions(CLUSTER, shown) == {}
+    else:
+        assert a4.withheld_actions(CLUSTER, shown) == {"stop": a4.WITHHELD_CASES[case]}
+        assert a4.withheld_reason(CLUSTER, case) == a4.WITHHELD_CASES[case]
+
+
+@pytest.mark.parametrize("origin", ["eps_pair", "verify"])
+def test_a_cluster_decided_at_any_check_request_offers_no_stop(tmp_path, origin):
+    """Amendment 91, 91.3 (tests owed): every check request is the case ``check point``,
+    not a drift check only: an ``eps_pair`` request (the engine's epsilon checks when
+    phase 1 ends) and a ``verify`` request. Today's launcher runs the front's
+    verification on an evaluator of its own, with no observer, so A4 never sees a
+    ``verify`` request; the case pins the rule should one reach it."""
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    script = [
+        _fail(2, "init"),
+        _fail(3, "init"),
+        _fail(4, "init"),  # completes the cluster
+        row(5, origin),  # a check row: A4 is asked at its request
+        row(6, "backbone"),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
+    assert evaluator.calls[3][1].origin == origin
+    assert monitor.PHASES[origin] == a4.CHECK_PHASE
+    assert (state.phase, state.phase_now, state.resumed) == (
+        monitor.PHASES["init"],
+        a4.CHECK_PHASE,
+        False,
+    )
+    assert a4.withheld_case(trigger, state) == "check point"
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "restart"]
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    line = _events(tmp_path)[1]
+    assert (line["case"], line["reason"]) == ("check point", a4.STOP_WITHHELD_CHECK)
+    assert (line["phase"], line["phase_now"]) == (monitor.PHASES["init"], a4.CHECK_PHASE)
+
+
+def test_the_model_check_counts_rows_of_the_last_phase_only_up_to_the_trigger():
+    """Review of amendment 96's change, should-fix 2: ``stored_state`` reads
+    ``last_phase_stored`` from the rows up to the trigger's last row, as the live ledger
+    holds them when A4 is asked. A crash of the backbone keeps stop in the model check
+    though rows of the last phase follow it in the ledger, as a live observer offers it
+    there; a crash at a drift check of the last phase with no row after it loses it by
+    the stored rows alone, with the crash's reason."""
+    rows = [
+        row(1, "base"),
+        row(2, "backbone", crash=True),  # a crash of the backbone; a backbone row follows
+        row(3, "backbone"),
+        row(4, "densify"),
+        row(5, "drift_check", crash=True),  # a crash at a drift check of the last phase
+        row(6, "densify"),
+    ]
+    triggers = monitor.TriggerScanner(monitor.A4Settings()).scan_all(rows)
+    assert [(t.kind, t.at_eval_id) for t in triggers] == [("crash", 2), ("crash", 5)]
+    early, late = triggers
+    state = a4.stored_state(early, rows, VARIABLES, 40)
+    assert (state.phase, state.phase_now) == ("COBYQA backbone", "COBYQA backbone")
+    assert (state.resumed, state.last_phase_stored) == (False, False)
+    assert a4.withheld_case(early, state) is None
+    assert list(a4.available_actions(early, state)) == ["continue", "reset", "stop"]
+    # the crash at the drift check with no row after it: neither its row nor a request
+    # shows the last phase, and the stored densify row withholds its stop
+    state = a4.stored_state(late, rows[:5], VARIABLES, 40)
+    assert (state.phase, state.phase_now) == (a4.CHECK_PHASE, None)
+    assert (state.resumed, state.last_phase_stored) == (False, True)
+    assert a4.withheld_case(late, state) == "last phase"
+    assert a4.withheld_actions(late, state) == {"stop": a4.STOP_WITHHELD_CRASH}
+    assert list(a4.available_actions(late, state)) == ["continue", "reset"]
+    # with the next densify row stored, the request of the last phase withholds it too
+    state = a4.stored_state(late, rows, VARIABLES, 40)
+    assert (state.phase_now, state.last_phase_stored) == (LAST, True)
+    assert a4.withheld_case(late, state) == "last phase"

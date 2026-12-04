@@ -5,9 +5,10 @@ E1's rows: a crash of HYSYS (``crash``), a cluster of failed points (``cluster``
 base case that does not converge (``base_unconverged``). It chooses one action from a
 closed menu; a check in code accepts or refuses the choice; code applies it. Tier 1 of
 the menu is ``continue``, ``reset``, ``restart`` and ``stop``, and it is what a run and
-the model check offer by default; at a cluster ``stop`` is offered only where the cluster
-is decided at a live search request of a phase before the engine's last one
-(``withheld_case``). ``shrink_bound`` (tier 2) is built and offered only
+the model check offer by default; ``stop`` is withheld once the search has reached the
+engine's last phase, and at a cluster it is offered only where the cluster is decided at
+a live search request of a phase before the last one (``withheld_case``).
+``shrink_bound`` (tier 2) is built and offered only
 when the observer is made with ``menu_tier=2``, and only before the Morris-to-Sobol
 boundary. ``relax_limit`` (tier 3) is not built and never offered.
 
@@ -42,11 +43,14 @@ __all__ = [
     "CLOSING_EVENTS",
     "EVENTS_FILE",
     "LAST_PHASE",
+    "LAST_PHASE_REASONS",
     "MENU",
     "SCHEMA",
     "SCHEMA_NAME",
     "STOP_WITHHELD",
+    "STOP_WITHHELD_BASE",
     "STOP_WITHHELD_CHECK",
+    "STOP_WITHHELD_CRASH",
     "STOP_WITHHELD_RESUME",
     "SUMMARY_FILE",
     "SYSTEM_PROMPT",
@@ -68,6 +72,7 @@ __all__ = [
     "validate",
     "withheld_actions",
     "withheld_case",
+    "withheld_reason",
 ]
 
 MENU: tuple[str, ...] = (
@@ -136,6 +141,30 @@ WITHHELD_CASES: Mapping[str, str] = {
 """The cases in which ``stop`` is withheld at a cluster, in the order in which
 ``withheld_case`` tries them, each with the reason fed back and logged (the advising
 session's ruling of 4 December, about 10:55, amendment 87)."""
+
+STOP_WITHHELD_CRASH = (
+    "stop is not offered at this crash: the search has reached its last phase "
+    f"({LAST_PHASE}), where a stop would stop the search before the engine's own stop "
+    "rule, and until that rule ends the search the points found are not checked"
+)
+"""Why ``stop`` is withheld at a crash once the search has reached its last phase (the
+case ``last phase``, the one case at a crash: the advising session's decision on
+Haochen's word of 4 December, amendment 96, 96.5, item 3)."""
+
+STOP_WITHHELD_BASE = (
+    "stop is not offered at this unconverged base: the search has reached its last "
+    f"phase ({LAST_PHASE}), where a stop would stop the search before the engine's own "
+    "stop rule, and until that rule ends the search the points found are not checked"
+)
+"""Why ``stop`` is withheld at an unconverged base once the search has reached its last
+phase (the case ``last phase``, the one case there, as at a crash)."""
+
+LAST_PHASE_REASONS: Mapping[str, str] = {
+    "cluster": STOP_WITHHELD,
+    "crash": STOP_WITHHELD_CRASH,
+    "base_unconverged": STOP_WITHHELD_BASE,
+}
+"""The reason of the case ``last phase`` by the trigger's kind (``withheld_reason``)."""
 
 WITHHELD_EVENT = "action_withheld"
 """The event of a menu action withheld at a trigger, written before A4 is called."""
@@ -318,6 +347,11 @@ class A4State:
     # goes on in (the advising session's ruling of 4 December, amendment 87); False in a
     # state built from a stored ledger (``stored_state``)
     resumed: bool = False
+    # whether the ledger holds a row of the last phase when A4 is asked: the search has
+    # reached its last phase, though the request may not show it (a check request, or a
+    # resume's first request, which replays a stored row); read at a crash and at an
+    # unconverged base (amendment 96, 96.5, item 3)
+    last_phase_stored: bool = False
 
 
 @dataclass(frozen=True)
@@ -409,14 +443,36 @@ def withheld_case(trigger: Trigger, state: A4State) -> str | None:
     (``phase_now`` None: the model check's stored state when no row follows the cluster's
     last), the phase of the cluster's last row stands for the request's, and stop is
     offered as at a live request of that phase, though a live run could decide that
-    trigger elsewhere (on a resume, where it is withheld). A stop at a crash or at an
-    unconverged base stays on the menu (Haochen's to decide: A-S3's note, item 3 of the
-    message of about 10:30)."""
+    trigger elsewhere (on a resume, where it is withheld).
+
+    At a crash and at an unconverged base (the advising session's decision on Haochen's
+    word, 4 December, amendment 96, 96.5, item 3) ``stop`` is withheld only once the
+    search has reached its last phase, the case ``last phase``: the request lies in it,
+    the trigger's last row does, or the ledger holds a row of it
+    (``A4State.last_phase_stored``). Before the last phase these two keep today's menu,
+    ``stop`` included, also at a check request and at a resume's first request. Such a
+    request does not show the phase the search goes on in, so the stored rows stand for
+    it there: a crash at a drift check of the last phase that a deadline left open is
+    decided at the resume's replayed base request, with a row of the last phase stored.
+    The stored rows show only a phase the search has reached, not one it is about to
+    enter, and this is a stated limit (review of amendment 96's change, should-fix 1): a
+    crash on the backbone's last row, or on its drift check, that a deadline leaves open
+    before the first request of the last phase is decided on the resume with no row of
+    the last phase stored, and keeps ``stop``, though the search goes on in its last
+    phase; decided live, at that first request, it would lose it. The cost: if the model
+    chooses ``stop`` there, the search stops once, and the same command resumes it with
+    that crash closed. Only withholding ``stop`` at every resume would close the edge,
+    which the decision does not allow before the last phase. The cases ``resume`` and
+    ``check point`` are a cluster's: at these two kinds a trigger decided at such a
+    request in the last phase is named ``last phase``, the case that withholds its
+    stop."""
+    now = state.phase_now if state.phase_now is not None else state.phase
     if trigger.kind != "cluster":
+        if state.last_phase_stored or LAST_PHASE in (state.phase, now):
+            return "last phase"
         return None
     if state.resumed:
         return "resume"
-    now = state.phase_now if state.phase_now is not None else state.phase
     if now == CHECK_PHASE:
         return "check point"
     if LAST_PHASE in (state.phase, now):
@@ -424,11 +480,20 @@ def withheld_case(trigger: Trigger, state: A4State) -> str | None:
     return None  # a live search request of a phase before the last one: stop is offered
 
 
+def withheld_reason(trigger: Trigger, case: str) -> str:
+    """Why ``stop`` is withheld at this trigger in ``case`` (a key of ``WITHHELD_CASES``):
+    the case's reason, and in the case ``last phase`` the reason for the trigger's kind
+    (``LAST_PHASE_REASONS``), each true in every case it is given for."""
+    if case == "last phase":
+        return LAST_PHASE_REASONS[trigger.kind]
+    return WITHHELD_CASES[case]
+
+
 def withheld_actions(trigger: Trigger, state: A4State) -> dict[str, str]:
-    """The actions of the menu withheld at this trigger, each with why: ``stop`` at a
-    cluster in a case of ``withheld_case``, with that case's reason (``WITHHELD_CASES``)."""
+    """The actions of the menu withheld at this trigger, each with why: ``stop`` in a case
+    of ``withheld_case``, with that case's reason (``withheld_reason``)."""
     case = withheld_case(trigger, state)
-    return {} if case is None else {"stop": WITHHELD_CASES[case]}
+    return {} if case is None else {"stop": withheld_reason(trigger, case)}
 
 
 def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, Any]]:
@@ -540,15 +605,15 @@ What the actions do:
 - restart: end the simulator process, start a new one and reopen the base case. Offered
   only while a restart is in reserve.
 - stop: stop the search now; it can be resumed later by the same command. Choose it only
-  when the run cannot make progress. At a cluster it is offered only when the cluster is
-  decided at a search point of a phase before the last one ({LAST_PHASE}), other than
-  the first point after a resume. It is not offered in the last phase, where a stop
-  would stop the search before the engine's own stop rule, and until that rule ends the
-  search the points found are not checked; nor at a check point (one that checks an
-  earlier result) or at the first point after a resume (one that replays a stored
-  point), whose phase is not the phase the search goes on in. The phase shown is that of
-  the cluster's last row, so the point at which the cluster is decided can lie in a
-  later phase.
+  when the run cannot make progress. It is not offered once the search has reached its
+  last phase ({LAST_PHASE}), where a stop would stop the search before the engine's own
+  stop rule, and until that rule ends the search the points found are not checked. At a
+  cluster it is offered only when the cluster is decided at a search point of a phase
+  before the last one, other than the first point after a resume: not at a check point
+  (one that checks an earlier result) or at the first point after a resume (one that
+  replays a stored point), whose phase is not the phase the search goes on in. The
+  phase shown is that of the trigger's last row, so the point at which the trigger is
+  decided can lie in a later phase.
 - shrink_bound: narrow one searched variable's interval for the rest of the search, from
   the next phase on: new_lower_u and new_upper_u are the new ends as fractions of the
   current interval; the base point stays strictly inside, at least half of the width
@@ -1376,7 +1441,9 @@ def stored_state(
     Haochen's yes, amendment 22). The phase it is asked in (``A4State.phase_now``) is
     the next stored row's: a live observer asks at the request that stores that row. A
     stored trigger is never taken for one carried over a resume (``A4State.resumed``
-    False): the model check asks as a live observer would at that request."""
+    False): the model check asks as a live observer would at that request. A row of the
+    last phase counts as stored (``A4State.last_phase_stored``) where the ledger holds one
+    up to the trigger's last row, as the live ledger does at that request."""
     from sketch2sim.optim import monitor
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
@@ -1404,6 +1471,9 @@ def stored_state(
         ),
         max_restarts_without_solve=max_restarts_without_solve,
         phase_now=monitor.PHASES.get(now, now) if now is not None else None,
+        last_phase_stored=any(
+            monitor.PHASES.get(str(r.get("origin"))) == LAST_PHASE for r in upto
+        ),
     )
 
 

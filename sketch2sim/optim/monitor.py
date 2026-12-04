@@ -612,7 +612,7 @@ PHASES: Mapping[str, str] = {
     "screening": "Morris screening",
     "init": "initial design (Sobol or random points)",
     "backbone": "COBYQA backbone",
-    "densify": a4.LAST_PHASE,  # "trust-region BO", where a cluster's stop is withheld
+    "densify": a4.LAST_PHASE,  # "trust-region BO", where stop is withheld
     "verify": a4.CHECK_PHASE,  # "check rows", where a cluster's stop is withheld too
     "eps_pair": a4.CHECK_PHASE,
     "drift_check": a4.CHECK_PHASE,
@@ -1047,7 +1047,8 @@ class A4Observer:
             # an action left out of the menu is written with why and its case, before the
             # call, so that the record shows what A4 could not choose (the advising
             # session's ruling of 4 December, amendment 87: a cluster's stop only at a live
-            # search request of a phase before the last one)
+            # search request of a phase before the last one; amendment 96, 96.5, item 3:
+            # a crash's and an unconverged base's stop withheld in the last phase)
             case = a4.withheld_case(trigger, state)
             for action, why in a4.withheld_actions(trigger, state).items():
                 self._log(
@@ -1059,6 +1060,7 @@ class A4Observer:
                     phase=state.phase,
                     phase_now=state.phase_now,
                     resumed=state.resumed,
+                    last_phase_stored=state.last_phase_stored,
                 )
             called = True
             started = self.clock()
@@ -1151,7 +1153,8 @@ class A4Observer:
         decided at the request after its last row, so a cluster that the backbone's last
         row completes is decided at the first request of the last phase (review of 4
         December); a trigger that an earlier invocation left open is decided at the
-        resume's first request (``A4State.resumed``)."""
+        resume's first request (``A4State.resumed``). Whether a row of the last phase is
+        stored (``A4State.last_phase_stored``) is read from the same ledger."""
         ledger = self.evaluator.ledger
         rows = {r["eval_id"]: r for r in ledger.rows if "eval_id" in r}
         window = tuple(self.view(rows[i]) for i in trigger.eval_ids if i in rows)
@@ -1184,6 +1187,10 @@ class A4Observer:
             before_boundary=self._before_boundary(rows.values()) if tier2 else False,
             phase_now=PHASES.get(str(now), str(now)) if now is not None else None,
             resumed=trigger.trigger_id == self._resumed_id,
+            last_phase_stored=any(
+                PHASES.get(str(r.get("origin"))) == a4.LAST_PHASE
+                for r in rows.values()
+            ),
         )
 
     def _before_boundary(self, rows: Any = None) -> bool:
