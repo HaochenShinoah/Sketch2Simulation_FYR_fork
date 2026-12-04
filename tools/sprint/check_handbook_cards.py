@@ -18,7 +18,8 @@ What it checks:
   covers another prefix of the same source, whole-number counts with ``cards`` +
   ``left_out`` at most ``rules_in_the_book``, and a note that agrees with the counts
   ("not yet carded" when no rule is carded or left out, "carded whole" when ``cards`` +
-  ``left_out`` = ``rules_in_the_book``, "carded in part" in between);
+  ``left_out`` = ``rules_in_the_book``, "carded in part" in between), which may end with
+  one remark after "; " (amendment 127: a count that is not yet recounted at the book);
 - every card: an id of the shape ``AA-NN`` (or ``AA-NNN``), used once; ``unit_kind`` and
   ``topic`` on K-S1's closed lists; a sentence of one line within the longest sentence,
   ending with a full stop, with no second sentence in it, and naming neither the book's
@@ -96,6 +97,8 @@ MARKER = "DEFAULT"
 NO_UNIT = "-"
 """The unit of a card that holds no number."""
 NOTE_NONE, NOTE_PART, NOTE_WHOLE = "not yet carded", "carded in part", "carded whole"
+NOTE_REMARK = "; "
+"""What parts a note's state from its one remark (amendment 127)."""
 REASONS = (
     "names a process, a product or a reacting species",
     "stated for the process of the development bench",
@@ -272,8 +275,12 @@ def read_entries(
         if cards + left_out > rules:
             report.problems.append(f"{where}: cards + left_out ({cards + left_out}) is more than rules_in_the_book ({rules})")
         expected = NOTE_NONE if cards + left_out == 0 else NOTE_WHOLE if cards + left_out == rules else NOTE_PART
-        if note != expected:
-            report.problems.append(f"{where}: the note must be {expected!r} for these counts, not {note!r}")
+        state, _, remark = note.partition(NOTE_REMARK)
+        if state != expected or (NOTE_REMARK in note and not (_one_line(remark) and remark == remark.strip())):
+            report.problems.append(
+                f"{where}: the note must be {expected!r} for these counts, with at most one remark after"
+                f" {NOTE_REMARK!r}, not {note!r}"
+            )
         if (_book(source), prefix) in seen:
             report.problems.append(f"{where}: {prefix!r} of this book stands twice")
             continue

@@ -348,6 +348,16 @@ def test_an_entry_stands_once_and_covers_no_other(tmp_path):
     _one_problem(_report(tmp_path, sources=sources), "stands twice")
 
 
+def test_a_note_may_end_with_one_remark(tmp_path):
+    """Amendment 127: an entry whose count is not yet recounted at the book says so in its note."""
+    remark = "not yet carded; the count is to be recounted at the book"
+    sources = [*SOURCES[:2], (OTHER, "List of rules", "4", "0", "0", remark)]
+    assert _report(tmp_path, sources=sources).problems == []
+    for note in ("not yet carded; ", "carded whole; a remark", "not yet carded;a remark"):
+        sources = [*SOURCES[:2], (OTHER, "List of rules", "4", "0", "0", note)]
+        _one_problem(_report(tmp_path, sources=sources), "the note must be 'not yet carded'")
+
+
 def test_one_book_under_two_source_strings_is_one_book(tmp_path):
     """A book stands plain and with "(adapted from ...)" at the end; an entry or a prefix that
     covers another is checked across both strings (the advising session's readers, k2_cards-5)."""
