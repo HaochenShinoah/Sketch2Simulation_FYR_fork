@@ -2,6 +2,29 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 07:58 UTC: THE LIVE CHECK OF THE RANKING AT b9885b6 WAS ACCEPTED ON TRY 1. The gas tear lies after the recycle compressor, and `tear_cuts_feed` records TEE_FROM_C-101A/B** (the advising session's message received at about 07:50; 77.4, item 6; 78.2, item 4; line sent at about 07:55).
+- **The build:** b9885b6 on `sprint/int-gen-1`, pushed at 07:49, a night build. It is da2e270 with 8bdf6f2c, R-S1's seed walk and bed, and B-S1's two changes.
+  - It holds 8bdf6f2c (`git merge-base --is-ancestor`). Its `basis_agent.py` and `basis.md` equal 8bdf6f2c's (blobs 7cf9fe30 and 19925ee8).
+  - Its `completion.py`, `_harness.py`, `llm.py`, `config.py` and `a1_variables.py` equal da2e270's.
+- **The switch:** `C:\work\wt_b-s2_runs` moved from da2e270 to b9885b6 at 07:50:58 (`git checkout --detach`). `git status --porcelain` was empty before the switch, after it and after the call. The key file's existence was checked; it was not read.
+- **The input:** `logs\notes_A\b-s2_basis_5`, byte copies of the `fork` folder of `b-s2_basis_4` (4 files, SHA-256 equal). The build's sheet is the same as at da2e270: `answers.json` 8cc1478c… and `reactions.json` a48658bd….
+- **The call:** 20261204T075117Z-f929d3 on `gpt-6.2-astra`, from 07:51:17 to 07:51:58. Exit 0, block written, source llm, 1 try, accepted.
+  - `llm_calls.jsonl` and `llm_answers.jsonl` hold one line each: 26 keys, answered_model `gpt-6.2-astra`, response_id filled.
+  - No pytest and no HYSYS; A-S1's marker stood.
+- **The tears**, none on a once-through path (the walk completes in 54 steps):
+  - 'P-101A/B return to V-101': from TEE_FROM_P-101A/B into V-101 (RCY-1);
+  - S11: from T-101 into V-101 (RCY-2);
+  - 'S_TEE_FROM_C-101A/B': from C-101A/B into TEE_FROM_C-101A/B (RCY-3), the stream after the recycle compressor.
+- **`tear_cuts_feed.S_TEE_FROM_C-101A/B`** = ['TEE_FROM_C-101A/B'], source code, call_id null. Its reason: "no stream of the cycle(s) [4] that ranks as high keeps every unit fed; this tear cuts the fewest units off, and these units see no fresh feed while the Recycles are open". There is no `tear_waiver` and no `tear_check.once_through`.
+- **The agent saw no problem line.** Its first answer already tore after the compressor. The advising session expected a refusal on the gas line and a second try; that did not happen live.
+- **The refusal path, shown without a model call.** A scripted fake model (the tests' `ScriptedModel`) gave this morning's answer as try 1 and today's as try 2. It ran through b9885b6's stage on a scratch copy of the same input, outside the repository.
+  - Try 1 was refused once. Try 2's prompt showed this line under "The checks in code found these problems:": "tears: the tear 'S8' cuts the fresh feed off from the units ['C-101A/B', 'TEE_FROM_C-101A/B']; a tear must be a recycle stream: on each cycle, of the streams that can take a Recycle, first one that no path from a fresh feed to a product uses without passing a unit twice, then one that cuts the fewest units off from every fresh feed, then one that cuts the fewest links between a fresh feed and a unit that it reaches. Of the cycle 3 [...] tear one of ['S5']; of the cycle 4 [...] tear one of ['S_TEE_FROM_C-101A/B']".
+  - Try 2 was accepted, with the same tears and the same `tear_cuts_feed`.
+- **The block:** `basis\20261204T075117Z-141caa\basis_block.json`, sha256 7034d632c82230939eb50acef952ebb9e4c279ea59f1ad2c670209d335ee2e29.
+- **The folder's list:** `progress/B-S2_b-s2_basis_5_sha256.json`, 9 files, sha256 ad154c9d9d9aeed837758bb95f4a2de00ebf7d229080e51d0bbcad5896417c09.
+- **Live model calls:** 22.
+- **The advising session's question on a chain run's constraints:** the search has none. The answer is in section "A1 and a variable that only a constraint opposes", block "Where a chain run's search takes its outcome constraints from".
+
 **Fri 4 Dec, about 07:50 UTC: AMENDMENT 77 IS READ. A-S1'S MARKER STANDS ON MACHINE A UNTIL ABOUT 11:15: NO PYTEST. THE PROPOSAL ON A1 AND A VARIABLE THAT ONLY A CONSTRAINT OPPOSES IS WRITTEN** (the advising session's message received at about 07:40; amendment 77 at b08fc3b3, 07:39).
 - 77.4 records three things:
   - the live check at da2e270 (items 1 to 4);
@@ -296,6 +319,19 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
 - **Sentence 2** makes the model look in both directions before it holds a variable. Where nothing stops the improving direction, it writes that direction down, so a reader of A1's record sees what the hold gives up.
 - **The second limit stays.** The engine holds a held variable at its `initial` (rule W8, `engine/space.py`, a frozen file), and a variable with no opposing objective or constraint has no trade-off to name. Keeping it would make `opposed_by` mean more than a trade-off, and that would change what W8 reads.
 - **If Haochen takes it:** the change is two sentences of `SYSTEM_PROMPT` and A1's prompt test, plus a stand-in test: a reflux-like slot against a purity floor in a skeleton, whose scripted answer keeps it with the constraint's id. Then A1's live check is made again on the advising session's word, since the prompt changes.
+
+**Where a chain run's search takes its outcome constraints from** (the advising session's question of about 07:50, item 3; read only, at b9885b6): **it has none.**
+- Every outcome constraint of the search comes from the run's `variables.json` alone:
+  - E1 reads `variables.outcome_constraints()` (`evaluator.py` 1937);
+  - F1 reads the same (`pareto_verification.py` 591 and 898);
+  - the engine finds the purity floor through `purity_min_entry` (`engine/space.py` 164 to 170).
+- On a chain run that file is A1's:
+  - `tools/sprint/run_case.py` passes no `--variables` (its help says "development only"). So A1 has no skeleton and writes `"constraints": []` (`a1_variables.py` 942 to 944).
+  - The launcher adds no constraint (`run_search.py` holds no constraint code).
+  - The entries for D0's added outlets (W16.1, `variables.outlet_entries`) are written only by the M2 bench tool `m2_first_e1_point.py` (line 150).
+- **So a chain run's search has no outcome constraint at all: no purity floor and no outlet constraint.**
+- With no `purity_min` entry, the engine takes the purity as pinned (plan 7.1, "Purity pinned"). It leaves purity out of the screening's metrics (`engine/screening.py` 87 to 98) and relies on the flowsheet to hold the purity.
+- No code and no prompt change.
 
 ## The ranked tear check: the once-through key first, then the units cut off, then the links lost (the advising session's messages of about 06:46, item 3, 07:05 and 07:06, Fri 4 Dec; held as fe4acbb, its review's points fixed in 8bdf6f2c, pushed at 07:23:52 UTC)
 
@@ -1433,6 +1469,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS19 | Amendment 61 (6da4cf3 holds 202a9a3): `C:\work\wt_b-s2_runs` moved to 6da4cf3; A1's live check of 57.5, item 4 (e), from it into `b-s2_a1_4` (the 10th of the 24): PASSED, all three conditions of 61.3, item 2; the top line for B-S1 and C-R (61.4, (a)); the folder's SHA-256 list | a dry run, then one live call accepted on try 1; the checks of the folder by a scratch script (`llm_answers.jsonl` one line with both fields; the record accepted; 26 keys as in `b-s2_a1_3`; the input equal to NG1 (c)'s) | this note and `progress/B-S2_b-s2_a1_4_sha256.json`: the commit that adds this row |
 | RS20 | The once-through tear check (amendment 75, 75.2): a tear is a recycle stream, with the walk and its cap, the waiver and basis.md's three sentences. Then its live check at da2e270 (call 20261204T065753Z-fd9bdd into `b-s2_basis_4`): PASSED | B-S2's set 396 passed, 7 skipped; failing first 7 failed; the bed: the 26 known limits; one review, its points fixed once; one live call, accepted on try 1 | ad1ecf2d; this note 7006e84e and 3d5de79b |
 | RS21 | The ranked tear check (the messages of about 06:46, item 3, and 07:05): the three keys, `tear_cuts_feed`, the rule text under the cap, basis.md's ranking sentences, and the stand-in layouts (a), (b) and (c); the answers to the reader's three points | B-S2's set 400 passed, 7 skipped; failing first 9 failed (ad1ecf2d's code) and 4 failed (the fixes, on fe4acbb's code); the bed: the same 26 known docs-path failures and errors, nothing new (965 passed); one review, its points fixed once | 8bdf6f2c; this note: the commit that adds this row |
+| RS22 | The live check of the ranking at b9885b6 (77.4, item 6; 78.2, item 4): `C:\work\wt_b-s2_runs` moved to b9885b6; one call into `b-s2_basis_5` on byte copies of the stored input, accepted on try 1 with the gas tear after the compressor and `tear_cuts_feed` ['TEE_FROM_C-101A/B']; the refusal path replayed with a scripted model; the answer on a chain run's constraints (none) | one live call, accepted on try 1; the replay, with no model call: try 1 refused on S8, try 2 accepted | this note and `progress/B-S2_b-s2_basis_5_sha256.json`: the commit that adds this row |
 
 ## Next step
 
@@ -2039,7 +2076,7 @@ None. This stream never starts HYSYS and opens no `.hsc`.
 
 ## Live model calls
 
-Count: **21**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
+Count: **22**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
 
 1. Wed 2 Dec 14:52:03, `L0`, `logs\notes_A\b-s2_L0`, `20261202T145203Z-07278a`, 1 try, accepted (section "L0").
 2. Wed 2 Dec 14:59:24, `A2`, `logs\notes_A\b-s2_a2_1`, `20261202T145924Z-42049d`, 1 try, accepted (section "live_check a2").
@@ -2062,6 +2099,7 @@ Count: **21**. Each line: time (UTC), agent, check folder, call id, tries, outco
 19. Thu 3 Dec 19:04:37, `A3` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a3_2`, `20261203T190437Z-5bd7ac`, 1 try, accepted (same section).
 20. Fri 4 Dec 01:04:13, `A1` on `gpt-6.2-astra` (the live check of 202a9a3, build 6da4cf3; amendment 61, 61.3), `logs\notes_A\b-s2_a1_4`, `20261204T010413Z-6afdd5`, 1 try, accepted; the first call with a line in `agents/llm_answers.jsonl`, whose `answered_model` reads `gpt-6.2-astra` (the top of this note). The 10th of the 24 agent-check calls.
 21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs\notes_A\b-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
+22. Fri 4 Dec 07:51:17, `basis` on `gpt-6.2-astra` (the live check of the ranked tear check 8bdf6f2c, build b9885b6; 77.4, item 6; 78.2, item 4), `logs\notes_A\b-s2_basis_5`, `20261204T075117Z-f929d3`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and 'S_TEE_FROM_C-101A/B', with `tear_cuts_feed` ['TEE_FROM_C-101A/B'].
 
 ## Proposed PARTS lines
 
@@ -2110,6 +2148,12 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message received at about 07:50 on Fri 4 Dec, and amendment 78** (`sprint/dec7` at 957399bd): received.
+  - "THE NIGHT BUILD FOR YOUR ONE LIVE CHECK OF THE RANKING IS b9885b6" (pushed at 07:49; amendment 78 names it).
+  - Item 1: the build is da2e270 with 8bdf6f2c, R-S1's seed walk and its bed with none of the base component, and B-S1's two changes at the door. It is merge only, compiled in memory: the build for no HYSYS run. The check may run now.
+  - Item 2: move `C:\work\wt_b-s2_runs` to it; make one call on byte copies of the same stored input, in a new folder; no pytest; send the line as agreed. Done at 07:51 (the top of this note); the line was sent at about 07:55.
+  - Item 3: the proposal on A1 is read. Its key fact for Haochen is that in a chain run A1's input lists no constraint. The question was where a chain run's search gets its outcome constraints when A1's file writes an empty list. Answered in the A1 section: it has none.
+  - Amendment 78, 78.2, item 4: the one live check from b9885b6. Nothing else is asked of B-S2.
 - **The advising session's message received at about 07:40 on Fri 4 Dec, and amendment 77** (`sprint/dec7` at b08fc3b3, pushed 07:39): received.
   - Amendment 77 is pushed: da2e270's suite reading is in with no new failure, and the third try is released on machine B. A-S1 has had its start message since 07:38.
   - Item 1: A-S1's marker `logs\notes_A\HYSYS_IN_USE_A-S1.md` stands until about 11:15. From the marker on, no pytest runs on machine A; check for the marker before every pytest run. It stood at 07:40:43.
