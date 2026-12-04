@@ -499,10 +499,11 @@ def long_chain(stage_chain, tmp_path):
     }
     chain.argv = [*chain.argv, "--reactions", str(reactions)]
     # the cure's fixed action at reaction_closed (the switch, the ramp and two calls
-    # of reaction) holds more HYSYS deadlines than the 40 minutes of the short chain
-    # leave there: the long chain's tests run on 60 (a real run's wall is 90)
+    # of reaction) holds more HYSYS deadlines than the 60 minutes of the short chain
+    # leave there: the long chain's tests run on 150, the seventh try's loop line
+    # (amendment 127, 127.3, item 5 (c): the row RELEASE-S at 240 s)
     at = chain.argv.index("--deadline-min")
-    chain.argv[at + 1] = "60"
+    chain.argv[at + 1] = "150"
     return chain
 
 
@@ -2364,8 +2365,10 @@ def test_a_call_of_reaction_reads_the_column_and_each_recycle_after_each_release
     call of recycle, whose step releases too, reads nothing more. Each read's
     ``members`` names, in its part, the members that the order has closed before it
     (amendment 118, 118.3, item 2: G is every entry of ``members``): none in part
-    ``reaction``, the column and ``RCY-1`` in ``reaction_resize``, the column and both
-    Recycles in ``reaction_closed`` (the cure's two calls)."""
+    ``reaction``, ``RCY-1`` alone in ``reaction_resize`` (the column is a member only
+    where a Recycle whose loop runs through it was closed before the part: amendment
+    127, 127.3, item 1 (a)), the column and both Recycles in ``reaction_closed`` (the
+    cure's two calls)."""
     steps = long_chain.reaction_steps
     plain = steps.run
 
@@ -2394,7 +2397,7 @@ def test_a_call_of_reaction_reads_the_column_and_each_recycle_after_each_release
     assert held("recycle") and not held("recycle") & {e["hold"] for e in after}
     closed_by_part = [
         (False, ()),  # reaction
-        (True, ("RCY-1",)),  # reaction_resize
+        (False, ("RCY-1",)),  # reaction_resize: RCY-1 avoids the column
         (
             True,
             ("RCY-1", "RCY-2"),
@@ -2558,6 +2561,114 @@ def _verdicts(chain, part: str = "reaction_closed") -> list[tuple[str, bool]]:
     ]
 
 
+def _release_s(chain) -> float:
+    """The door's release deadline in the stand-in's run: the row RELEASE-S by the
+    stand-in column's trays."""
+    from sketch2sim.optim.spec_loop import templates
+
+    (column,) = chain.record["columns"].values()  # the stand-in's one column
+    trays = int(column.get("trays") or 0)
+    return templates.release_deadline_s(trays, templates.load_defaults())
+
+
+BOUND_IN_RESIZE = {
+    "result": {
+        "met": False,
+        "sizings_met": False,
+        "loop": {**WHOLE, "falls": 1, "write_backs": 1},
+    },
+    "bed": {
+        "met": False,
+        "sizing_met": False,
+        "search_end": step_calls.LOOP_BOUND,
+        "fell_at": {"pass": 1, "trial": 1, "length_m": 2.5, "move_doublings": 0.5},
+        "restored": True,
+        "last_whole_length_m": 2.0,
+        "move_ceiling_doublings": 0.25,
+    },
+}
+"""Made up: part ``reaction_resize``'s one call (one pass) whose bed fell, was written
+back to its last whole length with the loop restored (``loop_bound``), and so its
+sizing is not met; the loop reads whole at the call's end."""
+
+
+@pytest.mark.parametrize("end", ["bound", "fell"])
+def test_reaction_resize_passes_on_a_bound_bed_on_a_whole_loop_not_on_a_fallen_one(
+    long_chain, monkeypatch, end
+):
+    """Amendment 127, 127.3, item 1 (c) and (e): part ``reaction_resize`` passes also
+    where the loop reads whole at the call's end and each bed is met or ended
+    ``loop_bound``, at least one bound (made up: its one bed bound, R-S1's
+    ``sizings_met`` false): the pass test's detail holds ``loop_bound`` and
+    ``loop_whole_at_end`` as in ``reaction_closed``, the bed is named in
+    ``beds_off_band`` with its search's end, and ``reaction_closed`` sizes it again. A
+    bed that ended ``loop_fell`` fails the part at its fixed action, as before (the fixed
+    menu's reset and run then gives the part a call that passes, made up)."""
+    fell = _fell(sizing_met=False)
+    fell["result"]["sizings_met"] = False
+    _guarded(long_chain, monkeypatch, BOUND_IN_RESIZE if end == "bound" else fell)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    first = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_resize"
+    ]
+    detail = first[0]["detail"]
+    assert detail["sizings_met"] is False
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert runs[1]["params"]["loop_guard"] is True  # RCY-1 is a member there
+    if end == "bound":
+        assert _verdicts(long_chain, "reaction_resize") == [("fixed", True)]
+        assert detail["loop_bound"] == [BED] and detail["loop_whole_at_end"] is True
+        [named] = detail["beds_off_band"]
+        assert (named["bed"], named["search_end"]) == (BED, step_calls.LOOP_BOUND)
+        result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+        assert [b["bed"] for b in result["beds_off_band"]["reaction_resize"]] == [BED]
+        # reaction_closed sizes it again: the cure's two calls, the ceiling carried
+        # only within a part
+        assert len(runs) == 4
+        assert "move_ceiling_doublings" not in runs[2]["params"]
+    else:
+        assert _verdicts(long_chain, "reaction_resize") == [
+            ("fixed", False),
+            ("reset_and_run", True),
+        ]
+        assert detail["loop_bound"] == [] and detail["loop_whole_at_end"] is False
+
+
+def test_a_long_order_with_no_loop_that_avoids_the_column_gives_resize_no_guard(
+    long_chain, monkeypatch
+):
+    """Amendment 127, 127.3, item 1 (a), (b) and (e): where every loop of the long order
+    runs through the column (made up: both Recycles close after ``column_final``), no
+    Recycle is closed before ``reaction_resize`` and the column is no member there, so
+    its members are empty and the stage hands its call no ``loop_guard``: the call runs
+    unguarded, as before X2 (the stage's other keys stand). ``reaction_closed``'s calls
+    get the guard, with the column and both Recycles as members."""
+    long_chain.recycle_steps.plan = {
+        "without_column": [],
+        "through_column": ["RCY-1", "RCY-2"],
+    }
+    _guarded(long_chain, monkeypatch)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert [r["mode"] for r in runs] == ["build", *["closed_loop"] * 3]
+    assert "loop_guard" not in runs[1]["params"]
+    assert runs[1]["params"] == {"volume_reference_m3": {BED: 2.5}}
+    assert [r["params"]["loop_guard"] for r in runs[2:]] == [True, True]
+    starts = [e for e in log if e.get("event") == "reaction_start"]
+    assert [(e["part"], e["refused"]) for e in starts] == [
+        ("reaction_resize", None),
+        ("reaction_closed", None),
+        ("reaction_closed", None),
+    ]
+    assert starts[0]["members"] == {}
+    assert len(starts[1]["members"]) == 3 and all(starts[1]["members"].values())
+
+
 def test_a_closed_loop_call_of_reaction_gets_the_stage_only_keys(
     long_chain, monkeypatch
 ):
@@ -2572,7 +2683,9 @@ def test_a_closed_loop_call_of_reaction_gets_the_stage_only_keys(
     pair before the last call. Part ``reaction`` gets none, and each step file keeps
     the caller's parameters, which hold none. Each call's start digest is logged
     (event ``reaction_start``), none refused, with the members of its part only (118.3,
-    item 2: ``RCY-2`` is not closed before ``reaction_resize``)."""
+    item 2: ``RCY-2`` is not closed before ``reaction_resize``, and the column is no
+    member there: 127.3, item 1 (a)), and with the deadline that its settle stood under
+    (``settle_deadline_s``, the door's release deadline: 127.3, item 5 (d))."""
     steps = long_chain.reaction_steps
     _guarded(
         long_chain,
@@ -2603,9 +2716,12 @@ def test_a_closed_loop_call_of_reaction_gets_the_stage_only_keys(
     pairs = [e["column"]["pair"] for e in starts]
     assert pairs[0] == pairs[1] == sorted(stage.START_PAIR)
     assert pairs[2] == sorted(("purity", "reflux_ratio"))  # after the ramp
-    assert len(starts[0]["members"]) == 2  # the column and RCY-1
+    assert len(starts[0]["members"]) == 1  # RCY-1 alone: it avoids the column
     assert set(starts[0]["members"]) < set(starts[1]["members"])
     assert len(starts[1]["members"]) == 3 and all(starts[1]["members"].values())
+    release_s = _release_s(long_chain)
+    for e in starts:
+        assert e["settle_deadline_s"] == release_s and e["settle_s"] >= 0
     for record in _steps(out):
         if record["step"] == "reaction":
             assert not set(record["params"]) & set(step_calls.STAGE_ONLY_KEYS)
@@ -2731,19 +2847,30 @@ def test_after_a_call_that_ends_loop_fell_the_part_repairs_the_column_then_react
 def test_a_repeat_of_a_call_that_ended_loop_fell_is_refused_at_no_release(
     long_chain, monkeypatch
 ):
-    """X4: where the bed was written back to the length it had at the fallen call's
-    start (made up: the first move fell), the repair's call of reaction starts as that
-    call did (the same bed length, pair, goals and loop) and is refused as
-    ``repeat_of_fallen_call`` before any write: the step does not run, and no block
-    opens for it. The part ends on that named refusal, and the fixed menu's raise and
-    stop end the build unsolved."""
-    _guarded(long_chain, monkeypatch, {}, {"result": {"loop": WHOLE}}, _fell())
+    """X4, point 2, as amendment 127, 127.3, item 2, reads it: a call is a repeat only
+    where its start digest and the move ceilings that it is handed equal those of the
+    call that ended ``loop_fell``. Made up: the cure's last call is handed the ceiling
+    that its first call left (0.5), falls, and its record leaves that ceiling not halved,
+    the bed at the length it had at that call's start; the repair's call of reaction
+    starts as that call did (the same bed length, pair, goals and loop), is handed the
+    same ceiling, and is refused as ``repeat_of_fallen_call`` before any write, its text
+    naming the ceilings: the step does not run, and no block opens for it. The part
+    ends on that named refusal, and the fixed menu's raise and stop end the build
+    unsolved."""
+    _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {"result": {"loop": WHOLE}, "bed": {"move_ceiling_doublings": 0.5}},
+        _fell(move_ceiling_doublings=0.5),
+    )
     long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
     code, out = _run(long_chain)
     log = stage_tests._log(long_chain.folder)
     assert code == command.EXIT["unsolved"], log[-8:]
-    runs = [c for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
     assert len(runs) == 4  # reaction, reaction_resize and the cure's two calls
+    assert runs[-1]["params"]["move_ceiling_doublings"] == {BED: 0.5}
     starts = _starts(log)
     assert [e["refused"] for e in starts] == [
         None,
@@ -2753,6 +2880,7 @@ def test_a_repeat_of_a_call_that_ended_loop_fell_is_refused_at_no_release(
     refused = [s for s in _steps(out) if s["step"] == "reaction"][-1]
     assert refused["by"] == "fallback"
     assert refused["error"]["code"] == step_calls.REPEAT_OF_FALLEN_CALL
+    assert [p for p in refused["error"]["problems"] if str({BED: 0.5}) in p]
     after = log[log.index(starts[2]) :]
     assert not [
         e
@@ -2760,6 +2888,40 @@ def test_a_repeat_of_a_call_that_ended_loop_fell_is_refused_at_no_release(
         if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
     ]
     assert _verdicts(long_chain)[:2] == [("fixed", False), ("reset_and_run", False)]
+
+
+def test_a_call_after_a_fall_handed_the_halved_ceiling_is_no_repeat(
+    long_chain, monkeypatch
+):
+    """X4, point 2, as 127.3, item 2, reads it: R-S1's step halves a bed's ceiling at
+    every fall, ``loop_fell`` included (126.5, item 8), and the stage carries the halved
+    ceiling to the next call. Made up: the cure's last call, handed no ceiling, falls
+    and leaves the ceiling 0.25, the bed at the length it had at that call's start. The
+    repair's call starts as the fallen call did but is handed the halved ceiling, so it
+    is no repeat: it runs (the retry under the smaller ceiling), and the part passes on
+    it."""
+    _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {"result": {"loop": WHOLE}},
+        _fell(move_ceiling_doublings=0.25),
+    )
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert len(runs) == 5  # reaction, reaction_resize, the cure's two, the repair's
+    assert "move_ceiling_doublings" not in runs[3]["params"]
+    assert runs[4]["params"]["move_ceiling_doublings"] == {BED: 0.25}
+    starts = _starts(log)
+    assert [e["refused"] for e in starts] == [None, None, None]
+    assert (starts[2]["beds"], starts[2]["column"]) == (
+        starts[1]["beds"],
+        starts[1]["column"],
+    )
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
 
 
 def test_a_fall_with_the_ceiling_at_its_floor_stops_the_build_as_loop_bound(
@@ -2885,28 +3047,222 @@ def test_a_switch_that_reads_no_value_stops_the_cure_by_its_name(
     """The cure's switch keeps the start pair at the values that its specifications
     read; where they read none (made up), the switch writes nothing and stops by the
     name ``switch_unread``, the cure makes no call of reaction, and the part fails at
-    its fixed action. The fixed menu's repair (X4, no case reset) runs the rule's half
-    by the column's state and a call of reaction, the last action, which passes the
-    part."""
+    its fixed action. No call of the part has sized the beds on the start pair, so the
+    fixed menu's repair (X4, no case reset) takes the start pair (amendment 127, 127.3,
+    item 3; 119.6, item 4): the column's start half with the reset of its estimates, a
+    call of reaction, the ramp (the rule's final half) and the last call of reaction,
+    which passes the part."""
     monkeypatch.setattr(stage, "kept_start_goals", lambda values, units: None)
     long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
     code, out = _run(long_chain)
     log = stage_tests._log(long_chain.folder)
     assert code == command.EXIT["ok"], log[-8:]
     steps = _steps(out)
-    switch, repair, last = steps[-3:]
+    switch, *repair = steps[-5:]
     assert (switch["step"], switch["by"], switch["ok"]) == ("column", "rule", False)
     assert switch["error"]["code"] == stage.SWITCH_UNREAD
-    assert (repair["step"], repair["by"], repair["params"]["half"]) == (
-        "column",
-        "fallback",
-        "final",
-    )
-    assert (last["step"], last["by"], last["ok"]) == ("reaction", "fallback", True)
+    assert [(s["step"], s["by"], s["ok"]) for s in repair] == [
+        ("column", "fallback", True),  # the start half, its estimates reset
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp: the rule's final half
+        ("reaction", "fallback", True),  # the last action
+    ]
+    assert repair[2]["params"]["half"] == "final"
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves[-2:] == ["start", "final"]
+    pairs = [e["column"]["pair"] for e in _starts(log)]
+    assert pairs == [sorted(stage.START_PAIR), sorted(("purity", "reflux_ratio"))]
     unread = [e["part"] for e in log if e.get("event") == "column_switch_unread"]
     assert unread == ["reaction_closed"]
     assert not [e for e in log if e.get("event") == "reset"]
     assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
+def test_a_switch_that_does_not_end_ok_is_repaired_on_the_start_pair(
+    long_chain, monkeypatch
+):
+    """Amendment 127, 127.3, item 3 (the review of 127.3, nit 7): the cure's switch
+    runs and does not end ok (made up: the column step's start half with no reset of its
+    estimates stops by a name, writing nothing), so the cure makes no call of reaction
+    and no call of the part has sized the beds on the start pair; the fixed menu's
+    repair takes the start pair: the start half with the reset of the column's
+    estimates, a call of reaction, the ramp and the last call, which passes the part."""
+    real = column_step.run
+    stopped: list[bool] = []
+
+    def run(*args, **kwargs):
+        switch = (
+            kwargs.get("part") == "reaction_closed" and kwargs.get("reset") is False
+        )
+        if switch and not stopped:
+            stopped.append(True)
+            return {
+                "result": {},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the switch stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert stopped == [True]
+    steps = _steps(out)
+    switch, *repair = steps[-5:]
+    assert (switch["step"], switch["by"], switch["ok"]) == ("column", "rule", False)
+    assert [(s["step"], s["by"], s["ok"]) for s in repair] == [
+        ("column", "fallback", True),  # the start half, its estimates reset
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp: the rule's final half
+        ("reaction", "fallback", True),  # the last action
+    ]
+    assert repair[2]["params"]["half"] == "final"
+    pairs = [e["column"]["pair"] for e in _starts(log)]
+    assert pairs == [sorted(stage.START_PAIR), sorted(("purity", "reflux_ratio"))]
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
+def test_a_cure_whose_sizing_call_is_refused_is_repaired_on_the_start_pair_first(
+    long_chain, monkeypatch
+):
+    """Amendment 127, 127.3, item 3: the cure's sizing call is refused as
+    ``reaction_on_fallen_loop`` (made up: the stage's first read in part
+    ``reaction_closed`` shows ``RCY-2`` not converged), so no call of the part has sized
+    the beds on the start pair; the fixed menu's repair takes the start pair first: the
+    start half with the reset of the column's estimates, a call of reaction, the ramp
+    and the last call, which passes the part."""
+    real = stage.loop_members
+    first: list[bool] = []
+
+    def members(column_name, column, recycles):
+        out = real(column_name, column, recycles)
+        if len(recycles) == 2 and not first:  # the cure's first start digest
+            first.append(True)
+            out[str(recycles[-1].get("name"))] = False
+        return out
+
+    monkeypatch.setattr(stage, "loop_members", members)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert first == [True]
+    steps = _steps(out)
+    assert [(s["step"], s["by"], s["ok"]) for s in steps[-6:]] == [
+        ("column", "rule", True),  # the switch
+        ("reaction", "rule", False),  # refused: the loop read not whole
+        ("column", "fallback", True),  # the repair: the start half
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp
+        ("reaction", "fallback", True),  # the last action
+    ]
+    assert steps[-5]["error"]["code"] == step_calls.REACTION_ON_FALLEN_LOOP
+    assert steps[-2]["params"]["half"] == "final"
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves[-3:] == ["start", "start", "final"]  # the switch, then the repair's
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
+def test_the_column_step_in_the_cure_keeps_one_call_of_reaction_on_the_clock(
+    long_chain, monkeypatch
+):
+    """Amendment 127, 127.3, item 4, its first half (the review of 127.3, should-fix
+    1): in part ``reaction_closed`` the column step's ``time_left`` is the free rounds'
+    time left less one call of reaction's HYSYS deadlines (one settle and one block), so
+    that the ramp stops before a step that leaves the last call no room; in parts
+    ``column_start`` and ``column_final`` it is the free rounds' time left."""
+    from sketch2sim.optim.spec_loop import writer
+
+    made: list[Any] = []
+
+    class Kept(stage.FreeRounds):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    monkeypatch.setattr(stage, "FreeRounds", Kept)
+    real = column_step.run
+    gaps: dict[str, list[float]] = {}
+
+    def run(*args, **kwargs):
+        time_left = kwargs.get("time_left")
+        if callable(time_left):
+            rounds = made[-1]
+            left = rounds.deadline_at - rounds.clock()
+            gaps.setdefault(str(kwargs.get("part")), []).append(left - time_left())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"], stage_tests._log(long_chain.folder)[-8:]
+    release_s = _release_s(long_chain)
+    need = release_s + writer.READ_BACK_S + release_s  # one settle and one block
+    assert {"column_start", "column_final", "reaction_closed"} <= set(gaps), gaps
+    for part, seen in gaps.items():
+        want = need if part == "reaction_closed" else 0.0
+        assert seen and all(abs(gap - want) < 1.0 for gap in seen), (part, seen)
+
+
+def test_the_cures_last_call_starts_only_where_the_clock_holds_it(
+    long_chain, monkeypatch
+):
+    """Amendment 127, 127.3, item 4: the ramp may run up to the free rounds' deadline,
+    so the cure's last call of reaction starts only where the time left holds the
+    deadlines of one call of reaction. Made up: a clock that passes that point during
+    the ramp (10 s before the deadline once the ramp has run); the build ends unsolved
+    with the reason "wall deadline (less the end reserve)" and the two figures, and no
+    block of step reaction opens after the ramp."""
+    from sketch2sim.optim.spec_loop import writer
+
+    shift = [0.0]
+    made: list[Any] = []
+
+    class Shifted(stage.FreeRounds):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            kwargs["clock"] = lambda: time.monotonic() + shift[0]
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    monkeypatch.setattr(stage, "FreeRounds", Shifted)
+    real = column_step.run
+
+    def run(*args, **kwargs):
+        record = real(*args, **kwargs)
+        if kwargs.get("part") == "reaction_closed" and kwargs.get("half") == "final":
+            rounds = made[-1]
+            shift[0] += rounds.deadline_at - rounds.clock() - 10.0
+        return record
+
+    monkeypatch.setattr(column_step, "run", run)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["unsolved"], log[-8:]
+    release_s = _release_s(long_chain)
+    need = release_s + writer.READ_BACK_S + release_s  # one settle and one block
+    assert stage_tests._loop_end(long_chain)["stop_reason"] == (
+        "wall deadline (less the end reserve): 10 s left, less than the HYSYS"
+        f" deadlines of one call of reaction in part reaction_closed ({need:g} s)"
+    )
+    ramp = max(
+        i
+        for i, e in enumerate(log)
+        if e.get("event") == "column_step" and e.get("half") == "final"
+    )
+    assert not [
+        e
+        for e in log[ramp:]
+        if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
+    ]
+    runs = [c for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert len(runs) == 3  # reaction, reaction_resize and the cure's first call
 
 
 def test_a_ramp_that_stops_ends_the_cure_without_its_last_call_of_reaction(

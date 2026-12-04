@@ -1077,6 +1077,36 @@ def test_reaction_closed_passes_with_a_bound_bed_only_on_a_whole_loop():
     assert sc.step_ok("reaction_closed", unsolved)[0] is False
 
 
+def test_reaction_resize_passes_with_a_bound_bed_only_on_a_whole_loop_of_held_beds():
+    """Amendment 127, 127.3, item 1 (c) (the review of 127.3, should-fix 2): part
+    ``reaction_resize`` passes where R-S1's ``sizings_met`` is false only on a loop whole
+    at the call's end with each bed's sizing met or bound, at least one bound (named in
+    ``beds_off_band``; the detail keys ``loop_bound`` and ``loop_whole_at_end``); not
+    where a member of the loop reads false at the end, where another bed's sizing is not
+    met, or where the call ended ``loop_fell``."""
+    fell_at = {"pass": 1, "trial": 1, "length_m": 2.0, "move_doublings": 0.125}
+    bound = _bed(
+        "RX-1", met=False, sizing_met=False, search_end="loop_bound", fell_at=fell_at
+    )
+    sized = _bed("RX-2", sizing_met=True)
+
+    def record(beds, **loop):
+        made = _guarded(beds, falls=1, **loop)
+        made["result"]["sizings_met"] = False
+        return made
+
+    ok, detail = sc.step_ok("reaction_resize", record([bound, sized]))
+    assert ok is True and detail["loop_bound"] == ["RX-1"]
+    assert detail["loop_whole_at_end"] is True and detail["sizings_met"] is False
+    assert [b["bed"] for b in detail["beds_off_band"]] == ["RX-1"]
+    fallen = record([bound, sized], members={"T-1": True, "RCY-1": False})
+    assert sc.step_ok("reaction_resize", fallen)[0] is False
+    short = record([bound, _bed("RX-2", sizing_met=False)])
+    assert sc.step_ok("reaction_resize", short)[0] is False
+    ended = record([bound, sized], end="loop_fell", passes_end="loop_fell")
+    assert sc.step_ok("reaction_resize", ended)[0] is False
+
+
 def test_the_volume_reference_is_each_beds_volume_on_the_passing_record():
     """X2: ``volume_reference_m3`` is each bed's ``volume_m3`` on the record on which
     part ``reaction`` passed, R-S1's own or under ``FreeRounds``' ``result``; a bed whose
@@ -1109,7 +1139,12 @@ def test_the_real_step_takes_the_stages_reference_and_refuses_the_callers():
     ``volume_reference_m3`` is refused by both checks, R-S1's as before X2; the stage's
     reference in R-S1's form passes R-S1's own check."""
     taken = set(REAL_REACTION.CLOSED_LOOP_KEYS) - {"trial_budget"}
-    assert taken <= set(sc.STAGE_ONLY_KEYS), taken
+    assert taken == set(sc.STAGE_ONLY_KEYS), taken
+    # and R-S1's own tuple of the keys that its caller alone gives, once it names one
+    # (amendment 126, 126.5, item 6; amendment 127, 127.3, item 6)
+    caller = getattr(REAL_REACTION, "CALLER_KEYS", None)
+    if caller is not None:
+        assert set(caller) == set(sc.STAGE_ONLY_KEYS), caller
     steps, opener, _, _ = _steps(
         "reaction_closed", reaction=REAL_REACTION, recycle=REAL_RECYCLE
     )
@@ -1123,6 +1158,68 @@ def test_the_real_step_takes_the_stages_reference_and_refuses_the_callers():
     assert names and (
         REAL_REACTION.check_params(reference, D0, REACTIONS, mode="closed_loop") == []
     )
+
+
+@needs_steps
+# R-S1's tuple itself where its step is on the tree, so that a missing name is an error
+# of collection and not an empty set of cases, skipped (the review of 127.3, should-fix 3)
+@pytest.mark.parametrize(
+    "short", tuple(REAL_REACTION.SHORT_OF_BAND) if STEPS_ON_TREE else ()
+)
+def test_the_stages_four_keys_from_records_in_r_s1s_shape_pass_r_s1s_check(short):
+    """Amendment 127, 127.3, item 6: the stage's four keys, made from a closed-loop record
+    in R-S1's shape whose bed carries every key of R-S1's ``GUARD_FIELDS`` and the reason
+    ``short`` (each value of R-S1's ``SHORT_OF_BAND``), its ceiling at the floor 2^-H (H
+    R-S1's row, read as the stage reads it): ``loop_guard``, ``volume_reference_m3``,
+    the ceilings from :func:`move_ceilings` and ``previous`` from
+    :func:`previous_beds`. R-S1's real ``check_params`` finds no problem in them in mode
+    ``closed_loop``, so no closed-loop call is refused for the stage's own keys."""
+    from sketch2sim.optim.spec_loop import stage
+
+    floor = stage.loop_ceiling_floor(REAL_REACTION)
+    assert floor is not None and 0 < floor <= 1
+    names = [b.name for group in REAL_REACTION.reactor_beds(D0).values() for b in group]
+    assert names
+    guard = {
+        "fell_at": {"pass": 1, "trial": 2, "length_m": 2.5, "move_doublings": floor},
+        "restored": True,
+        "last_whole_length_m": 2.0,
+        "move_ceiling_doublings": floor,
+        "loop_reads": 3,
+    }
+    assert set(guard) == set(REAL_REACTION.GUARD_FIELDS)
+    beds = [
+        {
+            "name": name,
+            "volume_m3": 2.0,
+            "outlet_temperature_C": 340.0,
+            "conversion": 0.4,
+            "solved": True,
+            "met": True,
+            "sizing_met": False,
+            "short_of_band": short,
+            "search_end": sc.LOOP_BOUND,
+            **guard,
+        }
+        for name in names
+    ]
+    record = _reaction_record(beds, met=True, sizings_met=False)
+    record["result"].update(
+        mode="closed_loop",
+        loop={"guard": True, "end": "whole", "falls": 1, "write_backs": 1},
+    )
+    keys = {
+        "loop_guard": True,
+        "volume_reference_m3": {name: 2.5 for name in names},
+        "move_ceiling_doublings": sc.move_ceilings([record]),
+        "previous": sc.previous_beds(record),
+    }
+    assert keys["move_ceiling_doublings"] == {name: floor for name in names}
+    assert {k: v["short_of_band"] for k, v in keys["previous"].items()} == {
+        name: short for name in names
+    }
+    assert set(keys) == set(sc.STAGE_ONLY_KEYS)
+    assert REAL_REACTION.check_params(keys, D0, REACTIONS, mode="closed_loop") == []
 
 
 # -- the recycle parts ---------------------------------------------------------------------
