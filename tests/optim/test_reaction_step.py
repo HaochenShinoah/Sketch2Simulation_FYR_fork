@@ -775,7 +775,7 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
 
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
                "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent",
-               "volume_cap", "exit_levelled", "past_limit_bound")
+               "volume_cap", "exit_levelled", "past_limit_bound", "converted_at_start")
 
 
 class _UnsolvedBetween(h.StepFakeHysys):
@@ -937,7 +937,8 @@ TRIALS_PUT = {
     "the bracket on the budget's last trial, in the band": (312, "AAAA", (
         0.433362778452, 0.866725556903, 1.73345111381, 3.46690222761)),
     # since (a) of the advising session's word of 15:00 UTC on 4 Dec, each closed-loop pass steps by an eighth of a
-    # doubling first, then by secant steps (the closed-loop pins recomputed from the step; its build unchanged)
+    # doubling first, then by secant steps, as amended at 15:23 and 15:32 (the closed-loop pins recomputed from the
+    # step; its build unchanged)
     "closed loop": (1770, "ABAAAAAAABBBBBBBAAAABBBAABBAB", (
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
@@ -976,14 +977,15 @@ TRIALS_PUT = {
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
         4.56750391689, 4.45379866167, 1.53107909354, 1.82077015167, 2.57495784246, 3.07374423384, 4.08415138037,
         3.43434825511, 2.97204956061)),
-    "closed loop, its first bed far short of its band": (4004, "ABAAAAAAABBBBBBBAAAABBBAAAABAAAABBAAAAABBAAAABB", (
+    "closed loop, its first bed far short of its band": (3342, "ABAAAAAAABBBBBBBAAAABBBAAAABAAAABBAAAAABBAAABBBAABAABB", (
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
         4.56750391689, 4.45379866167, 0.0239231108366, 0.0284495336199, 0.0402337162884, 0.0804674325768, 4.85690188029,
         5.77586227291, 6.67166839716, 0.0877503574527, 0.104353349427, 0.147577922038, 0.295155844077, 6.11794689511,
         0.321869730307, 0.382769773385, 0.541318204788, 1.08263640958, 5.61018203893, 4.84136458668, 1.18062337631,
         1.40400571924, 1.9855639298, 3.13445599848, 1.9855639298, 4.43955090061, 3.81699999892, 2.16527281915,
-        2.57495784246, 2.85470692047, 2.99458145947, 3.50020443192, 3.01919134827)),
+        2.57495784246, 3.35277413349, 3.50020443192, 2.94330935946, 2.78297028287, 3.65622611846, 3.81598459052,
+        2.55199500151, 4.16136070369, 3.96252013293, 2.34018973463, 2.4456160813)),
 }
 
 SEARCH_END = {
@@ -1007,7 +1009,7 @@ SEARCH_END = {
     "closed loop, one pass of 12 trials": ["in_band", "in_band"],
     "closed loop, no limit": ["no_limit", "no_limit"],
     "closed loop that cannot settle": ["trial_budget_used", "trial_budget_used"],
-    "closed loop, its first bed far short of its band": ["past_limit_bound", "in_band"],
+    "closed loop, its first bed far short of its band": ["in_band", "in_band"],
 }
 
 
@@ -1060,10 +1062,14 @@ def test_a_closed_loop_bed_carries_its_last_passs_search_end_not_its_first() -> 
     result = record["result"]
     assert [s["search_end"] for s in result["passes"][0]["beds"]] == ["trial_budget_used", "in_band"]
     assert [b["search_end"] for b in result["beds"]] == [s["search_end"] for s in result["passes"][-1]["beds"]]
-    # since (a) of the advising session's word of 15:00 UTC on 4 Dec: the first bed read past its limit at a length
-    # in its fourth pass, and from its sixth pass on its band lies beyond that length, which no later trial of the
-    # same call may pass, so its search ends past_limit_bound and the call does not settle
-    assert [b["search_end"] for b in result["beds"]] == [rs.PAST_LIMIT_BOUND, "in_band"] and not result["settled"]
+    # since (a) of the advising session's word of 15:00 UTC on 4 Dec and (B) of its word of 15:32: the first bed read
+    # past its limit at a length in an earlier pass; in its fifth pass its start read more than BED-SIZE-TOL-K further
+    # from its limit than the same length read before (the loop moved away), so that bound lapsed, the pass's record
+    # holding the two reads, and the call settles with both beds in band
+    assert [b["search_end"] for b in result["beds"]] == ["in_band", "in_band"] and result["settled"]
+    lapsed = [(p["pass"], s["bound_lapsed"]) for p in result["passes"] for s in p["beds"] if s.get("bound_lapsed")]
+    assert [k for k, _ in lapsed] == [5] and lapsed[0][1]["read_now_C"] < lapsed[0][1]["read_before_C"] - 1.0
+    assert all("bound_lapsed" in s for p in result["passes"] for s in p["beds"])
 
 
 def test_a_closed_loop_ended_by_an_error_keeps_the_search_end_of_each_finished_pass() -> None:
@@ -1101,7 +1107,9 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
     assert all(set(b) == LOOP_BED_KEYS | added for b in result["beds"])
     for p in result["passes"]:
         assert set(p) == {"pass", "beds", "trials", "off", "after"}
-        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count"} | added for s in p["beds"])
+        # since (B) of the advising session's word of 15:32 UTC on 4 Dec each pass's bed entry says whether the
+        # lengths read past the limit in earlier passes lapsed (``bound_lapsed``: None, or the length and its reads)
+        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "bound_lapsed"} | added for s in p["beds"])
         assert all(set(a) == {"name", "volume_m3", "outlet_temperature_C", "solved", "met"} for a in p["after"])
 
 
@@ -1272,12 +1280,12 @@ def test_a_closed_loop_whose_beds_cannot_reach_their_band_settles_in_one_pass_sh
     assert record["error"] is None, record["error"]
     result = record["result"]
     assert len(result["passes"]) == 1 and result["settled"] and result["met"] and result["sizings_met"] and record["ok"]
-    # amendment 98, 98.4: the first bed's exit had levelled where the call found it (three doublings after the first
-    # steps of an eighth, a quarter and a half of a doubling show it); since (b1) of the advising session's word of
-    # 15:00 UTC on 4 Dec the second, its base component converted fully at its sixth trial, ends there too
+    # since N6 of the advising session's word of 15:23 UTC on 4 Dec a doubling comes closer only by more than BED-SIZE-TOL-K over the best
+    # trial so far: both beds, whose exits climb by less at each doubling, end after their first two doublings (after
+    # the first steps of an eighth, a quarter and a half of a doubling), met short of their band
     ends = {bed["name"]: (bed["search_end"], bed["short_of_band"]) for bed in result["beds"]}
-    assert ends == {"Bed-A": (rs.EXIT_LEVELLED, "exit_levelling_off"),
-                    "Bed-B": (rs.EXIT_LEVELLED, "base_component_converted")}
+    assert ends == {"Bed-A": ("two_steps_no_closer", "exit_no_closer"),
+                    "Bed-B": ("two_steps_no_closer", "exit_no_closer")}
     for bed in result["beds"]:
         assert bed["met"] and bed["sizing_met"] and _short_of(bed["outlet_temperature_C"], LOOP_LIMIT)
     assert all(s["short_of_band"] in rs.SHORT_OF_BAND for s in result["passes"][0]["beds"])
@@ -1979,8 +1987,14 @@ def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapsho
     hysys, block, built = _used_up(THREE_BEDS, 0.02, _given(9.0), left=1e-4, side_feed=(2, 0.02))
     assert built["ok"], built["error"]
     assert built["result"]["beds"][1]["search_end"] == rs.USED_UP
-    hysys.left_from = (hysys.step_releases + 4, 1e-2)  # the first bed's three trials, then the third bed's first
-    record = rs.run(block, h.d0_record(THREE_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    # since N5 of the advising session's word of 15:23 UTC on 4 Dec a bed whose every base component is converted at its start (at least
+    # BED-CONV-FULL) writes nothing; with that row at 0.9999999 here the first and third beds search as before: the
+    # first bed's five steps and its write back, then the third bed's first trial
+    rows = rs.load_defaults()
+    rows = {**rows, "BED-CONV-FULL": {**rows["BED-CONV-FULL"], "value": "0.9999999"}}
+    hysys.left_from = (hysys.step_releases + 7, 1e-2)
+    record = rs.run(block, h.d0_record(THREE_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop",
+                    defaults=rows)
     assert record["error"] is None, record["error"]
     first, second = record["result"]["passes"][:2]
     assert first["beds"][1]["search_end"] == rs.USED_UP and first["beds"][1]["met"] and "Bed-B" in first["off"]
@@ -2370,10 +2384,10 @@ def test_a_volume_reference_from_the_caller_sets_the_cap_in_every_pass_of_mode_c
 # -- amendment 98, 98.4: in mode closed_loop a bed whose exit had already levelled at its start ends its search there
 
 
-def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None):
+def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None, params=None):
     """One bed built from ``volume`` with a budget of three trials, set back to ``volume`` and called in mode
-    closed_loop with the default rows (or ``defaults``): the build's record, the closed loop's record and the call's
-    releases."""
+    closed_loop with the default rows (or ``defaults``) and no parameters (or ``params``): the build's record, the
+    closed loop's record and the call's releases."""
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
                        feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = h.FakeBlock(hysys)
@@ -2385,7 +2399,7 @@ def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = 
     block.hold()
     block.release()
     releases = hysys.step_releases
-    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(target, bound),),
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], params or {}, limits=(limit(target, bound),),
                     mode="closed_loop", defaults=defaults)
     assert record["error"] is None, record["error"]
     return built, record, hysys.step_releases - releases
@@ -2402,40 +2416,44 @@ class _Cooling(_Shaped):
 
 
 @pytest.mark.parametrize(("fake_class", "target", "bound"), [(_Approaching, 400.0, "max"), (_Cooling, 200.0, "min")])
-def test_a_closed_loop_bed_levelled_at_its_start_ends_its_search_after_three_doublings(fake_class, target, bound):
-    """Amendment 98, 98.4 (R-S1's proposal (3) of 96.3): the exit of ``_Approaching`` is 300 + 44 V / (V + 4) C. Called
-    in mode closed_loop at 256 m3 (343.32 C), the search steps up by an eighth, a quarter and a half of a doubling
-    (since (a) of the advising session's word of 15:00 UTC on 4 Dec; far from the band, its secant asks for more),
-    then doubles three times, reading 343.81, 343.91 and 343.95 C: its start lies within the tolerance of the best,
-    the three doublings' steps shrink (0.185, 0.093, then 0.047 K), the shrink not slowing, and the start lies within
-    the tolerance of the level that they point to. The search ends ``exit_levelled``, and the bed is met short of its
-    band at 256 m3 after one trial again there: seven releases (four before (a)). Before amendment 98 the search
-    doubled seventeen times, to the volume cap, and came back to 256 m3 after eighteen. The mirror under a lower limit
-    (``_Cooling``, 200 C) ends the same way."""
+def test_a_closed_loop_bed_levelled_at_its_start_ends_its_search_after_two_doublings_no_closer(fake_class, target,
+                                                                                              bound) -> None:
+    """Amendment 98, 98.4, and N6 of the advising session's word of 15:23 UTC on 4 Dec: the exit of ``_Approaching`` is
+    300 + 44 V / (V + 4) C. Called in mode closed_loop at 256 m3 (343.32 C), the search steps up by an eighth, a
+    quarter and a half of a doubling, then doubles twice, reading 343.81 and 343.91 C: neither doubling comes closer
+    than the best trial so far by more than BED-SIZE-TOL-K (1 K), so the two end the search ``two_steps_no_closer``.
+    Since N6 the early end ``exit_levelled`` cannot end a closed-loop search on ``exit_levelling_off``: a doubling
+    that comes closer by more than the tolerance leaves the start outside it. The bed is met short of its band at
+    256 m3 (``exit_no_closer``) after one trial again there: six releases (seven before N6, four before (a), eighteen
+    before amendment 98). The mirror under a lower limit (``_Cooling``, 200 C) ends the same way."""
     _built, record, releases = _closed_from(fake_class, 256.0, target, bound)
     [bed] = record["result"]["beds"]
-    assert record["ok"] and bed["met"] and bed["search_end"] == rs.EXIT_LEVELLED
-    assert bed["short_of_band"] == "exit_levelling_off" and math.isclose(bed["volume_m3"], 256.0, rel_tol=1e-9)
-    ladder = [256.0 * 2.0**k for k in (0.0, 0.125, 0.375, 0.875, 1.875, 2.875, 3.875)]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "two_steps_no_closer"
+    assert bed["short_of_band"] == "exit_no_closer" and math.isclose(bed["volume_m3"], 256.0, rel_tol=1e-9)
+    ladder = [256.0 * 2.0**k for k in (0.0, 0.125, 0.375, 0.875, 1.875, 2.875)]
     assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx(ladder + [256.0])
-    assert releases == 7
+    assert releases == 6
 
 
 def test_a_closed_loop_bed_whose_exit_still_climbs_from_its_start_searches_on_as_before() -> None:
     """Amendment 98, 98.4: called in mode closed_loop at 1 m3, the exit of ``_Approaching`` rises by 0.6 K and more at
     its first steps, so its first trial within the tolerance of the best is never its start, and the search does not
-    end ``exit_levelled``. Since (a) and (b2) of the advising session's word of 15:00 UTC on 4 Dec it steps up by an
-    eighth, a quarter and a half of a doubling, then doubles; at 2**12.875 and 2**13.875 times its start the exit
-    comes closer by less than the row BED-CLOSER-MIN-K (0.024 and 0.011 K), so two doublings no closer end it
-    ``two_steps_no_closer`` (before (b2) it doubled to the volume cap, 2**17 times its start). The bed is met short of
-    its band at 2**7.875 times its start (``exit_no_closer``), the smallest volume within the tolerance of the best,
-    after one trial again there: eighteen readings, seventeen releases."""
+    end ``exit_levelled``. Since (a) of the advising session's word of 15:00 UTC on 4 Dec, and N6 of its word of 15:23,
+    it steps up by an eighth, a quarter and a half of a doubling, then doubles; at 2**7.875 and 2**8.875 times its
+    start the exit comes closer by less than BED-SIZE-TOL-K (0.71 and 0.37 K), so two doublings no closer end the
+    first pass ``two_steps_no_closer``, the bed not met there (only one longer trial lies within the tolerance of the
+    best). The second pass, from 2**8.875 times the start, ends the same way after two more doublings, and the bed is
+    met short of its band at 2**8.875 times its start (``exit_no_closer``) after one trial again there: seventeen
+    releases."""
     _built, record, releases = _closed_from(_Approaching, 1.0)
-    [bed] = record["result"]["beds"]
+    result = record["result"]
+    [bed] = result["beds"]
+    assert [p["beds"][0]["search_end"] for p in result["passes"]] == ["two_steps_no_closer"] * 2
     assert bed["met"] and bed["search_end"] == "two_steps_no_closer" and bed["short_of_band"] == "exit_no_closer"
     volumes = [t["volume_m3"] for t in bed["trials"]]
-    ladder = [0.0, 0.125, 0.375] + [0.875 + k for k in range(14)]
-    assert volumes == pytest.approx([2.0**k for k in ladder] + [2.0**7.875]) and releases == 17
+    first = [0.0, 0.125, 0.375] + [0.875 + k for k in range(9)]
+    second = [8.875 + k for k in (0.0, 0.125, 0.375, 0.875, 1.875, 2.875)]
+    assert volumes == pytest.approx([2.0**k for k in first + second] + [2.0**8.875]) and releases == 17
 
 
 class _Climbing(_Shaped):
@@ -2452,17 +2470,17 @@ class _Climbing(_Shaped):
         return 0.5, 43.625 + climb
 
 
-@pytest.mark.parametrize(("ratio", "k_met"), [(1.0, 14.875), (0.98, 13.875)])
-def test_a_closed_loop_bed_whose_steps_do_not_shrink_enough_is_not_levelled_at_its_start(ratio, k_met) -> None:
+@pytest.mark.parametrize("ratio", [1.0, 0.98])
+def test_a_closed_loop_bed_whose_steps_do_not_shrink_enough_is_not_levelled_at_its_start(ratio) -> None:
     """Amendment 98, 98.4, the case its review answers: two equal steps after the start (a steady climb of 0.375 K at
     each doubling), or steps that shrink by only 2 % at each. At a budget's end the rule of a levelled exit accepts
     equal steps (its last step no larger than the one before): the build here, three trials from 512 m3, is met short
     of its band at 1024 m3. Called in mode closed_loop at 512 m3, the search steps up by an eighth, a quarter and a
-    half of a doubling (since (a) of the advising session's word of 15:00 UTC on 4 Dec), then doubles, each doubling
-    reading 0.375 K (or shrinking by 2 % at each), more than the row BED-CLOSER-MIN-K: the start lies within the
-    tolerance of the best, but the steps do not shrink, or point to a level about 19 K further up, so the search does
-    not end ``exit_levelled``. It steps on to the volume cap, 2**17 times its start, 6.3 K (5.4 K) further up, and the
-    bed is met short of its band at 2**k_met times its start, after twenty releases."""
+    half of a doubling, then doubles twice, each doubling climbing 0.375 K (or a little less), less than
+    BED-SIZE-TOL-K: since N6 of the advising session's word of 15:23 UTC on 4 Dec the two end the search ``two_steps_no_closer``, not
+    ``exit_levelled``, and the bed is met short of its band at 2**0.375 times its start (``exit_no_closer``, the
+    smallest trial within the tolerance of the best) after one trial again there: six releases (before N6 it stepped
+    on to the volume cap, twenty releases)."""
     climbing = type("_Climb", (_Climbing,), {"ratio": ratio})
     built, record, releases = _closed_from(climbing, 512.0)
     [first] = built["result"]["beds"]
@@ -2470,8 +2488,8 @@ def test_a_closed_loop_bed_whose_steps_do_not_shrink_enough_is_not_levelled_at_i
         assert first["met"] and first["search_end"] == "trial_budget_used"
         assert first["short_of_band"] == "exit_levelling_off" and math.isclose(first["volume_m3"], 1024.0)
     [bed] = record["result"]["beds"]
-    assert bed["search_end"] == rs.VOLUME_CAP and bed["met"] and bed["short_of_band"] == "exit_levelling_off"
-    assert math.isclose(bed["volume_m3"], 512.0 * 2.0**k_met, rel_tol=1e-9) and releases == 20
+    assert bed["search_end"] == "two_steps_no_closer" and bed["met"] and bed["short_of_band"] == "exit_no_closer"
+    assert math.isclose(bed["volume_m3"], 512.0 * 2.0**0.375, rel_tol=1e-9) and releases == 6
 
 
 class _Transient(_Shaped):
@@ -2507,13 +2525,15 @@ def test_a_closed_loop_bed_whose_shrink_slows_is_not_levelled_at_its_start(fake_
     """Amendment 98, 98.4, its review's high finding: called in mode closed_loop at 16 m3 under a limit of 360 C, each
     bed's first two steps shrink and point to a level within the tolerance of its start, but its third step does not
     shrink by as much (a transient on a steady climb, a slow reaction taking over from a fast one, a noisy reading on
-    a steady climb). The search does not end ``exit_levelled``: it doubles on, as before the change, until the exit
-    reaches its band, at about 470 to 1900 times the start (since (a) of the advising session's word of 15:00 UTC on
-    4 Dec its first steps are an eighth, a quarter and a half of a doubling, and its doublings lie between)."""
+    a steady climb). The search does not end ``exit_levelled``. Since N6 of the advising session's word of 15:23 UTC on 4 Dec its first
+    two doublings (after the first steps of an eighth, a quarter and a half of a doubling), each closer by less than
+    BED-SIZE-TOL-K (1 K), end it ``two_steps_no_closer``, and the bed is met short of its band at its start
+    (``exit_no_closer``) after one trial again there: six releases. Before N6 it doubled on until its exit reached its
+    band, at about 470 to 1900 times the start (a finding of N6 for the advising session, pinned as it stands)."""
     _built, record, releases = _closed_from(fake_class, 16.0, LOOP_LIMIT)
     [bed] = record["result"]["beds"]
-    assert bed["search_end"] == "in_band" and bed["met"] and bed["short_of_band"] is None
-    assert 16.0 * 400 < bed["volume_m3"] < 16.0 * 2000
+    assert bed["search_end"] == "two_steps_no_closer" and bed["met"] and bed["short_of_band"] == "exit_no_closer"
+    assert math.isclose(bed["volume_m3"], 16.0, rel_tol=1e-9) and releases == 6
 
 
 def test_mode_build_ends_no_search_at_an_exit_levelled_at_its_start() -> None:
@@ -2659,111 +2679,255 @@ def test_a_closed_loop_bed_steeper_than_its_secant_brackets_and_ends_in_its_band
     assert all(t["volume_m3"] < trials[3]["volume_m3"] for t in trials[4:]) and releases == len(trials) - 1
 
 
-def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_steps_away() -> None:
-    """(a): the stand-in's exit falls by 2 K at each doubling from 390 C at 64 m3, under a limit of 400 C. Its first
-    step (an eighth of a doubling) moves it away; the secant then points down, against the search, so the next step
-    is twice the one before (a quarter of a doubling), the ladder of a search whose last two trials show no approach.
-    Two steps away end the search ``two_steps_no_closer`` at 2**0.375 times its start, where mode build's doublings
-    reach four times it. The exit never came closer, and the tests of a flat exit read three trials that span at
-    least a fourfold volume, so the bed is not met; it ends at its start after one trial again there. Nothing else
-    moves in this one-bed loop, so each pass repeats the first, to the cap of twelve passes: 36 releases, where mode
-    build's doublings meet the bed short of its band (its conversion levelled off over a fourfold volume). A finding
-    of (a) for the advising session, pinned as it stands."""
-    _built, record, releases = _closed_from(_Falling, V0)
+def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_doublings_away() -> None:
+    """(a) and N6 of the advising session's word of 15:23 UTC on 4 Dec: the stand-in's exit falls by 2 K at each doubling from 390 C at
+    64 m3, under a limit of 400 C. Its first steps (an eighth, a quarter and a half of a doubling) never count towards
+    two steps no closer, so the search doubles twice more, each doubling moving the exit away, and ends
+    ``two_steps_no_closer`` at 2**2.875 times its start. Its exit fell by more than BED-SIZE-TOL-K, so the rule of a
+    levelled exit gives no reason, and the bed is not met; it ends at its start after one trial again there. Nothing
+    else moves in this one-bed loop, so each pass repeats the first, to the cap of twelve passes: 72 releases. The
+    build (a budget of three trials, doublings) does not meet it either. A finding for the advising session, pinned
+    as it stands."""
+    built, record, releases = _closed_from(_Falling, V0)
+    assert not built["result"]["beds"][0]["met"]
     result = record["result"]
     [bed] = result["beds"]
     assert bed["search_end"] == "two_steps_no_closer" and not bed["met"] and bed["short_of_band"] is None
-    assert [t["volume_m3"] for t in bed["trials"][:4]] == pytest.approx([V0, V0 * 2**0.125, V0 * 2**0.375, V0])
-    assert len(result["passes"]) == 12 and result["passes_end"] == "max_passes" and releases == 36
+    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.875, 0.0)
+    assert [t["volume_m3"] for t in bed["trials"][:7]] == pytest.approx([V0 * 2.0**k for k in ladder])
+    assert len(result["passes"]) == 12 and result["passes_end"] == "max_passes" and releases == 72
 
 
 @pytest.mark.parametrize("noise", [0.0, 0.01])
-def test_a_closed_loop_bed_converted_and_flat_at_its_start_ends_its_search_after_two_steps(noise) -> None:
-    """(b1): called in mode closed_loop at 64 m3, the stand-in's base component is converted (0.9995, at least the row
-    BED-CONV-FULL) and its exit flat at 350 C, far short of its band, or flat with readings 0.01 K below and above in
-    turn (the noise of two readings at one volume). After two steps (an eighth and a quarter of a doubling) the rule
-    of a levelled exit names the base component converted, and the start is the first trial within the tolerance of
-    the best: the search ends ``exit_levelled``, and the bed is met short of its band at its start after one trial
-    again there, three releases (before (a) and (b1), ten doublings or more)."""
+def test_a_closed_loop_bed_converted_at_its_start_writes_nothing(noise) -> None:
+    """N5 of the advising session's word of 15:23 UTC on 4 Dec: called in mode closed_loop at 64 m3, the stand-in's base component is
+    converted (0.9995, at least the row BED-CONV-FULL) and its exit flat at 350 C, far short of its band (or 0.01 K
+    below it, the noise of a reading), as is its inlet. Its start read shows every base component converted, so no
+    length is written: the search ends ``converted_at_start``, and the bed is met short of its band at its start
+    (``base_component_converted``) with no release (three under (b1) before N5; ten doublings or more before (a) and
+    (b1))."""
     flat = type("_Conv", (_Flat,), {"noise_K": noise})
     _built, record, releases = _closed_from(flat, V0)
     [bed] = record["result"]["beds"]
-    assert record["ok"] and bed["met"] and bed["search_end"] == rs.EXIT_LEVELLED
+    assert record["ok"] and bed["met"] and bed["search_end"] == rs.CONVERTED_AT_START
     assert bed["short_of_band"] == "base_component_converted" and math.isclose(bed["volume_m3"], V0, rel_tol=1e-9)
-    assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0, V0 * 2**0.125, V0 * 2**0.375, V0])
-    assert releases == 3
+    assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0]) and releases == 0
 
 
-@pytest.mark.parametrize(("threshold", "end"), [(None, "two_steps_no_closer"), ("0", rs.VOLUME_CAP)])
-def test_a_closed_loop_bed_flat_within_its_noise_ends_after_two_doublings_closer_by_no_more_than_the_row(threshold,
-                                                                                                         end) -> None:
-    """(b2): the stand-in's exit is flat at 350 C from 64 m3, its readings 0.01 K below and above in turn along the
-    search's trials (the noise of two readings at one volume), its base component half converted: every second step
-    reads 0.02 K closer. The first steps (an eighth, a quarter and a half of a doubling) count any approach; from the
-    first doubling on, a doubling closer by no more than the row BED-CLOSER-MIN-K (0.03 K) counts as no closer, so the
-    first two doublings end the search ``two_steps_no_closer`` after five trials, and the bed is met short of its band
-    at its start (``exit_no_closer``) after one trial again there: six releases. With the row set to 0, the test of
-    any approach as before (b2), the noise sets the count back at every second doubling, and the first pass's search
-    steps on to the volume cap (twenty trials), where the noise breaks the test of a slowing step and the bed is not
-    met."""
-    rows = rs.load_defaults()
-    if threshold is not None:
-        rows = {**rows, rs.CLOSER_ROW: {**rows[rs.CLOSER_ROW], "value": threshold}}
-    flat = type("_Noisy", (_Flat,), {"held_conversion": 0.5, "noise_K": 0.01})
-    _built, record, releases = _closed_from(flat, V0, defaults=rows)
+@pytest.mark.parametrize(("phase", "why"), [(1.0, "exit_no_closer"), (-1.0, "conversion_levelling_off")])
+def test_a_closed_loop_bed_flat_within_its_noise_ends_after_two_doublings_whatever_the_noise(phase, why) -> None:
+    """N6 of the advising session's word of 15:23 UTC on 4 Dec: the stand-in's exit is flat at 350 C from 64 m3, its readings 0.01 K below
+    and above in turn along the search's trials (the noise of two readings at one volume; ``phase`` -1 swaps the
+    two), its base component half converted. The first steps (an eighth, a quarter and a half of a doubling) never
+    count towards two steps no closer, neither adding nor resetting; a doubling counts as closer only where it comes
+    closer than the best trial so far by more than BED-SIZE-TOL-K (1 K), so the noise never sets the count back, and
+    the first two doublings end the search ``two_steps_no_closer`` at 2**2.875 times its start, in both phases. The
+    bed is met short of its band at its start after one trial again there, six releases: ``exit_no_closer`` where the
+    noise reads the later trials closer, ``conversion_levelling_off`` where the start reads closest (the tests of a
+    flat exit, over a span of more than four times the volume). The review's item M3: with the phase swapped, a
+    shorter step that read away no longer counts, so the search no longer ends at its first doubling."""
+    flat = type("_Noisy", (_Flat,), {"held_conversion": 0.5, "noise_K": 0.01 * phase})
+    _built, record, releases = _closed_from(flat, V0)
     [bed] = record["result"]["beds"]
-    assert record["result"]["passes"][0]["beds"][0]["search_end"] == end
-    if threshold is None:
-        assert bed["met"] and bed["short_of_band"] == "exit_no_closer" and math.isclose(bed["volume_m3"], V0)
-        ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.875)
-        assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0 * 2.0**k for k in ladder] + [V0])
-        assert releases == 6
-    else:
-        assert len([t for t in bed["trials"] if t["pass"] == 1]) == 21 and record["result"]["passes"][0]["off"] == ["Bed-A"]
+    assert record["result"]["passes"][0]["beds"][0]["search_end"] == "two_steps_no_closer"
+    assert bed["met"] and bed["short_of_band"] == why and math.isclose(bed["volume_m3"], V0)
+    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.875)
+    assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0 * 2.0**k for k in ladder] + [V0])
+    assert releases == 6 and len(record["result"]["passes"]) == 1
 
 
-def test_a_closed_loop_search_writes_no_length_beyond_one_that_the_call_read_past_the_limit() -> None:
-    """(a), "within a call, never write a length beyond one that the same call read past the limit": the search
-    (``rs._search``), given the lengths 3.0 and 1.5 read past the limit earlier in the call, its target at 1.78 (the
-    reading rises by 12 at each doubling from -10 at 1.0, its band 1 on each side), steps to 1.09 and 1.30, then
-    halfway to 1.5 (1.40), where its next step would again reach 1.5 and 1.40 lies within an eighth of a doubling of
-    it: it ends ``past_limit_bound``, with no length written at or above 1.5. A length read past at the start ends it
-    at once, with nothing written. Mode build (no ``first_step``) reads no such length and doubles as before."""
+def test_a_closed_loop_search_writes_nothing_at_or_beyond_a_length_that_the_call_read_past_the_limit() -> None:
+    """(a) and N2 of the advising session's word of 15:23 UTC on 4 Dec: the search (``rs._search``), given the lengths
+    3.0 and 1.5 read past the limit earlier in the call (U = 1.5), its target at 1.78 (the reading rises by 12 at each
+    doubling from -10 at 1.0, its band 1 on each side), steps to 2**0.125 and 2**0.375; each later step would reach U,
+    so it goes to the geometric middle of the longest short length and U, and no length is written at or beyond U
+    before the budget of six trials ends. A length read past at the start (U = 1.0) leaves no length below U above
+    the start: the search ends ``past_limit_bound`` at once, with nothing written. Mode build (no ``first_step``)
+    reads no such length and doubles as before."""
     written = []
 
     def trial(length):
         written.append(length)
         return 12.0 * math.log2(length) - 10.0
 
-    end = rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, closer_min=0.03, past=[3.0, 1.5])
-    assert end == rs.PAST_LIMIT_BOUND and written == pytest.approx([2**0.125, 2**0.375, (2**0.375 + 1.5) / 2.0])
+    end = rs._search(trial, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 1.5])
+    middles = [2**0.375]
+    for _ in range(4):
+        middles.append(math.sqrt(middles[-1] * 1.5))
+    assert end == "trial_budget_used" and written == pytest.approx([2**0.125] + middles, rel=1e-12)
+    assert all(x < 1.5 for x in written)
     written.clear()
-    assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, closer_min=0.03, past=[1.0]) == rs.PAST_LIMIT_BOUND
+    assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[1.0]) == rs.PAST_LIMIT_BOUND
     assert written == []
     assert rs._search(trial, 1.0, -10.0, 1.0, 45, past=[1.5]) == "in_band" and written[0] == 2.0
 
 
-@pytest.mark.parametrize(("row", "value"), [("BED-FIRST-STEP-DOUBLINGS", "0"), ("BED-FIRST-STEP-DOUBLINGS", "1.5"),
-                                            ("BED-FIRST-STEP-DOUBLINGS", "nan"), ("BED-CLOSER-MIN-K", "-0.01"),
-                                            ("BED-CLOSER-MIN-K", "inf"), ("BED-CLOSER-MIN-K", "x")])
-def test_the_two_rows_of_the_closed_loop_search_are_checked(row, value) -> None:
-    """(a), (b2): the row BED-FIRST-STEP-DOUBLINGS is a number above 0 and at most 1, and the row BED-CLOSER-MIN-K a
-    number of at least 0; any other value is a named stop. The default rows hold 0.125 and 0.03."""
+@pytest.mark.parametrize("value", ["0", "1.5", "nan"])
+def test_the_row_of_the_closed_loop_search_is_checked(value) -> None:
+    """(a): the row BED-FIRST-STEP-DOUBLINGS is a number above 0 and at most 1; any other value is a named stop, and
+    ``check_params`` refuses it in mode closed_loop only (the review's item L1). The default rows hold 0.125 and,
+    since N6 of the advising session's word of 15:23 UTC on 4 Dec, no row BED-CLOSER-MIN-K (the test of closer reads BED-SIZE-TOL-K)."""
     rows = rs.load_defaults()
-    assert rs._first_step(rows) == 0.125 and rs._closer_min(rows) == 0.03
-    bad = {**rows, row: {**rows[row], "value": value}}
-    with pytest.raises(rs.ReactionStepError, match=row):
-        (rs._first_step if row == rs.FIRST_STEP_ROW else rs._closer_min)(bad)
+    assert rs._first_step(rows) == 0.125 and "BED-CLOSER-MIN-K" not in rows and not hasattr(rs, "CLOSER_ROW")
+    bad = {**rows, rs.FIRST_STEP_ROW: {**rows[rs.FIRST_STEP_ROW], "value": value}}
+    with pytest.raises(rs.ReactionStepError, match=rs.FIRST_STEP_ROW):
+        rs._first_step(bad)
 
 
-def test_mode_build_reads_neither_row_of_the_closed_loop_search() -> None:
-    """(a), (b2) hold for mode closed_loop only: built from 256 m3, the search of ``_Approaching`` doubles from its
-    start as before, though its later doublings come closer by less than BED-CLOSER-MIN-K, and with both rows set to
-    values the step refuses, mode build runs as before."""
+def test_mode_build_reads_no_row_of_the_closed_loop_search() -> None:
+    """(a) and N3 to N6 hold for mode closed_loop only: built from 256 m3, the search of ``_Approaching`` doubles from
+    its start as before, though its later doublings come closer by less than BED-SIZE-TOL-K, and with the row
+    BED-FIRST-STEP-DOUBLINGS set to a value the step refuses, mode build runs as before."""
     rows = rs.load_defaults()
-    bad = {**rows, rs.FIRST_STEP_ROW: {**rows[rs.FIRST_STEP_ROW], "value": "0"},
-           rs.CLOSER_ROW: {**rows[rs.CLOSER_ROW], "value": "-1"}}
+    bad = {**rows, rs.FIRST_STEP_ROW: {**rows[rs.FIRST_STEP_ROW], "value": "0"}}
     record = _shaped(_Approaching, 400.0, _given(256.0), defaults=bad)
     [bed] = record["result"]["beds"]
     assert record["error"] is None and bed["search_end"] == rs.VOLUME_CAP
     assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([256.0 * 2.0**k for k in range(18)] + [256.0])
+
+
+class _Curving(_Shaped):
+    """The exit rises from 390 C at 64 m3 by 18 K at the first doubling and ever faster (8 K per doubling squared), so
+    the secant of the first steps falls short of the curve, and a step aimed at the band's centre lands past it.
+    Stand-in numbers, not HYSYS results."""
+
+    def shape(self, V):
+        k = _k(V)
+        return 0.5, 90.0 + 18.0 * k + 8.0 * k * k
+
+
+def test_a_closed_loop_trial_in_the_band_past_its_centre_ends_the_search_at_once() -> None:
+    """N3 of the advising session's word of 15:23 UTC on 4 Dec: called at 64 m3 (390 C under a limit of 400 C; the band 398 to 400 C, its
+    centre 399 C), the search steps up by an eighth and a quarter of a doubling (392.38 and 397.88 C); the secant then
+    asks for 0.051 of a doubling, which reads 399.12 C, inside the band past its centre. The search ends ``in_band``
+    at once, with no bracket, and the bed is met there after three releases."""
+    _built, record, releases = _closed_from(_Curving, V0)
+    [bed] = record["result"]["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "in_band" and releases == 3
+    temps = [t["outlet_temperature_C"] for t in bed["trials"]]
+    assert len(temps) == 4 and 399.0 < temps[-1] <= 400.0 and all(T < 398.0 for T in temps[:3])
+
+
+class _RiseThenConverted(_Shaped):
+    """The exit at 345 C at 64 m3, its base component 0.99 converted; from an eighth of a doubling on, the exit 2 K
+    closer and flat at 347 C, the base component converted (0.9995). Stand-in numbers, not HYSYS results."""
+
+    def shape(self, V):
+        return (0.99, 45.0) if _k(V) < 0.1 else (0.9995, 47.0)
+
+
+def test_a_closed_loop_bed_converted_after_its_start_ends_as_soon_as_the_rule_names_it() -> None:
+    """N4 of the advising session's word of 15:23 UTC on 4 Dec: called at 64 m3, the stand-in's base component is 0.99 converted (below
+    BED-CONV-FULL, so the search runs), and from its first step on it is converted, its exit 2 K closer, then flat.
+    After the third step (half a doubling) two trials lie beyond the first one within the tolerance of the best, and
+    the rule of a levelled exit names the base component converted: the search ends ``exit_levelled`` there, though
+    its start is not that first trial (before N4 it had to be) and no doubling came yet. The bed is met short of its
+    band at 2**0.125 times its start, the smallest length within the tolerance of the best, after one trial again
+    there: four releases."""
+    _built, record, releases = _closed_from(_RiseThenConverted, V0)
+    [bed] = record["result"]["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == rs.EXIT_LEVELLED
+    assert bed["short_of_band"] == "base_component_converted"
+    ladder = (0.0, 0.125, 0.375, 0.875, 0.125)
+    assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0 * 2.0**k for k in ladder]) and releases == 4
+
+
+def test_the_start_read_counts_every_reactions_base_component_converted_or_at_a_trace() -> None:
+    """N5 of the advising session's word of 15:23 UTC on 4 Dec: ``_conversion`` reads the first reaction's base component only, so the
+    start read is judged by ``_all_converted``, over every distinct base component: each at most a trace at the inlet
+    (BED-BASE-TRACE) or converted at least BED-CONV-FULL. A second base component that the bed converts in part, or
+    whose outlet flow cannot be read, lets the search run, as does a first one not yet lit off; one at a trace does
+    not, and a read that is not known is never read as converted."""
+    laws = [SimpleNamespace(base="Comp-A"), SimpleNamespace(base="Comp-B"), SimpleNamespace(base="Comp-A")]
+
+    def read(fed_b, left_a, left_b, known=True):
+        return {"known": known,
+                "inlet": {"flows": {"Comp-A": 2.0, "Comp-B": fed_b, "Comp-N": 98.0 - fed_b}},
+                "outlet": {"flows": {"Comp-A": left_a, "Comp-B": left_b, "Comp-N": 98.0 - fed_b}}}
+
+    assert rs._all_converted(read(5.0, 1e-4, 1e-3), laws, 1e-4, 0.999)  # both at least 0.999 converted
+    assert not rs._all_converted(read(5.0, 1e-4, 4.0), laws, 1e-4, 0.999)  # the second base 20 % converted
+    assert not rs._all_converted(read(5.0, 1e-4, None), laws, 1e-4, 0.999)  # its outlet flow unknown
+    assert rs._all_converted(read(0.005, 1e-4, 0.005), laws, 1e-4, 0.999)  # the second base at a trace (5e-5)
+    assert not rs._all_converted(read(5.0, 1.0, 1e-3), laws, 1e-4, 0.999)  # the first not lit off (50 %)
+    assert not rs._all_converted(read(5.0, 1e-4, 1e-3, known=False), laws, 1e-4, 0.999)
+
+
+class _SteadyClimb(_Shaped):
+    """The exit rises by 3 K at each doubling from 380 C at 64 m3, more than BED-SIZE-TOL-K. Stand-in numbers, not
+    HYSYS results."""
+
+    def shape(self, V):
+        return 0.5, 80.0 + 3.0 * _k(V)
+
+
+def test_a_closed_loop_bed_that_climbs_by_more_than_its_tolerance_at_each_doubling_is_not_ended_early() -> None:
+    """N6 of the advising session's word of 15:23 UTC on 4 Dec: called at 64 m3, 380 C under a limit of 400 C, the stand-in's exit climbs
+    3 K at each doubling, more than BED-SIZE-TOL-K (1 K) closer than the best trial so far, so no doubling counts
+    towards two steps no closer. After the first steps (an eighth, a quarter and a half of a doubling) it doubles five
+    times, and the secant then steps into the band, at 2**6.33 times its start."""
+    _built, record, releases = _closed_from(_SteadyClimb, V0)
+    [bed] = record["result"]["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "in_band"
+    ks = [_k(t["volume_m3"]) for t in bed["trials"]]
+    assert ks == pytest.approx([0.0, 0.125, 0.375, 0.875, 1.875, 2.875, 3.875, 4.875, 5.875, 5.875 + 1.375 / 3.0])
+    assert 398.0 <= bed["outlet_temperature_C"] <= 400.0 and releases == 9
+
+
+class _Jump(_Shaped):
+    """The exit 390 C at 64 m3, rising 2 K at each doubling, and 20 K hotter from 2**0.3 times that on (a jump past the
+    band, which no length reads inside). ``shift`` (K) is added to every reading from the release ``warm_from`` on.
+    Stand-in numbers, not HYSYS results."""
+
+    shift, warm_from = 0.0, None
+
+    def shape(self, V):
+        k = _k(V)
+        warm = self.shift if self.warm_from is not None and self.step_releases >= self.warm_from else 0.0
+        return 0.5, 90.0 + 2.0 * k + (20.0 if k >= 0.3 else 0.0) + warm
+
+
+def _later_writes(record):
+    """The bed's trials after its first pass that the search wrote (not a pass's start read), and the least volume at
+    which the first pass read the exit past the limit of 400 C."""
+    [bed] = record["result"]["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    past = min(t["volume_m3"] for t in first if t["outlet_temperature_C"] > 400.0)
+    later = [t for t in bed["trials"] if t["pass"] > 1]
+    starts = {t["pass"]: t for t in reversed(later)}  # each later pass's first reading
+    return [t for t in later if t is not starts[t["pass"]]], past
+
+
+def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_past_in_an_earlier_pass() -> None:
+    """(B) of the advising session's word of 15:32 UTC on 4 Dec: the stand-in's exit jumps past its band at 2**0.3
+    times its start, so no pass meets it (a budget of four trials), and nothing else moves in this one-bed loop.
+    Each later pass starts where the one before left the bed and reads it as before, within BED-SIZE-TOL-K, so the
+    length that the first pass read past the limit stays a bound: the later passes write lengths below it (a step
+    that would reach it goes to the geometric middle), none at or beyond it, and no pass records a lapse."""
+    _built, record, releases = _closed_from(_Jump, V0, params={"trial_budget": 4})
+    result = record["result"]
+    assert len(result["passes"]) == 12 and not result["settled"]
+    writes, past = _later_writes(record)
+    assert writes and all(t["volume_m3"] < past for t in writes)
+    assert all(s["bound_lapsed"] is None for p in result["passes"] for s in p["beds"])
+
+
+def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_only_where_further() -> None:
+    """(B), the loop that moves towards the limit, at the level of ``_bound_lapse`` (a one-bed stand-in cannot move
+    between passes: its start read triggers no release): the bound lapses only where the start reads further from
+    its limit than the latest known read of the same length by more than the tolerance (BED-SIZE-TOL-K), under
+    either bound. It stays where the start reads closer to the limit (the loop moved towards it), the same within
+    the tolerance, unknown, or at a length that no earlier read of the call holds."""
+
+    def at(length, T, known=True):
+        return {"known": known, "length_m": length, "outlet_temperature_C": T}
+
+    earlier = [at(2.0, 390.0), at(3.0, 410.0), at(2.0, 395.0)]
+    assert rs._bound_lapse(earlier, at(2.0, 397.0), 1.0, 1.0) is None  # closer to a maximum: the bound stays
+    assert rs._bound_lapse(earlier, at(2.0, 394.5), 1.0, 1.0) is None  # 0.5 K further, within the tolerance
+    assert rs._bound_lapse(earlier, at(2.0, 393.5), 1.0, 1.0) == {"length_m": 2.0, "read_before_C": 395.0,
+                                                                  "read_now_C": 393.5}
+    assert rs._bound_lapse(earlier, at(2.5, 380.0), 1.0, 1.0) is None  # no earlier read of that length
+    assert rs._bound_lapse(earlier, at(2.0, 380.0, known=False), 1.0, 1.0) is None
+    assert rs._bound_lapse([at(2.0, 205.0)], at(2.0, 207.0), -1.0, 1.0)["read_now_C"] == 207.0  # a minimum
+    assert rs._bound_lapse([at(2.0, 205.0)], at(2.0, 203.0), -1.0, 1.0) is None
