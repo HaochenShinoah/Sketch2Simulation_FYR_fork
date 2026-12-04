@@ -39,6 +39,12 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
     - The marker has named the run since 16:26:43: run id 20261204T162641Z-bc2de1, deadline Sat 5 Dec 04:36:42 UTC. One evaluation may overrun the deadline by up to about 131 min, by the launcher's own figure.
   - The launcher's first lines: the crash drill comes after search row 110 of 220. The Morris rows end at row 45, and A4's check wants the drill in rows 74 to 146.
   - A-S1's watch and the marker's copies have run in the background since 16:26:52. Both were reported to the advising session at about 16:27.
+  - THE PHASES: screening from row 2 (16:28:23); init from row 46 (16:32:24), with A2's record at 16:31:46; eps_pair from row 60 (16:33:24); backbone from row 118 (16:54:28).
+  - THE DRILL AT ROW 110, WITH A4'S DECISION, "CONTINUE", FROM THE MODEL (reported to the advising session at 17:08):
+    - 17:05:29: after search row 110, before eval 171, the launcher ended HYSYS PID 45912; the end took 2.6 s. Eval 171 failed with `com_error`. HYSYS restarted as PID 39092; the session log has 1 restart.
+    - 17:06:13: A4's trigger, kind crash, on evals 162 to 171, phase COBYQA backbone.
+    - 17:06:47: A4's decision: continue; source llm, 1 try, 34.7 s, call id 20261204T170613Z-1c6e0b. Its reason: the nine points before had converged, so the crash looks isolated, and the simulator had already restarted, so a reset would add nothing. Applied before eval 172: nothing beyond the G2 ladder.
+    - At 17:07:03: 173 rows and 173 paper-ledger rows; only A-S1's marker stands; `run.err.txt` is empty.
 
 - THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
   - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
@@ -2773,7 +2779,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38 and 16:40; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40 and 17:07; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2794,7 +2800,7 @@ OWED:
     - (c) the docstring of `OutletPlace.term` gives a bench unit's term as its example; a neutral one is wanted, for the audit;
     - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
     - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
-    - (c), (d) and (e) MADE from 16:41 in this worktree, NOT COMMITTED, as the low points of 113.3 below (the same rule: tests first, after the marker falls):
+    - (c), (d) and (e) MADE from about 16:38 in this worktree (CORRECTED: the push of 16:40 said 16:41, a time after the push), NOT COMMITTED, as the low points of 113.3 below (the same rule: tests first, after the marker falls):
       - (c) `OutletPlace.term`'s docstring gives the form `<unit id>:<port>:no_flow`;
       - (d) in `test_acceptance.py`: a factor written as text (one more case of the table of the term's form), an empty `add_outlets` list, and a negative flow judged by its size (five cases);
       - (e) the deadline test of `test_record_check.py` now also shows item 1 failing 729, 731 and 1000 min.
