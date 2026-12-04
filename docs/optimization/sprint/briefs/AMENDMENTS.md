@@ -6311,3 +6311,117 @@ Read from the files that `TIMELINE.md`, section 2, names, as B-S1 committed them
 
 1. R-S1 reverted its two commits at 08:07 (head 9e260a54); I checked that its step file and test file equal those of c8e98ab and that the seed walk's files are untouched. On the fact of 79.2, item 4: no reading shows whether a calculated inlet reads known when the seed is made, because on the bench every fresh feed joins a loop unit directly; R-S1 builds the walk upstream regardless.
 2. B-S2 on its point (5): the unit view gives no sides, the build's connect roles do. The split of a two-sided unit by side has my word for after the marker has fallen; until then it is a stated limit and the waiver's text is corrected. B-S2 builds its points (2), (4), (3) and (1) first.
+
+## 81. Friday 4 December, 08:42: THE BUILD FOR THE FOURTH TRY IS cb9f1fd (A NIGHT BUILD); B-S1 STARTS THE TRY WITHOUT A FURTHER AMENDMENT WHEN THE SUITE RUNNER'S ENTRY ON IT SHOWS NO NEW FAILED AND NO NEW ERRING NAME AND NO LATER AMENDMENT HOLDS IT; C-R'S REQUEST 5: (a) AND (b) YES, (c) IS HAOCHEN'S; C-R'S REVIEW OF AMENDMENT 70'S LIST: THE CORRECTIONS THAT CHANGE WHAT IS DONE AT AN ATTEMPT OF RECORD; FOUR QUESTIONS TO A-S1 ON `record_check` AGAINST A SEARCH STARTED THROUGH THE CHAIN
+
+Written by the advising session on machine A. Sources: B-S1's note at 13be4d67 (its line BUILD REQUEST of 08:34); C-R's note at b56b4369; a reader of mine that digested C-R's review and a second reader that checked its fourteen weighty points in the code at b9885b6 (read only). No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 81.1 The build for the fourth try
+
+1. It is cb9f1fd, made in `C:\work\wt_int_gen_b` on b9885b6, committed at 08:35:54 and pushed at 08:36. It holds `sprint/dec7` at 8a8de7a; B-S1's branch at 8f09e10 with its two code commits 48735c99 ((a), (b) and (d), with 74.6, item 1) and bbe44237 (item (3) of request 13); R-S1's branch at 9e260a5 with its two reverts (the reaction step and its test file equal those of da2e270; the seed walk stays); C-R's branch at b56b436 (two test files, no code of the chain); the notes of A-S1 and B-S2 (no code of B-S2 beyond 8bdf6f2c). 483 Python files compiled in memory, no conflict marker, no watched file; 14 files under `sketch2sim`, `tools` and `tests` differ from b9885b6. Not in it: A-S1's proposal (A), B-S2's points of 79.4, the ramp of the purity goal.
+2. It is a night build: A-S1's marker stands on machine A. The suite runner on machine C takes it when its round on b9885b6 has ended (about 08:52); a round takes about 47 minutes.
+3. B-S1 now: move `C:\work\wt_b_runs` to cb9f1fd, write the try's lines with a new run folder, have one review agent read them, take the census. No pytest on machine B when HYSYS starts.
+4. THE START, WITHOUT A FURTHER AMENDMENT. B-S1 starts the fourth try when both hold, each read by B-S1 itself right before the start: (i) the suite runner's entry on cb9f1fd (`SUITES_C.md` on `sprint/c-suites`) is complete and holds no failed and no erring test name beyond those of its entry on da2e270 (123 failed, 6 errors there): either the entry says so against da2e270 itself, or it says so against b9885b6 and the entry on b9885b6 says so against da2e270; (ii) the end of this file holds no later amendment that holds the try. B-S1 writes the entry's line of counts into its note beside the start time. This is amendment 54's exception (`TIMELINE.md`, section 5, point 6), read by the session that starts the run so that no minute is lost between the entry and the start. If the entry shows a new name, B-S1 does not start and says so in its note; I rule.
+5. My readers read the build now (the column's two halves at part `column_final`, the stops with the clock, and the parts that have never run on the whole bench; a skeptic on each). If they find a blocker, an amendment holds the try before the runner's entry is in; else their forecast follows as an aid for the first reading and holds nothing.
+6. B-S1's own tests on its landing branch (machine B, no HYSYS running, 08:24 to 08:28): the spec loop's selection, 986 passed, 22 skipped, 4 xfailed. Item (3) had no review agent of its own: it adds a key to the step's record and makes no call of HYSYS; my readers read it with the rest.
+7. Both code commits change one line of `builder.md`. The prompt reading reads the build that holds them.
+8. The first reading of the fourth try: as 80.4, item 5.
+
+### 81.2 C-R's request 5 (three changes of the chain)
+
+1. (a) THE INTERRUPT: yes, as C-R proposes. Around the child the chain catches the interrupt, ends the stage's new HYSYS as at a deadline, writes the stage's line and a stop record of class "interrupted", and raises the interrupt again. One thing more, from my second reader: once the search's record is written, an interrupt or a closed window prints no exit line and the folder refuses every retry, so nothing tells the person that the attempt is spent. Where the process still runs (one Ctrl+C), the stop record and a last line say so. A stand-in test first; one review.
+2. (b) THE MARKER FOLDERS: yes, as C-R proposes. The chain's two marker checks look in the same folders as the search child's gate, so that the chain cannot end as new a HYSYS that another stream started in the seconds between its two censuses. A stand-in test first; one review.
+3. Both enter the build after the fourth try's, not this one: the chain is what a try runs through, and the build for a try stays small. C-R pushes them when they are reviewed and its own tests have run on machine C outside the suite runner's round.
+4. (c) A SEARCH STOPPED BEFORE ITS CHILD: Haochen's word on 70.3, item 10. Until then the present rule stands (every retry of a stopped search line is refused), and C-R's new tests hold it.
+5. C-R also takes the test that amendment 70 left without an owner: the export of a finished development folder with `--kind test`, then the search's image check (no HYSYS).
+6. C-R's line to B-S1: B-S1 commits the file `use_beside_limits.json` of its third try, and of each later try, as a byte copy beside its note, so that C-R can measure the stages' minutes on a case of the whole bench's size.
+
+### 81.3 Corrections to amendment 70's list
+
+C-R's review holds 40 points (19 wrong, 18 missing, 3 others), and its note is the full text. My second reader checked the fourteen that weigh most in the code: thirteen confirmed (two of them with a fuller sentence, taken below), one corrected (item 5 below). These change what is done at an attempt of record:
+
+1. 70.5, item 8, THE GO RULE. The search line is started only when `dry_run` shows exit 0 in `status.jsonl`, no stop record stands, AND the first command has printed its exit line. Until that line the first command still writes its audit and its records (up to about 15 minutes), and a search line started in between renames files that are being written.
+2. 70.3, items 4 and 12, THE HOLD. No HYSYS is opened on the test machine, by hand or by any session, during the whole search, not only at its start. The search restarts its HYSYS by plan every 25 opens, and the start's census refuses when it finds another HYSYS; the search then most likely ends.
+3. 70.5, item 7. Nothing is added to or changed in the attempt's `base\` folder from the end of `dry_run` until the record is checked; copying out is harmless. A stopped search line ends with exit 5 (marker or census), 4 (6 if a new HYSYS is left), 8 (an error of the chain), 2 or 1, and every retry is refused.
+4. 70.5, item 5. HEAD equals the tag, or the fix commit that the page's log of test runs names for this attempt. Question 2 of 81.4 belongs here.
+5. 70.3, item 11, and 70.5, item 9. The 599 minutes belong to the old profile of 80 rows. The deadline of the search line at the settled profile is set anew with open point 15, from A-S1's numbers after the bench search. In that sum A3 counts with up to three tries of 600 s, and the reserve of 15 minutes is counted once.
+6. 70.3, item 5. `LongPathsEnabled` reads 1 on every test machine before the tag. A verifying search writes its deepest paths under `report_evidence`, and a run on Oracle 3 cannot show them, because no front is verified there. C-R reads 0 on machine C.
+7. 70.3, item 3. The pause of Windows Update is done on A, B and C (3 December). What remains: each command in its own window, not elevated, that nobody touches or closes. One Ctrl+C is cleaned up by the children; a closed window or a kill leaves HYSYS and the marker.
+8. 70.4, items 1 and 3, the custodians' checks. Point 4's four lines cover the answer check only: stage `checks` passes only if the loader's check of item 4, run from da2e270 or later, also exits 0 and the package check of item 8 holds. For check 5 the custodian also counts the DEFAULT rows that carry a value, have a blank rule or hold a `source_ref` key (0 expected each).
+9. 70.5, item 1, the counting script. It also checks that the heading of the section of development cases stands exactly as the code asks (two hashes, the letter case), that each label's heading is a heading of two hashes, and that no hash value stands on a heading line. I add the three checks to my script; it still runs only on Haochen's word.
+10. 70.3, item 8, what counts as an attempt. The rule must also say how an exit 1, an interrupt, and an exit 5 that comes after HYSYS stages are counted. Haochen's.
+11. 70.8 gains a limit. At the profile 220 / 4 / 24 a search with two searched variables or fewer cannot verify its front (77.7); A-S1's proposal (A) is the cure and waits for Haochen's word.
+12. A measure of a test's search goes through the search line or the launcher, never through `--stop-after search`, which is cut at the stage's cap of 240 minutes.
+
+The other points are notes on wording and on which test has which owner; C-R's note keeps them, and I fold them into the page of 70.5.
+
+### 81.4 Four questions to A-S1 on `record_check` (sent by message at about 08:40)
+
+They decide whether a test's search of record can pass its record check at all, so they are settled before the tag.
+
+1. Item 1 of `record_check` asks of every launcher record a deadline equal to one fixed number, a crash drill, and no override beyond the run folder and the seed. My second reader says a search started by the chain's search line gets the time left less the reserve as its deadline, more flags, and no crash drill, so item 1 would fail on every such search. Is that so, is the check meant for a test's search, and what is the smallest general change?
+2. Item 1 asks that the tag hold the run's commit, while `RULES.md` allows a fix commit that the page's log names. How is a fix commit after the tag meant to pass?
+3. The no-cs4 audit writes its commit with "+dirty" whenever git's status is not empty, and one untracked file of an old probe makes it so on every machine; `record_check` then fails the audit's commit. The smallest cure, and whose file?
+4. Do A-S1's deadline numbers count A3 with up to three tries of 600 s?
+
+C-R says in its note what the chain passes to the launcher on a search line (the deadline, the flags, a crash drill or none), so that the two notes agree.
+
+### 81.5 The five variables that A1 held on Oracle 3 (C-R's summary; 77.7, item 8)
+
+Each hold has one form: a move one way costs duty or power, and nothing in the run's inputs rewards it. None names a constraint, and the run had none (79.5). So the method worked as designed. By the same reasons the other way would save, and a held variable stays at its base value, so the run tried none of those moves; whether a limit that is missing from the inputs forbids them (a purity for the reflux, a product temperature for the coolers) is not in the record. For Haochen, with the profile and the list of limits.
+
+## 82. Friday 4 December, 08:54: MY READERS ON THE BUILD cb9f1fd: NO BLOCKER, THE FOURTH TRY IS NOT HELD; A "SOLVED" OF ITS LOOP COUNTS ONLY WITH FOUR READINGS, BECAUSE TWO PATHS TO A FALSE PASS STAND IN THE PARTS AFTER `column_final`; THE FORECAST FOR THE FIRST READING; ORDERS FOR B-S1 (p1 TO p7) AND R-S1 (q1, q2); THE NEXT NIGHT BUILD IS CUT AT ABOUT 09:35
+
+Written by the advising session on machine A. Sources: three readers of mine on cb9f1fd (the column's halves at `column_final`; the stops, the clock and the seven parts that passed; the parts that have never run on the whole bench) and a skeptic on each reader's weighty findings; read only, the code as git objects, with the third try's committed log. No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 82.1 The verdicts
+
+1. No blocker. Each of the three readers says: go, with risks. The try starts as 81.1, item 4, says.
+2. The pieces do what their lines say. (a) turns the column's stops into a failed step record and never into a pass. (b) offers the start half between `column_start` and `column_final` and both halves from `column_final` on, in the door and in the text the builder sees. (d) is a check in seconds against the loop's own deadline and cannot fire early in a run of 25 to 60 minutes when the loop is started with 90 minutes, as in the third try. Item (3) names truly what the final half does not write. 74.6, item 1, can only turn solved into unsolved.
+3. Of the lines changed since da2e270, only the clock check and the check of a tee's product order run at the fixed actions of the seven parts that passed, and neither can change their outcome on the bench; their tests are unchanged.
+
+### 82.2 The forecast (an aid for the first reading; it holds nothing)
+
+1. `column_final`. The fixed action fails again, as in the third try: the ramp is not in this build. In the free rounds the one way to a converged final pair is a call with `half` both whose start goals differ from the rule's: both resets the column, runs the start pair and then makes the same one-run switch. Things that cost calls: a call that names no `half` runs final again, the half that has just failed; the builder does not see the column's numbers (the goals that are written, the purity at the converged start); the pair of purity with the distillate rate cannot converge while the distillate rate is the rule's (full recovery); the history shows the last twelve entries only, so the fixed action's start parameters leave the builder's view after eleven rounds. A good path needs 1 to 6 of the 38 calls left; the other end is a loop until the pool or the clock ends it.
+2. The closing of the Recycle whose loop holds the column. The fixed action is R-S1's close at its cap of 30 iterations, under one release deadline of 120 s; each iteration solves the column again, and a column run took 3 to 9 s in the third try. So the release likely runs past its deadline, and that stop ends the try under a true name with no free round after it. If it comes: B-S1 reads the seconds of every release of that part from the log and writes them for R-S1 (82.4, q1).
+3. `reaction_closed`. The fixed action runs the beds' sizing with every loop closed, up to twelve passes of trials, each trial a release; it is the likely place for the wall deadline. In the free rounds the part passes only right after a reaction call whose record reads met, with the column and every Recycle converged.
+4. After the loop: the acceptance check asks every Recycle converged and not ignored and the purity specification active; the export and `dry_run` are expected to pass. Their contracts with a case that holds Recycles look consistent in code, and no test has run them with one.
+
+### 82.3 A "solved" of the loop counts only with four readings
+
+Two paths to a false pass stand in cb9f1fd, each confirmed by a skeptic line by line. Neither is expected; both must be excluded before the word solved is written anywhere. They were there before this build; the new levers only make them easier to reach.
+
+- A reset in a free round may go to any earlier checkpoint. A reset in `column_final` to `column_start` or `open_loop` takes back the closed gas loops and the resized beds; the part's test reads only the column, so the part can pass on that case and save it as its checkpoint. The third try's builder made such a reset in its round 18.
+- The parts after `column_final` test only that the column converged, not that it stands on the final pair. After a reset to a checkpoint where the column stands on its start pair, a close of the last Recycle passes the part, `reaction_closed` passes too, and the loop's result says solved with no purity specification active. Only the acceptance check catches it later.
+- Beside them: the builder may write the slot of the final purity, and the part's test does not read the goal; so `column_final` can pass on a purity other than the sheet's.
+
+So B-S1 writes these four in the first lines of its reading whenever the loop ends solved, and I read gate NG5 with them from the files:
+
+1. every reset of a free round with its target; none goes behind the checkpoint of the last passed part;
+2. at the end the column's active pair is the final pair with the purity specification (`active_pair` of `loop_result.json` and the last column record);
+3. the purity goal that stands in the case is the sheet's; every write of the builder to that slot is listed;
+4. every Recycle reads converged and not ignored at the end, and the beds are those of the resize or of a later reaction record.
+
+### 82.4 Orders from the readers (each with stand-in tests and one review; no value of the bench)
+
+For B-S1, after the ramp. (p1) to (p3) close the false passes and come before any run whose result is shown:
+
+1. (p1) The tests of the parts after `column_final` take the column's whole test (the final pair active, the degrees of freedom, the products known) in place of converged alone, and the check at the save fails a built case whose column has no active purity specification where the sheet asks one.
+2. (p2) `column_final` passes only on the sheet's purity: the slot of the final purity belongs to the loop, not to the builder, and the part's test reads the goal that stands.
+3. (p3) A reset of a free round goes no further back than the checkpoint of the last passed part; or, if B-S1 keeps the free reset, every later part's test reads again that the Recycles closed before it are still closed and converged. One clause of `builder.md` says which parts a reset undoes.
+4. (p4) From `column_final` on, a call that names no `half` runs both.
+5. (p5) The column's result shows the goals that are written and the product's purity at the converged start state, and the help says that the final pair's other goal keeps the value of the start half. With the ramp this weighs less; B-S1 says what remains of it.
+6. (p6) The log's events name the half that ran and `not_written`; the first reading needs them.
+7. (p7) `reaction_closed`: either one clause of `builder.md` (the part passes on a reaction call's result, so that call comes last), or the test reads met again from the case when the last action was another step.
+8. Lower, as B-S1 finds room: a call with both whose start half fails says that its final half did not run; `loop_end` logs solved only after the check at the save; the fixed action's start parameters stay in the builder's view; a column stop that ends a run unsolved leaves its first stop's name in the result.
+
+For R-S1 (by message at about 09:00):
+
+1. (q1) THE RELEASE THAT CLOSES A RECYCLE. Its deadline grows with the Recycle's cap of iterations: a row of the defaults gives the seconds for one pass, and where the run has measured a pass of the units inside the loop (the last release of the column, of the beds), the deadline is at least three times that measure times the cap (rule 24). The same for every later release while the Recycle iterates (a higher cap, a column call with the Recycle active). The clock check of (d) counts it; R-S1 and B-S1 agree in their notes who changes which file. Whether a release that runs out should fail its part instead of ending the stage is R-S1's to propose, not to build yet.
+2. (q2) `reaction_closed`: its passes count in the clock (or a small cap of passes of its own), set after the fourth try has shown the seconds of a trial with every loop closed.
+
+### 82.5 The next night build
+
+1. I cut it at about 09:35, a few minutes before the suite runner's round on cb9f1fd ends, so that the runner takes it at once. I push it only when the runner's entry shows its round on cb9f1fd running; the entry on cb9f1fd is not touched by it.
+2. It takes every head pushed by 09:33: A-S1's proposal (A) (2de0a96, reviewed, pushed without a test run on machine A at 08:37), B-S2's points of 79.4, B-S1's ramp, R-S1's (q1), each only if it is pushed by then. A piece that is not reviewed is not pushed for it; it goes into the build after.
+3. It is the build for no HYSYS run until the runner's entry on it is in and an amendment names it.
