@@ -86,7 +86,10 @@ shown for them. No answer is refused because of cards; the choices that the agen
 keep the ids that it names (``cards``), and their origin stays ``llm``. The block's
 ``inputs``, and those of a ``questions.json`` written after the call, get the card file's
 SHA-256 and the embedding model, and the call record the switch and the retrieval's record.
-With the switch off, the prompts, the schema and every file are as they were.
+A failed retrieval, or an exception of what follows it (the ids, the block, the schema; the
+call site's own try, the page, section 3, item 11, as amended at 123), gives a call with no
+card block and no field ``cards`` whose record names the error's class. With the switch off,
+the prompts, the schema and every file are as they were.
 
 Exit codes (the numbers of ``spec_loop/__main__.py``, ``EXIT``): 0 the block is written;
 2 a refused input; 6 a named stop (``questions.json``); 8 an error of this code or of the
@@ -102,7 +105,7 @@ import re
 import sys
 import traceback
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -125,10 +128,13 @@ from ._harness import (
     card_switch,
     cards_field,
     cards_on,
+    failed_retrieval,
     named_cards,
     retrieve_cards,
     run_agent,
+    wall_clock,
     with_card_lines,
+    with_card_lines_where_read,
 )
 
 AGENT = "basis"
@@ -159,7 +165,8 @@ BASIS_BUDGET_S = 1500.0
 """The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
 stage ``basis`` a cap of its own (C-R's, 30 minutes, with no grace), and three tries of the
 pin's 600 s could fill it; with this budget no try starts that could not end inside 25
-minutes, so the named stop and its ``questions.json`` are written before such a cap."""
+minutes, so the named stop and its ``questions.json`` are written before such a cap. With the
+cards on, the time of the retrieval (its embedding call) comes out of this budget."""
 
 UNIT_VIEW = Path("fork/logs/step7_unit_view.json")
 TOPOLOGY = Path("fork/logs/step9_topology.json")
@@ -2245,6 +2252,17 @@ def _inputs(sheet: Sheet, record: ForkRecord) -> dict[str, str | None]:
     }
 
 
+def _on_call(
+    plan: Plan, retrieval: Any, parts: Mapping[str, Sequence[int]], system: str
+) -> tuple[Plan, str, str, dict[str, Any], dict[str, Any]]:
+    """Step 1, with the agent's cards on: the plan with the ids shown and the card keys of its
+    inputs, the system prompt, the user prompt with the card block, the per-call schema, and
+    the record that goes to ``run_agent`` as ``retrievals``."""
+    cards = PlanCards(retrieval, card_ids(retrieval, parts["package"]), card_ids(retrieval, parts["column"]))
+    plan = replace(plan, inputs={**plan.inputs, **card_inputs(retrieval)}, cards=cards)
+    return plan, system, user_prompt(plan), answer_schema(plan), dict(retrieval.record)
+
+
 def run_basis(
     run_folder: Path,
     answers_path: Path,
@@ -2435,12 +2453,6 @@ def run_basis(
     required_base = sheet_species(sheet)
     partial = str(seam.condenser_type(record.build, column, sheet.answers)) == "partial"
     asks = asks_for(record, copied, column)
-    cards = None
-    if cards_on(ctx, AGENT):  # step 1: the retrieval right before the call, for the parts asked
-        queries, parts = card_queries(asks, record.types[column])
-        retrieval = retrieve_cards(ctx, AGENT, queries)
-        cards = PlanCards(retrieval, card_ids(retrieval, parts["package"]), card_ids(retrieval, parts["column"]))
-        inputs = {**inputs, **card_inputs(retrieval)}
     plan = Plan(
         record=record,
         sheet=sheet,
@@ -2450,19 +2462,34 @@ def run_basis(
         required=tuple(required_base),
         partial=partial,
         inputs=inputs,
-        cards=cards,
     )
+    retrievals, budget = None, BASIS_BUDGET_S
+    if cards_on(ctx, AGENT):  # step 1: the retrieval right before the call, for the parts asked
+        start = wall_clock()
+        queries, parts = card_queries(asks, record.types[column])
+        try:  # the call site's own try (the page, section 3, item 11, as amended at 123)
+            system = system_prompt(cards=True)  # first: a build may hold the card lines' file out (section 6, item 6)
+            retrieval = retrieve_cards(ctx, AGENT, queries)
+            plan, system, user, schema, retrievals = _on_call(plan, retrieval, parts, system)
+        except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
+            failed = failed_retrieval(error, len(queries))
+            lines = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
+            plan, system, user, schema, retrievals = _on_call(plan, failed, parts, lines)
+        inputs = plan.inputs
+        budget -= wall_clock() - start  # the retrieval's time comes out of the call's budget
+    else:
+        system, user, schema = system_prompt(), user_prompt(plan), answer_schema(plan)
     outcome = run_agent(
         agent=AGENT,
         ctx=ctx,
-        system_prompt=system_prompt(cards=cards is not None),
-        user_prompt=user_prompt(plan),
-        schema=answer_schema(plan),
+        system_prompt=system,
+        user_prompt=user,
+        schema=schema,
         schema_name=SCHEMA_NAME,
         validate=lambda parsed: check_answer(parsed, plan),
         fallback=lambda reason: None,  # no fallback in code (STRUCTURE.md 4.3 and 5)
-        budget_s=BASIS_BUDGET_S,
-        retrievals=cards.retrieval.record if cards is not None else None,
+        budget_s=budget,
+        retrievals=retrievals,  # only when the agent is on
     )
     if outcome.source != "llm":
         last = list(outcome.errors[-1]) if outcome.errors else []

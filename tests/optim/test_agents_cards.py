@@ -1,20 +1,23 @@
 """The handbook hook of the agents' harness, the off pins of B-S2's three wired agents, and the
 steps that wire them (``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 3 to 5; amendment 119,
-119.3). A fake model and B-S2's own stand-in retrieval with made-up cards: no test calls the
-model or the embedding service. Only the last tests import K-S1's module (``agents.handbook``),
-to pin B-S2's query and fragment lines against its helpers; they skip where it is not in the
-tree, and one other test puts a made-up module in its place."""
+119.3, 123.3). A fake model and B-S2's own stand-in retrieval with made-up cards: no test calls
+the model or the embedding service. The steps that take K-S1's helpers (``agents.handbook``)
+get K-S1's module where it is in the tree (a build) and a made-up module in its place where it
+is not (B-S2's branch: the fixture ``tool_module``); the last tests pin B-S2's lines and that
+made-up module against K-S1's module, and skip where it is not in the tree."""
 
 from __future__ import annotations
 
 import argparse
 import ast
 import dataclasses
+import importlib
 import itertools
 import json
 import sys
 import types
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -284,35 +287,55 @@ def _returns(value):
     return lambda ctx, agent, queries: value
 
 
+def failed_record(error_class):
+    """The record of a failed retrieval (amendment 123, 123.3, item (a))."""
+    return {
+        "seqs": [], "ids": [], "mode": "exact_only", "card_file_sha256": None, "embedding_model": None,
+        "error_class": error_class,
+    }
+
+
 @pytest.mark.parametrize(
     "tool, error",
     [
         (_raises(Boom("the service is down")), "Boom"),
         (_raises(TimeoutError()), "TimeoutError"),
         (_raises(PinMismatch("another embedding model")), "PinMismatch"),
-        (_returns("retrieved"), "RetrievalShapeError"),
-        (_returns(types.SimpleNamespace(cards=(), ids=(), by_query=(), block="", record={})), "RetrievalShapeError"),
-        (_returns(types.SimpleNamespace(cards=(), ids=(), by_query=((), ()), block=None, record={})), "RetrievalShapeError"),
     ],
 )
-def test_every_exception_of_a_retrieval_gives_a_retrieval_with_no_card_that_names_its_class(tmp_path, tool, error):
-    """Section 3, item 11: each wired call site catches every exception of the lazy import and of
-    retrieve; the call then runs with no card block and no field cards."""
+def test_every_exception_of_a_retrieval_gives_a_failed_retrieval_that_names_its_class(tmp_path, tool, error):
+    """Section 3, item 11, as amended at 123: once the agent is on, retrieve_cards never raises;
+    a failure gives the harness's failed retrieval: no card, the mode exact_only, the error's
+    class and never its text."""
     ctx = AgentContext(tmp_path, cards=frozenset({"basis"}), handbook=tool)
     got = h.retrieve_cards(ctx, "basis", [("any", None, "property_package"), ("column", None, "feed_stage")])
-    assert isinstance(got, h.FailedRetrieval)
-    assert (got.cards, got.ids, got.by_query, got.block, got.seqs) == ((), (), ((), ()), "", ())
-    assert got.record == {"error": error}
+    assert isinstance(got, h.FailedRetrieval) and got == h.failed_retrieval(error, 2)
+    assert (got.cards, got.ids, got.by_query, got.block, got.mode, got.seqs) == ((), (), ((), ()), "", "exact_only", ())
+    assert got.record == failed_record(error) and "service" not in json.dumps(got.record)
     assert h.card_ids(got) == () and h.cards_field(h.card_ids(got)) is None
     assert h.card_inputs(got) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
 
 
-def test_a_failed_lazy_import_of_the_tool_gives_a_retrieval_with_no_card(tmp_path, monkeypatch):
+def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
+    assert h.failed_retrieval(Boom("x"), 3) == h.failed_retrieval("Boom", 3)
+    assert h.failed_retrieval(KeyError("card_id"), 0).by_query == () and h.failed_retrieval("X", 1).by_query == ((),)
+    assert h.failed_retrieval("X", 1).record is not h.failed_retrieval("X", 1).record  # a fresh dict each time
+
+
+def test_the_retrieval_is_returned_as_it_is_with_no_check_of_its_shape(tmp_path):
+    """Amendment 123, 123.3, item (a): retrieve_cards checks no shape of what the callable returns;
+    each wired call site wraps what follows in its own try."""
+    for value in ("retrieved", types.SimpleNamespace(cards=(), by_query=()), None):
+        ctx = AgentContext(tmp_path, cards=frozenset({"reviewer"}), handbook=_returns(value))
+        assert h.retrieve_cards(ctx, "reviewer", [("column", None, "review")]) is value
+
+
+def test_a_failed_lazy_import_of_the_tool_gives_a_failed_retrieval(tmp_path, monkeypatch):
     monkeypatch.delattr(agents_package, "handbook", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)  # the import fails
     got = h.retrieve_cards(AgentContext(tmp_path, cards=frozenset({"a1"})), "a1", [("column", "distillation", "reflux_ratio")])
-    assert isinstance(got, h.FailedRetrieval) and got.record["error"] in ("ModuleNotFoundError", "ImportError")
-    assert got.by_query == ((),) and got.block == ""
+    assert isinstance(got, h.FailedRetrieval) and got.record["error_class"] in ("ModuleNotFoundError", "ImportError")
+    assert got.by_query == ((),) and got.block == "" and got.mode == "exact_only"
 
 
 def test_an_interrupt_is_no_failure_of_a_retrieval(tmp_path):
@@ -321,7 +344,41 @@ def test_an_interrupt_is_no_failure_of_a_retrieval(tmp_path):
         h.retrieve_cards(ctx, "basis", [("any", None, "property_package")])
 
 
-WIRED_MODULES = ("_harness.py", "basis_agent.py", "reviewer.py", "a1_variables.py", "a1_slots.py", "live_check.py")
+def test_a_context_without_the_two_fields_reads_as_off(tmp_path, monkeypatch):
+    """Amendment 123, 123.3, item (b): cards_on reads off for a context without the field (None, or
+    a stand-in namespace), and retrieve_cards reads handbook the same way."""
+    for ctx in (None, types.SimpleNamespace(), types.SimpleNamespace(log_dir=tmp_path, cards=None)):
+        assert not h.cards_on(ctx, "basis") and h.retrieve_cards(ctx, "a1", [("column", None, "x")]) is None
+    with pytest.raises(HarnessError):
+        h.cards_on(None, "A2")  # a name that is no wired agent is still refused
+    stand_in = StandIn()
+    made_up = types.ModuleType("sketch2sim.optim.agents.handbook")
+    made_up.retrieve = stand_in
+    monkeypatch.setitem(sys.modules, made_up.__name__, made_up)
+    monkeypatch.setattr(agents_package, "handbook", made_up, raising=False)
+    namespace = types.SimpleNamespace(cards=frozenset({"reviewer"}))  # no field handbook: the tool
+    assert h.retrieve_cards(namespace, "reviewer", [("column", None, "review")]).by_query == ((),)
+    assert [agent for _, agent, _ in stand_in.calls] == ["reviewer"]
+
+
+def test_an_on_call_that_ends_in_an_exception_keeps_its_retrieval(log_dir):
+    """Amendment 123, 123.3, item (d): record_agent_error takes retrievals and writes the same two
+    keys after book; without them its record is as before."""
+    on = AgentContext(log_dir, cards=frozenset({"reviewer"}))
+    call_id = h.record_agent_error(on, "reviewer", Boom("the service is down"), [], retrievals=RETRIEVALS)
+    rec = json.loads((log_dir / f"reviewer_{call_id}.json").read_text(encoding="utf-8"))
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == RETRIEVALS and rec["error_class"] == "Boom"
+    off_id = h.record_agent_error(AgentContext(log_dir), "reviewer", Boom("x"), [])
+    off = json.loads((log_dir / f"reviewer_{off_id}.json").read_text(encoding="utf-8"))
+    assert list(off) == [k for k in keys if k not in ("cards", "retrievals")]
+    with pytest.raises(HarnessError):  # retrievals of an agent that is off
+        h.record_agent_error(AgentContext(log_dir, cards=frozenset({"basis"})), "reviewer", Boom("x"), [], retrievals=RETRIEVALS)
+
+
+TOOL_FILE = "agents/handbook.py"
+"""K-S1's tool, relative to ``sketch2sim/optim``: the one module that the scan below leaves out."""
 
 
 def _module_level(body):
@@ -336,16 +393,25 @@ def _module_level(body):
                 yield from _module_level(inner)
 
 
-def test_no_wired_module_imports_the_tool_at_module_level():
-    folder = Path(h.__file__).parent
-    for name in WIRED_MODULES:
-        tree = ast.parse((folder / name).read_text(encoding="utf-8"))
+def test_no_module_under_optim_imports_the_tool_at_module_level():
+    """Section 3, item 11; amendment 123, 123.3, item (c): every module under sketch2sim/optim
+    except the tool, in place of a fixed list of files."""
+    root = Path(h.__file__).parents[1]
+    scanned = []
+    for path in sorted(root.rglob("*.py")):
+        name = path.relative_to(root).as_posix()
+        if name == TOOL_FILE:
+            continue
+        scanned.append(name)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in _module_level(tree.body):
             if isinstance(node, ast.Import):
                 assert not any(a.name.split(".")[-1] == "handbook" for a in node.names), (name, node.lineno)
             elif isinstance(node, ast.ImportFrom):
                 assert (node.module or "").split(".")[-1] != "handbook", (name, node.lineno)
                 assert not any(a.name == "handbook" for a in node.names), (name, node.lineno)
+    wired = {"agents/_harness.py", "agents/basis_agent.py", "agents/reviewer.py", "agents/a1_variables.py"}
+    assert wired | {"agents/a1_slots.py", "agents/live_check.py"} <= set(scanned)
 
 
 # -- the flag --cards on the two commands of B-S2 (the page, section 4, item 1) -------------------
@@ -394,15 +460,6 @@ def test_each_command_lists_the_flag_and_its_parser_refuses_another_agent(main, 
         main([*_argv(main, tmp_path), "--cards", other])
     assert refused.value.code == 2
     assert "--cards" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("main, own, other", [c for c in COMMANDS if c[0] is rv.main])
-def test_until_its_step_is_wired_a_command_refuses_its_own_switch_before_reading_anything(
-    main, own, other, tmp_path, capsys
-):
-    assert main([*_argv(main, tmp_path), "--cards", own]) == 2
-    assert "not wired" in capsys.readouterr().err
-    assert list(tmp_path.iterdir()) == []  # nothing read, nothing written
 
 
 # -- the off pins (the page, section 4, item 3) -----------------------------------------------------
@@ -488,13 +545,26 @@ class MadeUpRetrieval:
     record: dict
 
 
-class CardStandIn:
-    """B-S2's own stand-in retrieval (section 3, item 11): made-up cards by decision, without any
-    service and any file. A card returned for two queries is shown once, at its first query."""
+def _made_up_card(card, index):
+    """A card as the contract's ``Retrieval.cards`` holds it, from (id, unit kind, topic, text) and
+    up to three numbers (low, high, typical)."""
+    card_id, kind, topic, text, *numbers = card
+    low, high, typical = (*numbers, None, None, None)[:3]
+    return {
+        "card_id": card_id, "unit_kind": kind, "topic": topic, "text": text, "quantity": "made_up", "unit": "-",
+        "low": low, "high": high, "typical": typical, "query": index, "stage": "exact", "score": None,
+    }
 
-    def __init__(self, cards_by_decision=None, model=None):
+
+class CardStandIn:
+    """B-S2's own stand-in retrieval (section 3, item 11): made-up cards by decision (or by what
+    ``key`` takes from a query), without any service and any file. A card returned for two queries
+    is shown once, at its first query."""
+
+    def __init__(self, cards_by_decision=None, model=None, key=None):
         self.cards_by_decision = MADE_UP_CARDS if cards_by_decision is None else cards_by_decision
         self.model = model
+        self.key = (lambda query: query[2]) if key is None else key
         self.calls = []
         self.returned = []
         self.seq = 0
@@ -502,19 +572,12 @@ class CardStandIn:
     def __call__(self, ctx, agent, queries):
         queries = list(queries)
         self.calls.append((agent, queries))
-        found = [self.cards_by_decision.get(query[2], ()) for query in queries]
+        found = [self.cards_by_decision.get(self.key(query), ()) for query in queries]
         first = {}
         for index, cards in enumerate(found):
             for card in cards:
                 first.setdefault(card[0], (index, card))
-        shown = tuple(
-            {
-                "card_id": card_id, "unit_kind": kind, "topic": topic, "text": text, "quantity": "made_up",
-                "unit": "-", "low": None, "high": None, "typical": None, "query": index, "stage": "exact",
-                "score": None,
-            }
-            for card_id, (index, (_, kind, topic, text)) in first.items()
-        )
+        shown = tuple(_made_up_card(card, index) for index, card in first.values())
         block = "\n".join([MADE_UP_HEADING, *(json.dumps({k: c[k] for k in PROMPT_FIELDS}) for c in shown)]) if shown else ""
         seqs = tuple(range(self.seq + 1, self.seq + 1 + len(queries)))
         self.seq += len(queries)
@@ -718,10 +781,29 @@ def test_a_failed_retrieval_runs_the_basis_call_with_no_card_and_its_record_name
     assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]  # no field cards
     assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True)  # the agent is on
     rec = _record_of(folder / "agents", "basis")
-    assert rec["cards"] == ["basis"] and rec["retrievals"] == {"error": "Boom"}
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == failed_record("Boom")
     block = json.loads(result.path.read_text(encoding="utf-8"))
     assert {k: block["inputs"][k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
     assert all("cards" not in c for c in block["choices"])
+
+
+@pytest.mark.parametrize(
+    "retrieval, error",
+    [
+        (types.SimpleNamespace(cards=(), ids=(), by_query=((),), block="", record={}), "IndexError"),  # too few
+        ("retrieved", "AttributeError"),
+        (MadeUpRetrieval((), (), ((), (), ()), 7, "exact_only", (), {}), "TypeError"),  # a block that is no text
+    ],
+)
+def test_an_exception_after_the_retrieval_runs_the_basis_call_with_no_card(tmp_path, retrieval, error):
+    """The call site's own try (section 3, item 11, as amended at 123): an exception of what follows
+    the retrieval (the ids, the block, the schema) gives the call of a failed retrieval."""
+    folder, fake, result, _ = run_basis_on(tmp_path, tb.GOOD, handbook=_returns(retrieval))
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]
+    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record(error)
 
 
 def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
@@ -735,11 +817,425 @@ def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, cap
     assert _record_of(folder / "agents", "basis")["cards"] == ["basis"]
 
 
-# -- B-S2's lines against K-S1's helpers, wherever K-S1's module is in the tree (a build) ------------
+# -- K-S1's module, or a made-up one in its place ---------------------------------------------------
+
+TOOL_NAME = "sketch2sim.optim.agents.handbook"
+STAND_IN_RELATED = "Made-up related cards, for context only (DEFAULT handbook rules, for tests only):"
+STAND_IN_END = "End of the made-up cards."
+
+
+class StandInQuery(NamedTuple):
+    unit_kind: str | None
+    hysys_type: str | None
+    decision: str | None
+
+
+def stand_in_tool() -> types.ModuleType:
+    """A made-up module in the place of K-S1's tool where that is not in the tree (B-S2's branch):
+    the names that steps 2 and 3 take from it (the words under the table of the page's section 5,
+    amendment 123), with the meaning of K-S1's and made-up headings. The last tests pin it against
+    K-S1's module wherever that is in the tree."""
+    tool = types.ModuleType(TOOL_NAME)
+    tool.PROMPT_FIELDS = PROMPT_FIELDS
+    tool.RELATED_HEADING = STAND_IN_RELATED
+    tool.BLOCK_END = STAND_IN_END
+    tool.TYPE_KIND = dict(a1.KIND_OF_TYPE)
+    tool.EXTRA_TYPE_KIND = {"aircoolerop": "air_cooler"}
+
+    def kind_of(hysys_type):
+        if not isinstance(hysys_type, str):
+            return None
+        return tool.TYPE_KIND.get(hysys_type, tool.EXTRA_TYPE_KIND.get(hysys_type))
+
+    def reviewer_queries(hysys_types):
+        out = {}
+        for hysys_type in hysys_types:
+            kind = kind_of(hysys_type)
+            out.setdefault(kind if kind is not None else f"type:{hysys_type}", StandInQuery(kind, hysys_type, "review"))
+        return list(out.values())
+
+    def a1_queries(slots):
+        out = {}
+        for unit_kind, hysys_type, slot in slots:
+            out.setdefault((unit_kind, slot), StandInQuery(unit_kind, hysys_type, slot))
+        return list(out.values())
+
+    def render_block(cards, heading):
+        if not cards:
+            return ""
+        lines = [json.dumps({k: card.get(k) for k in PROMPT_FIELDS}, ensure_ascii=False) for card in cards]
+        return "\n".join([heading, *lines, STAND_IN_END])
+
+    def block_without(retrieval, exclude, heading=STAND_IN_RELATED):
+        skip = set(exclude)
+        kept = [card for card in retrieval.cards if card["card_id"] not in skip]
+        return render_block(kept, heading), tuple(card["card_id"] for card in kept)
+
+    tool.reviewer_queries = reviewer_queries
+    tool.a1_queries = a1_queries
+    tool.render_block = render_block
+    tool.block_without = block_without
+    return tool
+
+
+@pytest.fixture
+def tool_module(monkeypatch):
+    """K-S1's module where it is in the tree (a build), else the made-up one in its place."""
+    try:
+        return importlib.import_module(TOOL_NAME)
+    except ImportError:
+        made_up = stand_in_tool()
+        monkeypatch.setitem(sys.modules, TOOL_NAME, made_up)
+        monkeypatch.setattr(agents_package, "handbook", made_up, raising=False)
+        return made_up
+
+
+# -- step 3: the reviewer's cards (the page, section 5, step 3, with the words of amendment 123) ----
+
+D0_ID = "20261203T000500Z-dddddd"
+REVIEW_OPERATIONS = {
+    "CO1": {"type": "distillation", "feeds": ["S3"], "products": ["S4", "S5"]},
+    "E1": {"type": "heaterop", "feeds": ["S1"], "products": ["S2"]},
+    "E2": {"type": "heaterop", "feeds": ["S5"], "products": ["S6"]},
+    "P1": {"type": "pumpop", "feeds": ["S6"], "products": ["S7"]},
+    "X1": {"type": "madeupop", "feeds": ["S7"], "products": ["S8"]},
+}
+"""A made-up D0 record's operations: two of one kind, one of a kind with no card, one of no kind."""
+REVIEW_QUERIES = [
+    ("column", "distillation", "review"),
+    ("heater", "heaterop", "review"),
+    ("pump", "pumpop", "review"),
+    (None, "madeupop", "review"),
+]
+SHARED = ("MU-A1", "any", "general", "A made-up rule for every kind: about thrice a made-up count.")
+REVIEW_CARDS = {
+    ("column", "review"): (("MU-R1", "column", "reflux_ratio", "A made-up rule: a ratio between two bounds.", 1.15, 1.45), SHARED),
+    ("heater", "review"): (("MU-H1", "heater", "outlet_temperature", "A made-up rule on a made-up limit of 327.5."), SHARED),
+    (None, "review"): (SHARED,),
+}
+"""Made-up cards by (unit kind, decision): they name no process, no product, no species and no book."""
+REVIEW_IDS = ("MU-R1", "MU-A1", "MU-H1")
+
+
+def review_stand_in(cards=None):
+    return CardStandIn(REVIEW_CARDS if cards is None else cards, key=lambda query: (query[0], query[2]))
+
+
+def make_review_run(tmp_path, operations=None, *, name="hashes"):
+    """``test_agents_reviewer.make_run`` with a D0 record under ``d0/``, and ``acceptance.json``
+    naming it (``hashes``), naming another file (``other``) or naming none (``unnamed``)."""
+    run = tr.make_run(tmp_path)
+    d0 = run / "d0" / D0_ID
+    d0.mkdir(parents=True)
+    path = d0 / "d0_record.json"
+    record = {"structure_operations": REVIEW_OPERATIONS} if operations is None else operations
+    path.write_text(json.dumps(record), encoding="utf-8")
+    accept = run / "accept" / tr.ACCEPT_ID / "acceptance.json"
+    acceptance = json.loads(accept.read_text(encoding="utf-8"))
+    acceptance["inputs"]["d0_record_sha256"] = {"hashes": tr._sha(path), "other": "7" * 64, "unnamed": None}[name]
+    accept.write_text(json.dumps(acceptance), encoding="utf-8")
+    return run
+
+
+def run_review_on(tmp_path, *script, run=None, handbook=None, cards=frozenset({"reviewer"})):
+    run = make_review_run(tmp_path) if run is None else run
+    fake = ScriptedModel(*script)
+    tool = review_stand_in() if handbook is None else handbook
+    result = rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=fake, cards=cards, handbook=tool))
+    return run, fake, result, tool
+
+
+def on_review(*cards):
+    """``test_agents_reviewer.GOOD`` with the field ``cards`` on each remark."""
+    remarks = [dict(remark) for remark in tr.GOOD["remarks"]]
+    for remark, ids in zip(remarks, cards or ([],) * len(remarks)):
+        remark["cards"] = list(ids)
+    return {"remarks": remarks}
+
+
+TODAY_REVIEW_INPUTS = [
+    "accept_run_id", "acceptance_sha256", "build_run_id", "write_log_sha256", "rounds_sha256", "basis_run_id",
+    "basis_block_sha256",
+]
+ON_REVIEW_INPUTS = [*TODAY_REVIEW_INPUTS, "d0_run_id", "d0_record_sha256", "handbook_cards_sha256", "handbook_embedding_model"]
+
+
+def test_step_3_asks_once_with_one_query_per_unit_kind_of_the_d0_record(tmp_path, tool_module):
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    assert tool.calls == [("reviewer", REVIEW_QUERIES)]
+    assert tool_module.reviewer_queries([op["type"] for op in REVIEW_OPERATIONS.values()]) == REVIEW_QUERIES
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert list(inputs) == ON_REVIEW_INPUTS
+    assert inputs["d0_run_id"] == D0_ID and inputs["d0_record_sha256"] == tr._sha(run / "d0" / D0_ID / "d0_record.json")
+    assert (inputs["handbook_cards_sha256"], inputs["handbook_embedding_model"]) == (MADE_UP_DIGEST, None)
+    rec = _record_of(run / "agents", "reviewer")
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == tool.returned[0].record
+
+
+@pytest.mark.usefixtures("tool_module")
+@pytest.mark.parametrize("name, operations, read", [
+    ("other", None, False),
+    ("unnamed", None, False),
+    ("hashes", {"no_operations": True}, True),
+    ("hashes", {"structure_operations": {"CO1": {"type": 7}}}, True),
+])
+def test_a_d0_record_that_is_unnamed_does_not_hash_or_does_not_read_gives_a_call_with_no_card(
+    tmp_path, name, operations, read
+):
+    run = make_review_run(tmp_path, operations, name=name)
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, run=run)
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    assert tool.calls == [("reviewer", [])]
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"] == rv.SCHEMA
+    assert fake.calls[0]["system_prompt"] == rv.system_prompt(cards=True)
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert list(inputs) == ON_REVIEW_INPUTS and (inputs["d0_run_id"] is not None) == read
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_missing_d0_record_gives_a_call_with_no_card(tmp_path):
+    run = tr.make_run(tmp_path)  # acceptance.json names a D0 record that is not in the folder
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, run=run)
+    assert result.exit_code == 0 and tool.calls == [("reviewer", [])]
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert (inputs["d0_run_id"], inputs["d0_record_sha256"]) == (None, None)
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_card_block_comes_after_the_last_status_report_and_the_card_lines_after_the_instructions(tmp_path):
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    (retrieval,) = tool.returned
+    call = fake.calls[0]
+    prompt = call["user_prompt"]
+    assert retrieval.block.startswith(MADE_UP_HEADING) and prompt.count(retrieval.block) == 1
+    before, after = prompt.split("\n\n" + retrieval.block + "\n\n")
+    assert '"recycles"' in before.split("The last status report of the build stage:")[1]
+    assert after.startswith("Check ids you may write in about:")
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert prompt.replace("\n\n" + retrieval.block, "", 1) == off.calls[0]["user_prompt"]  # shown()["cards"] is never printed
+    instructions = rv.INSTRUCTIONS.read_text(encoding="utf-8")
+    cards = rv.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert call["system_prompt"] == instructions.rstrip("\n") + "\n\n" + cards
+    assert off.calls[0]["system_prompt"] == instructions
+
+
+def test_the_reviewers_card_lines_say_what_a_card_is_and_never_cite_a_book():
+    text = rv.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "DEFAULT handbook rule" in text and "named only by its card_id" in text
+    assert "each remark's `cards`" in text and "`about` is never a card_id" in text
+    assert "count as numbers of the inputs" in text and "never cite a book or a page" in text
+    assert not any(ch.isdigit() for ch in text)
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_reviewers_schema_gets_cards_on_each_remark_only_where_a_card_is_shown(tmp_path):
+    before = json.dumps(rv.SCHEMA, sort_keys=True)
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    schema = fake.calls[0]["json_schema"]
+    assert h.strict_schema_problems(schema) == []
+    item = schema["properties"]["remarks"]["items"]
+    assert item["required"] == ["about", "kind", "text", "cards"]
+    assert item["properties"]["cards"] == {"type": "array", "items": {"type": "string", "enum": list(REVIEW_IDS)}}
+    assert json.dumps(rv.SCHEMA, sort_keys=True) == before  # the constant stays for an off call
+    assert rv.answer_schema() is rv.SCHEMA and rv.answer_schema(()) is rv.SCHEMA
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_remarks_keep_the_cards_they_name_and_no_answer_is_refused_for_cards(tmp_path):
+    answer = on_review(["MU-R1"], [], ["MU-H1", "MU-A1", "MU-H1"], [])
+    run, fake, result, tool = run_review_on(tmp_path, answer)
+    assert result.exit_code == 0 and result.outcome.tries == 1
+    review = json.loads(result.path.read_text(encoding="utf-8"))
+    assert [r["cards"] for r in review["remarks"]] == [["MU-R1"], [], ["MU-H1", "MU-A1"], []]
+    assert review["counts"] == {"notes": 3, "concerns": 1}
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["value"] == review["remarks"]
+
+
+def test_the_cards_shown_count_through_shown_and_never_their_query_stage_or_score(tmp_path, tool_module):
+    """The words under the page's table, step 3: ReviewInputs.cards holds the cards shown with K-S1's
+    PROMPT_FIELDS only; known_numbers and known_number_words count them through shown(); the user
+    prompt prints them only in the card block; an off call's shown() has no key cards."""
+    run = make_review_run(tmp_path)
+    inputs = rv.load_review_inputs(run)
+    assert inputs.cards is None and "cards" not in inputs.shown()
+    assert [f.name for f in dataclasses.fields(rv.ReviewInputs)][-1] == "cards"
+    ratio = {**_made_up_card(REVIEW_CARDS[("column", "review")][0], 613), "stage": "nearest", "score": 0.8125}
+    shown = (ratio, _made_up_card(SHARED, 0))
+    record = {"seqs": [5, 6], "ids": ["MU-R1", "MU-A1"], "mode": "embedding", "card_file_sha256": MADE_UP_DIGEST, "embedding_model": "made-up-model"}
+    retrieval = MadeUpRetrieval(shown, ("MU-R1", "MU-A1"), (("MU-R1", "MU-A1"), ("MU-A1",), (), ("MU-A1",)), "Made-up block", "embedding", (5, 6), record)
+    ctx = AgentContext(run / "agents", cards=frozenset({"reviewer"}), handbook=_returns(retrieval))
+    call = rv.card_call(ctx, run, inputs)
+    assert call.inputs.cards == [{k: card[k] for k in tool_module.PROMPT_FIELDS} for card in shown]
+    assert call.inputs.shown()["cards"] == call.inputs.cards and call.ids == ("MU-R1", "MU-A1")
+    assert '"card_id"' not in call.user_prompt and "Made-up block" in call.user_prompt
+    assert call.retrievals == record and call.inputs.record["handbook_embedding_model"] == "made-up-model"
+    text = "M6 fails; a ratio of 1.45, about thrice a count, bears on it."
+    answer = {"remarks": [{"about": "M6", "kind": "concern", "text": text, "cards": ["MU-R1", "MU-A1"]}]}
+    remarks, problems = rv.check_answer(answer, call.inputs, call.ids)
+    assert problems == [] and remarks[0]["cards"] == ["MU-R1", "MU-A1"]
+    off = rv.check_answer(answer, inputs)[1]
+    assert any("1.45" in p for p in off) and any("thrice" in p for p in off)
+    for stray in ("a score of 0.8125", "the query 613", "a ratio of 9.75"):
+        bad = {"remarks": [{"about": "M6", "kind": "concern", "text": f"M6 fails; {stray}.", "cards": []}]}
+        assert rv.check_answer(bad, call.inputs, call.ids)[1], stray
+    assert "cards" not in rv.check_answer(tr.GOOD, inputs)[0][0]
+
+
+def test_the_reviewer_is_off_while_the_switch_names_only_other_agents(tmp_path):
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, cards=frozenset({"basis", "a1"}))
+    assert result.exit_code == 0 and tool.calls == []
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["inputs_sha256"] == OFF_PINS["reviewer"] and "cards" not in rec and "retrievals" not in rec
+    assert list(json.loads(result.path.read_text(encoding="utf-8"))["inputs"]) == TODAY_REVIEW_INPUTS
+    assert fake.calls[0]["json_schema"] == rv.SCHEMA
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_failed_retrieval_runs_the_review_with_no_card_and_its_record_names_the_error(tmp_path):
+    run, fake, result, _ = run_review_on(tmp_path, tr.GOOD, handbook=_raises(Boom("the service is down")))
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == rv.SCHEMA
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == failed_record("Boom")
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert list(inputs) == ON_REVIEW_INPUTS and inputs["d0_run_id"] == D0_ID
+    assert {k: inputs[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+def test_a_failed_import_of_the_tool_runs_the_review_with_no_card(tmp_path, monkeypatch):
+    monkeypatch.delattr(agents_package, "handbook", raising=False)
+    monkeypatch.setitem(sys.modules, TOOL_NAME, None)  # the import fails
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD)
+    assert result.exit_code == 0 and result.outcome.source == "llm" and tool.calls == []  # no query was formed
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"] and fake.calls[0]["json_schema"] == rv.SCHEMA
+    retrievals = _record_of(run / "agents", "reviewer")["retrievals"]
+    assert retrievals["error_class"] in ("ModuleNotFoundError", "ImportError") and retrievals["seqs"] == []
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_an_exception_after_the_retrieval_runs_the_review_with_no_card(tmp_path):
+    """The call site's own try: a card without one of K-S1's prompt fields (a KeyError of what follows
+    the retrieval) gives the call of a failed retrieval: no card block, no field cards."""
+    card = {k: v for k, v in _made_up_card(SHARED, 0).items() if k != "typical"}
+    retrieval = MadeUpRetrieval((card,), ("MU-A1",), ((),) * 4, "Made-up block", "exact_only", (), {"seqs": []})
+    run, fake, result, _ = run_review_on(tmp_path, tr.GOOD, handbook=_returns(retrieval))
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"] and fake.calls[0]["json_schema"] == rv.SCHEMA
+    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record("KeyError")
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_an_on_review_that_ends_in_an_exception_keeps_its_retrieval(tmp_path):
+    """Amendment 123, 123.3, item (d): a pin that differs ends the call before any try; the record
+    of record_agent_error keeps the switch and the retrieval after book."""
+    run = make_review_run(tmp_path)
+    (run / "agents").mkdir(exist_ok=True)
+    rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=ScriptedModel({"remarks": []})))
+    second = run / "accept" / "20261203T020000Z-eeeeee"
+    second.mkdir()
+    (second / "acceptance.json").write_text(
+        (run / "accept" / tr.ACCEPT_ID / "acceptance.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    tool, fake = review_stand_in(), ScriptedModel(on_review())
+    ctx = AgentContext(log_dir=run / "agents", call=fake, effort="low", cards=frozenset({"reviewer"}), handbook=tool)
+    result = rv.run_review(run, ctx=ctx)
+    assert fake.calls == [] and result.exit_code == 0
+    data = json.loads(result.path.read_text(encoding="utf-8"))
+    assert (data["source"], data["fallback_reason"], data["remarks"]) == ("fallback", "agent_error", [])
+    rec = next(r for r in h.read_records(run / "agents") if r["call_id"] == data["call_id"])
+    keys = list(rec)
+    assert rec["error_class"] == "PinMismatch" and keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == tool.returned[0].record
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
+    run = make_review_run(tmp_path)
+    tool = review_stand_in()
+    code = rv.main(["--run-folder", str(run), "--cards", "reviewer"], call=ScriptedModel(on_review()), handbook=tool)
+    assert code == 0, capsys.readouterr()
+    assert [agent for agent, _ in tool.calls] == ["reviewer"]
+    assert _record_of(run / "agents", "reviewer")["cards"] == ["reviewer"]
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_card_lines_file_that_does_not_read_runs_the_review_as_a_failed_retrieval(tmp_path, monkeypatch):
+    """A build may hold a card instruction file out (the page, section 6, item 6): the call runs with
+    the instructions alone, no card block and no field cards, and asks no retrieval."""
+    monkeypatch.setattr(rv, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD)
+    assert result.exit_code == 0 and result.outcome.source == "llm" and tool.calls == []
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert [fake.calls[0][k] for k in ("system_prompt", "user_prompt")] == [off.calls[0][k] for k in ("system_prompt", "user_prompt")]
+    assert fake.calls[0]["json_schema"] == rv.SCHEMA
+    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record("FileNotFoundError")
+
+
+def test_a1s_module_that_does_not_import_gives_no_type(tmp_path, monkeypatch):
+    run = make_review_run(tmp_path)
+    acceptance = json.loads((run / "accept" / tr.ACCEPT_ID / "acceptance.json").read_text(encoding="utf-8"))
+    monkeypatch.delattr(agents_package, "a1_variables", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.a1_variables", None)  # the import fails
+    assert rv.case_unit_types(run, acceptance) == ((), {"d0_run_id": None, "d0_record_sha256": None})
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_the_retrievals_time_comes_out_of_the_reviewers_budget(tmp_path, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(h, "_clock", lambda: now[0])
+    tool = review_stand_in()
+
+    def slow(ctx, agent, queries):
+        now[0] += 200.0
+        return tool(ctx, agent, queries)
+
+    run, fake, result, _ = run_review_on(tmp_path, on_review(), handbook=slow)
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    assert _record_of(run / "agents", "reviewer")["budget"] == {"budget_s": rv.REVIEW_BUDGET_S - 200.0, "stopped": False}
+    off, _, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert _record_of(off / "agents", "reviewer")["budget"]["budget_s"] == rv.REVIEW_BUDGET_S
+
+
+def test_the_retrievals_time_comes_out_of_the_basis_budget(tmp_path, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(h, "_clock", lambda: now[0])
+    tool = CardStandIn()
+
+    def slow(ctx, agent, queries):
+        now[0] += 300.0
+        return tool(ctx, agent, queries)
+
+    folder, fake, result, _ = run_basis_on(tmp_path, on_answer(), handbook=slow)
+    assert result.exit_code == 0, result
+    assert _record_of(folder / "agents", "basis")["budget"] == {"budget_s": ba.BASIS_BUDGET_S - 300.0, "stopped": False}
+
+
+def test_a_card_lines_file_that_does_not_read_runs_the_basis_call_as_a_failed_retrieval(tmp_path, monkeypatch):
+    monkeypatch.setattr(ba, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+    folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD)
+    assert result.exit_code == 0, result
+    assert tool.calls == []  # the card lines are read first: no retrieval
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    for key in ("system_prompt", "user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record("FileNotFoundError")
+
+
+# -- B-S2's lines against K-S1's module, wherever it is in the tree (a build) ----------------------
 
 
 def test_b_s2s_query_and_fragment_lines_agree_with_k_s1s_helpers():
-    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    handbook = pytest.importorskip(TOOL_NAME)
     for package, stages, feed in itertools.product((False, True), repeat=3):
         asks = ba.Asks(package=package, substitutions=(), tears=False, column="CO1", stages=stages, feed_stage=feed)
         mine, parts = ba.card_queries(asks, "distillation")
@@ -754,10 +1250,11 @@ def test_b_s2s_query_and_fragment_lines_agree_with_k_s1s_helpers():
         assert h.cards_field(ids) == handbook.cards_schema(ids)
     assert h.card_inputs(got) == handbook.inputs_of(got)
     assert set(h.CARD_AGENTS) == set(handbook.AGENTS) and h.EMBEDDING_KEY == handbook.PIN_KEY
+    assert h.EXACT_ONLY == handbook.EXACT_ONLY and set(h.failed_retrieval("X", 1).record) - {"error_class"} == set(got.record)
 
 
 def test_the_basis_agent_runs_with_k_s1s_own_stand_in(tmp_path):
-    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    handbook = pytest.importorskip(TOOL_NAME)
     tool = handbook.stand_in()
     probe = tool(None, "basis", ALL_QUERIES)
     package_ids, column_ids = h.card_ids(probe, [0]), h.card_ids(probe, [1, 2])
@@ -767,3 +1264,43 @@ def test_the_basis_agent_runs_with_k_s1s_own_stand_in(tmp_path):
     assert handbook.BLOCK_HEADING in fake.calls[0]["user_prompt"]
     block = json.loads(result.path.read_text(encoding="utf-8"))
     assert block["inputs"]["handbook_cards_sha256"] == tool.digest
+
+
+def test_the_made_up_tool_of_these_tests_agrees_with_k_s1s_module():
+    """The made-up module that stands in for K-S1's on B-S2's branch means what K-S1's means."""
+    handbook = pytest.importorskip(TOOL_NAME)
+    made_up = stand_in_tool()
+    assert made_up.PROMPT_FIELDS == handbook.PROMPT_FIELDS and dict(a1.KIND_OF_TYPE) == dict(handbook.TYPE_KIND)
+    lists = [
+        [], ["distillation"], [op["type"] for op in REVIEW_OPERATIONS.values()],
+        ["mixerop", "teeop", "mixerop", "recycle", "flashtank", "tankop"],
+    ]
+    if hasattr(handbook, "EXTRA_TYPE_KIND"):  # amendment 123, 123.3, item (c), once K-S1 has built it
+        assert dict(made_up.EXTRA_TYPE_KIND) == dict(handbook.EXTRA_TYPE_KIND)
+        lists.append(["aircoolerop", "distillation", "aircoolerop", "madeupop"])
+    for hysys_types in lists:
+        assert made_up.reviewer_queries(hysys_types) == [tuple(q) for q in handbook.reviewer_queries(hysys_types)]
+    slots = [
+        ("column", "distillation", "reflux_ratio"), ("column", "other", "reflux_ratio"),
+        ("heater", "heaterop", "outlet_temperature"), (None, None, "made_up_slot"), ("column", "distillation", "feed_stage"),
+    ]
+    assert made_up.a1_queries(slots) == [tuple(q) for q in handbook.a1_queries(slots)]
+    retrieval = review_stand_in()(None, "reviewer", REVIEW_QUERIES)
+    for exclude in ((), ("MU-A1",), REVIEW_IDS):
+        mine, theirs = made_up.block_without(retrieval, exclude, "H"), handbook.block_without(retrieval, exclude, "H")
+        assert mine[1] == theirs[1] and mine[0].splitlines()[:-1] == theirs[0].splitlines()[:-1]
+        assert (mine[0] == "") == (theirs[0] == "") and (not theirs[0] or theirs[0].endswith(handbook.BLOCK_END))
+
+
+def test_the_reviewer_runs_with_k_s1s_own_stand_in(tmp_path):
+    handbook = pytest.importorskip(TOOL_NAME)
+    operations = {"structure_operations": {"CO1": {"type": "distillation"}, "E1": {"type": "heaterop"}}}
+    run = make_review_run(tmp_path, operations)
+    probe = handbook.stand_in()(None, "reviewer", REVIEW_QUERIES[:2])
+    answer = on_review(probe.ids[:1], [], [], [])
+    run, fake, result, _ = run_review_on(tmp_path, answer, run=run, handbook=handbook.stand_in())
+    assert result.exit_code == 0 and result.outcome.source == "llm", result
+    assert handbook.BLOCK_HEADING in fake.calls[0]["user_prompt"]
+    review = json.loads(result.path.read_text(encoding="utf-8"))
+    assert review["remarks"][0]["cards"] == list(probe.ids[:1])
+    assert review["inputs"]["handbook_cards_sha256"] == handbook.stand_in().digest

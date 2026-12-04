@@ -394,7 +394,9 @@ def test_a_pfr_that_physical_json_does_not_list_gets_no_slot(tmp_path):
 
 ALLOWED_MODULES = {
     "sketch2sim.optim.agents._harness",
+    "sketch2sim.optim.agents.a1_variables",  # as the member below; K-S1's self-check reads it
     "sketch2sim.optim.agents.a3_tradeoff",  # the reviewer's number check is A3's
+    "sketch2sim.optim.agents.handbook",  # K-S1's tool, as the member below (amendment 123, 123.2, item 4)
     "sketch2sim.optim.completion",
     "sketch2sim.optim.completion_exec",
     "sketch2sim.optim.completion_run",
@@ -407,6 +409,7 @@ ALLOWED_MODULES = {
     "sketch2sim.optim.hysys.com_facts",
     "sketch2sim.optim.run_folder",
     "sketch2sim.optim.spec_loop.answers",
+    "sketch2sim.optim.spec_loop.templates",  # as the member below; K-S1's self-check reads it
     "sketch2sim.optim.variables",
 }
 """The modules of sketch2sim that B-S2's chain modules may import from (none is a bench
@@ -414,18 +417,30 @@ module of STRUCTURE.md section 10); a package import must name an allowed member
 ALLOWED_MEMBERS = {
     "sketch2sim": {"config", "llm"},
     "sketch2sim.optim": {"completion", "case_basis"},
-    # handbook: K-S1's retrieval tool, which the harness imports inside retrieve_cards and only
-    # when the switch names the agent (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11)
-    "sketch2sim.optim.agents": {"a1_variables", "a1_slots", "handbook"},
+    # handbook: K-S1's retrieval tool, which the harness and the wired call sites import inside
+    # a function and only when the switch names the agent (briefs/HANDBOOK_RAG_2026-12-04.md,
+    # section 3, item 11); _harness: what the tool itself takes from the harness
+    "sketch2sim.optim.agents": {"_harness", "a1_variables", "a1_slots", "handbook"},
     "sketch2sim.optim.spec_loop": {"d0_driver", "templates"},
 }
-CHAIN_MODULES = ("_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent", "reviewer")
+CHAIN_MODULES = (
+    "_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent", "reviewer", "handbook",
+)
+"""B-S2's chain modules and K-S1's tool, whose own imports are held to the same rule (amendment
+123, 123.2, item 4); a module that is not in the tree (the tool on B-S2's branch) is skipped."""
+
+
+def _chain_source(module: str) -> str:
+    path = Path(a1.__file__).with_name(f"{module}.py")
+    if not path.is_file():
+        pytest.skip(f"{module}.py is not in this tree")
+    return path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("module", CHAIN_MODULES)
 def test_the_chain_modules_import_only_allowed_modules(module):
     """Brief B-S2, section 11, point 2: the chain imports no bench module."""
-    source = Path(a1.__file__).with_name(f"{module}.py").read_text(encoding="utf-8")
+    source = _chain_source(module)
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -453,5 +468,5 @@ import with a written name."""
 def test_the_chain_modules_name_neither_module_of_the_bench_report(module):
     """Amendment 28, 28.2, items 3 and 4: a chain module of B-S2's does not name either
     module, so it imports neither in any form (A3 has its own copy of the diagnostics)."""
-    source = Path(a1.__file__).with_name(f"{module}.py").read_text(encoding="utf-8")
+    source = _chain_source(module)
     assert [name for name in BENCH_REPORT_MODULES if name in source] == []
