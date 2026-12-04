@@ -20,6 +20,8 @@ import inspect
 import itertools
 import json
 import math
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -1251,6 +1253,7 @@ class CardsAgents(StubAgents):
         return dataclasses.replace(
             super().hooks(timeout),
             context=lambda log_dir, live: CardsContext(log_dir=log_dir, live=live),
+            wired_card_agents=("a1",),  # a harness that wires A1's cards (amendment 126)
         )
 
     def propose(self, base_folder, skeleton, ctx):
@@ -1342,13 +1345,107 @@ def test_cards_needs_the_agents_on_and_the_live_model(tmp_path, chooser_hook, ob
 def test_cards_on_a_context_without_the_field_is_refused_before_anything_is_written(
     tmp_path, chooser_hook, observer_hook
 ):
-    """A tree without B-S2's hook: StubAgents' context, a namespace, takes no field cards."""
+    """A tree without B-S2's hook: StubAgents' context, a namespace, takes no field cards
+    (with a harness that names A1 wired, so that the context's own refusal is reached)."""
     case = Case(tmp_path, budget=12)
     agents, standin = StubAgents(), h.StandIn()
-    code = case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1", standin=standin)
+    on = agents_on(agents)
+    on["agent_hooks"] = dataclasses.replace(on["agent_hooks"], wired_card_agents=("a1",))
+    code = case.run(arm="engine", **on, live_llm=True, cards="a1", standin=standin)
     assert code == 2 and any("takes no cards" in o for o in case.output), case.output
     assert agents.calls["A1"] == 0 and standin.sessions == []
     assert not (case.runs / "cs4_s1_test").exists()
+
+
+class UnwiredCardsAgents(CardsAgents):
+    """CardsAgents whose harness names other agents as wired, or none."""
+
+    def __init__(self, wired, **sources):
+        super().__init__(**sources)
+        self.wired = wired
+
+    def hooks(self, timeout=600.0):
+        return dataclasses.replace(super().hooks(timeout), wired_card_agents=self.wired)
+
+
+@pytest.mark.parametrize(
+    "wired, words",
+    [
+        (None, "the harness has no WIRED_CARD_AGENTS)"),
+        ((), "WIRED_CARD_AGENTS names none)"),
+        (("basis",), "WIRED_CARD_AGENTS names basis)"),
+    ],
+)
+def test_cards_a1_is_refused_while_the_harness_does_not_wire_a1(
+    tmp_path, chooser_hook, observer_hook, wired, words
+):
+    """Amendment 126, item 2: --cards a1 is refused with the exit of settings, before anything
+    is written and before A1 is asked, while the harness's WIRED_CARD_AGENTS does not hold a1,
+    a missing tuple included."""
+    case = Case(tmp_path, budget=12)
+    agents, standin = UnwiredCardsAgents(wired), h.StandIn()
+    code = case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1", standin=standin)
+    assert code == rs.EXIT_SETTINGS == 2, case.output
+    refusals = [o for o in case.output if "the cards of a1 are not wired in this commit" in o]
+    assert len(refusals) == 1 and words in refusals[0], case.output
+    assert agents.contexts == [] and standin.sessions == []
+    assert not (case.runs / "cs4_s1_test").exists()
+    # without --cards the same harness runs as today
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 0, case.output
+
+
+def test_the_harness_tuple_is_read_as_names_or_none():
+    assert rs.wired_agents(("a1",)) == ("a1",)
+    assert rs.wired_agents(["a1", "basis"]) == ("a1", "basis")
+    assert rs.wired_agents(()) == ()
+    assert rs.wired_agents(None) is None
+    assert rs.wired_agents("a1") is None  # a string is no collection of names
+    assert rs.wired_agents((1,)) is None
+    assert rs.unwired_cards(("a1",), ("a1", "basis")) is None
+
+
+@pytest.mark.parametrize("declared", [True, False])
+def test_the_default_hooks_take_the_harness_tuple(monkeypatch, declared):
+    """default_agent_hooks reads B-S2's tuple from agents/_harness.py, None where it is
+    missing (a stand-in package in place of B-S2's agents)."""
+    harness = types.SimpleNamespace(
+        AgentContext=dict,
+        summarize=lambda folder: {},
+        AGENT_PIN={"A1": types.SimpleNamespace(deadline_s=900.0)},
+    )
+    if declared:
+        harness.WIRED_CARD_AGENTS = ("a1",)
+    package = types.ModuleType("sketch2sim.optim.agents")
+    package._harness = harness
+    package.a1_variables = types.SimpleNamespace()
+    package.a2_strategy = types.SimpleNamespace(make_e4_chooser=lambda ctx: None)
+    package.a3_tradeoff = types.SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", package)
+    assert rs.default_agent_hooks().wired_card_agents == (("a1",) if declared else None)
+
+
+def test_a_resume_with_another_cards_switch_is_refused(tmp_path, chooser_hook, observer_hook):
+    """Amendment 126, item 4: A1's record stores the switch --cards that its answer was
+    written with; a resume that drops or changes it is refused at launch with the exit of
+    settings and no new call of A1; the same switch passes."""
+    case = Case(tmp_path, budget=12)
+    agents = CardsAgents()
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 0, case.output
+    record = json.loads(
+        (case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8")
+    )
+    assert record[rs.A1_CARDS_SWITCH_KEY] == ["a1"] and record[rs.A1_SHEET_KEY] is None
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 2
+    assert any(
+        "written with --cards ['a1'], and this resume gives None: give --cards as at the start" in o
+        for o in case.output
+    ), case.output
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 0, case.output
+    assert len(agents.contexts) == 1  # A1 was asked once
+    plain = Case(tmp_path / "plain", budget=12)
+    assert plain.run(arm="engine", **agents_on(CardsAgents()), live_llm=True) == 0, plain.output
+    assert plain.run(arm="engine", **agents_on(CardsAgents()), live_llm=True, cards="a1") == 2
+    assert any("written with --cards None, and this resume gives ['a1']" in o for o in plain.output)
 
 
 def test_with_cards_sets_only_the_field_and_leaves_the_context_alone_without_the_switch():
@@ -4065,6 +4162,90 @@ def test_with_the_agents_off_nothing_is_added_and_the_file_decides_each_bed(tmp_
     ]
     assert record["applied"][0]["beds"] == {bed: ["T_bed1_max"]}
     assert record["not_applied"][0]["beds"] == [list(h.BEDS)[1]]
+
+
+def test_a_resume_that_gains_drops_or_changes_the_sheet_is_refused(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Amendment 126, item 4 (a1_limits-3): A1's record stores the SHA-256 of the sheet that
+    its answer was written with (None without one). A resume that drops the sheet, gives
+    another or gains one is refused at launch with the exit of settings and no new call of
+    A1; the same resume with the same sheet passes."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    other = write_sheet(tmp_path, sheet_limit(value=4000.0), name="other.json")
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    case = Case(tmp_path / "with", budget=10)
+    case.base = sheet_base(tmp_path / "with")
+    agents = SheetAgents()
+    assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    record = json.loads(
+        (case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8")
+    )
+    assert record[rs.A1_SHEET_KEY] == digest and record[rs.A1_CARDS_SWITCH_KEY] is None
+    other_digest = hashlib.sha256(other.read_bytes()).hexdigest()
+    for given, words in (
+        (None, f"written with user sheet {digest}, and this resume gives None: give --reactions"),
+        (other, f"written with user sheet {digest}, and this resume gives {other_digest}"),
+    ):
+        assert case.run(arm="random", reactions=given, **agents_on(agents)) == 2
+        assert any(words in o for o in case.output), case.output
+    assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    assert agents.calls["A1"] == 1
+    plain = Case(tmp_path / "without", budget=10)  # started without the sheet, resumed with it
+    plain.base = sheet_base(tmp_path / "without")
+    assert plain.run(arm="random", **agents_on(SheetAgents())) == 0, plain.output
+    assert plain.run(arm="random", reactions=sheet, **agents_on(SheetAgents())) == 2
+    assert any(
+        f"written with user sheet None, and this resume gives {digest}" in o for o in plain.output
+    ), plain.output
+
+
+def test_an_a1_record_without_the_keys_reads_them_from_the_first_launcher_record(
+    tmp_path, chooser_hook, observer_hook
+):
+    """A folder started by a build before amendment 126 (A1's record without sheet_sha256
+    and cards_switch): the first launcher record that holds sheet_limits gives the sheet, so
+    the same resume with the sheet passes and one without it is refused."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    case = Case(tmp_path, budget=10)
+    case.base = sheet_base(tmp_path)
+    agents = SheetAgents()
+    assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    a1_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    record = json.loads(a1_file.read_text(encoding="utf-8"))
+    for key in (rs.A1_SHEET_KEY, rs.A1_CARDS_SWITCH_KEY):
+        del record[key]
+    a1_file.write_text(json.dumps(record), encoding="utf-8")
+    assert case.run(arm="random", **agents_on(agents)) == 2
+    assert any(f"written with user sheet {digest}, and this resume gives None" in o for o in case.output)
+    assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    assert agents.calls["A1"] == 1
+
+
+def test_a_variables_file_with_the_sheets_entries_needs_the_sheet(tmp_path, chooser_hook, observer_hook):
+    """Amendment 126, item 4 (a1_limits-3, point 3): a --variables file that holds entries of
+    the user sheet (the reserved prefix) is refused with the exit of settings where no sheet
+    is given, before anything is written: with the agents off, where the search uses it as it
+    is, and with the agents on, where it is A1's skeleton and A1 keeps its constraints."""
+    case = Case(tmp_path, budget=10)
+    case.base = sheet_base(tmp_path)
+    variables = json.loads(case.variables.read_text(encoding="utf-8"))
+    own = next(c for c in variables["constraints"] if c["id"] == BED_LIMIT_IDS[0])
+    variables["constraints"].append({**own, "id": BED_IDS[0]})
+    case.variables = tmp_path / "with_sheet_entry.json"
+    case.variables.write_text(json.dumps(variables), encoding="utf-8")
+    words = (
+        f"with_sheet_entry.json holds entries of the user sheet ({BED_IDS[0]}) but no sheet is "
+        "given: give --reactions"
+    )
+    agents, standin = StubAgents(), h.StandIn()
+    assert case.run(arm="random", standin=standin) == 2
+    on = {**agents_on(agents), "variables": case.variables}
+    assert case.run(arm="random", standin=standin, **on) == 2
+    assert len([o for o in case.output if words in o]) == 2, case.output
+    assert agents.calls["A1"] == 0 and standin.sessions == []
+    assert not (case.runs / "cs4_s1_test").exists()
 
 
 def test_the_command_line_takes_reactions_and_hands_it_to_run(monkeypatch):
