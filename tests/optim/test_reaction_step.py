@@ -1994,12 +1994,14 @@ def test_a_plateau_read_with_noise_still_levels_off() -> None:
 # -- (q2) of amendment 82, 82.4: the passes of mode closed_loop count in the caller's clock ---------------------------
 
 
-def test_a_closed_loop_whose_time_left_does_not_hold_a_further_pass_stops_before_it() -> None:
+@pytest.mark.parametrize("left", [1.0, -1.0, float("-inf"), -32767.0])
+def test_a_closed_loop_whose_time_left_does_not_hold_a_further_pass_stops_before_it(left: float) -> None:
     """Each trial is a release with every loop closed, so each pass counts in the caller's clock. With a clock that
     moves 10 s at each reading and a door that gives 1 s left, the first pass runs (no pass is measured before it) and
-    the second does not start: the result is read from the first pass's snapshot, and it says why the passes ended."""
+    the second does not start: the result is read from the first pass's snapshot, and it says why the passes ended.
+    A reading past the deadline (below 0, -inf, or the value HYSYS uses for empty) stops it the same way."""
     _hysys, block = _built_loop()
-    block.door = SimpleNamespace(time_left=lambda: 1.0)
+    block.door = SimpleNamespace(time_left=lambda: left)
     ticks = iter(range(0, 10_000, 10))
     record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),), mode="closed_loop",
                     clock=lambda: float(next(ticks)))
@@ -2009,16 +2011,18 @@ def test_a_closed_loop_whose_time_left_does_not_hold_a_further_pass_stops_before
     assert len(result["passes"]) == 1 and result["passes"][0]["off"] == ["Bed-A"]
     assert result["passes_end"] == "time_left" and not result["settled"] and not record["ok"]
     stop = result["time_stop"]
-    assert (stop["before_pass"], stop["time_left_s"], stop["margin"]) == (2, 1.0, margin)
+    assert (stop["before_pass"], stop["time_left_s"], stop["margin"]) == (2, left, margin)
     assert stop["longest_pass_s"] == 10.0 and stop["needed_s"] == margin * 10.0 and "longest_pass_s" not in result
 
 
 def test_a_closed_loop_with_time_enough_or_no_clock_on_the_door_runs_its_passes_and_names_how_they_ended() -> None:
-    """A door with no ``time_left``, one whose ``time_left`` is not a function, and one with time enough: the same
+    """A door with no ``time_left``, one whose ``time_left`` is not a function, one whose ``time_left`` gives no number
+    (None, nan), and one with time enough: the same
     passes, settled, and the same result (it holds no reading of the clock). A cap of one pass that leaves a bed off
     ends by the cap."""
     first = None
-    for door in (None, SimpleNamespace(time_left=None), SimpleNamespace(time_left=lambda: 1e9)):
+    for door in (None, SimpleNamespace(time_left=None), SimpleNamespace(time_left=lambda: None),
+                 SimpleNamespace(time_left=lambda: float("nan")), SimpleNamespace(time_left=lambda: 1e9)):
         _hysys, block = _built_loop()
         if door is not None:
             block.door = door

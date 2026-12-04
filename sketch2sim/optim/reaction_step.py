@@ -549,6 +549,18 @@ def _time_left(io: Any) -> Callable[[], Any] | None:
     return fn if callable(fn) else None
 
 
+def _seconds_left(time_left: Callable[[], Any]) -> float | None:
+    """The seconds left that the door's ``time_left`` gives: any number, a negative one or -inf past the deadline;
+    None where it gives no number (or nan), and then no pass is held back for time. An error of ``time_left`` itself
+    is the caller's and ends the step as any error does."""
+    value = time_left()
+    try:
+        left = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(left) else left
+
+
 def _trace(rows: Mapping[str, Mapping[str, str]]) -> float:
     """The row BED-BASE-TRACE: a mole fraction from 0 up to 1, 1 not included; a named stop where it holds none."""
     try:
@@ -1141,7 +1153,7 @@ def _execute_closed_loop(
     passes_end, time_stop, longest = "max_passes", None, 0.0
     for k in range(1, cap + 1):
         if k > 1 and time_left is not None:  # the passes count in the caller's clock
-            left = _known(time_left())
+            left = _seconds_left(time_left)
             if left is not None and left < margin * longest:
                 passes_end = "time_left"
                 time_stop = {"before_pass": k, "time_left_s": left, "longest_pass_s": longest, "margin": margin,
