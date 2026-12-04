@@ -1,6 +1,415 @@
-TIMING SEARCH: ENDED, exit 0 (Fri 4 Dec, 02:04:37 to 07:01:44 UTC; amendment 62, 62.7; build 6da4cf3 without the planned restart, so every time is an upper bound for a build that holds it, 72.4, item 2): the search took 294.8 minutes from the launcher's start to its last search row (220 of 220 rows, none failed; about 118 minutes without the growth of the reopen time), F1 0.6 minutes with 0 verified points (`insufficient_calibration`: 14 calibration pairs of the 20 that F1 needs, so A3 was not called); A1 chose 7 variables, and 2 were kept after screening. The record: section "The timing search's record" below.
+TIMING SEARCH: ENDED, exit 0 (Fri 4 Dec, 02:04:37 to 07:01:44 UTC; amendment 62, 62.7; build 6da4cf3 without the planned restart, so every time is an upper bound for a build that holds it, 72.4, item 2): the search took 294.8 minutes from the launcher's start to its last search row (220 of 220 rows, none failed; about 118 minutes without the growth of the reopen time), F1 0.6 minutes with 0 verified points (`insufficient_calibration`: 14 calibration pairs of the 20 that F1 needs, so A3 was not called); A1 named 7 variables and held 5 that no trade-off opposes, so 2 were searched (A1's reasons: section "The five variables that A1 held in the timing search"). The record: section "The timing search's record" below.
 
 # Progress note: stream C-R, the rehearsal runner
+
+## The five variables that A1 held in the timing search (amendment 77, 77.7, item 8; 4 December, about 08:10 UTC; read only, from the run's records)
+
+Source: A1's call record in the timing search's folder, `runs\c_oracle3_timing_1\agents\A1_20261204T020230Z-7b8f5d.json`, and `a1_outcome.json` beside it. The call ran 02:02:30 to 02:04:06 UTC at 6da4cf3, with gpt-6.2-astra at effort high, and was accepted at its first try.
+
+- A1 named 7 variables and kept 2, each opposed by CapEx and OpEx: `Feed_heater_T_out` (65 to 95 °C) and `Distillation_column_P_top` (200 to 260 kPa).
+- It held the other 5. For each of them its answer has `keep` false and an empty `opposed_by`, and the engine searches no such variable (77.7, item 3). So the hold is A1's, not the screening's.
+- A1 ran without a skeleton: `a1_outcome.json` has `skeleton` null. Its answer names three objectives (CapEx, OpEx and CO2e, each minimised) and no constraint, and so does the run's `variables.json`. So this run had the form that 79.5, item 1, describes. B-S2's note at 7f81c92 left this point open ("not read here").
+- Correction: the note's top line said "2 were kept after screening". A1 held the 5 before the screening, so the line now says so.
+
+The five held variables. Each has A1's bounds, class and confidence, then its reason in one sentence (C-R's summary of A1's `justification`):
+
+1. `Feed_pump_P_out` (320 to 385 kPa; guess, 0.88): even at the lower bound the feed keeps a pressure margin above the column, so more discharge head only costs pump power, with no gain that A1 could name.
+2. `Distillation_column_Reflux_Ratio` (2.95 to 3.5; guess, 0.80): with the stage count fixed and no purity target, more reflux only raises the column's traffic and utility duty, with no stated reward for a better separation.
+3. `Product_cooler_T_out` (22 to 26 °C; heuristic, row UT-05, 0.85): a warmer outlet would save cooling duty and no objective opposes that, so A1 holds the drawn temperature.
+4. `Bottoms_pump_P_out` (370 to 435 kPa; guess, 0.88): no pressure needed downstream rewards more pumping, so A1 holds the base discharge.
+5. `Bottoms_cooler_T_out` (40 to 52 °C; heuristic, row HX-07, 0.90): no objective rewards a colder bottoms product, so A1 holds the drawn outlet.
+
+What the reasons show (C-R's reading of the record; not a judgement of the engine's rule):
+
+- All five reasons have one form: a move one way costs duty or power, and nothing in the run's inputs rewards it. None names a constraint, and the run had none. So each hold fits the rule of 77.7, item 3.
+- By the same reasons the other way would save duty or power. That means lower pump discharges (inside bounds that A1 drew to keep the pressure margins), less reflux, and warmer cooler outlets. A held variable stays at its base value (77.7, item 7), so the run tried none of these moves.
+- Whether a limit missing from the inputs forbids them is not in the record. For the reflux ratio that limit is a purity (79.5, item 1: no purity floor in a chain run); for the coolers it is a product temperature.
+
+## Amendment 70, 70.6: the review of the list, two stand-in tests, E4's lines and point 10's measure (4 December, about 07:20 to 08:20 UTC; no HYSYS, no model call)
+
+What was done:
+
+- items 1 to 5 of 70.6, in its order;
+- item 6 is not made;
+- nothing ran on HYSYS and no model was called;
+- no file of a test was read, and `FREEZE.md` was not opened.
+
+Two review agents of C-R's read the code for item 1:
+
+- one on the thirteen points;
+- one on F4, F5, F7, F10, F12, E1 to E5, E8, E10, E12, E13 and E14.
+
+They read the code at da2e270 against `briefs/FIRST_ATTEMPT_RISKS.md` at 090acd4 and amendment 70. `tools/sprint/run_case.py` is the same blob at 6da4cf3, da2e270 and this branch's head. C-R checked each claim of theirs that it writes here against the code itself. Their other corrections, mostly line numbers that moved, are left out, and so is any claim of theirs that C-R did not check.
+
+### Item 1: the review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md` (56.1, item 8)
+
+The review agents' points, each checked by C-R in the code:
+
+**On the thirteen known points (first agent).** `run_case.py` is the same blob at 6da4cf3, da2e270 and this branch's head, so the points' line numbers in it still hold. Those in other files have moved at da2e270 (`answers.py`, `session.py`, `reaction_step.py`).
+
+1. **Missing in points 4 and 7: a new cause of exit 3 at da2e270.**
+   - B-S1's loader now refuses an answer sheet whose property package does not resolve. `check_lines` in `spec_loop/answers.py` at da2e270 returns the line `{"code": "value", "where": "property_package"}` (B-S1's 70.7, item 1 (a)).
+   - Stage `checks` runs that loader, so such a sheet fails `answer_check.txt` with exit 3.
+   - Point 4's four-line command calls `answer_problems` only. It shows neither this refusal nor the workbook's check. So "True" four times does not mean that stage `checks` passes.
+   - Only the loader, run from da2e270 or later, shows it. 70.4 covers it in two places, if they are run from such a build:
+     - item 4: the loader's check with exit 0;
+     - item 8: the package against the six keys of `d0_driver.py`.
+2. **Missing in point 6: check 5 is not only "the rule exists".**
+   - `answer_problems` also fails a DEFAULT row that carries a value (`run_case.py`, "check 5: ... a DEFAULT row carries a value").
+   - The loader refuses a DEFAULT row with a value, a blank rule or a `source_ref` key (`answers.py`, `default` problems).
+   - A count of DEFAULT rules that checks only `rule_exists` misses all three.
+3. **Wrong in point 10: "a reviewer cut to 0 may still exit 0".**
+   - When the reviewer gets no time (`reviewer()`: what is left after the reserve is 0 or less), export has none either. It is "not started", and the chain ends with exit 4 after the HYSYS stages.
+   - The silent case is another: a reviewer that runs and fails, or whose pin cannot be read. `reviewer_exit` never stops the chain.
+   - Also wrong in point 10: "a development command cannot rehearse 300". With `--fork-from` the least deadline is 270.
+4. **Wrong in point 9: "or holds `--search-only` … the run is then one command".** A base line that holds `--search-only` and points to a new folder is refused at once: "the run folder holds no base-case attempt (no run_case_command.json)". The exit is 2 and nothing is written.
+5. **Wrong in point 11, the proposed fix: writing `run_case_command_search.json` after the census would not make a stop with exit 5 retryable.** C-R found the same: its own point 7 below.
+6. **Missing in point 12: a risk to another run's HYSYS.**
+   - The chain looks for markers only in its own marker's folder (`Chain.markers()`), both before a HYSYS stage and in its second census.
+   - The search child looks in that folder and in every `notes_*` sibling (`LightGate.foreign_markers` in `run_search.py` at da2e270). On a marker there it refuses with exit 5, the launcher's code for an error.
+   - The chain counts only exits 2 and 3 as "refused before HYSYS" (`REFUSED_BEFORE_HYSYS`).
+   - So suppose another stream starts HYSYS between the chain's first census and the second, during the few seconds of a search child that refused on that stream's sibling marker. The chain then ends that other stream's AspenHysys.exe as new.
+   - The window is short, and on a test machine the hold of E2 excludes it. On a development machine it is a fault of C-R's code.
+   - A small fix: the chain's marker checks look in the same folders as the launcher's gate. Not built; open request 5.
+7. **Wrong in point 8: "record_check … holds no tag check".** `record_check.py` checks its own tag, `sprint-freeze` (`FREEZE_TAG`), whether the tag holds the run's commit (F2: two tags by design). It is still true that only `run_case.py` names `test-freeze`.
+8. **Wrong in point 1's note: the tests it cites do not read the page at the tag or from the checkout.** Both set `hooks.freeze_md`, so `freeze_page` returns "a stand-in page" before git is asked. No test reached the tag branch before item 2's tests below.
+9. **Missing in points 1 and 2:**
+   - `DEV_TABLE_HEADING` is `^##\s+Development cases\b`, case-sensitive and at the start of a line. "## Development Cases" or "### Development cases" gives an empty region, so the check fails with exit 3.
+   - Only a "## " line opens a section. A label that stands only in a "# " or "### " heading counts 0.
+   - Point 2: a section's text is the body below its heading. A drawing or workbook hash written on the heading line itself is NOT FOUND.
+10. **Point 12, step 4 asks for a test that exists.** `test_acceptance.py` at da2e270 has `test_the_command_refuses_missing_inputs_and_a_foreign_marker`, a `notes_B` marker giving `EXIT_REFUSED`.
+11. **Point 10, part (c), on C-R's own measure: the sum of the stages' uses misses a little.**
+    - It misses the loader's entry (0.01 minutes in each of the two runs that have one).
+    - It misses the chain's own time between its children: the freeze and answer checks, the censuses and the pin reads.
+    - The exact figure is the time from the command's start (`run_case_command.json`, "started") to dry_run's start (`status.jsonl`). It is 0.02 to 0.04 minutes more than the sum. Item 5 below gives both.
+
+**On amendment 70 itself (first agent, checked by C-R against the full texts):**
+
+- 70.1, item 1's "9 fully" is generous: at da2e270 only points 2 and 3 stand as written. The others hold, each with the corrections above.
+- The full texts name C-R among the testers of points 1 to 8 and 10 to 13, of F4 to F8, and of E1 to E4, E8 and E12. 70.6 gives C-R points 8, 10 and 11, F4 with E3, E4, and E8 (not made). C-R makes none of the others without an amendment. Those that need no HYSYS can be stand-ins.
+- 70.4, item 1 (point 4's command) checks `answer_problems` only. Its four lines say nothing about stage `checks` as a whole; items 4 and 8 of 70.4 do (point 1 above).
+
+**On F4, F5, F7, F10, F12, E1 to E5, E8, E10, E12, E13 and E14 (second agent).** Besides `run_case.py`, `run_search.py`, `plain_base.py`, `acceptance.py`, `spec_loop/__main__.py` and `audit_no_cs4.py` are also unchanged from 6da4cf3 to da2e270. `evaluator.py` and `hysys/session.py` changed (the planned restart), as did `spec_loop/answers.py`, `spec_loop/stage.py` and `record_check.py`.
+
+12. **Missing in E2: at da2e270 another HYSYS also hurts the search itself, not only the next stage.**
+    - The planned restart comes every 25 opens (`RECYCLE_AFTER_OPENS = 25` in `evaluator.py`).
+    - `HysysSession.start()` raises `StartRefused` when its census finds another AspenHysys.exe. The planned restart then passes to G1's restart (`except (StartRefused, SessionTimeout): pass`).
+    - So a HYSYS opened by hand, or by another session, at any time during the search meets the next planned restart. Whether repeated refusals end the search or only fail rows was not traced.
+    - The hold of 70.3, item 12, and 70.3, item 4, must cover the whole search, as 70.3, item 12 already says.
+13. **Wrong in E10 and 70.2, item 9: one Ctrl+C is cleaned up by the children; a closed console or a kill is not.**
+    - d0 and loop quit their HYSYS in a `finally` (`spec_loop/__main__.py`, `spec_loop/stage.py`).
+    - accept quits its session and keeps its marker only if a HYSYS is left behind (`acceptance.py`).
+    - fork keeps its marker only if its pipeline left a HYSYS.
+    - The launcher quits its HYSYS and removes its marker (C-R's 62.4, item 1).
+    - A restart of the machine ends HYSYS too; only the marker file stays.
+    - The chain's own part is C-R's point 4 below:
+      - no line in `status.jsonl` and no stop record;
+      - its "end" is logged with the code that stood before, often 0 or 7;
+      - no exit line is printed.
+    - Also wrong in E10's refuter and in 70.3, item 3: Windows Update is already paused on A, B and C (Haochen at about 18:25 on 3 December; `AMENDMENTS.md`, amendment 48). On machine C the pause runs from 3 December 17:50 to 12 December 17:50 UTC (read by C-R in the registry, read only).
+14. **Wrong in F5: "WATCH_F1_MIN has no effect under the chain".** The launcher arms its watch at F1's start for `WATCH_F1_MIN` (240) plus one evaluation's overrun. It fires before the chain's kill at the deadline plus 300 s whenever F1 starts more than about 235 minutes plus that overrun before the deadline.
+15. **Missing in E13 and 70.5, item 8: the go rule must wait for the first command's exit line.**
+    - `check_search_only` is satisfied as soon as dry_run's line (exit 0) is in `status.jsonl` and there is no stop record.
+    - At that moment the first command's `finally` may still run:
+      - the audit, up to 15 minutes;
+      - then `prompt_audit.txt`, `level.json` and the use file.
+    - A search command started then has its `resume_attempt` rename the same files while the first command writes them.
+    - Add to the go rule: "after the first command's exit line".
+16. **Missing in E14 and 70.7, item 3: the audit's "+dirty" fails `record_check` on its own.**
+    - `audit_no_cs4.py` writes `f"{head}+dirty"` whenever `git status --porcelain` is not empty, and the untracked probe16 copy makes it so.
+    - `record_check` then reports "the audit is of commit …+dirty, not …".
+    - So accepting probe16's status line is not enough. C-R's timing search showed the "+dirty" (its record, check 5; C-R's point 5 below).
+17. **Wrong in F4: the first command does not exit "2, 4, 5 or 8".** After the argument checks it exits:
+    - 5 only on the chain's own marker or census refusal;
+    - 4, or 6 when a HYSYS is left, for every exit of the launcher and for a timeout (`left_code or EXIT["stopped"]`);
+    - 8 on an error of the chain;
+    - 2 only when an input changes after the checks (a JSON that no longer loads);
+    - 1 on an error in the few lines of `main` before its `try` (the folder, `Chain(...)`, `resume_attempt`, the command record).
+
+    Further:
+    - Every retry is refused, interrupts included, because `run_case_command_search.json` is written first.
+    - A file added to, or changed in, `base\` stops the search: the launcher's plain-base check refuses "files that do not belong", exit 7. Copying files out of `base\` is harmless. So 70.5, item 7 can say "nothing added to or changed in `base\`".
+18. **F12 and 70.3, item 8: the counting rule has no place for an exit 1 or an interrupt.** Exit 5 can also come after HYSYS time: the chain's marker or census refusal at loop or accept, after fork and d0 have run.
+19. **F7: narrower than written.**
+    - With the search line unchanged, a moved or renamed drawing is refused at the argument checks ("--image is not a file"). A re-copied drawing with other bytes is refused by the hash comparison.
+    - Both give exit 2 before anything is written, so the search can be retried.
+    - Only a re-pointed line, or a run on another machine, reaches the launcher's image check. The command then exits 4.
+20. **E1 and 70.5, item 5: "HEAD equals the tag" does not allow a fix commit.** `RULES.md` lets a test attempt run from the tag or from a fix commit that `FREEZE.md`'s log of test runs names.
+21. **E12 and E4: E4's run on Oracle 3 will not show the deepest path.**
+    - On Oracle 3, F1 cannot verify, and the timing search's folder has no `report_evidence` (counted by C-R). Its deepest path is 151 characters.
+    - The deepest paths of a verifying run lie in F2's evidence files under `search\<64 hex>\report_evidence\f2\sources\`.
+    - Long paths read 0 on machine C (read by C-R, read only).
+
+**On amendment 70 itself (second agent, checked by C-R against the points above):**
+
+- 70.2, item 9 is wrong as worded (point 13).
+- 70.3, item 3's pause is done (point 13).
+- 70.3, item 11 and 70.5, item 9: the 599 belongs to the old profile (C-R's point 1).
+- 70.5, items 5, 7 and 8 need the additions of points 20, 17 and 15.
+- 70.7, item 3 should name the audit's "+dirty" (point 16).
+- F7's own test without HYSYS has no owner in amendment 70. It is `plain_base export-chain --kind test` on a copy of a finished development folder, named in the full texts. C-R can take it on request.
+
+C-R's own points, from its code, its runs and the timing search's record:
+
+1. **Wrong in 70.3, item 11 and in F5's refuter: the 599 minutes are not a sizing for today's profile.** 599 was set (A) of 37.3, item 4: the tests' profile of then, 80 rows (`--solve-budget 80 --morris-r 4 --backbone-evals 15`), scaled from D1-2's run. The profile that F5 and amendment 60 name now is 220/4/24 (Haochen's word of 00:19). For that profile the one measured time is the timing search of 62.7:
+   - 294.8 minutes from the launcher's start to the last of 220 rows;
+   - the case was Oracle 3, small, with 2 searched variables;
+   - the build was 6da4cf3, without the planned restart; without the reopen's growth, about 118 minutes;
+   - densify's acquisition alone took 94.7 minutes, growing from 28 to 75 s a row, in pure Python.
+
+   62.10's arithmetic on that measure, 3 (T + F + A) + 15, gives about 902 minutes, and about 372 without the growth (the record's bullet "For 62.10"). Neither number holds a verifying F1. A test drawing with more searched variables needs more for each row and for the acquisition, so the measure is a floor, not a sizing. On top of it come:
+   - F1 at its front's points times a re-solve (0.6 min here only because F1 verified nothing);
+   - A3's call (at most 600 s);
+   - the launcher's own audit (at most 900 s);
+   - the chain's reserve.
+2. **Missing: with 2 searched variables, F1 cannot verify a point at 220/4/24, however long the search runs.** F1 needs 20 calibration pairs for each objective and constraint (`_MIN_PAIRS`). Its pairs are the eps_pair rows of phase 1's design rows (base, screening, init). With 2 searched variables this profile has at most 1 + 4 x 3 + 6 = 19 of them; the timing search had 14. With 3 searched variables the bound is 25, so it is a limit of 2 or fewer. A test whose search has 2 searched variables therefore ends with `insufficient_calibration`, no verified point and no A3 call. No point of the list names it. It is a limit of the method at this profile (70.8), not a fault of a stage.
+3. **Wrong in F5's test action: a measure through the chain with `--stop-after search` is cut at the search's cap of 240 minutes.** The timing search took 294.8 minutes at 6da4cf3, an upper bound for a build with the planned restart, and a test drawing of cs4's size takes longer than Oracle 3. A development measure of the tests' search goes through `--search-only` (no cap: all of `--deadline-min` but the reserve) or through the launcher, as the timing search did. For the same reason, 70.9, item 5 ("the search cap of 240 minutes against the tests' profile") does not bear on the tests' two lines: the cap acts only on a test in one command and on a development `--stop-after search` (C-R's note since 3 December, request 2).
+4. **Wrong in part in E10: one Ctrl+C in the chain's console is not "no cleanup".**
+   - A Ctrl+C reaches every process of the console:
+     - the search child (the launcher) runs its guard's cleanup: `session.quit()` of its own HYSYS, the census, and the light gate's `close`, which removes its marker (C-R's read at 6da4cf3 and its stand-in, 62.4, item 1);
+     - the chain gets its KeyboardInterrupt when its wait for the child ends. On Windows `Popen.wait` is a plain `_winapi.WaitForSingleObject`, which a Ctrl+C does not break off (read in the standard library of the venv's Python 3.13; not tried);
+     - then the chain's `finally` in `main` runs the audit, the prompt audit, `level.json` and `use_beside_limits.json`.
+   - What is lost:
+     - the stage's line in `status.jsonl` and any stop record (KeyboardInterrupt is not an `Exception`);
+     - for a search, the folder (E3; `run_case_command_search.json` is already written).
+   - What E10 says holds for a closed window: there no `finally` runs, so a HYSYS and the marker can stay. After a restart of the machine no HYSYS runs any more, but the marker file stays (the review agents' point 13).
+   - **A gap of C-R's own code found here:** on the interrupt, `run_stage`'s `finally` calls `end_new_hysys(..., started=False)`, because no result came back. That reads the interrupted child as "never started" and ends no new HYSYS ("not_ended"). So after a Ctrl+C in a HYSYS stage the chain itself ends nothing. The children do end their own HYSYS (the review agents' point 13 above), so the gap is in the record, and in the chain's census as a backstop:
+     - no line for the stage;
+     - no stop record;
+     - an "end" with the code that stood before;
+     - no exit line.
+   - A small fix is possible:
+     - catch the interrupt around the child, with the child known to have started;
+     - end the stage's new HYSYS as at a deadline;
+     - write the stage's line and a stop record of class "interrupted";
+     - raise the interrupt again.
+
+     It is not built. It changes the chain before the tag, so it waits for the advising session's word.
+5. **Missing beside E14: the no-cs4 audit marks the tree "+dirty" for the untracked probe16 copy.** In the timing search, `audit_no_cs4.py` wrote `code_commit` `6da4cf3...+dirty`, while the launcher's records give `code_dirty` false. The checkout's only change was the untracked `probe16_cs4_oracle.hsc`. A reader of a test's audit file who takes "+dirty" for changed code is misled. P-S1 has a notice (07:17 UTC, "Requests to other streams").
+6. **Point 10: C-R's measure is item 5 below.** Its limit: it holds no whole cs4 (machine B's tries stopped in part `reaction`), so for a test drawing of cs4's size it is no measure.
+7. **Point 11's question to the owner of `run_case.py`: should `run_case_command_search.json` be written only after the search's census passes, so that an exit 5 leaves the search retryable?** C-R is that owner. Its answer:
+   - Moving the write alone is not enough. A stop before the search child also writes `search`'s line in `status.jsonl` (exit null) and the stop records, and `check_search_only` refuses on each of them: "already holds a search" and "holds a stop record".
+   - A retry needs the three checks to tell a stop before the child from one after it:
+     - before the child: `marker_present`, `hysys_running` or `census_failed`, or no time left;
+     - after it: the launcher's exit 2 or 6, a deadline, an interrupt.
+   - On a stop before the child, the records of the stopped command would be kept under their own names.
+   - The attempt's own records must stay as they are. `resume_attempt` renames with `.replace`, so a second search command would put the stopped command's files over the attempt's `attempt_*` files (the review agents' point 17).
+   - It is a small change with its tests, not built. It waits for Haochen's word on 70.3, item 10, which decides whether such a stop may be started again at all. Until then the tests of item 3 hold the present rule. Open request 5.
+
+### Items 2 and 3: the stand-in tests
+
+No code changed: the tests check the chain as it is. No stand-in of theirs holds a unit, so 71.4, item 4 does not arise. They ran on 4 December, 07:56:22 to 08:04:11 UTC, after the suite runner's round on da2e270 had ended, with their own `--basetemp`. `ruff check` is clean.
+
+The run had one error, at setup. pytest collected the new file's helper `test_args` as a test ("fixture 'case' not found"). The helper was renamed `args_for` after the run; no test changed, and `ruff check` is clean on the renamed file. The suite runner's round on b9885b6 started at 08:04:46, 35 seconds after this run ended, and by its note ends at about 08:52. The rerun of both files waits until it has ended.
+
+**Item 2: `tests/optim/test_run_case_freeze_tag.py` (new; point 8, step 1).** 5 passed.
+
+- What it uses:
+  - a made-up git repository in `tmp_path`, standing in for the checkout (`run_case.REPO`);
+  - a made-up page at `docs/optimization/sprint/FREEZE.md`;
+  - the tag `test-freeze`;
+  - no stand-in page (`Hooks.freeze_md` unset), so the real `git` answers.
+- No file of a test is read, and `FREEZE.md` is not opened. The made-up pages are in the form of `c_r_helpers.write_freeze_md`.
+
+The five tests:
+
+1. With the tag, the page comes from the tag ("its copy at the tag test-freeze"), not from a later edit in the working tree.
+2. Without the tag, the page comes from the working tree, and the label says so ("this checkout's page (the tag test-freeze does not exist)").
+3. A tag on a commit without the page: the page reads None, and the freeze check fails with "FREEZE.md cannot be read or has no heading 'Development cases': FAILED".
+4. The check finds a case's hashes only on the page it read:
+   - with the hashes in the tagged page, it passes, and `freeze_check.txt`'s lines name the commit and the tag's copy;
+   - with the tag deleted, the working tree's page, which lacks them, gives NOT FOUND and FAILED.
+5. A moved tag (point 8, step 3):
+   - the tag is moved with force on a bare origin;
+   - a plain `git fetch --tags` is then rejected ("would clobber existing tag"), and the chain still reads the old page;
+   - the fetch of `+refs/tags/test-freeze:refs/tags/test-freeze` moves it, and the chain reads the new page.
+
+**Item 3: three new cases in `tests/optim/test_run_case.py` (F4, E3).** 3 passed.
+
+- **A search child that stops.** A finished made-up test attempt is followed by a `--search-only` command whose stand-in search child exits:
+  - 2 (the launcher refused its inputs), or
+  - 6 (its wall deadline).
+
+  The command ends with exit 4 and a stop record of class `inputs_refused` or `wall_deadline`, and `run_case_command_search.json` stays. A second `--search-only` on the same folder is refused with exit 2, "the run folder already holds a search command", and starts no child.
+- **A marker.** With a marker in the marker's folder, `--search-only` ends with exit 5, class `marker_present`, and starts no search child. After the marker is removed, a second `--search-only` is refused in the same way.
+
+So the hazard of F4 and E3 is shown without HYSYS: any stop after the argument checks leaves the folder unsearchable. Both files together: 290 passed, 13 skipped and 1 error (the error is the helper's, above; the 13 skips are seams whose files are not in this tree).
+
+### Item 4 (E4): the lines for Oracle 3, with point 11's checks (2) to (4) beside them (written, not run)
+
+None of it runs before an amendment releases it. That amendment says whether check (4), which needs a second fresh base attempt on HYSYS, is part of it (70.6, item 4). The lines were read against `tools/sprint/run_case.py` at this branch's head, which equals da2e270's (`git diff da2e270 HEAD -- tools/sprint/run_case.py` is empty), and against `run_search.py` and `agents/_harness.py` at da2e270.
+
+Where, from what, and the checks before each command:
+
+- Machine C, the main checkout `C:\work\Sketch2Simulation_FYR_fork`, detached at the candidate commit (`<candidate>` below; the releasing amendment names it). The checkout stays at that commit from the first line to the last, because `--search-only` refuses an attempt of another commit ("the attempt ran at another commit"). C-R commits nothing while it is detached; its note follows after `git checkout sprint/c-r-rehearsal`.
+- The inputs are Oracle 3's four files under `docs\optimization\sprint\dev_cases\oracle3\`. They are the same blobs at da2e270, at 0e9d433 (`runs\c_oracle3_night`) and at this branch's head. The fork is copied from `runs\c_oracle3_1\fork`, as in the night's chain. `runs\c_oracle3_4` and `runs\c_oracle3_5` do not exist yet.
+- Before each command, under the light gate:
+  - no `AspenHysys.exe` runs (the census);
+  - no `HYSYS_IN_USE_*.md` lies anywhere under the checkout's `logs` (E2, E5);
+  - the two protected hashes are as before;
+  - the suite runner has no round running.
+
+  The chain's HYSYS stages also make their own census before and after.
+
+Step 0, the checkout. The expected status is exactly one line, `?? tools/hysys_probes/results/probe16_cs4_oracle.hsc` (E14):
+
+```powershell
+Set-Location C:\work\Sketch2Simulation_FYR_fork
+git checkout --detach <candidate>
+git status --short
+```
+
+Step 1, the base line. It is the night's line of `runs\c_oracle3_night` with a new run folder:
+
+```powershell
+.venv\Scripts\python.exe tools\sprint\run_case.py --kind development --case oracle3 --image docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png --workbook docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx --answers docs\optimization\sprint\dev_cases\oracle3\answers.json --source-sheet docs\optimization\sprint\dev_cases\oracle3\source.json --run-folder runs\c_oracle3_4 --marker logs\notes_C\HYSYS_IN_USE_C-R.md --deadline-min 270 --agents on --live-llm --fork-from runs\c_oracle3_1\fork --account machine-C-account-of-C-R --free-rounds on --stop-after dry_run
+```
+
+Expected: `status.jsonl` shows dry_run with exit 0, and there is no stop record. The night's chain took 3.94 minutes from checks to dry_run's start. 270 is the least deadline of a line with `--fork-from`.
+
+Step 2, the search line (point 11's check (2)):
+
+- It is the same line, with these changes:
+  - `--search-only` in place of `--stop-after dry_run`;
+  - no `--fork-from`;
+  - a small solve budget, `--solve-budget 30`;
+  - `--deadline-min 60`.
+- In the same window, the shell's `S2S_LLM_TIMEOUT` is set to 3600 for this one command, to show that the chain's value wins.
+- `check_search_only` leaves `fork_from` out of its comparison of the inputs. It does not compare `--account` or `--free-rounds`; the search child takes neither.
+
+```powershell
+$env:S2S_LLM_TIMEOUT = '3600'
+.venv\Scripts\python.exe tools\sprint\run_case.py --kind development --case oracle3 --image docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png --workbook docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx --answers docs\optimization\sprint\dev_cases\oracle3\answers.json --source-sheet docs\optimization\sprint\dev_cases\oracle3\source.json --run-folder runs\c_oracle3_4 --marker logs\notes_C\HYSYS_IN_USE_C-R.md --deadline-min 60 --agents on --live-llm --account machine-C-account-of-C-R --free-rounds on --search-only --solve-budget 30
+Remove-Item env:S2S_LLM_TIMEOUT
+```
+
+Expected:
+
+- `run_case_log.jsonl` holds the event "client_timeout" with these values:
+  - child "search", agent "*", env "S2S_LLM_TIMEOUT";
+  - value_s 600.0;
+  - source "max(AGENT_PIN[*].deadline_s)". The pins' longest deadline at da2e270 is 600 s (A1, A3, L0 and basis).
+- run_search does not exit 2: `status.jsonl`'s line for search shows exit 0, and the command's exit is 0.
+- `run_case_command_search.json` exists, and the launcher's folder lies under `search\<run_id>\`.
+- The attempt's records are kept under other names, and new ones are written:
+
+  | The attempt's record | Kept as |
+  |---|---|
+  | `level.json` | `attempt_level.json` |
+  | `use_beside_limits.json` | `attempt_use_beside_limits.json` |
+  | `prompt_audit.txt` | `attempt_prompt_audit.txt` |
+  | `audit\no_cs4_audit.json` | `audit\attempt_no_cs4_audit.json` |
+
+- The search gets all of the 60 minutes but the audit's reserve: about 45 minutes, logged as the event "stage_deadline".
+- C-R expects about 10 minutes:
+  - in the timing search, the 30th search row came 4.4 minutes after the search's zero;
+  - add HYSYS's start (71 s), A1's call (96 s), F1 (0.6 min), the report and the audit.
+- The 30 rows are:
+  - the base row;
+  - the screening's 7 rows, if A1 again chooses 7 variables;
+  - init's 6 rows;
+  - the 14 check rows of eps_pair, which do not count toward the 30;
+  - backbone rows to row 30.
+- F1 most likely verifies nothing. As in the timing search, 2 searched variables give about 14 calibration pairs of the 20 that F1 needs. So A3 is most likely not called, and the search makes 2 paid calls, A1 and A2.
+
+Step 3, the search line again (point 11's check (3)). Run the line of step 2 as it stands, without setting `S2S_LLM_TIMEOUT`. Expected:
+
+- exit 2;
+- on stderr, `refused: --search-only: the run folder already holds a search command`;
+- no file of `runs\c_oracle3_4` is new or changed: a listing with SHA-256, taken before and after, is equal.
+
+Step 4, the marker's hazard (point 11's check (4); F4, E3). It runs only if the releasing amendment includes it: it needs a second base attempt on HYSYS, with its paid calls.
+
+1. The base line of step 1 with `--run-folder runs\c_oracle3_5`. Expected: dry_run with exit 0.
+2. A probe marker in the marker's folder:
+
+   ```powershell
+   Set-Content -Encoding utf8 logs\notes_C\HYSYS_IN_USE_C-R-probe.md "C-R's probe of point 11, check (4): no HYSYS runs; removed within a minute"
+   ```
+
+   Its name matches `MARKER_NAME`. `Chain.markers()` counts any `HYSYS_IN_USE_*.md` in that folder.
+3. The line of step 2 with `--run-folder runs\c_oracle3_5`, without setting `S2S_LLM_TIMEOUT`. Expected:
+   - exit 5 (`hysys_start`);
+   - `stop_record_public.json` with error class "marker_present";
+   - no HYSYS started (the census);
+   - no launcher folder under `search\`;
+   - `run_case_command_search.json` written.
+4. Remove the probe marker:
+
+   ```powershell
+   Remove-Item logs\notes_C\HYSYS_IN_USE_C-R-probe.md
+   ```
+
+5. The line of item 3 again. Expected: exit 2, `refused: --search-only: the run folder already holds a search command`. This would confirm the hazard on HYSYS. The stand-in tests of item 3 already show it without HYSYS.
+
+After the steps:
+
+- `git checkout sprint/c-r-rehearsal`;
+- the checks of `RULES.md`, section 5, the box "After";
+- the record in this note.
+
+The cost:
+
+- HYSYS time of about 4 minutes for each base and about 10 for the search;
+- 5 paid calls for each base, as in the night's chain: basis, the reader, the builder's 2 tries, the reviewer;
+- 2 for the search.
+
+### Item 5: point 10's measure
+
+**What was measured.** The sources are the `use_beside_limits.json` files of C-R's development runs, on machine C, that ran from checks through dry_run with dry_run exit 0. Every such run is there: none of whole cs4, two of Oracle 3, one of cs4's separation section.
+
+- The minutes are each child's use ("use") as the chain kept it beside its cap.
+- "Sum" runs from checks to export: the loader and the reviewer in, dry_run out.
+- "To dry_run" is the exact figure (the review agents' point 11 above): from the command's start (`run_case_command.json`, "started") to dry_run's start (`status.jsonl`). It holds the chain's own time between its children too.
+
+| Run (case) | Commit | Fork | checks | loader | basis | d0 | loop | accept | reviewer | export | Sum | To dry_run |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `runs\c_oracle3_3` (Oracle 3) | 748bc54 | copied | 0.02 | none then | 0.47 | 1.52 | 5.20 | 0.60 | 0.49 | 0.03 | 8.33 | 8.37 |
+| `runs\c_oracle3_night` (Oracle 3) | 0e9d433 | copied | 0.02 | 0.01 | 0.53 | 0.67 | 1.80 | 0.61 | 0.26 | 0.02 | 3.92 | 3.94 |
+| `runs\c_section_2` (the section) | 0e9d433 | copied | 0.02 | 0.01 | 0.45 | 1.41 | 4.21 | 0.61 | 0.25 | 0.03 | 6.99 | 7.01 |
+
+**The largest sum.** It is 8.33 minutes of uses, 8.37 to dry_run's start, in `runs\c_oracle3_3`, with a copied fork.
+
+A test runs its own fork, because it has no `--fork-from`. C-R's chain ran the fork twice, and neither run reached dry_run:
+
+| Fork run | Case | Commit | Minutes |
+|---|---|---|---|
+| `runs\c_oracle3_1` | Oracle 3 | a411009 | 9.29 |
+| `runs\c_section_1` | the section | 5da8789 | 12.75 |
+
+The fork minutes come from `status.jsonl`; these two runs have no use file yet. `runs\c_section_1`'s loop ended with exit 12. With these forks added, the figures to dry_run are:
+
+- Oracle 3: about 17.7 minutes (8.37 + 9.29);
+- the section: about 19.8 minutes (7.01 + 12.75).
+
+**The largest single use of each stage**, against its cap:
+
+| Stage | Largest use (min) | Run | Cap (min) |
+|---|---|---|---|
+| checks | 0.02 | every run | 5 |
+| loader | 0.01 | `c_oracle3_night` and `c_section_2` | 5 (within checks' cap) |
+| fork | 12.75 | `c_section_1` | 95 |
+| basis | 0.53 | `c_oracle3_night` | 30 |
+| d0 | 1.52 | `c_oracle3_3` | 50 |
+| loop | 5.20 | `c_oracle3_3` | 90 |
+| accept | 0.61 | `c_oracle3_night` and `c_section_2` | 30 |
+| reviewer | 0.49 | `c_oracle3_3` | 15 |
+| export | 0.03 | `c_oracle3_3` and `c_section_2` | 10 |
+
+Every use is far below its cap. The least deadline from checks to dry_run is 370 minutes, about 19 times the largest figure with a fork (19.8).
+
+**What the measure does not cover: whole cs4.**
+
+- Its tries on machine B (B-S1) stopped in part `reaction`. The second try stopped there at its 40th call (amendment 73). So none reached dry_run.
+- No copy of a `use_beside_limits.json` from machine A or B is committed on any branch, so C-R read none.
+- The three runs above are small cases. A test drawing of cs4's size can use far more in fork, d0 and loop.
+- A request line to B-S1 asks for the stage uses of its tries ("Requests to other streams").
+
+So by these small cases a base line's `--deadline-min 300` would not bind. For a drawing of cs4's size the measure says nothing yet. The decision is Haochen's (70.5, item 3).
+
+### Item 6
+
+Not made, as 70.6, item 6 says: the kind-test rehearsal of E8 would need a changed copy of a frozen page.
 
 ## The timing search's record (amendment 62, 62.7; written on 4 December at about 07:17 UTC, with the checkout back on its branch)
 
@@ -109,6 +518,11 @@ Only you can decide these. Nothing of C-R waits on them tonight.
 
 ## Open requests to the advising session (3 December, night)
 
+5. **(4 December, about 08:10 UTC; amendment 70, 70.6, item 1, C-R's review; for a build only on your word): three changes of the chain that C-R can make, none built.**
+   - (a) The interrupt (the review, C-R's point 4): after one Ctrl+C in the chain's console, `run_stage`'s second census reads the interrupted child as never started and ends no new HYSYS, and the stage gets no line in `status.jsonl` and no stop record. Proposed: catch the interrupt around the child, end the stage's new HYSYS as at a deadline, write the stage's line and a stop record of class "interrupted", then raise the interrupt again; a stand-in test first.
+   - (b) The marker folders (the review agents' point 6): the chain looks for markers only in its own marker's folder, while the search child's gate looks in every `notes_*` sibling and refuses with exit 5, which the chain does not count as "refused before HYSYS". So the chain can end another stream's AspenHysys.exe started in those few seconds. Proposed: the chain's two marker checks look in the same folders as the gate; a stand-in test first.
+   - (c) A search stopped before its child (the review, C-R's point 7; point 11's question to the owner): a retry in the same folder needs three of `check_search_only`'s refusals to tell a stop before the child from one after it. Only on Haochen's word on 70.3, item 10.
+
 4. **(3 December, about 19:40 UTC; found by the review of tonight's lines; for the build of Fri 12:00 and the tests' search lines): the chain's stage `search` with the agents on gets no client time limit.**
    - **Built at eeff7b9 (pushed at about 23:43 UTC; section "Way (a) of request 4").** From the first build that holds it, a search through the chain with `--live-llm --agents on` gets the pin's longest deadline as its client limit, so the tests' search lines (`--search-only`) need no `S2S_LLM_TIMEOUT` in their shell.
    - **Answered by amendment 52, 52.7 (21:42), on Haochen's word: C-R builds way (a).** The chain sets the limit for `search` from the pins, as for the other two. A stand-in test fails first. It is pushed as soon as it is ready, by Fri 10:00 at the latest. It acts only on the chain's stage `search`. A line that starts the launcher directly still sets `S2S_LLM_TIMEOUT=600` and `S2S_OPTIM_LIVE_LLM=1` in its shell.
@@ -198,9 +612,16 @@ Answered before: the one of about 03:05 UTC (24.4, item 3: `basis` and `pressure
 
 ## RESUME
 
-**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 51176bf (the marker after a deadline end), 82ce4b1 (this note: the proposal of `--search-only`), e6ace11 (this note: the message of 18:50, amendments 19 and 19A), 03ae4cd (the search's fixed pair `--optimizer stopping.hv_window=1000`), 40ce14d (this note), 82c9124 (the prompt audit counts each left-out form on a line of its own), a1a4700 (this note), 1d46622 (this note: amendment 20), 649e13c (the chain refuses `--drawing-to-builder` without `--agents on`), 86e2802 (this note), 8139119 (`--search-only`), 6a7a064 (this note), 76caafc (this note: amendment 21), dd27d9f (this note: the section's run, amendment 21A), 3758e65 (this note: the list "Budgets and caps"), daf3f82 (R27 with R19), ec0495a (this note), 8b50990 (R12 (a)), f0026d2 (this note), 39d34cd (`--account`), afdfeeb (this note), f65bb7e (this note: the literal command lines of both tests), 9b4b496 and 77ee514 (this note: amendment 22), 2c856ed (the four items of 22.4 for C-R), e51d137 (this note), de0550b (the web block list of 22.6, with kind (d) of amendment 23), c62f4c0 (Oracle 3's workbook from the general template, amendment 23, point 5), 66ac2f8 (this note: amendment 23), cdb1265 (`stage_basis` in `answer_problems` and R37's test, amendment 23, points 10 and 4), 21aa84e (this note), 4db99e1 (this note and `REHEARSALS.md`, request 9), 7bc1cb7 (this note and `REHEARSALS.md`: amendment 24), d40ddd6 (24.4: `stage_basis` on another quantity refused), 09f6fb0 (23.1, point 6: `use_beside_limits.json`), 93f2fc0 (this note and `REHEARSALS.md`: amendment 25), 3b87f74 (this note: all of C-R's tests on 93f2fc0), d02e909 (this note and `REHEARSALS.md`: amendment 26 and night build 4), 6fcacd3 (27.2, item 5: `--agents on` needs `--live-llm`), e55b942 (this note: amendment 27 and the review of Oracle 3's command), 3acfc97 (this note: 748bc54's suite entry compared; Oracle 3 starts), 958980c (this note: the run of `runs\c_oracle3_3`), 9436b52 (`REHEARSALS.md`: its row; requests 4 and 8 shown on HYSYS), 86c3ff0 (this note: open request 1), ba3a741 (this note: its proposed PARTS line), 5cfad42 (this note: amendment 29; 29.5, item 3, answered), f3c8c35 (26.8, C-R's side: B-S1's loader at stage `checks`), 255bc1e (this note with amendment 30 and `progress/C-R_c_oracle3_3_sha256.json`), 1a196cb (31.3, item 3: stage `checks` asks the module for the command before B-S1's check), f17fa8f (`--web` needs `--agents on` at the free checks; B-S1's row WEB), a9a6ad7 (this note: amendment 32), b6b063c (this note: amendment 33), 5dcbc66 (33.4, item 3 (a) and (b): the guard's seam with B-S1's real module; the ask runs with argparse's colour off), fa62625 (this note: amendment 34; night build 6's entry compared; all of C-R's tests on 5dcbc66), 4abf563 (this note: the next build's state of C-R's files tested on an export of 3fc8dc1), 7f31cad (this note: amendments 35 and 36; open request 2), 6c05efb (P-S1's request of about 08:28: the attempt's entries marked in `use_beside_limits.json`), 58b41e8 (this note: amendment 37; both sets of the search's numbers; open request 2 narrowed), 2d3aa79 (this note: amendment 38; the suite's entry on 3fc8dc1 compared; a line to B-S1 on its test), 8d42c89 (this note: amendment 39; B-S1's fix checked beside C-R's files; option (a) laid over the branch's head), 05c984f (this note: the old proposal of the stage caps marked out of date; the readers of the use record; option (a) read through again), 1014179 (`REHEARSALS.md`, request 10: B-S1's test in 3fc8dc1, answered), d8a5e37 (this note: the timer's look of 09:39), bce0cbe (this note: amendment 40), dc02183 (this note: the timer's look of 10:09), dec0270 (this note: the suite's entry on 9c49c86 compared; 5dcbc66's seam passed there), d68b59c (this note: amendment 41; the build 8503fe8), c3e1028 (the seam test of the real children's parsers), a847a80 (this note: the timer's look of 10:38; `--help` read against the code; the seam test), 644d602 (this note: the suite's entry on 8503fe8 compared; the timer's looks of 11:10 and 11:40), f359c09 (this note: amendment 42; set (B) of the tests' search from A-S1's numbers; open request 3), e1f5838 (this note: amendments 43 and 44; what C-R sees on machine C after Windows Update's restart of 12:03), 08c7d17 (this note: C-R's message to the suite runner's session, on Haochen's word), 1944242 (this note: amendment 45; C-R's answer to 45.6, item 4), 1531c6c (this note: the suite runner's entry on 2ee713c read), 020c555 (this note: amendment 46; Oracle 3's price rows, 46.8, item 1), 29f7155 (this note: A-S1's number for set (A) read; open request 3 answered), dec121b (this note: amendment 47; the gate build b8e6c0f), 89224f8 (this note: the runner's entry on the gate build read), 988f94c (this note: amendment 48: the word; C-R's rehearsal accepted), c3a4b33 (this note: the build read for the rehearsal), 8898a1b (this note: a line for B-S1 on NG3's evaluation), 553a5cd (this note: the review of the lines, GO; open request 4), 087d7b9 (this note: amendment 49), 2ca6b47 (this note: amendment 50; the review of edd73ed's diffs, GO), cd468b3 (this note: the runner's entry on d9b1d79; the gate's pre-checks), 56a08e8 (this note: amendment 51; the build 0e9d433), 36a3120 (this note: the runner's entry on edd73ed; the review of df07552, GO), 02187a1 (this note: amendment 52; the preparation at 0e9d433), 2a083f4 (this note: amendment 53), 20f4818 (this note: the review of the four scripts, GO), bbbdd79 (this note: amendment 54; the runner's entry on 0e9d433), ca3374e (this note: the rehearsal's chain, `runs\c_section_2`; amendment 55), 570264c (this note: B-S1's rehearsal ended; the timer's look of 23:01), 2c16b44 (this note: amendment 56 and C-R's answer to 56.1; the runner's entry on 1552ec5), 1749fd6 (this note: the rehearsal's evaluation, `runs\c_section_2_e1`; the line for B-S1), 2dfd216 (this note: Oracle 3's chain and evaluation, `runs\c_oracle3_night` and `runs\c_oracle3_night_e1`; amendment 57), 5275fa6 (this note: amendment 58), eeff7b9 (way (a) of request 4: a live search gets the pin's longest deadline as its client limit), 2a83bce (this note: way (a) recorded), d92474e (this note: B-S1's try and fix read; a pointer to C-R's line for B-S1), 65bfc03 (this note: amendment 59), 987ea93 (this note: the night build b7c9242; the timer's look of about 00:31), bdfa25b (this note: a notice for B-S1 at the top), 501b4b6 (this note: amendment 60; the night build 6da4cf3), c9ac54d (this note: amendment 61; the suite runner's entry on b7c9242), a401345 (this note: the timing search of 60.6 prepared), 831694b (this note: the timer's look of about 01:32), f345842 (this note: amendments 62 and 63; the way to end a running launcher by hand), then this note (the timing search's record of 62.7; amendments 64 to 76). Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, more sessions work on machine C, each in its own worktree of this repository: a suite runner and an outside reviewer, and since about 20:25 the prompt reading (`C:\work\prompt_reading_C`; 21B.7, point 1). None touches this checkout, and HYSYS on machine C stays C-R's alone.
+**Machine C, main checkout `C:\work\Sketch2Simulation_FYR_fork`, branch `sprint/c-r-rehearsal`**, from 2 December 14:48 UTC (a fresh session; the session on machine A stopped at its pause of about 07:45 UTC and pushes nothing more). Last commits: 1b09b6a (the prompt audit's two items of 16A.8, point 4, and the line "HYSYS build"), 7beee25 (`TEST_STOP_AFTER` is `("dry_run",)`), 51176bf (the marker after a deadline end), 82ce4b1 (this note: the proposal of `--search-only`), e6ace11 (this note: the message of 18:50, amendments 19 and 19A), 03ae4cd (the search's fixed pair `--optimizer stopping.hv_window=1000`), 40ce14d (this note), 82c9124 (the prompt audit counts each left-out form on a line of its own), a1a4700 (this note), 1d46622 (this note: amendment 20), 649e13c (the chain refuses `--drawing-to-builder` without `--agents on`), 86e2802 (this note), 8139119 (`--search-only`), 6a7a064 (this note), 76caafc (this note: amendment 21), dd27d9f (this note: the section's run, amendment 21A), 3758e65 (this note: the list "Budgets and caps"), daf3f82 (R27 with R19), ec0495a (this note), 8b50990 (R12 (a)), f0026d2 (this note), 39d34cd (`--account`), afdfeeb (this note), f65bb7e (this note: the literal command lines of both tests), 9b4b496 and 77ee514 (this note: amendment 22), 2c856ed (the four items of 22.4 for C-R), e51d137 (this note), de0550b (the web block list of 22.6, with kind (d) of amendment 23), c62f4c0 (Oracle 3's workbook from the general template, amendment 23, point 5), 66ac2f8 (this note: amendment 23), cdb1265 (`stage_basis` in `answer_problems` and R37's test, amendment 23, points 10 and 4), 21aa84e (this note), 4db99e1 (this note and `REHEARSALS.md`, request 9), 7bc1cb7 (this note and `REHEARSALS.md`: amendment 24), d40ddd6 (24.4: `stage_basis` on another quantity refused), 09f6fb0 (23.1, point 6: `use_beside_limits.json`), 93f2fc0 (this note and `REHEARSALS.md`: amendment 25), 3b87f74 (this note: all of C-R's tests on 93f2fc0), d02e909 (this note and `REHEARSALS.md`: amendment 26 and night build 4), 6fcacd3 (27.2, item 5: `--agents on` needs `--live-llm`), e55b942 (this note: amendment 27 and the review of Oracle 3's command), 3acfc97 (this note: 748bc54's suite entry compared; Oracle 3 starts), 958980c (this note: the run of `runs\c_oracle3_3`), 9436b52 (`REHEARSALS.md`: its row; requests 4 and 8 shown on HYSYS), 86c3ff0 (this note: open request 1), ba3a741 (this note: its proposed PARTS line), 5cfad42 (this note: amendment 29; 29.5, item 3, answered), f3c8c35 (26.8, C-R's side: B-S1's loader at stage `checks`), 255bc1e (this note with amendment 30 and `progress/C-R_c_oracle3_3_sha256.json`), 1a196cb (31.3, item 3: stage `checks` asks the module for the command before B-S1's check), f17fa8f (`--web` needs `--agents on` at the free checks; B-S1's row WEB), a9a6ad7 (this note: amendment 32), b6b063c (this note: amendment 33), 5dcbc66 (33.4, item 3 (a) and (b): the guard's seam with B-S1's real module; the ask runs with argparse's colour off), fa62625 (this note: amendment 34; night build 6's entry compared; all of C-R's tests on 5dcbc66), 4abf563 (this note: the next build's state of C-R's files tested on an export of 3fc8dc1), 7f31cad (this note: amendments 35 and 36; open request 2), 6c05efb (P-S1's request of about 08:28: the attempt's entries marked in `use_beside_limits.json`), 58b41e8 (this note: amendment 37; both sets of the search's numbers; open request 2 narrowed), 2d3aa79 (this note: amendment 38; the suite's entry on 3fc8dc1 compared; a line to B-S1 on its test), 8d42c89 (this note: amendment 39; B-S1's fix checked beside C-R's files; option (a) laid over the branch's head), 05c984f (this note: the old proposal of the stage caps marked out of date; the readers of the use record; option (a) read through again), 1014179 (`REHEARSALS.md`, request 10: B-S1's test in 3fc8dc1, answered), d8a5e37 (this note: the timer's look of 09:39), bce0cbe (this note: amendment 40), dc02183 (this note: the timer's look of 10:09), dec0270 (this note: the suite's entry on 9c49c86 compared; 5dcbc66's seam passed there), d68b59c (this note: amendment 41; the build 8503fe8), c3e1028 (the seam test of the real children's parsers), a847a80 (this note: the timer's look of 10:38; `--help` read against the code; the seam test), 644d602 (this note: the suite's entry on 8503fe8 compared; the timer's looks of 11:10 and 11:40), f359c09 (this note: amendment 42; set (B) of the tests' search from A-S1's numbers; open request 3), e1f5838 (this note: amendments 43 and 44; what C-R sees on machine C after Windows Update's restart of 12:03), 08c7d17 (this note: C-R's message to the suite runner's session, on Haochen's word), 1944242 (this note: amendment 45; C-R's answer to 45.6, item 4), 1531c6c (this note: the suite runner's entry on 2ee713c read), 020c555 (this note: amendment 46; Oracle 3's price rows, 46.8, item 1), 29f7155 (this note: A-S1's number for set (A) read; open request 3 answered), dec121b (this note: amendment 47; the gate build b8e6c0f), 89224f8 (this note: the runner's entry on the gate build read), 988f94c (this note: amendment 48: the word; C-R's rehearsal accepted), c3a4b33 (this note: the build read for the rehearsal), 8898a1b (this note: a line for B-S1 on NG3's evaluation), 553a5cd (this note: the review of the lines, GO; open request 4), 087d7b9 (this note: amendment 49), 2ca6b47 (this note: amendment 50; the review of edd73ed's diffs, GO), cd468b3 (this note: the runner's entry on d9b1d79; the gate's pre-checks), 56a08e8 (this note: amendment 51; the build 0e9d433), 36a3120 (this note: the runner's entry on edd73ed; the review of df07552, GO), 02187a1 (this note: amendment 52; the preparation at 0e9d433), 2a083f4 (this note: amendment 53), 20f4818 (this note: the review of the four scripts, GO), bbbdd79 (this note: amendment 54; the runner's entry on 0e9d433), ca3374e (this note: the rehearsal's chain, `runs\c_section_2`; amendment 55), 570264c (this note: B-S1's rehearsal ended; the timer's look of 23:01), 2c16b44 (this note: amendment 56 and C-R's answer to 56.1; the runner's entry on 1552ec5), 1749fd6 (this note: the rehearsal's evaluation, `runs\c_section_2_e1`; the line for B-S1), 2dfd216 (this note: Oracle 3's chain and evaluation, `runs\c_oracle3_night` and `runs\c_oracle3_night_e1`; amendment 57), 5275fa6 (this note: amendment 58), eeff7b9 (way (a) of request 4: a live search gets the pin's longest deadline as its client limit), 2a83bce (this note: way (a) recorded), d92474e (this note: B-S1's try and fix read; a pointer to C-R's line for B-S1), 65bfc03 (this note: amendment 59), 987ea93 (this note: the night build b7c9242; the timer's look of about 00:31), bdfa25b (this note: a notice for B-S1 at the top), 501b4b6 (this note: amendment 60; the night build 6da4cf3), c9ac54d (this note: amendment 61; the suite runner's entry on b7c9242), a401345 (this note: the timing search of 60.6 prepared), 831694b (this note: the timer's look of about 01:32), f345842 (this note: amendments 62 and 63; the way to end a running launcher by hand), 148ebe0 (this note: the timing search's record of 62.7; amendments 64 to 76), then this commit (amendment 70, 70.6, items 1 to 5: the review, the two stand-in tests, E4's lines, point 10's measure; 77.7, item 8: the five variables that A1 held; amendments 77 to 79). Nothing of this stream is uncommitted. The untracked file `tools/hysys_probes/results/probe16_cs4_oracle.hsc` in this checkout is not this stream's: it is never opened, moved or added (the light gate only hashes it). Since amendment 16C, more sessions work on machine C, each in its own worktree of this repository: a suite runner and an outside reviewer, and since about 20:25 the prompt reading (`C:\work\prompt_reading_C`; 21B.7, point 1). None touches this checkout, and HYSYS on machine C stays C-R's alone.
 
 - State:
+  - **Amendments 77 to 79 (pushed 07:39:52 to 08:01:38 UTC; read at about 08:03 UTC; "Decisions received") and 77.7, item 8, done (about 08:10 UTC; read only): the five variables that A1 held in the timing search, each with its id and A1's reason in one sentence (section "The five variables that A1 held in the timing search").** Each held variable has `keep` false and an empty `opposed_by`; A1 ran without a skeleton and named no constraint (79.5, item 1). The top line's "2 were kept after screening" is corrected: A1 held the 5 before the screening. By 77.7, item 8, no HYSYS run on machine C before an amendment asks for one, and E4's search waits for 77.7, items 4 and 5. By 78.2, item 3, the suite runner's round on b9885b6 runs from 08:04:46 to about 08:52 UTC; C-R's pytest waits for its end.
+  - **Amendment 70, 70.6, items 1 to 5, are done (4 December, about 07:20 to 08:20 UTC; no HYSYS, no model call; section "Amendment 70, 70.6").**
+    - (1) The review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md`: two review agents' reads, each point that is written checked in the code by C-R, 21 of theirs and 7 of C-R's own. Wrong, for example: the 599 minutes of 70.3, item 11 (an old profile; 62.10's arithmetic on the timing search gives about 902, 372 without the growth); E10's "no cleanup" after one Ctrl+C; F4's exit codes; F5's "WATCH_F1_MIN has no effect". Missing, for example: the loader's new refusal of an unresolved package at da2e270 (exit 3); F1 cannot verify with 2 searched variables at 220/4/24; another HYSYS meets every planned restart of the search (E2); the go rule must wait for the first command's exit line (E13); the audit's "+dirty" fails `record_check` (E14). Three changes of the chain are open request 5, none built.
+    - (2) and (3) The stand-in tests: `test_run_case_freeze_tag.py` (new; the tag branch of `freeze_page`, point 8, step 1), 5 passed; 3 new cases in `test_run_case.py` (F4, E3: a stopped `--search-only` after a search child's exit 2, its exit 6 and a marker; the second command refused), 3 passed. Both files together (on 4 December, 07:56:22 to 08:04:11 UTC, after the suite runner's round on da2e270, with their own `--basetemp`): 290 passed, 13 skipped (seams whose files are not in this tree) and 1 error, because pytest collected the new file's helper `test_args` as a test. It is renamed `args_for` (no test changed; ruff check clean), and the rerun waits for the end of the suite runner's round on b9885b6 (item 12). No code changed: the tests check the chain as it is.
+    - (4) E4's lines for Oracle 3 are written, not run: the base line into `runs\c_oracle3_4` (the night's line), then the same line with `--search-only` in place of `--stop-after dry_run`, without `--fork-from`, with `--solve-budget 30` and `--deadline-min 60`, from the main checkout detached at the candidate commit, with point 11's checks (2) to (4) beside them. They run only on an amendment that releases them and says whether check (4), a second base attempt, is part of it.
+    - (5) Point 10's measure: from the command's start to dry_run's start, at most 8.37 minutes with a copied fork (`runs\c_oracle3_3`); with the forks that ran, about 17.7 (Oracle 3) and 19.8 (the section); the largest single uses are far below the caps. No whole cs4 reached dry_run, so for a test drawing of cs4's size it is no measure; a request line to B-S1 asks for its tries' stage uses.
+    - The timers' looks of about 07:26 and 07:35 UTC: no amendment after 76; no marker on machine C. The looks of about 08:03 and 08:11: amendments 77 to 79 (the bullet above), none after 79; no marker on machine C and no AspenHysys.exe (08:10:59).
   - **The timing search of amendment 62 has ended: exit 0 (4 December, 02:04:37 to 07:01:44 UTC, from 6da4cf3 without the planned restart).** 220 of 220 search rows and 21 check rows, none failed; 294.8 minutes from the launcher's start to the last search row (about 118.2 without the growth of the reopen time); F1 0.6 minutes with 0 verified points (`insufficient_calibration`: 14 calibration pairs, 20 needed), so A3 was not called; A1 chose 7 variables, 2 searched and both kept by A2; 2 paid calls. Two HYSYS processes reached the open limit of 120 s at their 90th open, and G1 restarted them. The checks of `RULES.md`, section 5, the box "After", hold (68.5, item 2): no HYSYS left, the protected hashes equal, the marker removed by the launcher, the checkout back on this branch at 07:02:08. Table and findings: section "The timing search's record"; the SHA-256 list `C-R_c_oracle3_timing_1_sha256.json`. The suite runner's round on da2e270 runs since 07:08:29; no test of C-R's runs beside it.
   - **Amendments 64 to 76 (pushed 02:04 to 06:57 UTC; read at the timer's looks during the run, 76 at about 07:04): for C-R, 65 and 66 (the pause at 88 per cent and its end; 66, item 2: after the record, the next step as before), 68.5 (the looks at their earlier rate; after a normal end the checks of the box "After" and the record of 62.7), 70.6 (C-R's next steps: "Exact next step", item 11), 71.4, item 4 (the stand-ins' unit types) and 72.4, item 2 (the record names the build it measured; its times are upper bounds).** Nothing else is asked of C-R ("Decisions received").
   - **Amendments 62 (c4d3efa, pushed 01:44:09; read at about 01:46 UTC) and 63 (e12dbfc, pushed 01:50:07; read at about 01:51 UTC): C-R's timing search starts from 6da4cf3, which 63.1 releases: the suite runner's entry on it (adc4415, 01:47:38) reads no new failure and no new error against b7c9242, and B-S2's live check of A1 passed (bab8150).** The line of a401345 with `--deadline-min 780`, from C-R's script with its guards, into `runs\c_oracle3_timing_1` (the dry run, then the search), from the main checkout detached at 6da4cf3; A3's call after F1 is allowed as a development call (62.5). While it runs: no pytest and no other HYSYS on machine C, and no commit of C-R's; the suite runner holds while the marker names the search; no build before Fri 03:00. The way to end it by hand (62.4, item 1) is read from the code and tried on a stand-in (its section near the top). After the run: the table of 62.7, the folder's SHA-256 list, "HYSYS runs", "Paid model calls" and the top line `TIMING SEARCH: ENDED`, with the checkout back on this branch (62.9). The runner's entry, read for C-R's files at about 01:49 UTC: no test of C-R's failed, erred or was skipped.
@@ -392,7 +813,7 @@ Answered before: the one of about 03:05 UTC (24.4, item 3: `basis` and `pressure
   - The chain refuses `--drawing-to-builder` without `--agents on` at its free checks, as stage `loop` does from B-S1's 2eafb5f (649e13c).
   - `--search-only` is built (8139119; section "The search of a test as its own command"; Done row K6).
   - The next build's state of C-R's files, before the build: all of C-R's tests on the tree of eeff7b9 (way (a) of request 4): 468 passed, 15 skipped (the skips: the 12 seam cases whose modules this branch does not hold and 5dcbc66's seam, as at c3e1028, and the two tests of P-S1's shared cases; 3 December, 23:35:04 to 23:43:04 UTC, after the night's runs, with no marker standing and no pytest of the suite runner; `--basetemp` of their own); ruff check clean. Before: on an export of 3fc8dc1 (`git archive`, in scratch) with 5dcbc66's `run_case.py`, `test_run_case.py` and `c_r_helpers.py` laid over it, `test_run_case.py` with the plant's two tests: 280 passed (3 December, 08:09:51 to 08:16:58 UTC), the seam of 33.4, item 3 (a), among them and not skipped (the export holds B-S1's `answers.py`, the blob of eb83f5d); beside the suite runner's round on 3fc8dc1, which started at 08:14:26. Before: all of C-R's tests (`test_run_case.py`, `test_status.py`, `test_draw_oracle3.py`, `test_web_wrapper.py`, `test_endpoint_check.py`): 463 passed, 3 skipped (the skips: the seam of 33.4, item 3 (a), whose `answers.py` is in no tree of this branch, and the two tests of P-S1's shared cases, whose file is in no tree of this branch) on the tree of 5dcbc66 (3 December, 07:57:02 to 08:04:45 UTC, after the suite runner's round on night build 6; no Python process of the suite runner ran at 07:56:55, and no marker stood); ruff check clean. Before: `test_run_case.py` with the plant's two tests: 279 passed, 1 skipped (the seam of 33.4, item 3 (a)) (3 December, 07:48:28 to 07:55:26 UTC) on the tree of 5dcbc66 (on the tree as committed but for one space of `SETTINGS_EXITS = {`, put back after the run; the 16 tests of the ask and the loader again on the committed tree: 15 passed, 1 skipped, 07:55:50 to 07:56:30 UTC); ruff check clean. Before: `test_run_case.py` with the plant's two tests: 277 passed (3 December, 07:15:36 to 07:22:34 UTC) on the tree of f17fa8f, beside the suite runner's round on night build 6; ruff check clean. Before: `test_run_case.py` with the plant's two tests: 275 passed (3 December, 06:53:53 to 07:00:36 UTC) on the tree of 1a196cb, beside the same round; ruff check clean. Before: all of C-R's tests (`test_run_case.py`, `test_status.py`, `test_draw_oracle3.py`, `test_web_wrapper.py`, `test_endpoint_check.py`): 452 passed, 2 skipped (the skips: the two tests of P-S1's shared cases, whose file is in no tree of this branch) on the tree of f3c8c35 (3 December, 06:14:43 to 06:22:12 UTC, after the suite runner's round on night build 5, whose pytest ended by 06:14:33; no marker stood); ruff check clean. Before: `test_run_case.py` with the plant's two tests, 268 passed on the tree of f3c8c35 (05:56:32 to 06:02:29 UTC). Before: `test_run_case.py` with the plant's two tests: 259 passed on the tree of 6fcacd3 (3 December, 04:31:01 to 04:36:23 UTC, beside the suite runner's round on 748bc54); ruff check clean. Before: all of C-R's tests: 439 passed and 2 skipped on the tree of 93f2fc0, the code of 09f6fb0 (3 December, 03:41:54 to 03:48:25 UTC, after the suite runner's round on efd0b15, which ended at 03:41:41; the skips: the two tests of P-S1's shared cases, whose file is in no tree of this branch); ruff check clean. Before: `test_run_case.py` with the plant's two tests, 255 passed on the tree of 09f6fb0 (03:19:10 to 03:24:25 UTC); all of C-R's tests, 426 passed and 2 skipped on the tree of cdb1265 (3 December, 02:27:32 to 02:33:06 UTC, after the suite runner's round of afccab1; the skips: the two tests of P-S1's shared cases, whose file is in no tree of this branch); ruff check clean. Before it, `test_run_case.py` with the plant's two tests ran beside that round (01:48:16 to 01:53:08 UTC): 242 passed. Earlier: 408 passed and 2 skipped at c62f4c0, 314 passed at 2c856ed, 285 at 39d34cd, 277 at 8b50990. Paid model calls: 36 (3 December, 23:30 UTC; section "Paid model calls"), and the fork's embedding calls.
-- Exact next step: 70.6, after the timing search's record (item 10, done): first the review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md`, then 70.6's items 2 to 5 (item 11). Tonight's order on machine C is done (items 1 to 7; 3 December, 23:58 UTC). Next: the timer's looks (fetch, the end of `AMENDMENTS.md`, the lines to C-R at the other notes' heads); no HYSYS run on machine C before an amendment asks for one (70.6, item 4: E4's lines are written, not run); item 8 when a build holds B-S2's way 1 and a chain run from it is allowed; the advising session's list of 56.1, item 8, came as amendment 70 (item 11; B-S1's request 6 is answered in 60.2 and 60.3). Tonight's order was, from the night's build 0e9d433 (52.6; 53.2, item 1): C-R's rehearsal of NG3's path on the section (48.3); Oracle 3 again through the chain, then one evaluation (52.5); then way (a) of request 4, after the night's runs had ended (52.7; 53.6, item 11).
+- Exact next step: the rerun of C-R's two test files once the suite runner's round on b9885b6 has ended (about 08:52 UTC), then the timers' looks. E4's lines of 70.6, item 4, wait for an amendment that releases them, and by 77.7, item 8, for 77.7, items 4 and 5 (item 12). 70.6's items 1 to 5 and 77.7, item 8, are done (item 11; "State"). Tonight's order on machine C is done (items 1 to 7; 3 December, 23:58 UTC). Next: the timer's looks (fetch, the end of `AMENDMENTS.md`, the lines to C-R at the other notes' heads); no HYSYS run on machine C before an amendment asks for one (70.6, item 4: E4's lines are written, not run); item 8 when a build holds B-S2's way 1 and a chain run from it is allowed; the advising session's list of 56.1, item 8, came as amendment 70 (item 11; B-S1's request 6 is answered in 60.2 and 60.3). Tonight's order was, from the night's build 0e9d433 (52.6; 53.2, item 1): C-R's rehearsal of NG3's path on the section (48.3); Oracle 3 again through the chain, then one evaluation (52.5); then way (a) of request 4, after the night's runs had ended (52.7; 53.6, item 11).
   1. Done: the runner's entry on 0e9d433 (2c183cf) shows no new failure and no new error against its entry on edd73ed, and no test of C-R's failed, erred or was skipped (RESUME, "State"). So the rehearsal starts from 0e9d433 with no further word (52.6, item 5). The runs of 52.5 never take b8e6c0f (53.6, item 7).
   2. Done at 0e9d433 (RESUME, "State"): its diff against edd73ed (B-S1's df07552 only), reviewed: GO; the build read again; both chain lines through `check_chain_line.py`; `$build` set in all four scripts. The new review agent's verdict on the four scripts: GO (RESUME, "State").
   3. Done: the chain into `runs\c_section_2` (22:26:26 to 22:33:40 UTC; exit 0, level L2, ACCEPTED yes), and NG3's one evaluation into `runs\c_section_2_e1`: the dry run 23:09:53 to 23:10:55, exit 0; the run 23:11:20 to 23:12:06, exit 0, with a deadline of 28 minutes (section "HYSYS runs").
@@ -403,7 +824,8 @@ Answered before: the one of about 03:05 UTC (24.4, item 3: `basis` and `pressure
   8. Later: from the first build of `sprint/int-gen-1` that holds B-S2's way 1 (57.5), C-R reads `agents/llm_answers.jsonl` of its first chain run from that build and says here if a field is null where a response came back (57.5, item 5). The first such build is 6da4cf3 (Fri 00:49; 202a9a3, dea71f0 as pushed); no chain run starts from it before B-S2's live check of A1 and an amendment on it (60.1, item 5; 60.2, item 6). The prompt audit does not take that file (`logged_prompt_files`, `run_case.py` lines 1542 to 1548: each `llm_calls.jsonl`, each `*.json` in a folder named `agents`, and the fork's `outputs/*.py`).
   9. Done (4 December, about 01:19 UTC; section "The timing search of amendment 60, 60.6"): the exact launcher line, its review agent's read, and the numbers. As asked (amendment 60, 60.6, item 3; no HYSYS, no model call): the exact launcher line of one development search for timing, on the base `runs\c_oracle3_night\base` with Oracle 3's workbook, into a new folder, with `--solve-budget 220 --morris-r 4 --backbone-evals 24 --seed 1`, the agents on and `--verify-front`; its own review agent's read of the line; and in this note the case's number of variables, the minutes of the one evaluation on that base (`runs\c_oracle3_night_e1`) and C-R's estimate of the search's minutes. The start waits for amendment 61 or 62, which gives the build, the deadline (rule 24), the frame and what the run records (60.6, item 4).
   10. Done (4 December, 02:02:28 to 07:01:44 UTC; section "The timing search's record"): the timing search from 6da4cf3 (amendments 62 and 63). Before the start: no round of the runner running, the light gate, no other HYSYS (62.4, item 2); the checkout detached at 6da4cf3; the census into `runs\c_census_oracle3_timing_1`; the dry run (A1's answer from the model), then the search with the deadline 780, each through `start_own_console.py` (section "Ending a running launcher by hand"). While it runs: the timer's looks read `AMENDMENTS.md` only; nothing is committed. After it: the census stopped, no HYSYS and no marker left, the checkout back on this branch, then the record of 62.7 and the top line `TIMING SEARCH: ENDED`.
-  11. Now (70.6; 66, item 2; 68.5, item 2): (1) the review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md`: what is wrong in them, what is missing (56.1, item 8); (2) a stand-in test for the tag branch of `freeze_page` (point 8, step 1); (3) stand-in tests for the refusals after a stopped `--search-only` command (F4, E3): a stand-in search child that exits 2, then 6, then a marker present, and the second command refused; (4) E4: the exact lines for Oracle 3 through the chain to dry_run, then the same line with `--search-only` in place of `--stop-after dry_run` and without `--fork-from`, on HYSYS, from the candidate commit, with a small solve budget, with point 11's checks (2) to (4) beside them, written into this note and not run before an amendment releases them; (5) point 10's measure from `use_beside_limits.json` of every finished development run through dry_run. Not (6): no kind-test rehearsal of E8. In the stand-ins a heat exchanger is a heater or a cooler and a reactor a plug-flow reactor; another type stops the stand-in before any solve (71.4, item 4). C-R's tests run when no round of the suite runner runs (its round on da2e270 since 07:08:29).
+  11. Done (4 December, about 07:20 to 08:20 UTC; section "Amendment 70, 70.6"; no HYSYS, no model call) (70.6; 66, item 2; 68.5, item 2): (1) the review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md`: what is wrong in them, what is missing (56.1, item 8); (2) a stand-in test for the tag branch of `freeze_page` (point 8, step 1); (3) stand-in tests for the refusals after a stopped `--search-only` command (F4, E3): a stand-in search child that exits 2, then 6, then a marker present, and the second command refused; (4) E4: the exact lines for Oracle 3 through the chain to dry_run, then the same line with `--search-only` in place of `--stop-after dry_run` and without `--fork-from`, on HYSYS, from the candidate commit, with a small solve budget, with point 11's checks (2) to (4) beside them, written into this note and not run before an amendment releases them; (5) point 10's measure from `use_beside_limits.json` of every finished development run through dry_run. Not (6): no kind-test rehearsal of E8. In the stand-ins a heat exchanger is a heater or a cooler and a reactor a plug-flow reactor; another type stops the stand-in before any solve (71.4, item 4). C-R's tests run when no round of the suite runner runs (its round on da2e270 since 07:08:29).
+  12. Now: the rerun of `test_run_case_freeze_tag.py` and `test_run_case.py` once the suite runner's round on b9885b6 has ended (from 08:04:46, to about 08:52 UTC by its note), for the helper renamed after the run of 07:56:22 (section "Amendment 70, 70.6", items 2 and 3); then the timers' looks (fetch, the end of `AMENDMENTS.md`, the lines to C-R). No HYSYS run on machine C before an amendment asks for one (77.7, item 8). E4's lines (section "Amendment 70, 70.6", item 4) run only on an amendment that releases them; by 77.7, item 8, E4's search waits for 77.7, items 4 and 5 (A-S1's proposal (A) and the word on it). That amendment names the candidate commit and says whether check (4) is part of it. Before them: the light gate, no round of the suite runner, no marker under `logs`, no other HYSYS; the checkout detached at the candidate commit from the base line to the last search line, with no commit of C-R's in between. The chain's changes of open request 5 (the interrupt; the marker folders; a search stopped before its child) are not built; they wait for the advising session's word. Later: C-R's first chain run from a build that holds 202a9a3, when asked; Oracle 3's open-book run not before Fri 12:00.
   Then: before any run from a build, its base check and search files against 2ee713c's; the search's numbers wait for the tag (37.1, item 5: both sets ready, no line and no cap changed before it; open request 2 narrowed to the form of the cap; (a) prepared in scratch). Between steps, each timer's look (fetch, the end of `AMENDMENTS.md`, the lines to C-R). 3fc8dc1's entry is read and compared (one failure beyond 458b060's list and the two named tests, B-S1's `test_without_c_rs_wrapper_web_is_refused`, a fault of the test, fixed by B-S1 at 1a6c72b for the build of about 10:20 (38.1, item 8; 40.7, item 3); no failed, erring or skipped test in C-R's files; RESUME, "State"). 9c49c86's entry is read and compared (nothing beyond the lists and the test that its row names; none in C-R's files; 5dcbc66's seam ran and passed; RESUME, "State"). 8503fe8's entry is read and compared (nothing beyond the lists; B-S1's test gone from the failures; none in C-R's files; RESUME, "State"). 0b94350 has no entry of machine C's runner (43.1); the advising session's run on machine A is read in its place: the 13 cases of the seam test passed, none skipped (44.1, item 2; RESUME, "State"). 2ee713c's run on machine A is read too (45.7, item 3): the same 25 failed and the same 6 skipped, so the 13 cases passed again. The build of about 16:00 is made (2ee713c, 15:46:36) and holds all of C-R's commits to f359c09; no code of C-R waits for a push. Oracle 3 runs again tonight from 0e9d433, into `runs\c_oracle3_night` (52.5; item 6 above). `runs\c_oracle3_4` stays the line for Friday, from the build of Fri 4 Dec 12:00 (step 4 below; 52.5, item 5). 26.8, C-R's side, is built (f3c8c35); the SHA-256 list of `runs\c_oracle3_3` is committed (30.7, item 5 (a)); Oracle 3 by 24.3 is done ("HYSYS runs").
 - Then, in this order:
   1. Done (3 December, 05:03:46 to 05:12:19 UTC; "HYSYS runs"): Oracle 3 into `runs\c_oracle3_3` by 24.3:
@@ -544,7 +966,13 @@ Answered before: the one of about 03:05 UTC (24.4, item 3: `basis` and `pressure
 | 52.7 | Way (a) of request 4 (amendment 52, 52.7; section "Way (a) of request 4"): the chain sets `S2S_LLM_TIMEOUT` of the search child, when it runs live with the agents on, to the longest deadline per try of the whole harness's pin (`"*"`, the launcher's own bound; 600 s at 0e9d433), read in a child process as for `basis` and the reviewer; a pin that cannot be read stops the chain before the search | one test widened and 3 new (4 cases), the 3 of way (a) failing first; all of C-R's test files: 468 passed, 15 skipped (23:35:04 to 23:43:04 UTC); ruff check clean | eeff7b9 |
 | 60.6 | The timing search's line, its review agent's read and the numbers (amendment 60, 60.6, item 3; 4 Dec, about 01:19 UTC; no HYSYS, no model call; section "The timing search of amendment 60, 60.6") | none (a read of the code at 6da4cf3; the line in scratch) | this note |
 | 62.4.1 | How a running launcher is ended by hand: read from the code at 6da4cf3 and tried on a stand-in (4 Dec, 01:55 to 01:57 UTC; no HYSYS, no model call; section "Ending a running launcher by hand") | the stand-in, two tries | this note |
-| 62.7 | The timing search of amendment 62 (4 Dec, 02:02:28 to 07:01:44 UTC, from 6da4cf3) and its record: the table of 62.7, the findings, the checks of the box "After", the SHA-256 list of both folders (section "The timing search's record"; `C-R_c_oracle3_timing_1_sha256.json`) | none (a HYSYS run) | this note |
+| 62.7 | The timing search of amendment 62 (4 Dec, 02:02:28 to 07:01:44 UTC, from 6da4cf3) and its record: the table of 62.7, the findings, the checks of the box "After", the SHA-256 list of both folders (section "The timing search's record"; `C-R_c_oracle3_timing_1_sha256.json`) | none (a HYSYS run) | 148ebe0 |
+| 70.6.1 | Amendment 70, 70.6, item 1 (section "Amendment 70, 70.6", item 1): the review of amendment 70's list and `briefs/FIRST_ATTEMPT_RISKS.md`, what is wrong and what is missing; two review agents' reads, each point checked in the code by C-R; open request 5 | none (a read of the code) | this note |
+| 70.6.2 | 70.6, item 2: a stand-in test for the tag branch of `freeze_page` (point 8, step 1): `tests/optim/test_run_case_freeze_tag.py`, a made-up git repository with the tag `test-freeze` standing in for the checkout | 5 new tests, 5 passed | this note |
+| 70.6.3 | 70.6, item 3: stand-in tests for the refusals after a stopped `--search-only` command (F4, E3): a search child's exit 2, its exit 6, a marker present; the second command refused | 3 new cases in `test_run_case.py`, 3 passed | this note |
+| 70.6.4 | 70.6, item 4: E4's lines for Oracle 3 with point 11's checks (2) to (4), written and not run | none | this note |
+| 70.6.5 | 70.6, item 5: point 10's measure from `use_beside_limits.json` and `status.jsonl` of C-R's development runs | none (a read of the runs' records) | this note |
+| 77.7.8 | Amendment 77, 77.7, item 8: the five variables that A1 held in the timing search, each with its id and A1's reason in one sentence, from A1's call record (section "The five variables that A1 held in the timing search"); the top line's attribution corrected | none (a read of the run's records) | this note |
 
 ## Review of task 2
 
@@ -1369,6 +1797,9 @@ No HYSYS is started on machine A by this stream. On machine C, six chain runs, t
 
 ## Decisions received
 
+- Amendment 79 (ab92ea3, pushed 08:01:38; read at about 08:03 UTC with `git show`, all of it): received. The advising session's readers on the night build b9885b6 found one blocker: R-S1's rule for a bed with none of the base component lets a reactor in which nothing reacts pass, and R-S1 reverts it. The other pieces go with risks. It gives orders for R-S1, B-S1 and B-S2, and B-S2's live check of the ranking was accepted at the first try (79.1 to 79.4, 79.6). **79.5 (for Haochen): a chain run's search has no outcome constraint, because A1 writes an empty list without a skeleton. Item 2: C-R's summary of A1's reasons (77.7, item 8) shows whether the holds are sound** (done: section "The five variables that A1 held in the timing search"). Nothing else asked of C-R.
+- Amendment 78 (957399b, pushed 07:50:16; read at about 08:03 UTC): received. A-S1's agents-on bench search started at 07:39:39 on machine A; its marker stands there until about 11:15 by A-S1's estimate. The third try of whole cs4 started at 07:43:10 on machine B (78.1). The night build b9885b6 is the build for no HYSYS run (78.2). **78.2, item 3: the suite runner on machine C takes b9885b6 after its round on da2e270.** Its round started at 08:04:46, after C-R's pytest had ended (08:04:11), and runs to about 08:52 by its note; no C-R pytest runs before it has ended. Nothing asked of C-R.
+- Amendment 77 (b08fc3b, pushed 07:39:52; read at about 08:03 UTC): received. The suite reading of da2e270 shows no new failure against d84b70b, so it is the build of the third try, which is released (77.1, 77.2); the bench search starts on machine A (77.3). **77.7, on C-R's timing search: F1 verified nothing (14 pairs, 20 needed). By A-S1's analysis, A1 held 5 of 7 variables, and with 2 searched variables the design holds at most 19 such rows. A-S1 builds proposal (A) for the next build: the initial design sized from the number of searched variables. It is the profile of no run of record before Haochen's word (items 3 to 5). Item 8, for C-R: for each of the 5 held variables, its id and A1's reason in one sentence, from A1's call record (done: section "The five variables that A1 held in the timing search"); then the next steps of 70.6. No HYSYS run on machine C before an amendment asks for one, and E4's search waits for items 4 and 5.** Item 10 puts on Haochen's list, among others, whether Ninja may be installed; nothing is installed.
 - Amendment 76 (00d8829, pushed Fri 4 Dec 06:57:58; read at about 07:04 UTC with `git show`, all of it): received. The build da2e270 (`sprint/int-gen-1`, 06:56:01) for the third try of whole cs4 holds every pushed head, this branch at f345842 among them, and changes 19 files against d84b70b: R-S1's final rule, B-S1's two commits and B-S2's once-through tear check (76.1). The advising session's suite on it runs on machine A until about 07:38; the third try and the bench search start on the next amendment (76.2). Nothing asked of C-R.
 - Amendment 75 (587582d, pushed 06:30:24; read at about 06:35 UTC, during the run): received. B-S1's records confirm the tear's place; the rule of 74.3 is corrected (a tear must not lie on a once-through path); the tee's order. Nothing for C-R.
 - Amendment 74 (6b302c0, pushed 06:07:01; read at about 06:35 UTC, during the run): received. The second try's starved open loop most likely comes from the tear's place; B-S1 answers five questions from the try's records; B-S2 builds a general check at stage basis. Nothing for C-R.
@@ -1774,6 +2205,7 @@ No HYSYS is started on machine A by this stream. On machine C, six chain runs, t
 
 ## Requests to other streams
 
+- **B-S1** (4 December, about 08:10 UTC; amendment 70, 70.6, item 5; not urgent, after your third try has started): point 10's measure needs the stage uses of whole cs4, and C-R can read none: no `use_beside_limits.json` from machine B is committed on any branch. If the run folders of your tries of whole cs4 hold `use_beside_limits.json` (the chain writes it on every end) or `status.jsonl`, please write in your note, for each try with its commit, each stage's minutes from `checks` to the stage where it stopped (fork, basis, d0, loop; for loop, the part where it stopped). C-R sets them beside its measure (section "Amendment 70, 70.6", item 5) for the advising session's point 10.
 - **P-S1** (a notice, no request; 4 December, about 07:17 UTC): in C-R's timing search from 6da4cf3, `audit_no_cs4.py` wrote `code_commit` `6da4cf33481fed40e4c49299eb769021ac95dc8a+dirty`, while the launcher's records give 6da4cf3 with `code_dirty` false. The checkout's only change was one untracked file, the protected case `tools\hysys_probes\results\probe16_cs4_oracle.hsc`, which stays untracked by rule. The audit reads `git status --porcelain` (line 852 at 6da4cf3), the launcher `git status --porcelain --untracked-files=no` (`plain_base.code_identity`). So every audit from this checkout reads `+dirty` for that file alone. Whether the two should agree is yours and the advising session's; C-R changes nothing.
 - **B-S1** (3 December, about 23:14 UTC, pushed at 1749fd6; 48.3, item 8; before Fri 09:30, 49.8; C-R's rehearsal of NG3's path has ended): **nothing in it would stop NG3's run on machine B.** (Your note at 7a754e9 still lists this line as awaited: it is this bullet.)
   - The chain, from 0e9d433 into `runs\c_section_2`, on the section, with `--free-rounds on --fork-from runs\c_section_1\fork --stop-after dry_run` and the remark: exit 0. Every stage passed: level L2, ACCEPTED yes, SEARCHABLE yes.
@@ -1864,6 +2296,12 @@ Written on 2 December at about 06:40, after task 1 (4ca51cd). `run_case.py` call
 - **The custodian (through the advising session)**: `dev_cases/cs4/drawing.json` (changed at c6b8fdf): stage `checks` requires `drawing.json` beside the source sheet, with the drawing's SHA-256 among the values under its key `images` and the source sheet's SHA-256 under `source_sheet.sha256`; Oracle 3's file is the precedent. The web block list: its file name and place, for task 5.
 
 ## Requests received
+
+Read on 4 December at about 08:07 UTC on machine C (the heads since 07:35: B-S1 18d13ad, B-S2 73f41aa, A-S1 19d01c8, R-S1 40e6db2, the suite runner 4a0de70; their added lines that name C-R):
+- None asks C-R for anything. A-S1's note at 13e3014 and f975b29 reads C-R's timing record: C-R's bound of 19 rows is right as the upper end at two searched variables, and the run had 14. B-S2's note at 7f81c92 leaves open which form C-R's run used: A1 ran without a skeleton (section "The five variables that A1 held in the timing search"). The suite runner's STATE at 4a0de70 (08:05): its round on b9885b6 since 08:04:46, begun after C-R's pytest had ended, to about 08:52.
+
+Read on 4 December at about 07:35 UTC on machine C (the heads since 07:17: B-S1 b8f5d79, B-S2 0c5e79a, the suite runner c98c74a; their added lines that name C-R):
+- None names C-R. The suite runner's STATE at c98c74a (07:12): its round on da2e270 since 07:08:29, by its last runs to about 07:55.
 
 Read on 4 December at about 07:04 to 07:17 UTC on machine C (after the run; the added lines that name C-R at the other streams' heads since 02:01, and the runner's STATE):
 - **The suite runner** (`sprint/c-suites` at d78b722, 06:58): held from 02:05 while C-R's marker stood, looking every 10 minutes; the new heads a34da17 (02:58), d84b70b (05:14) and da2e270 (06:56) waited. Its round on da2e270 runs since 07:08:29. Nothing asked of C-R.
@@ -2369,6 +2807,16 @@ Read again on 2 December at about 06:20 (new plan): the heads of B-S1 dce8c2b, A
 
 ## What this stream read
 
+- On machine C, 4 December at about 08:03 to 08:15 UTC:
+  - Amendments 77, 78 and 79 whole (`git show` at ab92ea3).
+  - The timing search's A1 call record (`runs\c_oracle3_timing_1\agents\A1_20261204T020230Z-7b8f5d.json`: each variable's `keep`, `opposed_by`, `justification`, bounds, class and confidence; the answer's objectives and constraints), `agents\a1_outcome.json`, the run's `variables.json` (its keys, variables and constraints) and the first invocation of its `run_manifest.json`.
+  - The heads of B-S1, B-S2, A-S1, R-S1 and the suite runner since 07:17: their added lines that name C-R; the suite runner's STATE at aedb97a and 4a0de70; machine C's python processes at about 08:03 and 08:05.
+- On machine C, 4 December at about 07:20 to 08:03 UTC:
+  - `briefs/FIRST_ATTEMPT_RISKS.md` at 090acd4 (in scratch): points 10 and 11, F5, E4, E10, E13 and E14 whole; the "Test or action" and "Who can test" fields of the rest; the remainder through two review agents' reports, whose points C-R wrote only after checking them in the code. Amendment 70 whole (in scratch).
+  - `tools/sprint/run_case.py` at this branch's head (equal to da2e270's): `check_arguments`, `check_search_only`, the search child's command, `planned_stages`, `least_deadline_min`, `stage_deadline_s`, `run_stage`, `end_new_hysys`, `reviewer`, `run_child`, `main`, `resume_attempt`, `freeze_page`, `freeze_sections`, `freeze_check`, the client's limit.
+  - At da2e270: `run_search.py` (its arguments, `--solve-budget`'s checks, the gate's `foreign_markers`, its exit codes), `agents/_harness.py` (`AGENT_PIN`), `spec_loop/answers.py` (`check_lines`, the DEFAULT rows), `record_check.py` (`FREEZE_TAG`), `test_acceptance.py` (its foreign-marker test), `hysys/session.py` (the alarm's interrupt), and the blobs of Oracle 3's four inputs (against 0e9d433 and this head). The venv's `subprocess.Popen._wait`.
+  - C-R's own runs: `run_case_command.json` and `status.jsonl` of `runs\c_oracle3_night`, `c_oracle3_3` and `c_oracle3_night_e1`; `use_beside_limits.json` or `status.jsonl` of `c_oracle3_1` to `_3`, `c_oracle3_night`, `c_section_1` and `_2`; the timing search's ledger and evaluations.
+  - B-S1's note at b8f5d79 (its top line and a search for `use_beside`); `SUITES_C.md` at c98c74a (its STATE); the headings of `AMENDMENTS.md` at 00d8829 (no amendment after 76); machine C's python processes (the suite runner's pytest, by start time and command line).
 - On machine C, 4 December at about 02:05 to 07:17 UTC: during the run, at each timer's look, the end of `AMENDMENTS.md` (`git show` into scratch: amendments 64 to 75 as they came, 67 with 66 at about 02:34); after the run, amendment 76 at 00d8829, `RULES.md` at 00d8829 (section 5's box "After"), `SUITES_C.md` at d78b722 (its STATE and its subjects since 02:00), the subjects of R-S1's commits since 02:00 and the lines of its note at c8e98ab that name machine C, the first lines of B-S1's and B-S2's notes, and the added lines that name C-R at the other streams' heads since 02:01; at 6da4cf3 (`git show`, `git grep`): `pareto_verification.py` (`_MIN_PAIRS`, `_quantiles`, `_calibrate` and the statuses), `evaluator.py` (the origin tuples), `engine/loop.py` (the Morris design and the initial design), `plain_base.py` and `acceptance.py` (`code_identity`), `audit_no_cs4.py` (its fields and its `+dirty` rule) and the uses of `insufficient_calibration`; the run's own two folders. No section of `FREEZE.md`.
 - On machine C, 4 December at about 01:33 to 02:01 UTC: `AMENDMENTS.md` at c4d3efa and e12dbfc (`git show` into scratch; amendments 62 and 63 whole; the text before each is its predecessor's with one blank line added); `SUITES_C.md` at adc4415 (the entry on 6da4cf3: its counts, its comparison with b7c9242, its skipped tests) and the subjects of cf41553 and ad5d361; at 6da4cf3, `monitor.py` (the module's docstring, `Guard.cleanup`, `error_exit`) and `run_search.py` (`run`, `main`, `Watchdog`, `LightGate.close`, `left_behind` and `_run`'s `finally`), by `git show` into scratch; the subjects of the other streams' commits since 01:33 and their added lines that name C-R.
 - On machine C, 4 December at about 01:19 to 01:33 UTC: the subject and file list of `sprint/dec7`'s ca37b33 (`git show --stat`), not its text; the headings of `AMENDMENTS.md` at ca37b33 (no amendment after 61); the subjects of the other streams' commits since 01:19 and their added lines that name C-R.
