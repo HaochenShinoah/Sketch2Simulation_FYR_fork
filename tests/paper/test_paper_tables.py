@@ -8,6 +8,7 @@ invented. No HYSYS, no model call.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -125,7 +126,9 @@ def test_every_table_from_made_up_runs_and_pages(tmp_path, capsys):
     assert {o["file"] for o in manifest["outputs"]} == {
         "values_by_origin.md", "values_by_origin.csv", "audit_counts.md", "audit_counts.csv",
         "agent_calls.md", "agent_calls.csv", "campaign.md", "campaign.csv", "use_beside_limits.md", "use_beside_limits.csv",
+        "handbook.md", "handbook.csv",
     }
+    assert _rows(out / "handbook.csv") == []  # every agent's cards off: no row
 
 
 def test_a_failing_check_and_a_folder_without_audit_are_reported(tmp_path, capsys):
@@ -363,4 +366,152 @@ def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
     # the module's whole source, so the constants' docstrings (dropped at import) count too
     assert "PLACEHOLDER" not in Path(pt.__file__).read_text(encoding="utf-8")
     assert (pt.USE_KEY, pt.CHAIN_USE_FILE) == ("use_beside_limits", "use_beside_limits.json")
+    capsys.readouterr()
+
+
+# -- the handbook table (amendment 119; the page's section 7, P-S1's row) ----------------------
+
+CARD_HEADER = "card_id,unit_kind,topic,text,quantity,unit,low,high,typical,source,locator,marker\n"
+
+
+def _cards(n: int) -> bytes:
+    return (CARD_HEADER + "".join(
+        f"XX-{i:02d},any,general,A made-up rule {i}.,ratio,-,,,,Book A,Table 1 rule {i}; p. 1,DEFAULT\n" for i in range(1, n + 1)
+    )).encode("utf-8")
+
+
+def _record(folder: Path, agent: str, call_id: str, *, source: str = "llm", tries: int = 1, answer=None, retrievals=None) -> None:
+    payload = {"format": pt.load_run.RECORD_FORMAT, "agent": agent, "call_id": call_id, "source": source, "tries": tries,
+               "book": None, "answer": answer}
+    if retrievals is not None:  # the harness's two keys of a call whose agent's cards are on
+        payload.update({"cards": ["basis", "a1", "reviewer"], "retrievals": retrievals})
+    (folder / "agents").mkdir(parents=True, exist_ok=True)
+    (folder / "agents" / f"{agent}_{call_id}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _retrieved(seqs, ids, sha, mode="exact_only") -> dict:
+    return {"seqs": list(seqs), "ids": list(ids), "mode": mode, "card_file_sha256": sha, "embedding_model": None}
+
+
+def _line(seq: int, agent: str, mode: str, returned=(), sha=None, refused=0) -> dict:
+    return {"seq": seq, "agent": agent, "mode": mode, "card_file_sha256": sha, "cards_refused": refused,
+            "returned": [{"card_id": card, "stage": stage, "score": None} for card, stage in returned]}
+
+
+def _handbook_log(folder: Path, lines, tail: str = "") -> None:
+    (folder / "agents").mkdir(parents=True, exist_ok=True)
+    text = "".join((x if isinstance(x, str) else json.dumps(x)) + "\n" for x in lines) + tail
+    (folder / "agents" / "handbook_log.jsonl").write_text(text, encoding="utf-8")
+
+
+class _Git:
+    """A stand-in for git: the card file's versions in its history, one commit each."""
+
+    def __init__(self, versions: dict):
+        self.versions, self.calls = versions, []
+
+    def __call__(self, *args: str):
+        self.calls.append(args)
+        if args[0] == "log":
+            return "".join(f"commit {letter * 40}\n\n:000000 100644 {'0' * 40} {blob} A\t{pt.CARD_FILE}\n"
+                           for letter, blob in zip("cdef", self.versions)).encode("utf-8")
+        if args[0] == "cat-file":
+            return self.versions.get(args[2])
+        return None
+
+
+def test_the_handbook_table_from_made_up_logs_and_records(tmp_path, monkeypatch, capsys):
+    given = tmp_path / "cardfiles" / "handbook_cards.csv"
+    given.parent.mkdir()
+    given.write_bytes(_cards(6))
+    sha6, sha4 = hashlib.sha256(_cards(6)).hexdigest(), hashlib.sha256(_cards(4)).hexdigest()
+    git = _Git({"b" * 40: _cards(4)})  # the second card file only in git
+    monkeypatch.setattr(pt, "_git_bytes", git)
+    chain = make_chain_run(tmp_path / "chains")
+    _record(chain, "basis", "c1",
+            answer={"package": {"name": "P", "cards": ["XX-01"]}, "column": {"stages": 9, "cards": ["XX-02", "XX-02", "XX-09"]}},
+            retrievals=_retrieved([1, 2], ["XX-01", "XX-02", "XX-03"], sha6, "embedding"))
+    _record(chain, "reviewer", "c2", source="fallback", tries=3, retrievals=_retrieved([3], ["XX-04"], sha6))
+    _record(chain, "builder", "c3", answer={"cards": ["XX-05"]})  # its cards off: no retrievals, no row
+    _handbook_log(chain, [_line(1, "basis", "embedding", [("XX-01", "exact"), ("XX-02", "exact")], sha6, 1),
+                          _line(2, "basis", "embedding", [("XX-03", "nearest")], sha6, 1),
+                          _line(3, "reviewer", "exact_only", [("XX-04", "exact")], sha6, 1)])
+    (chain / "search").mkdir()
+    inner = s.write_run(chain / "search", "20261204T010000Z-aaaaaa", agents=True)
+    _record(inner, "A1", "c4",
+            answer={"variables": [{"name": "v1", "cards": ["XX-01"]}, {"name": "v2", "cards": ["XX-01", "XX-02"]}]},
+            retrievals=_retrieved([1], ["XX-01", "XX-02"], sha4))
+    _handbook_log(inner, [_line(1, "a1", "exact_only", [("XX-01", "exact"), ("XX-02", "exact")], sha4)])
+    off = s.write_run(tmp_path / "searches", "cs_search_off", agents=True)  # every agent's cards off: no row
+    out = tmp_path / "tables"
+    argv = ["--out", str(out), "--chain-run", str(chain), "--search-run", str(inner), "--search-run", str(off),
+            "--parts-ref", "none", "--card-file", str(given)]
+    assert pt.main(argv) == 0, capsys.readouterr()
+    rows = _rows(out / "handbook.csv")
+    by = {(r["side"], r["agent"]): r for r in rows}
+    assert len(rows) == 3 and set(by) == {("chain", "basis"), ("chain", "reviewer"), ("search", "a1")}  # the inner search once
+    basis = by[("chain", "basis")]
+    assert (basis["card_file_sha256"], basis["cards_in_file"], basis["cards_refused"]) == (sha6, "6", "1")
+    assert (basis["calls_with_cards"], basis["calls_retrieval_failed"]) == ("1", "0")
+    assert (basis["retrievals"], basis["retrievals_embedding"], basis["retrievals_exact_only"]) == ("2", "2", "0")
+    assert (basis["returned_exact"], basis["returned_nearest"]) == ("2", "1")
+    assert (basis["cards_shown"], basis["cards_shown_distinct"]) == ("3", "3")
+    assert (basis["cards_named"], basis["cards_named_distinct"], basis["named_not_shown"]) == ("3", "3", "1")  # XX-09
+    assert basis["note"] == ""
+    reviewer = by[("chain", "reviewer")]
+    assert (reviewer["retrievals"], reviewer["retrievals_exact_only"], reviewer["returned_exact"]) == ("1", "1", "1")
+    assert (reviewer["cards_shown"], reviewer["cards_named"], reviewer["note"]) == ("1", "0", "")  # a fallback names no card
+    a1 = by[("search", "a1")]  # the harness's A1 is the switch's a1
+    assert (a1["run_folder"], a1["search_run"]) == (chain.name, "20261204T010000Z-aaaaaa")
+    assert (a1["card_file_sha256"], a1["cards_in_file"]) == (sha4, "4")  # found in git
+    assert (a1["cards_shown"], a1["cards_named"], a1["cards_named_distinct"], a1["named_not_shown"]) == ("2", "2", "2", "0")
+    manifest = json.loads((out / "paper_tables_manifest.json").read_text(encoding="utf-8"))
+    assert {"card_file": str(given.resolve()), "sha256": sha6, "cards": 6} in manifest["inputs"]
+    assert {"card_file": f"{'c' * 12}:{pt.CARD_FILE}", "sha256": sha4, "cards": 4} in manifest["inputs"]
+    log_call = next(a for a in git.calls if a[0] == "log")
+    assert {"--all", "--full-history", "--no-merges"} <= set(log_call) and log_call[-1] == pt.CARD_FILE
+    assert pt.named_cards({"a": [{"cards": ["X", 3]}], "cards": "not a list"}) == ["X"]
+    capsys.readouterr()
+
+
+def test_the_handbook_table_notes_and_problems(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(pt, "_git_bytes", _Git({}))  # no version in git
+    bad = tmp_path / "cardfiles" / "bad_cards.csv"
+    bad.parent.mkdir()
+    bad.write_bytes((CARD_HEADER + 'XX-01,any,general,"' + "x" * 140000 + "\n").encode("utf-8"))  # an unclosed quote
+    sha_bad = hashlib.sha256(bad.read_bytes()).hexdigest()
+    chain = make_chain_run(tmp_path / "chains")
+    _record(chain, "basis", "c1", retrievals=_retrieved([1], ["XX-01", "XX-02"], "e" * 64))
+    _record(chain, "basis", "c2", source="fallback", tries=0, retrievals=_retrieved([3], ["XX-07"], sha_bad))  # no try
+    _record(chain, "reviewer", "c3", source="fallback", tries=0, retrievals={"error": "ImportError"})  # the retrieval failed
+    _handbook_log(chain, [_line(1, "basis", "embedding", [("XX-01", "exact"), ("XX-02", "other")]), "not json",
+                          _line(3, "basis", "stand_in"), _line(4, "basis", "exact_only")],
+                  tail='{"seq": 5, "agent": "ba')  # a torn last line
+    lone = s.write_run(tmp_path / "searches", "cs_search_lone", agents=True)
+    _record(lone, "A1", "c5", retrievals=_retrieved([1], ["XX-03"], sha_bad))  # no log in its folder
+    (lone / "agents" / "A1_c6.json").write_text("{not json", encoding="utf-8")
+    out = tmp_path / "tables"
+    argv = ["--out", str(out), "--chain-run", str(chain), "--search-run", str(lone), "--parts-ref", "none", "--card-file", str(bad)]
+    assert pt.main(argv) == 1
+    by = {(r["run_folder"], r["agent"]): r for r in _rows(out / "handbook.csv")}
+    basis = by[(chain.name, "basis")]
+    both = sorted(["e" * 64, sha_bad])
+    assert basis["card_file_sha256"] == "; ".join(both)
+    assert basis["cards_in_file"] == "; ".join({"e" * 64: "not found", sha_bad: "unreadable"}[x] for x in both)
+    assert (basis["calls_with_cards"], basis["retrievals"], basis["retrievals_embedding"], basis["retrievals_exact_only"]) == ("2", "3", "1", "1")
+    assert (basis["returned_exact"], basis["cards_shown"]) == ("1", "2")  # the call with no try showed nothing
+    for part in ("a torn last line of handbook_log.jsonl left out", "1 unreadable line(s) in handbook_log.jsonl",
+                 "mode stand_in: 1", "stage other: 1", "2 card files", "1 call(s) with cards sent no prompt (no try)",
+                 "1 line(s) of the log in no call record"):
+        assert part in basis["note"], part
+    reviewer = by[(chain.name, "reviewer")]
+    assert (reviewer["calls_with_cards"], reviewer["calls_retrieval_failed"], reviewer["cards_shown"]) == ("1", "1", "0")
+    alone = by[(lone.name, "a1")]
+    assert (alone["retrievals"], alone["cards_in_file"]) == ("", "unreadable") and "no handbook_log.jsonl" in alone["note"]
+    problems = json.loads((out / "paper_tables_manifest.json").read_text(encoding="utf-8"))["problems"]
+    assert f"handbook of {chain.name}: 1 line(s) of handbook_log.jsonl are no JSON object (not counted)" in problems
+    assert f"handbook of {lone.name}: A1_c6.json unreadable (JSONDecodeError)" in problems  # a launcher's folder named once
+    assert any(p.startswith(f"handbook: the card file {bad.resolve()} cannot be read as CSV") for p in problems)
+    missing = ["--out", str(tmp_path / "t3"), "--chain-run", str(chain), "--parts-ref", "none", "--card-file", str(tmp_path / "no.csv")]
+    assert pt.main(missing) == 2  # a card file that is no file is refused
     capsys.readouterr()

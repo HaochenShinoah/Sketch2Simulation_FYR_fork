@@ -6,6 +6,7 @@ manifest of its inputs::
     python -m tools.paper.paper_tables --out DIR
         [--chain-run DIR ...] [--search-run DIR ...]
         [--parts-ref REF] [--campaign FILE ...] [--campaign-ref REF:PATH ...]
+        [--test-limits FILE] [--card-file FILE ...]
 
 1. ``values_by_origin``: per chain run folder (``--chain-run``), the case and the count of
    each origin of ``tools/paper/values_by_origin.py`` (the row "section feed from the
@@ -50,9 +51,25 @@ manifest of its inputs::
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
+7. ``handbook``: the handbook cards of each agent whose cards were on (amendment 119; the
+   page ``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, P-S1's row, and section 10, item
+   6), one row per agents folder (as in ``agent_calls``) and agent, named as the switch names
+   it (the harness's ``A1`` is ``a1``). Cards in the file: the rows below the header of each
+   card file whose SHA-256 the call records' ``retrievals`` or the log's lines name
+   (``card_file_sha256``), found among ``--card-file``, the repository's
+   ``handbook_cards.csv`` and its versions in git; the rows as written, beside the count that
+   the tool's loader refused (``cards_refused`` of the log). Retrievals: the lines of
+   ``agents/handbook_log.jsonl`` (K-S1's log, one line per query), in all, by ``mode`` and by
+   the ``stage`` of the cards each returned. Cards shown: the ids of each call record's
+   ``retrievals``, for the calls that sent a prompt. Cards named: the ids under a key
+   ``cards`` in the accepted answer of each call record (the basis agent's ``package.cards``
+   and ``column.cards``, A1's ``cards`` per variable, a remark's, a proposal's), with those
+   named but not shown in the same call. A record whose ``retrievals`` names no ids is a
+   retrieval that failed (amendment 121, 121.4, item 3). An agents folder with no log line and
+   no record with ``retrievals`` gives no row (every agent's cards off).
 
-It reads run folders and committed pages only, writes nothing but ``--out`` and never reads
-a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
+It reads run folders, committed pages and the card files only, writes nothing but ``--out``
+and never reads a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
 test's run folder (``new_test_*``, ``c_test*``) or a folder named ``test sets``; a run whose
 ``run_case_command.json`` records ``--kind test``; an output inside a run folder or inside the
 repository (the worktree or its main checkout). Exit codes: 0 every table written with no
@@ -66,11 +83,13 @@ import csv
 import datetime as dt
 import fnmatch
 import hashlib
+import io
 import json
 import re
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -556,6 +575,319 @@ def agent_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
     return rows
 
 
+# -- 7 the handbook cards (amendment 119) ------------------------------------------------------
+
+HANDBOOK_LOG = "handbook_log.jsonl"
+"""The handbook tool's log in an agents folder: one line per retrieval (one query), with ``seq``,
+``agent`` (the switch's name), ``mode``, ``returned`` (each card's ``card_id``, ``stage`` and
+``score``), ``card_file_sha256`` and ``cards_refused`` among the fields of K-S1's ``LOG_FIELDS``
+(the page ``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7)."""
+HANDBOOK_VECTORS = "handbook_vectors.json"
+"""The tool's vector cache in an agents folder: no record, so it is not read."""
+CARD_FILE = "sketch2sim/optim/agents/handbook_cards.csv"
+HANDBOOK_MODES = ("embedding", "exact_only")
+HANDBOOK_STAGES = ("exact", "nearest")
+SWITCH_NAME = {"A1": "a1"}
+"""The harness calls A1 ``A1``; the switch, the tool and its log call it ``a1``."""
+MAX_CARD_FILE_COMMITS = 500
+"""The most commits of the card file's history read when a digest is looked for."""
+NOT_FOUND = "not found"
+UNREADABLE = "unreadable"
+HANDBOOK_COLUMNS = (
+    "run_folder", "side", "search_run", "agent", "card_file_sha256", "cards_in_file", "cards_refused",
+    "calls_with_cards", "calls_retrieval_failed", "retrievals", "retrievals_embedding", "retrievals_exact_only",
+    "returned_exact", "returned_nearest", "cards_shown", "cards_shown_distinct", "cards_named",
+    "cards_named_distinct", "named_not_shown", "note",
+)
+HANDBOOK_NOTES = (
+    "One row per agents folder and agent whose cards were on: a line of agents/handbook_log.jsonl or a call record "
+    "with retrievals; an agents folder with neither gives no row. The agent is named as the switch names it: a1 is "
+    "A1 of the table agent_calls.",
+    "cards_in_file: the rows below the header of each card file whose SHA-256 the call records or the log name, in "
+    "the order of card_file_sha256 ('not found' or 'unreadable' in its place); the rows as written, before the "
+    "tool's loader refused any. cards_refused: the rows that the loader refused, as the log gives it.",
+    "calls_with_cards: the call records with retrievals; calls_retrieval_failed: those whose retrievals name no "
+    "ids (a retrieval that failed: the call ran with no card).",
+    "retrievals: the readable lines of the log, one per query; by mode, embedding or exact_only. returned_exact and "
+    "returned_nearest: the cards those lines returned and the call showed, by stage (a card returned for two "
+    "queries of a call counts twice).",
+    "cards_shown: the ids of each call record's retrievals, for the calls that sent a prompt (a try or more), "
+    "summed over the calls; cards_shown_distinct: each id once.",
+    "cards_named: the ids under a key cards in the accepted answer of each call record, each once per call, summed "
+    "over the calls; cards_named_distinct: each id once; named_not_shown: those that the same call did not show.",
+)
+
+
+def _agents_folders(runs: Sequence[tuple[Path, str]]) -> list[tuple[str, str, str | None, Path]]:
+    """``(run folder, side, search run, agents folder)`` as ``agent_calls`` reads them
+    (``load_run.chain_and_search_agents``): a launcher's run folder is a search; a chain folder's
+    own agents are the chain's and each ``search/<run_id>/`` a search; a search folder that lies
+    inside a chain folder given too comes with that chain, once."""
+    chains = [run.resolve() for run, kind in runs if kind == "chain"]
+    done: set[Path] = set()
+    out: list[tuple[str, str, str | None, Path]] = []
+    for run, kind in runs:
+        here = run.resolve()
+        if here in done or (kind == "search" and any(_inside(here, c) for c in chains)):
+            continue
+        done.add(here)
+        if (run / load_run.RUN_MANIFEST).is_file():
+            out.append((run.name, "search", run.name, run / load_run.AGENTS_DIR))
+            continue
+        out.append((run.name, "chain", None, run / load_run.AGENTS_DIR))
+        holder = run / load_run.SEARCH_DIR
+        for search in sorted(d for d in holder.iterdir() if d.is_dir()) if holder.is_dir() else []:
+            out.append((run.name, "search", search.name, search / load_run.AGENTS_DIR))
+    return out
+
+
+def named_cards(answer: Any) -> list[str]:
+    """The card ids that an answer names: each string of a list under a key ``cards``, at any
+    depth, in order."""
+    found: list[str] = []
+
+    def walk(item: Any) -> None:
+        if isinstance(item, Mapping):
+            for key, value in item.items():
+                if key == "cards" and isinstance(value, list):
+                    found.extend(v for v in value if isinstance(v, str))
+                else:
+                    walk(value)
+        elif isinstance(item, list):
+            for value in item:
+                walk(value)
+
+    walk(answer)
+    return found
+
+
+def count_cards(data: bytes) -> int:
+    """The cards of a card file: its rows below the header that hold a cell (``csv.Error`` where
+    the file is no CSV that can be read)."""
+    rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig", errors="replace"), newline="")))
+    return sum(1 for row in rows[1:] if any(cell.strip() for cell in row))
+
+
+def _git_bytes(*args: str) -> bytes | None:
+    try:
+        done = subprocess.run(["git", "--no-optional-locks", "-C", str(REPO), *args], capture_output=True, check=False, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _card_file_versions() -> Iterator[tuple[bytes, str]]:
+    """The card file's versions in git, newest first: one ``git log --all --full-history
+    --no-merges --raw`` names the blob that each commit wrote (at most ``MAX_CARD_FILE_COMMITS``
+    commits; a version that only a merge wrote, a resolved conflict, is not read), and each blob
+    is read once, when the caller asks for it."""
+    listing = _git_bytes("log", "--all", "--full-history", "--no-merges", f"--max-count={MAX_CARD_FILE_COMMITS}",
+                         "--no-abbrev", "--raw", "--format=commit %H", "--", CARD_FILE)
+    commit, seen = "", set()
+    for raw in (listing or b"").decode("utf-8", errors="replace").splitlines():
+        if raw.startswith("commit "):
+            commit = raw[len("commit "):].strip()
+        elif raw.startswith(":"):
+            fields = raw.split("\t", 1)[0].split()
+            blob = fields[3] if len(fields) >= 5 else ""
+            if blob and set(blob) != {"0"} and blob not in seen:
+                seen.add(blob)
+                data = _git_bytes("cat-file", "blob", blob)
+                if data is not None:
+                    yield data, f"{commit[:12]}:{CARD_FILE}"
+
+
+def card_file_counts(wanted: set[str], card_files: Sequence[Path], problems: list[str]) -> dict[str, tuple[int | None, str]]:
+    """``{sha256: (cards, where)}`` for each wanted digest found: the files given first, then the
+    repository's card file, then its versions in git; ``cards`` is None where the file is no CSV
+    that can be read (a problem)."""
+    found: dict[str, tuple[int | None, str]] = {}
+
+    def take(data: bytes, where: str) -> None:
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in wanted and digest not in found:
+            try:
+                found[digest] = (count_cards(data), where)
+            except csv.Error as error:
+                found[digest] = (None, where)
+                problems.append(f"handbook: the card file {where} cannot be read as CSV ({error})")
+
+    for path in [*card_files, REPO / CARD_FILE]:
+        if path.is_file():
+            take(path.read_bytes(), str(path.resolve()))
+    if wanted - set(found):
+        for data, where in _card_file_versions():
+            take(data, where)
+            if not wanted - set(found):
+                break
+    return found
+
+
+def _int(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _read_handbook_log(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
+    """``(lines, unreadable, torn)``: one object per readable line; a line that is no JSON object
+    is counted and not read; a last line without its line end (a stop during a write) is left
+    out as torn."""
+    data = path.read_bytes()
+    end = data.rfind(b"\n") + 1
+    lines: list[dict[str, Any]] = []
+    unreadable = 0
+    for raw in data[:end].split(b"\n"):
+        if not raw.strip():
+            continue
+        try:
+            item = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            item = None
+        if isinstance(item, dict):
+            lines.append(item)
+        else:
+            unreadable += 1
+    return lines, unreadable, bool(data[end:].strip())
+
+
+def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str, Any] | None:
+    """What one agents folder holds of the handbook, per agent (by the switch's names), or None
+    when no agent's cards were on there."""
+    notes: list[str] = []
+    lines: list[dict[str, Any]] | None = None
+    if (folder / HANDBOOK_LOG).is_file():
+        lines, unreadable, torn = _read_handbook_log(folder / HANDBOOK_LOG)
+        if torn:
+            notes.append(f"a torn last line of {HANDBOOK_LOG} left out")
+        if unreadable:
+            notes.append(f"{unreadable} unreadable line(s) in {HANDBOOK_LOG}")
+            problems.append(f"handbook of {label}: {unreadable} line(s) of {HANDBOOK_LOG} are no JSON object (not counted)")
+    agents: dict[str, dict[str, Any]] = {}
+
+    def of(name: Any) -> dict[str, Any]:
+        return agents.setdefault(SWITCH_NAME.get(str(name), str(name)), {
+            "calls": 0, "failed": 0, "unsent": 0, "shown": 0, "shown_ids": set(), "named": 0, "named_ids": set(),
+            "not_shown": 0, "record_seqs": set(), "log_seqs": set(), "lines": 0, "modes": Counter(),
+            "stages": Counter(), "shas": set(), "refused": set(),
+        })
+
+    for path in sorted(folder.glob("*.json")):
+        if path.name == HANDBOOK_VECTORS:
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            problems.append(f"handbook of {label}: {path.name} unreadable ({type(error).__name__})")
+            continue
+        if not isinstance(payload, Mapping) or payload.get("format") != load_run.RECORD_FORMAT:
+            continue
+        retrievals = payload.get("retrievals")
+        if not isinstance(retrievals, Mapping):
+            continue  # a call whose agent's cards were off
+        entry = of(payload.get("agent"))
+        entry["calls"] += 1
+        ids = retrievals.get("ids")
+        if not isinstance(ids, list):
+            entry["failed"] += 1  # the retrieval failed and the call ran with no card (amendment 121, 121.4, item 3)
+            continue
+        seqs = retrievals.get("seqs")
+        if isinstance(seqs, list):
+            entry["record_seqs"].update(s for s in seqs if _int(s) is not None)
+        if isinstance(retrievals.get("card_file_sha256"), str):
+            entry["shas"].add(retrievals["card_file_sha256"])
+        if _int(payload.get("tries")) == 0:
+            entry["unsent"] += 1  # no try: no prompt, so no card was shown (a fallback such as llm_disabled)
+            continue
+        shown = [i for i in ids if isinstance(i, str)]
+        entry["shown"] += len(shown)
+        entry["shown_ids"].update(shown)
+        named = set(named_cards(payload.get("answer"))) if payload.get("source") == "llm" else set()
+        entry["named"] += len(named)
+        entry["named_ids"].update(named)
+        entry["not_shown"] += len(named - set(shown))
+    for line in lines or []:
+        entry = of(line.get("agent"))
+        entry["lines"] += 1
+        entry["modes"][str(line.get("mode"))] += 1
+        returned = line.get("returned")
+        for card in returned if isinstance(returned, list) else []:
+            entry["stages"][str(card.get("stage")) if isinstance(card, Mapping) else "None"] += 1
+        if _int(line.get("seq")) is not None:
+            entry["log_seqs"].add(line["seq"])
+        if isinstance(line.get("card_file_sha256"), str):
+            entry["shas"].add(line["card_file_sha256"])
+        if _int(line.get("cards_refused")) is not None:
+            entry["refused"].add(line["cards_refused"])
+    if not agents:
+        return None
+    return {"agents": agents, "log": lines is not None, "notes": notes}
+
+
+def handbook_rows(runs: Sequence[tuple[Path, str]], card_files: Sequence[Path], problems: list[str],
+                  inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    held = []
+    try:
+        folders = _agents_folders(runs)
+    except Exception as error:  # noqa: BLE001 - reported; the other tables stand
+        problems.append(f"handbook: the agents folders not listed ({type(error).__name__}: {error})")
+        folders = []
+    for run_name, side, search_run, folder in folders:
+        label = run_name if search_run in (None, run_name) else f"{run_name}/{search_run}"
+        try:
+            got = _handbook_folder(folder, label, problems) if folder.is_dir() else None
+        except Exception as error:  # noqa: BLE001 - the folder is reported, the table goes on
+            problems.append(f"handbook of {label}: not read ({type(error).__name__}: {error})")
+            continue
+        if got is not None:
+            held.append(({"run_folder": run_name, "side": side, "search_run": search_run}, got))
+    wanted = {sha for _, got in held for entry in got["agents"].values() for sha in entry["shas"]}
+    counts: dict[str, tuple[int | None, str]] = {}
+    if wanted:
+        try:
+            counts = card_file_counts(wanted, card_files, problems)
+        except Exception as error:  # noqa: BLE001 - reported; the rows stand without their counts
+            problems.append(f"handbook: the card files not counted ({type(error).__name__}: {error})")
+    for sha in sorted(counts):
+        inputs.append({"card_file": counts[sha][1], "sha256": sha, "cards": counts[sha][0]})
+
+    def cards_of(sha: str) -> str:
+        if sha not in counts:
+            return NOT_FOUND
+        return UNREADABLE if counts[sha][0] is None else str(counts[sha][0])
+
+    rows = []
+    for base, got in held:
+        for agent in sorted(got["agents"]):
+            e = got["agents"][agent]
+            shas = sorted(e["shas"])
+            log = got["log"]
+            note = list(got["notes"]) + ([] if log else [f"no {HANDBOOK_LOG}"])
+            note += [f"mode {m}: {n}" for m, n in sorted(e["modes"].items()) if m not in HANDBOOK_MODES]
+            note += [f"stage {s}: {n}" for s, n in sorted(e["stages"].items()) if s not in HANDBOOK_STAGES]
+            if len(shas) > 1:
+                note.append(f"{len(shas)} card files")
+            if e["unsent"]:
+                note.append(f"{e['unsent']} call(s) with cards sent no prompt (no try)")
+            if log and e["record_seqs"] - e["log_seqs"]:
+                note.append(f"{len(e['record_seqs'] - e['log_seqs'])} seq(s) of the call records not in the log")
+            if e["log_seqs"] - e["record_seqs"]:
+                note.append(f"{len(e['log_seqs'] - e['record_seqs'])} line(s) of the log in no call record")
+            rows.append({
+                **base, "agent": agent, "card_file_sha256": "; ".join(shas) or None,
+                "cards_in_file": "; ".join(cards_of(s) for s in shas) or None,
+                "cards_refused": "; ".join(str(v) for v in sorted(e["refused"])) or None,
+                "calls_with_cards": e["calls"], "calls_retrieval_failed": e["failed"],
+                "retrievals": e["lines"] if log else None,
+                "retrievals_embedding": e["modes"].get("embedding", 0) if log else None,
+                "retrievals_exact_only": e["modes"].get("exact_only", 0) if log else None,
+                "returned_exact": e["stages"].get("exact", 0) if log else None,
+                "returned_nearest": e["stages"].get("nearest", 0) if log else None,
+                "cards_shown": e["shown"], "cards_shown_distinct": len(e["shown_ids"]),
+                "cards_named": e["named"], "cards_named_distinct": len(e["named_ids"]),
+                "named_not_shown": e["not_shown"], "note": "; ".join(note) or None,
+            })
+    return rows
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.paper.paper_tables", description="The paper tables of P-S1 (task 6).")
     parser.add_argument("--out", type=Path, required=True, help="the folder for the tables (outside the repository and every run folder)")
@@ -565,6 +897,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--campaign", type=Path, action="append", default=[], help="REHEARSALS.md, a progress note or ATTEMPTS_*.md")
     parser.add_argument("--campaign-ref", action="append", default=[], help="the same, read as REF:PATH with git show")
     parser.add_argument("--test-limits", type=Path, help="the limits of the tests' command lines (format s2s-test-limits-1)")
+    parser.add_argument("--card-file", type=Path, action="append", default=[],
+                        help="a handbook card file to count, besides the repository's and its versions in git (repeatable)")
     args = parser.parse_args(argv)
     problems: list[str] = []
     inputs: list[dict[str, Any]] = []
@@ -579,6 +913,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             where = _forbidden_place(path)
             if where:
                 raise Refused(f"the campaign source {path} lies in {where}")
+        for path in args.card_file:
+            where = _forbidden_place(path)
+            if where:
+                raise Refused(f"the card file {path} lies in {where}")
+            if not path.is_file():
+                raise Refused(f"the card file {path} is not a file")
         test_limits = read_test_limits(args.test_limits)
         for repo in {REPO.resolve(), render_parts.main_checkout(REPO).resolve()}:
             if _inside(args.out, repo):
@@ -602,6 +942,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                "A limit that is null (A-S1's entries; C-R's for a copied fork) gives no share_of_limit.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )
+    written += _write_table(args.out, "handbook", "Handbook cards: retrievals, cards shown and cards named, per agent",
+                            HANDBOOK_COLUMNS, handbook_rows(runs, args.card_file, problems, inputs), notes=HANDBOOK_NOTES)
     if args.test_limits is not None:
         inputs.append({"test_limits": str(args.test_limits), "sha256": hashlib.sha256(args.test_limits.read_bytes()).hexdigest()})
     campaign = campaign_rows(_read_campaign(args.campaign, args.campaign_ref, problems, inputs), problems)
