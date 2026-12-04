@@ -101,11 +101,11 @@ def test_first_volume_rule_is_inlet_flow_over_inlet_rate() -> None:
         rs.first_volume([law], {**inlet, "flows": {"Comp-A": 0.0, "Comp-B": 0.0, "Comp-C": 0.0}})
 
 
-def _run(beds, target, params=None, T_feed=300.0, **reaction_kw):
+def _run(beds, target, params=None, T_feed=300.0, defaults=None, **reaction_kw):
     hysys = h.fake(beds, T=T_feed)
     block = h.FakeBlock(hysys)
     record = rs.run(block, h.d0_record(beds), [h.reaction(**reaction_kw)], params or {},
-                    limits=() if target is None else (limit(target),))
+                    limits=() if target is None else (limit(target),), defaults=defaults)
     return hysys, block, record
 
 
@@ -705,11 +705,14 @@ def test_the_general_rows_hold_the_numbers_of_amendment_22() -> None:
 
 def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_budget() -> None:
     """BED-TRIALS: a start 2**15.5 times below the volume that puts the exit inside its band takes sixteen doublings
-    to bracket it and two steps of the Illinois rule, more than the old ten trials; the agent gives no trial_budget."""
+    to bracket it and two steps of the Illinois rule, more than the old ten trials; the agent gives no trial_budget.
+    The volume cap is raised for it (a million times its first volume): the row's own cap ends such a start
+    ``volume_cap`` (85.4, item 5)."""
     hysys = h.fake(ONE_BED)
     needed = -hysys.V_SCALE * math.log(1 - (339.0 - 300.0) / hysys.DT_AD)
     record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()],
-                    {"beds": {"Bed-A": {"volume_m3": needed / 2**15.5}}}, limits=(limit(340.0),))
+                    {"beds": {"Bed-A": {"volume_m3": needed / 2**15.5}}}, limits=(limit(340.0),),
+                    defaults=_volume_cap(1e6))
     assert record["error"] is None, record["error"]
     bed = record["result"]["beds"][0]
     assert bed["solved"] and bed["met"] and record["ok"]
@@ -750,7 +753,8 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
 # bed's last letter, then the lengths; a trial's volume is its length times the bed's fixed cross-section).
 
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
-               "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent")
+               "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent",
+               "volume_cap")
 
 
 class _UnsolvedBetween(h.StepFakeHysys):
@@ -771,6 +775,12 @@ class _UnsolvedBetween(h.StepFakeHysys):
 
 def _given(volume: float, **params) -> dict:
     return {"beds": {"Bed-A": {"volume_m3": volume}}, **params}
+
+
+def _volume_cap(ratio: float) -> dict:
+    """The default rows with the row BED-VOLUME-MAX-RATIO set to ``ratio`` (85.4, item 5)."""
+    rows = rs.load_defaults()
+    return {**rows, rs.VOLUME_RATIO_ROW: {**rows[rs.VOLUME_RATIO_ROW], "value": repr(float(ratio))}}
 
 
 def _volume_for(exit_C: float = 339.0) -> float:
@@ -844,7 +854,8 @@ CASES = {
     "a min limit on the other side": _min_limit,
     "the default rows": _default_rows,
     "a new bed whose geometry reads raise E_FAIL": _new_bed_defaults,
-    "a start far below": lambda: _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5))[1:],
+    "a start far below":
+        lambda: _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5), defaults=_volume_cap(1e6))[1:],
     "a start far below, five trials":
         lambda: _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5, trial_budget=5))[1:],
     "a start of 9 m3": lambda: _run(ONE_BED, 340.0, _given(9.0))[1:],
@@ -985,7 +996,9 @@ def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: st
     the tolerance of its highest exit, its first length here, where it ended at the first length of that highest exit
     (252.116223106) before. Since the reader's item 2 (a budget below the row BED-TRIALS-MIN is raised to it), "a
     budget of one, raised to three" and "closed loop that cannot settle" make more trials (their pins recomputed),
-    and "the bracket on the budget's last trial, in the band" is new."""
+    and "the bracket on the budget's last trial, in the band" is new. Since 85.4, item 5, "a start far below" runs
+    with the volume cap raised (a million times its first volume), so that it keeps its sixteen doublings: with the
+    row's own cap it ends ``volume_cap`` (its own test)."""
     block, _record = CASES[case]()
     entries, beds, lengths = TRIALS_PUT[case]
     puts = [e for e in block.log if e.get("event") == "begin" and e["label"] == "pfr.TubeLengthValue.put"]
@@ -1042,9 +1055,10 @@ LOOP_BED_KEYS = {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diame
 
 def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_other_key() -> None:
     """Condition (b), additive: each bed gains ``search_end`` and, since the rule "met short of its band",
-    ``short_of_band``, and since the reader's item 2, ``trial_budget``; the result's other keys stay as they were.
+    ``short_of_band``, since the reader's item 2, ``trial_budget``, and since 85.4, item 5, ``volume_cap_m3``; the
+    result's other keys stay as they were.
     The step lists the values as ``SEARCH_ENDS`` and ``SHORT_OF_BAND``."""
-    added = {"search_end", "short_of_band", "trial_budget"}
+    added = {"search_end", "short_of_band", "trial_budget", "volume_cap_m3"}
     assert rs.SEARCH_ENDS == SEARCH_ENDS
     assert rs.SHORT_OF_BAND == ("base_component_converted", "exit_no_closer", "exit_levelling_off",
                                 "used_up_by_an_earlier_bed", "conversion_levelling_off", "short_at_full_conversion")
@@ -2089,3 +2103,86 @@ def test_a_reactor_with_an_empty_list_of_beds_stops_by_name_and_more_than_one_re
     with pytest.raises(rs.ReactionStepError, match="one reactor at a time"):
         rs._one_reactor(two)
 
+
+# -- amendment 85, 85.4, item 5 (3): a bed's volume is capped at a multiple of its first volume --------------------
+
+
+@pytest.mark.parametrize(
+    ("f", "tol", "most", "tried", "end"),
+    [
+        (lambda x: x - 1000.0, 1.0, 8.0, [2.0, 4.0, 8.0], "volume_cap"),
+        (lambda x: x - 1000.0, 1.0, 6.0, [2.0, 4.0, 6.0], "volume_cap"),
+        (lambda x: x - 6.0, 1.0, 8.0, [2.0, 4.0, 8.0, 6.0], "in_band"),
+        (lambda x: x - 0.4, 0.2, 1.0, [0.5], "in_band"),
+    ],
+    ids=["the doubling reaches the cap", "a cap between two doublings", "a bracket inside the cap",
+         "a halving, under the cap"],
+)
+def test_the_search_tries_no_length_above_the_volume_cap_and_names_it(f, tol, most, tried, end) -> None:
+    """``_search`` from a start length of 1 with ``most``, the bed's volume cap as a length: the doubling tries no
+    longer length, a step past it tries the cap itself, and a cap tried still short of the target ends the search
+    ``volume_cap``. A bracket inside the cap, or a halving, goes as before."""
+    made = []
+
+    def trial(x):
+        made.append(x)
+        return f(x)
+
+    assert rs._search(trial, 1.0, f(1.0), tol, 30, most=most) == end
+    assert made == tried and max(made) <= most
+
+
+def test_a_bed_that_needs_more_than_its_volume_cap_ends_by_name_short_of_its_band_and_is_not_met() -> None:
+    """A start 2**15.5 times below the volume that puts the exit in its band (it met its band at 2**16 times its first
+    volume before the cap): with the row at 8, and with the row's own value, the search stops at that many times the
+    bed's first volume, ``volume_cap``, far short of its band, and the bed is not met."""
+    rows = rs.load_defaults()
+    for ratio, defaults in ((8.0, _volume_cap(8.0)), (float(rows[rs.VOLUME_RATIO_ROW]["value"]), None)):
+        _hysys, _block, record = _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5), defaults=defaults)
+        assert record["error"] is None, record["error"]
+        bed = record["result"]["beds"][0]
+        assert bed["search_end"] == "volume_cap" and not bed["met"] and not record["ok"], ratio
+        assert bed["short_of_band"] is None and _short_of(bed["outlet_temperature_C"], 340.0)
+        assert math.isclose(bed["volume_cap_m3"], ratio * bed["first_volume_m3"], rel_tol=1e-9)
+        lengths = [t["length_m"] for t in bed["trials"] if t["length_m"] is not None]
+        assert math.isclose(max(lengths), ratio * lengths[0], rel_tol=1e-9)
+
+
+def test_the_volume_cap_is_the_first_volume_in_mode_build_and_the_start_volume_in_mode_closed_loop() -> None:
+    """Mode build caps each bed at the row times the volume its sizing starts from; mode closed_loop at the row times
+    its volume at the start of the step, in every pass, so that the passes do not compound the cap."""
+    ratio = float(rs.load_defaults()[rs.VOLUME_RATIO_ROW]["value"])
+    seen = []
+    size = rs._size
+
+    def spy(*args, **kwargs):
+        seen.append((args[1].name, args[5]["length_m"], args[5]["area_m2"], kwargs.get("most_length")))
+        return size(*args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rs, "_size", spy)
+        _hysys, block = _built_loop()
+        built = list(seen)
+        seen.clear()
+        record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),),
+                        mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    assert [n for n, *_ in built] == ["Bed-A", "Bed-B"]
+    assert all(math.isclose(most, ratio * length, rel_tol=1e-12) for _n, length, _a, most in built)
+    start = {b["name"]: b["start_volume_m3"] for b in record["result"]["beds"]}
+    assert len(seen) == 2 * len(record["result"]["passes"]) >= 4
+    assert all(math.isclose(most * area, ratio * start[name], rel_tol=1e-9) for name, _l, area, most in seen)
+
+
+def test_the_volume_cap_row_is_checked_in_both_modes() -> None:
+    rows = rs.load_defaults()
+    d0, rxn = h.d0_record(TWO_BEDS), [h.reaction()]
+    assert float(rows[rs.VOLUME_RATIO_ROW]["value"]) > 1.0
+    for mode in rs.MODES:
+        assert rs.check_params({}, d0, rxn, defaults=rows, mode=mode) == [], mode
+        for value in ("1", "0.5", "", "nan", "inf", "x"):
+            bad = {**rows, rs.VOLUME_RATIO_ROW: {**rows[rs.VOLUME_RATIO_ROW], "value": value}}
+            problems = rs.check_params({}, d0, rxn, defaults=bad, mode=mode)
+            assert any(rs.VOLUME_RATIO_ROW in p for p in problems), (mode, value)
+        missing = {k: v for k, v in rows.items() if k != rs.VOLUME_RATIO_ROW}
+        assert any(rs.VOLUME_RATIO_ROW in p for p in rs.check_params({}, d0, rxn, defaults=missing, mode=mode)), mode
