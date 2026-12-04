@@ -1,5 +1,19 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## Proposal (A), the launcher's initial design rule: BUILT AND PUSHED as 2de0a96, WITHOUT A TEST RUN ON MACHINE A (amendment 77, the advising session's word of about 07:39, its conditions (a) to (e); Fri 4 Dec, pushed at 08:37:37, written from 08:38 by the clock; A-S1's own marker stands, so no pytest; nothing started on HYSYS)
+
+- THE RULE IN ONE SENTENCE (condition (e), for Haochen's row of `FREEZE.md`): "Before it freezes the settings of an engine search, the search launcher raises the workbook's sobol_factor, for n searched variables, to the least value at which the base row with one Morris trajectory (at least n + 1 distinct rows) and sobol_factor x (min(n, 6) + 1) Sobol points give F1's 20 usable eps pairs and 3 more, and keeps the workbook's value where it already gives them (at the workbook's 2, from 8 searched variables up); the value and its reason stand in the run's record, which a resume and F1 read and never compute again."
+- THE VALUES: at the workbook's 2, the rule gives 11, 7, 5, 4, 3, 3 and 3 for n = 1 to 7, and leaves the 2 from n = 8 up. For cs4 (n = 10) the rule does not act: its settings and search identity stay as they were, and only the record is added.
+- THE REVIEW: one agent, no blocker; six of its points are fixed once, in 2de0a96. The block "Pushed on Fri 4 Dec at 08:37:37", under "Pushed without a test run on machine A", holds the commit, the five conditions as built, the review and the stated limits.
+- FOR THE ADVISING SESSION:
+  - `record_check` now fails item 1 for every run whose launcher had no rule (before a-s1-3), as (c) reads.
+  - The command line has no switch for the rule. If Haochen's word is no, one revert of 2de0a96 takes it out of both files.
+- It is the profile of NO RUN OF RECORD before Haochen's word. A development run may use it once a build that holds it has its suite reading.
+- OWED:
+  - A-S1's own set on machine A after the marker falls, with the failing-first checks;
+  - the suite on machine C, on the night build that holds it.
+- THE DEADLINE NUMBERS: proposed after the bench search ends, from the higher of cs4 and the Oracle-3 estimate. Nothing changes before Haochen's word.
+
 ## C-R's timing search on Oracle 3: why F1 verified nothing, and a general fix, AS A PROPOSAL (the advising session's message read at about 07:24, its items 1 to 5; Fri 4 Dec, written from 07:25 by the clock; read only: C-R's note at 148ebe01, the tip of `sprint/c-r-rehearsal`; the code at d84b70b8, whose files named here are 6da4cf3's except `evaluator.py`, where the lines named here did not change; `RULES.md`, section 4, and `briefs/AMENDMENTS.md`, 62.10, at `sprint/dec7`'s tip 00d8829; no code change, nothing started on HYSYS)
 
 **THE SHORT ANSWER.**
@@ -2017,14 +2031,91 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 | 790966f | 26.4, item 7: the failing test of `record_check`'s line on the sheet's answers that the run did not use | `tests/optim/test_record_check.py`: `test_the_chain_info_names_the_answers_of_the_sheet_that_the_build_did_not_use` |
 | ee92f8c | `record_check` prints "answers of the sheet not used: <n>: <ids>" among the information lines after the links, from the key `answers_unused` of the judged build's `loop_result.json`; a record without the key, a missing record and a value that is not a list are each named; information only, no status changes | the test of 790966f |
 
+**Pushed on Fri 4 Dec at 08:37:37 (the clock read just after the push; the advising session's word of about 07:39, amendment 77, proposal (A), its conditions (a) to (e); A-S1's own marker stands, so no pytest ran on machine A, A-S1's own included):**
+
+| Commit | What | Test files owed |
+|---|---|---|
+| 2de0a96 | proposal (A): the launcher's initial design rule at the engine arm (`record_check.initial_design_factor` and `initial_design_floor`; `run_search.initial_design`, `design_lines` and `run(init_rule=True)`); item 1 of `record_check` accepts exactly the rule's value; `LAUNCHER_VERSION` a-s1-3; with the review's fixes | `tests/optim/test_record_check.py`: the fixture `Record` (now with the rule's record, override and setting), `test_the_initial_design_rule_is_a_function_of_the_searched_count_only`, `test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count`; `tests/optim/test_run_search.py` (it runs only in a build): the harness `Case` with `init_rule=False`, and `test_the_rule_raises_sobol_factor_for_two_searched_variables_and_says_why`, `test_a_resume_reads_the_stored_value_and_computes_nothing`, `test_the_rule_leaves_the_workbook_s_value_where_it_gives_the_pairs`, `test_the_rule_s_value_stays_inside_the_workbook_row_s_range`, `test_an_explicit_optimizer_sobol_factor_stands_and_the_rule_does_not_act`, `test_a_run_folder_from_before_the_rule_keeps_its_design`, `test_the_engine_s_initial_design_has_the_rule_s_points`, `test_the_command_line_takes_the_rule_and_its_dry_run_shows_it` |
+
+PROPOSAL (A) AS BUILT (2de0a96), by the five conditions:
+
+- (a) A FUNCTION OF THE NUMBER OF SEARCHED VARIABLES ONLY.
+  - `record_check.initial_design_factor(n, start)` is the least `sobol_factor` at or above `start` (the workbook's value) whose initial design guarantees F1's minimum of usable eps pairs and `INIT_RULE_MARGIN` 3 more. F1's minimum is `pareto_verification._MIN_PAIRS` (20), imported, not copied.
+  - The guarantee (`initial_design_floor`) is (n + 1) + `sobol_factor` x (min(n, 6) + 1), one pair per distinct converged row:
+    - The base row with one Morris trajectory gives at least n + 1 distinct rows. The trajectory's n + 1 points are distinct, as each step moves one more variable. The base row can repeat one of them where the initial values lie on the Morris grid, and E1 then serves it from the ledger (the review's point 1).
+    - The scrambled Sobol points come over the least count that E4's default and A2 keep: every searched variable up to `KEEP_DEFAULT` 6, at least 6 above it.
+  - No case name, no budget, no file of a case.
+  - At the workbook's 2 it gives 11, 7, 5, 4, 3, 3 and 3 for n = 1 to 7, and leaves the 2 from n = 8 up. At the workbook's 1, it leaves the 1 from n = 15 up. cs4's searches (n = 10) keep their 2, which guarantees 25: their settings and search identity do not change, and only the record is added.
+  - The function lives in `record_check.py`, beside the run of record's other definitions. So the launcher and the check use one function, and `record_check` imports no launcher (a tree may lack the launcher's cost engine).
+- (b) THE VALUE IN THE RUN'S RECORD, READ BY A RESUME AND BY F1.
+  - `run_search.initial_design` runs at the engine arm, after the variables are parsed (after A1 where the agents are on) and before C0 freezes the settings.
+  - Where the rule raises the value, it is a third override with the provenance `launcher:initial design rule`, inside the workbook row's range (else exit 2). So `settings_resolved.json` and each invocation's frozen settings hold it. F1 reads the settings of the invocations that made the rows, and never computes it.
+  - Each invocation's launcher record in `run_manifest.json` gets the key `initial_design`: `searched`, `start`, `value`, `by`, `stored`, `pairs_needed` (23) and `pairs_floor`. `by` is "rule", "--optimizer sobol_factor", or "a run folder whose earlier invocations ran before the rule".
+  - A later invocation of the run folder (the run after its dry run, or a resume) reads the value from the first record that holds the key, before `begin_invocation`, with `stored` true, and computes nothing.
+  - A count of searched variables, a start or an `--optimizer sobol_factor` other than the stored ones is refused (exit 4, "use another run folder").
+- (c) `record_check`, ITEM 1 (`_initial_design_problems`).
+  - It counts the searched variables of the run folder's `variables.json` (a non-empty `opposed_by`, the engine's rule W8; the same list as the engine's `SearchSpec`). It takes the record's `start`, and accepts exactly the rule's value in all three places:
+    - the record: `searched`, `value`, `by` "rule", and its `pairs_needed` and `pairs_floor`, so that a record made with other constants of the rule is named as such (the review's point 8);
+    - the overrides of `optimizer.sobol_factor`: exactly the rule's one where it raises the value, and none where the workbook's value stands;
+    - `settings_resolved.json`: the value, with the rule's provenance where it was raised, and with a provenance that is not the launcher's where it stands.
+  - Each of these fails item 1: a missing record, another value, a missing or extra override, an `--optimizer sobol_factor` (also an override beyond the two), and frozen settings that differ.
+  - The rule's provenance is exempt from "overrides beyond the run folder and the seed" and from the launcher's settings at `optimizer.sobol_factor` only; on any other path it fails (the review's point 2).
+- (d) THE DRY RUN AND THE RUN'S LOG show two lines before C0: so in a dry run too, and in the output file of a run that its start script redirects.
+  - For two searched variables at the workbook's 1, the first line is "initial design: sobol_factor 7 for 2 searched variables, by the launcher's initial design rule (the workbook gives 1)".
+  - The second line is "initial design enlarged from 1 x 3 to 7 x 3 Sobol points: F1 needs 20 usable eps pairs and the rule keeps 3 more (23), one pair per distinct converged base, Morris or Sobol row; the base row with one Morris trajectory (at least 3 distinct rows, as the base can repeat one Morris point) and the Sobol points guarantee 6 at 1 and 24 at 7".
+  - Where the value stands, the second line begins "initial design not enlarged:", gives the guarantee, and names one below 23.
+- (e) THE RULE IN ONE SENTENCE, for Haochen's row of `FREEZE.md`: "Before it freezes the settings of an engine search, the search launcher raises the workbook's sobol_factor, for n searched variables, to the least value at which the base row with one Morris trajectory (at least n + 1 distinct rows) and sobol_factor x (min(n, 6) + 1) Sobol points give F1's 20 usable eps pairs and 3 more, and keeps the workbook's value where it already gives them (at the workbook's 2, from 8 searched variables up); the value and its reason stand in the run's record, which a resume and F1 read and never compute again."
+
+THE REVIEW (one agent, read only, no pytest; its report in after 08:14:57 by the clock): NO BLOCKER. It found the launcher's flow, `record_check` and the version bump correct, and no existing test broken. A-S1 fixed these once, in 2de0a96:
+
+1. The floor counted one subject too many where the base row repeats a Morris point. It now counts the base row and one trajectory as n + 1. This moved n = 1 from 10 to 11, n = 7 at the workbook's 2 from 2 to 3, and the workbook's 1 from 14 up to 15 up.
+2. The rule's provenance was exempt on any path. It is now exempt at `optimizer.sobol_factor` only.
+3. The rule acted on the random and lhs arms too. It now acts at the engine arm only, as those arms have no Sobol design and no eps pairs. The command-line test now runs the engine arm, and checks that an lhs dry run gets no line, no record and no override. The other command-line tests (random, lhs) are now untouched by the rule.
+4. The rule's value had no range check. It is now checked against the workbook row's range (exit 2), as an `--optimizer` value is.
+5. A resume with `--optimizer sobol_factor` equal to the stored start silently took the stored value. It is now refused (exit 4).
+6. The record held its pair counts unchecked. `record_check` now compares the record's `pairs_needed` and `pairs_floor`.
+
+The review's other points are stated limits (below, items 6 and 7). Its test nits: the fixture of `test_record_check.py` keeps its 7 init rows, which the check does not compare with `sobol_factor`; the `--optimizer` case now writes the record as the launcher would.
+
+STATED LIMITS AND EFFECTS (none of them changes A1, rule W8 or an engine file):
+
+1. The guarantee holds when every row converges. A failed row, and a pair that is lost or unusable for one metric, each take one of the 3 spare subjects. With more than 3 lost, F1 can still find fewer than 20 usable pairs. The margin is the proposal's, not a measured one; D1-2 lost 40 of 95 rows (the review's point 7).
+2. The enlarged design takes its rows from the later phases, within the same budget: (value - start) x (k + 1) rows, where k is the kept count (k = n where n is at most 6). At the workbook's 2, that is 18, 15, 12, 10, 6 and 7 rows for n = 1 to 6, and 7 or 8 for n = 7.
+3. The rule does not look at the budget (the review's point 7).
+   - A budget below the base row, the Morris rows and the enlarged design ends the search inside the initial design (the engine's `BudgetSpent`), before its eps pairs. F1 could not verify such a search before either: it had fewer than 20 pairs.
+   - A small budget leaves the backbone and densify fewer rows, and item 7 fails a run whose densify phase gets none.
+   - At 220 / 4 / 24 the design phases take at most 31 rows at n = 1, 34 at n = 2 and 57 at n = 7.
+4. The rule acts at the engine arm only. A baseline arm keeps the workbook's `sobol_factor`, which its rows do not use.
+5. Two cases where the rule does not act:
+   - On a first invocation, an explicit `--optimizer sobol_factor` stands; record_check fails such a run, as before.
+   - A run folder from before the rule keeps its design, with no override; record_check fails it for want of the record.
+6. The record pins the run folder, and record_check needs it (the review's point 6).
+   - A dry run already writes the record, which pins the count of searched variables and the start for the run folder. A later invocation with other variables or another workbook `sobol_factor` gets exit 4, where before it started a new search folder (A11c). The agents-on path cannot change the count: A1 answers once per folder.
+   - `record_check` fails item 1 for every run whose launcher had no rule (before a-s1-3), cs4's included and today's bench search (not a run of record), as (c) reads. A run of record is made at a build that holds the rule.
+7. `run(init_rule=True)` is the default, and the command line has no switch for it.
+   - Only the stand-in harness `Case` of `test_run_search.py` sets it False. So the stand-in tests written before the rule keep their designs, including the other streams' tests that use `Case` (`test_a4_correction.py`, `test_agents_e2e.py`, `test_chain_report.py`, `a_s1_fresh_run.py`, and `tools/bench/run_search_strict.run`, which forwards the harness's arguments).
+   - The strict bench module's own tests replace the launcher with a stand-in.
+   - IF HAOCHEN'S WORD IS NO: the rule comes out of the launcher and `record_check` together, as one revert of 2de0a96.
+8. `LAUNCHER_VERSION` is a-s1-3, as a ledger row can change (the init rows at n up to 7). The search under way is not touched: it runs a-s1-2 from `C:\work\wt_a_runs` at d84b70b8.
+9. It is the profile of no run of record before Haochen's word. A development run may use it once a build that holds it has its suite reading.
+
+CHECKED WITHOUT PYTEST (A-S1's marker stands):
+- ruff (F and E9) on the four files found one unused `import sys` in `record_check.py`, which was there before;
+- `py_compile` passed on the four;
+- one import of `record_check` printed the rule's table above: at 2, {1: 11, 2: 7, 3: 5, 4: 4, 5: 3, 6: 3, 7: 3, 8: 2, 9: 2, 10: 2, 20: 2}; at 1, n = 7, 13, 14 and 15 give 3, 2, 2 and 1.
+
+OWED:
+- on machine A after the marker falls: A-S1's own set (`test_record_check.py`, and `test_run_search.py` in a build), and the failing-first check of the new tests (each fails on the tree without the code);
+- on machine C: the suite on the night build that holds it.
+
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35 and 07:47; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47 and 08:38; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 07:39:39 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RUNS (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
   - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
   - AT ITS END: the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4). One line to the advising session.
-  - PROPOSAL (A), TO BUILD NOW (the message of about 07:39, its conditions (a) to (e) in "Decisions received"): in A-S1's own files only, with stand-in tests written but NOT RUN while the marker stands, one review agent, and a push under "Pushed without a test run on machine A". A-S1 runs its own set after the marker has fallen. It is the profile of no run of record before Haochen's word.
+  - PROPOSAL (A): BUILT AND PUSHED as 2de0a96 at 08:37:37, without a test run on machine A (the section at the top; the block under "Pushed without a test run on machine A"; its conditions in "Decisions received"). One review agent: no blocker, six points fixed once. AFTER THE MARKER FALLS: A-S1's own set (`test_record_check.py`; `test_run_search.py` in a build) with the failing-first checks. It is the profile of no run of record before Haochen's word.
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
     - Its tests on an export of a34da17 with the three files: 106 passed, 1 skipped.
