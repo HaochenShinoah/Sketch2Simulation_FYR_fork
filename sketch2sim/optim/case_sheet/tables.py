@@ -61,7 +61,7 @@ RULES: dict[str, str] = {
         "a text holds no control character, no carriage return, no character that XML cannot hold,"
         " no escape _xHHHH_, and at most 32767 characters"
     ),
-    "order": "the keys of an object stand in the order of the formats, which the workbook writes",
+    "key_order": "the workbook writes the keys of an object in the order of the formats",
     "not_held": "a workbook is written only when it holds the content of the files exactly",
 }
 """The rule of the formats or of the workbook that a problem's code names. A problem's line

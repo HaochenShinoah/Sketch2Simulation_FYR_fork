@@ -100,7 +100,11 @@ no column names, a question without its id or its answer, a reactions file witho
 version or its limits, a DEFAULT entry without its value key, keys in another order than
 the formats'. It never prints a value, an id or a label of the sheet, and never a
 traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ, 5 an
-internal error of the converter.
+internal error of the converter, 6 (``roundtrip`` and ``compare``) equal in every value;
+the order of keys in an object differs from the file compared, so the basis agent's
+prompt would show the same content in another order. Any other difference wins over 6;
+each such object is a line ``key_order`` with its place, and the lines end with one line
+of the counts. ``from-json`` writes no workbook in that case (exit 3).
 
 Known limits
 ------------

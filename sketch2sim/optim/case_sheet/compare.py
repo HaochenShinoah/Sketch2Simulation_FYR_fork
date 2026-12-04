@@ -2,9 +2,12 @@
 ``compare``.
 
 Numbers are compared by value (1 equals 1.0); a bool is not a number; an absent key is not
-null; a text is compared exactly; the order of a mapping's keys and of a list's items is
-compared too. A number whose type changed (a whole-valued float that came back as an int)
-is not a difference: it is listed apart, by its place, never by its value.
+null; a text is compared exactly; a list's items are compared in their order. Two kinds
+are no difference of value and are listed apart, each by its place, never by its value: a
+number whose type changed (a whole-valued float that came back as an int: ``number_type``)
+and an object whose keys stand in another order (``key_order``). The commands give the
+second an exit code of its own, because the basis agent's prompt shows the keys in their
+order.
 
 Each place is a key path of the file. A key of the formats is named; a key that names a
 component, a species or a constant is named by its position only.
@@ -47,7 +50,7 @@ def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem],
             if key not in a:
                 out.append(Problem("extra", file=file, where=_child(where, key, position, data)))
         if [k for k in a_keys if k in b] != [k for k in b_keys if k in a]:
-            out.append(Problem("order", file=file, where=place))
+            kinds.append(Problem("key_order", file=file, where=place))
         for position, key in enumerate(a_keys):
             if key in b:
                 child = _child(where, key, position, data)
@@ -64,8 +67,8 @@ def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem],
 
 
 def compare_content(original: Any, converted: Any, file: str) -> tuple[list[Problem], list[Problem]]:
-    """The differences between two contents of one file, and the places where a number
-    came back with another type (not a difference)."""
+    """The differences between two contents of one file, and the places listed apart: a
+    number that came back with another type, an object whose keys stand in another order."""
     out: list[Problem] = []
     kinds: list[Problem] = []
     _walk(original, converted, "", file, False, out, kinds)

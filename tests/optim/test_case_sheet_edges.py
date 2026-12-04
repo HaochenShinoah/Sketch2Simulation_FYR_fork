@@ -443,29 +443,76 @@ def test_a_negative_zero_comes_back_as_zero_and_is_named_by_its_place(tmp_path, 
         0, [{"code": "number_type", "file": "answers", "where": "values[2].value"}])
 
 
-# -- the refusals that stay, each with its place and its rule (ruling of 20:36, A.20) -------
+# -- key order (exit 6), and the refusals that stay with their places and rules -----------
+# (the advising session's rulings of 20:36 and 21:04, amendment 128, A.9 and A.20)
 
 
 def _reversed(mapping: dict[str, Any]) -> dict[str, Any]:
     return dict(reversed(list(mapping.items())))
 
 
-def test_keys_in_another_order_are_refused_and_named_by_their_object(tmp_path, capsys):
-    # A.9 as it reads: the order of an object's keys is compared (W-S1's note, Requests, item 2)
+def _shuffled() -> tuple[dict[str, Any], dict[str, Any]]:
     answers = examples.answers_example()
     answers["values"][0] = _reversed(answers["values"][0])
     reactions = examples.reactions_full()
     reactions["reactions"][0]["kinetics"] = _reversed(reactions["reactions"][0]["kinetics"])
-    argv = ["--answers", str(_write(tmp_path / "answers.json", answers)),
+    return answers, reactions
+
+
+def _argv(tmp_path: Path, answers: Any, reactions: Any) -> list[str]:
+    return ["--answers", str(_write(tmp_path / "answers.json", answers)),
             "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
-    order = tables.RULES["order"]
-    found = [{"code": "order", "file": "answers", "where": "values[0]", "rule": order},
-             {"code": "order", "file": "reactions", "where": "reactions[0].kinetics", "rule": order}]
+
+
+def _original_book(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
+    folder = tmp_path / "book"
+    folder.mkdir()
+    return _book(folder, capsys, examples.answers_example(), examples.reactions_full())
+
+
+_KEY_ORDER = tables.RULES["key_order"]
+_FOUND = [{"code": "key_order", "file": "answers", "where": "values[0]", "rule": _KEY_ORDER},
+          {"code": "key_order", "file": "reactions", "where": "reactions[0].kinetics", "rule": _KEY_ORDER}]
+_COUNTS = {"code": "counts", "key_order": 2, "absent_key": 0}
+
+
+def test_identical_files_end_with_exit_0(tmp_path, capsys):
+    argv = _argv(tmp_path, examples.answers_example(), examples.reactions_full())
+    assert _run(capsys, "roundtrip", *argv) == (0, [])
+    book = tmp_path / "case.xlsx"
+    assert _run(capsys, "from-json", *argv, str(book)) == (0, [])
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (0, [])
+
+
+def test_keys_in_another_order_alone_end_with_exit_6_and_are_counted(tmp_path, capsys):
+    argv = _argv(tmp_path, *_shuffled())
+    assert commands.KEY_ORDER == 6
+    assert _run(capsys, "roundtrip", *argv) == (6, [*_FOUND, _COUNTS])
+    book = _original_book(tmp_path, capsys)
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (6, [*_FOUND, _COUNTS])
+
+
+def test_from_json_writes_no_workbook_for_keys_in_another_order(tmp_path, capsys):
+    argv = _argv(tmp_path, *_shuffled())
     book = tmp_path / "case.xlsx"
     assert _run(capsys, "from-json", *argv, str(book)) == (
-        3, [{"code": "not_held", "rule": tables.RULES["not_held"]}, *found])
+        3, [{"code": "not_held", "rule": tables.RULES["not_held"]}, *_FOUND, _COUNTS])
     assert not book.exists()
-    assert _run(capsys, "roundtrip", *argv) == (4, found)
+
+
+def test_another_difference_wins_over_key_order(tmp_path, capsys):
+    answers, reactions = _shuffled()
+    answers["values"][2]["value"] = 41
+    argv = _argv(tmp_path, answers, reactions)
+    book = _original_book(tmp_path, capsys)
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (
+        4, [*_FOUND, {"code": "differs", "file": "answers", "where": "values[2].value"}, _COUNTS])
+    # a refusal of the file wins too: nothing is compared
+    answers, reactions = _shuffled()
+    answers["values"][0][MARK] = 1
+    position = len(answers["values"][0]) - 1
+    assert _run(capsys, "roundtrip", *_argv(tmp_path, answers, reactions)) == (
+        3, [{"code": "unknown_key", "file": "answers", "where": f"values[0][{position}]"}])
 
 
 def test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences(tmp_path):

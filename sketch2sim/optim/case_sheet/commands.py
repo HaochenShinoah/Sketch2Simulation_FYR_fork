@@ -3,7 +3,11 @@ lines; :mod:`.__main__` parses the command line, prints the lines and exits.
 
 Exit codes: 0 done; 2 a usage error (argparse's own); 3 refused (a problem of an input
 file, of a path, of the workbook or of a loader, each named by a line); 4 the contents
-differ (``roundtrip`` and ``compare``); 5 an internal error of the converter.
+differ (``roundtrip`` and ``compare``); 5 an internal error of the converter; 6 (``roundtrip``
+and ``compare``) equal in every value; the order of keys in an object differs from the file
+compared, so the basis agent's prompt would show the same content in another order. Any
+other difference wins over 6. ``roundtrip`` and ``compare`` list each such object as a line
+``key_order`` with its place, and end with one line of the counts (``counts``).
 
 A command reads each input file once: the bytes that it converts are the bytes that it
 hashes. It writes only the files that its command line names, each one created new (never
@@ -38,6 +42,8 @@ __all__ = [
     "COMPARED",
     "DIFFERS",
     "INTERNAL",
+    "KEY_ORDER",
+    "LISTED",
     "OK",
     "RECORD_FORMAT",
     "REFUSED",
@@ -62,13 +68,17 @@ OUT_NAMES = (ANSWERS_NAME, REACTIONS_NAME, RECORD_NAME)
 """The fixed names of the files that ``to-json`` writes into its folder."""
 SOURCE = "source"
 CONVERTER = "sketch2sim.optim.case_sheet"
-OK, REFUSED, DIFFERS, INTERNAL = 0, 3, 4, 5
+OK, REFUSED, DIFFERS, INTERNAL, KEY_ORDER = 0, 3, 4, 5, 6
+LISTED = ("key_order", "absent_key")
+"""The kinds that a comparison lists apart and counts in its closing line. ``absent_key``
+waits for the advising session's ruling on the two absences and is never listed yet: both
+are refused."""
 
 COMPARED = ("quantity", "value", "unit", "basis", "pressure_basis")
 """The keys that an entry shares with its line of the source sheet (A.10), besides its
 location, which equals the line's place. The self-check pins them to the answer check's."""
 
-Lines = list[dict[str, str]]
+Lines = list[dict[str, Any]]
 
 
 def dump(obj: Any) -> bytes:
@@ -248,10 +258,27 @@ def _differences(answers: Any, reactions: Any, built: Built) -> tuple[list[Probl
     return out, kinds
 
 
+def _code(out: Lines, kinds: Lines) -> int:
+    """The exit code of a comparison: any difference wins (``DIFFERS``); else a key order
+    alone gives ``KEY_ORDER``; else ``OK`` (a number whose type changed is no difference)."""
+    if out:
+        return DIFFERS
+    if any(line["code"] == "key_order" for line in kinds):
+        return KEY_ORDER
+    return OK
+
+
+def _counts(kinds: Lines) -> Lines:
+    """The closing line of the counts of the kinds in ``LISTED``, when one is listed."""
+    counts = {code: sum(1 for line in kinds if line["code"] == code) for code in LISTED}
+    return [{"code": "counts", **counts}] if any(counts.values()) else []
+
+
 def hold(answers: Any, reactions: Any) -> tuple[bytes | None, Lines, Lines, int]:
     """The workbook that holds the two files, made and read back in memory: its bytes, the
-    differences of what it reads back, the places whose number changed its type, and the
-    exit code (``OK``, ``DIFFERS``, or ``REFUSED`` with the problems as the differences)."""
+    differences of what it reads back, the places listed apart (``number_type``,
+    ``key_order``), and the exit code (``OK``, ``DIFFERS``, ``KEY_ORDER``, or ``REFUSED``
+    with the problems as the differences)."""
     tables, problems = to_tables(answers, reactions)
     if problems:
         return None, _lines(problems), [], REFUSED
@@ -260,7 +287,8 @@ def hold(answers: Any, reactions: Any) -> tuple[bytes | None, Lines, Lines, int]
     if built is None or problems:
         return None, _lines(problems), [], REFUSED
     out, kinds = _differences(answers, reactions, built)
-    return data, _lines(out), _lines(kinds), (DIFFERS if out else OK)
+    out_lines, kind_lines = _lines(out), _lines(kinds)
+    return data, out_lines, kind_lines, _code(out_lines, kind_lines)
 
 
 # -- the commands --------------------------------------------------------------------------
@@ -283,8 +311,10 @@ def run_new(dest: str | Path) -> tuple[int, Lines]:
 def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str | Path,
                   record: str | Path | None = None) -> tuple[int, Lines]:
     """``from-json``: the workbook that holds the two files. It is made and read back in
-    memory first; it is written only when it holds both files' content exactly. With
-    ``record``, the record ``sheet_conversion.json`` of the conversion is written too."""
+    memory first; it is written only when it holds both files' content exactly, the order
+    of every object's keys included (else exit 3: the line ``not_held``, the differences,
+    the ``key_order`` lines and their counts). With ``record``, the record
+    ``sheet_conversion.json`` of the conversion is written too."""
     dest = Path(dest)
     if record is not None and _same_file(record, dest):
         return REFUSED, [Problem("same_path", where="record").line()]
@@ -295,10 +325,11 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
     inputs, data_a, data_r, problems = _inputs(answers, reactions)
     if problems:
         return REFUSED, _lines(problems)
-    data, out, _, code = hold(data_a, data_r)
-    if code == DIFFERS:
-        # a workbook that would not hold the content is never written
-        return REFUSED, [Problem("not_held").line()] + out
+    data, out, kinds, code = hold(data_a, data_r)
+    if code in (DIFFERS, KEY_ORDER):
+        # a workbook that would not hold the content exactly is never written
+        listed = [line for line in kinds if line["code"] in LISTED]
+        return REFUSED, [Problem("not_held").line(), *out, *listed, *_counts(kinds)]
     if code != OK or data is None:
         return REFUSED, out
     written: list[Path] = []
@@ -326,12 +357,14 @@ def run_from_json(answers: str | Path, reactions: str | Path | None, dest: str |
 
 def run_roundtrip(answers: str | Path, reactions: str | Path | None) -> tuple[int, Lines]:
     """``roundtrip``: from-json, then to-json, in memory; exit 0 only when the content is
-    equal. The places whose number changed its type are listed (code number_type)."""
+    equal, the order of every object's keys included; 6 when that order alone differs; 4
+    when anything else differs. The places whose number changed its type are listed (code
+    number_type) and are no difference."""
     _, data_a, data_r, problems = _inputs(answers, reactions)
     if problems:
         return REFUSED, _lines(problems)
     _, out, kinds, code = hold(data_a, data_r)
-    return code, kinds + out
+    return code, kinds + out + _counts(kinds)
 
 
 def run_check(workbook: str | Path) -> tuple[int, Lines]:
@@ -342,7 +375,8 @@ def run_check(workbook: str | Path) -> tuple[int, Lines]:
 
 def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path | None) -> tuple[int, Lines]:
     """``compare``: the content that the workbook holds against the two files; exit 0 only
-    when it is equal by value."""
+    when it is equal by value and in the order of every object's keys; 6 when that order
+    alone differs; 4 when anything else differs."""
     built, problems = read_back(workbook)
     if built is None or problems:
         return REFUSED, _lines(problems)
@@ -350,7 +384,8 @@ def run_compare(workbook: str | Path, answers: str | Path, reactions: str | Path
     if problems:
         return REFUSED, _lines(problems)
     out, kinds = _differences(data_a, data_r, built)
-    return (DIFFERS if out else OK), _lines(kinds) + _lines(out)
+    out_lines, kind_lines = _lines(out), _lines(kinds)
+    return _code(out_lines, kind_lines), kind_lines + out_lines + _counts(kind_lines)
 
 
 # -- to-json -------------------------------------------------------------------------------
