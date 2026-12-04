@@ -6,8 +6,11 @@ Subcommands:
   schema (an enum, an integer, a nullable number, an array of objects) and no case data
   at all. It shows that the pinned model takes the strict schema at the pinned effort
   with nothing stripped, and returns usage. Its call fixes the pin of the agent ``L0``.
-- ``a1 --base <plain base folder> [--skeleton <variables file>] --run-folder <folder>``:
-  A1 once; writes ``<run folder>/variables.json`` and ``<run folder>/agents/``. Without
+- ``a1 --base <plain base folder> [--skeleton <variables file>] --run-folder <folder>
+  [--cards a1]``: A1 once; writes ``<run folder>/variables.json`` and ``<run folder>/agents/``.
+  With ``--cards a1`` A1's handbook cards are on (``briefs/HANDBOOK_RAG_2026-12-04.md``,
+  section 5, step 2; section 6, item 4: its off and on calls), and the report adds the counts
+  of the cards (``cards``: the retrieval's mode, the ids shown, the ids named). Without
   ``--skeleton`` A1 takes its slots from the base folder (``a1_slots``; the presented
   path), with or without ``handover.json``; the skeleton is a bench test only. Without
   ``--live`` it prints the slots' counts and the names and reasons of the slots that got
@@ -357,7 +360,9 @@ def _agent_context(agent: str, args: argparse.Namespace, call: Callable[..., Any
     earlier = [r for r in h.read_records(log_dir) if r.get("agent") == agent]
     if earlier and not args.again:
         return None, _refuse_agent(agent, f"{log_dir} already holds an {agent} call; give --again")
-    return h.AgentContext(log_dir=log_dir, live=True, call=call), None
+    # the handbook switch: only the a1 subcommand takes --cards; a2 and a3 get none, as before
+    cards = getattr(args, "cards", frozenset())
+    return h.AgentContext(log_dir=log_dir, live=True, call=call, cards=cards, handbook=getattr(args, "handbook", None)), None
 
 
 def _refuse_agent(agent: str, message: str) -> int:
@@ -436,14 +441,36 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
     }
 
 
+def _a1_cards(log_dir: Path, call_id: str | None, answer: Any) -> dict[str, Any]:
+    """Counts only, when A1's cards are on (``--cards a1``): the retrieval's mode, how many ids
+    it showed, how many distinct ids the accepted answer names, and the class of a failed
+    retrieval's error. No card id and no text."""
+    record = next((r for r in h.read_records(log_dir) if call_id is not None and r.get("call_id") == call_id), {})
+    retrievals = record.get("retrievals") if isinstance(record.get("retrievals"), Mapping) else {}
+    variables = answer.get("variables") if isinstance(answer, Mapping) else None
+    named = {c for v in variables or [] if isinstance(v, Mapping) for c in v.get("cards") or [] if isinstance(c, str)}
+    out = {"mode": retrievals.get("mode"), "shown": len(retrievals.get("ids") or []), "named": len(named)}
+    if retrievals.get("error_class"):
+        out["error_class"] = retrievals["error_class"]
+    return out
+
+
 def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
     from sketch2sim.optim.agents import a1_variables as a1
 
+    if args.cards and a1.CARD_SWITCH not in h.WIRED_CARD_AGENTS:  # refused, never ignored (amendment 126)
+        return _refuse_agent(
+            "A1",
+            "--cards a1: A1's handbook cards are not wired in this build (_harness.WIRED_CARD_AGENTS; step 2"
+            " of briefs/HANDBOOK_RAG_2026-12-04.md)",
+        )
     if not args.live:
         # the plan, and A1's slots on this base folder, built without a call or a write
         plan = _agent_plan("A1", args)
         plan["live"] = False
         plan["would_refuse"] = _live_problems(h.pin_entry_for("A1"))
+        if args.cards:
+            plan["cards"] = sorted(args.cards)
         try:
             inputs, slots, no_slot, _ = _a1_slots(args)
             plan.update(_a1_shape(inputs, slots, no_slot))
@@ -483,6 +510,8 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
     if result.outcome.source == "llm":
         answer = next((r.get("answer") for r in h.read_records(ctx.log_dir)
                        if r.get("call_id") == result.outcome.call_id), None)
+    if h.cards_on(ctx, "a1"):
+        extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer)
     return _agent_report("A1", args, result.outcome.call_id, result.outcome.source,
                          result.outcome.fallback_reason, answer, extra)
 
@@ -610,14 +639,31 @@ def build_parser() -> argparse.ArgumentParser:
             agent.add_argument("--base", required=True, type=Path, help="the plain base folder (read only)")
             agent.add_argument("--skeleton", type=Path,
                                help="the skeleton variables file (a bench test only; without it A1 takes the base's slots)")
+            agent.add_argument(
+                "--cards",
+                type=lambda text: h.card_switch(text, ("a1",)),
+                default=frozenset(),
+                metavar="AGENTS",
+                help=(
+                    "the agents whose handbook cards are on, comma-separated; this subcommand takes only 'a1'"
+                    " (briefs/HANDBOOK_RAG_2026-12-04.md, section 4); left out: none"
+                ),
+            )
         else:
             agent.add_argument("--search-folder", required=True, type=Path,
                                help="the stored search folder (read only)")
     return parser
 
 
-def main(argv: Sequence[str] | None = None, *, call: Callable[..., Any] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    call: Callable[..., Any] | None = None,
+    handbook: Callable[..., Any] | None = None,
+) -> int:
+    """The command. ``call`` (a fake model) and ``handbook`` (a stand-in retrieval) are for tests only."""
     args = build_parser().parse_args(argv)
+    args.handbook = handbook
     runners = {"smoke": run_smoke, "a1": run_a1, "a2": run_a2, "a3": run_a3}
     return runners[args.command](args, call)
 

@@ -25,6 +25,7 @@ import sketch2sim.optim.agents as agents_package
 from sketch2sim.optim.agents import _harness as h
 from sketch2sim.optim.agents import a1_variables as a1
 from sketch2sim.optim.agents import basis_agent as ba
+from sketch2sim.optim.agents import live_check as lc
 from sketch2sim.optim.agents import reviewer as rv
 from sketch2sim.optim.agents._harness import (
     AgentContext,
@@ -301,6 +302,7 @@ def failed_record(error_class):
         (_raises(Boom("the service is down")), "Boom"),
         (_raises(TimeoutError()), "TimeoutError"),
         (_raises(PinMismatch("another embedding model")), "PinMismatch"),
+        (_raises(ValueError("the service is down")), "ValueError"),
     ],
 )
 def test_every_exception_of_a_retrieval_gives_a_failed_retrieval_that_names_its_class(tmp_path, tool, error):
@@ -316,10 +318,65 @@ def test_every_exception_of_a_retrieval_gives_a_failed_retrieval_that_names_its_
     assert h.card_inputs(got) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
 
 
+def test_a_made_up_tool_without_retrieve_gives_an_attribute_error(tmp_path, monkeypatch):
+    """Amendment 123, 123.3, item (a): a tool module that has no retrieve is a failed retrieval."""
+    made_up = types.ModuleType("sketch2sim.optim.agents.handbook")
+    monkeypatch.setitem(sys.modules, made_up.__name__, made_up)
+    monkeypatch.setattr(agents_package, "handbook", made_up, raising=False)
+    got = h.retrieve_cards(AgentContext(tmp_path, cards=frozenset({"a1"})), "a1", [("column", None, "x")])
+    assert isinstance(got, h.FailedRetrieval) and got == h.failed_retrieval("AttributeError", 1)
+    assert got.record == failed_record("AttributeError")
+
+
+def test_a_failed_retrieval_is_recorded_beside_book(log_dir):
+    """Amendment 123, 123.3, item (a): run_agent(..., retrievals=got.record) on an on context
+    writes a failed retrieval's record right after book, as it writes any retrieval's."""
+    tool = _raises(ValueError("the service is down"))
+    ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), cards=frozenset({"basis"}), handbook=tool)
+    got = h.retrieve_cards(ctx, "basis", [("any", None, "property_package"), ("column", None, "feed_stage")])
+    out = call(ctx, retrievals=got.record)
+    rec = record(log_dir, out)
+    keys = list(rec)
+    at = keys.index("book")
+    assert keys[at + 1 : at + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == failed_record("ValueError")
+    assert "service" not in json.dumps(rec["retrievals"]) and out.source == "llm"
+
+
+NOT_READ = [("missing", "FileNotFoundError"), ("not_utf8", "UnicodeDecodeError")]
+"""A card instruction file that does not read: held out by a build (missing), or saved in another
+encoding (the review of 528d8485, finding 2), with the class of the error that its read raises."""
+
+
+def card_lines_that_do_not_read(tmp_path, how):
+    path = tmp_path / f"{how}.md"
+    if how == "not_utf8":
+        path.write_bytes("## Handbook cards\n\nA rule of d\u00e9sign.\n".encode("latin-1"))
+    return path
+
+
+@pytest.mark.parametrize("how", [how for how, _ in NOT_READ])
+def test_card_lines_that_do_not_read_give_the_instruction_text_alone(tmp_path, how):
+    path = card_lines_that_do_not_read(tmp_path, how)
+    assert h.with_card_lines_where_read("The instructions.\n", path) == "The instructions.\n"
+    good = tmp_path / "good.md"
+    good.write_text("## Handbook cards\n", encoding="utf-8")
+    assert h.with_card_lines_where_read("The instructions.\n", good) == "The instructions.\n\n## Handbook cards\n"
+
+
+def test_the_wired_card_agents_are_those_whose_call_site_is_in_this_head():
+    """Amendment 126 (the readers' flags-1 and flags-2): one tuple of the agents whose call site is in
+    the build, in the order of CARD_AGENTS; the builder comes with step 4 (B-S1)."""
+    assert h.WIRED_CARD_AGENTS == ("basis", "a1", "reviewer")
+    assert [a for a in h.CARD_AGENTS if a in h.WIRED_CARD_AGENTS] == list(h.WIRED_CARD_AGENTS)
+    assert "WIRED_CARD_AGENTS" in h.__all__ and ba.WIRED_CARD_AGENTS is h.WIRED_CARD_AGENTS
+
+
 def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
     assert h.failed_retrieval(Boom("x"), 3) == h.failed_retrieval("Boom", 3)
     assert h.failed_retrieval(KeyError("card_id"), 0).by_query == () and h.failed_retrieval("X", 1).by_query == ((),)
     assert h.failed_retrieval("X", 1).record is not h.failed_retrieval("X", 1).record  # a fresh dict each time
+    assert {"FailedRetrieval", "failed_retrieval"} <= set(h.__all__)  # both exported (amendment 123, 123.3 (a))
 
 
 def test_the_retrieval_is_returned_as_it_is_with_no_check_of_its_shape(tmp_path):
@@ -349,6 +406,8 @@ def test_a_context_without_the_two_fields_reads_as_off(tmp_path, monkeypatch):
     a stand-in namespace), and retrieve_cards reads handbook the same way."""
     for ctx in (None, types.SimpleNamespace(), types.SimpleNamespace(log_dir=tmp_path, cards=None)):
         assert not h.cards_on(ctx, "basis") and h.retrieve_cards(ctx, "a1", [("column", None, "x")]) is None
+    assert not h.cards_on(None, "builder") and not h.cards_on(types.SimpleNamespace(log_dir=tmp_path), "a1")
+    assert h.retrieve_cards(None, "builder", []) is None
     with pytest.raises(HarnessError):
         h.cards_on(None, "A2")  # a name that is no wired agent is still refused
     stand_in = StandIn()
@@ -806,6 +865,63 @@ def test_an_exception_after_the_retrieval_runs_the_basis_call_with_no_card(tmp_p
     assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record(error)
 
 
+def test_card_ids_that_raise_run_the_basis_call_off_shaped(tmp_path, monkeypatch):
+    """Amendment 126 (the readers' b_step1-1): PlanCards with its ids, card_inputs, the plan, the user
+    prompt and the schema stand in one try; card_ids itself raising runs the call with the off user
+    prompt and schema, and the record names the error's class, mode exact_only. The except branch
+    calls no card_ids (PlanCards(failed, (), ()))."""
+
+    def boom(retrieval, indexes=None):
+        raise Boom("the ids do not read")
+
+    monkeypatch.setattr(ba, "card_ids", boom)
+    folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD)
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]
+    assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True) and len(tool.calls) == 1
+    retrievals = _record_of(folder / "agents", "basis")["retrievals"]
+    assert retrievals == failed_record("Boom") and retrievals["mode"] == "exact_only"
+
+
+def _through(tool, change):
+    """A retrieval of ``tool`` with ``change`` applied: a stand-in that breaks what K-S1's tool holds."""
+    return lambda ctx, agent, queries: change(tool(ctx, agent, queries))
+
+
+def test_an_id_that_is_in_no_block_shown_is_in_no_enum_of_the_basis_call(tmp_path):
+    """The readers' b_step1-6: the enums hold the parts' ids that the retrieval also names in ids, and
+    none while it shows no block, so that no enum names a card that the model was not shown."""
+    no_block = _through(CardStandIn(), lambda r: dataclasses.replace(r, block=""))
+    _, fake, result, _ = run_basis_on(tmp_path / "none", tb.GOOD, handbook=no_block)
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert [fake.calls[0][k] for k in ("user_prompt", "json_schema")] == [off.calls[0][k] for k in ("user_prompt", "json_schema")]
+    fewer = _through(CardStandIn(), lambda r: dataclasses.replace(r, ids=tuple(i for i in r.ids if i != "MU-C1")))
+    _, fake, result, _ = run_basis_on(tmp_path / "fewer", on_answer(), handbook=fewer)
+    assert result.exit_code == 0, result
+    column = fake.calls[0]["json_schema"]["properties"]["column"]
+    assert column["properties"]["cards"]["items"]["enum"] == ["MU-S1", "MU-F1"]  # MU-C1 is in by_query alone
+
+
+def _no_file_in(folder: Path) -> bool:
+    return not folder.exists() or not any(folder.iterdir())
+
+
+def test_the_basis_command_refuses_its_switch_while_its_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): a command refuses --cards for an agent that
+    _harness.WIRED_CARD_AGENTS does not hold, with exit 2 and nothing written."""
+    monkeypatch.setattr(ba, "WIRED_CARD_AGENTS", ())
+    folder = tb.make_folder(tmp_path)
+    a, r = tb.write_sheet(tmp_path)
+    tool, fake = CardStandIn(), ScriptedModel(on_answer())
+    argv = ["--run-folder", str(folder), "--answers", str(a), "--reactions", str(r), "--cards", "basis"]
+    assert ba.main(argv, seam=tb.standin_seam()[0], call=fake, handbook=tool) == ba.EXIT["refused"] == 2
+    assert "not wired in this build" in capsys.readouterr().err
+    assert fake.calls == [] and tool.calls == [] and _no_file_in(folder / "agents")
+
+
 def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
     folder = tb.make_folder(tmp_path)
     a, r = tb.write_sheet(tmp_path)
@@ -1159,6 +1275,19 @@ def test_an_on_review_that_ends_in_an_exception_keeps_its_retrieval(tmp_path):
 
 
 @pytest.mark.usefixtures("tool_module")
+def test_the_reviewer_command_refuses_its_switch_while_its_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): reviewer.main refuses --cards only for an agent that
+    _harness.WIRED_CARD_AGENTS does not hold."""
+    monkeypatch.setattr(rv, "WIRED_CARD_AGENTS", ("basis", "a1"))
+    run = make_review_run(tmp_path)
+    tool, fake = review_stand_in(), ScriptedModel(on_review())
+    assert rv.main(["--run-folder", str(run), "--cards", "reviewer"], call=fake, handbook=tool) == rv.EXIT["refused"] == 2
+    assert "not wired in this build" in capsys.readouterr().err
+    assert fake.calls == [] and tool.calls == [] and h.read_records(run / "agents") == []
+    assert not list(run.rglob("review.json"))
+
+
+@pytest.mark.usefixtures("tool_module")
 def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
     run = make_review_run(tmp_path)
     tool = review_stand_in()
@@ -1169,16 +1298,17 @@ def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, 
 
 
 @pytest.mark.usefixtures("tool_module")
-def test_a_card_lines_file_that_does_not_read_runs_the_review_as_a_failed_retrieval(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_review_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
     """A build may hold a card instruction file out (the page, section 6, item 6): the call runs with
     the instructions alone, no card block and no field cards, and asks no retrieval."""
-    monkeypatch.setattr(rv, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+    monkeypatch.setattr(rv, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
     run, fake, result, tool = run_review_on(tmp_path, tr.GOOD)
     assert result.exit_code == 0 and result.outcome.source == "llm" and tool.calls == []
     _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
     assert [fake.calls[0][k] for k in ("system_prompt", "user_prompt")] == [off.calls[0][k] for k in ("system_prompt", "user_prompt")]
     assert fake.calls[0]["json_schema"] == rv.SCHEMA
-    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record("FileNotFoundError")
+    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record(error)
 
 
 def test_a1s_module_that_does_not_import_gives_no_type(tmp_path, monkeypatch):
@@ -1220,15 +1350,342 @@ def test_the_retrievals_time_comes_out_of_the_basis_budget(tmp_path, monkeypatch
     assert _record_of(folder / "agents", "basis")["budget"] == {"budget_s": ba.BASIS_BUDGET_S - 300.0, "stopped": False}
 
 
-def test_a_card_lines_file_that_does_not_read_runs_the_basis_call_as_a_failed_retrieval(tmp_path, monkeypatch):
-    monkeypatch.setattr(ba, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_basis_call_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
+    monkeypatch.setattr(ba, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
     folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD)
     assert result.exit_code == 0, result
     assert tool.calls == []  # the card lines are read first: no retrieval
     _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
     for key in ("system_prompt", "user_prompt", "json_schema"):
         assert fake.calls[0][key] == off.calls[0][key], key
-    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record("FileNotFoundError")
+    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record(error)
+
+
+# -- step 2: A1's cards (the page, section 5, step 2, with the words of amendment 123) --------------
+
+A1_CARDS = {
+    "outlet_temperature": (
+        ("T-HX", "heater", "outlet_temperature", "A made-up rule that is also a row of the table.", 50.0, 400.0),
+        ("MU-H2", "heater", "outlet_temperature", "A made-up rule beside an outlet temperature."),
+    ),
+    "split_fraction": (("MU-T1", "tee", "split_fraction", "A made-up rule on a split.", 0.2, 0.5),),
+    "stage_count": (("MU-S1", "column", "stage_count", "A made-up rule on a count of stages."),),
+}
+"""Made-up cards by A1's slot name. T-HX shares its id with a made-up row of A1's tests (``ta.ROWS``),
+which fits the slot HX1_T and so is shown as a row."""
+A1_IDS = ("T-HX", "MU-H2", "MU-T1", "MU-S1")
+A1_RELATED = ("MU-H2", "MU-T1", "MU-S1")
+A1_ROWS_SHOWN = {"T-HX", "SPLIT", "RR"}
+A1_QUERIES = [
+    ("heater", "heaterop", "outlet_temperature"),
+    ("heater", "flashtank", "outlet_pressure"),
+    ("tee", "teeop", "split_fraction"),
+    ("column", "distillation", "reflux_ratio"),
+    ("column", "distillation", "top_pressure"),
+    ("stream", None, "feed_ratio"),
+    ("column", "distillation", "stage_count"),
+]
+"""The queries of the skeleton case of A1's tests by the page's words: (the slot's unit kind, the HYSYS
+type of the slot's equipment, the slot), one per pair of unit kind and slot. FL1_P's handle is a stream
+that the heater makes, so its unit kind is the heater's while its equipment is the flash tank."""
+
+
+def a1_stand_in(cards=None, model=None):
+    return CardStandIn(A1_CARDS if cards is None else cards, model=model)
+
+
+def a1_inputs(tmp_path):
+    base = ta.write_base(tmp_path / "base")
+    skeleton = tmp_path / "skeleton.json"
+    skeleton.write_text(json.dumps(ta.skeleton()), encoding="utf-8")
+    return a1.load_base_inputs(base, skeleton)
+
+
+def run_a1_on(tmp_path, *script, handbook=None, cards=frozenset({"a1"})):
+    inputs = a1_inputs(tmp_path)
+    fake = ScriptedModel(*script)
+    tool = a1_stand_in() if handbook is None else handbook
+    ctx = AgentContext(log_dir=tmp_path / "run" / "agents", call=fake, cards=cards, handbook=tool)
+    return a1.propose(inputs, ctx, reader=None, handbook=ta.ROWS), fake, tool
+
+
+def run_a1_off(tmp_path, *script):
+    result, fake, _ = ta.run(a1_inputs(tmp_path), tmp_path, *script)
+    return result, fake
+
+
+def a1_on_answer(named=None):
+    """A1's good answer of its tests, each variable with the cards that ``named`` gives it (none else)."""
+    answer = ta.good_answer()
+    for item in answer["variables"]:
+        item["cards"] = list((named or {}).get(item["id"], ()))
+    return answer
+
+
+def a1_input_of(tmp_path) -> dict:
+    return json.loads((tmp_path / "run" / "agents" / a1.INPUT_FILE).read_text(encoding="utf-8"))
+
+
+def a1_card_system_prompt() -> str:
+    return a1.SYSTEM_PROMPT.rstrip("\n") + "\n\n" + a1.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_step_2_asks_once_with_one_query_per_pair_of_unit_kind_and_slot(tmp_path):
+    result, fake, tool = run_a1_on(tmp_path, a1_on_answer())
+    assert result.outcome.source == "llm" and len(fake.calls) == 1
+    assert [(agent, [tuple(q) for q in queries]) for agent, queries in tool.calls] == [("a1", A1_QUERIES)]
+
+
+def test_the_related_block_comes_after_the_handbook_rows_and_holds_no_row_shown(tmp_path, tool_module):
+    _, fake, tool = run_a1_on(tmp_path, a1_on_answer())
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    block, related = tool_module.block_without(tool.returned[0], A1_ROWS_SHOWN)
+    assert related == A1_RELATED and block.startswith(tool_module.RELATED_HEADING)
+    on_prompt, off_prompt = fake.calls[0]["user_prompt"], off.calls[0]["user_prompt"]
+    end = off_prompt.rindex("\nGive keep and bounds")  # today's prompt: the rows, then this last line
+    assert on_prompt == off_prompt[:end] + "\n" + block + off_prompt[end:]
+    assert '"card_id": "T-HX"' not in on_prompt and '"row_id": "T-HX"' in on_prompt  # the row stays a row
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a1s_card_lines_follow_its_instructions_and_never_cite_a_book(tmp_path):
+    _, fake, _ = run_a1_on(tmp_path, a1_on_answer())
+    assert fake.calls[0]["system_prompt"] == a1_card_system_prompt()
+    text = a1.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "DEFAULT handbook rule" in text and "named only by its card_id" in text
+    assert "each variable's `cards`" in text and "handbook_row" in text
+    assert "never cite a book or a page" in text
+    assert "from the ids that the schema lists" in text and "never in the justification" in text  # the review of 528d8485
+    assert not any(ch.isdigit() for ch in text)
+
+
+def test_a1s_schema_gets_cards_on_each_variable_only_where_a_card_is_shown(tmp_path, tool_module):
+    _, fake, _ = run_a1_on(tmp_path, a1_on_answer())
+    schema = fake.calls[0]["json_schema"]
+    item = schema["properties"]["variables"]["items"]
+    assert item["properties"]["cards"] == {"type": "array", "items": {"type": "string", "enum": list(A1_IDS)}}
+    assert item["required"][-1] == "cards" and h.strict_schema_problems(schema) == []
+    assert "cards" not in schema["properties"]["structural"]["items"]["properties"]
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    _, none, _ = run_a1_on(tmp_path / "none", ta.good_answer(), handbook=a1_stand_in(cards={}))
+    assert none.calls[0]["json_schema"] == off.calls[0]["json_schema"]
+    assert none.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert none.calls[0]["system_prompt"] == a1_card_system_prompt()
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a1s_answer_keeps_the_cards_it_names_and_variables_json_holds_none(tmp_path):
+    named = {"HX1_T": ["T-HX", "MU-H2"], "TEE1_split": ["MU-T1"]}
+    result, _, _ = run_a1_on(tmp_path, a1_on_answer(named))
+    assert result.outcome.source == "llm" and result.outcome.tries == 1
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert {v["id"]: v["cards"] for v in rec["answer"]["variables"]} == {
+        v["id"]: named.get(v["id"], []) for v in ta.good_answer()["variables"]
+    }
+    off, _ = run_a1_off(tmp_path / "off", ta.good_answer())
+    assert result.variables_json == off.variables_json and not a1._has_key(result.variables_json, "cards")
+
+
+@pytest.mark.usefixtures("tool_module")
+@pytest.mark.parametrize("named", [{}, {"HX1_T": ["MU-S1"], "FL1_P": ["T-HX", "MU-T1"]}])
+def test_no_a1_answer_is_refused_for_the_cards_it_names_or_leaves_out(tmp_path, named):
+    result, fake, _ = run_a1_on(tmp_path, a1_on_answer(named))
+    assert result.outcome.source == "llm" and len(fake.calls) == 1
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_an_id_that_the_schema_does_not_list_is_the_schemas_refusal_never_a1s(tmp_path):
+    """a1_cards.md: no answer is refused for which of the listed card_ids it names or leaves out. An
+    id that the schema does not list, or a variable without the field, is refused by the schema
+    check (the strict mode makes both impossible), never by check_answer (the review of 528d8485)."""
+    _, fake, _ = run_a1_on(tmp_path, a1_on_answer())
+    schema = fake.calls[0]["json_schema"]
+    assert h.schema_problems(a1_on_answer({"HX1_T": list(A1_IDS)}), schema) == []
+    assert h.schema_problems(a1_on_answer({"HX1_T": ["NOT-LISTED"]}), schema)
+    assert h.schema_problems(ta.good_answer(), schema)  # no field cards
+
+
+@pytest.mark.usefixtures("tool_module")  # the tool imports: the retrieval would be asked
+def test_a_refused_a1_input_asks_no_retrieval(tmp_path):
+    """The refusal of a key that A1 never sends comes before any retrieval, with the switch on as
+    off (the review of 528d8485, finding 1): nothing is asked and a1_input.json is not written."""
+    tool = a1_stand_in()
+    log_dir = tmp_path / "run" / "agents"
+    ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(a1_on_answer()), cards=frozenset({"a1"}), handbook=tool)
+    with pytest.raises(a1.A1InputError, match="the prompt input holds the key 'upper'"):
+        a1.propose(a1_inputs(tmp_path), ctx, reader=None, handbook=ta.ROWS, answers={"upper": "made up"})
+    assert tool.calls == [] and not (log_dir / a1.INPUT_FILE).exists()
+
+
+def test_a_card_whose_id_is_a_row_not_shown_stays_in_the_block_and_the_enum(tmp_path, tool_module):
+    """Only the rows shown leave the block: a card whose id is a row of the table that fits no slot
+    of the case (T-SPAN of A1's tests) is a card of the block like any other."""
+    span = ("T-SPAN", "heater", "outlet_temperature", "A made-up rule that is a row of the table not shown.")
+    cards = {**A1_CARDS, "outlet_temperature": (*A1_CARDS["outlet_temperature"], span)}
+    _, fake, tool = run_a1_on(tmp_path, a1_on_answer(), handbook=a1_stand_in(cards))
+    block, related = tool_module.block_without(tool.returned[0], A1_ROWS_SHOWN)
+    assert "T-SPAN" in related and "T-SPAN" in tool.returned[0].ids
+    prompt = fake.calls[0]["user_prompt"]
+    assert block in prompt and '"row_id": "T-SPAN"' not in prompt  # a card of the block, no row shown
+    item = fake.calls[0]["json_schema"]["properties"]["variables"]["items"]
+    assert "T-SPAN" in item["properties"]["cards"]["items"]["enum"]
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a1_input_gets_the_two_card_keys_only_when_on_and_the_record_its_retrieval(tmp_path):
+    _, _, tool = run_a1_on(tmp_path / "on", a1_on_answer(), handbook=a1_stand_in(model="made-up-embedding"))
+    run_a1_off(tmp_path / "off", ta.good_answer())
+    on, off = a1_input_of(tmp_path / "on"), a1_input_of(tmp_path / "off")
+    assert list(on) == [*off, *h.CARD_INPUT_KEYS] and {k: on[k] for k in off} == off
+    assert [on[k] for k in h.CARD_INPUT_KEYS] == [MADE_UP_DIGEST, "made-up-embedding"]
+    rec = _record_of(tmp_path / "on" / "run" / "agents", "A1")
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["a1"] and rec["retrievals"] == tool.returned[0].record
+
+
+def test_a1_is_off_while_the_switch_names_only_other_agents(tmp_path):
+    result, fake, tool = run_a1_on(tmp_path, ta.good_answer(), cards=frozenset({"basis", "reviewer"}))
+    assert result.outcome.source == "llm" and tool.calls == []
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["inputs_sha256"] == OFF_PINS["A1"] and "cards" not in rec and "retrievals" not in rec
+    assert fake.calls[0]["system_prompt"] == a1.SYSTEM_PROMPT
+    assert not set(h.CARD_INPUT_KEYS) & set(a1_input_of(tmp_path))
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_a_failed_retrieval_runs_the_a1_call_with_no_card_and_its_record_names_the_error(tmp_path):
+    result, fake, _ = run_a1_on(tmp_path, ta.good_answer(), handbook=_raises(Boom("the service is down")))
+    assert result.outcome.source == "llm"
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert fake.calls[0]["system_prompt"] == a1_card_system_prompt()  # the agent is on: its card lines stand
+    rec = _record_of(tmp_path / "run" / "agents", "A1")
+    assert rec["cards"] == ["a1"] and rec["retrievals"] == failed_record("Boom")
+    assert {k: a1_input_of(tmp_path)[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+def test_a_failed_import_of_the_tool_runs_the_a1_call_with_no_card(tmp_path, monkeypatch):
+    monkeypatch.delattr(agents_package, "handbook", raising=False)
+    monkeypatch.setitem(sys.modules, TOOL_NAME, None)  # the import fails
+    result, fake, tool = run_a1_on(tmp_path, ta.good_answer())
+    assert result.outcome.source == "llm" and tool.calls == []  # no query was formed
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    retrievals = _record_of(tmp_path / "run" / "agents", "A1")["retrievals"]
+    assert retrievals["error_class"] in ("ModuleNotFoundError", "ImportError") and retrievals["seqs"] == []
+
+
+_CARD_WITHOUT_ID = {k: v for k, v in _made_up_card(A1_CARDS["split_fraction"][0], 2).items() if k != "card_id"}
+
+
+@pytest.mark.usefixtures("tool_module")
+@pytest.mark.parametrize(
+    ("retrieval", "error"),
+    [
+        (MadeUpRetrieval((_CARD_WITHOUT_ID,), ("MU-T1",), ((),) * 7, "", "exact_only", (), {"seqs": []}), "KeyError"),
+        (MadeUpRetrieval((), 7, ((),) * 7, "", "exact_only", (), {"seqs": []}), "TypeError"),
+        (MadeUpRetrieval((), (), ((),) * 7, "", "exact_only", (), "retrieved"), "AttributeError"),
+    ],
+)
+def test_an_exception_after_the_retrieval_runs_the_a1_call_with_no_card(tmp_path, retrieval, error):
+    """The call site's own try (amendment 123, 123.3, item (b)): what follows the retrieval (the related
+    block, the ids, the record) fails, and the call runs as for a failed retrieval."""
+    result, fake, _ = run_a1_on(tmp_path, ta.good_answer(), handbook=_returns(retrieval))
+    assert result.outcome.source == "llm"
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert _record_of(tmp_path / "run" / "agents", "A1")["retrievals"] == failed_record(error)
+
+
+@pytest.mark.usefixtures("tool_module")
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_a1_call_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
+    monkeypatch.setattr(a1, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
+    result, fake, tool = run_a1_on(tmp_path, ta.good_answer())
+    assert result.outcome.source == "llm" and tool.calls == []  # the card lines are read first: no retrieval
+    _, off = run_a1_off(tmp_path / "off", ta.good_answer())
+    for key in ("system_prompt", "user_prompt", "json_schema"):
+        assert fake.calls[0][key] == off.calls[0][key], key
+    assert _record_of(tmp_path / "run" / "agents", "A1")["retrievals"] == failed_record(error)
+
+
+def _a1_check_argv(tmp_path) -> list[str]:
+    base = ta.write_base(tmp_path / "base")
+    skeleton = tmp_path / "skeleton.json"
+    skeleton.write_text(json.dumps(ta.skeleton()), encoding="utf-8")
+    return ["a1", "--base", str(base), "--skeleton", str(skeleton), "--run-folder", str(tmp_path / "check")]
+
+
+def test_live_check_takes_the_switch_on_its_a1_subcommand_only(capsys):
+    parser = lc.build_parser()
+    assert parser.parse_args(["a1", "--base", "b", "--run-folder", "r", "--cards", "a1"]).cards == frozenset({"a1"})
+    assert parser.parse_args(["a1", "--base", "b", "--run-folder", "r"]).cards == frozenset()
+    for argv in (
+        ["a1", "--base", "b", "--run-folder", "r", "--cards", "basis"],
+        ["a1", "--base", "b", "--run-folder", "r", "--cards", "a1,a1"],
+        ["a2", "--search-folder", "s", "--run-folder", "r", "--cards", "a1"],
+        ["a3", "--search-folder", "s", "--run-folder", "r", "--cards", "a1"],
+    ):
+        with pytest.raises(SystemExit) as stop:
+            parser.parse_args(argv)
+        assert stop.value.code == 2, argv
+    capsys.readouterr()
+
+
+def test_live_check_a1s_plan_names_the_switch_only_when_it_is_given(tmp_path, capsys):
+    argv = _a1_check_argv(tmp_path)
+    assert lc.main(argv) == 0
+    assert "cards" not in json.loads(capsys.readouterr().out)
+    assert lc.main([*argv, "--cards", "a1"]) == 0
+    assert json.loads(capsys.readouterr().out)["cards"] == ["a1"]
+    assert not (tmp_path / "check").exists()  # a plan writes nothing
+
+
+def test_live_check_a1_refuses_its_switch_while_a1s_call_site_is_not_wired(tmp_path, monkeypatch, capsys):
+    """Amendment 126 (flags-1, flags-2): with a1 not in _harness.WIRED_CARD_AGENTS, --cards a1 is
+    refused with exit 2, a plan included, and nothing is written; left out, the plan stands."""
+    monkeypatch.setattr(h, "WIRED_CARD_AGENTS", ("basis", "reviewer"))
+    argv = _a1_check_argv(tmp_path)
+    assert lc.main([*argv, "--cards", "a1"]) == 2
+    assert "not wired in this build" in json.loads(capsys.readouterr().out)["refused"]
+    assert lc.main(argv) == 0 and "refused" not in json.loads(capsys.readouterr().out)
+    assert not (tmp_path / "check").exists()
+
+
+def _without_rows(answer):
+    """The answer with no handbook row named: live_check's A1 reads the shipped table, not ``ta.ROWS``."""
+    for item in answer["variables"]:
+        item.update({"handbook_row": None, "class": "guess"})
+    return answer
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_live_check_a1_runs_with_cards_on_and_reports_their_counts(tmp_path, capsys):
+    tool = a1_stand_in()
+    answer = _without_rows(a1_on_answer({"HX1_T": ["MU-H2"], "TEE1_split": ["MU-T1", "MU-H2"]}))
+    code = lc.main([*_a1_check_argv(tmp_path), "--live", "--cards", "a1"], call=ScriptedModel(answer), handbook=tool)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert [agent for agent, _ in tool.calls] == ["a1"]
+    rec = _record_of(tmp_path / "check" / "agents", "A1")
+    assert rec["cards"] == ["a1"] and rec["retrievals"] == tool.returned[0].record
+    assert json.loads(out)["cards"] == {"mode": "exact_only", "shown": len(A1_IDS), "named": 2}
+
+
+def test_live_check_a1_without_the_switch_reports_no_cards(tmp_path, capsys):
+    tool = a1_stand_in()
+    code = lc.main([*_a1_check_argv(tmp_path), "--live"], call=ScriptedModel(_without_rows(ta.good_answer())), handbook=tool)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert tool.calls == [] and "cards" not in json.loads(out)
+    rec = _record_of(tmp_path / "check" / "agents", "A1")
+    assert "cards" not in rec and "retrievals" not in rec
 
 
 # -- B-S2's lines against K-S1's module, wherever it is in the tree (a build) ----------------------
@@ -1304,3 +1761,17 @@ def test_the_reviewer_runs_with_k_s1s_own_stand_in(tmp_path):
     review = json.loads(result.path.read_text(encoding="utf-8"))
     assert review["remarks"][0]["cards"] == list(probe.ids[:1])
     assert review["inputs"]["handbook_cards_sha256"] == handbook.stand_in().digest
+
+
+def test_a1_runs_with_k_s1s_own_stand_in(tmp_path):
+    handbook = pytest.importorskip(TOOL_NAME)
+    tool = handbook.stand_in()
+    probe = tool(None, "a1", A1_QUERIES)
+    named = {"HX1_T": list(probe.ids[:1])}
+    result, fake, _ = run_a1_on(tmp_path, a1_on_answer(named), handbook=handbook.stand_in())
+    assert result.outcome.source == "llm", result.outcome
+    assert a1_input_of(tmp_path)["handbook_cards_sha256"] == tool.digest
+    item = fake.calls[0]["json_schema"]["properties"]["variables"]["items"]
+    assert item["properties"].get("cards", {}).get("items", {}).get("enum", []) == list(probe.ids)
+    block, _ = handbook.block_without(probe, A1_ROWS_SHOWN)
+    assert (block in fake.calls[0]["user_prompt"]) if block else handbook.RELATED_HEADING not in fake.calls[0]["user_prompt"]

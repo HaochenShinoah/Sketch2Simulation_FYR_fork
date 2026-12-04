@@ -65,6 +65,7 @@ from sketch2sim.optim.run_folder import write_json_atomic
 
 from ._harness import (
     AGENT_ERROR,
+    WIRED_CARD_AGENTS,
     AgentContext,
     AgentOutcome,
     LiveCallRefused,
@@ -714,6 +715,13 @@ def main(
         ),
     )
     args = parser.parse_args(argv)
+    if args.cards and AGENT not in WIRED_CARD_AGENTS:  # refused, never ignored (amendment 126)
+        print(
+            f"reviewer: refused input: --cards {AGENT}: the reviewer's handbook cards are not wired in this"
+            " build (_harness.WIRED_CARD_AGENTS; step 3 of briefs/HANDBOOK_RAG_2026-12-04.md)",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
     ctx = AgentContext(
         log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards, handbook=handbook
     )

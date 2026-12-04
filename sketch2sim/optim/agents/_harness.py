@@ -200,6 +200,13 @@ CARD_AGENTS = ("basis", "a1", "reviewer", "builder")
 (``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 1, 4 and 8, item 4; amendment 119). A2, A3,
 A4 and the reader get none. The harness calls A1 ``A1``; the switch calls it ``a1``."""
 
+WIRED_CARD_AGENTS = ("basis", "a1", "reviewer")
+"""The agents whose call site is in this build; each step's push adds its name (amendment
+126; the readers' flags-1 and flags-2): the basis agent with step 1, A1 with step 2 and the
+reviewer with step 3, in the order of ``CARD_AGENTS``; the builder comes with step 4
+(B-S1). A command refuses ``--cards`` for an agent that this tuple does not hold, with exit
+2 and nothing written; A-S1's search command reads it for ``--cards a1``."""
+
 EMBEDDING_KEY = "embedding"
 """The top-level key of ``model_pin.json`` that holds the folder's embedding model
 (``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
@@ -806,10 +813,12 @@ def with_card_lines(system_prompt: str, path: Path) -> str:
 def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
     """The system prompt of an on call that ends as a failed retrieval: with the card lines where
     their file reads, else the instruction text alone. A build may hold a card instruction file
-    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run."""
+    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run: a
+    file that is missing or cannot be read (``OSError``), or that is not UTF-8
+    (``UnicodeDecodeError``, a ``ValueError``), gives the instruction text alone."""
     try:
         return with_card_lines(system_prompt, path)
-    except OSError:
+    except (OSError, ValueError):
         return system_prompt
 
 
@@ -1535,6 +1544,7 @@ __all__ = [
     "DEFAULT_EFFORT",
     "DEFAULT_MAX_OUTPUT_TOKENS",
     "FALLBACK_REASONS",
+    "FailedRetrieval",
     "HARNESS_VERSION",
     "HarnessError",
     "IMAGE_AGENTS",
@@ -1552,9 +1562,11 @@ __all__ = [
     "PinMismatch",
     "REJECTED",
     "TRY_FIELDS",
+    "WIRED_CARD_AGENTS",
     "answer_wrappers_in_place",
     "code_commit",
     "configured_model",
+    "failed_retrieval",
     "find_record",
     "pin_entry_for",
     "read_pin",
