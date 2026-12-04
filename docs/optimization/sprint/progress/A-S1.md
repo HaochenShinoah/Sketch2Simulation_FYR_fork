@@ -1,6 +1,164 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-## The planned restart, Haochen's word of about 00:34: the launcher's part HELD on a local branch; the check's two lines and the comparison prepared (Fri 4 Dec, written from 00:58 by the clock; tests on exports only; no HYSYS, nothing started)
+## The agents-on bench search at the profile 220 / 4 / 24: its line, prepared (the advising session's message after amendment 60, point 4; Fri 4 Dec, written from 01:40 by the clock; read only; nothing started)
+
+**THE LINE, FROM `C:\work\wt_a_runs` AT THE BUILD THE ADVISING SESSION NAMES AFTER THE CHECK. F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE BY RULE 24 IS 1275 MIN, FROM THE SMOKE'S RATES WITH THE PLANNED RESTART. ITS REVIEW AGENT'S VERDICT: PENDING (written here when in).**
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame F\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_220_1 --deadline-min 1275`
+
+- IT IS THE SMOKE'S LINE (row P14, `runs\cs4_min_smoke_2`), which is F1-2's line with the agents on as amendment 36, 36.3, item 3, has it. Four changes:
+  - `--solve-budget 220 --morris-r 4 --backbone-evals 24`: Haochen's word of 00:19.
+  - `--hv-frame F\runs\cs4_inputs\hv_frame.json`, from F1-2's line.
+    - With it, the front's hypervolume lies in D1-2's and F1-2's frame.
+    - Without it, the launcher writes a frame from the run's own base row (`run_search.py` 2161 to 2197 at 6da4cf3), as a test case's run does. The smoke's frame was made so, and it differs from this one in the sixth digit (CapEx base 15.140798 against 15.140825 MUSD).
+  - `--crash-drill-after 110`.
+    - A4's check wants the drill after the base and Morris rows and inside the middle third of the budget (`run_search.py` 1866 to 1890), here rows 74 to 146. The Morris rows end by row 57 for n up to 13.
+    - The smoke's 25 failed that check's line 1 ("fine for a smoke, not for a run of record").
+    - Without a drill, A4 acts only at a real crash.
+  - `--run-folder F\runs\cs4_agents_220_1` (a name proposed here) and `--deadline-min 1275` (below).
+- AGAINST F1-2'S LINE AS WRITTEN: F1-2 ran on `runs\cs4_base_run6` with `--variables`. With the agents on, that file becomes A1's skeleton. 36.3, item 3, keeps the skeleton path for the advising session's word, so the base is run 6b, with A1's slot path and no `--variables`.
+- LEFT OUT: `--try-of-record`, as in the smoke (amendment 6, A-S1 item 3). With it, a fallback of A1, A2, A3 or A4 ends the try. The advising session chooses.
+- THE ROWS, by the engine (as `A-S1_p14_rows.py`), at n = 10 and d = 6 as in the smoke:
+  - base 1, Morris 44, Sobol 14, backbone up to 120, densify at least 41;
+  - outside the budget, 59 check pairs and 6 drift checks.
+  - For d up to 11, each backbone run takes a model step (24 > 2d + 1). If A1 keeps 12 or 13 variables and E4 keeps them all, the backbone runs take none. The dry run fixes n.
+- THE DEADLINE BY RULE 24, from the smoke's records (`A-S1_agents_220_need.py` in the shared notes folder, read only; SHA-256 bfa9a5bd...):
+  - THE SMOKE'S MINUTES A ROW: screening 0.055, Sobol 0.145, check pair 0.455, backbone 0.939, drift check 1.014, densify 1.374. A row's minutes are its `wall_s` plus the time before it; for densify that time is the acquisition, which `wall_s` leaves out.
+  - Also from the smoke: 8.3 min of the search held no row; F1 took 0.864 min a point; HYSYS's slowest exit-to-next-start was 20.0 s.
+  - EXPECTED (n 10, d 6, the smoke's backbone share and front share): 322.0 min (5.4 h). That is 217.9 min of search, F1's 114 points in 98.5 min, 1.2 min of A3 and F2, and 13 planned restarts in 4.3 min.
+  - UPPER END (n 9, d 6, D1-2's backbone share of 124 in 150, F1 at every search row, 17 planned restarts): 424.5 min (7.1 h).
+  - 3 x 424.5 = 1273.5, so `--deadline-min 1275`.
+  - The planned restart is counted at its cost only. The smoke's rates hold the slowdown it is meant to remove, so the need is likely lower:
+    - densify's 15 rows rose from 23.9 to 39.3 s in order;
+    - after the long process's 105 opens, a step timed out at 120 s (the G1 restart of eval_id 167).
+- THE OTHER SAFETY NETS ON THE LINE (rule 24):
+  - the restart limit 12: the smoke had at most 1 restart in a row;
+  - A4's caps of 30 calls and 1000 s, Haochen's permission for cs4: the smoke's A4 made 1 call of about 58 s;
+  - F1's own watch: `WATCH_F1_MIN` 240 plus one evaluation's overrun of 129, so 369 min.
+    - Three times F1's expected 98.5 min (295.5) fits.
+    - Three times F1 at every row (190.2, so 570.6) does not.
+    - The watch is a constant of the launcher, not a part of the line.
+- BEFORE THE RUN, as for the smoke:
+  - F2's two hand-written files go into the run folder;
+  - the dry run (the same line with `--dry-run`) holds A1's one live call (90 s in the smoke), and the run reuses that answer.
+
+## The check of the planned restart: the review's verdict, the comparison built to 60.9's rule, and two choices for the advising session (Fri 4 Dec, written from 01:35 by the clock, updated at 01:53; read only, scratch tests; no HYSYS, nothing started)
+
+**THE REVIEW AGENT'S VERDICT ON THE SCRIPT, THE LINE AND THE COMPARISON: GO WITH FIXES. THE FIXES ARE MADE, AND THE SAME AGENT HAS VERIFIED THEM. ITS CHECK FOUND ONE MORE FAULT AND TWO WRONG VERDICT PATHS, EACH FIXED ONCE. IN THE SHARED NOTES FOLDER (SHA-256): `A-S1_recycle_check.ps1` 2ababcae..., `A-S1_compare_runs.py` 6c7746e3..., `A-S1_compare_runs_test.py` cc1d258a.... TWO THINGS ARE THE ADVISING SESSION'S TO CHOOSE:**
+- **The deadline is 240 min, not 160.** On this exact line F1-2's 54th search row ended at 73.4 min, and 3 x 74 = 222. So each run takes about 80 min, and the seat for both runs with their dry runs is about 2.7 h, not 1 to 1.6 h.
+- **On this line, "neither passed nor failed" is likely.** 14 of its 49 design rows fail. F1-1 and F1-2 already differ in the failed rows or G1 restarts of rows 2, 3, 17, 18, 22 and 23, before any recycle.
+
+- THE REVIEW (RULES.md section 9). One agent, started at about 00:57, ended at about 01:21. It read the script, the line, the comparison and the records of F1-1, F1-2, D1-2 and the smoke. A-S1 checked each finding in the records before acting. Its findings and what was done:
+  1. THE DEADLINE BREAKS RULE 24. A-S1's 27 to 51 min came from the smoke's rates, but the smoke ran base run 6b, whose design rows all converged. F1-2 (`runs\cs4_s1_fresh_2`) ran this line on the same base, variables, workbook and seed, with Morris r 4 and backbone 5, at budget 80. Read from its paper ledger by A-S1:
+     - the 49 design rows took 51.8 min, and 14 of them failed at 97 to 359 s each;
+     - there were 6 G1 restarts (rows 4, 5, 18, 24, 24, 44);
+     - the 35 eps pairs took 21.3 min;
+     - the 54th search row (eval_id 89) ended at 73.4 min; F1 then takes about 7 min.
+     DONE: `--deadline-min 240` in both lines.
+  2. "NEITHER" IS LIKELY ON THIS LINE: for the advising session (below).
+  3. NOTHING TIED RUN 0'S BUILD TO THE SIDE BUILD'S BASE. `C:\work\wt_a_runs` is at b8e6c0f, whose `EVALUATION_CODE_VERSION` is "3". b7c9242 and 6da4cf3 have "4", so the search ids would differ.
+     DONE in the script:
+     - run 1 takes `-Base <run 0's build>`. The base must be an ancestor of the side build (`git merge-base --is-ancestor`), and the side build may change only `hysys/session.py`, `evaluator.py`, `record_check.py`, `tests/` and `docs/`.
+     - Both dry runs come before run 0's start, and must give one search id.
+     - Run 1's start needs run 0's recorded `launcher.code_commit` to be `-Base`.
+  4. THE COMPARISON'S VERDICTS. It had no "neither", and its "A-S1's reading" said "met" in exactly the case 60.9 calls neither. Dry runs counted as invocations. DONE: the comparison is rebuilt to 60.9's rule (below).
+  5. THE SCRIPT.
+     - Run 1 started after any end of run 0. Now it needs `"exit": 0`.
+     - Any earlier dry-run line passed. Now the last dry-run line is read, and `run_manifest.json`'s last invocation must be that dry run, at HEAD and clean.
+     - THE MARKER: the launcher appends to it and removes it at the end, with no guard (`run_search.py` 703 to 707 and 752 at 6da4cf3). So a reader that held it open without the Write and Delete shares could end the run. Now every read of the marker and the session log shares Read, Write and Delete, the "started by" line is appended with the same shares, and the marker is copied only after a new record `start`. Also `$null = $p.Handle`, without which Windows PowerShell 5.1 loses the exit code.
+  6. MINOR, ALL DONE:
+     - G1's crash events hold `request.run_id` and `prior_ledger_sha256`, which always differ;
+     - the `.json` entries of `files_sha256` must be equal and are compared, while its `.hsc` entries hash HYSYS's bytes;
+     - a verify row's `wall_s` of None broke a print;
+     - the run's last JSON line (F1's `front`) is printed.
+  7. `--backbone-evals 5` is under 2n + 1 (RULES.md section 10). The check is named a mechanism check of the planned restart, never a result.
+  - SOUND, per the review:
+    - the line matches ac2d962 token for token but for the run folder, the deadline and run 1's `PYTHONPATH`, and every option is in b7c9242's `--help`;
+    - the deadline enters no row and not the search identity;
+    - check-only mode writes nothing;
+    - the excluded names occur in rows only as times or process ids;
+    - two runs' resolved settings differ only in `run.run_name`, `read_at` and `sha256`;
+    - the engine's random streams are seeded, and the converged rows of F1-1 and F1-2 are bit-equal;
+    - placing rows by time is sound;
+    - F1-2's last search process had 39 opens to row 54, the 26th at eval_id 71. So run 1 should show one recycle and about 13 reopens after it, and F1's 22 opens no recycle.
+  - THE FIXES' OWN CHECK. The same agent verified the fixes only and reported at about 01:46. It checked the script and the tool against the real manifests, logs and the marker's code.
+    - Its reading: findings 1, 3, 5 and 6 are fixed; 4 is fixed but for two verdict paths; 2 and 7 stay with the advising session.
+    - It found one new fault and two wrong paths. ALL ARE FIXED ONCE (RULES.md section 9), by 01:52:
+    - NEW FAULT, IT COULD END A RUN. `-StartNow` stayed for the whole run, with the launcher as its child (Start-Process). A shell that ends while its child lives can take the launcher down with a tree kill: a tool's time limit, a stopped task or a closed session would leave HYSYS behind and the marker standing.
+      - FIXED: `-StartNow` returns once the marker names the run (within 5 min), as the smoke's start did.
+      - The copies are a new switch `-Copies`, a process of its own. It reads the launcher's PID and start time from `started_by.txt`, and writes nothing but `marker_copy.txt`.
+      - Tried on a scratch fake run, with a python sleeper of its own as the launcher (01:49 to 01:50): one copy at the first start, retries until the new process's pid was in the marker, and the end together with the sleeper's.
+    - (a) FIRED ON ANY DIFFERENCE INSIDE G1'S EVENTS OR THE PAPER ROW'S `restarts`. So a G1 restart in both runs with other counters read NEITHER, where the rule says FAILED; a planned restart counted as a G1 restart would look exactly so.
+      - FIXED: (a) fires only when the number of G1 restarts in the row differs. The rest is compared like any field.
+      - F1-1 against F1-2's row 18 is now of kind (d).
+    - A ROW IN ONE RUN ONLY THAT FAILED OR HOLDS A G1 RESTART READ FAILED, where the rule says NEITHER. FIXED: the new trigger (e).
+    - MINOR, FIXED:
+      - a refused dry run counted as a run in the placement; the placement now reads the manifest's `launcher.dry_run`;
+      - a first open of 10 to 20 s after a recycle now reads READ BY HAND in point 2 (F1-2's and the smoke's first opens took 7 to 8 s).
+    - ITS RULING QUESTION: beyond the rule's four, the tool also leaves out `run_id`, `prior_ledger_sha256` and `settings_sha256` (below). It found no other field that differs by construction, in rows or fronts. The advising session's agreement is asked.
+    - ITS TEST GAP, FILLED: six more synthetic cases, 16 of 16 as expected (01:51:57):
+      - G1's counters alone: FAILED, and not (a);
+      - a failed row in run 1 only: NEITHER;
+      - a converged row in run 1 only: FAILED;
+      - a recycle laid into run 1's session log, nothing else changed: PASSED, the rows before it equal;
+      - the same with a row after it changed: FAILED, the rows before it equal;
+      - the same with a row before it changed: the rows before it, 1 differs.
+    - On the real folders after the fixes: F1-1 against F1-2 reads NEITHER from eval_id 2 (the G1 restarts differ in rows 2, 3, 17 and 23); D1-2 against itself reads PASSED.
+- THE COMPARISON, REBUILT TO 60.9, ITEM 4 (`A-S1_compare_runs.py` in the shared notes folder; read only, no HYSYS):
+  - It compares both ledgers of each search folder, row by row by eval_id: E1's rows (`evaluations.jsonl`) and the paper rows (`paper_ledger.jsonl`; `code_commit` and `launcher_version` live only there). Every field is compared except:
+    - the four that the rule names: the times (`solve_s`, `acq_s`, `seconds`, `at`, `t_since_start_s`, `wall_s`), the process ids (`pid`, `pids`, and `started`, the process's start time, which names it with its id), `code_commit` and `launcher_version`;
+    - THE FIELDS THAT DIFFER BETWEEN ANY TWO RUN FOLDERS BY CONSTRUCTION (the advising session's question; please agree):
+      - `run_id`, each row's and the one in G1's crash events (`request.run_id`): the invocation's own id;
+      - `prior_ledger_sha256` in G1's crash events: a hash of the ledger's rows, times included;
+      - `settings_sha256`, also under `derived.annualization`: the hash of the run's resolved settings, which hold `run.run_name`, the run folder's name (the launcher's override from `--run-folder`, `run_search.py` line 1759 at 6da4cf3; the search identity leaves it out). It is left out only after the two resolved settings are found to differ in nothing but that name, `read_at` and `sha256`.
+  - Between two builds as such, nothing else must differ if both keep E1's version "4". The version is in the search identity: a build with another version gives another search id, which the script now catches with the two dry runs.
+  - THE FRONTS: `pareto_front.json` field by field, with the hashes of the point files `pareto/point_<id>.json` compared too, and the names of the files in `verified/` and `pareto/`. Apart, by construction: the hashes of the saved cases' bytes (`files_sha256`'s `.hsc` entries, `observed_cases_sha256`) and `verification_sha256`, which hashes the verification's invocations.
+  - THE KINDS of a differing row:
+    - (a) the number of G1 restarts in the row differs (a G1 restart in one run only). G1's counters or the paper row's `restarts` differing alone are compared like any field;
+    - (b) failed in one run, converged in the other;
+    - (c) failed in both, but differently; 60.9's words do not name this, and the tool says whether one run hit E1's step limit there;
+    - (d) converged in both, and differing;
+    - (e) a row of one run only that failed or holds a G1 restart.
+  - THE VERDICT:
+    - NEITHER (the advising session rules) when any row is of kind (a), (b) or (e). It also names the converged rows that differ before the first such row.
+    - Otherwise FAILED when anything differs. With only (c) rows, it says that they failed in both runs.
+    - Otherwise PASSED (the ledgers and the fronts).
+    - Apart: the rows before run 1's first recycle, placed by time; with no recycle, every row counts as before it.
+  - PART 2 (`--facts RUN1 --run0 RUN0 --stdout <run.out.txt> --marker-copy <marker_copy.txt>`): each of the five points of ac2d962, with the facts and SHOWN, NOT SHOWN or READ BY HAND.
+    - (1) Each recycle comes after at least 25 opens of its own process, and a new process follows.
+    - (2) Each first open after a recycle takes under 10 s.
+    - (3) Each eps pair at or after the first recycle is no wider than run 0's same pair; F1's front is verified, within epsilon, with every saved case. Within one run the pairs' spread varies: F1-2's pairs after row 71 reach 3.8 x epsilon with no recycle at all.
+    - (4) The summary's "HYSYS restarts of this invocation", the session log's `restart` records and the rows' G1 restarts agree.
+    - (5) Every started process is in the marker's copies; the protected files are unchanged; the marker is removed; there is no HYSYS left behind; exit 0.
+  - TRIED (scratch only):
+    - F1-1 against F1-2: NEITHER, first at eval_id 2.
+    - D1-2 against itself: PASSED.
+    - Ten synthetic cases on copies of D1-2's records, one change each, 10 of 10 as expected (01:25:59; with the six of the fixes' own check, 16 of 16 at 01:51:57): fields that differ by construction only, PASSED; a converged row changed in its last digit, FAILED; a row failed in one run only, NEITHER; a G1 restart in one run only, NEITHER; a failed row's solve count alone, FAILED with the note; a paper field, FAILED; the front, FAILED; a missing row, FAILED; another setting, FAILED; a renamed verified case, FAILED.
+    - Part 2 on a copy of F1-2 with one planned restart laid in: points 1 to 3 SHOWN (3 with `--run0`).
+- THE SCRIPT `A-S1_recycle_check.ps1` (shared notes folder), the order, each step after the one before ended well:
+  1. `-Run 0 -Build <recorded build> -Dry`;
+  2. `-Run 1 -Build <side build> -Base <recorded build> -Code <side folder> -Dry`, which must give run 0's search id;
+  3. `-Run 0 -Build <recorded build> -StartNow`, then `-Run 0 -Copies` in the background; the run takes about 80 min;
+  4. `-Run 1 ... -StartNow`, only after run 0's exit 0, then `-Run 1 -Copies` in the background.
+  - `-StartNow` returns once the marker names the run. `-Copies` then copies the marker's text after each new HYSYS start into `runs\cs4_recycle_check_<n>_logs\marker_copy.txt`, until the launcher ends (the fixes' own check, above).
+  - Check-only cases at 01:30 (nothing written):
+    - run 0 at b8e6c0f passes; run 0 at 6da4cf3 refuses, because `C:\work\wt_a_runs` was at b8e6c0f then;
+    - run 1 refuses without `-Base`, refuses a base that is no ancestor, and refuses bc1d5d7, whose code files differ.
+  - Check-only cases at 01:47 (nothing written; both code folders clean after):
+    - run 0 with `-Build 6da4cf3` passes;
+    - run 1 with `-Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen` passes;
+    - `-Copies` before any start refuses, and so does a line without `-Build`.
+- `C:\work\wt_a_runs` IS NOW AT 6da4cf3, clean (seen at 01:47). A-S1 moves no code folder.
+- THE SIDE BUILD IS f084bd3 in `C:\work\wt_int_gen` (the local branch `sprint/int-rehearsal-recycle`). It is 6da4cf3, then A-S3's 8ee0c16, A-S2's ed7fea8 and f084bd3, A-S1's part.
+  - Against 6da4cf3 it changes only `evaluator.py`, `hysys/session.py`, `record_check.py` and four test files.
+  - f084bd3's patch id is 6455bb3's: `34e5b5174916cfe9996eff217f2ab66b5498170f`.
+- THE TWO CHOICES FOR THE ADVISING SESSION:
+  - (A) Keep this line. Accept `--deadline-min 240` and about 2.7 h of the seat, and rule on "neither" if it comes. To rule ahead, the tool prints which rows differ, of which kind, where they lie against the first recycle, and whether any converged row differs before the first G1 or failure difference.
+  - (B) A line whose design rows converge, such as the smoke's base run 6b with fixed variables and the agents off, in place of `cs4_search_variables.json` on run 6. A clean pass or fail would then be likelier, and the run shorter. It needs a variables file that the advising session names: A1's answer of the smoke lies in `runs\cs4_min_smoke_2`, which A-S1 does not touch without its word. A-S1 then writes the line, its deadline by rule 24 and the same checks.
+- AFTER THE LINE THAT THE CHECK HAS PASSED (60.9, item 4): 6455bb3 goes onto `sprint/a-s1-launcher` as a commit of its own. Its three files must equal 6455bb3's (blob hashes), with the same patch id, both named in this note, as B-S2 did for 202a9a3.
+  - 6455bb3 (`6455bb31d601d9dcf4d57c0541b2c5c5683c714d`, parent eb4d168): patch id `34e5b5174916cfe9996eff217f2ab66b5498170f` (`git patch-id --stable`); blobs `record_check.py` 702bcffd992e..., `test_record_check.py` c88b11ddb32e..., `test_run_search_recycle.py` f5c59f505010...; 3 files, 230 insertions, 1 deletion.
+
+## The planned restart, Haochen's word of about 00:34: the launcher's part HELD on a local branch; the check's two lines and the comparison prepared (Fri 4 Dec, written from 00:58 by the clock; tests on exports only; no HYSYS, nothing started; THE CHECK'S PART IS SUPERSEDED IN PART BY THE SECTION ABOVE)
 
 **THE SESSION WRAPPER NEEDS NO CODE. `CopySession` IS A DIRECT SUBCLASS OF `HysysSession` THAT OVERRIDES ONLY `start` AND `open` (`run_search.py` 1044 to 1059), AND E1 HOLDS THAT OBJECT ITSELF (2276 to 2282 and 2251; the search's E1 at 2374 to 2375, F1's at 2470). SO `opens_since_start` AND `recycle()` REACH E1 AS `HysysSession` DEFINES THEM. ONE LINE IS NEEDED IN A-S1'S RECORD CHECK: `record_check.SESSION_ENDS` (line 111) TOOK ONLY `exit` AND `restart` AS THE END OF A PROCESS, SO EVERY RUN WITH A RECYCLE WOULD HAVE FAILED ITS ITEM 7. BOTH ARE HELD AS 6455bb3 ON THE LOCAL BRANCH `sprint/a-s1-recycle-held`, CUT FROM eb4d168 AND NOT PUSHED. THE CHECK'S TWO LINES AND A READ-ONLY COMPARISON ARE READY; THE REVIEW AGENT'S VERDICT IS AT THE END OF THIS SECTION.**
 
@@ -31,13 +189,12 @@
     - `-StartNow` needs a dry run with exit 0 first. It starts the search detached and hidden, with its output in `runs\cs4_recycle_check_<n>_logs\run.out.txt` and `run.err.txt`, waits for the marker and adds a line saying who started it.
     - For run 1 it refuses until run 0's output ends with its exit line.
     - Its check-only mode ran once at about 00:55 against `C:\work\wt_a_runs` at b8e6c0f: passed, nothing written.
-  - RUN 0: `powershell -NoProfile -ExecutionPolicy Bypass -File <shared notes folder>\A-S1_recycle_check.ps1 -Run 0 -Build <the recorded build> -Dry`, then the same with `-StartNow`. The launcher's line it runs (F written out in full): `$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6 --variables F\runs\cs4_inputs\cs4_search_variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 54 --morris-r 4 --backbone-evals 5 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --agents off --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_recycle_check_0 --deadline-min 160`.
+  - RUN 0: `powershell -NoProfile -ExecutionPolicy Bypass -File <shared notes folder>\A-S1_recycle_check.ps1 -Run 0 -Build <the recorded build> -Dry`, then the same with `-StartNow`. The launcher's line it runs (F written out in full): `$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6 --variables F\runs\cs4_inputs\cs4_search_variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 54 --morris-r 4 --backbone-evals 5 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --agents off --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_recycle_check_0 --deadline-min 240` (240 since the review; the section above).
   - RUN 1: `... -Run 1 -Build <the side build's commit> -Code <the side build's folder> -Dry`, then `-StartNow`. It is the same line with `PYTHONPATH` = that folder and `--run-folder F\runs\cs4_recycle_check_1`.
-  - ONE CHANGE FROM ac2d962, FOR THE ADVISING SESSION TO ACCEPT: `--deadline-min 160` in both lines, not 120.
-    - Run 0 has no planned restart, so its reopens grow all through: about 27 to 51 min by the smoke's rates (`check_run_time.py`), against 22 to 36 min for run 1.
-    - Rule 24 asks for three times the need: 3 x 51 = 153.
-    - The deadline is a launcher flag, outside the settings and the search identity, so it changes no row. If the advising session keeps 120, both lines take 120.
-  - The seat: about 30 to 55 min for run 0 and 25 to 40 min for run 1, so about 1 to 1.6 h with the two dry runs.
+  - ONE CHANGE FROM ac2d962, FOR THE ADVISING SESSION TO ACCEPT: `--deadline-min 240` in both lines, not 120 (first proposed as 160; corrected by the review, the section above).
+    - WRONG, kept as written: "about 27 to 51 min by the smoke's rates (`check_run_time.py`), against 22 to 36 min for run 1", and "3 x 51 = 153". The smoke ran base run 6b, whose design rows all converged; F1-2 measured this line on run 6 at 73.4 min to its 54th search row, so 3 x 74 = 222 and 240 (the section above).
+    - The deadline is a launcher flag, outside the settings and the search identity, so it changes no row.
+  - The seat: SUPERSEDED by the review: about 80 min for each run, so about 2.7 h with the two dry runs (the section above).
   - A-S1 moves no code folder. `C:\work\wt_a_runs` is at b8e6c0f now, clean. The script refuses unless the folder is at the build named.
   - During each run A-S1 copies the marker's text into the run's logs folder whenever it changes (read only). The marker's process ids can then be held against the session log after the run has removed the marker.
 - THE COMPARISON: A-S1's tool `A-S1_compare_runs.py` in the shared notes folder (read only, no HYSYS).
@@ -66,7 +223,7 @@
   - WHAT CAN MAKE THE TWO RUNS DIFFER WITHOUT THE RECYCLE: E1's wall-clock step limits (`eval_timeout_s` 60 s, `open_timeout_s` 120 s).
     - A row near a limit can time out in one run only. F1-1 against F1-2 shows it (rows 2, 17, 22 and 23). Where such a row converges in one run and fails in the other, the later rows can differ too.
     - Run 0's reopens grow by about 1.1 s each and run 1's do not, so a late timeout is more likely in run 0.
-- REVIEW AGENT (RULES.md section 9) for the script, the line and the tool: started at about 00:57. Its verdict: PENDING (written here when in).
+- REVIEW AGENT (RULES.md section 9) for the script, the line and the tool: started at about 00:57. Its verdict: GO WITH FIXES, with the fixes made (the section above).
 
 ## F1 and F2 on S3's ledger without the two cs4 files: IMPOSSIBLE AT b7c9242 (TIMELINE.md, section 4, Fri 00:00 to 12:00; P16's report half; the advising session's request of about 00:15; Fri 4 Dec, written from 00:20 by the clock; read only, plus one zero-solve dry check on a scratch copy; no HYSYS, nothing started)
 
@@ -1369,11 +1526,18 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08 and 01:00; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40 and 01:55; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE ABOUT 00:34 ON FRI 4 DEC, HAOCHEN'S WORD ON THE PLANNED RESTART ("Decisions received"; the section at the top of the note):
   - DONE: the session wrapper needs no code; `record_check.SESSION_ENDS` needs the record `recycle`. Both are held as 6455bb3 on the local branch `sprint/a-s1-recycle-held` (cut from eb4d168; an earlier local 241b704 of the tests alone was amended into it before anyone was told). NEVER PUSH that branch before the advising session's line that the check passed. To go onto `sprint/a-s1-launcher` then, the one commit is picked over; it changes three files (`record_check.py`, `test_record_check.py`, the new `test_run_search_recycle.py`).
-  - DONE: the check's two lines (script `A-S1_recycle_check.ps1`) and the comparison (`A-S1_compare_runs.py`), both in the shared notes folder. The review agent's verdict goes into the section at the top.
+  - DONE: the check's two lines (script `A-S1_recycle_check.ps1`) and the comparison (`A-S1_compare_runs.py`), both in the shared notes folder.
+    - The review's verdict: GO WITH FIXES; the fixes are made, and the same agent has verified them. Its check found one more fault (`-StartNow` held the launcher as its child for the whole run) and two wrong verdict paths; each was fixed once by 01:52, with 16 of 16 synthetic cases.
+    - The comparison is rebuilt to 60.9's rule.
+    - The deadline is 240, so about 80 min a run.
+    - The order: both dry runs, which must give one search id, then run 0, then run 1 after run 0's exit 0. After each `-StartNow`, the same `-Run` with `-Copies` runs in the background.
+    - The advising session chooses: (A) this line, or (B) a line whose design rows converge. See the section at the top.
+    - `C:\work\wt_a_runs` is at 6da4cf3. The side build is f084bd3 in `C:\work\wt_int_gen`. Check-only passes for both (01:47).
+  - DONE: the agents-on search's line at 220 / 4 / 24, with `--deadline-min 1275` (the section at the top). PENDING: its review agent's verdict. Fix once, write it at the top, and send one line.
   - NEXT, at about 02:30 when the advising session passes the ids: review A-S3's and A-S2's held diffs, read only. Run the tests of 6455bb3 (test (3) in full) on an export of the side build. Write the verdict at the top of the note and send one line.
   - THEN, only on the advising session's line that names A-S1: run 0's dry run and run, then run 1's, each detached with a waiter, copying the marker's text into each run's logs folder. Then `A-S1_compare_runs.py` and `--facts`, the result at the top, and one line.
   - Nothing on HYSYS before that line. The pytest of the builders comes first.
@@ -1824,6 +1988,17 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message after amendment 60 (5b33608, Fri 00:48; read after 01:12 by the clock).** Row P14 reads "passed alone on cs4 (bench input)" with A-S1's line copied in; 60.9 holds the planned restart. Four points beyond the message of 00:34, from that amendment's checker:
+- The side build's branch `sprint/int-rehearsal-recycle` stays local to machine A and is not pushed (`RULES.md`, section 6, "A side build", now says so). Its one named run is A-S1's run 1, `runs\cs4_recycle_check_1`. Run 0, `runs\cs4_recycle_check_0`, comes from the recorded build itself (the newest build of `sprint/int-gen-1` at that time); the start line names both commits.
+- The pass rule:
+  - A-S1's five points from run 1's records;
+  - the two search ledgers equal row by row in every field but the times, the process ids, `code_commit` and `launcher_version`;
+  - the two verified fronts equal;
+  - the rows before the first planned restart equal as well.
+  If a G1 restart or a failed row comes in one run and not in the other, the check is read neither as passed nor as failed: A-S1 writes it down, and the advising session rules. A-S1 builds its comparison to this rule and says which other fields, if any, must differ between two builds. DONE: the section at the top.
+- After the line that the check has passed, each held commit goes onto its stream branch with the files and the patch id of the commit that the check ran, named in the stream's note (as B-S2 did for 202a9a3). 6455bb3's are at the top.
+- Row P16's report half: settled in a later amendment; nothing is owed from A-S1 now. After the check, the seat goes to the agents-on search on the bench at the profile 220 / 4 / 24 (Haochen's word of 00:19). A-S1 prepares its exact line (F1-2's line with the new numbers, the agents on, the deadline by rule 24 from the smoke's rates with the planned restart) and its review; it starts nothing. PREPARED at the top of the note: the line, with `--deadline-min 1275` (rule 24 on the smoke's rates, the planned restart at its cost); its review agent's verdict is pending.
 
 **Haochen's word on the planned restart, relayed by the advising session (Fri 4 Dec, about 00:34; read before 00:36 by the clock).**
 - The planned restart every 25 reopens is built tonight and held, not pushed. It enters Friday's build only if four things hold: A-S3 and A-S2 build their parts; A-S1 reviews them; all three agree; and a short run on real HYSYS shows it working with equal results.
