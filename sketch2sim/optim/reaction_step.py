@@ -209,8 +209,8 @@ HALVINGS_ROW = "BED-LOOP-HALVINGS-MAX"
 """The row of step_defaults.csv that gives H, in mode ``closed_loop``, in two uses; in both, H is the finest move of
 a bed that a closed loop's search makes. A bed's move ceiling (:data:`CEILING_KEY`, and the ceiling that a fall leaves,
 :data:`LOOP_BOUND`) is never below 2**-H doublings of its length; and a search under U ends :data:`PAST_LIMIT_BOUND`
-once its longest short length lies within 2**-H doublings of U (the advising session's word of 20:05 UTC on 4 Dec,
-amendment 127, 127.4, item 1). A whole number from 0 to :data:`HALVINGS_MAX` (X2 of the panel's page of 4 Dec), a
+where a step would reach U with its longest short length within 2**-H doublings of U (the advising session's
+word of 20:05 UTC on 4 Dec, amendment 127, 127.4, item 1). A whole number from 0 to :data:`HALVINGS_MAX` (X2 of the panel's page of 4 Dec), a
 placeholder set from no measurement (the advising session's word of 16:58 UTC on 4 Dec, item 4). ``check_params``
 refuses a bad row in every call of mode ``closed_loop``, as any such call may read a length past the limit and then
 search under U (a good row also bounds a given ceiling from below)."""
@@ -249,7 +249,8 @@ within 2**-H doublings of U, or at or above it (log2 of U over that length at mo
 BED-LOOP-HALVINGS-MAX, the finest move of a bed that a closed loop's search makes): the advising session's word of
 20:05 UTC on 4 Dec (amendment 127, 127.4, item 1), in place of the 1e-9 of before and of the secant and the gain per
 doubling of item 4 of its word of 16:31, neither of which remains. The record names how close to U the search came
-(:data:`BOUND_GAP_KEY`). The stated limit: a band narrower than 2**-H doublings directly below U is taken for a jump.
+(:data:`BOUND_GAP_KEY`). The stated limit: a band narrower than 2**-H doublings directly below U may be taken for a
+jump (one that a secant step reaches short of U is not: the review of 1f729a3, nit 2).
 Where the trial budget runs out at a step that the rule ends, the end is this one too, as at the volume cap: a larger
 budget would try no length below U; where it runs out first, the end is ``trial_budget_used``, as before item 4. The
 bed is then met only as any search's end meets it (in its band, or short of it where the rule of a levelled exit gives
@@ -259,7 +260,8 @@ BOUND_GAP_KEY = "bound_gap_doublings"
 """The key of a bed's sizing in mode ``closed_loop`` (each pass's record of the bed and the result's bed) that says how
 close to U its search came where it ended :data:`PAST_LIMIT_BOUND` (the advising session's word of 20:05 UTC on 4 Dec,
 item 1): log2 of U over the longest short length, in doublings of the bed's length, at most 2**-H (0 or below where
-the bed started at or above U); None where the search ended otherwise or none ran."""
+the bed started at or above U); None where the search ended otherwise or none ran, and where the write of the kept
+length after such a search fell (its ``fell_at`` then names the search's end; the review of 1f729a3, low 2)."""
 CONVERTED_AT_START = "converted_at_start"
 """The search end, in mode ``closed_loop`` only, where the bed's start read shows every reaction's base component
 converted (N5 of the panel's page; item 4 of the advising session's word of 15:23 UTC on 4 Dec): the bed converted
@@ -336,8 +338,8 @@ the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met``
 band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search (its trials
 are doublings, so the same tests read them). In mode ``closed_loop`` only, ``exit_levelled``: the bed's exit had
 already levelled where the call found it (:data:`EXIT_LEVELLED`); ``past_limit_bound``: a length that the same call
-read past the limit bounds the search, and it tries no more lengths below it: none is left, or the secant of item
-4 ends the middles (:data:`PAST_LIMIT_BOUND`); and
+read past the limit bounds the search, and it tries no more lengths below it: a step would reach it with the longest
+short length within 2**-H doublings of it (:data:`PAST_LIMIT_BOUND`); and
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
 (:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
 not whole, and the write of the bed's last whole length inside its limit (else its last whole length) made it
@@ -801,8 +803,9 @@ def _first_step(rows: Mapping[str, Mapping[str, str]]) -> float:
 
 def _halvings(rows: Mapping[str, Mapping[str, str]]) -> int:
     """The row BED-LOOP-HALVINGS-MAX: a whole number from 0 to :data:`HALVINGS_MAX`, H, so that in mode ``closed_loop``
-    a bed's move ceiling is never below 2**-H doublings of its length and a search under U ends within 2**-H doublings
-    of U (:data:`HALVINGS_ROW`); a named stop where it holds none."""
+    a bed's move ceiling is never below 2**-H doublings of its length and a search under U ends where a step would
+    reach U with the longest short length within 2**-H doublings of it (:data:`HALVINGS_ROW`); a named stop where it
+    holds none."""
     try:
         value = float(rows[HALVINGS_ROW]["value"])
     except (KeyError, TypeError, ValueError) as error:
@@ -1573,8 +1576,9 @@ def _execute_closed_loop(
     ``loop_fell``), the falls, the write-backs and the loop's reads after the step's last release (``at_end``, None
     where the call made none). The caller's :data:`CEILING_KEY` and :data:`PREVIOUS_KEY` go to each bed's sizing, with
     or without the guard; under a ceiling each bed's result names its last sizing's walk to the kept length (``walk``,
-    :func:`_size`; None where the write of the kept length took one release or none), and a bed bound after a fall the
-    walk of the sizing that fell, with the fields of its fall (the review of the word of 19:40, low 3)."""
+    :func:`_size`; None where the write of the kept length took one release or none), and a bed bound after a fall,
+    in the result and in the records of the passes that hold it, the walk of the sizing that fell, with the fields of
+    its fall (the review of the word of 19:40, low 3; the review of 1f729a3, nit 3)."""
     progress = {"passes": [], "trials": []} if progress is None else progress
     if params.get(GUARD_KEY) is True and not callable(getattr(io.block, "loop_state", None)):
         raise ReactionStepError(f"{GUARD_KEY}: the block gives no reads of the loop (loop_state()), so no trial can be "
@@ -2419,7 +2423,8 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
 
     def bounded(x: float) -> float | None:
         """``x`` after a length that read unknown, after U and within the ceiling; None where a step would reach U
-        with lo within ``finest`` doublings of U, or at or above it (the word of 20:05 UTC on 4 Dec, item 1)."""
+        with lo within ``finest`` doublings of U, or at or above it (the word of 20:05 UTC on 4 Dec, item 1), or where
+        its middle would lie within READ_BACK_REL_TOL of U (the review of 1f729a3, low 1)."""
         if cap is not None and (x >= cap if up else x <= cap):
             x = (lo + cap) / 2.0
         if bound is not None and x >= bound * (1.0 - READ_BACK_REL_TOL):
@@ -2429,6 +2434,10 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
                     ended[BOUND_GAP_KEY] = gap
                 return None
             x = math.sqrt(lo * bound)  # the geometric middle of the longest short length and U
+            if x >= bound * (1.0 - READ_BACK_REL_TOL):  # a middle that no read-back tells from U (H near 29; low 1)
+                if ended is not None:
+                    ended[BOUND_GAP_KEY] = gap
+                return None
         if ceiling is not None:  # the move ceiling: at most ``ceiling`` doublings from lo
             x = min(max(x, lo * 2.0 ** -ceiling), lo * 2.0 ** ceiling)
         return x

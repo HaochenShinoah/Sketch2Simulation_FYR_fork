@@ -3100,8 +3100,8 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
     ``no_bed_moved`` after the third pass on a block whose reads show the loop whole after the step's last release,
     on one that gives no reads of the loop (the helpers' stand-in block) and on one whose reads leave a member
     unknown. The first green run on machine A of the word of 20:05 pins three passes and eight releases on each of the
-    three blocks (118.2, item 4 (f)); before it, under the secant of item 4 of the word of 16:31 as before item 4,
-    eleven passes and 35 releases, as the middles went on to within 1e-9 of the bound."""
+    three blocks (118.2, item 4 (f)); before it, eleven passes and 35 releases under the secant of item 4 of the word
+    of 16:31, and nine passes and 35 releases before item 4, when the middles went on to within 1e-9 of the bound."""
     for block_class in (_LoopBlock, None, _UnknownLoop):
         _built, record, releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
         result = record["result"]
@@ -3151,6 +3151,22 @@ def test_a_dip_below_u_goes_on_towards_u_and_reaches_its_band() -> None:
     assert rs._search(dipping, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[3.0, 2.0**0.8]) == "in_band"
     assert all(x < 2.0**0.8 for x in written) and math.log2(written[2]) == pytest.approx(0.5875)  # a middle
     assert math.log2(written[-1]) == pytest.approx(0.76763245, abs=1e-8)
+
+
+def test_a_middle_that_no_read_back_tells_from_u_is_not_written() -> None:
+    """The review of 1f729a3, low 1: at H = 29, the most the row may hold, a longest short length 1.9e-9 doublings below
+    U lies further from U than 2**-29 (1.86e-9), but its middle would lie within READ_BACK_REL_TOL of U, a move that no
+    read-back tells from none. The search ends ``past_limit_bound`` with nothing written, as before 127.4, item 1, and
+    names the gap."""
+    written = []
+
+    def trial(length):
+        written.append(length)
+        return 12.0 * math.log2(length) - 10.0
+
+    ended = {}
+    end = rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[2.0**1.9e-9], finest=2.0**-29, ended=ended)
+    assert end == rs.PAST_LIMIT_BOUND and written == [] and ended[rs.BOUND_GAP_KEY] == pytest.approx(1.9e-9, rel=1e-6)
 
 
 def test_the_reviews_example_that_speeds_up_below_u_reaches_its_band() -> None:
@@ -3898,17 +3914,22 @@ def test_a_bed_whose_walk_the_budget_cut_is_not_met_short_of_its_band_where_it_s
     """The review of the word of 19:40 UTC on 4 Dec, medium 2: under a ceiling of an eighth with the guard, the exit
     that rises 10 K over 1.5 doublings and then stays flat keeps 2**1.375 times its start, and the budget cuts the walk
     back there after 13 steps, the bed standing at 2**2.375. It is not met short of its band there (before the fix it
-    was, ``exit_no_closer`` at twice its kept volume, and the call ended ``settled``); its walk says the kept length
-    was not reached. Without the ceiling the same call meets it short of its band at 2**1.875 times its start, in one
-    pass of seven releases."""
+    was, ``exit_no_closer`` at twice its kept volume, and the call ended ``settled`` after one pass of 45 releases);
+    its walk says the kept length was not reached. The next pass cannot bring it back there: it climbs to 2**4.375,
+    keeps its own start and walks back, and the passes end ``no_bed_moved`` after two passes and 77 releases, the bed
+    not met at twice its kept volume (the review of 1f729a3, medium 1; the advising session's word on its point 1).
+    Without the ceiling the same call meets it short of its band at 2**1.875 times its start, in one pass of seven
+    releases."""
     params = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.125}}
-    _built, record, _releases = _closed_from(_RisesThenFlat, V0, params=params, block_class=_LoopBlock)
+    _built, record, cut = _closed_from(_RisesThenFlat, V0, params=params, block_class=_LoopBlock)
     [bed] = record["result"]["beds"]
     first = record["result"]["passes"][0]["beds"][0]
     start = bed["trials"][0]["length_m"]
     assert math.log2(first["walk"]["kept_length_m"] / start) == pytest.approx(1.375)
     assert (first["walk"]["steps"], first["walk"]["reached"]) == (13, False)
     assert _k(first["volume_m3"]) == pytest.approx(2.375) and not first["met"] and first["short_of_band"] is None
+    assert record["result"]["passes_end"] == "no_bed_moved" and len(record["result"]["passes"]) == 2 and cut == 77
+    assert not bed["met"] and _k(bed["volume_m3"]) == pytest.approx(2.375)  # the whole call: still twice its kept volume
     _built, plain, releases = _closed_from(_RisesThenFlat, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
     [one] = plain["result"]["beds"]
     assert one["met"] and one["short_of_band"] == "exit_no_closer" and _k(one["volume_m3"]) == pytest.approx(1.875)
