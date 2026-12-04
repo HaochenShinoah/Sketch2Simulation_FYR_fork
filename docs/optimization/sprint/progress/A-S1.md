@@ -24,7 +24,27 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
   - the case's read is inside the error's wrapping, and a redirect that is not a symbolic link is refused too.
   - Stated, no change: E1 can still refuse inside its solve after the move, for example while it holds an unfinished G1 evaluation. The case then stays moved, with its line, which says the point is to be solved again; a later verification solves it.
 
-## The dress rehearsal on the bench base (amendment 106, 106.3): PREPARED, NOT STARTED; it starts only on the advising session's start word (Fri 4 Dec, prepared from 14:50 by the clock, the line "ready" sent at 15:10; no marker, no dry run, no HYSYS, no model call)
+## The dress rehearsal on the bench base (amendment 106, 106.3): STARTED AT 16:26:40 ON THE ADVISING SESSION'S START WORD OF 16:24, after its dry run passed with A1 from the model; IT RUNS (Fri 4 Dec, prepared from 14:50 by the clock; run id 20261204T162641Z-bc2de1; a rehearsal, no attempt of record)
+
+- THE RUN SO FAR (kept current; each report also goes to the advising session by message):
+  - 16:24, the advising session's clock: THE START WORD. All four conditions held: both suite readings of 69fe5de clean, the readers' GO, the advising session's own run ended, and R-S1's test runs on machine A done.
+  - THE DRY RUN, 16:24:52 to 16:26:29: PASSED, exit 0, "every check passed; no HYSYS started".
+    - The marker was written and removed at its end; no marker stood after it.
+    - A1 from the model: source llm, 1 try, `variables_sha256` a3f335b4c55dcbb2f58347bbad66e427edd79e8d6724c74244bea3eb69473ef8.
+    - The line, stored once in `runs\cs4_rehearsal_1_logs\line.json`: SHA-256 c6633608e955b979f1e09f46d78cab1a58583237828208ac8ab960af5400232d. The dry run's id: 20261204T162629Z-501699.
+  - THE START, 16:26:40: the start checks passed.
+    - No marker, no pytest, no rows. The line equals the stored line.
+    - `C:\work\wt_a_runs` is clean at 69fe5dea, the dry run's commit, with `code_dirty` false.
+    - Launcher PID 34244 is the venv's `python.exe`; the interpreter, PID 22440, is the one the marker names.
+    - The marker has named the run since 16:26:43: run id 20261204T162641Z-bc2de1, deadline Sat 5 Dec 04:36:42 UTC. One evaluation may overrun the deadline by up to about 131 min, by the launcher's own figure.
+  - The launcher's first lines: the crash drill comes after search row 110 of 220. The Morris rows end at row 45, and A4's check wants the drill in rows 74 to 146.
+  - A-S1's watch and the marker's copies have run in the background since 16:26:52. Both were reported to the advising session at about 16:27.
+  - THE PHASES: screening from row 2 (16:28:23); init from row 46 (16:32:24), with A2's record at 16:31:46; eps_pair from row 60 (16:33:24); backbone from row 118 (16:54:28).
+  - THE DRILL AT ROW 110, WITH A4'S DECISION, "CONTINUE", FROM THE MODEL (reported to the advising session at 17:08):
+    - 17:05:29: after search row 110, before eval 171, the launcher ended HYSYS PID 45912; the end took 2.6 s. Eval 171 failed with `com_error`. HYSYS restarted as PID 39092; the session log has 1 restart.
+    - 17:06:13: A4's trigger, kind crash, on evals 162 to 171, phase COBYQA backbone.
+    - 17:06:47: A4's decision: continue; source llm, 1 try, 34.7 s, call id 20261204T170613Z-1c6e0b. Its reason: the nine points before had converged, so the crash looks isolated, and the simulator had already restarted, so a reset would add nothing. Applied before eval 172: nothing beyond the G2 ladder.
+    - At 17:07:03: 173 rows and 173 paper-ledger rows; only A-S1's marker stands; `run.err.txt` is empty.
 
 - THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
   - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
@@ -38,7 +58,7 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
 - THE LINE IS STORED ONCE (amendment 107, 107.1, item 1). The dry run writes it into `runs\cs4_rehearsal_1_logs\line.json`, and refuses if a different line is stored there. The start refuses any line that differs. A resume, on the advising session's word only, takes that same stored line, so every invocation gives the overrides in the same order and spelling (item 1 compares them as a list: `--morris-r 4` at the start and `--optimizer morris_r=4` at a resume would fail it).
 - THE RUN FOLDER: `runs\cs4_rehearsal_1`, new; the dry run makes it.
 - THE WATCHES:
-  - The launcher's own watch arms the search at 730 + 145 + 120 = 995 min, and F1 at 255 + 145 = 400 min. 145 min is one evaluation's overrun at `eval_timeout_s` 120, 12 restarts and 30 s wait steps.
+  - The launcher's own watch arms the search at 730 + 131 + 120 = 981 min, and F1 at 255 + 131 = 386 min. 131 min is one evaluation's overrun (`overrun_s`): 2 x 120 s for `eval_timeout_s` with one retry, 12 restarts at the session's limits (12 x 540 s), and the waits of 30 s steps capped at 120 s (1140 s). CORRECTED at the start: this line first said 145, 995 and 400, from waits not capped.
   - A-S1's watch reports A4's decisions, the backbone's end, the search's end (the first verify row), F1's end (`pareto_front.json`), A3's result (`a3_tradeoff.json`), the launcher's end, and no new row for 40 min (once per 40 min).
   - It was tested on a scratch copy of the bench search's files and against a stand-in launcher of A-S1's own.
 - THE START WORD comes when R-S1 reports its runs on its corrections done, and at 16:30 at the latest (amendment 111, 111.3, of 15:43; amendment 109, 109.5, of 15:25 had moved it from the 16:00 of amendment 108, 108.3). Both suite readings of 69fe5de are clean (the advising session, 15:40). The rehearsal stays on 69fe5de. Machine C is not away tonight (111.7), so nothing of the rehearsal is bound to a gap.
@@ -48,6 +68,41 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
   - the dry run stays with the start word (15:40 and 15:43). It starts no HYSYS, but it writes the marker for about one second at its end (`run_search.py` at 69fe5de, lines 2467 to 2472), so it was not run ahead of the word while R-S1 ran pytest on machine A;
   - the reports that 106.3, item 4 lists, and at the end `record_check` on the finished record, each item reported.
 - A rehearsal on the bench base: no attempt of record. From the marker on, no pytest on machine A for anybody.
+
+## Row B3 and entry 9 of `ACCEPTANCE.md`, read against A-S1's code at 69fe5de (amendment 112): EVERY CLAUSE IS TRUE OF THE CODE, nothing to correct; one precision for entry 9 (Fri 4 Dec, read from 16:29 by the clock, after the rehearsal's start; the page at the tip of `origin/sprint/dec7`, 412f85d1, which holds 8a13d121; the code in `C:\work\wt_a_runs`, read only)
+
+- ROW B3, clause by clause (line numbers of 69fe5de; `acceptance.py` unless named):
+  - The case's operations with their type names, read by `completion_exec.read_case`: 1682 and 1712.
+  - Every unit of the fork record under the handle table's name and type, a replaced unit as its listed objects: `line_b3` from 1078 (the loop at 1081), over `places.units` from `places_from`.
+  - Both flows of each added outlet, `MolarFlow` in kgmole/h with `IsKnown` and the value: the reader adds both streams (1699); `_stream` reads them (from 1658, through `self.lookup` at 1659; `STREAM_MEMBERS` at 147).
+  - D0 writes the drawn outlet as the tolerance's stream, with the factor `completion.RELATIVE_TOLERANCE` = 1e-6: `completion.py` 1043, 1056 and 1621 to 1640 (`AddedOutlet.invariant`).
+  - B3 takes the factor from the term: `outlet_places`, 560 and 573.
+  - tau = factor x |the drawn outlet's flow|; the added outlet's |flow| at most tau: 1131 and 1140.
+  - An unknown flow fails the line:
+    - not known, -32767 (`gate.SENTINEL`, `gate.py` 204; `gate.is_sentinel`, 384) or not finite: `_known_flow`, 1103 to 1110;
+    - a stream that the case does not hold: it reads as absent (1701; `_absent_stream`, 1634), so the line fails with a verdict.
+  - tau not a finite number above 0 fails it: 1132 to 1137.
+  - The term's form is checked in two steps, in `outlet_places`:
+    - exactly one term of kind `read`, form `zero` and `when` holding `every_point`, from 541, counted at 550;
+    - then its id, its read (the item's `hysys_name`, a whole `MolarFlow` in kgmole/h) and its tolerance (relative, factor finite above 0), up to 573.
+    The problems go to B3: `places_from`, 679.
+  - `completion.add_outlets` not a list fails (532). Missing adds nothing (529). Empty adds nothing: the loop at 535 adds no place, and `read.outlets` is written only when there are outlets (1097).
+  - B3's record `read.outlets` holds, for each outlet, the term's id, both streams with their flows, the factor and tau, and also the unit and `passed`: 1145.
+  - The launcher takes tau from that record, which is the reading before the save:
+    - `run_search.b3_outlet_reader`, 1601, serves both `outlet_entries_due` (1629; called at 2148, when A1 is asked) and `outlet_check` (1696; called at 2199);
+    - the blocking B3 is `line_b3(before, ...)`, 1465; `before` is read at 1943, `after` at 1957.
+  - B5 judges the term again after the reopen: `line_b5` runs `line_b3(after, ...)`, 1199.
+  - A case that fails B3 is not accepted, exit 13: `EXIT_NOT_ACCEPTED`, 100 and 1478.
+- ENTRY 9:
+  - `CHECKER_VERSION` is `a-s1-acceptance-3` (86). Its docstring says that versions 1 and 2 did not judge this term (87 to 90).
+  - 9fd65823 is in 69fe5dea (`git merge-base --is-ancestor`).
+  - D0 adds the outlet to a vessel or reactor built with only its drawn one, with the term `no_flow`: `completion.AddedOutlet`, 1595, 1614 and 1638.
+  - "Before 9fd6582 no code of the chain judged that term, so a base whose added outlet carried flow was not refused": TRUE of the chain.
+    - At 9fd65823^, `acceptance.py` named the `add_outlets` terms only to list their reads (`d0_reads`). No file of the chain called `outlet_entries` or `check_term`.
+    - ONE PRECISION, no correction needed: the old M2 harness, `m2_first_e1_point.py` line 150 (used by `m2_driver.py`), wrote the term's `upper_limit` into the file of its one isolated first E1 point. It never judged a base.
+- TWO POINTS OUTSIDE THE ROW'S WORDS, both known, neither a false clause:
+  - A stream that the case holds but the base's lookup does not serve ends the check with no verdict (107.1, item 3 (a)): `_stream` takes it through `self.lookup`, 1659.
+  - B3 does not check that the tolerance's stream is the vessel's drawn outlet (the readers' note of 112). The `add_outlets` item names no drawn outlet; only the term's `of` does.
 
 ## Item 1 of the advising session's message of 13:22 (98.3, item 1) and A-S1's part of amendment 100: BUILT AND PUSHED as d59a44e0, tests GREEN on machine A (record_check item 1 takes the profile's five fixed flags; `RECORD_DEADLINE_MIN` 730; `WATCH_F1_MIN` 255. Fri 4 Dec, built from 13:43 by the clock, pushed at 14:36:52 with open point 16; nothing started on HYSYS)
 
@@ -2724,25 +2779,45 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47 and 15:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40 and 17:07; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 15:10 ON FRI 4 DEC: THE DRESS REHEARSAL IS PREPARED, NOT STARTED (amendment 106, 106.3; the section second from the top). It starts on the advising session's start word only: the census, the dry run, the start; then the reports of 106.3, item 4. `C:\work\wt_a_runs` has been at 69fe5dea since 14:55:04. HYSYS slot free.
+- SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
+  - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
+  - NEVER STOP IT BY HAND. No pytest on machine A, by anyone, while the marker stands. Nobody moves, switches or cleans `C:\work\wt_a_runs` (at 69fe5dea since 14:55:04).
+  - In the background:
+    - A-S1's watch, `A-S1_rehearsal_watch.ps1`, started again after each report. Its state is in `runs\cs4_rehearsal_1_logs\watch_state.json`.
+    - The marker's copies: `A-S1_rehearsal_start.ps1 -Build 69fe5de -Copies`.
+  - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
+  - No new row for 40 min: tell the advising session at once.
+  - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
+- BEFORE THE START, from 15:10: the rehearsal was prepared and waited for the start word. The bullets below are kept from then.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
   - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.
-  - The start word comes when R-S1 reports its runs on its corrections done, and at 16:30 at the latest (amendment 111, 111.3, of 15:43). Both suite readings of 69fe5de are clean (15:40). On the word: the census, the dry run, and if it passes with A1 from the model, the start at once. The dry run is not run before the word: it writes the marker for about one second at its end. Machine C is not away tonight (111.7), so nothing of the rehearsal is bound to a gap. `9a5c281c` is taken for the next build (109.6); the rehearsal stays on 69fe5de. The advising session's readers said GO on both of A-S1's commits in the build (amendment 107, 107.1).
+  - THE START WORD CAME AT 16:24, the advising session's clock, once R-S1's test runs on machine A were done. It was due when R-S1 reported its runs done, at 16:30 at the latest (amendment 111, 111.3, of 15:43). Both suite readings of 69fe5de are clean (15:40). On the word: the census, the dry run, and if it passes with A1 from the model, the start at once. The dry run is not run before the word: it writes the marker for about one second at its end. Machine C is not away tonight (111.7), so nothing of the rehearsal is bound to a gap. `9a5c281c` is taken for the next build (109.6); the rehearsal stays on 69fe5de. The advising session's readers said GO on both of A-S1's commits in the build (amendment 107, 107.1).
   - May follow after the rehearsal's start, and none of them before a try (107.1, item 3):
     - (a) an added or drawn outlet that the base's lookup does not serve ends the acceptance check with exit 8 and no verdict, where 13 is meant;
     - (b) B3 takes a term more loosely than `variables._flow_term`, so a malformed item can pass B3 and be refused by the launcher with exit 7 (a later stop, no false pass);
     - (c) the docstring of `OutletPlace.term` gives a bench unit's term as its example; a neutral one is wanted, for the audit;
     - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
     - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
+    - (c), (d) and (e) MADE from about 16:38 in this worktree (CORRECTED: the push of 16:40 said 16:41, a time after the push), NOT COMMITTED, as the low points of 113.3 below (the same rule: tests first, after the marker falls):
+      - (c) `OutletPlace.term`'s docstring gives the form `<unit id>:<port>:no_flow`;
+      - (d) in `test_acceptance.py`: a factor written as text (one more case of the table of the term's form), an empty `add_outlets` list, and a negative flow judged by its size (five cases);
+      - (e) the deadline test of `test_record_check.py` now also shows item 1 failing 729, 731 and 1000 min.
+    - (a) and (b) NOT MADE: they change the checker's verdicts, so they would need a new `CHECKER_VERSION` and an entry of `ACCEPTANCE.md`. They wait for an order.
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
-  - AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
+  - DONE by 16:32, after the start (the section third from the top): every clause of row B3 and entry 9 is true of the code at 69fe5de, so nothing is to be corrected. One precision for entry 9: the old M2 harness wrote the term's limit for its one isolated E1 point and never judged a base. The order was: AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
   - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
   - AFTER THE REHEARSAL, may follow, none holds anything (amendment 113, 113.3, 15:59; the reader found `9a5c281c` sound):
     - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
     - (b) no test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`;
     - (c) the line's `run_id` names the invocation that verified, not the one that saved the case: one word in the line's `why`, or another name for the key.
+    - MADE from 16:36 in this worktree, NOT COMMITTED (the start word of 16:24, item 5: when there is room). `git status` shows the changes:
+      - (a) `record_check` item 7 lists each line of `verified_unclaimed.jsonl` as information (`_set_aside_lines`), with one new test in `test_record_check.py`;
+      - (b) two new tests in `test_pareto_verification.py`: a stop between the line and the move, and a junction in place of the folder;
+      - (c) the key `run_id` of both lines is now `verifying_run_id`, with one sentence in the docstring.
+      Ruff: no new finding in any of the six files; the findings that remain were there before.
+    - OWED: run the three test files (`test_pareto_verification.py`, `test_record_check.py`, `test_acceptance.py`) on machine A after the marker falls, fix once, then one commit, a push and a BUILD REQUEST line. Never commit them before: a note's push would take them along untested.
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
@@ -3264,6 +3339,22 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 16:24 (Fri 4 Dec): THE START WORD for the dress rehearsal from 69fe5de.**
+- All four conditions held:
+  - both suite readings of 69fe5de are clean (110, 111.1);
+  - the readers said GO;
+  - the advising session's own run has ended;
+  - R-S1's test runs on machine A are done: its BUILD REQUEST came at 16:19, and at 16:24:10 no pytest process ran on machine A and no marker stood.
+- Run the dry run now. If it passes with A1 from the model, start at once. If not, stop and tell.
+- Report in this note and by message:
+  - the dry run's result and the start time;
+  - the drill at row 110 with A4's decision;
+  - the backbone's end, the search's end, F1's end and A3's result;
+  - each item of the record check.
+- No new row for 40 min: tell at once, and the advising session tells Haochen.
+- From now on, no pytest on machine A by anyone while A-S1's marker stands; R-S1 knows. Nobody moves, switches or cleans the run's code folder.
+- After the start: the reading of row B3 and entry 9 of ACCEPTANCE.md against A-S1's code (112). The three low points of 113.3 when there is room.
 
 **The advising session's message of 15:59 (Fri 4 Dec): amendment 113, 113.3 (`9a5c281c`: GO).**
 - The reader finds `9a5c281c` sound: GO, no blocker, nothing high or medium. It goes into the build of the seventh try as it is.
