@@ -1501,3 +1501,68 @@ def test_the_column_start_pass_test_reads_the_start_pair():
     ):
         assert not fr.pass_column_start({**good, **change}, start)[0], change
     assert not fr.pass_column_start(None, start)[0]
+
+
+def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path):
+    """The first try of the whole case (3 Dec): a composition's values carry no names.
+    A free round's write takes round 0's check: a composition of the model's own for a
+    slot that an answer fills equals that answer in the case's component order, a cited
+    one equals its answer, each refusal names the order, and the prompt names it
+    (``composition_values_order``)."""
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    answer = {
+        "id": "a4",
+        "quantity": "composition",
+        "location": {"kind": "stream", "label": "F-1", "role": "feed"},
+        "value": {"Comp-A": 0.25, "Comp-B": 0.75},
+        "unit": "fraction",
+        "basis": "mole",
+        "source": "answer",
+    }
+    by_id = {
+        i.id: i
+        for i in instances_for(
+            UNITS, {"Cold A": "F-1"}, partial_condenser=False, spec_names={}
+        )
+    }
+    world.engine.slots = fr.Slots(
+        by_id,
+        cited={"answer": {"a4": answer}},
+        composition_order=("Comp-A", "Comp-B"),
+        answers_by_slot={"F-1:composition": answer},
+    )
+
+    def check(**fields):
+        entry = {
+            "slot_id": "F-1:composition",
+            "value": None,
+            "values": [0.25, 0.75],
+            "unit": "",
+            "source": "llm",
+            "ref": "",
+            "reason": "the feed's fractions",
+        }
+        entry.update(fields)
+        return world.engine.check(
+            _answer("write", proposals=[entry]), "heater", "builder-1"
+        )
+
+    note = "; a composition's values follow the case's component order ['Comp-A', 'Comp-B']"
+    assert check()[1] == []
+    assert check(values=[0.75, 0.25])[1] == [
+        "F-1:composition: answer 'a4' gives this slot's composition: cite it (source"
+        " 'answer') or give the same values" + note
+    ]
+    assert check(source="answer", ref="a4")[1] == []
+    assert check(source="answer", ref="a4", values=[0.75, 0.25])[1] == [
+        "F-1:composition: the value does not equal answer 'a4' in ''" + note
+    ]
+    world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
+    assert harness.made[-1]["prompt"]["composition_values_order"] == [
+        "Comp-A",
+        "Comp-B",
+    ]
+    world.engine.slots = fr.Slots(by_id)
+    world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
+    assert "composition_values_order" not in harness.made[-1]["prompt"]

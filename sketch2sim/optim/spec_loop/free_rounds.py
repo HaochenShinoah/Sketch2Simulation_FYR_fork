@@ -56,7 +56,7 @@ from typing import Any
 from ..hysys import SessionError, SessionTimeout
 from .proposals import SOURCES, Proposal
 from .step_calls import REACTION_PARTS, RECYCLE_PART, StepCallError, step_ok
-from .values_agent import citation_problems
+from .values_agent import answer_conflict, citation_problems
 from .writer import Door, DoorItem
 
 MENU = ("write", "call_step", "reset", "set_cap", "stop")
@@ -269,11 +269,14 @@ class Slots:
     name), as ``values_agent.instances_for`` binds them. ``cited`` holds the run's lines
     by origin (``answer``: the sheet's entries with the converted and derived ones;
     ``drawing``: the reader's kept values): a value that cites one must equal it, as in
-    round 0 (``values_agent.citation_problems``); an origin with no lines cites nothing."""
+    round 0 (``values_agent.citation_problems``); an origin with no lines cites nothing.
+    ``answers_by_slot`` (slot id -> answer entry): a composition of the model's own equals
+    its slot's answer, as in round 0 (``values_agent.answer_conflict``)."""
 
     by_id: Mapping[str, Any]
     cited: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(default_factory=dict)
     composition_order: Sequence[str] = ()
+    answers_by_slot: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def item(
         self, entry: Mapping[str, Any], call_id: str
@@ -310,6 +313,12 @@ class Slots:
             proposal,
             inst.slot,
             self.cited,
+            composition_order=self.composition_order,
+            label=inst.id,
+        ) + answer_conflict(
+            proposal,
+            inst.slot,
+            self.answers_by_slot.get(inst.id),
             composition_order=self.composition_order,
             label=inst.id,
         )
@@ -661,25 +670,29 @@ class FreeRounds:
         shown = last_result(self.last)
         if self.undone is not None:
             shown = {**(shown or {}), "reset_to": self.undone}
-        prompt = json.dumps(
+        payload: dict[str, Any] = {
+            "part": part,
+            "pass_test": dict(detail),
+            "status": status,
+            "last_result": shown,
+            "checkpoints": sorted(self.checkpoints),
+            "steps": sorted(table.steps),
+            "step_params": {
+                s: table.help[s] for s in sorted(table.steps) if s in table.help
+            },
+            "slots": sorted(self.slots.by_id),
+        }
+        if self.slots.composition_order:
+            # the order of a composition's values, which carry no names (as in round 0)
+            payload["composition_values_order"] = list(self.slots.composition_order)
+        payload.update(
             {
-                "part": part,
-                "pass_test": dict(detail),
-                "status": status,
-                "last_result": shown,
-                "checkpoints": sorted(self.checkpoints),
-                "steps": sorted(table.steps),
-                "step_params": {
-                    s: table.help[s] for s in sorted(table.steps) if s in table.help
-                },
-                "slots": sorted(self.slots.by_id),
                 "minutes_left": round(minutes, 1),
                 "calls_left": self.call_limit - len(self.call_ids),
                 "menu": list(MENU),
-            },
-            indent=1,
-            default=str,
+            }
         )
+        prompt = json.dumps(payload, indent=1, default=str)
         current: dict[str, str] = {}
 
         def validate(parsed: Any) -> tuple[Any, list[str]]:
