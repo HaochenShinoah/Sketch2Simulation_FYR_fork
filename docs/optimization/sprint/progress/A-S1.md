@@ -1,5 +1,10 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The advising session's message of 13:22, question 3 (`--optimizer eval_timeout_s=120`): ANSWERED in two lines; NOTHING CHANGED (Fri 4 Dec, written at about 13:30 by the clock; read only, from the code of the build b19600a9)
+
+- (1) YES, TODAY: the launcher takes `--optimizer eval_timeout_s=120`, since the workbook's row holds 60 s with the range 1 to 3600. It sets E1's limit of one evaluation for the search and for F1's verify solves (F1 solves through E1 with the run's settings), and the launcher's overrun on its watch arms (2 x the limit, plus the restarts) grows with it. The key is part of the search's identity, so a resume must give the same value.
+- (2) NO CHECK ON THE LAUNCHER'S PATH READS 60: `evaluator.py` 783 binds only the fixed first evaluation that the M2 driver passes (the launcher never passes it), and `tools\hysys_probes\hysys_cs4_first_e1_base.py` 1165 is a bench probe. But `record_check` item 1 fails every `--optimizer` override today (the extra overrides, and a setting set by the launcher), so 120 s needs one more row in item 1's new table of the profile's fixed flags (item 1 of the same message), added only on Haochen's word.
+
 ## Open point 16 of `STRUCTURE.md`: the check's files and its time, ANSWERED; NOTHING BUILT (the advising session's message of 12:47; Fri 4 Dec, answered at about 12:49 by the clock, in one message; read only: `acceptance.py`, `variables.py`, `record_check.py`, `plain_base.py` and `run_search.py` of the night build 5da19c8a, in A-S1's scratch export. The proposal itself is the request line of 3 Dec, 06:01, with its two facts of 07:13, under "Requests to other streams")
 
 - (1) YES, ONLY A-S1'S FILES (`RULES.md` section 4):
