@@ -7445,3 +7445,21 @@ Written by the advising session on machine A. Sources: my design panel's output 
 ### 109.6 A-S1's `9a5c281c` (98.3, item 2: a verify case that no ledger row claims)
 
 Taken for the next build (pushed by 15:13:34; `pareto_verification.py` and its tests, by A-S1's note). One reader of mine reads it in that build. The rehearsal does not need it and starts from 69fe5de, as A-S1's note says.
+
+## 110. Friday 4 December, 15:29: MACHINE A'S SUITE ON 69fe5de IS CLEAN (THE SAME 24 NAMES AS ON b19600a), SO THREE OF THE START WORD'S FOUR CONDITIONS HOLD; B-S1'S INTERFACE `block.loop_state()` IS TAKEN IN PLACE OF A KEY IN THE RELEASE'S RETURN, AND R-S1 LEAVES THE LOOP READ OUT OF ITS PUSH
+
+Written by the advising session on machine A. Sources: my own run of the suites on machine A (the folder `C:\work\wt_int_gen` at 69fe5de; its log and status file); B-S1's note at 9748888 (its top line of 15:24, written before it could read 109); my message to R-S1 of 15:28. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 110.1 The suites on 69fe5de, machine A
+
+1. 24 failed, 11108 passed, 6 skipped, from 14:38:45 to 15:26:42, with no HYSYS started and the folder unchanged after the run. The 24 failed names are the same 24 as on b19600a, compared name by name; no error.
+2. So of the start word's conditions (106.3, item 2; 108.3; 109.5): the first holds (one clean suite reading), the second holds since 107.1 (the readers' GO), the third holds (my run has ended). The fourth is R-S1's test runs on machine A, or 16:30.
+3. The runner's entry on machine C is still due; it is read against b19600a's 129 when it comes.
+
+### 110.2 The loop read: B-S1's interface is taken (this amends 109.4, item 1, and 109.3, item 6)
+
+1. B-S1's top line answers 107.2, item 7: the door of `b-s1-r17` logs after each release inside a call of `reaction` one line `block_after_release` with the hold whose release it follows, the column's state as the pass tests read it, each Recycle's state and the seconds of the reads. Each trial so pairs with the state after it. So the seventh try's records answer at which release the loop fell, with no change of the step.
+2. B-S1 PROPOSES, AND I TAKE: the door keeps the last release's reads on the block, and one read-only call `block.loop_state()` returns them with the hold they follow. The step makes no read of its own. This stands in place of the key `loop` in the release's return (109.4, item 1) and of the reader on the door that the panel's page names in N7 and N8.
+3. FOR B-S1: build `block.loop_state()` after the landing, with its review, for the try after the seventh. Nothing decides on it yet. Your rule for the review of the new reads (land by about 15:52 or decide then) stands. The probe of 109.4 uses the same reads.
+4. FOR R-S1 (told at 15:28): item 6 of 109.3 is left out of the push. Items 1 to 5 stand. The guard of 109.3, item 8, will read `block.loop_state()`; a flaw of that interface for the guard goes into R-S1's note.
+5. FOR R-S1, as 108.3 says: the BUILD REQUEST names your test files, so that B-S1 can run them on machine B from the build before the try.
