@@ -52,7 +52,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "700",  # above 615, the least deadline through search (22.4, item 13)
+            "--deadline-min", "1500",  # above 1455, the least deadline through search (22.4, item 13; 100.2, item 2)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -340,7 +340,7 @@ def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
         (("--stop-after", "basis"), 150.0),
         (("--stop-after", "d0"), 205.0),
         (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
-        (("--stop-after", "search"), 615.0),
+        (("--stop-after", "search"), 1455.0),  # the search's cap of 1080 (amendment 100, 100.2, item 2)
     ],
 )
 def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
@@ -387,7 +387,7 @@ def test_basis_the_reviewer_and_a_live_search_get_the_client_limit_from_the_harn
     assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "audit"}
     assert set(limits.values()) == {"3600"}
     assert asked[:2] == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
-    assert len(asked) == 3 and asked[2][0] == ["*"] and 0 < asked[2][1] <= 240 * 60
+    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1080 * 60  # the search stage's cap
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
     assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0), ("search", "*", 777.0)]
 
@@ -562,7 +562,7 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
     setup = Setup(tmp_path)
     assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search", "--backbone-evals", "5") == 0
     s = setup.argv_of("search")
-    assert s.count("--optimizer") == 1
+    assert s.count("--optimizer") == 2
     assert s[s.index("--optimizer") + 1] == "stopping.hv_window=1000"
     assert s[s.index("--backbone-evals") + 1] == "5"
     others = {c["child"] for c in setup.children()} - {"search"}
@@ -2608,10 +2608,44 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
     setup = _attempt(tmp_path)
     argv = setup.argv("--search-only", kind="test")
-    argv[argv.index("--deadline-min") + 1] = "600"
+    argv[argv.index("--deadline-min") + 1] = "1200"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert float(search[search.index("--deadline-min") + 1]) > 584  # not cut to the stage's 240
+    assert float(search[search.index("--deadline-min") + 1]) > 1184  # not cut to the stage's 1080
+
+
+def test_a_tests_search_line_at_1095_gives_its_search_the_stages_1080(tmp_path):
+    """Amendment 100, 100.2, item 2 (Haochen's word on the set of 98.5, item 1): the search
+    stage's cap is 1080 and a test's search line takes --deadline-min 1095, so that its
+    search gets the cap's 1080 after the audit's reserve of 15, and the audit its own 15."""
+    assert run_case.STAGE_CAP_MIN["search"] == 1080.0 and run_case.RESERVE_MIN == 15.0
+    setup = _attempt(tmp_path)
+    argv = setup.argv("--search-only", kind="test")
+    argv[argv.index("--deadline-min") + 1] = "1095"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert 1079.0 < float(search[search.index("--deadline-min") + 1]) <= 1080.0
+    assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]  # the audit after the search
+
+
+@pytest.mark.parametrize("search_only", [False, True])
+def test_every_search_carries_the_limit_of_one_evaluation_beside_the_plateau_pair(tmp_path, search_only):
+    """Amendment 100, 100.2, item 2 (98.5, item 2): 120 s for one evaluation, in place of the
+    placeholder 60 s, is a fixed flag of the profile: on a development search (a rehearsal)
+    and on a test's search alike, after the plateau pair and before the profile's flags."""
+    if search_only:
+        setup = _attempt(tmp_path)
+        assert _search_only(setup, "--solve-budget", "7") == 0
+    else:
+        setup = Setup(tmp_path)
+        assert setup.main("--stop-after", "search", "--solve-budget", "7") == 0
+        search = setup.argv_of("search")
+        assert search[search.index("--deadline-min") + 1] == "1080"  # a rehearsal's search: the stage's cap
+    s = setup.argv_of("search")
+    assert [s[i + 1] for i, flag in enumerate(s) if flag == "--optimizer"] == ["stopping.hv_window=1000", "eval_timeout_s=120"]
+    assert max(i for i, flag in enumerate(s) if flag == "--optimizer") < s.index("--solve-budget")
+    assert s[s.index("--solve-budget") + 1] == "7"
+    assert run_case.SEARCH_FIXED == ("--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120")
 
 
 @pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
@@ -2829,7 +2863,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 700.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 1500.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -2931,7 +2965,7 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
     assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
-    assert search["limit"] == 700.0 and 600.0 < search["given"] < 700.0
+    assert search["limit"] == 1500.0 and 1400.0 < search["given"] < 1500.0
 
 
 # ---------------------------------------------------------------- amendment 26, 26.8: B-S1's loader at stage checks

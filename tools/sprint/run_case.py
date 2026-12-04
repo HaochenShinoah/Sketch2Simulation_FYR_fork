@@ -42,9 +42,11 @@ this order:
            <run folder>/base --workbook XLSX --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
            --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
-           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON]
-           (the fixed pair keeps the launcher's plateau rule off: a search ends only on
-           its budget; amendment 19, 19.4, point 3)
+           --optimizer eval_timeout_s=120 [--solve-budget N] [--morris-r N]
+           [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
+           launcher's plateau rule off, so a search ends only on its budget, amendment 19,
+           19.4, point 3; the second is the limit of one evaluation, 120 s, amendment
+           100, 100.2, item 2)
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open, with --block-list GENERAL --block-list CASE (the two
@@ -65,8 +67,9 @@ finished base-case attempt of the same command: run_case_command.json with the s
 case and commit, the same SHA-256 of every file a flag names, and dry_run as its last
 stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
 record. It runs no check and no stage before search; search gets all of --deadline-min but
-the audit's reserve (the stage's cap of 240 does not cut it); then audit runs again over
-the whole folder. The attempt's run_case_command.json stays as it is.
+the audit's reserve (the stage's cap of 1080 does not cut it; a test's search line takes
+--deadline-min 1095, so that its search gets those 1080: amendment 100, 100.2, item 2);
+then audit runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
 Flags:
   --kind               development (a development case) or test (a frozen test case)
@@ -141,7 +144,7 @@ names and --fork-from must lie outside it; a page that cannot be read refuses th
 The chain reads the page, never a bench file.
 
 Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 240; fork 95 and d0 50 for every
+then gets up to 15 more), export 10, dry_run 10, search 1080; fork 95 and d0 50 for every
 case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
 each deadline); a stage with no time left is not started, and a reviewer with no time left
@@ -155,7 +158,7 @@ of checks, plus the caps of the stages it runs after checks, plus the reviewer's
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
 below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 615 through search. A test (its deadline is Haochen's word at the tag)
+--stop-after fork, 1455 through search. A test (its deadline is Haochen's word at the tag)
 and --search-only have no such least deadline.
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
@@ -406,7 +409,10 @@ STAGE_CAP_MIN = {
     "accept": 30.0,
     "export": 10.0,
     "dry_run": 10.0,
-    "search": 240.0,
+    # amendment 100, 100.2, item 2: Haochen's word on the set of 98.5, item 1 (with the agents'
+    # waits at their caps, at least three times the need: a search 243, its verification 85,
+    # the trade-off agent 31); a test's search line takes --deadline-min 1095, this and the reserve
+    "search": 1080.0,
     "audit": 15.0,
 }
 REVIEWER_CAP_MIN = 15.0
@@ -457,11 +463,17 @@ BLOCK_SCRIPT = (
 """Run in a child process of its own (read_block_parts): the web wrapper's own reader of the
 two parts of the web block list, which the chain does not import."""
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")
-SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
-"""The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
-launcher's own override that keeps its plateau rule from firing, so that a search of
-record ends only on its budget (amendment 16B, 16B.7, point 2). The numbers of the
-profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
+SEARCH_FIXED: tuple[str, ...] = (
+    "--optimizer", "stopping.hv_window=1000",
+    "--optimizer", "eval_timeout_s=120",
+)
+"""The fixed flags of every search command. The first pair (amendment 19, 19.4, point 3,
+RULED): the launcher's own override that keeps its plateau rule from firing, so that a
+search of record ends only on its budget (amendment 16B, 16B.7, point 2). The second
+(amendment 100, 100.2, item 2; 98.5, item 2): the limit of one evaluation, 120 s in place
+of the placeholder 60 s, a fixed flag of the profile for the tests' search line and the
+run of record alike. The launcher takes --optimizer more than once (each one setting).
+The other numbers of the profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
 SEARCH_RECORD = "run_case_command_search.json"
 USE_FILE = "use_beside_limits.json"
 """Each child's minutes beside its cap (amendment 23, 23.1, point 6, and 23.8, item 8;
