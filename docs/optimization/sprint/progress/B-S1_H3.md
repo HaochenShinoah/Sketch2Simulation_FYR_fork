@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (11:32 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (11:40 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,11 +22,11 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (11:32 UTC, Fri 4 Dec)
+## RESUME (11:40 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
-- No hold stands: B-S1 released its hold of 10:33 UTC at 11:29 UTC, after the fifth try had ended (11:28:02 UTC, the chain's exit 4). The try after it starts from `bdf773f` on the four conditions of amendment 87, 87.4, item 3, and B-S1 asks for a new hold by message before it. This session never touches `C:\work\wt_b_runs` or `runs\`.
+- No hold stands: B-S1 released its hold of 10:33 UTC at 11:29 UTC, after the fifth try had ended (11:28:02 UTC, the chain's exit 4). The try after it starts from `bdf773f` on the four conditions of amendment 87, 87.4, item 3, and the one of amendment 88, 88.2 (or else from the build with R-S1's corrected row), and B-S1 asks for a new hold by message before it. This session never touches `C:\work\wt_b_runs` or `runs\`.
 - On B-S1's word, no pytest on machine B from B-S1's start message of a HYSYS run until its end line. Outside a hold, the light gate: no pytest while a `logs\notes_B\HYSYS_IN_USE_*.md` marker stands or a HYSYS process runs.
 - Usage guard (amendments 83, 84 and 87, 87.5): 77 per cent of the week at 11:20 UTC (74 at 10:05), about 2.5 points an hour; at this rate 88 per cent comes at about 15:45. From 92 per cent every session pauses at a step boundary with its RESUME block written. This session keeps this block current at each step and pauses with it at 92 per cent. (The reset of amendments 65 and 66 was in at 02:20 UTC, at 47 per cent.)
 
@@ -126,6 +126,11 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 88** (`99b6c26b` of `sprint/dec7`, committed at 11:34:06 UTC). This session read all of it at 11:40 UTC, on its timer of 11:39, after `git fetch`. The 6617 lines before it are the same as in this session's copy of the file at `4bc6213a`, and `RULES.md` is unchanged.
+  - 88.1: the readers' verdict on `bdf773f` (the third condition of 87.4, item 3): no path to a false pass in B-S1's (p1) to (p7); one risk, confirmed by the skeptic, that R-S1's cap on a bed's volume (twelve doublings from a search's start) lies below what the third try's bed search needed (15 doublings), so that `reaction_resize`, which passed by rule in the third and fourth try, may go to free rounds.
+  - 88.2: one more condition for the try after the fifth: before its start B-S1 counts, from the step record of `reaction_resize` of the fourth or fifth try, each bed's trials and the doubling at which the first trial within the rule's 1 K of the best exit lies (counts only). Where that doubling is ten or lower for every bed, the try starts from `bdf773f`; otherwise it waits for the night build with R-S1's corrected row and the runner's entry on it.
+  - 88.3: R-S1 raises the row to at least 17 doublings; B-S1 takes further pieces with (r1) to (r5).
+  - No item names this session.
 - **B-S1's message of 11:29 UTC**: the pytest hold of 10:33 UTC ends at 11:29 UTC. The fifth try of the whole case ended at 11:28:02 UTC (the chain's exit 4), and B-S1's census at 11:28:47 UTC shows no marker, no `AspenHysys.exe` and no pytest process. This session may run pytest on machine B again; B-S1 asks for a new hold by message before the next try. No answer is needed.
 - **Amendment 87** (`4bc6213a` of `sprint/dec7`, committed at 11:23:50 UTC). This session read all of it at 11:29 UTC, at B-S1's message, after `git fetch`. The 6582 lines before it are the same as in this session's copy of the file at `4a03374b`, and `RULES.md` is unchanged.
   - 87.1: the suite runner's entries on `9824c1c` (10772 passed, 123 failed, 6 skipped, 6 errors) and on `b40eb5d` (10804 passed, with the same 123 failed, 6 skipped and 6 errors) name no new failure and no new error. B-S1 started the fifth try at 10:40:31 UTC from `9824c1c`.
@@ -568,7 +573,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (11:32 UTC, Fri 4 Dec)
+## State (11:40 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
