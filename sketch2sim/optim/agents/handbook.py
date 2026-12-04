@@ -1542,6 +1542,198 @@ def retrieve(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
     return HandbookTool()(ctx, agent, queries)
 
 
+# -- what each wired agent calls (K-S1's row, task 3; the page, section 5; amendment 121.4) -----
+#
+# A call site imports this module inside its function, only when the switch names its
+# agent, and catches every exception of that import itself (121.4, item 3):
+#
+#     cards = None
+#     if "basis" in ctx.cards:
+#         try:
+#             from sketch2sim.optim.agents import handbook
+#             cards = handbook.basis_cards(ctx, package=..., stages=..., feed_stage=..., column_type=...)
+#         except Exception as error:
+#             retrievals = {"error": type(error).__name__}   # no block, no field cards
+#
+# Each function below returns None when its agent is off (and calls nothing), and otherwise
+# an AgentCards; it never raises: a failure of the retrieval gives an AgentCards with no
+# block, no ids and the record {"error": <the error's class>}.
+
+
+@dataclass(frozen=True)
+class AgentCards:
+    """What a wired agent's call site uses when its cards are on.
+
+    - ``block``: the card block for the user prompt; "" when no card is shown (the prompt
+      is then today's);
+    - ``ids``: the ids the model may name, the enum of its field ``cards``; empty: the field
+      is left out and the schema is today's (121.4, item 2; :meth:`schema`);
+    - ``fields``: the ids per field where the agent has more than one field ``cards`` (the
+      basis agent: ``package`` and ``column``) or a block of part of its ids (A1:
+      ``related``, the ids of its block of related cards);
+    - ``numbers``: the finite numbers of the cards in the block (``low``, ``high``,
+      ``typical``), each once, in the block's order (the reviewer counts them as input
+      numbers in its number check);
+    - ``record``: the mapping for ``run_agent``'s ``retrievals``: the retrieval's ``record``
+      (the ``seq`` values and the ids shown, the mode, the card file's SHA-256, the
+      embedding model); after a failure ``{"error": <the error's class>}``;
+    - ``inputs``: the two keys for the ``inputs`` of the agent's output (:func:`inputs_of`;
+      both None after a failure);
+    - ``retrieval``: the :class:`Retrieval`, or None after a failure; ``error``: the
+      error's class, or None."""
+
+    agent: str
+    block: str
+    ids: tuple[str, ...]
+    fields: Mapping[str, tuple[str, ...]]
+    numbers: tuple[float, ...]
+    record: dict[str, Any]
+    inputs: dict[str, Any]
+    retrieval: Retrieval | None = None
+    error: str | None = None
+
+    def schema(self, name: str | None = None) -> dict[str, Any] | None:
+        """The fragment of a field ``cards`` (:func:`cards_schema`) over :attr:`ids`, or over
+        the ids of the field ``name`` of :attr:`fields`; None when there is no id (leave the
+        field out)."""
+        return cards_schema(self.ids if name is None else self.fields.get(name, ()))
+
+
+def agent_on(ctx: Any, agent: str) -> bool:
+    """Whether the context's switch (``ctx.cards``) names ``agent``, one of :data:`AGENTS`."""
+    names = getattr(ctx, "cards", None) or frozenset()
+    return agent in AGENTS and agent in names
+
+
+def failed_cards(agent: str, error: BaseException | str) -> AgentCards:
+    """What a call site uses after a failure of the retrieval: no block, no id, and the
+    record ``{"error": <the error's class>}`` (121.4, item 3)."""
+    name = error if isinstance(error, str) else type(error).__name__
+    return AgentCards(
+        agent=agent,
+        block="",
+        ids=(),
+        fields=MappingProxyType({}),
+        numbers=(),
+        record={"error": name},
+        inputs={"handbook_cards_sha256": None, "handbook_embedding_model": None},
+        retrieval=None,
+        error=name,
+    )
+
+
+def card_numbers(cards: Iterable[Mapping[str, Any]]) -> tuple[float, ...]:
+    """The finite numbers (``low``, ``high``, ``typical``) of ``cards``, each once, in order."""
+    out: dict[float, None] = {}
+    for card in cards:
+        for name in ("low", "high", "typical"):
+            value = card.get(name)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                out.setdefault(float(value), None)
+    return tuple(out)
+
+
+def _agent_cards(
+    ctx: Any,
+    agent: str,
+    queries: Sequence[CardQuery],
+    shape: Callable[[Retrieval], tuple[str, tuple[str, ...], Mapping[str, tuple[str, ...]], tuple[str, ...]]],
+) -> AgentCards | None:
+    """None when ``agent`` is off; else the retrieval (``ctx.handbook``, or :func:`retrieve`
+    when that is None) shaped for the call site by ``shape``, which gives the block, the ids,
+    the fields and the ids of the block."""
+    if not agent_on(ctx, agent):
+        return None
+    try:
+        handbook = getattr(ctx, "handbook", None) or retrieve
+        got = handbook(ctx, agent, list(queries))
+        block, ids, fields, in_block = shape(got)
+        kept = set(in_block)
+        return AgentCards(
+            agent=agent,
+            block=str(block),
+            ids=tuple(ids),
+            fields=MappingProxyType({name: tuple(value) for name, value in fields.items()}),
+            numbers=card_numbers(card for card in got.cards if card["card_id"] in kept),
+            record=dict(got.record),
+            inputs=inputs_of(got),
+            retrieval=got,
+        )
+    except Exception as error:  # a retrieval never fails a run (121.4, item 3)
+        return failed_cards(agent, error)
+
+
+def basis_cards(
+    ctx: Any, *, package: bool, stages: bool, feed_stage: bool, column_type: str | None
+) -> AgentCards | None:
+    """Step 1 (the basis agent): the queries of the parts that are asked
+    (:func:`basis_queries`; ``package=asks.package``, ``stages=asks.stages``,
+    ``feed_stage=asks.feed_stage``, ``column_type`` the HYSYS type of the asked column).
+    ``fields["package"]``: the ids for ``package.cards``; ``fields["column"]``: the ids for
+    the one ``column.cards`` over ``stage_count`` and ``feed_stage`` together; each field is
+    left out when its ids are empty (``schema("package")``, ``schema("column")``)."""
+    queries = basis_queries(package=package, stages=stages, feed_stage=feed_stage, column_type=column_type)
+
+    def shape(got: Retrieval):
+        package_at = [i for i, query in enumerate(queries) if query.decision == "property_package"]
+        column_at = [i for i, query in enumerate(queries) if query.decision in ("stage_count", "feed_stage")]
+        fields = {"package": ids_for(got, package_at), "column": ids_for(got, column_at)}
+        return got.block, got.ids, fields, got.ids
+
+    return _agent_cards(ctx, "basis", queries, shape)
+
+
+def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
+    """Step 3 (the reviewer): one query per unit kind of the case, with the decision
+    ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the case's
+    units, 121.4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the cards'
+    numbers, which count as input numbers."""
+    queries = reviewer_queries(hysys_types)
+    return _agent_cards(ctx, "reviewer", queries, lambda got: (got.block, got.ids, {}, got.ids))
+
+
+def a1_cards(
+    ctx: Any, slots: Iterable[tuple[str | None, str | None, str]], shown_rows: Iterable[str]
+) -> AgentCards | None:
+    """Step 2 (A1): one query per pair of unit kind and slot that A1 forms (:func:`a1_queries`;
+    ``slots``: (unit kind, HYSYS type, slot name) per slot); ``shown_rows``: the ids of the
+    handbook rows already shown, which stay as they are. ``block``: the tool's other cards,
+    listed apart under :data:`RELATED_HEADING` (:func:`block_without`); ``ids``: every id
+    the tool returned, all of them in the prompt (as a row or in the block), the enum of a
+    variable's ``cards``; ``fields["related"]``: the ids of the block."""
+    queries = a1_queries(slots)
+    rows = tuple(shown_rows)
+
+    def shape(got: Retrieval):
+        block, related = block_without(got, rows)
+        return block, got.ids, {"related": related}, related
+
+    return _agent_cards(ctx, "a1", queries, shape)
+
+
+def builder_cards(ctx: Any, instances: Iterable[tuple[str, str]]) -> AgentCards | None:
+    """Step 4 (the builder, round 0): one query per slot instance that the filler fills
+    (:func:`builder_queries`; ``instances``: (HYSYS type, slot name) per instance, the type
+    ``feed`` for a feed stream's slots). ``ids``: the enum of each proposal's ``cards``."""
+    queries = builder_queries(instances)
+    return _agent_cards(ctx, "builder", queries, lambda got: (got.block, got.ids, {}, got.ids))
+
+
+def with_cards_field(schema: Mapping[str, Any], ids: Sequence[str]) -> dict[str, Any]:
+    """A copy of an object schema with the field ``cards`` (:func:`cards_schema` of ``ids``)
+    added to its ``properties`` and its ``required``, for a per-call copy of a strict schema;
+    when ``ids`` is empty, a plain copy (121.4, item 2: a call that shows no card keeps
+    today's schema). The given schema is never changed."""
+    out = json.loads(json.dumps(schema))
+    fragment = cards_schema(ids)
+    if fragment is None:
+        return out
+    out["properties"] = {**out.get("properties", {}), "cards": fragment}
+    required = [name for name in out.get("required", []) if name != "cards"]
+    out["required"] = [*required, "cards"]
+    return out
+
+
 # -- the self-check (no pytest, no service, nothing started) -----------------------------------
 
 A1_SLOT_NAMES = (
@@ -1630,6 +1822,7 @@ def self_check(out: Callable[[str], None] = print) -> int:
         )
         json.dumps(dict(got.record))
         report(consistent and bool(got.ids), f"stand-in retrieval of {agent}: {len(got.ids)} cards, ids {list(got.ids)}")
+    _self_check_agents(report)
     report(
         EMBED_DEADLINE_S >= 3 * LONGEST_MEASURED_EMBED_S,
         f"the embedding deadline ({EMBED_DEADLINE_S:g} s per request) is at least three times the"
@@ -1656,6 +1849,61 @@ def self_check(out: Callable[[str], None] = print) -> int:
             out(f"     the longest sentence: {longest} characters; cards per topic: {dict(Counter(c.topic for c in loaded.cards))}")
     _self_check_tool(report, out)
     return failures
+
+
+def _self_check_agents(report: Callable[[bool, str], None]) -> None:
+    """What each wired agent calls, over the stand-in: on, off (None, nothing called), and a
+    retrieval that fails (no block, no field, the error's class in the record)."""
+    import types  # noqa: PLC0415
+
+    def context(*names: str, handbook: Callable[..., Any] | None = None) -> Any:
+        return types.SimpleNamespace(log_dir=None, live=False, cards=frozenset(names), handbook=handbook or stand_in())
+
+    on = context(*AGENTS)
+    basis = basis_cards(on, package=True, stages=True, feed_stage=True, column_type="distillation")
+    report(
+        basis is not None
+        and dict(basis.fields) == {"package": ("SI-01",), "column": ("SI-02", "SI-03")}
+        and basis.record["ids"] == ["SI-01", "SI-02", "SI-03"]
+        and basis.schema("package") == cards_schema(["SI-01"])
+        and basis.block.splitlines()[-1] == BLOCK_END,
+        "basis_cards: the block, the ids of package.cards and of column.cards, the record",
+    )
+    reviewer = reviewer_cards(on, ["distillation", "distillation"])
+    report(
+        reviewer is not None
+        and reviewer.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07")
+        and reviewer.numbers == (2.0, 0.4, 0.6, 1.1, 1.6, 10.0, 0.7),
+        "reviewer_cards: one query per unit kind, the ids and the cards' numbers",
+    )
+    a1 = a1_cards(on, [("heater", "heaterop", "outlet_temperature")], ["SI-05"])
+    report(
+        a1 is not None
+        and a1.ids == ("SI-05", "SI-06")
+        and a1.fields["related"] == ("SI-06",)
+        and a1.block.splitlines()[0] == RELATED_HEADING,
+        "a1_cards: the rows shown stay out of the block of related cards; the enum holds both",
+    )
+    builder = builder_cards(on, [("distillation", "start_reflux_ratio")])
+    report(builder is not None and builder.ids == ("SI-04",), "builder_cards: one query per slot instance")
+    off = context()
+    report(
+        basis_cards(off, package=True, stages=True, feed_stage=True, column_type="distillation") is None
+        and reviewer_cards(off, ["distillation"]) is None
+        and a1_cards(off, [("heater", "heaterop", "outlet_temperature")], []) is None
+        and builder_cards(off, [("heaterop", "duty")]) is None
+        and not off.handbook.calls,
+        "an agent that is off gets None and nothing is called",
+    )
+
+    def broken(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
+        raise RuntimeError("a made-up failure")
+
+    failed = builder_cards(context("builder", handbook=broken), [("heaterop", "duty")])
+    report(
+        failed is not None and failed.record == {"error": "RuntimeError"} and failed.block == "" and failed.schema() is None,
+        "a retrieval that fails: no block, no field cards, the error's class in the record",
+    )
 
 
 def _self_check_tool(report: Callable[[bool, str], None], out: Callable[[str], None]) -> None:
@@ -1761,6 +2009,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 __all__ = [
     "AGENTS",
     "ANY",
+    "AgentCards",
     "BLOCK_END",
     "BLOCK_HEADING",
     "CARDS_CSV",
@@ -1819,18 +2068,24 @@ __all__ = [
     "VECTORS_FILE",
     "VECTOR_DECIMALS",
     "VECTOR_KEYS",
+    "a1_cards",
     "a1_queries",
+    "agent_on",
     "assemble",
+    "basis_cards",
     "basis_queries",
     "block_without",
+    "builder_cards",
     "builder_queries",
     "card_embed_text",
     "card_file_digest",
     "card_from_row",
+    "card_numbers",
     "cards_schema",
     "deadline_for",
     "exact_matches",
     "exact_returned",
+    "failed_cards",
     "ids_for",
     "inputs_of",
     "live_problem",
@@ -1845,10 +2100,12 @@ __all__ = [
     "render_block",
     "resolve",
     "retrieve",
+    "reviewer_cards",
     "reviewer_queries",
     "self_check",
     "stand_in",
     "unit_kind_of_type",
+    "with_cards_field",
     "write_fixture_files",
     "write_vectors",
 ]
