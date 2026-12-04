@@ -15,10 +15,13 @@ added):
   ``queries`` is a list of tuples of three strings or None, in the order (``unit_kind``,
   ``hysys_type``, ``decision``) (:class:`CardQuery` is a named tuple of that shape). It
   returns one :class:`Retrieval`.
-- No wired module imports this module at module level. Where ``ctx.cards`` names the agent
-  and ``ctx.handbook`` is None, the agent imports it inside its function and calls
-  :func:`retrieve`. Tests pass a stand-in callable (:func:`stand_in` gives one that
-  returns fixed made-up cards without any service and without any file).
+- No wired module imports this module at module level. A wired call site calls the
+  harness's ``retrieve_cards`` (B-S2's): it returns None when ``ctx.cards`` does not name
+  the agent, imports this module inside the function only when it does and
+  ``ctx.handbook`` is None, and catches every exception of that import and of the
+  retrieval (the harness's failed retrieval; this module adds no failure of its own).
+  Tests pass a stand-in callable (:func:`stand_in` gives one that returns fixed made-up
+  cards without any service and without any file).
 
 THE QUERY is built by code from closed fields only: the unit kind, the HYSYS type and the
 name of the decision (the helpers :func:`basis_queries`, :func:`a1_queries`,
@@ -28,8 +31,8 @@ an identifier (:data:`FIELD_SHAPE`) is refused, and that query returns no card. 
 agent has one table (:data:`TABLES`) that maps its decision names to a topic of
 :data:`TOPICS` and, where the decision fixes it, a unit kind of :data:`UNIT_KINDS`; the
 unit kind is otherwise the query's own, or the kind of its HYSYS type
-(:data:`TYPE_KIND`), or ``any``. The reviewer's one decision, ``review``, maps to every
-topic of the unit kind.
+(:data:`TYPE_KIND`, then :data:`EXTRA_TYPE_KIND`), or ``any``. The reviewer's one
+decision, ``review``, maps to every topic of the unit kind.
 
 THE LOADER (:func:`load_cards`) reads the card file, the fixed list and the file of rules
 left out. It refuses a card whose source and locator are not on the fixed list
@@ -39,8 +42,10 @@ refusal is one line of ``problems``. A file that cannot be read as a whole (miss
 other columns, a repeated id, too many cards) shows no card at all.
 
 THE TWO STAGES. Stage 1, in code: the cards whose ``unit_kind`` (or ``any``) and
-``topic`` match the resolved query exactly; no service. Stage 2: the nearest other cards
-by cosine similarity of embeddings, up to :data:`K_NEAREST`, ties by ``card_id``. The
+``topic`` match the resolved query exactly; no service; an exact card is never cut (the
+page, section 3, item 10). Stage 2: the nearest other cards by cosine similarity of
+embeddings, up to :data:`K_NEAREST`, ties by ``card_id``; the two caps bound these cards
+only (:data:`MAX_CARDS_PER_DECISION`, :data:`MAX_CARDS_PER_CALL`). The
 embeddings come from the fork's ``embed_texts`` with the fork's embedding model, behind the
 guard of a live call (:func:`live_problem`: the context's live flag,
 ``S2S_OPTIM_LIVE_LLM=1``, no pytest); an injected embedder is a stand-in and needs no
@@ -174,10 +179,20 @@ TYPE_KIND: Mapping[str, str] = MappingProxyType(
 )
 """The unit kind of each HYSYS type name: a copy of A1's ``KIND_OF_TYPE``
 (``agents/a1_variables.py``), which this module does not import (a test and the
-self-check pin the copy). Another type name has no kind here: its query takes the
-query's own unit kind, or ``any``."""
+self-check pin the copy). A type that A1 gives no slot has its kind in
+:data:`EXTRA_TYPE_KIND`; another type name has no kind here: its query takes the query's
+own unit kind, or ``any``."""
 
-UNIT_KINDS: tuple[str, ...] = (*dict.fromkeys(TYPE_KIND.values()), "air_cooler", ANY)
+EXTRA_TYPE_KIND: Mapping[str, str] = MappingProxyType({"aircoolerop": "air_cooler"})
+"""HYSYS types that A1 gives no slot but whose unit kind is on the closed list: the fork's
+air cooler (``aircoolerop``), of the kind ``air_cooler``, which rows HX-09 and UT-07 use.
+:func:`unit_kind_of_type` reads :data:`TYPE_KIND` first, then this mapping."""
+
+UNIT_KINDS: tuple[str, ...] = (
+    *dict.fromkeys(TYPE_KIND.values()),
+    *dict.fromkeys(EXTRA_TYPE_KIND.values()),
+    ANY,
+)
 """The closed list of ``unit_kind`` (section 3, item 4): the values of A1's
 ``KIND_OF_TYPE`` (heater, cooler, pump, compressor, valve, vessel, mixer, tee, pfr,
 column, recycle), plus ``air_cooler`` (rows HX-09 and UT-07 use it), plus ``any`` (a card
@@ -317,36 +332,47 @@ the column's pressures and its condensing temperature follow one rule (the coola
 K_NEAREST = 3
 """Stage 2: at most this many nearest other cards per query (the page's ``k``)."""
 MAX_CARDS_PER_DECISION = 3000
-"""A safety net (``RULES.md`` rule 24): the most cards returned for one query. Set at
-three times a case-free bound: the reviewer's ``review`` returns every card of a unit
-kind and of ``any``, which can be most of the file (K-S2's fixed list holds 567 rules, the
-largest groups on columns and exchangers; a file of about a thousand cards is expected).
-The self-check checks it against the card file of the commit."""
+"""A safety net (``RULES.md`` rule 24) that bounds the stage-2 cards of one query only: a
+query's nearest cards number at most :func:`nearest_budget` of its exact count, that is
+``min(K_NEAREST, max(0, MAX_CARDS_PER_DECISION - <its exact count>))``. An exact card is
+never cut (the page, section 3, item 10): when the exact cards alone pass the cap, all are
+shown and the query's log line writes ``over_cap`` true beside the counts and the caps.
+Set at three times a case-free bound: the reviewer's ``review`` returns every card of a
+unit kind and of ``any`` (K-S2's fixed list holds 567 rules, the largest groups on columns
+and exchangers; a file of about a thousand cards is expected). Where the commit's card
+file is in the tree, the self-check and a test check that this cap is at least three
+times its bound (:func:`cap_bounds`)."""
 MAX_CARDS_PER_CALL = 3000
-"""A safety net (``RULES.md`` rule 24): the most cards of one agent call's block. Set at
-three times a case-free bound: every card of the file in one reviewer call (a file of
-about a thousand cards). Stage-2 cards are cut first. The self-check checks it against
-the card file of the commit."""
+"""A safety net (``RULES.md`` rule 24) that bounds the stage-2 cards of one agent call
+only: past it, stage-2 cards are cut, lowest score first, then by ``card_id``. An exact
+card is never cut: when the exact cards alone pass the cap, all are shown and the call's
+log lines write ``over_cap`` true. Set at three times a case-free bound: every card of the
+file in one reviewer call (a file of about a thousand cards). Where the commit's card file
+is in the tree, the self-check and a test check that this cap is at least three times its
+number of cards (:func:`cap_bounds`)."""
 MAX_SENTENCE_CHARS = 300
 """The longest ``text`` of a card, in characters (about fifty words): one sentence in our
 own words with its condition and its numbers; no paragraph of a book fits in it."""
 LONGEST_MEASURED_EMBED_S = 16.9
 """The longest embedding call measured so far, in seconds: B-S2's live call of the fork's
-``embed_texts`` on machine A, one request of 256 texts, no error (its note, 4 Dec, about
-18:10 UTC). C-R's call on machine C is not measured yet; a longer one raises this figure
-and with it :data:`EMBED_DEADLINE_S`."""
+``embed_texts`` on machine A, one request of 256 texts, no error (its record
+``logs/notes_A/b-s2_embed_1/embed_call.json`` in the main checkout, read to one decimal; its
+note, 4 Dec, about 18:10 UTC). C-R's call on machine C is not measured yet; a longer one
+raises this figure and with it :data:`EMBED_DEADLINE_S`."""
 EMBED_DEADLINE_S = 60.0
 """The deadline of an agent call's one embedding call, in seconds per request that the
 call sends (``embed_texts`` sends one request per :data:`EMBED_BATCH` texts, one after the
-other): at least three times the longest measured call (``RULES.md`` rule 24; the page,
-section 3, item 5). A call of an agent call's few queries alone is one request, so 60 s;
-the first call of a run, which also embeds every card, gets 60 s per request it sends."""
+other). The rule: at least three times the longest measured call (``RULES.md`` rule 24; the
+page, section 3, item 5, as amended at 121); its source is the measured call of
+:data:`LONGEST_MEASURED_EMBED_S` (``logs/notes_A/b-s2_embed_1/embed_call.json``). A call of
+an agent call's few queries alone is one request, so 60 s; the first call of a run, which
+also embeds every card, gets 60 s per request it sends."""
 EMBED_BATCH = 256
 """The texts per request of the fork's ``embed_texts`` (a copy of its batch size)."""
-MAX_CARDS_IN_FILE = 3000
-"""A safety net: a card file with more cards is refused. Three times the file expected:
-K-S2's fixed list holds 567 rules in the two books' tables and lists; most rules become
-one card and some several, about a thousand cards."""
+MAX_CARDS_IN_FILE = MAX_CARDS_PER_CALL
+"""A safety net: a card file with more cards is refused. Equal to
+:data:`MAX_CARDS_PER_CALL`, so that a reviewer call over the whole file never passes the
+call's cap."""
 MAX_LABEL_CHARS = 64
 """The longest ``quantity`` and ``unit`` of a card (both reach the prompt; the 27 rows'
 longest quantity has 30 characters)."""
@@ -446,8 +472,11 @@ class Retrieval:
 
 
 def unit_kind_of_type(hysys_type: str | None) -> str | None:
-    """The unit kind of a HYSYS type name (:data:`TYPE_KIND`), or None."""
-    return TYPE_KIND.get(hysys_type) if isinstance(hysys_type, str) else None
+    """The unit kind of a HYSYS type name (:data:`TYPE_KIND`, then
+    :data:`EXTRA_TYPE_KIND`), or None."""
+    if not isinstance(hysys_type, str):
+        return None
+    return TYPE_KIND.get(hysys_type) or EXTRA_TYPE_KIND.get(hysys_type)
 
 
 def query_problem(query: Any) -> str | None:
@@ -511,17 +540,19 @@ def render_block(cards: Sequence[Mapping[str, Any]], heading: str = BLOCK_HEADIN
 
 
 def block_without(
-    retrieval: Retrieval, exclude: Iterable[str], heading: str = RELATED_HEADING
+    retrieval: Any, exclude: Iterable[str], heading: str = RELATED_HEADING
 ) -> tuple[str, tuple[str, ...]]:
     """A1's block of related cards (section 5, step 2): the cards of ``retrieval`` whose ids
     are not in ``exclude`` (the handbook rows already shown), in the block's order, under
-    ``heading``; and their ids. ("", ()) when none is left."""
+    ``heading``; and their ids. ("", ()) when none is left. Like :func:`ids_for` and
+    :func:`inputs_of`, it reads only ``cards``, ``by_query`` or ``record``, so it works on
+    the harness's failed retrieval as well (no card)."""
     skip = set(exclude)
     kept = [card for card in retrieval.cards if card["card_id"] not in skip]
     return render_block(kept, heading), tuple(card["card_id"] for card in kept)
 
 
-def ids_for(retrieval: Retrieval, indexes: Iterable[int]) -> tuple[str, ...]:
+def ids_for(retrieval: Any, indexes: Iterable[int]) -> tuple[str, ...]:
     """The ids shown for the queries ``indexes``, in query order, each once (the basis
     agent's one ``column.cards`` covers ``stage_count`` and ``feed_stage`` together)."""
     out: dict[str, None] = {}
@@ -540,13 +571,17 @@ def cards_schema(ids: Sequence[str]) -> dict[str, Any] | None:
     return {"type": "array", "items": {"type": "string", "enum": list(dict.fromkeys(ids))}}
 
 
-def inputs_of(retrieval: Retrieval) -> dict[str, Any]:
+def inputs_of(retrieval: Any) -> dict[str, Any]:
     """The two keys that go into the ``inputs`` of a wired agent's output when the agent
     is on (section 3, item 8): the card file's SHA-256 and the embedding model (None when
-    no embedding was used)."""
+    no embedding was used; both None for a record without them, such as the harness's
+    failed retrieval's)."""
+    record = getattr(retrieval, "record", None)
+    if not isinstance(record, Mapping):
+        record = {}
     return {
-        "handbook_cards_sha256": retrieval.record.get("card_file_sha256"),
-        "handbook_embedding_model": retrieval.record.get("embedding_model"),
+        "handbook_cards_sha256": record.get("card_file_sha256"),
+        "handbook_embedding_model": record.get("embedding_model"),
     }
 
 
@@ -579,9 +614,10 @@ def a1_queries(slots: Iterable[tuple[str | None, str | None, str]]) -> list[Card
 
 
 def reviewer_queries(hysys_types: Iterable[str]) -> list[CardQuery]:
-    """Step 3: one query per unit kind of the case (the kind of each HYSYS type of the unit
-    view), with the decision ``review``; the first HYSYS type of a kind is kept. A type of
-    no known kind is its own query, which matches the ``any`` cards."""
+    """Step 3: one query per unit kind of the case (the kind of each HYSYS type of the
+    ``structure_operations`` of the D0 record that ``acceptance.json`` hashes; the page,
+    section 5, step 3), with the decision ``review``; the first HYSYS type of a kind is
+    kept. A type of no known kind is its own query, which matches the ``any`` cards."""
     out: dict[str, CardQuery] = {}
     for hysys_type in hysys_types:
         kind = unit_kind_of_type(hysys_type)
@@ -615,31 +651,41 @@ def assemble(
     seqs: Sequence[int],
     card_file_sha256: str | None,
     embedding_model: str | None,
+    max_cards_per_call: int | None = None,
 ) -> tuple[Retrieval, list[list[str]]]:
     """One :class:`Retrieval` from the cards returned per query, and per query the ids cut
-    by :data:`MAX_CARDS_PER_CALL` (a safety net: stage-2 cards first, lowest score first;
-    then exact cards from the end of the block)."""
+    by the call's cap (:data:`MAX_CARDS_PER_CALL` unless ``max_cards_per_call`` is given).
+
+    An exact card is never cut (the page, section 3, item 10): a card that any query
+    returned as an exact match is shown as ``exact``, with no score, under the first query
+    that matched it exactly, at the place where it was first seen. Only the other cards
+    (stage 2) are cut, lowest score first, then by ``card_id``, at most as many as pass the
+    cap; when the exact cards alone pass it, all of them are shown."""
+    cap = MAX_CARDS_PER_CALL if max_cards_per_call is None else max_cards_per_call
+    exact_at: dict[str, int] = {}
+    for index, item in enumerate(returned):
+        for card, stage, _ in item.cards:
+            if stage == STAGE_EXACT:
+                exact_at.setdefault(card.card_id, index)
     order: list[tuple[int, Card, str, float | None]] = []
     seen: set[str] = set()
     for index, item in enumerate(returned):
         for card, stage, score in item.cards:
-            if card.card_id not in seen:
-                seen.add(card.card_id)
+            if card.card_id in seen:
+                continue
+            seen.add(card.card_id)
+            if card.card_id in exact_at:
+                order.append((exact_at[card.card_id], card, STAGE_EXACT, None))
+            else:
                 order.append((index, card, stage, score))
     cut: set[str] = set()
-    excess = len(order) - MAX_CARDS_PER_CALL
+    excess = len(order) - cap
     if excess > 0:
-        nearest = sorted(
-            (entry for entry in order if entry[2] == STAGE_NEAREST),
+        others = sorted(
+            (entry for entry in order if entry[1].card_id not in exact_at),
             key=lambda e: (e[3] if e[3] is not None else float("-inf"), e[1].card_id),
         )
-        for entry in nearest[:excess]:
-            cut.add(entry[1].card_id)
-        rest = excess - len(cut)
-        if rest > 0:
-            exact = [entry for entry in order if entry[2] == STAGE_EXACT]
-            for entry in exact[-rest:]:
-                cut.add(entry[1].card_id)
+        cut = {entry[1].card_id for entry in others[:excess]}
     shown = [entry for entry in order if entry[1].card_id not in cut]
     cards = tuple(
         {**card.as_prompt(), "query": index, "stage": stage, "score": score}
@@ -673,16 +719,58 @@ def assemble(
 
 
 def exact_returned(cards: Sequence[Card], agent: str, queries: Sequence[Any]) -> list[Returned]:
-    """Stage 1 for every query, each capped at :data:`MAX_CARDS_PER_DECISION` (a safety
-    net: the cards past it, at the end of the file's order, are not returned)."""
+    """Stage 1 for every query: every exact match, uncut (an exact card is never cut)."""
     out = []
     for query in queries:
         resolved = resolve(agent, query)
         if resolved.problem is not None:
             out.append(Returned(resolved, ()))
             continue
-        found = exact_matches(cards, resolved.unit_kind, resolved.topic)[:MAX_CARDS_PER_DECISION]
+        found = exact_matches(cards, resolved.unit_kind, resolved.topic)
         out.append(Returned(resolved, tuple((card, STAGE_EXACT, None) for card in found)))
+    return out
+
+
+def nearest_budget(exact_count: int) -> int:
+    """How many stage-2 cards a query with ``exact_count`` exact cards may get:
+    ``min(K_NEAREST, max(0, MAX_CARDS_PER_DECISION - exact_count))``."""
+    return min(K_NEAREST, max(0, MAX_CARDS_PER_DECISION - exact_count))
+
+
+def over_caps(returned: Sequence[Returned]) -> list[bool]:
+    """Per query, whether exact cards alone pass a cap: the query's own exact cards pass
+    :data:`MAX_CARDS_PER_DECISION`, or the call's exact cards (each once) pass
+    :data:`MAX_CARDS_PER_CALL`. They are all shown; the log line writes ``over_cap``."""
+    exact = [[card.card_id for card, stage, _ in item.cards if stage == STAGE_EXACT] for item in returned]
+    call_over = len({card_id for ids in exact for card_id in ids}) > MAX_CARDS_PER_CALL
+    return [call_over or len(ids) > MAX_CARDS_PER_DECISION for ids in exact]
+
+
+def cap_bounds(cards: Sequence[Card]) -> tuple[int, int]:
+    """The case-free bounds of a card file that the two caps must hold three times
+    (``RULES.md`` rule 24): ``bound_per_decision``, the largest number of cards whose
+    ``unit_kind`` is ``k`` or ``any``, over every ``k`` of :data:`UNIT_KINDS` but ``any``
+    (the reviewer's ``review`` of one unit kind returns them all), and ``bound_per_call``,
+    the number of cards (a reviewer call over every kind)."""
+    kinds = [kind for kind in UNIT_KINDS if kind != ANY]
+    per_decision = max((sum(1 for c in cards if c.unit_kind in (kind, ANY)) for kind in kinds), default=0)
+    return per_decision, len(cards)
+
+
+def cap_margin_problems(
+    cards: Sequence[Card], *, per_decision: int | None = None, per_call: int | None = None
+) -> list[str]:
+    """Why the caps (:data:`MAX_CARDS_PER_DECISION` and :data:`MAX_CARDS_PER_CALL`, or the
+    figures given) are not at least three times the bounds of ``cards``
+    (:func:`cap_bounds`); empty when they are."""
+    per_decision = MAX_CARDS_PER_DECISION if per_decision is None else per_decision
+    per_call = MAX_CARDS_PER_CALL if per_call is None else per_call
+    bound_per_decision, bound_per_call = cap_bounds(cards)
+    out = []
+    if 3 * bound_per_decision > per_decision:
+        out.append(f"the cap per decision ({per_decision}) is below three times bound_per_decision ({bound_per_decision})")
+    if 3 * bound_per_call > per_call:
+        out.append(f"the cap per call ({per_call}) is below three times bound_per_call ({bound_per_call})")
     return out
 
 
@@ -1159,9 +1247,12 @@ LOG_FIELDS = (
     "problem",
     "returned",
     "cut",
+    "cards_for_query",
+    "cards_for_call",
     "k",
     "max_cards_per_decision",
     "max_cards_per_call",
+    "over_cap",
     "mode",
     "embedding_model",
     "deadline_s",
@@ -1176,8 +1267,11 @@ LOG_FIELDS = (
 query's index in its agent call and the number of queries of the call; the query's three
 fields (a field that is not an identifier is written as null); the unit kind and the
 topic it looked under; the problem that kept it from any card; the cards returned and
-shown, each ``card_id``, ``stage`` and ``score``; the ids cut by a cap; the settings
-``k`` and the two caps (amendment 121, section 4, item 5); ``mode``; the embedding model; the
+shown, each ``card_id``, ``stage`` and ``score``; the ids cut by the call's cap (stage-2
+cards only); the number of cards shown for the query and in the call; beside them the
+settings ``k`` and the two caps (amendment 121, section 4, item 5), and ``over_cap``, true
+when exact cards alone pass a cap and are all shown (:func:`over_caps`); ``mode``; the
+embedding model; the
 embedding call's deadline and latency in seconds (null when no call was made) and its
 error (or why no call ran); the number of texts the call embedded; the card file's
 SHA-256; the card file's error; the number of cards the loader refused."""
@@ -1361,7 +1455,7 @@ class HandbookTool:
         returned = [
             Returned(
                 item,
-                tuple((card, STAGE_EXACT, None) for card in matched[index][:MAX_CARDS_PER_DECISION])
+                tuple((card, STAGE_EXACT, None) for card in matched[index])
                 + tuple((card, STAGE_NEAREST, score) for card, score in two.nearest.get(index, ())),
             )
             for index, item in enumerate(resolved)
@@ -1373,8 +1467,7 @@ class HandbookTool:
             card_file_sha256=loaded.sha256,
             embedding_model=two.model,
         )
-        capped = [[card.card_id for card in found[MAX_CARDS_PER_DECISION:]] for found in matched]
-        seqs = self._log(log_dir, agent, queries, returned, [a + b for a, b in zip(capped, cut)], two, loaded)
+        seqs = self._log(log_dir, agent, queries, returned, cut, len(retrieval.ids), two, loaded)
         return replace(retrieval, seqs=seqs, record={**retrieval.record, "seqs": list(seqs)})
 
     def _model(self) -> str:
@@ -1389,11 +1482,11 @@ class HandbookTool:
     def _keep_pin(self, log_dir: Path, model: str) -> None:
         keeper = self.pin_keeper
         if keeper is None:
-            from sketch2sim.optim.agents import _harness  # noqa: PLC0415
-
-            keeper = getattr(_harness, "keep_embedding_pin", None)
-            if keeper is None:
-                raise RuntimeError("the harness has no keep_embedding_pin in this build")
+            try:
+                from sketch2sim.optim.agents._harness import keep_embedding_pin  # noqa: PLC0415
+            except ImportError as error:
+                raise RuntimeError("the harness has no keep_embedding_pin in this build") from error
+            keeper = keep_embedding_pin
         keeper(log_dir, model)
 
     def _stage_two(
@@ -1461,6 +1554,7 @@ class HandbookTool:
                     card_vectors,
                     query_vectors[texts_of[index]],
                     (card.card_id for card in matched[index]),
+                    k=nearest_budget(len(matched[index])),
                 )
                 for index in wanted
             }
@@ -1479,6 +1573,7 @@ class HandbookTool:
         queries: tuple[Any, ...],
         returned: list[Returned],
         cut: list[list[str]],
+        shown_in_call: int,
         two: StageTwo,
         loaded: Loaded,
     ) -> tuple[int, ...]:
@@ -1487,9 +1582,15 @@ class HandbookTool:
         if log_dir is None or not queries:
             return ()
         now = _utc_now()
+        over = over_caps(returned)
         lines = []
         for index, (query, item) in enumerate(zip(queries, returned)):
             gone = set(cut[index])
+            shown = [
+                {"card_id": card.card_id, "stage": stage, "score": score}
+                for card, stage, score in item.cards
+                if card.card_id not in gone
+            ]
             lines.append(
                 {
                     "time_utc": now,
@@ -1500,15 +1601,14 @@ class HandbookTool:
                     "match_unit_kind": item.resolved.unit_kind,
                     "match_topic": item.resolved.topic,
                     "problem": item.resolved.problem,
-                    "returned": [
-                        {"card_id": card.card_id, "stage": stage, "score": score}
-                        for card, stage, score in item.cards
-                        if card.card_id not in gone
-                    ],
+                    "returned": shown,
                     "cut": list(cut[index]),
+                    "cards_for_query": len(shown),
+                    "cards_for_call": shown_in_call,
                     "k": K_NEAREST,
                     "max_cards_per_decision": MAX_CARDS_PER_DECISION,
                     "max_cards_per_call": MAX_CARDS_PER_CALL,
+                    "over_cap": over[index],
                     "mode": two.mode,
                     "embedding_model": two.model,
                     "deadline_s": two.deadline_s,
@@ -1548,22 +1648,16 @@ def retrieve(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
     return HandbookTool()(ctx, agent, queries)
 
 
-# -- what each wired agent calls (K-S1's row, task 3; the page, section 5; amendment 121, section 4) -----
+# -- what each wired agent calls (K-S1's row, task 3; the page, section 5) --------------------
 #
-# A call site imports this module inside its function, only when the switch names its
-# agent, and catches every exception of that import itself (amendment 121, section 4, item 3):
-#
-#     cards = None
-#     if "basis" in ctx.cards:
-#         try:
-#             from sketch2sim.optim.agents import handbook
-#             cards = handbook.basis_cards(ctx, package=..., stages=..., feed_stage=..., column_type=...)
-#         except Exception as error:
-#             retrievals = {"error": type(error).__name__}   # no block, no field cards
-#
-# Each function below returns None when its agent is off (and calls nothing), and otherwise
-# an AgentCards; it never raises: a failure of the retrieval gives an AgentCards with no
-# block, no ids and the record {"error": <the error's class>}.
+# A wired call site calls the harness's retrieve_cards(ctx, agent, queries) (B-S2's hook): it
+# returns None when the switch does not name the agent (and calls nothing), imports this
+# module inside the function only when it does, and catches every exception of that import
+# and of the retrieval, giving the harness's failed retrieval: no card and no block, and a
+# record that names the error's class (amendment 121, section 4, item 3). This module adds no
+# failure of its own. The functions below build each agent's queries, call retrieve_cards
+# themselves, and shape what comes back (a retrieval, or the harness's failed retrieval) for
+# the call site: the block, the ids for the field cards, the record and the inputs.
 
 
 @dataclass(frozen=True)
@@ -1582,11 +1676,11 @@ class AgentCards:
       numbers in its number check);
     - ``record``: the mapping for ``run_agent``'s ``retrievals``: the retrieval's ``record``
       (the ``seq`` values and the ids shown, the mode, the card file's SHA-256, the
-      embedding model); after a failure ``{"error": <the error's class>}``;
+      embedding model); after a failure, the record of the harness's failed retrieval;
     - ``inputs``: the two keys for the ``inputs`` of the agent's output (:func:`inputs_of`;
       both None after a failure);
-    - ``retrieval``: the :class:`Retrieval`, or None after a failure; ``error``: the
-      error's class, or None."""
+    - ``retrieval``: what ``retrieve_cards`` returned (a :class:`Retrieval`, or the
+      harness's failed retrieval); ``error``: the error's class after a failure, else None."""
 
     agent: str
     block: str
@@ -1595,7 +1689,7 @@ class AgentCards:
     numbers: tuple[float, ...]
     record: dict[str, Any]
     inputs: dict[str, Any]
-    retrieval: Retrieval | None = None
+    retrieval: Any = None
     error: str | None = None
 
     def schema(self, name: str | None = None) -> dict[str, Any] | None:
@@ -1611,21 +1705,28 @@ def agent_on(ctx: Any, agent: str) -> bool:
     return agent in AGENTS and agent in names
 
 
-def failed_cards(agent: str, error: BaseException | str) -> AgentCards:
-    """What a call site uses after a failure of the retrieval: no block, no id, and the
-    record ``{"error": <the error's class>}`` (amendment 121, section 4, item 3)."""
-    name = error if isinstance(error, str) else type(error).__name__
-    return AgentCards(
-        agent=agent,
-        block="",
-        ids=(),
-        fields=MappingProxyType({}),
-        numbers=(),
-        record={"error": name},
-        inputs={"handbook_cards_sha256": None, "handbook_embedding_model": None},
-        retrieval=None,
-        error=name,
-    )
+def harness_retrieve_cards() -> Callable[..., Any] | None:
+    """The harness's ``retrieve_cards`` (B-S2's hook, in every build that holds this
+    module's contract), or None in a tree without it (where no context has a switch)."""
+    try:
+        from sketch2sim.optim.agents._harness import retrieve_cards  # noqa: PLC0415
+    except ImportError:
+        return None
+    return retrieve_cards
+
+
+def error_of(retrieval: Any) -> str | None:
+    """The error's class that the harness's failed retrieval names (its ``error``, or its
+    record's ``error_class`` or ``error``), or None for a retrieval."""
+    error = getattr(retrieval, "error", None)
+    if isinstance(error, str):
+        return error
+    record = getattr(retrieval, "record", None)
+    if isinstance(record, Mapping):
+        for key in ("error_class", "error"):
+            if isinstance(record.get(key), str):
+                return record[key]
+    return None
 
 
 def card_numbers(cards: Iterable[Mapping[str, Any]]) -> tuple[float, ...]:
@@ -1643,30 +1744,34 @@ def _agent_cards(
     ctx: Any,
     agent: str,
     queries: Sequence[CardQuery],
-    shape: Callable[[Retrieval], tuple[str, tuple[str, ...], Mapping[str, tuple[str, ...]], tuple[str, ...]]],
+    shape: Callable[[Any], tuple[str, tuple[str, ...], Mapping[str, tuple[str, ...]], tuple[str, ...]]],
 ) -> AgentCards | None:
-    """None when ``agent`` is off; else the retrieval (``ctx.handbook``, or :func:`retrieve`
-    when that is None) shaped for the call site by ``shape``, which gives the block, the ids,
-    the fields and the ids of the block."""
+    """None when ``agent`` is off (nothing is called), or in a tree without the harness's
+    ``retrieve_cards``; else what ``retrieve_cards`` returns (a retrieval, or the harness's
+    failed retrieval) shaped for the call site by ``shape``, which gives the block, the ids,
+    the fields and the ids of the block. It catches nothing itself: ``retrieve_cards``
+    catches every exception of the import and of the retrieval."""
     if not agent_on(ctx, agent):
         return None
-    try:
-        handbook = getattr(ctx, "handbook", None) or retrieve
-        got = handbook(ctx, agent, list(queries))
-        block, ids, fields, in_block = shape(got)
-        kept = set(in_block)
-        return AgentCards(
-            agent=agent,
-            block=str(block),
-            ids=tuple(ids),
-            fields=MappingProxyType({name: tuple(value) for name, value in fields.items()}),
-            numbers=card_numbers(card for card in got.cards if card["card_id"] in kept),
-            record=dict(got.record),
-            inputs=inputs_of(got),
-            retrieval=got,
-        )
-    except Exception as error:  # a retrieval never fails a run (amendment 121, section 4, item 3)
-        return failed_cards(agent, error)
+    retrieve_cards = harness_retrieve_cards()
+    if retrieve_cards is None:
+        return None
+    got = retrieve_cards(ctx, agent, list(queries))
+    if got is None:
+        return None
+    block, ids, fields, in_block = shape(got)
+    kept = set(in_block)
+    return AgentCards(
+        agent=agent,
+        block=str(block),
+        ids=tuple(ids),
+        fields=MappingProxyType({name: tuple(value) for name, value in fields.items()}),
+        numbers=card_numbers(card for card in got.cards if card.get("card_id") in kept),
+        record=dict(got.record),
+        inputs=inputs_of(got),
+        retrieval=got,
+        error=error_of(got),
+    )
 
 
 def basis_cards(
@@ -1680,7 +1785,7 @@ def basis_cards(
     left out when its ids are empty (``schema("package")``, ``schema("column")``)."""
     queries = basis_queries(package=package, stages=stages, feed_stage=feed_stage, column_type=column_type)
 
-    def shape(got: Retrieval):
+    def shape(got: Any):
         package_at = [i for i, query in enumerate(queries) if query.decision == "property_package"]
         column_at = [i for i, query in enumerate(queries) if query.decision in ("stage_count", "feed_stage")]
         fields = {"package": ids_for(got, package_at), "column": ids_for(got, column_at)}
@@ -1691,9 +1796,10 @@ def basis_cards(
 
 def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
     """Step 3 (the reviewer): one query per unit kind of the case, with the decision
-    ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the case's
-    units, amendment 121, section 4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the cards'
-    numbers, which count as input numbers."""
+    ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the
+    ``structure_operations`` of the D0 record that ``acceptance.json`` hashes; amendment
+    121, section 4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the
+    cards' numbers, which count as input numbers."""
     queries = reviewer_queries(hysys_types)
     return _agent_cards(ctx, "reviewer", queries, lambda got: (got.block, got.ids, {}, got.ids))
 
@@ -1710,7 +1816,7 @@ def a1_cards(
     queries = a1_queries(slots)
     rows = tuple(shown_rows)
 
-    def shape(got: Retrieval):
+    def shape(got: Any):
         block, related = block_without(got, rows)
         return block, got.ids, {"related": related}, related
 
@@ -1757,10 +1863,13 @@ A1_SLOT_NAMES = (
 
 def self_check(out: Callable[[str], None] = print) -> int:
     """Check the tool without pytest, without any service and without starting anything:
-    the closed lists against A1's ``KIND_OF_TYPE`` and the 27 rows; the tables against the
-    lists and the agents' names; a stand-in retrieval for each agent; the deadline's margin
-    over the longest measured call; the commit's card file, when there is one (each card
-    refused, the caps at three times the most cards that a query or a call can return, the
+    the closed lists against A1's ``KIND_OF_TYPE`` and the 27 rows, and the extra kind of
+    the fork's air cooler; the tables against the lists and the agents' names; a stand-in
+    retrieval for each agent; an exact card never cut; the margin check of the caps on
+    made-up cards; what each wired agent calls, where the build has the harness's
+    ``retrieve_cards``; the deadline's margin over the longest measured call; the commit's
+    card file, when it is in the tree (each card refused, ``bound_per_decision`` and
+    ``bound_per_call`` printed, and a FAIL when a cap is below three times its bound, the
     longest sentence); and the tool end to end over made-up files in a temporary folder
     with the stand-in embedder (stage 2 in one call, the log, the cache, the guard, a failed
     call, and the harness's pin where the build has it). Prints one line per check; returns
@@ -1774,17 +1883,19 @@ def self_check(out: Callable[[str], None] = print) -> int:
 
     report(len(set(UNIT_KINDS)) == len(UNIT_KINDS), f"unit kinds are distinct ({len(UNIT_KINDS)})")
     report(all(FIELD_SHAPE.match(t) for t in TOPICS), f"topics are identifiers ({len(TOPICS)})")
+    report(
+        set(UNIT_KINDS) - {ANY} == set(TYPE_KIND.values()) | set(EXTRA_TYPE_KIND.values())
+        and resolve("reviewer", (None, "aircoolerop", "review")) == Resolved("air_cooler", None, None)
+        and reviewer_queries(["aircoolerop"]) == [CardQuery("air_cooler", "aircoolerop", "review")],
+        "the unit kinds are those of TYPE_KIND and EXTRA_TYPE_KIND, and any; the fork's air cooler is of the kind air_cooler",
+    )
     try:
-        from sketch2sim.optim.agents.a1_variables import (
-            HANDBOOK_CSV,
-            KIND_OF_TYPE,
-            load_handbook,
-        )
+        from sketch2sim.optim.agents import a1_variables  # noqa: PLC0415
     except Exception as error:  # the self-check names what it could not read
         report(False, f"A1's module not importable: {type(error).__name__}: {error}")
     else:
-        report(dict(KIND_OF_TYPE) == dict(TYPE_KIND), "TYPE_KIND is a copy of A1's KIND_OF_TYPE")
-        rows = load_handbook(HANDBOOK_CSV)
+        report(dict(a1_variables.KIND_OF_TYPE) == dict(TYPE_KIND), "TYPE_KIND is a copy of A1's KIND_OF_TYPE")
+        rows = a1_variables.load_handbook(a1_variables.HANDBOOK_CSV)
         bad = [r.row_id for r in rows if r.unit_kind not in UNIT_KINDS or r.slot not in TOPICS]
         report(not bad and len(rows) == 27, f"the {len(rows)} rows of handbook_heuristics.csv fit the lists {bad or ''}")
     for agent in AGENTS:
@@ -1800,13 +1911,11 @@ def self_check(out: Callable[[str], None] = print) -> int:
     missing = [name for name in A1_SLOT_NAMES if name not in TABLES["a1"]]
     report(not missing, f"A1's slot names are in its table {missing or ''}")
     try:
-        from sketch2sim.optim.spec_loop.templates import (
-            TEMPLATES,  # B-S1's, not on every branch
-        )
+        from sketch2sim.optim.spec_loop import templates  # noqa: PLC0415 - B-S1's, not on every branch
     except Exception as error:
         out(f"SKIP the builder's template slots: spec_loop not importable here ({type(error).__name__})")
     else:
-        names = sorted({slot.name for slots in TEMPLATES.values() for slot in slots})
+        names = sorted({slot.name for slots in templates.TEMPLATES.values() for slot in slots})
         missing = [name for name in names if name not in TABLES["builder"]]
         report(not missing, f"the builder's {len(names)} template slot names are in its table {missing or ''}")
     tool = stand_in()
@@ -1828,43 +1937,80 @@ def self_check(out: Callable[[str], None] = print) -> int:
         )
         json.dumps(dict(got.record))
         report(consistent and bool(got.ids), f"stand-in retrieval of {agent}: {len(got.ids)} cards, ids {list(got.ids)}")
-    _self_check_agents(report)
+    c = {card.card_id: card for card in STAND_IN_CARDS}
+    mixed, mixed_cut = assemble(
+        [Returned(Resolved("column", None, None), ((c["SI-02"], STAGE_NEAREST, 0.1),)),
+         Returned(Resolved("column", None, None), ((c["SI-02"], STAGE_EXACT, None), (c["SI-04"], STAGE_NEAREST, 0.9)))],
+        mode=EMBEDDING, seqs=(1, 2), card_file_sha256="x", embedding_model="m", max_cards_per_call=1,
+    )
+    both, both_cut = assemble(
+        [Returned(Resolved("column", None, None), ((c["SI-02"], STAGE_EXACT, None), (c["SI-03"], STAGE_EXACT, None)))],
+        mode=EXACT_ONLY, seqs=(1,), card_file_sha256="x", embedding_model=None, max_cards_per_call=1,
+    )
+    report(
+        mixed.ids == ("SI-02",)
+        and (mixed.cards[0]["stage"], mixed.cards[0]["query"], mixed.cards[0]["score"]) == (STAGE_EXACT, 1, None)
+        and mixed_cut == [[], ["SI-04"]]
+        and both.ids == ("SI-02", "SI-03")
+        and both_cut == [[]],
+        "an exact card is never cut: shown as exact under its query; only stage-2 cards are cut; exact cards past the cap are all shown",
+    )
+    report(
+        cap_bounds(FIXTURE_CARDS[:4]) == (4, 4)
+        and len(cap_margin_problems(FIXTURE_CARDS[:4], per_decision=3, per_call=3)) == 2
+        and not cap_margin_problems(FIXTURE_CARDS[:4]),
+        "the caps' margin check: four made-up cards fail it with both caps at 3 and pass it at the set caps",
+    )
+    _self_check_agents(report, out)
     report(
         EMBED_DEADLINE_S >= 3 * LONGEST_MEASURED_EMBED_S,
         f"the embedding deadline ({EMBED_DEADLINE_S:g} s per request) is at least three times the"
         f" longest measured call ({LONGEST_MEASURED_EMBED_S:g} s)",
     )
-    loaded = load_cards()
-    if loaded.sha256 is None:
-        out(f"SKIP the commit's card file: {loaded.error} (K-S2's files are not in this commit)")
+    if not CARDS_CSV.is_file():
+        out(f"SKIP the commit's card file: {CARDS_CSV.name} is not in this tree (K-S2's files)")
     else:
+        loaded = load_cards()
         report(loaded.error is None, f"the commit's card file loads: {len(loaded.cards)} cards, SHA-256 {loaded.sha256} {loaded.error or ''}".rstrip())
         for problem in loaded.problems:
             report(False, f"refused: {problem}")
+        bound_per_decision, bound_per_call = cap_bounds(loaded.cards)
+        out(
+            f"     bound_per_decision {bound_per_decision}, bound_per_call {bound_per_call};"
+            f" MAX_CARDS_PER_DECISION {MAX_CARDS_PER_DECISION}, MAX_CARDS_PER_CALL {MAX_CARDS_PER_CALL}"
+        )
+        margin = cap_margin_problems(loaded.cards)
+        report(not margin, "the caps are at least three times the card file's bounds " + "; ".join(margin))
         if loaded.cards:
-            most = max(len(exact_matches(loaded.cards, kind, topic)) for kind in UNIT_KINDS for topic in (*TOPICS, None))
-            report(
-                MAX_CARDS_PER_DECISION >= 3 * most,
-                f"the cap per decision ({MAX_CARDS_PER_DECISION}) is at least three times the most exact matches of any query ({most})",
-            )
-            report(
-                MAX_CARDS_PER_CALL >= 3 * len(loaded.cards),
-                f"the cap per call ({MAX_CARDS_PER_CALL}) is at least three times the cards of the file ({len(loaded.cards)})",
-            )
             longest = max(len(card.text) for card in loaded.cards)
             out(f"     the longest sentence: {longest} characters; cards per topic: {dict(Counter(c.topic for c in loaded.cards))}")
     _self_check_tool(report, out)
     return failures
 
 
-def _self_check_agents(report: Callable[[bool, str], None]) -> None:
+def _self_check_agents(report: Callable[[bool, str], None], out: Callable[[str], None]) -> None:
     """What each wired agent calls, over the stand-in: on, off (None, nothing called), and a
-    retrieval that fails (no block, no field, the error's class in the record)."""
+    retrieval that fails (the harness's failed retrieval: no block, no field, the error's
+    class). Off runs everywhere; the rest only where the build has the harness's
+    ``retrieve_cards``, through which the functions call."""
     import types  # noqa: PLC0415
 
     def context(*names: str, handbook: Callable[..., Any] | None = None) -> Any:
         return types.SimpleNamespace(log_dir=None, live=False, cards=frozenset(names), handbook=handbook or stand_in())
 
+    off = context()
+    report(
+        basis_cards(off, package=True, stages=True, feed_stage=True, column_type="distillation") is None
+        and reviewer_cards(off, ["distillation"]) is None
+        and a1_cards(off, [("heater", "heaterop", "outlet_temperature")], []) is None
+        and builder_cards(off, [("heaterop", "duty")]) is None
+        and basis_cards(types.SimpleNamespace(log_dir=None), package=True, stages=False, feed_stage=False, column_type=None) is None
+        and not off.handbook.calls,
+        "an agent that is off gets None and nothing is called (a context without the switch too)",
+    )
+    if harness_retrieve_cards() is None:
+        out("SKIP what each wired agent calls when on: the harness's retrieve_cards is not in this build (B-S2's hook)")
+        return
     on = context(*AGENTS)
     basis = basis_cards(on, package=True, stages=True, feed_stage=True, column_type="distillation")
     report(
@@ -1892,23 +2038,20 @@ def _self_check_agents(report: Callable[[bool, str], None]) -> None:
     )
     builder = builder_cards(on, [("distillation", "start_reflux_ratio")])
     report(builder is not None and builder.ids == ("SI-04",), "builder_cards: one query per slot instance")
-    off = context()
-    report(
-        basis_cards(off, package=True, stages=True, feed_stage=True, column_type="distillation") is None
-        and reviewer_cards(off, ["distillation"]) is None
-        and a1_cards(off, [("heater", "heaterop", "outlet_temperature")], []) is None
-        and builder_cards(off, [("heaterop", "duty")]) is None
-        and not off.handbook.calls,
-        "an agent that is off gets None and nothing is called",
-    )
 
     def broken(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
         raise RuntimeError("a made-up failure")
 
     failed = builder_cards(context("builder", handbook=broken), [("heaterop", "duty")])
     report(
-        failed is not None and failed.record == {"error": "RuntimeError"} and failed.block == "" and failed.schema() is None,
-        "a retrieval that fails: no block, no field cards, the error's class in the record",
+        failed is not None
+        and failed.error == "RuntimeError"
+        and failed.block == ""
+        and failed.ids == ()
+        and failed.schema() is None
+        and failed.inputs == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
+        and failed.record == dict(failed.retrieval.record),
+        "a retrieval that fails: the harness's failed retrieval, no block, no field cards, the error's class",
     )
 
 
@@ -1979,17 +2122,14 @@ def _self_check_tool(report: Callable[[bool, str], None], out: Callable[[str], N
             "a failed embedding call: exact_only, the exact cards, its error in the log",
         )
         try:
-            from sketch2sim.optim.agents import _harness  # noqa: PLC0415
-        except Exception as error:
-            out(f"SKIP the harness's pin: the harness is not importable ({type(error).__name__})")
-            return
-        if getattr(_harness, "keep_embedding_pin", None) is None:
+            from sketch2sim.optim.agents._harness import PIN_FILE, keep_embedding_pin  # noqa: F401, PLC0415
+        except ImportError:
             out("SKIP the harness's pin: keep_embedding_pin is not in this build (B-S2's hook)")
             return
         pin_ctx = types.SimpleNamespace(log_dir=root / "pinned" / "agents", live=False)
         query = [("heater", "heaterop", "outlet_temperature")]
         first = tool(embedder=StandInEmbedder(), model="stand-in-embedding")(pin_ctx, "a1", query)
-        pin = json.loads((pin_ctx.log_dir / _harness.PIN_FILE).read_text(encoding="utf-8"))
+        pin = json.loads((pin_ctx.log_dir / PIN_FILE).read_text(encoding="utf-8"))
         other = tool(embedder=StandInEmbedder(), model="another-stand-in")(pin_ctx, "a1", query)
         report(
             first.mode == EMBEDDING
@@ -2029,6 +2169,7 @@ __all__ = [
     "EMBED_BATCH",
     "EMBED_DEADLINE_S",
     "EXACT_ONLY",
+    "EXTRA_TYPE_KIND",
     "FIELD_SHAPE",
     "FIXTURE_CARDS",
     "HandbookTool",
@@ -2083,23 +2224,28 @@ __all__ = [
     "block_without",
     "builder_cards",
     "builder_queries",
+    "cap_bounds",
+    "cap_margin_problems",
     "card_embed_text",
     "card_file_digest",
     "card_from_row",
     "card_numbers",
     "cards_schema",
     "deadline_for",
+    "error_of",
     "exact_matches",
     "exact_returned",
-    "failed_cards",
+    "harness_retrieve_cards",
     "ids_for",
     "inputs_of",
     "live_problem",
     "load_cards",
     "main",
+    "nearest_budget",
     "nearest_cards",
     "next_seq",
     "on_fixed_list",
+    "over_caps",
     "query_embed_text",
     "query_problem",
     "read_vectors",

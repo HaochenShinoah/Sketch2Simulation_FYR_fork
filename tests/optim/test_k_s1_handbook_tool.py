@@ -321,9 +321,12 @@ def test_the_log_line(files, ctx):
         {"card_id": "SI-01", "stage": "nearest", "score": 0.0},
     ]
     assert first["cut"] == [] and first["mode"] == "embedding" and first["embedding_model"] == MODEL
+    assert (first["cards_for_query"], second["cards_for_query"]) == (5, 4)
+    assert first["cards_for_call"] == second["cards_for_call"] == 9
     assert (first["k"], first["max_cards_per_decision"], first["max_cards_per_call"]) == (
         hb.K_NEAREST, hb.MAX_CARDS_PER_DECISION, hb.MAX_CARDS_PER_CALL
     )
+    assert first["over_cap"] is False and second["over_cap"] is False
     assert first["deadline_s"] == 60.0
     assert isinstance(first["latency_s"], float) and first["latency_s"] >= 0 and first["error"] is None
     assert first["embedded_texts"] == 11
@@ -350,12 +353,53 @@ def test_a_call_with_no_resolvable_query_makes_no_embedding_call(files, ctx):
     assert "not in the table of basis" in line["problem"] and line["error"] is None
 
 
-def test_the_cap_per_decision_cuts_and_logs(files, ctx, monkeypatch):
+def test_the_cap_per_decision_never_cuts_an_exact_card(files, ctx, monkeypatch):
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 1)
     got = make_tool(files)(ctx, "reviewer", [("column", "distillation", "review")])  # the guard: exact only
-    assert got.by_query == (("SI-01",),)
+    assert got.by_query == (("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07"),)
     (line,) = log_lines(ctx)
-    assert line["cut"] == ["SI-02", "SI-03", "SI-04", "SI-06", "SI-07"]
+    assert line["cut"] == [] and line["over_cap"] is True
+    assert (line["cards_for_query"], line["cards_for_call"], line["max_cards_per_decision"]) == (6, 6, 1)
+
+
+@pytest.mark.parametrize(
+    ("cap", "ids", "over"),
+    [
+        (1, ("SI-05", "SI-06"), True),
+        (2, ("SI-05", "SI-06"), False),
+        (3, ("SI-05", "SI-06", "SI-08"), False),
+        (5, ("SI-05", "SI-06", "SI-08", "SI-09", "SI-01"), False),
+    ],
+)
+def test_the_cap_per_decision_bounds_the_stage_two_cards(files, ctx, monkeypatch, cap, ids, over):
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", cap)
+    got = embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    assert got.mode == "embedding" and got.by_query == (ids,)
+    (line,) = log_lines(ctx)
+    assert line["cut"] == [] and line["over_cap"] is over
+
+
+def test_the_cap_per_call_cuts_stage_two_cards_only(files, ctx, monkeypatch):
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 2)
+    got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
+    assert got.ids == ("SI-05", "SI-06", "SI-04")  # three exact cards: past the cap, all shown
+    assert all(card["stage"] == "exact" for card in got.cards)
+    first, second = log_lines(ctx)
+    assert first["cut"] == ["SI-08", "SI-09", "SI-01"] and second["cut"] == ["SI-02", "SI-03", "SI-07"]
+    assert first["over_cap"] is True and second["over_cap"] is True
+    assert (first["cards_for_query"], second["cards_for_query"], first["cards_for_call"]) == (2, 1, 3)
+
+
+def test_the_caps_margin_check_fails_on_four_made_up_cards(tmp_path, monkeypatch):
+    loaded = hb.load_cards(*hb.write_fixture_files(tmp_path / "four", hb.FIXTURE_CARDS[:4]))
+    assert [card.card_id for card in loaded.cards] == ["SI-01", "SI-02", "SI-03", "SI-04"]
+    assert hb.cap_bounds(loaded.cards) == (4, 4)  # column: three cards and the one of any
+    assert hb.cap_margin_problems(loaded.cards) == []
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 3)
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 3)
+    problems = hb.cap_margin_problems(loaded.cards)
+    assert len(problems) == 2
+    assert "bound_per_decision (4)" in problems[0] and "bound_per_call (4)" in problems[1]
 
 
 # -- failures: every retrieval of the agent call is exact_only ----------------------------------------

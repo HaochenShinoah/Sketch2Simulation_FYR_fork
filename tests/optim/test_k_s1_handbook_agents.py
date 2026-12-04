@@ -1,9 +1,11 @@
 """Stand-in tests of what each wired agent calls (stream K-S1, task 3; briefs/HANDBOOK_RAG_2026-12-04.md,
 section 5; amendment 121, section 4, items 2 and 3): basis_cards, reviewer_cards, a1_cards and builder_cards.
 
-The cards are the module's made-up stand-in cards, which name no process, no product and no species;
-no service is called and no file is written, except where a test runs the tool over made-up files in
-its own temporary folder with the stand-in embedder."""
+The functions call the harness's retrieve_cards (B-S2's hook), which catches every exception of a
+retrieval and gives the harness's failed retrieval; the tests of an agent that is on run where the
+build has that hook and skip elsewhere. The cards are the module's made-up stand-in cards, which name
+no process, no product and no species; no service is called and no file is written, except where a
+test runs the tool over made-up files in its own temporary folder with the stand-in embedder."""
 
 from __future__ import annotations
 
@@ -13,6 +15,9 @@ import types
 import pytest
 
 from sketch2sim.optim.agents import handbook as hb
+
+HOOK = hb.harness_retrieve_cards()
+needs_hook = pytest.mark.skipif(HOOK is None, reason="the harness's retrieve_cards (B-S2's hook) is not in this tree")
 
 ALL_QUERIES = {
     "basis": lambda ctx: hb.basis_cards(ctx, package=True, stages=True, feed_stage=True, column_type="distillation"),
@@ -37,6 +42,7 @@ def test_an_agent_that_is_off_gets_none_and_nothing_is_called(agent):
     assert ALL_QUERIES[agent](types.SimpleNamespace(log_dir=None)) is None  # a context with no switch
 
 
+@needs_hook
 def test_basis_cards():
     ctx = context("basis")
     got = ALL_QUERIES["basis"](ctx)
@@ -61,6 +67,7 @@ def test_basis_cards():
     json.dumps(got.record)
 
 
+@needs_hook
 def test_basis_cards_of_the_parts_that_are_asked():
     got = hb.basis_cards(context("basis"), package=False, stages=True, feed_stage=False, column_type="distillation")
     assert dict(got.fields) == {"package": (), "column": ("SI-02",)}
@@ -69,6 +76,7 @@ def test_basis_cards_of_the_parts_that_are_asked():
     assert none_asked.block == "" and none_asked.ids == () and none_asked.schema() is None
 
 
+@needs_hook
 def test_reviewer_cards():
     got = ALL_QUERIES["reviewer"](context("reviewer"))
     assert got.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07", "SI-05")
@@ -77,6 +85,14 @@ def test_reviewer_cards():
     assert got.schema() == {"type": "array", "items": {"type": "string", "enum": list(got.ids)}}
 
 
+@needs_hook
+def test_reviewer_cards_take_the_air_cooler_as_its_kind():
+    ctx = context("reviewer")
+    hb.reviewer_cards(ctx, ["aircoolerop"])
+    assert ctx.handbook.calls == [("reviewer", (hb.CardQuery("air_cooler", "aircoolerop", "review"),))]
+
+
+@needs_hook
 def test_a1_cards_keep_the_rows_shown_out_of_the_related_block():
     got = ALL_QUERIES["a1"](context("a1"))
     assert got.ids == ("SI-05", "SI-06")  # the enum: the row shown and the related card
@@ -89,12 +105,14 @@ def test_a1_cards_keep_the_rows_shown_out_of_the_related_block():
     assert every_row.block == "" and every_row.ids == ("SI-05", "SI-06") and every_row.numbers == ()
 
 
+@needs_hook
 def test_a1_cards_form_one_query_per_pair_of_kind_and_slot():
     ctx = context("a1")
     hb.a1_cards(ctx, [("heater", "heaterop", "outlet_temperature"), ("heater", "heaterop", "outlet_temperature")], [])
     assert ctx.handbook.calls == [("a1", (hb.CardQuery("heater", "heaterop", "outlet_temperature"),))]
 
 
+@needs_hook
 def test_builder_cards():
     ctx = context("builder")
     got = ALL_QUERIES["builder"](ctx)
@@ -111,27 +129,35 @@ def raising(error):
     return handbook
 
 
-def no_attributes(ctx, agent, queries):
-    return object()
-
-
+@needs_hook
 @pytest.mark.parametrize("agent", hb.AGENTS)
 @pytest.mark.parametrize(
     ("handbook", "name"),
-    [(raising(RuntimeError("a made-up failure")), "RuntimeError"), (raising(KeyError("x")), "KeyError"), (no_attributes, "AttributeError")],
+    [(raising(RuntimeError("a made-up failure")), "RuntimeError"), (raising(KeyError("x")), "KeyError")],
 )
-def test_a_retrieval_that_fails_gives_no_block_and_names_the_error(agent, handbook, name):
+def test_a_retrieval_that_fails_gives_the_harness_failure_and_no_block(agent, handbook, name):
+    # The harness checks no shape of what the callable returns (amendment 123, section 3,
+    # item 3a), so only a raising callable is a failure here.
     got = ALL_QUERIES[agent](context(agent, handbook=handbook))
-    assert got.error == name and got.record == {"error": name}
-    assert got.block == "" and got.ids == () and got.numbers == () and got.retrieval is None
+    assert got.error == name
+    assert got.retrieval is not None and got.record == dict(got.retrieval.record)
+    assert got.block == "" and got.ids == () and got.numbers == ()
     assert got.schema() is None and got.schema("package") is None
     assert got.inputs == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
 
 
-def test_failed_cards_takes_a_class_name():
-    assert hb.failed_cards("basis", "ModuleNotFoundError").record == {"error": "ModuleNotFoundError"}
+def test_the_helpers_work_on_any_object_with_the_attributes():
+    failed = types.SimpleNamespace(by_query=((), ()), cards=(), record={"error": "RuntimeError"})
+    assert hb.ids_for(failed, [0, 1]) == ()
+    assert hb.block_without(failed, ["SI-05"]) == ("", ())
+    assert hb.inputs_of(failed) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
+    assert hb.inputs_of(types.SimpleNamespace(record=None)) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
+    assert hb.error_of(failed) == "RuntimeError"
+    assert hb.error_of(types.SimpleNamespace(record={"mode": "exact_only", "error_class": "KeyError"})) == "KeyError"
+    assert hb.error_of(hb.stand_in()(None, "basis", [("any", None, "property_package")])) is None
 
 
+@needs_hook
 def test_without_a_handbook_callable_the_tool_itself_is_called(monkeypatch):
     stand_in = hb.stand_in()
     monkeypatch.setattr(hb, "retrieve", stand_in)
@@ -140,6 +166,7 @@ def test_without_a_handbook_callable_the_tool_itself_is_called(monkeypatch):
     assert got.ids == ("SI-05", "SI-06") and stand_in.calls == [("builder", (hb.CardQuery(None, "heaterop", "outlet_temperature"),))]
 
 
+@needs_hook
 def test_through_the_tool_over_made_up_files(tmp_path, monkeypatch):
     from sketch2sim import llm
 
