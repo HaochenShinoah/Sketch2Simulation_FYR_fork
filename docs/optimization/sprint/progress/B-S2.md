@@ -1,8 +1,59 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
-THE BUILD REQUEST OF 13:50 IS TAKEN: 506bd451 (A3's number check tied to the cited cells; A3's system prompt SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca) is in build f44200a, cut at 13:56:34 (amendment 101, 101.1, items 1 and 2). The audit of A3's changed system prompt falls to the prompt reading before the tag (101.4, item 2). No build request of B-S2 stands.
+BUILD REQUEST (Fri 4 Dec, about 14:25 UTC; amendment 103, 103.3, item 5): take 26e8a513 from `sprint/b-s2-agents` into the build of 18:00. It changes two files, `sketch2sim/optim/agents/a3_tradeoff.py` and `tests/optim/test_agents_a3.py`, and only in the messages that the model reads when A3's number check refuses a number: each now names its fix by case. What is accepted and what is refused is unchanged, and A3's system prompt is unchanged (SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca). The tests ran on machine A before the push (the block below). The build request of 13:50 (506bd451) is taken: it is in f44200a (101.1).
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**Fri 4 Dec, about 14:25 UTC: THE MESSAGES OF A3'S NUMBER CHECK NAME THE FIX BY CASE, AND NOTHING ELSE CHANGES. Built tests first, run on machine A, pushed as 26e8a513 with a BUILD REQUEST for the build of 18:00** (amendment 103, 103.3, item 5; the advising session's message of about 14:15).
+- **The order.** The refusals were not exercised live. The advising session's reader and its skeptic found that the message the model reads on a refusal gives one generic fix. So the messages are to name the fix by case, and nothing else is to change:
+  - (a) a bare integer that is an id of the front: say that it is an eval id and must be written as "point N", with the word right before it;
+  - (b) an integer right after a plural id word that is no id of the front: say that an id must be one of the front's, and that a count is written in words or cited;
+  - (c) any other number: say to write the value as the cited cell gives it, or to cite its cell.
+  - Message texts and their tests only; what is accepted and what is refused must not change.
+- **The messages now, word for word.** The code fills in N, W and the front's ids, and puts "trade-off i" or "reason" before each:
+  - **(a)** `the number N is written bare, and N is an eval id of the front: write an eval id as 'point N', with the word right before it; if N is a value, not an id, write it as the cited cell gives it, or cite its cell`. In a text that cites no cell (the reason), the last clause reads `write it only in a trade-off statement that cites its cell`.
+  - **(b)** `the number N right after 'W' is read as an eval id, and it is not one of the front's (<ids>): an eval id must be one of the front's; a count is written in words, or cited and written before the word ('N w', not 'w N')`, where w is the word in lower case. In a text that cites no cell, "cited" reads `cited in a trade-off statement`.
+  - **(c)** `the number N is the value of no cell that it cites: write the value as the cited cell gives it, or cite its cell`. In a text that cites no cell: `the number N is the value of no cell that it cites, and it cites none: write values only in a trade-off statement that cites their cells`.
+  - **Unchanged:** an id written after a singular id word, or as a later item of a list of ids, that is no eval id of the front: `point N is not a verified point of the front (<ids>)`.
+  - **Gone:** the generic tail `; write an eval id as 'point N'` at the end of every number's message.
+- **Two choices in the wording, within the order.** Each is one clause of a message, and the advising session may strike either:
+  - (a) adds (c)'s fix after its own. A bare integer that equals an id may be a value: the example of 98.3, "a payback of 12 years", or a price of 34 beside a cited step to point 34. Without the clause, the message would steer such a value into "point 12".
+  - (b) says "written before the word", because a count written right after "points" is read as an id even when its cell is cited. "49 points" is read as a number, "points 49" as an id.
+- **What did not change.**
+  - The code decides which numbers are accepted and refused exactly as before. `_numbers_and_ids` now also returns the plural id word that a number stands right after, and only the message of (b) uses it.
+  - A3's system prompt (SHA-256 3dd75eef…, pinned by its test), its user message, the fallback and the recheck are unchanged, and so is every other file.
+  - record_check's item 5 asks only whether the recheck finds a problem, and shows its text. So no verdict changes.
+- **The old and the new check, side by side** (a scratch script, read only). The old module is blob bdcf6213, the same in 506bd451, f44200a and 56fb238f. The old and new `text_problems` ran on 54,120 texts, each with a set of cites:
+  - the tables: four fronts (the bench search's in formats 2 and 1, `runs\cs4_min_smoke_2`'s, and `runs\cs4_s1_fresh_2`'s);
+  - the 51 statements and reasons of the nine stored A3 answers (the five development calls among them), each with its own cites and with random cites;
+  - 14 changes of each of those texts: ids written bare, plural for singular, "#", a list without "and", a range, an id in parentheses, a count after "points", changed digits, fewer decimals, no decimals, thousands commas, numbers written from the decimal point, a minus sign;
+  - 6,000 random texts per table of each kind (with cites, and without cites, as a reason).
+  - **Result: in every case the same numbers were refused, in the same order, one problem each.** 2,962 texts were accepted by both versions.
+  - Whole stored answers through `check_answer` give the same problems, apart from the number messages.
+  - The new messages split as follows: (a) 58,294; (b) 12,862; (c) 67,167 with cites and 106,416 without; the unchanged message 19,516.
+- **Tests** (`tests/optim/test_agents_a3.py`, made-up fronts only): 71, up from 64.
+  - New:
+    - the three cases in a statement that cites cells;
+    - (b) three times in a text without cites: "Of the front points 3 are strict." (the skeptic's case), "Points 15 and 11 …" and "eval ids 2";
+    - (b) once in a reason;
+    - (a) and (b) as fed back to the model on the next try.
+  - Changed: the expected messages of the cases whose message changes, written through two helpers (`bare_id`, `count_as_id`) and two constants. The reason's cases now give whole messages.
+- **Runs on machine A.** No marker stood; the marker folder was looked at before each run:
+  - failing first, the new test file on the unchanged code (blob bdcf6213): 24 failed and 47 passed (14:19:55 to 14:20:03). The 24 are the cases whose message changes;
+  - A3's file on the new code: 71 passed (14:20:35 to 14:20:41);
+  - B-S2's set: 449 passed, 7 skipped (14:23:17 to 14:23:39);
+  - `ruff check` and `py_compile` passed;
+  - an earlier failing-first run at 14:19:16 failed 62 tests for a fault in my test edit: a new constant named FRONT hid the fixture's front. It was renamed FRONT_IDS before the run above.
+- **SHA-256 at 26e8a513:** `a3_tradeoff.py` 661eb26eb190eace5f4a74f716ffb62f26898c03d7265f68af1fb2cc5c735a38; `test_agents_a3.py` c2e4a7ae5d5cb08b21f9733ef2ce6ba9dccafe0b66cfa24703854b7234c9449d.
+- **No review agent.** The piece changes message texts only and touches no HYSYS. The side-by-side check covers the one property that matters: nothing is accepted or refused differently. The advising session's readers read the build.
+- **No live call.** None of the 9 calls left of the 24 is used (103.3, item 4).
+- **Known and stated, no change now** (103.3, items 6 and 7):
+  - a number written with few digits is matched by rounding at the digits written, so a short integer matches any cited cell within a half;
+  - a written value may belong to any cited cell of its statement: a value of another cited point passes, not only two values swapped. This is the stated limit of 101.3, item 3, in its broader wording;
+  - a claim made in words is not checked;
+  - after a fallback of A3, the stored fallback record ends the try again on a resume, so only the whole search can be repeated (the attempts rule of 96.2, as built).
+  - May follow after the rehearsal, on the word: an id list written without spaces is read as one id with thousands grouping; a unit written with a power sign (digits after a symbol) is read as a number; the prompt's clause on rounding for large numbers.
+- **Usage:** 85 % of the week at 13:14 (the advising session's figure); B-S2 has no newer one.
 
 **Fri 4 Dec, about 14:10 UTC: FIVE DEVELOPMENT CALLS OF A3 AT 506bd451 ON THE BENCH SEARCH. ALL FIVE WERE ACCEPTED ON TRY 1: NO REFUSAL, NO FALLBACK. SO B-S2 PROPOSES NO CHANGE OF THE THREE PROMPT LINES** (amendment 101, 101.3, item 4; the advising session's message of about 13:56).
 - **What they are.** Development calls as in 62.5, item 2, not B-S2's formal live check of A3. That check stays open behind the prompt audit (101.4, item 3). If the audit changes the prompt's text, nothing of these calls is kept as evidence. No HYSYS, no pytest, no review agent, and no code changed.
@@ -1684,18 +1735,18 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 14:12 UTC.** Kept current from amendment 83 on (usage at 85 % of the week at 13:14; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+**CURRENT STATE, Fri 4 Dec, about 14:25 UTC.** Kept current from amendment 83 on (usage at 85 % of the week at 13:14; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
 - **The hold on pytest of about 09:50 is over:** no marker stood from 13:22 on. Before each pytest run, look at `logs\notes_A` for `HYSYS_IN_USE_*.md`.
 - **Reviews:** until Haochen has answered on the accounts, one review agent for a piece and no more (the message of about 11:48).
-- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 506bd451, A3's number check tied to the statement's own cites (98.3, item 4). It is in build f44200a (amendment 101), so its build request is taken. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
+- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 26e8a513: the messages of A3's number check name the fix by case (103.3, item 5), with a BUILD REQUEST for the build of 18:00 at the top of this note. Before it, 506bd451 (A3's number check tied to the statement's own cites; 98.3, item 4) is in build f44200a (amendment 101), so its build request is taken. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
 - **`C:\work\wt_b-s2_runs`:** detached at 506bd451 since 13:58:38, clean. Its key file exists (existence only). Run its calls with `python -P`, so that the code comes from it and not from this worktree (the top of this note).
 - **Live model calls:** 28. The last five are A3's development calls at 506bd451 (13:59:37 to 14:07:06, `b-s2_a3dev_506bd451`), each accepted on try 1. The agent-check calls of A1 to A4: 15 of the 24, these five counted (the advising session's message of about 14:10). **Spend none of the 9 left without the advising session's word, except the formal live check of A3 (the 16th) once its audit is done.**
-- **Tests:** 506bd451's tests ran on machine A before its push. Nothing is owed by test.
-- **Open, each on a word** (nothing is owed from B-S2 at 14:12; `MAX_TRIES` stays 3 and that question is closed):
-  - from the advising session: its next word; the verdict of its reader nb13_a3 on B-S2's two files in f44200a (the next amendment; a message to B-S2 if it finds something); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
+- **Tests:** 26e8a513's tests ran on machine A before its push (71 in A3's file; B-S2's set 449 passed, 7 skipped), as did 506bd451's. Nothing is owed by test.
+- **Open, each on a word** (nothing is owed from B-S2 at 14:25; `MAX_TRIES` stays 3 and that question is closed):
+  - from the advising session: its next word; whether the build of 18:00 takes 26e8a513 (if not by then, after the rehearsal; 103.3, item 5), and whether it strikes either wording choice of the block of about 14:25 at the top of this note; the three small points that may follow after the rehearsal (103.3, item 6); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
 - **Rules now:** no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 102 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **At the next start:** `git fetch`; read every amendment after 103 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -1878,6 +1929,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS27 | The slot rule for a column's draw rate not ordered (the message of about 11:52); for the order, if it comes: how its range would be set by the reflux ratio's rule, and what else it would touch (`_quantity_and_slot`; E1's write of a specification only as its `GoalValue`) | none (read only; no run, no review, no pytest) | this note: the commit that adds this row |
 | RS28 | A3's number check tied to the statement's own cites (98.3, item 4; the message of 13:22): each number written in a trade-off statement is the value of a cell that the same statement cites; an integer counts as an id only where it is written as a point's id; the reason writes no number but ids; three new rule lines in A3's system prompt (the prompt audit is owed); record_check's recheck fails three of the four stored A3 answers (bare ids); the review's points 1, 3 to 7 fixed, 2 and 8 stated | A3's file 64 passed; B-S2's set 442 passed, 7 skipped; failing first on 9bdc3e79: 26 failed, 38 passed; one review | 506bd451 (code and tests); this note: the commit that adds this row |
 | RS29 | Five development calls of A3 at 506bd451 on the bench search (101.3, item 4; the message of about 13:56): all five accepted on try 1, no refusal, no fallback, so no change of the three prompt lines is proposed; the answer to the message's question on A3's number of tries (no: one module constant for every agent, reached by no flag); amendment 101 recorded; the top line's build request marked as taken | five live calls into `logs\notes_A\b-s2_a3dev_506bd451` (no HYSYS, no pytest, no review); the source folder unchanged (SHA-256 before and after) | this note: the commit that adds this row |
+| RS30 | The messages of A3's number check name the fix by case (103.3, item 5; the message of about 14:15): (a) a bare id of the front, (b) an integer right after a plural id word that is no id of the front, (c) any other number; message texts only, with what is accepted and refused unchanged and the system prompt unchanged; amendment 103 recorded; BUILD REQUEST for the build of 18:00 | failing first on blob bdcf6213: 24 failed, 47 passed; A3's file 71 passed; B-S2's set 449 passed, 7 skipped; old and new side by side on 54,120 texts: the same numbers refused in each; no review, no live call | 26e8a513 (code and tests); this note: the commit that adds this row |
 
 ## Next step
 
@@ -2561,6 +2613,14 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **The advising session's message received at about 14:15 on Fri 4 Dec, and amendment 103 (fe183ded, pushed 14:14):** received and done.
+  - **The verdict on 506bd451** (its reader nb13_a3, with a skeptic on its one weighty finding): GO WITH RISKS, no blocker, no new false pass (103.3, items 1 to 3). The weighty finding: natural ways to write an id or a value are refused (the reader's estimate from the code alone: about six in ten first answers pass). The five development calls answer it for the model as pinned: five of five were accepted on try 1. So the three prompt lines stay, and the number of tries stays 3.
+  - **The five calls count among the 24:** 15 used, 9 left, none without the advising session's word, the formal check of A3 excepted (103.3, item 4).
+  - **THE ORDER (103.3, item 5):** make the messages name the fix by case, (a), (b) and (c), and change nothing else. Message texts and their tests only; what is accepted and what is refused must not change; if anything else has to change, stop and say so. Push with a BUILD REQUEST line by 17:00 for the build of 18:00; if it is not ready by then, it waits until after the rehearsal. No live call.
+    - **Done:** 26e8a513, with the BUILD REQUEST at the top of this note (about 14:25). Nothing else had to change.
+  - **Known and stated, no change now (103.3, items 6 and 7):** written into the block at the top. The advising session writes the stated limit of 101.3, item 3 in the broader wording.
+  - Amendment 103 also records A-S3's piece as GO, the suite runner's clean entry on b19600a, and R-S1's push for the next build. None of it is for B-S2.
 
 - **The advising session's message received at about 14:10 on Fri 4 Dec (its answers to B-S2's result of the five development calls of A3), and amendment 102 read (8e88e39f):** received. Nothing is owed from B-S2.
   - **No change of the three prompt lines:** the criterion of 101.3, item 4 is not met. The check's refusals were not exercised live; that stays a known gap, covered by B-S2's tests of the messages.
