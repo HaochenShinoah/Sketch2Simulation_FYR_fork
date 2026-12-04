@@ -32,11 +32,13 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``reaction_step``: ``LoopDeps``' own, else imported) and, for a bed, the reactions
    file (``--reactions``); a missing one is a named stop before HYSYS (``long_order``,
    ``reaction_part``: :func:`stop_on_other_order`), and so are a reactions file that
-   R-S1's ``read_reactions`` refuses (``reactions_file``), a listed Recycle without its
-   place in the handle table (``recycle_places``) and a closing order that refuses the
-   record or leaves out a Recycle (``closing_order``: :func:`long_order_plan`); so is a
-   unit of a type the chain does not build (``no_template``, REVIEW_C's R26). So is a
-   product that leaves the column neither at the top nor at the bottom
+   R-S1's ``read_reactions`` refuses (``reactions_file``), a reaction whose law R-S1's
+   ``build_law`` refuses (``reaction_law``: amendment 70, 70.7, item 1 (b)), a listed
+   Recycle without its place in the handle table (``recycle_places``) and a closing
+   order that refuses the record or leaves out a Recycle (``closing_order``:
+   :func:`long_order_plan`); so is a unit of a type the chain does not build
+   (``no_template``, REVIEW_C's R26). So is a product that leaves the column neither at
+   the top nor at the bottom
    (:func:`overhead_draw`, ``product_not_overhead``): the start rules below hold for a
    product at the top or at the bottom. The working case as opened is the checkpoint
    ``d0``.
@@ -1558,14 +1560,38 @@ class OrderPlan:
         return order[: order.index(uid)]
 
 
+def refused_laws(
+    reaction: Any, reactions: Sequence[Any]
+) -> list[tuple[str, list[str]]]:
+    """Each reaction whose law R-S1's ``build_law`` refuses, by its name, with the
+    step's problems, each a question: the law built before HYSYS as the step builds it in its
+    session, so that a law it does not build is a named stop with a question
+    (``STRUCTURE.md``, section 11, item 3; amendment 70, 70.7, item 1 (b);
+    ``briefs/FIRST_ATTEMPT_RISKS.md``, F3-2), not a refusal in every free round. Empty
+    when ``reaction`` has no ``build_law`` (a tree before it, or a test's stand-in)."""
+    build_law = getattr(reaction, "build_law", None)
+    if build_law is None:
+        return []
+    refused = []
+    for i, item in enumerate(reactions):
+        try:
+            build_law(item)
+        except (ValueError, ArithmeticError) as error:  # R-S1's ReactionStepError
+            problems = getattr(error, "problems", None) or (str(error),)
+            name = str(getattr(item, "name", "") or f"reactions[{i}]")
+            refused.append((name, [str(p) for p in problems]))
+    return refused
+
+
 def long_order_plan(
     record: Mapping[str, Any], deps: LoopDeps, reaction: Any, recycle: Any
 ) -> OrderPlan:
     """The :class:`OrderPlan` of the record, each failure a named stop before HYSYS:
-    ``reactions_file`` (R-S1's ``read_reactions`` refuses the file), ``recycle_places``
-    (a Recycle that D0 lists has no place, with its estimate stream, in R-S1's
-    ``recycles``), ``closing_order`` (R-S1's order refuses the record, or leaves out a
-    Recycle: each closes in a part of its own)."""
+    ``reactions_file`` (R-S1's ``read_reactions`` refuses the file), ``reaction_law``
+    (R-S1's ``build_law`` refuses a reaction's law: :func:`refused_laws`),
+    ``recycle_places`` (a Recycle that D0 lists has no place, with its estimate stream,
+    in R-S1's ``recycles``), ``closing_order`` (R-S1's order refuses the record, or
+    leaves out a Recycle: each closes in a part of its own)."""
     plan = OrderPlan(beds=plug_flow_beds(record))
     if plan.beds:
         try:
@@ -1583,6 +1609,25 @@ def long_order_plan(
                     }
                 ],
             ) from error
+        refused = refused_laws(reaction, plan.reactions)
+        if refused:
+            raise LoopStop(
+                "reaction_law",
+                "R-S1's reaction step builds no law for "
+                + "; ".join(
+                    f"{name} ({' '.join(problems)})" for name, problems in refused
+                )
+                + ": its reaction parts would refuse each call in HYSYS",
+                [
+                    {
+                        "id": f"q_reaction_law_{name}",
+                        "about": name,
+                        "asked": " ".join(problems),
+                        "file": str(deps.reactions),
+                    }
+                    for name, problems in refused
+                ],
+            )
     if not record.get("recycles"):
         return plan
     try:

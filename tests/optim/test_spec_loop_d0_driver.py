@@ -390,6 +390,60 @@ def test_the_condenser_follows_the_overhead_vapour_or_the_answer(tmp_path, sheet
     )
 
 
+def _column_relabelled(label: str, more: int = 0):
+    """An edit of the sheet: its column entry (and the entries in it) placed at
+    ``label``, and ``more`` column entries of made-up labels after it."""
+
+    def edit(data):
+        (column,) = data["columns"]
+        column["label"] = label
+        for key in ("stages", "feed_stage", "condenser_type"):
+            if isinstance(column[key], dict):
+                column[key]["location"]["label"] = label
+        for i in range(more):
+            data["columns"].append(
+                {
+                    "label": f"QZ-{i} tower",
+                    "stages": fmt.NOT_GIVEN,
+                    "feed_stage": fmt.NOT_GIVEN,
+                    "condenser_type": fmt.NOT_GIVEN,
+                }
+            )
+
+    return edit
+
+
+def test_an_answered_condenser_type_holds_when_the_label_fails_match_unit(
+    tmp_path, sheet
+):
+    """Amendment 70, 70.7, item 1 (d) (FIRST_ATTEMPT_RISKS.md, F3-8): a column entry
+    whose label ``match_unit`` does not meet is the column's when the fork's build holds
+    one column and the sheet one entry, as stage basis takes the stage count
+    (``basis_agent.sheet_column``); the answered type then wins over the drawing's."""
+    build = _build(tmp_path, overhead_vapour=False)
+    (column,) = build.column_products  # the stand-in's one column
+    answered = sheet.column(sheet.data["columns"][0]["label"])["condenser_type"]
+    assert answered["value"] == "partial"
+    edited = _sheet_with(tmp_path, sheet, _column_relabelled("QZ-9 tower"))
+    assert drv.match_unit(build, "QZ-9 tower") is None
+
+    assert drv.condenser_type(build, column, edited) == "partial"
+    assert drv._column_answer(edited, column, build) == edited.data["columns"][0]
+
+
+def test_no_fallback_with_two_column_entries_or_two_columns(tmp_path, sheet):
+    build = _build(tmp_path, overhead_vapour=False)
+    (column,) = build.column_products
+    two_entries = _sheet_with(tmp_path, sheet, _column_relabelled("QZ-9 tower", 1))
+    assert drv.condenser_type(build, column, two_entries) == "total"
+    one_entry = _sheet_with(tmp_path, sheet, _column_relabelled("QZ-9 tower"))
+    two_columns = dataclasses.replace(
+        build, column_products={**build.column_products, "QZ-8": {}}
+    )
+    assert drv.condenser_type(two_columns, column, one_entry) == "total"
+    assert drv._column_answer(one_entry, "QZ-8", two_columns) == {}
+
+
 def test_a_fired_heater_needs_its_substitution_in_the_basis_block(
     tmp_path, sheet, utilities
 ):

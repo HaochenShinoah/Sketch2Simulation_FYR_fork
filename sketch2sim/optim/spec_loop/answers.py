@@ -28,12 +28,20 @@ chain command runs as a child (26.8, item 8)::
 
     python -m sketch2sim.optim.spec_loop.answers check PATH
 
-It calls :func:`load_answers` with the path alone and writes nothing to stderr.
+It calls :func:`load_answers` with the path alone and writes nothing to stderr. A sheet
+that loads and gives a property package is then held against
+:func:`.d0_driver.resolve_package`, the function by which stage basis and D0 read the
+package (:func:`package_resolves`; amendment 70, 70.7, item 1 (a)): a package that it
+does not resolve refuses the sheet with the one line ``{"code": "value", "where":
+"property_package"}``, so the chain stops at stage checks, before the fork, and not at
+stage basis after it.
 
-- Exit 0: the sheet loads. Nothing is printed.
-- Exit 3 (:data:`CHECK_REFUSED`): the sheet does not load. Each line of stdout is
-  one JSON object, one for each problem, with exactly the keys ``code`` and
-  ``where``, in that order: ``{"code": "basis", "where": "values[1]"}``.
+- Exit 0: the sheet loads (and its package resolves, when it gives one). Nothing is
+  printed.
+- Exit 3 (:data:`CHECK_REFUSED`): the sheet does not load, or it gives a package
+  that :func:`package_resolves` refuses. Each line of stdout is one JSON object, one
+  for each problem, with exactly the keys ``code`` and ``where``, in that order:
+  ``{"code": "basis", "where": "values[1]"}``.
 - Exit 2: a usage error, argparse's own, with its message on stderr.
 
 ``code`` is the problem's code, a key of :data:`ERRORS` (``format``, ``unit``,
@@ -731,8 +739,9 @@ def load_source(path: Path) -> tuple[Mapping[str, Any], str]:
 
 
 CHECK_REFUSED = 3
-"""The exit code of the command ``check`` when the sheet does not load (the module's
-docstring). It is neither 1, an uncaught error of Python, nor 2, argparse's usage error.
+"""The exit code of the command ``check`` when the sheet does not load or its package
+does not resolve (the module's docstring). It is neither 1, an uncaught error of
+Python, nor 2, argparse's usage error.
 """
 
 _WHERE = re.compile(
@@ -761,14 +770,41 @@ def problem_where(text: str) -> str:
     return found.group(0) if found else "sheet"
 
 
+def package_resolves(name: str) -> bool:
+    """Whether :func:`.d0_driver.resolve_package`, by which stage basis and D0 read the
+    sheet's package, gives the package ``name`` a name that D0 writes (amendment 70, 70.7,
+    item 1 (a); ``briefs/FIRST_ATTEMPT_RISKS.md``, F3-1)."""
+    # imported here: d0_driver imports this module
+    from .d0_driver import UnknownPackage, resolve_package  # noqa: PLC0415
+
+    try:
+        resolve_package(name)
+    except UnknownPackage:
+        return False
+    return True
+
+
+def _given_package(sheet: Any) -> Any:
+    """The package that the command ``check`` holds: the package entry's value; None
+    when the sheet gives none ("not given", or a DEFAULT row, which carries no value
+    and whose rule stage checks reads apart)."""
+    if not isinstance(sheet, AnswerSheet):
+        return None
+    entry = sheet.data.get("property_package")
+    return entry.get("value") if isinstance(entry, Mapping) else None
+
+
 def check_lines(path: str | Path) -> list[dict[str, str]]:
-    """The lines of the command ``check`` for the sheet at ``path``; none if it loads.
+    """The lines of the command ``check`` for the sheet at ``path``; none if it loads and
+    its package, when it gives one, resolves (:func:`package_resolves`).
 
     Each line is ``{"code": ..., "where": ...}`` as the module's docstring states. It
     raises nothing and prints nothing.
     """
     try:
-        load_answers(Path(path))
+        package = _given_package(load_answers(Path(path)))
+        if package is not None and not package_resolves(package):
+            return [{"code": "value", "where": "property_package"}]
     except OSError:
         return [{"code": "unreadable", "where": "file"}]
     except AnswerFormatError as error:
@@ -792,7 +828,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser(
-        "check", help=f"exit 0 when the sheet loads, else {CHECK_REFUSED}"
+        "check",
+        help="exit 0 when the sheet loads and its package, if given, resolves;"
+        f" else {CHECK_REFUSED}",
     )
     check.add_argument("path", metavar="PATH", help="the answer sheet, a JSON file")
     args = parser.parse_args(argv)
