@@ -5897,3 +5897,49 @@ Written by the advising session on machine A. Sources: my suite's log of a34da17
 ### 71.5 Pages
 
 `PARTS.md`, section 5: the row of a34da17 holds the reading.
+
+## 72. Friday 4 December, 05:10: THE CHECK OF THE PLANNED RESTART HAS PASSED (A-S1'S VERDICT, CONFIRMED BY THREE READERS OF MINE): THE THREE HELD COMMITS ARE PUSHED NOW AND ENTER THE NEXT BUILD; THE SPAN OF 68.2 ENDS; GATE NG3 IS READ AT a34da17 AND EVERY CONDITION HOLDS
+
+Written by the advising session on machine A. Sources: A-S1's lines of about 04:56 and 05:00 and its note at 13e3380; my three readers of both run folders (an independent comparison, A-S1's record against the files, a refuter of "passed"); my reading of gate NG3 with my tool from B-S1's byte copies at cc2ba08; B-S1's note at cc2ba08; A-S2's note at 6d45d6d; A-S3's note at db6c8d9; `RULES.md`, section 4 (A-S3's row), sections 6 and 9; amendments 60.9, 64.2, 67.3, 68.2 to 68.4 and 71. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 72.1 The check: my line
+
+1. THE CHECK HAS PASSED (60.9, item 4, with 64.2 and 68.2). Run 0 (6da4cf3, `runs\cs4_recycle_check_0`, Fri 02:46:58 to about 03:41:20, exit 0, one search process, 61 opens, no planned restart) and run 1 (the side build f084bd3, `runs\cs4_recycle_check_1`, 04:23:24 to about 04:55:42, exit 0, two records `recycle` at 04:36:13 and 04:45:27, each after 25 opens with a clean quit, inside evaluations 82 and 107) agree: 148 of 148 rows are equal in both ledgers after the left-out fields, the 11 rows of origin `densify` with their proposed vectors included; the verified fronts are equal at the same 15 points; no crash restart (G1) in either run; nothing left behind; evaluation 45 fails the same way in both. A-S1 reads its five points as SHOWN.
+2. My three readers each read PASSED from the files: one by a comparison of its own that does not use A-S1's tool, one against A-S1's record, one trying to refute it.
+3. What the check does not show: it ran the normal path only, with two planned restarts in one search and none in F1 (15 opens); no crash restart came near a planned restart, so the two together are untested on HYSYS; the error paths of the restart (a quit that raises, a refused start, a kill by the watchdog) ran only in stand-in tests.
+4. A-S3's point R2 (its note, "not built; the advising session's to rule") stays as the contract states it and is not built: when another AspenHysys entry runs beside the run's own process, a planned restart ends a healthy HYSYS and the next start is refused, which is G1's path. The marker rule keeps every other HYSYS user off the machine during a run. It is a known limit of the planned restart.
+5. For the record, beside the list of 64.2, item 2: further fields differ between the two folders, all derived from left-out fields and none a result (my readers recomputed them): in `search.json` the `subject_sha256` and `check_sha256` of the 58 pairs (hashes of whole rows, which carry `run_id` and the times); in `paper_ledger.jsonl` the times, `code_commit` and `settings_sha256`; hash and run-id lines in `report.md`, `basis_sheet.md`, `plots\fronts.html`, `report_evidence`, `paper_summary.json` and `run_manifest.json`. A-S1's tool leaves fields out by name anywhere in a row, which is wider in form than 64.2; on these two folders it hides nothing.
+6. One of my readers looked for a file of A-S1's by a search for that one file name over `C:\work`, six folders deep. It printed nothing and opened no file, but it walked folders that are closed to readers. I tell Haochen, and my readers' limits forbid from now on any search above the repository's folder.
+
+### 72.2 The three commits
+
+1. The conditions of 68.3 are met: the check has passed, and A-S1, A-S2 and A-S3 have agreed in their notes; the pushes follow now. With them `RULES.md`, section 4 (A-S3's row) and section 6 (the side build), and Haochen's two conditions of Fri 00:19 are met.
+2. Each stream pushes its held commit as it stands, and no other code with it: A-S3 b8f8c58, A-S2 7a2cf6c, A-S1 6455bb3. I check each pushed commit by its patch id, and I check that every file the three commits touch is equal in the new build and in the side build f084bd3.
+3. The build is made in `C:\work\wt_int_gen_b` on top of a34da17 from all pushed heads. No marker stands on machine A, so it is tested in the regular way: my full suite on machine A, compared with my suite of a34da17. An amendment names the build and the reading; until then it is the build for no HYSYS run. Machine B's second try goes on from a34da17.
+4. The side build's branch `sprint/int-rehearsal-recycle` stays local and is not pushed. `C:\work\wt_int_gen` stays at f084bd3 and `C:\work\wt_a_runs` at 6da4cf3 until my line for the next run on machine A.
+
+### 72.3 The span ends
+
+1. THE CHECK'S RUNS ARE OVER: this is the line of 68.2, item 2, and the span ends with it. `RULES.md`, section 6, holds again as written: pytest on machine A while no marker stands.
+2. The next HYSYS run on machine A is the agents-on search on the bench (62.4, item 6), A-S1's, from the new build, on my line, after the suite reading. From its marker on, no pytest runs on machine A, and the night-build rule holds again. A stream that owes test runs on machine A makes them now and says so in its note; I do not hold the search for them beyond the end of my suite.
+
+### 72.4 The time that the planned restart saves
+
+1. In run 0 the time of a row that opens a case grew with the age of the HYSYS session, by about 1.1 s for each open: a row of a pair took 7 s at evaluation 60 and 71 s at evaluation 117. In run 1 it fell back to about 9 s after each planned restart, and a restart cost about 30 s. The search took 28.1 minutes against 49.6. The solve times were equal (269 s and 268 s in total), so the growth lies in the reopening of the case. Rows 1 to 82 differ by 2 per cent between the runs, so the machine's load explains little of it.
+2. The timing search on machine C (amendment 62) runs from 6da4cf3, without the planned restart. Its numbers are therefore upper bounds for a build that holds it; C-R says in its record which build it measured, and the deadlines are still set from measured times (rule 24).
+
+### 72.5 Gate NG3 at a34da17
+
+1. Read Fri 04:56 with my tool from B-S1's byte copies (`progress\B-S1_ng3_20261204T0257Z\` at cc2ba08) of its run for NG3 again from a34da17 (04:25:48 to 04:39:32): three lists of SHA-256 values are committed (30, 114 and 36 files) and each of the five byte copies equals its folder's list; `acceptance.json` reads accepted and searchable true; `status.jsonl` holds nine stages, each with exit 0 and none timed out, `dry_run` among them; `evaluations.jsonl` holds one row with CapEx, OpEx and CO2e (origin base, its gate ok); `llm_calls.jsonl` holds A1's line with the outcome accepted.
+2. With the suite reading of 71.1 the condition of 67.3, item 2, is met: GATE NG3 HOLDS AT a34da17 (`TIMELINE.md`, section 2; planned for Fri 20:00). The run from b7c9242 had met its conditions before.
+3. The NG3 merge into `sprint/dec7`, the tag and what follows them wait for Haochen's word.
+4. The second try of whole cs4 runs on machine B since 04:45:04 from a34da17, to `dry_run`, with a deadline of 270 minutes: it ends by 09:15 at the latest (B-S1's note).
+5. B-S1's trial suite on machine B (amendment 69) was ended by B-S1 at 04:25, at 77 per cent, before its HYSYS start; it read no names. Up to there it counted 189 failures and 62 errors, far above machine A (24) and machine C (123 and 6 errors): a reading on machine B would need a baseline of its own. I tell Haochen so with the question of 69.1, item 2.
+
+### 72.6 A-S2's correction to 71.4, item 3
+
+The check of the test workbooks' utility rows asks for all four rows: steam, cooling water and refrigeration, each with a supply temperature, and a Fired Heat row, which needs none. A heater whose outlet lies above the hottest steam row's supply less the minimum approach takes fired heat whether or not a fired heater is drawn; where its row is absent, the chain stops at that step with a named question (A-S2's note at 6d45d6d).
+
+### 72.7 Pages
+
+`PARTS.md`, section 5: the row of a34da17 (gate NG3) and the row of the side build f084bd3 (the check's result and its limits).
