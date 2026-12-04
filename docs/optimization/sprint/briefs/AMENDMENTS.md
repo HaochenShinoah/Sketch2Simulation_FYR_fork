@@ -6803,3 +6803,29 @@ C-R's two lists are in its note. This item is the word that amendment 53, item 2
 
 1. A-S1's marker went at 12:33:27: the bench resume has ended. With no marker standing, pytest may run on machine A again. A-S3 (the owed files of 03fead3) and R-S1 (its head 939ce5c) started their owed runs at 12:33. A-S1's end report follows, with the measures for open point 15.
 2. Usage on machine A's account: 82 % at 12:37 (the guard: 88 % and 92 %). Haochen decides the accounts.
+
+## 93. Friday 4 December, 12:44: HAOCHEN'S WORD (about 12:46): THE SIXTH TRY MAY START FROM 6f82751 WHEN THE SUITE RUNNER'S ENTRY ON IT SHOWS THE ONE KNOWN FAILURE AND NOTHING ELSE NEW; HE WILL USE A FULL RESET OF THE USAGE SOON, SO THE LIMIT OF ONE REVIEW AGENT (89.5) ENDS
+
+Written by the advising session on machine A. Source: Haochen's message of about 12:46, in answer to my questions of about 12:40 (92.3, item 3; 92.6, item 2). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 93.1 His words
+
+"No worry about the usage, I will use a full reset soon. Feel free to go ahead with a new trail"
+
+My reading: the second sentence is his yes to the question that I had put to him under the heading "May the sixth try start one build earlier?", on the condition that I named there. It is his word for this one try, beside `TIMELINE.md`, section 5, point 6, which stays as written for every other try. I have told him this reading; if I have read him wrongly, a later amendment holds the try.
+
+### 93.2 The sixth try
+
+1. It may start from 6f82751 when the suite runner's entry on 6f82751 is complete and names, beyond its entry on da2e270, the one failed test of 92.1, item 1, and no other failed and no erring test. My readers' verdict on 6f82751 is in amendment 91. B-S1 reads the entry itself and chooses the moment (90.3, item 2).
+2. Or it starts from 5da19c8 on the conditions of 92.3, item 2, if that is ready first or if B-S1 prefers it. One try, from one of the two builds; B-S1's note names the build.
+3. If the entry on 6f82751 names any other new failed or erring test, 6f82751 is not the build, and the try waits for 5da19c8.
+4. The rest of 90.3, 91.2 and 92.3 stands: the counts of the reading; a build at once on B-S1's BUILD REQUEST; the try after the sixth from the build with (r1) to (r5), 88.3's orders and 89.3's items 1 to 4.
+
+### 93.3 Usage
+
+1. Haochen will use a full reset soon. The limit of 89.5 (one review agent for a piece on machine A) ends with this amendment: the sessions of machine A review as `RULES.md`, section 9, and their start prompts say. I use my readers again on every build that goes to HYSYS.
+2. The guard of `TIMELINE.md`, section 3, point 6, stays as written. Usage on machine A's account was 82 % at 12:37; if it nears 88 % before the reset, I tell Haochen first.
+
+### 93.4 Still open with Haochen
+
+The rows `BED-TRIALS` 45 and `BED-TRIALS-MAX` 90 against his 30 and 60 of 2 December (92.4, item 3): no word yet, so the rows stand as R-S1 set them.
