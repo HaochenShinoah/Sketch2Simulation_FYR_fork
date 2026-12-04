@@ -178,6 +178,22 @@ def test_run_prints_the_stage_lines(status, repo, tmp_path, capsys):
     assert "fork     t1 -> t2  exit None  deadline 2700.0 s  TIMED OUT" in out
 
 
+def test_run_shows_a_stage_that_one_ctrl_c_ended(status, repo, tmp_path, capsys):
+    """Amendment 81, 81.2, item 1: the chain marks such a line "interrupted", or accept's
+    line "reviewer_interrupted" when the reviewer was ended."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    lines = [
+        {"stage": "loop", "start": "t0", "end": "t1", "exit_code": 1, "deadline_s": 5400.0, "timed_out": False, "interrupted": True},
+        {"stage": "accept", "start": "t1", "end": "t2", "exit_code": 0, "deadline_s": 1800.0, "timed_out": False, "reviewer_exit": 1, "reviewer_interrupted": True},
+    ]
+    (run / "status.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "loop     t0 -> t1  exit 1  deadline 5400.0 s  INTERRUPTED (Ctrl+C)" in out
+    assert "accept   t1 -> t2  exit 0  deadline 1800.0 s  REVIEWER INTERRUPTED (Ctrl+C)" in out
+
+
 def test_it_writes_nothing(status, repo, tmp_path, capsys):
     before = _tree(repo)
     run = tmp_path / "runs" / "c_made_up"

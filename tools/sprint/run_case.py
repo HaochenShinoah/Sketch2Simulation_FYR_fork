@@ -171,20 +171,51 @@ a live search are not started (exit 4) and the reviewer is skipped. Every other 
 keeps the session's S2S_LLM_TIMEOUT.
 
 HYSYS: around fork (when it runs), d0, loop, accept and search the chain takes a process
-census (sketch2sim.optim.hysys.processes.census). Before the stage it goes on only when no
-AspenHysys.exe runs and no HYSYS_IN_USE_*.md lies in the marker's folder. Right after the
+census (sketch2sim.optim.hysys.processes.census). The chain reads markers where the search
+child's light gate reads them: in the marker's folder and its notes_* siblings (amendment
+81, 81.2, item 2). Before the stage it goes on only when no AspenHysys.exe runs and no
+HYSYS_IN_USE_*.md lies in those folders. Right after the
 stage's HYSYS child, before anything else (the reviewer too), and also when that child
 could not be started, it takes the second census. It may end only an AspenHysys.exe whose
 process id is new in that second census, by that id and its recorded start time, and logs
 it. It ends nothing, and stops with exit 6, when the second census fails, when another
-stream's HYSYS_IN_USE_*.md lies in the marker's folder, or when the stage refused before
-starting HYSYS (exit 2 or 3, or a child that could not be started): a new process may
-then be another run's. It never touches any other process. A HYSYS stage's child that the
+stream's HYSYS_IN_USE_*.md lies in those folders (the chain's own marker is one path), or
+when the stage refused before starting HYSYS (exit 2 or 3, also as an interrupted child's
+own exit code, or a child that could not be started): a new process may then be another
+run's. It never touches any other process. A
+HYSYS stage's child that the
 chain ended at its deadline cannot remove its marker: the chain removes the marker that it
 passed when that child has exited, its second census left no HYSYS and no other stream's
-marker lies beside it, and otherwise keeps it (a HYSYS left behind keeps the marker); the
+marker lies in those folders, and otherwise keeps it (a HYSYS left behind keeps the marker); the
 log says which, and why. A child that ends by itself removes its own marker; a marker that it leaves stays, and
-the next HYSYS stage does not start. Every child gets
+the next HYSYS stage does not start.
+
+One Ctrl+C (amendment 81, 81.2, item 1). While the chain waits for a child, the interrupt
+ends the child's tree as at a deadline; on Windows it reaches the chain only once the child
+has exited, and the child's own exit code counts as after any end. A further Ctrl+C while
+the tree is ended is the same request. In a stage the chain then takes the second census
+(it ends the stage's new AspenHysys.exe as at a deadline, but nothing after a refusal
+before HYSYS; a Ctrl+C in the census itself counts as a failed census), writes a stop
+record of class interrupted (first, so that the attempt is spent whatever follows), keeps
+or removes the marker as at a deadline, and writes the stage's line (with "interrupted");
+a further Ctrl+C in these records is the same request. An interrupt in the stage outside
+the chain's wait for its child has no result, so nothing is ended as the stage's own and
+the marker stays. In the reviewer after the checker, a stop record of stage accept, the
+reviewer's use and accept's line (with "reviewer_interrupted"); elsewhere (a child of the
+checks, between children) the stop record is the chain's. An interrupt in the audit or
+the records writes no stop record, as an audit that does not end with 0 writes none. Then
+the audit and the records follow (a Ctrl+C there too is recorded), and a last line
+{"exit": null, "interrupted": ..., "run_folder": ..., "note": ...} says what the folder
+still takes: after --search-only the folder holds a search command, so every retry is
+refused and the attempt's search is spent; a stop record refuses the same line and its
+--search-only; without one, an attempt whose dry_run ended with exit 0 may still take its
+--search-only. The line adds "exit_before" (the exit code that the stages had reached)
+when the interrupt came in the audit or the records, and "hysys_left": true when any
+stage's second census failed or did not end a new AspenHysys.exe. Then a plain
+KeyboardInterrupt is raised: the process ends as an interrupted one, with no exit code of
+the chain. A closed window or a killed chain leaves HYSYS and the marker.
+
+Every child gets
 S2S_HYSYS_KEEP_OPEN=0 and PYTHONPATH set to this checkout. A fork stage that exits 0
 without an .hsc in <run folder>/fork/outputs is a stop.
 
@@ -216,7 +247,9 @@ Files written into the run folder:
                            timed_out, run_id (the newest run-id folder the stage made under
                            <stage>/, or null), mode ("run" or "copied"), and the exit code of
                            a second child (loader_exit, reviewer_exit, open_book_audit_exit)
-                           where there is one
+                           where there is one; "interrupted": true on the line of a stage
+                           that one Ctrl+C ended, "reviewer_interrupted": true on accept's
+                           line when it ended the reviewer
   run_case_log.jsonl       the census before and after each HYSYS stage, every process the
                            chain ended (id and start time) and every new one it did not end,
                            with the reason, the deadline rule of each stage, the source
@@ -278,11 +311,13 @@ Exit codes:
     .hsc, accept's 13 or 14, a child that could not be started (basis too when the
     harness's pin cannot be read); see stop_record_public.json
   5 a HYSYS stage could not start: an AspenHysys.exe runs, the census failed, or a HYSYS
-    marker is present
+    marker is present (in the marker's folder or a notes_* sibling)
   6 an AspenHysys.exe new after a stage was not ended (it could not be, or it may be
     another run's): ask Haochen
   7 every stage ran, but the audit stage did not end with 0 (audit/no_cs4_audit.json)
   8 an error of the chain itself (stop_record.json)
+  One Ctrl+C has no exit code of the chain: its records, its last line, then the interrupt
+  raised again (above, "One Ctrl+C")
 
 The chain holds no path, name or value of any case; it imports nothing of the pipeline but
 the process table (sketch2sim.optim.hysys.processes), and it reads no bench file: the
@@ -347,7 +382,14 @@ def runs_live(args: argparse.Namespace, child: str) -> bool:
 
 REFUSED_BEFORE_HYSYS = (2, 3)
 """The exit codes with which a HYSYS stage refuses before it starts HYSYS: a process new
-after such a stage is not its own."""
+after such a stage is not its own. An interrupted child's own exit code counts too: on
+Windows the interrupt reaches the chain only after its child has exited."""
+INTERRUPT_NOTICE = (
+    "Ctrl+C: the chain ends its child {child} and that child's tree, then writes its records "
+    "and its last line; do not close this window"
+)
+INTERRUPT_REPEATS = 3
+"""How many further Ctrl+C the ending of an interrupted child takes as the same request."""
 TEST_STOP_AFTER: tuple[str, ...] = ("dry_run",)
 """The --stop-after values a test may take (a base-case attempt): "dry_run", by Haochen's
 answer to C-R's question 3 (2 December, about 16:50 UTC; amendment 10, 10.12, point 1;
@@ -1171,6 +1213,18 @@ class ChildResult:
     killed_tree: dict[str, Any] | None = None
 
 
+class ChildInterrupted(KeyboardInterrupt):
+    """One Ctrl+C while the chain waited for a child (amendment 81, 81.2, item 1): the
+    child's tree is already ended, as at a deadline, and ``result`` is kept for the stage's
+    records. It is a KeyboardInterrupt, so that a caller that does not record it lets it
+    rise as any interrupt does. ``main`` raises a plain KeyboardInterrupt in its place at the
+    end: Python ends a process as an interrupted one only for that exact type."""
+
+    def __init__(self, result: ChildResult) -> None:
+        super().__init__(f"interrupted while the chain waited for the child {result.child}")
+        self.result = result
+
+
 def end_child_tree(child: subprocess.Popen) -> dict[str, Any]:
     """End the child and every process it started after its own start (psutil; the
     child's process id is held open by this Popen, so it is still the child's). A process
@@ -1205,22 +1259,22 @@ def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float,
         raise ChainError(f"the child {name} would start with no time left")
     out_path, err_path = folder / f"stage_{name}.out.txt", folder / f"stage_{name}.err.txt"
     started = utc()
+    timed_out, interrupted, killed = False, False, None
     with open(out_path, "wb") as out, open(err_path, "wb") as err:
         try:
             child = subprocess.Popen(command, cwd=REPO, stdout=out, stderr=err, env=dict(env))
         except OSError as error:
             raise ChainError(f"the child {name} could not start: {type(error).__name__}") from None
-        timed_out, killed = False, None
         try:
             code = child.wait(timeout=deadline_s)
         except subprocess.TimeoutExpired:
             timed_out = True
             killed = end_child_tree(child)
-            try:
-                code = child.wait(timeout=60)
-            except subprocess.TimeoutExpired:
-                code = None
-    return ChildResult(
+            code = _wait_ended(child)
+        except KeyboardInterrupt:  # one Ctrl+C (81.2, item 1): the tree is ended as at a deadline
+            interrupted = True
+            killed, code = _end_interrupted(child, name)
+    result = ChildResult(
         child=name,
         exit_code=code,
         started=started,
@@ -1232,6 +1286,42 @@ def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float,
         command=command,
         killed_tree=killed,
     )
+    if interrupted:
+        raise ChildInterrupted(result)
+    return result
+
+
+def _wait_ended(child: subprocess.Popen) -> int | None:
+    """The exit code of a child whose tree was ended, or None when it has not exited
+    within 60 s."""
+    try:
+        return child.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def _end_interrupted(child: subprocess.Popen, name: str) -> tuple[dict[str, Any] | None, int | None]:
+    """After one Ctrl+C: the notice, the child's tree ended as at a deadline, and its exit
+    code. A further Ctrl+C meanwhile is the same request: the notice, the ending and the
+    wait go on (up to INTERRUPT_REPEATS times more), so that the stage's records keep the
+    child's result; after those, the exit code is the one the child has, if it has exited
+    (a refusal before HYSYS still counts)."""
+    killed: dict[str, Any] | None = None
+    noticed = False
+    for _ in range(1 + INTERRUPT_REPEATS):
+        try:
+            if not noticed:
+                noticed = True
+                print(INTERRUPT_NOTICE.format(child=name), file=sys.stderr, flush=True)
+            if killed is None:
+                killed = end_child_tree(child)
+            return killed, _wait_ended(child)
+        except KeyboardInterrupt:
+            continue
+    try:
+        return killed, child.poll()
+    except KeyboardInterrupt:
+        return killed, child.returncode
 
 
 def _tail(path: Path, limit: int = 20000, start: int = 0) -> str:
@@ -1311,6 +1401,17 @@ def public_record(stage: str, klass: str, location: str) -> dict[str, Any]:
     match = re.fullmatch(r"(.+):(\d+)", location)
     code_file, line = (match.group(1), match.group(2)) if match else (location, None)
     return {"stage": stage, "error_class": klass, "code_file": code_file, "line": line}
+
+
+def marker_label(path: Path) -> str:
+    """A HYSYS marker as ``<folder>/<file>``, the form of the chain's log and stop notes."""
+    return f"{path.parent.name}/{path.name}"
+
+
+def _left_note(left_code: int | None) -> str:
+    """The sentence of an interrupt's stop note when the stage's second census failed or
+    did not end every new AspenHysys.exe."""
+    return " An AspenHysys.exe may be left (exit 6 would apply): ask Haochen." if left_code else ""
 
 
 # --------------------------------------------------------------------------- the audit
@@ -2228,6 +2329,12 @@ class Chain:
         self.later_uses: list[dict[str, Any]] = []
         """The reviewer's or the open-book audit's entry, written after its stage's own."""
         self.attempt_uses: list[Any] = []
+        self.interrupted_at: str | None = None
+        """Where one Ctrl+C was recorded (a stage, "chain", "audit" or "records"; 81.2,
+        item 1)."""
+        self.hysys_left = False
+        """Whether a stage's second census failed or did not end a new AspenHysys.exe (an
+        interrupt's last line says so, wherever the interrupt came)."""
         self.table = hooks.table if hooks is not None else processes.WindowsProcessTable()
         self.env = {
             **{key: value for key, value in os.environ.items() if key.upper() != LIVE_ENV},
@@ -2280,9 +2387,25 @@ class Chain:
         )
         return found
 
-    def markers(self) -> list[str]:
+    def marker_folders(self) -> list[Path]:
+        """The folders that the search child's light gate reads (amendment 81, 81.2, item
+        2; run_search.LightGate.foreign_markers): the marker's own folder and its
+        ``notes_*`` siblings."""
         folder = self.args.marker.parent
-        return sorted(p.name for p in folder.glob("HYSYS_IN_USE_*.md")) if folder.is_dir() else []
+        folders = {folder}
+        if folder.parent.is_dir():
+            folders |= {p for p in folder.parent.glob("notes_*") if p.is_dir()}
+        return sorted(folders)
+
+    def markers(self) -> list[Path]:
+        """Every HYSYS marker in those folders, the chain's own among them."""
+        return sorted({p for f in self.marker_folders() if f.is_dir() for p in f.glob("HYSYS_IN_USE_*.md")})
+
+    def foreign_markers(self) -> list[str]:
+        """The markers that are not the chain's own, as ``<folder>/<file>``. The chain's
+        own marker is one path: its name in another folder is another stream's marker."""
+        own = os.path.normcase(os.path.abspath(self.args.marker))
+        return [marker_label(p) for p in self.markers() if os.path.normcase(os.path.abspath(p)) != own]
 
     def status(
         self,
@@ -2423,9 +2546,11 @@ class Chain:
             return EXIT["stopped"], self.stop(stage, None, "deadline", RUN_CASE, "no time left before the stage: not started")
         before = None
         if stage in HYSYS_STAGES:
-            if self.markers():
+            present = self.markers()
+            if present:
                 self.status(stage, None, exit_code=None, deadline_s=deadline_s)
-                return EXIT["hysys_start"], self.stop(stage, None, "marker_present", RUN_CASE, "a HYSYS marker is present")
+                note = f"a HYSYS marker is present: {', '.join(marker_label(p) for p in present)}"
+                return EXIT["hysys_start"], self.stop(stage, None, "marker_present", RUN_CASE, note)
             before = self.census("before", stage)
             if not before.may_start:
                 self.status(stage, None, exit_code=None, deadline_s=deadline_s)
@@ -2441,14 +2566,36 @@ class Chain:
         result: ChildResult | None = None
         not_started = ""
         left_code: int | None = None
+        interrupt: KeyboardInterrupt | None = None
         try:
             result = self.child(stage, deadline_s, stage in OWN_DEADLINE, search_run)
         except ChainError as error:
             not_started = str(error)
+        except ChildInterrupted as error:  # one Ctrl+C in the wait (81.2, item 1): the child's tree is ended
+            interrupt, result = error, error.result
+        except KeyboardInterrupt as error:  # one Ctrl+C outside the wait: no result, so nothing is ended as the stage's own
+            interrupt = error
         finally:
             if before is not None:
-                # the second census, right after the HYSYS child and before anything else
-                left_code = self.end_new_hysys(stage, before, result.exit_code if result is not None else None, result is not None)
+                # the second census, right after the HYSYS child and before anything else. An
+                # interrupted child's own exit code counts too: on Windows the interrupt
+                # surfaces only after the child has exited, maybe with its refusal before HYSYS
+                child_exit = result.exit_code if result is not None else None
+                try:
+                    left_code = self.end_new_hysys(stage, before, child_exit, result is not None)
+                except KeyboardInterrupt as error:  # in the census or its ending: taken as a failed census
+                    self.log("census_after_interrupted", {"stage": stage})
+                    left_code = EXIT["hysys_left"]
+                    if interrupt is None:
+                        interrupt = error
+                if left_code is not None:
+                    self.hysys_left = True
+        if interrupt is not None:
+            made = sorted(self.run_ids(stage) - known)
+            run_id = search_run.name if search_run is not None else (made[-1] if made else None)
+            waited = isinstance(interrupt, ChildInterrupted)
+            self.record_interrupt(stage, result, left_code, run_id, hysys=before is not None, waited=waited, deadline_s=deadline_s)
+            raise interrupt
         if result is not None and result.timed_out and before is not None:
             self.marker_after_deadline(stage, left_code, exited=result.exit_code is not None)
         if result is None:
@@ -2458,7 +2605,11 @@ class Chain:
         run_id = search_run.name if search_run is not None else (made[-1] if made else None)
         extra: dict[str, Any] = {}
         if stage == "accept" and run_id is not None and (self.folder / "accept" / run_id / "acceptance.json").is_file():
-            extra["reviewer_exit"] = self.reviewer()
+            try:
+                extra["reviewer_exit"] = self.reviewer()
+            except KeyboardInterrupt as error:  # one Ctrl+C in the reviewer: accept's own line and its census stand
+                self.record_reviewer_interrupt(result, run_id, left_code, error)
+                raise
         self.status(stage, result, run_id=run_id, **extra)
         if result.timed_out or result.exit_code != 0:
             log_text = _tail(log_path, 200000, log_mark) if stage in ("fork", "d0", "loop") else ""
@@ -2568,7 +2719,7 @@ class Chain:
         new = sorted((after.running | after.unreadable) - before.listed)
         if not new:
             return None
-        foreign = [name for name in self.markers() if name != self.args.marker.name]
+        foreign = self.foreign_markers()
         if foreign:
             reason = f"another stream's HYSYS marker is present ({', '.join(foreign)}): a new process may be its own"
         elif not started:
@@ -2593,18 +2744,18 @@ class Chain:
                 failed.append(pid)
         return EXIT["hysys_left"] if failed else None
 
-    def marker_after_deadline(self, stage: str, left_code: int | None, *, exited: bool) -> None:
-        """The marker of a HYSYS stage whose child the chain ended at its deadline: that child
-        can no longer remove it. The chain removes the marker that it passed only when the
-        child has exited (``exited``), its second census left no HYSYS of the stage
-        (``left_code`` None) and no other stream's marker lies beside it; otherwise the marker
-        stays (RULES.md section 5: a HYSYS left behind keeps the marker). Before the stage no
-        marker lay in that folder, so the file is the stage's own. Either way the log says
-        what was done and why."""
+    def marker_after_deadline(self, stage: str, left_code: int | None, *, exited: bool, why: str = "at its deadline") -> None:
+        """The marker of a HYSYS stage whose child the chain ended at its deadline (or after
+        one Ctrl+C, ``why``): that child can no longer remove it. The chain removes the
+        marker that it passed only when the child has exited (``exited``), its second census
+        left no HYSYS of the stage (``left_code`` None) and no other stream's marker lies in
+        the folders of the light gate; otherwise the marker stays (RULES.md section 5: a
+        HYSYS left behind keeps the marker). Before the stage no marker lay in those folders,
+        so the file is the stage's own. Either way the log says what was done and why."""
         marker = self.args.marker
         if not marker.exists():
             return
-        foreign = [name for name in self.markers() if name != marker.name]
+        foreign = self.foreign_markers()
         if not exited:
             reason = "the child has not exited within 60 s of the end of its tree"
         elif left_code is not None:
@@ -2617,9 +2768,137 @@ class Chain:
             except OSError as error:
                 reason = f"it could not be removed: {error}"
             else:
-                self.log("marker_removed", {"stage": stage, "marker": str(marker), "reason": "the chain ended the stage's child at its deadline, and its second census left no HYSYS of the stage"})
+                self.log("marker_removed", {"stage": stage, "marker": str(marker), "reason": f"the chain ended the stage's child {why}, and its second census left no HYSYS of the stage"})
                 return
         self.log("marker_kept", {"stage": stage, "marker": str(marker), "reason": reason})
+
+    def folder_note(self, *, stopped: bool) -> str:
+        """What the run folder still takes after one Ctrl+C (81.2, item 1: nothing else tells
+        the person whether the attempt is spent). The spend rule is check_search_only's: a
+        search command, or a stop record, refuses every --search-only line; an audit that
+        did not end with 0 writes no stop record, and neither does an interrupted one."""
+        if (self.folder / SEARCH_RECORD).exists():
+            return "The run folder holds a search command: every --search-only retry of it is refused, so this attempt's search is spent."
+        if stopped:
+            return (
+                "A stop record stands, so the same line and a --search-only of it are refused in this run "
+                "folder: this attempt is spent, and a new attempt needs a new --run-folder."
+            )
+        if planned_stages(self.args)[-1:] == ["dry_run"] and self.codes.get("dry_run") == 0:
+            return (
+                "No stop record stands and stage dry_run ended with exit 0, so this attempt's "
+                "--search-only line may still follow in this run folder (its own checks decide)."
+            )
+        return "The run folder is not empty: the same line is refused there, and a new attempt needs a new --run-folder."
+
+    def record_interrupt(
+        self,
+        stage: str,
+        result: ChildResult | None,
+        left_code: int | None,
+        run_id: str | None,
+        *,
+        hysys: bool,
+        waited: bool,
+        deadline_s: float,
+    ) -> None:
+        """One Ctrl+C in a stage (amendment 81, 81.2, item 1). The second census has run (it
+        ends the stage's new HYSYS as at a deadline, unless the child refused before HYSYS);
+        then a stop record of class interrupted, the marker as at a deadline, and the stage's
+        line (records_after_interrupt). ``waited``: the interrupt came in the chain's wait
+        for the stage's child, whose tree was then ended. Otherwise, with a result, it came
+        in the second census after the child had exited on its own; without one, outside the
+        wait, so the chain ended no process as the stage's own and keeps the marker. The
+        caller raises the interrupt again."""
+        self.interrupted_at = stage
+        if waited:
+            how = "while the chain waited for the stage's child; its tree was ended."
+        elif result is not None:
+            how = (
+                f"in the stage's second census, after its child had exited on its own (exit "
+                f"{result.exit_code}), so the chain did not end the child's tree."
+            )
+        else:
+            how = "in the stage, outside the chain's wait for its child, so the chain ended no process as the stage's own."
+        note = f"Interrupted (Ctrl+C) {how}{_left_note(left_code)} {self.folder_note(stopped=True)}"
+        exited = result is not None and result.exit_code is not None
+        writes: list[tuple[str, Callable[[], object]]] = [("stop_record", lambda: self.stop(stage, result, "interrupted", RUN_CASE, note))]
+        if hysys:
+            writes.append(("marker", lambda: self.marker_after_deadline(stage, left_code, exited=exited, why="after one Ctrl+C")))
+        writes.append(("status", lambda: self.status(stage, result, run_id=run_id, deadline_s=deadline_s, interrupted=True)))
+        self.records_after_interrupt(stage, writes)
+
+    def record_reviewer_interrupt(self, result: ChildResult, run_id: str | None, left_code: int | None, error: KeyboardInterrupt) -> None:
+        """One Ctrl+C in the reviewer after the checker: a stop record of stage accept, of
+        class interrupted, the reviewer's use, and the line of stage accept (its own child
+        ended, its second census has run), so that the use file has the reviewer's entry
+        right after accept's, as without an interrupt (records_after_interrupt). The caller
+        raises the interrupt again."""
+        self.interrupted_at = "accept"
+        reviewed = error.result if isinstance(error, ChildInterrupted) else None
+        how = "; its tree was ended." if reviewed is not None else "."
+        note = (
+            f"Interrupted (Ctrl+C) while the chain waited for the reviewer after the checker{how}"
+            f"{_left_note(left_code)} {self.folder_note(stopped=True)}"
+        )
+        writes: list[tuple[str, Callable[[], object]]] = [("stop_record", lambda: self.stop("accept", reviewed, "interrupted", RUN_CASE, note))]
+        if reviewed is not None:
+            writes.append(("reviewer_use", lambda: self.later_use("reviewer", reviewed)))
+        reviewer_exit = reviewed.exit_code if reviewed is not None else None
+        writes.append(("status", lambda: self.status("accept", result, run_id=run_id, reviewer_exit=reviewer_exit, reviewer_interrupted=True)))
+        self.records_after_interrupt("accept", writes)
+
+    def records_after_interrupt(self, stage: str, writes: Sequence[tuple[str, Callable[[], object]]]) -> None:
+        """A stage's records after one Ctrl+C, in order: the stage is named first and its stop
+        record written first, so that the attempt is spent and the stop the stage's whatever
+        follows. A further Ctrl+C in one of them is the same request: it is logged
+        ("record_interrupted") and the next record follows; one that stopped the stop record
+        leaves it to note_interrupt."""
+        for what, write in writes:
+            try:
+                write()
+            except KeyboardInterrupt:
+                self.log("record_interrupted", {"stage": stage, "record": what})
+
+    def note_interrupt(self, error: KeyboardInterrupt) -> None:
+        """One Ctrl+C that no stage recorded (in a child of the checks, the reviewer, or
+        between children): a stop record of the chain, of class interrupted. When a stage
+        had named itself after one Ctrl+C but a further one came before its stop record
+        stood, the stop record is written here, as that stage's."""
+        stage = self.interrupted_at
+        if stage is not None and (self.folder / "stop_record.json").exists():
+            return
+        public = public_record(stage or "chain", "interrupted", RUN_CASE)
+        if stage is not None:
+            note = f"Interrupted (Ctrl+C) in stage {stage}; a further Ctrl+C came before its stop record was written. {self.folder_note(stopped=True)}"
+        else:
+            where = f"the child {error.result.child}" if isinstance(error, ChildInterrupted) else "no child"
+            note = f"Interrupted (Ctrl+C) while the chain waited for {where}, outside a stage's own child. {self.folder_note(stopped=True)}"
+        record = {**public, "note": note}
+        if isinstance(error, ChildInterrupted):
+            record["killed_tree"] = error.result.killed_tree
+        write_json(self.folder / "stop_record.json", record)
+        write_json(self.folder / "stop_record_public.json", public)
+        self.interrupted_at = stage or "chain"
+
+    def interrupt_line(self, code: int) -> dict[str, Any]:
+        """The chain's last line after one Ctrl+C: where, and what the folder still takes;
+        when the interrupt came in the audit or the records, the exit code that the stages
+        had reached (``exit_before``); and whether a HYSYS may be left (``hysys_left``),
+        wherever the interrupt came."""
+        stopped = (self.folder / "stop_record.json").exists()
+        left = "An AspenHysys.exe may be left: ask Haochen. " if self.hysys_left else ""
+        line: dict[str, Any] = {
+            "exit": None,
+            "interrupted": self.interrupted_at,
+            "run_folder": str(self.folder),
+            "note": left + self.folder_note(stopped=stopped),
+        }
+        if self.interrupted_at in ("audit", "records"):
+            line["exit_before"] = code
+        if self.hysys_left:
+            line["hysys_left"] = True
+        return line
 
     def stop(self, stage: str, result: ChildResult | None, klass: str, location: str, note: str) -> dict[str, Any]:
         public = public_record(stage, klass, location)
@@ -2826,6 +3105,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     code = EXIT["done"]
     checks_ok = False
     source: Mapping[str, Any] = {}
+    interrupt: KeyboardInterrupt | None = None
     try:
         if args.search_only:  # the attempt's checks passed (check_search_only)
             checks_ok, source = True, _load_json(args.source_sheet)
@@ -2847,6 +3127,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         public = public_record("chain", type(error).__name__, chain_error_location(error))
         write_json(folder / "stop_record.json", {**public, "message": str(error), "traceback": traceback.format_exc()})
         write_json(folder / "stop_record_public.json", public)
+    except KeyboardInterrupt as error:  # one Ctrl+C (81.2, item 1): recorded, then raised again
+        interrupt = error
+        chain.note_interrupt(error)
+        chain.log("interrupted", {"at": chain.interrupted_at})
+        audit_min = STAGE_CAP_MIN["audit"] * (2 if args.book == "open" else 1)  # the open book's second audit
+        print(
+            f"interrupted at {chain.interrupted_at}: the chain now runs its audit (at most {audit_min:g} "
+            "minutes) and writes its records, then its last line; do not close this window",
+            file=sys.stderr,
+            flush=True,
+        )
     finally:
         try:
             audit_code = chain.audit()
@@ -2856,23 +3147,47 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             chain.log("audit_failed", {"error": type(error).__name__})
             if code == EXIT["done"]:
                 code = EXIT["audit"]
+        except KeyboardInterrupt as error:  # a Ctrl+C in the audit: the records below still follow
+            chain.log("audit_interrupted", {})
+            if interrupt is None:
+                interrupt, chain.interrupted_at = error, "audit"
+        # a Ctrl+C in the records is recorded as well, so that the last line still follows
         try:
             if source:
                 sheet_files = {"answers.json": args.answers, "source.json": args.source_sheet}
                 if args.reactions is not None:
                     sheet_files["reactions.json"] = args.reactions
                 write_text(folder / "prompt_audit.txt", "\n".join(prompt_audit(source, folder, sheet_files)) + "\n")
-        except Exception as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
             chain.log("prompt_audit_failed", {"error": type(error).__name__})
+            if isinstance(error, KeyboardInterrupt) and interrupt is None:
+                interrupt, chain.interrupted_at = error, "records"
         try:
             write_json(folder / "level.json", level_record(folder, chain.codes, checks_ok))
-        except Exception as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
             chain.log("level_failed", {"error": type(error).__name__})
+            if isinstance(error, KeyboardInterrupt) and interrupt is None:
+                interrupt, chain.interrupted_at = error, "records"
         try:
             write_json(folder / USE_FILE, chain.use_record())
-        except Exception as error:  # noqa: BLE001 - recorded in the log
+        except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
             chain.log("use_record_failed", {"error": type(error).__name__})
-        chain.log("end", {"exit": code})
+            if isinstance(error, KeyboardInterrupt) and interrupt is None:
+                interrupt, chain.interrupted_at = error, "records"
+        try:
+            if interrupt is None:
+                chain.log("end", {"exit": code})
+            else:
+                chain.log("end", {"exit": None, "interrupted": chain.interrupted_at})
+        except KeyboardInterrupt as error:
+            if interrupt is None:
+                interrupt, chain.interrupted_at = error, "records"
+    if interrupt is not None:
+        print(json.dumps(chain.interrupt_line(code)), flush=True)
+        if type(interrupt) is KeyboardInterrupt:
+            raise interrupt
+        # exactly a KeyboardInterrupt: Python ends a process as an interrupted one only for that type
+        raise KeyboardInterrupt(str(interrupt)) from interrupt
     print(json.dumps({"exit": code, "run_folder": str(folder)}))
     return code
 
