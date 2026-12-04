@@ -1,5 +1,72 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## FOR THE NEXT BUILD: EACH BED NOW SAYS WHY ITS SEARCH ENDED (`search_end`; the ruling on 59.2, proposal 2; written 01:50 UTC, Fri 4 Dec; the code `4c701b6`, pushed)
+
+**For the next build: `4c701b6` on `sprint/r-s1-steps`.** Tests first, on stand-ins, with no HYSYS and no model call. It changes only what the reaction step reports. The search's calls stay the same.
+
+**The name and its allowed values (condition (b)).** Each bed gets one key, `search_end`, with one of six values. The code lists them as `reaction_step.SEARCH_ENDS`.
+- `in_band`: a trial's exit lay inside the band next to the limit (never past the limit, and at most 2 x `BED-SIZE-TOL-K` inside it). Either the search stopped on that trial, or the bed ends at it after the budget, or two unknown readings, ended the search.
+- `trial_budget_used`: the search used its trial budget (`trial_budget`, else the row `BED-TRIALS`) before the exit reached the band.
+- `two_steps_no_closer`: two trials in a row that read known brought the exit no closer to its target, so the search stopped by its own rule. Each such trial doubles or halves the volume, or goes halfway towards a volume that read unknown. From that start, the volume moved the exit away from the limit or left it flat.
+- `unknown_twice`: inside the bracket, a trial read unknown, and so did the trial halfway back towards the known end.
+- `unknown_at_start`: the outlet read unknown at the bed's start volume. No search ran, and the bed keeps that volume.
+- `no_limit`: the reactor has no temperature limit. No search ran, and the bed keeps its start volume.
+
+**Where it stands in the result.**
+- Mode `build`: each bed of `result.beds`.
+- Mode `closed_loop`:
+  - each bed of `result.beds`, taken from the bed's last sizing, next to `sizing_met` (not from the snapshot that gives `met`);
+  - each bed of every pass (`result.passes[k].beds`);
+  - after an error, the passes that ended, in `error.progress.passes`.
+- `search_end` says how the search ended. The state the sizing ends in is the bed's `met` in mode `build`, and its `sizing_met` in mode `closed_loop` (where `met` is read from the snapshot after the last pass, which a later bed can move).
+  - With a limit, a bed whose last trial is solved and inside its band always says `in_band`.
+  - On the stand-ins, `in_band` and a met sizing agree wherever the bed reacts.
+  - On HYSYS, a bed could say `in_band` with its sizing not met: the repeat of its best trial at the end could read otherwise, and at the very edge of the band the search's stop test and the band's check can differ in the last digit.
+- Nothing else in the result changes: no other key is added, renamed or dropped. A test pins the key sets of both modes, and of a pass.
+
+**What each value tells the builder.** This is for B-S1, which shows the key in `BED_VIEW` (the ruling gives that part to B-S1).
+- `in_band`: no resize is needed.
+- `trial_budget_used`: a larger `trial_budget` (at most 60), or a start nearer the limit, may reach the band.
+- `two_steps_no_closer`: a larger budget does not help, since the search stopped before using it. Another start volume, or the bed's inlet, may help.
+- `unknown_twice` and `unknown_at_start`: HYSYS gave no outlet there. Another start volume, or the bed's inlet, may help.
+- `no_limit`: no search was asked for.
+
+**Condition (a): the search's calls do not change, and the tests show it.**
+- `TRIALS_PUT` covers 21 cases. For each, it holds the number of entries in the block's log and every length put on a bed, in order, recorded on the step before the change (`4cae3c5`, blob `5cf0c79`).
+  - 16 cases are those of the file's tests in which the step sizes a bed by trial, called as each test calls it. They cover:
+    - mode `build`: one bed and two beds to a max limit; a min limit; no limit; a limit out of reach; the default rows, read as unset and as a get that raises E_FAIL; a start far below, a start of 9 m3 and a start in the band; an outlet unknown at the start;
+    - mode `closed_loop`: one pass, repeated passes, twelve passes, no limit, and an error in the second pass.
+  - 5 more cases reach the other ends:
+    - the budget used before a bracket, and the budget used inside one;
+    - two unknown readings inside a bracket;
+    - a bracket found in the band on the budget's one trial;
+    - a closed loop whose first bed starts far short of its band, so that its passes end differently.
+  - All 21 pass on the old step and on the new one.
+- 11 direct cases of `_search` on invented functions pin the lengths tried, in order, and the value it returns.
+
+**Condition (c): B-S1's readers at its pushed head `4181d3f` (01:23), and its head `7bce894` just before the push (no change under `sketch2sim` between them). No reader refuses or drops a bed with the new key, so the commit is pushed.**
+- B-S1's code (under `sketch2sim`) there is the same as at `ac1a4e6`: the commits since change only notes and run records.
+- `step_calls.last_beds` copies each bed with every key, and checks only that the keys of `BED_KEYS` are present.
+- `stage.beds_from_steps` builds the beds of `physical.json` from named keys only. So `search_end` does not reach `physical.json`, or its exact-key check.
+- `free_rounds` shows `BED_VIEW`, a projection. So the builder sees the key only once B-S1 adds it there.
+- The strict schemas in that tree (`additionalProperties: false`, `extra="forbid"`) are on model answers and configurations, not on step records.
+
+**Tests.** No marker stood on machine A at any start.
+- Failing-first: the new tests on the old step (`5cf0c79`, the blob of `4cae3c5` and of the build `6da4cf3`): 34 failed, 71 passed, 1 skipped (01:45:20 to 01:45:25 UTC).
+  - Each failure came at the new key or the new return value.
+  - The 21 same-calls tests are among those that passed.
+- R-S1's stand-in set: 232 passed, 4 skipped (01:48:25 to 01:48:54).
+- An export of the build `6da4cf3` with the two files on top: 264 passed (01:48:54 to 01:49:13). It ran R-S1's tests, B-S1's step-call, long-order and free-rounds tests, and P-S1's audit test.
+- The commit holds the blobs that were tested: `f3a6150` (the step) and `faeffb7` (the tests).
+- ruff check: clean.
+- P-S1's token list: no new hit. The five hits in the test file are test (b)'s own lines, as before the change.
+- One review agent, read only, in two rounds (about 01:31 to 01:47 UTC). It found no bug in the new code. Its fuzz of 200,000 invented searches, the old `_search` against the new, found no call that differs and no reason false on its path. Its points were taken: `in_band` is worded as how the search ended, since on HYSYS the repeat of the best trial could read otherwise; five more cases, not three; a closed-loop case whose last pass's value differs from its first's; and four wording points. Its second round found one sentence false (in mode `closed_loop` the bed's end state is `met`, read from the snapshot; `sizing_met` is how its last sizing ended), and it was fixed in the review's own words.
+
+**The ruling's other items, recorded.**
+- Proposal 3 (a resize inside mode `build`): no, not before the tag.
+- Proposal 1 (the last step result kept in view across the builder's own reset): B-S1's file and prompt. The advising session puts it to B-S1 in its next amendment.
+- No HYSYS starts on machine A before the advising session's line that names the user.
+
 ## AMENDMENT 59, 59.2, ANSWERED: A CALL AFTER A BUILD STAYS REFUSED; THE REFUSAL NOW NAMES THE NEXT STEP; THE TRY'S LOOP COMES FROM THE BUILDER'S PROMPT, WHICH HOLDS NO EARLIER ROUND (written 00:41 UTC, Fri 4 Dec; due by 08:00; the code `4cae3c5`, pushed)
 
 What R-S1 read:
@@ -196,6 +263,21 @@ Written Wed 2 Dec, 23:39 UTC, on the advising session's ruling of 23:37 (clock r
 What R-S1 read before the push (no test run). No test of another stream on `sprint/int-gen-1` at `458b060` reads the changed values. B-S1's `test_spec_loop_step_calls.py` calls R-S1's real modules for the signatures (unchanged), the closing order, the seed and `check_params` with `max_iterations` 1 and 20 (unchanged; no call of the real `close` without a cap). `test_spec_loop_stage.py`, `test_run_case.py`, `tests/paper/test_values_by_origin.py` and `c_r_helpers.py` name the steps only in text. The probe tests use the drivers' own constants (probe 30c's `MAX_PASSES` 4) or stand-in steps (probe 31). P-S1's token list counts a number only with 4 or more significant digits, and the new texts hold none.
 
 ## RESUME (a fresh session, under any account, starts here)
+
+**02:40 UTC, Fri 4 Dec: NO PYTEST AND NO HYSYS ON MACHINE A UNTIL THE ADVISING SESSION'S LINE THAT A-S1'S CHECK OF THE PLANNED RESTART HAS ENDED, WHETHER OR NOT A MARKER STANDS** (the advising session's message, received at 02:40 by machine A's clock; under the Decisions).
+- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs
+otes_A`, and a pytest started in that gap would run beside run 1.
+- Reading, notes and pushes are free.
+- `4c701b6` goes into the build that machine B waits for tonight, with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67). No answer was asked.
+
+**01:50 UTC, Fri 4 Dec: FOR THE NEXT BUILD: EACH BED SAYS WHY ITS SEARCH ENDED** (`4c701b6`, pushed; the section at the top; the advising session's ruling on 59.2, proposal 2). In short:
+- One key, `search_end`, on each bed of the result. Its six values are `in_band`, `trial_budget_used`, `two_steps_no_closer`, `unknown_twice`, `unknown_at_start` and `no_limit`.
+- In mode `closed_loop` the key comes from the bed's last sizing, and each pass's beds carry it too.
+- The search's calls are unchanged. 21 cases pin the lengths, in order, as they were before the change.
+- B-S1's readers at its heads `4181d3f` and `7bce894` take the key without refusing it. Showing it in `BED_VIEW` is B-S1's part.
+- The advising session's answer headed 01:53 (received and recorded at 01:51 by machine A's clock, under the Decisions): `4c701b6` goes into the next build, which is not made before Fri 03:00. B-S1's second try of whole cs4 runs from `6da4cf3`, so without the key. Nothing more is asked of R-S1 now.
+- No pytest on machine A while a marker stands. The usage guard of `TIMELINE.md`, section 3, point 6, holds: from 92 % weekly use, every session pauses at a step boundary with its RESUME block written.
+- Nothing more is owed for 59.2. From Fri 20:00 the standing orders of the Decisions apply.
 
 **00:41 UTC, Fri 4 Dec: AMENDMENT 59, 59.2, ANSWERED, AND ITS CHANGE PUSHED** (`4cae3c5`; the section at the top). In short:
 - (a) A call after a build stays refused, not resized, in the build that gets the tag.
@@ -819,6 +901,7 @@ P7's pass rule: every bed's outlet known, `result.met` true, toluene's conversio
 | OT | R-S1's owed tests of `2d001f3` and `f3def06`, in the test window of Thu 3 Dec (the advising session's word of about 08:18): the failing-first check, the stand-in set and ruff (the RESUME block of 08:26). | failing-first: the 7 named tests failed, 64 passed, 2 skipped (08:18:13 to 08:18:17 UTC); the stand-in set: 166 passed, 4 skipped (08:18:27 to 08:19:02); ruff check clean on the six files | (this commit) |
 | PF | The package write's field (the advising session's ruling of 09:25 UTC, Thu 3 Dec; 40.5, item 4; 46.7, item 4): `BasisChange.record()` in `sketch2sim/optim/completion_exec.py` adds `package_write_outcome`, in plain words, right after `writes`, and only when `writes["package"]` holds an error text (the new function `_package_write_outcome`). A record whose write went through stays byte-identical. `tests/optim/test_r_s1_package_write.py` (new, 4 stand-in tests). Held local from 09:34 until the line of 20:01 that the build of Thu 20:00 is made (49.2, item 3). | failing-first: 3 failed, 1 passed (09:40); R-S1's stand-in set: 347 passed (09:40 to 09:42); at a scratch export of `2ee713c` with the two files on top: 905 passed (16:33:37 to 16:35:44); ruff check and ruff format clean (20:03); no pytest by R-S1 after 16:35:44 (A-S1's smoke marker stands since 19:30) | `7d0fbec` |
 | A59 | Amendment 59, 59.2: (a) a call of mode `build` after a build stays refused, not resized; the try's loop is traced to the builder's prompt (no earlier round, no result after its own reset), with two proposals; (b) the refusal's text in `_execute` names the next step (reset to the part's last checkpoint first, then any write, then one call) and what a given volume does; (c) `ReactionSets.Add` counts as a write before its call, so an error in or after it and before the first put says `case_changed` true. Five new stand-in tests (seven cases) in `tests/optim/test_reaction_step.py`. The section at the top. | failing-first on the old code (`91e950dd`, the blob of `b7c9242` and of this branch before the change): 4 failed, 3 passed (00:39:07 to 00:39:10 UTC); R-S1's stand-in set: 177 passed, 4 skipped (00:39:31 to 00:40:00); on an export of the build `b7c9242` with the two files on top (R-S1's tests, B-S1's step-call, long-order and free-rounds tests, P-S1's audit test): 209 passed, none skipped (00:40:01 to 00:40:25), so P-S1's token list finds nothing on the step's code path; ruff check clean (ruff format is not applied to these two files, before or after); no marker stood on machine A at any start; one review agent, read only, in three rounds (about 00:20 to 00:41 UTC): the `case_changed` count correct from the first round. The first text had two statements false on some path (a given volume is kept where the bed does not solve; "the same conversion call after call" needs earlier rounds, which the builder does not see) and an order that loses a write in the reset; the second had one (a search stopped early does not move the volume towards the limit); the third had two narrow ones (no other volume when the start already lies in the band; one trial over the budget after an unknown reading). Each was reworded. Its last answer: every claim holds on every path | `4cae3c5` |
+| A59-2 | The ruling on 59.2, proposal 2: each bed of the reaction step's result says why its search ended. In `sketch2sim/optim/reaction_step.py`: `_search` returns its reason; `_size` adds `search_end` (`no_limit`, `unknown_at_start`, or the search's reason, with `in_band` wherever the bed ends inside its band); mode `closed_loop` gives each bed its last sizing's value; `SEARCH_ENDS` lists the six values. In `tests/optim/test_reaction_step.py`: 21 cases pin the step's calls as they were (`TRIALS_PUT`), 20 pin each bed's value, 11 direct cases of `_search`, a closed loop whose last pass's value differs from its first's, a closed loop ended by an error, and the key sets. The section at the top. | failing-first on the old step (`5cf0c79`): 34 failed, 71 passed, 1 skipped (01:45:20 to 01:45:25 UTC), each failure at the new key or return value, the 21 same-calls tests among the passed; R-S1's stand-in set: 232 passed, 4 skipped (01:48:25 to 01:48:54); an export of the build `6da4cf3` with the two files on top (R-S1's tests, B-S1's step-call, long-order and free-rounds tests, P-S1's audit test): 264 passed (01:48:54 to 01:49:13); ruff check clean; P-S1's token list: no new hit; no marker stood on machine A at any start; one review agent, read only, in two rounds (about 01:31 to 01:47 UTC). It found no bug in the new code. Its fuzz of 200,000 invented searches, the old `_search` against the new, found no call that differs and no reason false on its path. Its points were taken: `in_band` is worded as how the search ended, since on HYSYS the repeat of the best trial could read otherwise; five more cases, not three; a closed-loop case whose last pass's value differs from its first's; and four wording points. Its second round found one sentence false (in mode `closed_loop` the bed's end state is `met`, read from the snapshot; `sizing_met` is how its last sizing ended), and it was fixed in the review's own words. | `4c701b6` |
 | NG1bR-r | The light gate's review of the rehearsal of NG1 (b)'s rerun (`RULES.md` section 5, first box; section 9; amendment 30, 30.3, item 7): **one review agent over the two exact commands of the RESUME block of 06:00 (the basis call and stage d0, into `runs\cs4_r-s1_chain_20261203T060204Z`) at `325d136` and at `748bc54`, read only, about 06:03 to 06:19 UTC, Thu 3 Dec: GO for both builds (`325d136` once its entry is read clean), no blocker.** Its answers:<br>(1) Command (1) runs as written. It reads the sheet's two files, F62-1's `step7_unit_view.json`, `step9_topology.json` and build script (parsed, never run) and the hash of `fork_input.json`. It writes only under the new folder (`agents\`, and `basis\<run_id>\basis_block.json` or `questions.json`). It makes one harness call, at most three tries of 600 s within the budget of 1500 s, on the one configured model `gpt-6.2-astra`; a stray `S2S_FIXER_MODEL` would end it with `PinMismatch` (exit 8) before any try. It can end without a block (exit 6, 2 or 8), never with a fallback block: the fallback returns None, and a block is written only when its source is `llm` (`basis_agent.py` line 1827 at `325d136`).<br>(2) The basis agent's named stops on whole cs4 with F62-1's fork: neither `drawn_reflux_return` nor `drawn_boilup_return` (T-101's one feed S10 traces back to V-103, which has two outlets); no `unit_type`; no `column_count` (one column); `two_column_feeds` is absent at `748bc54` and does nothing at `325d136` (no `d0_driver.check_column_feeds` in the build); no `reactor_form` before the call (the walk S9, E-102, V-102 ends at V-102's two outlets); no `stage_range` (the sheet gives no stage count). Two depend on the model's answer: `agent_fallback`, and `reactor_form` after the call, which fires only if the answer names both S6 and S7 as cold shots (R-101 takes S6 and S7 and gives S9: one cold shot, S7, fits, and so does none).<br>(3) Command (2) runs as written (`spec_loop/__main__.py` and `hysys/session.py` are the same at both builds). It takes the block with the greatest run id under `basis\`, which is command (1)'s; `inputs.basis` in `d0_driver_<run_id>.json` shows which. It opens only the folder's copy `fork\outputs\Toluene_Hydrodealkylation.hsc`, saves `d0\<run_id>\completed.hsc` and closes without saving. The code writes the marker exclusively and refuses while another marker stands; it hashes the protected files before and after; it arms the wall deadline of 3000 s, which ends only its own process; it refuses to start while any HYSYS runs (exit 3); it quits in a `finally`, and on a failed quit it gives exit 9 with `hysys_left.json` and keeps the marker.<br>(4) No named stop of stage d0 fires on F62-1's build at either build: no fold (`prepare_fold` returns None), no reflux return, no `fork_skipped` (no `skip()` call), no `drawn_recycle` (`325d136` only; no unit of type recycle), no `unsupported_unit`, no `two_column_feeds` (one feed). `d0_floor` (2830 s) is only logged.<br>(5) Not blocking:<br>(a) The model's answer is the main difference from Wednesday's run (the package, the tears, the stage count, or one plug-flow unit with both feeds): R-S1 writes the fields that differ (30.3, item 3).<br>(b) Expected to differ: the system prompt's hash (not `c1af468e...`), the schema's hash, the block's hash, a new key `fold` in the block ("no return found"), a new line `d0_floor` in the log.<br>(c) Command (2) runs only after command (1) prints its block written with exit 0; otherwise it stops with `no_basis_block` (exit 6) after writing the marker and before HYSYS.<br>(d) The `$env:` values stay set in the shell: R-S1 clears `S2S_OPTIM_LIVE_LLM` and the six model variables after command (1).<br>(e) `RULES.md`, section 5, points to `session.py:417` for the start check; at both builds the check is at `session.py:446-468` (owner: the advising session).<br>(f) A gap in the freeze for the gate rerun: 30.2, items 2 and 3, protect `docs/optimization/sprint/oracle2/`, but these commands read `docs/optimization/sprint/dev_cases/cs4/` (`answers.json`, `reactions.json`, `setting_cs4.xlsx`). A merge of `docs/` alone after 18:10 could change them unseen by item 3's diff, and item 4's byte-for-byte condition would then fail. R-S1 hashes the three files at the gate build and at the build of 20:00 (owner of the rule: the advising session; no head holds such a change now).<br>(g) For the gate build: B-S1's `5c817c5` makes `two_column_feeds` run in the basis stage before the call; it passes on cs4 (one feed).<br>(h) The suite entry's box was left to R-S1, done at 06:20 (the RESUME block of 06:20).<br>Forecast for both builds: command (1) exits 0 with a block, most likely on try 1; command (2) exits 0 in about 40 s. | none (no code; the review read code only) | (this commit) |
 | NG2a-r | The light gate's review of gate NG2 (a)'s two reaction tries (`RULES.md` section 5, first box; section 9): **one review agent over the two prepared commands, the frozen driver probe 23c at `0f76395` and the diff of `reaction_step.py` and `step_defaults.csv` from `6f365bd` to `0f76395`, about 00:05 to 00:19 UTC, Thu 3 Dec: GO, no blocker.** Its answers:
 <br>(a) Every flag matches the driver's parser (`:352-364`); `--release-s` keeps 120 s, as in P7-4. The driver takes its folder from its own file (`:55-56`), so the record names `C:\work\wt_r-s1_runs` and its commit, and the driver refuses a `sketch2sim` outside that folder (`:377-378`); `PYTHONPATH` comes before the venv's editable finder.
@@ -1033,6 +1116,32 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message received at 02:40 UTC, Fri 4 Dec** (by machine A's clock; no answer needed):
+  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs
+otes_A`.
+    - Why: between the two runs no marker stands, and a pytest started in that gap would run beside run 1.
+    - Reading, notes and pushes are free.
+  - (2) For the record: `4c701b6` goes into the build that machine B waits for tonight, together with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67).
+- **The advising session's message headed 01:53 UTC, Fri 4 Dec** (to R-S1's line with `4c701b6`; received and recorded at 01:51 by machine A's clock):
+  - (1) `4c701b6` is received (two files, both R-S1's: `reaction_step.py` and its test) and goes into the next build.
+    - That build is not made before Fri 03:00 (amendment 62, 62.4, item 4): C-R's timing search runs on machine C, and no build may start a round of the suite runner into it.
+    - It comes after the check of the planned restart on machine A, and takes B-S1's `a080676` with it. The amendment that names the build names `4c701b6`.
+  - (2) B-S1's second try of whole cs4 runs from `6da4cf3`, so without `search_end`. B-S1 shows the key in `BED_VIEW` with its own change of the free-round prompt (62.11, items 2 and 3). Nothing of that is R-S1's.
+  - (3) Nothing more is asked of R-S1 now.
+    - No pytest on machine A while a marker stands (A-S1's check will set one soon).
+    - The usage lines of `TIMELINE.md`, section 3, point 6, hold until Haochen resets the account. Below 88 % weekly use every session works; from 88 %, C-R, P-S1 and A-S2 pause at a step boundary; from 92 %, every session pauses at a step boundary with its RESUME block written.
+- **The advising session's ruling on R-S1's three proposals of 59.2** (received after 01:02 UTC, Fri 4 Dec; to R-S1's note at `64d7c02`):
+  - (1) R-S1's answer is read and recorded in amendment 61 (61.6; `0df13cf` on `sprint/dec7`). `4cae3c5` is in the build `6da4cf3` (Fri 00:49). The second try of whole cs4 starts from `6da4cf3` or a later build, not from `b7c9242` (61.5).
+  - (2) Proposal 2 (each bed's result says why the search ended): yes, build it now, tests first, on stand-ins, with no HYSYS. The conditions:
+    - (a) the search's calls do not change, and a test shows it;
+    - (b) the entry is additive, under one name, written in the note with its allowed values;
+    - (c) before pushing, read how B-S1's code at its pushed head reads a bed's result. If a strict reader would refuse or drop a result with an unknown key, hold the commit on a local branch and say so at the top of the note;
+    - (d) otherwise push when the tests are green, with "for the next build" at the top of the note, and send one line with the commit and the test counts.
+    - Showing the key in `BED_VIEW` is B-S1's part.
+    - Done: the section at the top, `4c701b6`, pushed. Condition (c) found no strict reader.
+  - (3) Proposal 3 (a resize inside mode `build`): no, not before the tag. It would be a third path that has never run on HYSYS, and it would not have helped the first try.
+  - (4) Proposal 1 (the last step result kept in view across the builder's own reset): B-S1's file and prompt. The advising session puts it to B-S1 in its next amendment, with R-S1's finding and its count of the 38 rounds; B-S1 answers in its note.
+  - (5) No HYSYS starts on machine A before the advising session's line that names the user. No marker stood at 01:02; look before each pytest.
 - **The advising session's message with amendment 59** (`f85287d` on `sprint/dec7`; read at 00:03 UTC, Fri 4 Dec):
   - (1) 59.2: from B-S1's first try of whole cs4. After the reaction step has built its reaction set, each later call that changes a bed's volume is refused, with the case unchanged, until a reset. In the try the builder called with larger volumes, was refused and reset, about ten times.
     - R-S1 reads that section of B-S1's note and its own code, and writes at the top of this note by Fri 08:00: (a) should a call after a build resize the beds rather than refuse; (b) what should the refusal's text tell the builder to do next.

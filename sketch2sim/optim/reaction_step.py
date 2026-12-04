@@ -5,6 +5,7 @@ change, under a new name made from the reactor's unit id. It is attached to ever
 plug-flow bed of that reactor. Each bed's volume is written through its tube length.
 After the release the beds are read, and each bed is sized by trial towards the bed-exit
 temperature limit of the user sheet: one trial is hold, write the length, release, read.
+Each bed's result says why its search ended (``search_end``, one of ``SEARCH_ENDS``).
 
 Mode ``closed_loop`` ("size on the closed loop") builds nothing: on the set and the beds
 that mode ``build`` made, it repeats the bed-by-bed sizing in passes until no bed is off
@@ -12,7 +13,8 @@ its band, at most ``max_passes`` passes (the row BED-PASSES-MAX of step_defaults
 unless the caller sets fewer). Sizing a later bed can move an earlier bed's outlet: that
 is why the passes repeat. The result is read from the end snapshot: ``met`` is true only
 when, at the end, every bed is within its band; each bed also carries its own ``met``
-from its last sizing (``sizing_met``), which a caller with one pass reads.
+from its last sizing (``sizing_met``), which a caller with one pass reads, and that
+sizing's ``search_end``.
 
 The step holds no write of its own: every COM call goes through the door's block,
 ``block.call(label, fn, record)``, with the registry id of the member as its label, and
@@ -64,6 +66,12 @@ MODES = ("build", "closed_loop")
 CLOSED_LOOP_KEYS = ("trial_budget",)
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget."""
 PASSES_ROW = "BED-PASSES-MAX"
+SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit")
+"""Each bed's ``search_end``, why its sizing by trial ended: a trial's exit lay inside the band next to the limit (the
+search stopped on that trial, or the bed ends at it); the trial budget was used first; two trials in a row that read
+known brought the exit no closer to its target; a trial inside the bracket and the trial halfway back towards its
+known end both read unknown; and, with no search run, an outlet unknown at the start volume, or no limit. The state
+the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met`` in mode ``closed_loop``."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -936,8 +944,8 @@ def _execute_closed_loop(
         progress["passes"].append(passes[-1])
         if not off:
             break
-    out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]]}
-           for b in snapshot]
+    out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]],
+            "search_end": last[b["name"]]["search_end"]} for b in snapshot]
     return {
         "mode": "closed_loop",
         "set_name": set_name,
@@ -1087,8 +1095,12 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         return sign * (read["outlet"]["T_C"] - (target.value - sign * tol))
 
     f0 = trial(None)
-    if target is not None and f0 is not None:
-        _search(trial, geom["length_m"], f0, tol, budget)
+    if target is None:
+        end = "no_limit"
+    elif f0 is None:
+        end = "unknown_at_start"
+    else:
+        end = _search(trial, geom["length_m"], f0, tol, budget)
     usable = [t for t in trials if t["known"]]
     if target is not None and usable:
         inside = [t for t in usable if sign * (t["outlet_temperature_C"] - target.value) <= 0]
@@ -1098,6 +1110,8 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     last = trials[-1]
     solved = bool(last["known"])
     met = _met(solved, last.get("conversion"), last["outlet_temperature_C"], target, tol)
+    if target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
+        end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
     diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
     length = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
@@ -1109,14 +1123,16 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         "outlet_temperature_C": last["outlet_temperature_C"], "conversion": last.get("conversion"),
         "first_volume_m3": geom["length_m"] * geom["area_m2"], "trials": trials,
         "hysys_read_at_start": {k: (v if isinstance(v, int | float | str) or v is None else str(v)) for k, v in held.items()},
+        "search_end": end,
     }
 
 
-def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int) -> None:
+def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int) -> str:
     """f < 0: the exit is short of its target, and a longer bed moves it closer. Bracket from the start length by
     doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
     from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
-    true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end."""
+    true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end.
+    Returns why it ended: ``in_band``, ``two_steps_no_closer``, ``unknown_twice`` or ``trial_budget_used``."""
     lo, f_lo, used = start, f_start, 0
     hi, f_hi = None, None
     step = 2.0 if f_lo < 0 else 0.5
@@ -1135,12 +1151,14 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             away = away + 1 if abs(f) >= abs(f_lo) else 0
             lo, f_lo = x, f
             if away >= 2:
-                return
+                return "two_steps_no_closer"
             continue
         hi, f_hi = x, f
         break
+    if hi is None:  # no bracket: the stop test met (at the start or after a step), or the budget used
+        return "in_band" if abs(f_lo) <= tol else "trial_budget_used"
     g_lo, g_hi, side = f_lo, f_hi, 0
-    while hi is not None and used < budget:
+    while used < budget:
         x = (lo * g_hi - hi * g_lo) / (g_hi - g_lo)
         f = trial(x)
         used += 1
@@ -1149,9 +1167,9 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             f = trial(x)
             used += 1
             if f is None:
-                return
+                return "unknown_twice"
         if abs(f) <= tol:
-            return
+            return "in_band"
         if (f < 0) == (g_hi < 0):
             hi, g_hi = x, f
             if side == 1:
@@ -1162,3 +1180,4 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             if side == -1:
                 g_hi /= 2.0
             side = -1
+    return "trial_budget_used"
