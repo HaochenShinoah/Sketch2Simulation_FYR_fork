@@ -6546,3 +6546,37 @@ Written by the advising session on machine A. Sources: B-S1's note at cd9992f7; 
 2. A-S1 offers the labels of the failed regions for the report in its own files (about three hours; two without the report's section). Not ordered: it changes what the report holds, so it is Haochen's with the choice of the cure (84.4).
 3. The next night build is cut at about 10:25 from 9824c1c with (q1) and every head pushed by then, so that the suite runner takes it right after its round on 9824c1c.
 4. My full suite of e72795e on machine A (09:17:02 to 10:00:40): 10826 passed, 24 failed, 6 skipped. The 24 are the same test names as in my suite of da2e270 (10759 passed, 24 failed, 6 skipped): no new failure, none gone, 67 tests more and all of them passed; no file changed in the folder. So e72795e (cb9f1fd with A-S1's proposal (A) and B-S2's six points), which had no round on machine C, is read on machine A.
+
+## 86. Friday 4 December, 10:25: THE FOURTH TRY OF WHOLE cs4 ENDED UNSOLVED AT THE LAST OF ITS TEN PARTS, ON THE LIMIT OF 40 MODEL CALLS: NINE PARTS PASSED, NO RELEASE RAN PAST ITS DEADLINE, FOUR RESETS WENT BEHIND PASSED PARTS; THE FIFTH TRY STARTS FROM 9824c1c ON THE CONDITIONS OF 85.1; THE NIGHT BUILD b40eb5d IS PUSHED ((q1), (q2), THE STOP FOR A CASE WITHOUT BEDS, A4'S WITHHELD STOP, A-S1'S TWO PIECES)
+
+Written by the advising session on machine A. Sources: B-S1's note at 677244a (the top line with the first reading; request 14), with the try's list of SHA-256 values and the byte copy of `use_beside_limits.json` committed beside it; R-S1's lines of 10:15 and 10:23; A-S3's line of about 10:05; A-S1's lines of 10:08 and 10:09. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 86.1 The fourth try (cb9f1fd, machine B, 09:42:30 to 10:14:16), from B-S1's first reading
+
+1. It ended unsolved at `reaction_closed`, the last of ten parts, on the stop `limit_reached` (40 of 40 model calls). Stage `loop` took 29.9 of its 90 minutes.
+2. Nine parts passed. The seven of the third try passed at their fixed actions, and none fails because of the gas tear's new place (the first line of 80.4). `column_final` passed in free round 24, `recycle:RCY-2` in free round 31.
+3. The nine do not stand on one case. Four of the builder's six resets went behind the checkpoint of the last passed part, the path of 82.2 that (p3) closes: `column_final` passed on a case in which two Recycles were ignored again, and `reaction_closed` ran on a case taken back behind `reaction_resize` and `column_final`. So this try shows no solved case, and gate NG5 is not read from it.
+4. The forecast of 82.2 held at the column: the fixed action of `column_final` failed in one run on the final pair, and the builder needed 22 calls of the step `column` to converge it. It did not hold at the release: no release ran past its deadline of 120 s; the longest took 38.1 s (in `reaction_closed`), and the close of the Recycle through the column took 11.2 s. So (q1) is not what the bench needs next; it stays in the build as the general rule.
+5. The pool: 24 of the 38 free rounds went to `column_final`. With the ramp and (p3) the pool of 40 is expected to last for the whole case. The size of the pool stays Haochen's.
+6. The beds: at `reaction_resize` the second bed is met short of its band, with the reason that the base component is converted. (r4) of 85.3 makes that seen outside the step's own record.
+
+### 86.2 The fifth try
+
+1. It starts from 9824c1c on the three conditions of 85.1, item 2. The first is met by B-S1's note at 677244a. B-S1 does not leave it out (request 14), and nothing here holds it.
+2. What it shows that the fourth could not: the ramp on HYSYS with its first read, `column_final` at its fixed action, and `reaction_closed` on a sound case. (p3) is not in 9824c1c, so B-S1 reads every reset again (82.3, item 1); a "solved" counts only with the four readings.
+3. The amendment of 85.1, item 5, follows the fifth try's first reading. The build of the try after it is the one that holds (p1) to (p3), which B-S1 lands with its line BUILD REQUEST.
+
+### 86.3 The night build b40eb5d
+
+1. Cut in `C:\work\wt_int_gen` on 9824c1c, committed at 10:23:59 and pushed at 10:24:19, while the suite runner's round on 9824c1c ran: the runner takes it next. 483 Python files compiled in memory, no conflict marker, no watched file; 12 files under `sketch2sim`, `tools` and `tests` differ from 9824c1c.
+2. It holds:
+   - R-S1's (q1) (134ba29 and fa08727; tested on machine A before the hold);
+   - R-S1's (q2), the passes of the reaction step on the closed loop counted for the clock (4c79b6e and bf1a8ea), and the named stop for a case without beds (de1e4f4); both pushed without a test run on machine A;
+   - A-S3's piece of 84.4, item 1: at a cluster in the engine's last phase, stop is withheld from A4's menu (01df8e9; its own test file ran on machine A, eight test files are owed to the runner);
+   - A-S1's fix of `record_check`, item 1 (8db6ec80), and the carry of the count of withheld stops into `paper_summary.json` (68282106; its tests are owed to the runner).
+3. It is the build for no HYSYS run until the runner's entry on it is in, my readers have read it (they read (q1), the withheld stop and A-S1's change now) and an amendment names it.
+4. Not in it: (p1) to (p7) of 82.4, (r1) to (r5) of 85.3, C-R's two changes of the chain.
+
+### 86.4 The bench resume
+
+It runs since 10:01:14 on machine A. At 10:09 A-S1 read 225 rows in the ledger, the newest three rows of the last phase converged in 10 to 15 s each. So the run may end well before the 2.5 hours of 84.4, and the hold on pytest on machine A with it. A-S1 reports at the end; the hold stands until its marker is gone.
