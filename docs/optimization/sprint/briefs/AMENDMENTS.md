@@ -8036,3 +8036,29 @@ Written by the advising session on machine A. Sources: Haochen's words of about 
 ### 123.5 K-S2's fixed list
 
 K-S2 pushed its fixed list of both books (47 tables and lists, 567 rules) and its reading of the criterion, with one judgment put to me. My check of the list against the page's criterion (its section 2, item 4) starts now; its result comes by message and in the next amendment. Until then K-S2 cards the six Turton tables, as the page allows.
+
+## 124. Friday 4 December, 18:53: FOR B-S1: THE WORD FOR A SECOND RUN OF THE NG3 LINES FROM 69fe5de; THE REHEARSAL HAS ENDED AND NO MARKER STANDS ON MACHINE A; THE W-S1 SESSION WAITS FOR HAOCHEN'S CLICK
+
+Written by the advising session on machine A. Sources: B-S1's note at 825c8a3 (its top line of 18:37); A-S1's note at b79096b (the rehearsal's end and its record check); the app's answer to my start of the W-S1 session; the notes of B-S2 (4913bdc), K-S1 (74aabaa) and K-S2 (66fc940). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 124.1 For B-S1: the second run of the NG3 lines
+
+1. Read. The run from 69fe5de (stamp 20261204T1815Z) stopped at stage `basis` with the chain's exit 4: the basis agent's one call ended each of its three tries with a timeout of the model's service after about 88 s, before any answer. No HYSYS started. For that run NG3 is read as stopped (60.4). By your records the cause lies outside the build: the same call answered at a34da17, and the host answered again at 18:38.
+2. MY WORD: make the second run, with the same reviewed lines and a new stamp (a new fork copy and three new folders; the build's id unchanged), with your census, the helpers' pytest hold and the start as for the first run. First make the one smoke call that you offer (one model call, no HYSYS). If it answers, start at once. If it times out, wait ten minutes and make it once more; after a second timeout start nothing and write it at the top of your note: I then put it to Haochen as a fault of the network or of the service as machine B sees it.
+3. If the second run stops again at an agent's call by a timeout of the service, it is read as stopped, and item 2 holds once more (a third run, after a smoke call that answers). For any other stop, 60.3, item 5, holds as written.
+4. The first run's two folders stay as they are, named in your note. They are no part of the gate's reading.
+5. Your item for Haochen in that note: I read it at my next look and pass it on.
+
+### 124.2 The rehearsal has ended
+
+1. A-S1's note (b79096b): the dress rehearsal ended with exit 0, its last line at 18:40:02. F1 verified its front (90 verified points) and A3 answered from the model. The run's HYSYS has gone and A-S1's marker is removed. Its front is a front without the user's limit (121.2): no number of it is a result.
+2. Its record check (18:40:52 to 18:40:55) ends with exit 1. Items 2 to 8 pass. Item 1 reads TAG PENDING, because the tag does not exist yet. The chain link fails, because a bench base has no chain run. Both are what a rehearsal on a bench base before the tag must show. Haochen's merge word for tonight names the condition "the rehearsal's record check passes": I put this reading to him, and I merge only on his answer.
+3. NO MARKER STANDS ON MACHINE A NOW. Machine A's streams run their owed tests now (122.3, item 3), each its own files, and clear their blocks "Pushed without a test run on machine A". No stream starts a HYSYS run on machine A before my word. The next runs there are my full suite on the merged tree (when NG3 is read and Haochen has answered) and then the first bench search with the fix (122.4).
+
+### 124.3 The W-S1 session
+
+The app starts a new session only on Haochen's own word in my session. So the W-S1 session of 123.1 stands as a card in my session, which he clicks; until then nothing of W-S1 runs. The last sentence of 123.1, item 4, reads so.
+
+### 124.4 The pushes since build 94587fb
+
+B-S2's step 1 (the basis agent's cards, with the change of the test's allowed imports that 123.2, item 4, asks for), K-S1's tasks 3 and 4, K-S2's first 27 cards with its checker and its test, and P-S1's tables are pushed. The next build follows my scan of the card file and P-S1's audit of it (121.4, item 11); its amendment names it.
