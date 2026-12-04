@@ -1,0 +1,127 @@
+{
+ "run_folder": "runs\\new_sec_fork_20261204T1900Z",
+ "machine": "B",
+ "listed_utc": "2026-12-04T19:08Z",
+ "files": {
+  "fork_input.json": {
+   "bytes": 958,
+   "sha256": "671df240308e7ef71cd7f57245a5a83e6c758852fc4a5c225a8f8f48092cd5df"
+  },
+  "logs/basis_prompt_debug.txt": {
+   "bytes": 8928,
+   "sha256": "3464fd7e8e3c341fc31f62aff6638d5876299ace1474986d303e76f427bd3bec"
+  },
+  "logs/executor_run_20261202_083203.log": {
+   "bytes": 4188,
+   "sha256": "33aed4dbf426f5f3acff742303fb9330a1b5a89c035c7a92f17a176c08eb7485"
+  },
+  "logs/llm_calls.jsonl": {
+   "bytes": 2954,
+   "sha256": "800605ee63eadd1037b895fd84fe03ac2c4363c3fa67a890842b9aef10e7d6aa"
+  },
+  "logs/step0_run_config.json": {
+   "bytes": 1459,
+   "sha256": "de51cc3b56d7fdcb2d29935ee919f31cea32f3570caf5938b48c0aa21074fa37"
+  },
+  "logs/step1_descriptor_result.txt": {
+   "bytes": 3618,
+   "sha256": "d6a146bf9657f1fbda24acd01e31feb0c25d22dfed7e23a8107cc0f949df4562"
+  },
+  "logs/step2_description_validation.json": {
+   "bytes": 1675,
+   "sha256": "3ce0a1e4ebbc6199a96716524c644ed2633a22444840a772d13bdf510f3955e7"
+  },
+  "logs/step3_extraction.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "logs/step4A_mixing_points_normalized.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "logs/step4B_coupled_structure.json": {
+   "bytes": 4223,
+   "sha256": "aa164fface48f7f434fd0416bd225db9293327d95b3586b04033ae3f6054d7b5"
+  },
+  "logs/step4C_splitting_points_normalized.json": {
+   "bytes": 4606,
+   "sha256": "abb208894e51b485fbe9a7d3cf95c33d16ce2dd0905f443ff980f87791b8b645"
+  },
+  "logs/step5_basis_latest_code.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "logs/step5_basis_prompt_debug.txt": {
+   "bytes": 8881,
+   "sha256": "a0a86a41fe43f433f1f28720c426fba80ccbe8dfb94d083743c3ddf8a0cbc4ef"
+  },
+  "logs/step5_basis_raw_output.txt": {
+   "bytes": 3591,
+   "sha256": "14649ade8fb682aeeaf120ff3d4b194bb4c20672b7fda5fc3fd631be78667db2"
+  },
+  "logs/step6_instantiation_latest_code.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  },
+  "logs/step6_instantiation_prompt_debug.txt": {
+   "bytes": 57555,
+   "sha256": "b095b974a0f7ad1e458d9a5322dd05e919a2b8030f9bf8c178ea2848fe14c4c6"
+  },
+  "logs/step6_instantiation_raw_output.txt": {
+   "bytes": 1545,
+   "sha256": "7b3c2c31291813c4d28688530d4a844639beb50363be57cf89c5914e9fa869a1"
+  },
+  "logs/step7_unit_view.json": {
+   "bytes": 6919,
+   "sha256": "7eca3c57bc46b089662bea2ae4a5da31bd4ec6fa81cb27d0d59998ad2bd1df83"
+  },
+  "logs/step8_configuration_latest_code.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "logs/step8_configuration_prompt_debug.txt": {
+   "bytes": 66347,
+   "sha256": "94e111cdaea33c17321a386999df7c736cee877f6f4ec5bb2f7cee84050c8424"
+  },
+  "logs/step8_configuration_raw_output.txt": {
+   "bytes": 1378,
+   "sha256": "b41c5d6bcef4ce62bf89ff3baa724ca79618d86c34d5a9c81cb2ff5f34c390b7"
+  },
+  "logs/step9_executor_summary.txt": {
+   "bytes": 298,
+   "sha256": "c1795b46b74ad4540f8ce821e8d7b95063e8e29f6c0c7131e67f2fb0db3ef9d9"
+  },
+  "logs/step9_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "outputs/Benzene_Recovery.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "outputs/Benzene_Recovery_attempt1.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "outputs/Benzene_Recovery_attempt1_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "outputs/hysys_basis_20261202_083115.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "outputs/hysys_combined_latest.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "outputs/hysys_configuration_20261202_083203.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "outputs/hysys_instantiation_20261202_083139.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  }
+ }
+}
