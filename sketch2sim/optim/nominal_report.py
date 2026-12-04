@@ -158,6 +158,18 @@ def _show(v):
     return str(v)
 
 
+def _full_study_selected(settings: Any) -> bool:
+    """Whether the settings select a study's workbook, by the rule that a costing module
+    outside the chain registers (``metrics.registered_costing``, amendment 19, 19.3, D2 and
+    D3): this module imports no strict cost module, and a chain process registers no rule,
+    so its workbook selects no study."""
+    from sketch2sim.optim import metrics
+
+    registered = (getattr(metrics, "registered_costing", None) or (lambda: None))()
+    rule = registered.get("full_study_selected") if isinstance(registered, Mapping) else None
+    return bool(rule(settings)) if callable(rule) else False
+
+
 def _cell(v):
     text = html.escape(" ".join(_show(v).split()), quote=False)
     for char in ("\\", "|", "[", "]", "*", "\x60", "_"):
@@ -430,9 +442,7 @@ def format_basis(
     costing_gaps = []
     reactor_representation = []
     entries = register.get("entries", ())
-    from sketch2sim.optim.metrics_engine import full_study_selected
-
-    if full_study_selected(settings):
+    if _full_study_selected(settings):
         _, show_bed_representation = _shell_register_evidence(register)
     else:
         # Earlier searches report their own recorded representation and source.
@@ -1198,10 +1208,9 @@ def _shell_register_evidence(register):
 
 def _reactor_shell_comparison(verification, settings, sources):
     """Show recorded R-101 estimates even when a different purchase has no price."""
-    from sketch2sim.optim.metrics_engine import full_study_selected
     from sketch2sim.optim.scenario_evidence import _paid_costing_operands
 
-    if not full_study_selected(settings):
+    if not _full_study_selected(settings):
         return ""
     register_origin = sources.register_origin
     shell_rule, bed_rule = _shell_register_evidence(sources.register)
@@ -3597,6 +3606,188 @@ def write_report(
         contents[_GENERATION] = _json_content(
             {"generation": generation, "sha256": _sha(_json_content(generation))}
         ).decode()
+        _publish(folder, contents, validate=validate_sources)
+    return ReportFiles(
+        folder / "report.md",
+        folder / "basis_sheet.md",
+        folder / "hv_history.csv",
+        folder / PLOT,
+        renderer,
+    )
+
+
+# -- F2 for a base made by the chain (brief A-S1, intake, task 5; additive) -------------------
+
+CHAIN_LEFT_OUT: tuple[tuple[str, str], ...] = (
+    (
+        "Reactor shell costing comparison",
+        "Left out: it reads the modelling register's shell entries, and a base made by the "
+        "chain carries no modelling register.",
+    ),
+    (
+        "Register entries of the basis",
+        "Left out: a base made by the chain carries no modelling register; the agents' "
+        "choices are in the base folder's hand-over note (handover.json).",
+    ),
+    (
+        "Scenario sections",
+        "Left out: they read a case's hand-written register and its scenario study, which "
+        "a base made by the chain does not have.",
+    ),
+)
+"""The sections of :func:`write_report` that only a case's hand-written files can give,
+each with the one line that says why it is left out of :func:`write_chain_report`."""
+
+
+def chain_basis_section(basis: Mapping, variables: Mapping) -> str:
+    """The basis of a chain run, from its base folder (the hand-over note and the gate
+    inputs): the label, the package and the components, the values by origin, the agents'
+    choices, and the searched variables with their bounds."""
+    choices = [c for c in basis.get("choices") or () if isinstance(c, Mapping)]
+    rows = [
+        (v.get("id"), v.get("lower"), v.get("initial"), v.get("upper"), "held" if v.get("opposed_by") == [] else "searched")
+        for v in variables.get("variables") or ()
+        if isinstance(v, Mapping)
+    ]
+    return _section(
+        "Process basis",
+        _kv(
+            {
+                "label": basis.get("label"),
+                "remark": basis.get("remark"),
+                "book": basis.get("book"),
+                "property package": basis.get("package"),
+                "components": ", ".join(map(str, basis.get("components") or ())),
+            }
+        ),
+        "### Values by origin\n\n"
+        + _table(
+            ["Origin", "Values"],
+            sorted((k, v) for k, v in (basis.get("origin_counts") or {}).items()),
+        ),
+        "### Choices of the agents\n\n"
+        + _table(
+            ["Choice", "Value", "Reason", "Call"],
+            [(c.get("what"), c.get("value"), c.get("reason"), c.get("call_id")) for c in choices],
+        ),
+        "### Variables\n\n"
+        + _table(["Variable", "Lower", "Base", "Upper", "Searched"], rows),
+        _removals_section(basis),
+    )
+
+
+def _removals_section(basis: Mapping) -> str:
+    """One line per unit whose drawn energy stream D0 removed with a substitution of its
+    closed list (the hand-over note's ``d0_removed_energy_streams``, amendment 23, R40); a
+    unit built adiabatic (a reactor built as adiabatic beds) says so."""
+    title = "### Energy streams removed by D0\n\n"
+    removed = basis.get("d0_removed_energy_streams")
+    if not isinstance(removed, list):
+        return title + (
+            "Not recorded: this base's hand-over note was exported before the note named "
+            "them (amendment 23)."
+        )
+    lines = []
+    for entry in removed:
+        if not isinstance(entry, Mapping):
+            continue
+        streams = [str(s) for s in entry.get("energy_streams") or ()]
+        noun = "energy stream" if len(streams) == 1 else "energy streams"
+        built = ", ".join(map(str, entry.get("to") or ())) or "its substitute"
+        what = f"its drawn {noun} {', '.join(streams)} removed by D0"
+        adiabatic = "built adiabatic; " if entry.get("adiabatic") is True else ""
+        lines.append(f"- {entry.get('unit_id')} ({built}): {adiabatic}{what}")
+    return title + ("\n".join(lines) if lines else "None: D0 removed no drawn energy stream.")
+
+
+def write_chain_report(
+    search_folder: str | os.PathLike,
+    verification: VerificationResult,
+    delivery: FrontDelivery,
+    *,
+    settings: Mapping,
+    variables: Mapping,
+    basis: Mapping,
+    screening: Mapping | None = None,
+    search_record: Mapping | SearchRecord | None = None,
+) -> ReportFiles:
+    """F2's four views for a run on a base made by the chain, without
+    ``design_basis.json`` and ``modelling_register.json``: ``report.md``,
+    ``basis_sheet.md``, ``hv_history.csv`` and the plots. The basis section takes the
+    package, the components and the agents' choices from the base folder (``basis``, made
+    by the caller from ``handover.json`` and the gate inputs); the sections of
+    :data:`CHAIN_LEFT_OUT` are left out, each with one line that says why. The front, the
+    verification, the flags, the engineering and design sections and the hypervolume
+    history are :func:`write_report`'s own. Nothing is solved."""
+    from sketch2sim.optim.pareto_delivery import (
+        finance_sensitivities,
+        plausibility_findings,
+        presentation_lock,
+    )
+    from sketch2sim.optim.pareto_verification import assert_verification_current
+
+    folder = Path(search_folder)
+    _ordinary(folder, directory=True)
+    settings, variables = map(_mapping, (settings, variables))
+    with presentation_lock(folder, expected=delivery, verification=verification, evaluator=None):
+        _rollback(folder)
+        for file in ("search.json", LEDGER_NAME, "screening.json"):
+            _ordinary(folder / file, missing=(file != "search.json"))
+        record, screening = _source_records(
+            verification, delivery, folder, settings, variables, search_record, screening
+        )
+        front_file = ordinary_path(folder / "pareto_front.json")
+        front_pin = _digest_file(front_file)
+
+        def validate_sources():
+            assert_verification_current(folder, verification)
+            if _digest_file(ordinary_path(front_file)) != front_pin:
+                raise ReportError("the F1 front changed during publication")
+
+        validate_sources()
+        required = [v["id"] for v in variables.get("constraints", ()) if v.get("kind") == "outcome"]
+        hv_csv = _hv_history(
+            verification.rows, verification.base_case_id, record.get("reference_point"), required
+        )
+        diagnosis = design_diagnostics(verification.rows, verification.base_case_id)
+        opening = chain_basis_section(basis, variables)
+        findings = plausibility_findings(verification, variables, screening)
+        flags = _flags_section(findings)
+        chart, renderer = _plots(delivery.points, status=verification.status)
+        diagnostic = _verification_section(verification, delivery, record)
+        results = _front_section(
+            delivery, settings, finance_sensitivities(delivery, settings), variables
+        )
+        left_out = _section(
+            "Sections left out for a base made by the chain",
+            "\n".join(f"- {title}. {why}" for title, why in CHAIN_LEFT_OUT),
+        )
+        pieces = ["# Nominal process optimization", opening]
+        pieces.extend([results, diagnostic] if delivery.points else [diagnostic, results])
+        pieces.extend(
+            (
+                flags,
+                _engineering_section(verification),
+                _design_section(diagnosis),
+                _section(
+                    "Hypervolume and plots",
+                    "The CSV has one row per paid search evaluation. Each value uses the "
+                    "feasible archive and the frozen reference in native objective units. "
+                    "A missing reference leaves the value blank. Frozen reference and rule.\n\n"
+                    + _kv(record.get("reference_point")),
+                    "[Hypervolume history](hv_history.csv) · [Verified-front plots](plots/fronts.html)\n\nRenderer. "
+                    + renderer
+                    + ".",
+                ),
+                left_out,
+            )
+        )
+        contents = {
+            PLOT: chart,
+            "hv_history.csv": hv_csv,
+            "basis_sheet.md": "# Process design basis\n\n" + opening + "\n\n" + flags,
+            "report.md": "\n\n".join(pieces),
+        }
         _publish(folder, contents, validate=validate_sources)
     return ReportFiles(
         folder / "report.md",

@@ -26,7 +26,7 @@ from .design_basis import load_json
 from .engine.config import optimizer_settings
 from .engine.record import SEARCH_JSON, SearchRecord
 from .evaluator import LEDGER_NAME, Ledger, search_identity
-from .m2_invocation import single_invocation, stable_reader
+from .stored_files import single_invocation, stable_reader
 from .nominal_report import (
     ReportFiles,
     ReportSourcesUnavailable,
@@ -540,13 +540,27 @@ def _estimate_note(folder: Path, published_report: bytes) -> str:
     )
 
 
+BENCH_REPORT_LEFT_OUT = (
+    "F2's bench report left out: a base made by the chain takes the chain report and "
+    "loads no bench module (amendment 19, 19.3, D3)"
+)
+"""The note of an outcome whose caller asked for no bench report."""
+
+
 def finish_nominal_search(
     search_folder: str | os.PathLike,
     *,
     run_id: str,
     evaluator: CheckEvaluator | None = None,
+    bench_report: bool = True,
 ) -> NominalOutcome:
     """Join the stopped E3 search to F1, F2 and the existing W9 evidence reader.
+
+    ``bench_report`` False (A-S1, amendment 19, 19.3, D3) leaves F2's bench report out:
+    F1's front and its delivery only, the outcome's report None and its notes saying so.
+    The caller writes the chain report of a base made by the chain instead, and no bench
+    module (the bench report's sources and scenario evidence, which register the bench
+    costing) is loaded, so the search keeps its label to the chain report.
 
     Select a frozen C0 presentation invocation explicitly. Its run folder is
     inferred from the search directory. Historical base and manifest identity
@@ -647,6 +661,10 @@ def finish_nominal_search(
         inputs, notes, validate_edits = _report_inputs(
             run, run.read_manifest(), verification, settings, variables, custody
         )
+        if not bench_report:
+            return NominalOutcome(
+                run_id, verification, delivery, None, notes + (BENCH_REPORT_LEFT_OUT,)
+            )
         published_report = b""
 
         def validate_and_read_report():
@@ -694,6 +712,14 @@ def main(argv: list[str] | None = None) -> int:
         help="C0 invocation whose presentation settings to use",
     )
     args = parser.parse_args(argv)
+    # This command writes F2's bench report: a bench tool (amendment 38, 38.2 (ii)). E1's
+    # search label comes from the costing registered in the process when an identity is
+    # computed (amendment 19, 19.3, D2), and the bench report's modules register the bench
+    # costing on their first import. So they are loaded before the first identity, as a
+    # bench search registers the costing before its first row; else the report would load
+    # them after F1's identity and refuse its own.
+    from . import scenario_run  # noqa: F401  (with scenario_evidence and the bench costing)
+
     try:
         outcome = finish_nominal_search(args.search_folder, run_id=args.run_id)
     except (ValueError, OSError, RunFolderError) as error:

@@ -1,0 +1,3365 @@
+"""The search launcher on the stand-in (sprint brief A-S1, steps 4 and 5; milestone 1).
+
+Every run here goes through ``run_search.run`` (or its CLI) on the fake backend
+(``tests/optim/fake_hysys.py``) with the plain base folder of ``a_s1_helpers``: the base
+row, E1, the four-phase engine or a baseline arm, the stop rule, F1/F2, the paper ledger
+and the hypervolume curve. No HYSYS starts: the autouse guard refuses one.
+
+Two stand-ins live in this file only, as the brief asks: ``StandInEngine`` (E2 with its
+version set and three SYNTHETIC objectives from the fake's duties) and ``FrameStub``
+(the signatures of A-S2's ``hv_frame``, which is not on this branch yet).
+"""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import functools
+import hashlib
+import inspect
+import itertools
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from sketch2sim.optim import gate, monitor, paper_log
+from sketch2sim.optim import plain_base as pb
+from sketch2sim.optim.engine.hypervolume import hypervolume
+from sketch2sim.optim.evaluator import SEARCH_ORIGINS, EvaluatorStop, Ledger
+
+from . import a_s1_helpers as h
+from . import fake_hysys as fake
+from .fake_hysys import no_real_hysys  # noqa: F401  (the autouse guard)
+
+rs = h.launcher()  # the whole file skips where the tree has no A-S2's cost_engine.py (D3)
+
+
+@pytest.fixture(autouse=True)
+def bench_costing_registered():
+    """Each test of this process starts with the bench costing registered, the state that the
+    whole suite gives it (its collection imports `metrics_engine` through other files) and the
+    order that `tools/bench/run_search_strict.py` keeps before the launcher runs. E1's search
+    label comes from the costing registered in the process (amendment 19, 19.3, D2), and F2's
+    report imports `scenario_run`, which imports `metrics_engine` and registers it. Without
+    this, the first engine run of a process that ran this file alone took its label before the
+    registration and F2's check after it, and ended with exit 9 (A-S1's test window of 3 Dec,
+    night build 6). A fixture, not an import: `a_s1_fresh_run.py` imports `Case` from this file
+    in a fresh interpreter, whose tests need the launcher's own state at the start."""
+    from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+
+OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
+HELD = ("purge", "H2_to_tol_fresh", "T101_rec", "T101_P", "R101_V1", "R101_V2")
+"""Held at initial in most runs (empty opposed_by): the search moves H101_Tout and
+E102_Tout, so a small budget reaches every phase it can."""
+
+
+# -- the two stand-ins of this file ---------------------------------------------------------
+
+
+class StandInEngine:
+    """E2's stand-in: SYNTHETIC objectives from the two duties and the bed volumes."""
+
+    version = "a-s1-standin-engine-1"
+    configuration_sha256 = None
+
+    def __init__(self, missing=None, unsized=lambda call: False, energy_scale=lambda call: 1.0):
+        self.missing_by_objective = dict(missing or {})
+        self.calls = 0
+        self.unsized = unsized  # which calls cannot be costed (SYNTHETIC)
+        self.energy_scale = energy_scale  # each call's factor on energy_GJ_t (SYNTHETIC)
+
+    def read_plan(self):
+        return tuple(
+            {
+                "group": "duties_kW",
+                "key": unit,
+                "object": "energy_stream",
+                "name": stream,
+                "member": "HeatFlow",
+                "unit": "kW",
+                "components": None,
+                "class": "extensive",
+            }
+            for unit, stream in (("H-101", "Q-H-101"), ("E-102", "Q-E-102"))
+        )
+
+    def __call__(self, *, results, utilities, settings, scale_factor=None, cost_point=None):
+        # The keywords of the real engine (`MetricsEngine.__call__`), so that the stand-in
+        # takes whatever E1 passes (since A-S2's 34548df, the scale factor only to a screening
+        # engine that holds base bed volumes, which this one does not). SYNTHETIC: unused.
+        self.calls += 1
+        heater = abs(results["duties_kW"]["H-101"])
+        cooler = abs(results["duties_kW"]["E-102"])
+        beds = sum((results.get("bed_volumes_m3") or {}).values())
+        capex = 1.0 + 0.02 * beds + 1e-4 * cooler
+        energy = 1e-3 * (heater + cooler) * self.energy_scale(self.calls)
+        if self.unsized(self.calls):  # the estimate cannot size an item at this point
+            return {  # the screening engine's form: null CapEx, "missing: ..." flags
+                "metrics": {
+                    "capex_MUSD": None,
+                    "opex_MUSD_y": 0.5 + 1e-4 * heater,
+                    "energy_GJ_t": energy,
+                    "co2e_kg_t": 10.0 + 1e-2 * heater,
+                },
+                "e2_breakdown": {"capex_by_unit_MUSD": None, "capex_basis": "screening_estimate"},
+                "prices_used": ["prices.toluene"],
+                "flags": {
+                    "capex_MUSD": [
+                        "CapEx, study estimate (screening, by equipment class)",
+                        "missing: E-102: area: a SYNTHETIC sizing gap",
+                    ]
+                },
+            }
+        return {
+            "metrics": {
+                "capex_MUSD": capex,
+                "opex_MUSD_y": 0.5 + 1e-4 * heater + 2e-5 * cooler,
+                "energy_GJ_t": energy,
+                "co2e_kg_t": 10.0 + 1e-2 * heater,
+            },
+            "e2_breakdown": {
+                "capex_by_unit_MUSD": {
+                    "R-101": {"bare_module": capex / 1.18, "base_bare_module": capex / 1.18}
+                },
+                "prices_used": ["prices.toluene"],
+            },
+            "prices_used": ["prices.toluene"],
+            "flags": [],
+        }
+
+
+class FrameStub:
+    """The signatures and file format of A-S2's ``hv_frame`` (pushed on
+    origin/sprint/a-s2-screening-capex at 9ca99d7; not on this branch until the
+    checkpoint merge), for tests only."""
+
+    RULE = "z = (f - f_base) / |f_base|; reference z = +margin"
+    FORMAT = "s2s-hv-frame-1"
+
+    @classmethod
+    def fixed_frame(cls, base_metrics, *, margin=0.5):
+        return {
+            "objectives": list(OBJECTIVES),
+            "base": {k: base_metrics[k] for k in OBJECTIVES},
+            "scale": {k: abs(base_metrics[k]) for k in OBJECTIVES},
+            "reference": {k: margin for k in OBJECTIVES},
+            "margin": margin,
+            "rule": cls.RULE,
+        }
+
+    @staticmethod
+    def normalise(row_metrics, frame):
+        return tuple(
+            (row_metrics[k] - frame["base"][k]) / frame["scale"][k] for k in OBJECTIVES
+        )
+
+    @classmethod
+    def hypervolume_curve(cls, rows, frame, *, feasible=None):
+        test = feasible or (lambda row: row["gate"]["status"] == "ok")
+        reference = [frame["reference"][k] for k in OBJECTIVES]
+        points, curve = [], []
+        for index, row in enumerate(rows, start=1):  # the position in rows, from 1
+            if test(row):
+                points.append(cls.normalise(row["metrics"], frame))
+            curve.append((index, hypervolume(points, reference) if points else 0.0))
+        return curve
+
+    @staticmethod
+    def frame_sha256(frame):
+        text = json.dumps(frame, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def write_frame(cls, path, frame):
+        digest = cls.frame_sha256(frame)
+        data = {"format": cls.FORMAT, "frame": dict(frame), "sha256": digest}
+        with Path(path).open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        return digest
+
+    @classmethod
+    def read_frame(cls, path):
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if data.get("format") != cls.FORMAT or cls.frame_sha256(data["frame"]) != data["sha256"]:
+            raise ValueError(f"{path}: not a {cls.FORMAT} file with its hash")
+        return dict(data["frame"]), data["sha256"]
+
+
+# -- the setting of one launcher run -------------------------------------------------------
+
+
+class StandInWatchdog:
+    """The run-level watchdog's stand-in: it records, and never arms a real timer."""
+
+    def __init__(self, marker):
+        self.marker, self.events = marker, []
+
+    def arm(self, seconds, why="the run's limit"):
+        self.events.append(("arm", seconds))
+
+    def tight(self, seconds, why):
+        import contextlib
+
+        self.events.append(("tight", seconds))
+        return contextlib.nullcontext()
+
+    def cancel(self):
+        self.events.append(("cancel", self.marker.exists()))
+
+
+class Case:
+    """The files of one stand-in launcher run under ``tmp_path``."""
+
+    def __init__(self, tmp_path, *, budget=12, held=HELD, frame=True):
+        self.tmp = Path(tmp_path)
+        self.base = h.write_base(self.tmp, "plain_base")
+        self.variables = h.write_variables(self.tmp, held=held)
+        self.workbook = h.workbook(self.tmp, budget=budget)
+        self.runs = self.tmp / "runs"
+        self.protected = []
+        for name in ("oracle_a.hsc", "oracle_b.hsc"):
+            path = self.tmp / "protected" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"SYNTHETIC protected bytes " + name.encode("ascii"))
+            self.protected.append(path)
+        self.marker = self.tmp / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"
+        self.note = self.tmp / "progress.md"
+        self.note.write_text("# progress\n", encoding="utf-8")
+        self.frame = None
+        if frame:
+            self.frame = self.tmp / "hv_frame.json"
+            FrameStub.write_frame(
+                self.frame,
+                FrameStub.fixed_frame({"capex_MUSD": 2.0, "opex_MUSD_y": 1.0, "co2e_kg_t": 50.0}),
+            )
+        self.output: list[str] = []
+        self.audits: list[tuple[Path, bool]] = []
+        self.watchdog = StandInWatchdog(self.marker)
+
+    def audit(self, folder):
+        """The stand-in of the no-cs4 audit at the launcher's end (never the real tool)."""
+        self.audits.append((Path(folder), self.marker.exists()))
+        return {"ran": False, "note": "stand-in audit"}
+
+    def run(self, name="cs4_s1_test", *, arm="engine", seed=1, standin=None, engine=None, launcher=None,
+            **changes):
+        standin = standin or h.StandIn()
+        engine = engine or StandInEngine()
+        arguments = dict(
+            base=self.base,
+            variables=self.variables,
+            workbook=self.workbook,
+            run_folder=self.runs / name,
+            arm=arm,
+            seed=seed,
+            deadline_min=60.0,
+            make_session=standin.session,
+            make_lookup=standin.lookup,
+            make_engine=lambda settings, plan, base: engine,
+            clock=standin.backend.clock,
+            sleep=standin.backend.clock.sleep,
+            marker=self.marker,
+            protected=self.protected,
+            hv_frame=self.frame,
+            frame_module=FrameStub,
+            fork=self.tmp,
+            progress_note=self.note,
+            audit=self.audit,
+            watchdog=self.watchdog,
+            processes=standin.backend.table,  # the census of the light gate (review, B1)
+            echo=self.output.append,
+            # the initial design rule (amendment 77) is off for the stand-in runs written
+            # before it, so that their small designs stay as they were; its own tests below
+            # (and every command-line test) run with it
+            init_rule=False,
+        )
+        arguments.update(changes)
+        if launcher is None and not (Path(arguments["base"]) / "handover.json").is_file():
+            # a bench base: the state that the bench launcher gives the launcher, the bench
+            # costing registered (amendment 38, 38.2 (i)) and F1 and F2 of a bench base handed
+            # over, as the launcher imports no module of F2's bench report (amendment 28, 28.2,
+            # item 2 (iii)); the files of other streams run their stand-in runs through this
+            # method, also alone. A test that patches pareto_run.finish_nominal_search before
+            # this call hands over its patch; finish_bench=None hands over nothing
+            from sketch2sim.optim import metrics_engine  # noqa: F401  (registers on its first import)
+            from sketch2sim.optim import pareto_run
+
+            arguments.setdefault("finish_bench", pareto_run.finish_nominal_search)
+        self.last_standin = standin
+        return (launcher or rs.run)(**arguments)
+
+    def line(self) -> dict:
+        return json.loads(self.output[-1])
+
+    def search_dir(self, name="cs4_s1_test") -> Path:
+        [folder] = (self.runs / name / "search").iterdir()
+        return folder
+
+    def rows(self, name="cs4_s1_test"):
+        return Ledger(self.search_dir(name)).rows
+
+    def paper(self, name="cs4_s1_test"):
+        text = (self.search_dir(name) / paper_log.PAPER_LEDGER).read_text(encoding="ascii")
+        return [json.loads(x) for x in text.splitlines() if x]
+
+    def summary(self, name="cs4_s1_test"):
+        return json.loads(
+            (self.search_dir(name) / paper_log.PAPER_SUMMARY).read_text(encoding="ascii")
+        )
+
+    def manifest(self, name="cs4_s1_test"):
+        return json.loads((self.runs / name / "run_manifest.json").read_text(encoding="utf-8"))
+
+
+def bench_main(argv, **changes):
+    """The launcher's command line on a bench base (``Case``'s base has no ``handover.json``),
+    called as the bench module calls it: with F1 and F2 of a bench base handed over
+    (``finish_bench``), as the launcher imports no module of F2's bench report (amendment 28,
+    28.2, item 2 (iii)). Without them every command on a bench base is refused at step 1
+    (A-S1's review of proposal 2, finding 1)."""
+    from sketch2sim.optim import pareto_run
+
+    return rs.main(argv, finish_bench=pareto_run.finish_nominal_search, **changes)
+
+
+def xs(rows):
+    return [tuple(sorted(r["x"].items())) for r in rows]
+
+
+def hashes(paths):
+    return {str(p): hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in paths}
+
+
+# -- milestone 1: the command end to end, three arms, two seeds ----------------------------
+
+
+@pytest.mark.parametrize("arm", rs.ARMS)
+@pytest.mark.parametrize("seed", [1, 2])
+def test_the_launcher_end_to_end(tmp_path, arm, seed):
+    case = Case(tmp_path)
+    before = hashes(case.protected)
+    seen = {}
+
+    def on_session(copy_path):
+        seen["marker"] = case.marker.is_file()
+
+    code = case.run(arm=arm, seed=seed, standin=h.StandIn(on_session=on_session))
+    line = case.line()
+    assert code == 0, case.output
+    assert line["exit"] == 0 and line["arm"] == arm and line["seed"] == seed
+    rows = case.rows()
+    assert rows[0]["origin"] == "base"  # the base row first
+    search = [r for r in rows if r["origin"] in ("base", "screening", "init", "backbone", "densify")]
+    assert line["rows"] == len(search) <= 12
+    if arm != "engine":
+        assert len(search) == 12 and line["stop_rule"] == "solve_budget"
+        assert {r["origin"] for r in rows} == {"base", "init"}
+    else:
+        assert line["stop_rule"] is not None
+    # the paper ledger: one line per E1 row, joined on eval_id
+    paper = case.paper()
+    assert [p["eval_id"] for p in paper] == [r["eval_id"] for r in rows]
+    assert [p["eval_index"] for p in paper if p["eval_index"]] == list(range(1, len(search) + 1))
+    assert all(p["seed"] == seed and p["arm"] == arm for p in paper)
+    assert all(set(p) == set(paper_log.FIELDS) for p in paper)
+    assert paper[0]["code_commit"] and paper[0]["base_sha256"] == pb.check_folder(case.base).base_sha256
+    # the hypervolume curve and the summary
+    curve = (case.search_dir() / paper_log.HV_CURVE).read_text(encoding="ascii").splitlines()
+    assert curve[0] == "eval_index,hv_feasible_normalised,n_feasible"
+    assert len(curve) == 1 + len(search)
+    summary = case.summary()
+    assert summary["exit"] == 0 and summary["rows"] == len(search)
+    assert summary["hv_frame_sha256"] == FrameStub.read_frame(case.frame)[1]
+    assert summary["hv_frame_file_sha256"] == hashlib.sha256(case.frame.read_bytes()).hexdigest()
+    assert summary["objective_labels"]["capex_MUSD"].startswith("CapEx, study estimate")
+    assert summary["sizing_failed"] == 0 and summary["hv_note"] is None
+    if arm == "engine":
+        assert summary["front"]["verification"] is not None  # F1/F2 ran (zero solves)
+    # C0: the run folder's name and the seed override the workbook
+    invocation = case.manifest()["invocations"][-1]
+    assert invocation["ended"].startswith("done:")
+    assert invocation["launcher"]["seed"] == seed and invocation["launcher"]["arm"] == arm
+    settings = json.loads(
+        (tmp_path / "runs" / "cs4_s1_test" / "settings_resolved.json").read_text(encoding="utf-8")
+    )
+    assert settings["run"]["run_name"]["value"] == "cs4_s1_test"
+    assert settings["optimizer"]["seed"] == {**settings["optimizer"]["seed"], "value": seed, "provenance": "launcher:--seed"}
+    # the light gate: the marker held during the run, gone after; protected unchanged
+    assert seen["marker"] is True and not case.marker.exists()
+    assert hashes(case.protected) == before
+    gate_record = summary["light_gate"]
+    assert gate_record["marker_removed"] is True and gate_record["changed"] == []
+    assert gate_record["protected_before"] == before
+    assert invocation["launcher"]["marker"] == str(case.marker)
+    assert invocation["launcher"]["command"] == "run_search.run"
+    # link 13 of the hash chain: the file that --workbook names (STRUCTURE.md 3.3)
+    assert invocation["launcher"]["workbook"] == str(case.workbook)
+    assert invocation["launcher"]["workbook_sha256"] == hashlib.sha256(case.workbook.read_bytes()).hexdigest()
+    assert any("unchanged" in o for o in case.output)
+
+
+@pytest.mark.parametrize("arm", rs.ARMS)
+def test_the_same_seed_gives_the_same_points_and_another_seed_does_not(tmp_path, arm):
+    case = Case(tmp_path, budget=10)
+    assert case.run("a", arm=arm, seed=3) == 0
+    assert case.run("b", arm=arm, seed=3) == 0
+    assert case.run("c", arm=arm, seed=4) == 0
+    assert xs(case.rows("a")) == xs(case.rows("b"))
+    assert xs(case.rows("a")) != xs(case.rows("c"))
+    assert case.search_dir("a").name == case.search_dir("b").name  # the seed is identity
+    assert case.search_dir("a").name != case.search_dir("c").name
+
+
+@pytest.mark.parametrize("arm", ["random", "lhs"])
+def test_baselines_stay_in_the_box_and_hold_the_rest(tmp_path, arm):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm=arm) == 0
+    boxes = {v.id: v for v in fake.CS4_VARIABLES}
+    rows = case.rows()
+    for row in rows[1:]:
+        for vid, value in row["x"].items():
+            if vid in HELD:
+                assert value == boxes[vid].base
+            else:
+                assert boxes[vid].lower <= value <= boxes[vid].upper
+    assert rows[0]["x"] == {v.id: v.base for v in fake.CS4_VARIABLES}
+
+
+def test_lhs_puts_one_point_in_each_stratum(tmp_path):
+    spec_case = Case(tmp_path)
+    from sketch2sim.optim.engine.space import SearchSpec
+
+    spec = SearchSpec.from_variables(h.variables(held=HELD))
+    points = rs.design_points("lhs", spec, 8, seed=5)
+    for vid in ("H101_Tout", "E102_Tout"):
+        box = next(c for c in spec.candidates if c.id == vid)
+        strata = sorted(int((p[vid] - box.lower) / (box.upper - box.lower) * 8) for p in points)
+        assert strata == list(range(8))
+    assert rs.design_points("lhs", spec, 8, seed=5) == points
+    assert rs.design_points("random", spec, 8, seed=5) != points
+    assert spec_case.base.exists()
+
+
+def test_the_solve_budget_override_is_recorded(tmp_path):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random", solve_budget=3) == 0
+    assert len(case.rows()) == 3 and case.summary()["budget"] == 3
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert {"path": "optimizer.solve_budget", "workbook": 10, "launcher": 3,
+            "provenance": "launcher:--solve-budget"} in overrides
+    assert case.run("other", arm="random", solve_budget=0) == 2
+
+
+def test_search_size_settings_are_logged_command_line_overrides(tmp_path):
+    case = Case(tmp_path, budget=10)
+    changes = {"morris_r": "3", "backbone_evals_per_run": "6", "stopping.hv_window": "12"}
+    assert case.run(arm="random", optimizer=changes) == 0
+    settings = json.loads(
+        (case.runs / "cs4_s1_test" / "settings_resolved.json").read_text(encoding="utf-8")
+    )
+    block = settings["optimizer"]
+    assert block["morris_r"]["value"] == 3 and isinstance(block["morris_r"]["value"], int)
+    assert block["morris_r"]["provenance"] == "launcher:--optimizer morris_r"
+    assert block["stopping"]["hv_window"]["value"] == 12
+    recorded = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert {r["path"] for r in recorded} >= {
+        "optimizer.morris_r", "optimizer.backbone_evals_per_run", "optimizer.stopping.hv_window"
+    }
+    assert case.summary()["overrides"] == recorded
+
+
+@pytest.mark.parametrize(
+    "changes, words",
+    [
+        ({"morris_r": "2.5"}, "not a whole number"),
+        ({"backbone_evals_per_run": "2"}, "outside the workbook row's range"),
+        ({"no_such_key": "1"}, "no optimizer.no_such_key"),
+        ({"seed": "4"}, "with --seed"),
+    ],
+)
+def test_bad_optimizer_overrides_are_refused_before_c0(tmp_path, changes, words):
+    case = Case(tmp_path)
+    assert case.run(arm="random", optimizer=changes) == 2
+    assert any(words in o for o in case.output)
+    assert not (case.runs / "cs4_s1_test").exists()
+
+
+def test_the_command_line_takes_optimizer_overrides(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
+    case = Case(tmp_path)
+    argv = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "random", "--seed", "2", "--deadline-min", "5", "--dry-run",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+        "--optimizer", "morris_r=3", "--optimizer", "sobol_factor=1",
+    ]
+    assert bench_main(argv) == 0
+    capsys.readouterr()
+    assert bench_main([*argv, "--optimizer", "morris_r=4"]) == 2  # one value per key
+    assert bench_main([*argv, "--morris-r", "4"]) == 2  # an alias of the same key
+    capsys.readouterr()
+    aliases = [a for a in argv if a not in ("morris_r=3", "sobol_factor=1", "--optimizer")]
+    aliases[aliases.index(str(case.runs / "cli"))] = str(case.runs / "aliases")
+    assert bench_main([*aliases, "--morris-r", "3", "--backbone-evals", "7"]) == 0
+    resolved = json.loads(
+        (case.runs / "aliases" / "settings_resolved.json").read_text(encoding="utf-8")
+    )["optimizer"]
+    assert resolved["morris_r"]["value"] == 3
+    assert resolved["backbone_evals_per_run"]["value"] == 7
+
+
+def test_the_short_flags_record_the_same_override_and_check_the_range(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
+    case = Case(tmp_path)
+    common = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--arm", "random", "--seed", "2",
+        "--deadline-min", "5", "--dry-run",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ]
+    long_form = ["--optimizer", "morris_r=3", "--optimizer", "backbone_evals_per_run=6"]
+    short_form = ["--morris-r", "3", "--backbone-evals", "6"]
+    assert bench_main([*common, "--run-folder", str(case.runs / "long"), *long_form]) == 0
+    assert bench_main([*common, "--run-folder", str(case.runs / "short"), *short_form]) == 0
+
+    def records(name):
+        manifest = json.loads((case.runs / name / "run_manifest.json").read_text(encoding="utf-8"))
+        overrides = manifest["invocations"][-1]["launcher"]["overrides"]
+        return [o for o in overrides if o["path"].startswith("optimizer.")]
+
+    assert records("long") == records("short")  # identical override records
+    capsys.readouterr()
+    assert bench_main([*common, "--run-folder", str(case.runs / "x"), "--backbone-evals", "2"]) == 2
+    assert "outside the workbook row's range" in capsys.readouterr().out
+
+
+# -- the initial design rule (amendment 77; proposal (A) of A-S1's note) ---------------------
+
+
+def _resolved(case, name="cs4_s1_test"):
+    return json.loads((case.runs / name / "settings_resolved.json").read_text(encoding="utf-8"))
+
+
+def _design(case, name="cs4_s1_test"):
+    return case.manifest(name)["invocations"][-1]["launcher"].get(rs.INIT_RULE_KEY)
+
+
+def _design_lines(case):
+    return [o for o in case.output if o.startswith("initial design")]
+
+
+def test_the_rule_raises_sobol_factor_for_two_searched_variables_and_says_why(tmp_path):
+    """Two searched variables (the stand-in holds six) at the workbook's sobol_factor 1: the
+    design guarantees 3 + 1 x 3 = 6 eps pair subjects (the base row with one Morris trajectory,
+    at least 3 distinct rows, and the Sobol points), where F1 needs 20 and the rule keeps 3
+    more, so the launcher raises it to 7 (24) before C0, as an override with the rule's
+    provenance; the record, the frozen settings and the dry run's two lines hold it
+    (conditions (b) and (d)). Failing first: the launcher had no rule."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 1, "value": 7, "by": rs.INIT_RULE_BY, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 24,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert overrides[-1] == {
+        "path": "optimizer.sobol_factor", "workbook": 1, "launcher": 7,
+        "provenance": rs.INIT_RULE_PROVENANCE,
+    }
+    block = _resolved(case)["optimizer"]["sobol_factor"]
+    assert (block["value"], block["provenance"]) == (7, rs.INIT_RULE_PROVENANCE)
+    lines = _design_lines(case)
+    assert lines[0] == (
+        "initial design: sobol_factor 7 for 2 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 1)"
+    )
+    assert lines[1].startswith(
+        "initial design enlarged from 1 x 3 to 7 x 3 Sobol points: F1 needs 20 usable eps "
+        "pairs and the rule keeps 3 more (23)"
+    )
+    assert lines[1].endswith(
+        "the base row with one Morris trajectory (at least 3 distinct rows, as the base can "
+        "repeat one Morris point) and the Sobol points guarantee 6 at 1 and 24 at 7"
+    )
+    assert len(lines) == 2
+
+
+def test_a_resume_reads_the_stored_value_and_computes_nothing(tmp_path, monkeypatch):
+    """Condition (b): the next invocation of the run folder (here a second dry run, as the run
+    after its dry run) reads the value from the run's first record and never computes it
+    again; an --optimizer sobol_factor other than the stored value, and a count of searched
+    variables other than the stored one, are refused (exit 4)."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    first, frozen = _design(case), _resolved(case)["optimizer"]["sobol_factor"]
+
+    def computed(*args, **kwargs):
+        raise AssertionError("the rule was computed again")
+
+    monkeypatch.setattr(rs, "initial_design_factor", computed)
+    case.output.clear()
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {**first, "stored": True}
+    assert _resolved(case)["optimizer"]["sobol_factor"] == frozen
+    lines = _design_lines(case)
+    assert lines[0].endswith("as the run folder's first record holds it (read, not computed again)")
+    assert lines[1].startswith("initial design enlarged from 1 x 3 to 7 x 3 Sobol points")
+    case.output.clear()
+    # the workbook's 1 given again as --optimizer would silently become the stored 7 (the review,
+    # point 5): refused
+    assert case.run(dry_run=True, init_rule=True, optimizer={"sobol_factor": "1"}) == rs.EXIT_RUN_FOLDER
+    assert any(
+        "--optimizer sobol_factor=1 is not the run folder's stored sobol_factor 7" in o
+        for o in case.output
+    ), case.output
+    case.output.clear()
+    case.variables.write_text(json.dumps(h.variables_json(held=HELD[1:])), encoding="utf-8")
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_RUN_FOLDER, case.output
+    assert any(
+        "first record of the initial design holds sobol_factor 7 for 2 searched variables" in o
+        and "this invocation has 3 and 1" in o
+        for o in case.output
+    )
+
+
+def test_the_rule_leaves_the_workbook_s_value_where_it_gives_the_pairs(tmp_path):
+    """Condition (a): seven searched variables (the stand-in's purge held, as the stand-in runs
+    of seven hold it) at the workbook's sobol_factor 3 already guarantee 8 + 3 x 7 = 29 pair
+    subjects, so the value stands: no override, the workbook's provenance, and a line that
+    says the design was not enlarged. (At the workbook's 2 the rule gives 3 for seven, 22
+    being too few; the workbook's 2 stands from eight up: the table of test_record_check.)"""
+    case = Case(tmp_path, held=("purge",))
+    case.workbook = h.workbook(tmp_path, budget=12, sobol_factor=3, name="three.xlsx")
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 7, "start": 3, "value": 3, "by": rs.INIT_RULE_BY, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 29,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert not [o for o in overrides if o["path"] == "optimizer.sobol_factor"]
+    block = _resolved(case)["optimizer"]["sobol_factor"]
+    assert block["value"] == 3 and not str(block["provenance"]).startswith("launcher:")
+    assert _design_lines(case) == [
+        "initial design: sobol_factor 3 for 7 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 3)",
+        "initial design not enlarged: the base row with one Morris trajectory (at least 8 "
+        "distinct rows) and 3 x 7 or more Sobol points guarantee 29; F1 needs 20 usable eps "
+        "pairs and the rule keeps 3 more (23), one pair per distinct converged base, Morris or "
+        "Sobol row",
+    ]
+
+
+def test_the_rule_s_value_stays_inside_the_workbook_row_s_range(tmp_path, monkeypatch):
+    """The rule's value is checked as an --optimizer value is (the review, point 4): above the
+    workbook row's range it is refused before C0 (exit 2)."""
+    monkeypatch.setattr(rs, "initial_design_factor", lambda searched, start: 1000)
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_SETTINGS, case.output
+    assert any(
+        "the initial design rule gives sobol_factor 1000 for 2 searched variables, outside the "
+        "workbook row's range" in o
+        for o in case.output
+    ), case.output
+
+
+def test_an_explicit_optimizer_sobol_factor_stands_and_the_rule_does_not_act(tmp_path):
+    case = Case(tmp_path)
+    assert case.run(dry_run=True, init_rule=True, optimizer={"sobol_factor": "3"}) == 0, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 3, "value": 3, "by": rs.DESIGN_BY_OPTIMIZER, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 12,
+    }
+    overrides = case.manifest()["invocations"][-1]["launcher"]["overrides"]
+    assert [o["provenance"] for o in overrides if o["path"] == "optimizer.sobol_factor"] == [
+        "launcher:--optimizer sobol_factor"
+    ]
+    lines = _design_lines(case)
+    assert lines[0] == (
+        "initial design: sobol_factor 3 for 2 searched variables, as given: --optimizer "
+        "sobol_factor (the launcher's rule does not act)"
+    )
+    assert lines[1].endswith("; 12 lies below the 23")
+
+
+def test_a_run_folder_from_before_the_rule_keeps_its_design(tmp_path):
+    """A run folder whose earlier invocation wrote a launcher record without the rule's (a
+    launcher before it; here the rule off) goes on as it began: the workbook's value stands."""
+    case = Case(tmp_path)
+    assert case.run(dry_run=True) == rs.EXIT_DONE, case.output
+    assert _design(case) is None and not _design_lines(case)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 1, "value": 1, "by": rs.DESIGN_BY_EARLIER, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 6,
+    }
+    assert _resolved(case)["optimizer"]["sobol_factor"]["value"] == 1
+
+
+def test_the_engine_s_initial_design_has_the_rule_s_points(tmp_path):
+    """The frozen value reaches the engine: 7 x (2 + 1) = 21 Sobol rows of origin init."""
+    case = Case(tmp_path, budget=30)
+    assert case.run(init_rule=True) == rs.EXIT_DONE, case.output
+    assert sum(1 for r in case.rows() if r["origin"] == "init") == 21
+
+
+def test_the_command_line_takes_the_rule_and_its_dry_run_shows_it(tmp_path, capsys, monkeypatch):
+    """The command line takes the rule at the engine arm; a baseline arm, which has no Sobol
+    design and no eps pairs, gets no rule: no line, no record, no override (the review,
+    point 3)."""
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
+    case = Case(tmp_path)
+    argv = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "engine", "--seed", "1", "--deadline-min", "5", "--dry-run",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ]
+    assert bench_main(argv) == 0
+    out = capsys.readouterr().out
+    assert (
+        "initial design: sobol_factor 7 for 2 searched variables, by the launcher's initial "
+        "design rule (the workbook gives 1)"
+    ) in out
+    assert "initial design enlarged from 1 x 3 to 7 x 3 Sobol points" in out
+    assert _design(case, "cli")["value"] == 7
+    lhs = [str(case.runs / "lhs") if a == str(case.runs / "cli") else a for a in argv]
+    lhs[lhs.index("engine")] = "lhs"
+    assert bench_main(lhs) == 0
+    assert "initial design" not in capsys.readouterr().out
+    assert _design(case, "lhs") is None
+    assert _resolved(case, "lhs")["optimizer"]["sobol_factor"]["value"] == 1
+
+
+def test_variables_are_required_with_the_agents_off(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
+    assert case.run(variables=None) == 2
+    assert any("--variables is required with --agents off" in o for o in case.output)
+    case.output.clear()
+    agents = StubAgents()
+    assert case.run(arm="random", **agents_on(agents)) == 0  # A1 proposes them (step 7)
+    assert agents.calls["A1"] == 1
+    assert not any("--variables is required" in o for o in case.output)
+
+
+def test_without_a_frame_file_the_base_row_makes_one_once(tmp_path):
+    case = Case(tmp_path, budget=10, frame=False)
+    assert case.run(arm="random", hv_frame=None) == 0
+    frame = case.runs / "cs4_s1_test" / rs.FRAME_FILE
+    first = frame.read_bytes()
+    summary = case.summary()
+    assert summary["hv_frame_sha256"] == FrameStub.read_frame(frame)[1]
+    assert summary["hv_frame_written_by_this_run_folder"] is True
+    assert (case.search_dir() / paper_log.HV_CURVE).is_file()  # the curve is drawn
+    stored, _ = FrameStub.read_frame(frame)
+    base = case.rows()[0]["metrics"]
+    assert stored["base"] == {k: base[k] for k in OBJECTIVES}  # made from the base row
+    assert case.run(arm="random", seed=2, hv_frame=None) == 0  # another search, same folder
+    assert frame.read_bytes() == first  # written once
+
+
+def test_an_unsized_base_row_makes_no_frame_and_asks(tmp_path):
+    case = Case(tmp_path, budget=10, frame=False)
+    engine = StandInEngine(unsized=lambda call: call == 1)  # the base row
+    assert case.run(arm="random", hv_frame=None, engine=engine) == 8
+    assert "no hypervolume frame" in case.manifest()["invocations"][-1]["ended"]
+    assert not (case.runs / "cs4_s1_test" / rs.FRAME_FILE).exists()
+    assert case.summary()["rows"] == 1  # stopped after the base row
+
+
+def test_the_screening_basis_is_written_once_and_used_on_resume(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+
+    written, built = [], []
+
+    def write_screening_basis(path, engine):
+        written.append(path)
+        Path(path).write_text(json.dumps({"material_classes": {"E-102": "CS"}}), encoding="utf-8")
+
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(
+        sys.modules,
+        "sketch2sim.optim.screening_sizing",
+        types.SimpleNamespace(write_screening_basis=write_screening_basis),
+    )
+
+    def default_engine(settings, plan, base, *, costing, basis_path):
+        built.append(Path(basis_path).is_file())
+        return StandInEngine()
+
+    monkeypatch.setattr(rs, "_default_engine", default_engine)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random", make_engine=None, costing="screening") == 0
+    basis = case.runs / "cs4_s1_test" / rs.SCREENING_BASIS
+    assert written == [basis] and built == [False]
+    assert case.summary()["screening_basis_sha256"] == pb.sha256_file(basis)
+    assert case.run(arm="random", seed=2, make_engine=None, costing="screening") == 0
+    assert written == [basis] and built == [False, True]  # resumed from the stored basis
+
+
+def test_the_default_engine_rebuilds_with_the_stored_material_classes(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import cost_engine
+
+    calls = {}
+
+    class Recorder:
+        def __init__(self, **kwargs):
+            calls["engine"] = kwargs
+
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
+    )
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    base = pb.check_folder(h.write_base(tmp_path))
+    basis = tmp_path / rs.SCREENING_BASIS
+    basis.write_text(json.dumps({"material_classes": {"H-101": "SS"}}), encoding="utf-8")
+    rs._default_engine({"sha256": "s"}, "plan", base, basis_path=basis)
+    assert calls["engine"]["material_classes"] == {"H-101": "SS"}
+    rs._default_engine({"sha256": "s"}, "plan", base, basis_path=tmp_path / "none.json")
+    assert "material_classes" not in calls["engine"]
+
+
+def test_a_chain_base_gets_f2s_report_without_the_two_hand_written_files(tmp_path):
+    """Brief A-S1 (intake), task 5: F2 for a base made by the chain writes its four views
+    from the base folder's hand-over note, and names each section it leaves out."""
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop")
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    front = case.summary()["front"]
+    assert front["report"] == "chain", front
+    assert any(n.startswith("F2's bench report left out") for n in front["notes"])  # D3: never tried
+    folder = case.search_dir()
+    for name in ("report.md", "basis_sheet.md", "hv_history.csv", "plots/fronts.html"):
+        assert (folder / name).is_file(), name
+    text = (folder / "report.md").read_text(encoding="utf-8")
+    assert "Sections left out for a base made by the chain" in text
+    for title in ("Reactor shell costing comparison", "Register entries of the basis", "Scenario sections"):
+        assert f"{title}. Left out" in text
+    assert "case study developed with access" in text and "Pkg" in text  # label, package
+    assert "Benzene" in (folder / "basis_sheet.md").read_text(encoding="utf-8")  # components
+    assert not (case.runs / "cs4_s1_test" / "design_basis.json").exists()
+
+
+@pytest.fixture
+def short_tmp_path():
+    """A temp folder with a short path, for a run through F2's bench report. F2 publishes its
+    W9 receipt at ``runs/cs4_s1_test/search/<64 hex>/report_evidence/w9/reports/<64 hex>.json``,
+    186 characters below the case folder. Under pytest's own temp folder on machine C (a case
+    folder of 87 characters, where Windows' long paths are off) that path passes 259
+    characters, F2 stops with an OSError and the launcher ends 9, "F1/F2 did not finish"
+    (``SUITES_C.md``, entry 0f76395, Q9 and Q10); the flat test below passed there in both runs
+    with ``--basetemp=C:\\work\\t_c``, a case folder of 43 characters. A folder made in the
+    system temp folder (41 characters on machine C) keeps every path of the run inside the
+    limit. It is removed after the test."""
+    import shutil
+    import tempfile
+
+    folder = Path(tempfile.mkdtemp(prefix="a"))
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.mark.parametrize("with_report_sources", [False, True])
+def test_a_flat_plain_base_end_to_end_through_f1_and_f2(short_tmp_path, with_report_sources):
+    """Amendment 3, item 4: a plain base with no reactor and no recycle, through the
+    search, the front (F1) and the report code (F2), at a small budget (in a short temp
+    folder: the fixture ``short_tmp_path``)."""
+    import shutil
+
+    tmp_path = short_tmp_path
+    case = Case(tmp_path, budget=10)
+    case.base = h.write_flat_base(tmp_path)
+    flat = pb.check_folder(case.base)
+    assert flat.beds == () and not flat.lookup_plan().lookup_names["recycle"]
+    assert flat.gate_inputs.recycles == ()
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8")
+    run = case.runs / "cs4_s1_test"
+    launcher = None
+    if with_report_sources:  # what F2 reads from the run folder's root: a bench run
+        run.mkdir(parents=True)
+        for name in ("design_basis.json", "modelling_register.json"):
+            shutil.copyfile(Path(__file__).parent / "fixtures" / "cs4_inputs" / name, run / name)
+        import importlib
+
+        launcher = importlib.import_module("tools.bench.run_search_strict").run  # D3, ruling (a)
+    code = case.run(arm="engine", launcher=launcher)
+    assert code == 0, case.output
+    rows = case.rows()
+    assert rows[0]["origin"] == "base" and len([r for r in rows if r["origin"] != "eps_pair"]) >= 10
+    assert set(rows[0]["x"]) == {"H101_Tout", "purge", "T101_rec", "T101_P", "E102_Tout"}
+    front = case.summary()["front"]
+    assert front["verification"] is not None  # F1 ran on the stored search
+    notes = " ".join(front["notes"])
+    if with_report_sources:
+        assert front["finished"] is True
+        assert (case.search_dir() / "report.md").is_file()  # F2 wrote its report
+    else:
+        assert front["finished"] is False
+        assert "F2 requires design_basis.json" in notes
+        assert "F2 requires modelling_register.json" in notes
+
+
+# -- step 7: the agents behind the seam (stand-ins; no model call) -------------------------
+
+
+class StubAgents:
+    """Stand-ins with the shapes of B-S2's agents: A1's variables (the fixture's handles
+    and the fake's boxes), A2's chooser (default_e4's fields under the given source),
+    A3's record, and summarize."""
+
+    def __init__(self, a1="llm", a2="llm", a3="llm"):
+        self.sources = {"A1": a1, "A2": a2, "A3": a3}
+        self.calls = {"A1": 0, "A2": 0, "A3": 0}
+
+    def hooks(self, timeout=600.0):
+        return rs.AgentHooks(
+            context=lambda log_dir, live: types_ns(log_dir=log_dir, live=live),
+            propose_variables=self.propose,
+            make_e4_chooser=self.make_chooser,
+            write_tradeoff=self.tradeoff,
+            summarize=lambda log_dir: {k: {"calls": v} for k, v in self.calls.items()},
+            llm_timeout_s=timeout,
+            pin_deadlines_s={"A1": 600.0, "A2": 300.0, "A3": 600.0, "A4": 120.0},
+        )
+
+    def outcome(self, agent):
+        source = self.sources[agent]
+        return types_ns(
+            source=source, call_id=f"{agent}-1", tries=1,
+            fallback_reason=None if source == "llm" else "rejected_3",
+        )
+
+    def propose(self, base_folder, skeleton, ctx):
+        self.calls["A1"] += 1
+        data = h.variables_json(held=HELD)
+        for v in data["variables"]:
+            v["provenance"] = "derived:A1 stand-in (the fake's test box)"
+        return data, self.outcome("A1")
+
+    def make_chooser(self, ctx):
+        from sketch2sim.optim.engine.config import default_e4
+
+        def chooser(result, spec):
+            self.calls["A2"] += 1
+            e4 = default_e4(result, spec)
+            rules = {**e4.rules, "kept": "A2: stand-in"}
+            return dataclasses.replace(e4, source=self.sources["A2"], rules=rules)
+
+        return chooser
+
+    def tradeoff(self, folder, rows, base_case_id, ctx):
+        self.calls["A3"] += 1
+        (Path(folder) / "a3_tradeoff.json").write_text(
+            json.dumps({"source": self.sources["A3"]}), encoding="utf-8"
+        )
+        return self.outcome("A3")
+
+
+def types_ns(**kwargs):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**kwargs)
+
+
+class StubA4:
+    """Stand-ins with the shapes of A-S3's A4 as pushed on ``origin/sprint/a-s3-correction``
+    at 66fd67d (``monitor.A4Observer``'s keywords, ``CrashDrill(after_rows)``, ``A4Stop``
+    with ``reason``, ``a4_correction.make_decider(ctx)``)."""
+
+    class Stop(EvaluatorStop):
+        def __init__(self, reason):
+            self.reason = str(reason)
+            super().__init__(f"A4: {self.reason}")
+
+    def __init__(self, *, stop_at=None, marker=None):
+        self.stop_at = stop_at  # a stop before the point once this many search rows exist
+        self.marker = marker  # read at close, while the run still holds it
+        self.made = []  # the keywords of each make_observer call
+        self.closed = []  # search_returned of each close
+        self.deciders = []  # the ctx of each make_decider call
+        self.restarts = []  # the process ids given to on_restart
+        self.marker_text = None
+
+    def hooks(self):
+        return rs.A4Hooks(
+            make_observer=self.make_observer,
+            make_drill=lambda after_rows: types_ns(after_rows=after_rows),
+            make_decider=self.make_decider,
+            stop_type=self.Stop,
+        )
+
+    def make_decider(self, ctx):
+        self.deciders.append(ctx)
+        return lambda trigger, state: None
+
+    def make_observer(self, **kwargs):
+        self.made.append(kwargs)
+        return StubObserver(self, **kwargs)
+
+
+class StubObserver:
+    """A-S3's observer reduced to what the launcher relies on: ``wrap`` (the drill once,
+    by the fake's process table; a stop before a point; ``on_restart`` with each process
+    id of G1's restarts) and ``close(search_returned=...)``, which writes
+    ``a4_summary.json``."""
+
+    def __init__(self, stub, **kwargs):
+        self.stub, self.kw = stub, kwargs
+        self.events = Path(kwargs["events_path"])
+
+    def lines(self):
+        if not self.events.is_file():
+            return []
+        text = self.events.read_text(encoding="utf-8")
+        return [json.loads(x) for x in text.splitlines() if x]
+
+    def log(self, **line):
+        with open(self.events, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(line) + "\n")
+
+    def wrap(self, evaluate):
+        def observed(request):
+            ledger = self.kw["evaluator"].ledger
+            rows = ledger.search_row_count()
+            drill, session = self.kw["drill"], self.kw["session"]
+            drilled = any(x["event"] == "crash_drill" for x in self.lines())
+            if drill is not None and not drilled and rows >= drill.after_rows:
+                self.log(
+                    event="crash_drill", pid=session.own_pid, search_rows=rows,
+                    before_eval_id=ledger.next_eval_id(),
+                )
+                session.processes.kill(session.own_pid, session.own_started)
+            if self.stub.stop_at is not None and rows >= self.stub.stop_at:
+                raise self.stub.Stop("stop chosen at the crash trigger: stand-in")
+            result = evaluate(request)
+            if not result.served:
+                for event in result.row.get("g1_events") or []:
+                    if event.get("event") == "restart" and event.get("outcome") == "reopened":
+                        self.stub.restarts.append(event["pid"])
+                        self.kw["on_restart"](event["pid"])
+            return result
+
+        return observed
+
+    def close(self, *, search_returned=True):
+        self.stub.closed.append(search_returned)
+        if self.stub.marker is not None and self.stub.marker.is_file():
+            self.stub.marker_text = self.stub.marker.read_text(encoding="utf-8")
+        drills = [x for x in self.lines() if x["event"] == "crash_drill"]
+        summary = {
+            "format": "a-s3-a4-summary-1",
+            "triggers": {"crash": len(drills)} if drills else {},
+            "calls": 0,
+            "a4_wall_s": 0.0,
+            "decisions_by_source": {},
+            "decisions_by_action": {},
+            "fallbacks_by_kind_and_reason": {},
+            "errors_by_kind": {},
+            "not_asked": {"crash: agents off": len(drills)} if self.kw["decide"] is None else {},
+            "not_decided": {},
+            "restarts_by_a4": 0,
+            "restarts_by_g1": len(self.stub.restarts),
+            "drill": drills[0] if drills else None,
+            "problems": [],
+        }
+        self.events.with_name("a4_summary.json").write_text(
+            json.dumps(summary), encoding="utf-8"
+        )
+
+
+def agents_on(agents, a4=None):
+    """The keywords of a run with the agents on: stand-ins for A1 to A3 and for A4."""
+    return dict(
+        agents=True,
+        variables=None,
+        agent_hooks=agents.hooks(),
+        a4_hooks=(a4 or StubA4()).hooks(),
+    )
+
+
+@pytest.fixture
+def observer_hook(monkeypatch):
+    """A-S3's ``guarded_search(..., observer=)`` (``origin/sprint/a-s3-correction`` at
+    66fd67d) is not on this branch before the integration tree: a test-only shim with its
+    semantics (the observer wraps E1's evaluate; its close runs before E1's, told whether
+    the search returned). Where the real one is on the tree, the real one is used."""
+    if "observer" in inspect.signature(monitor.guarded_search).parameters:
+        return
+
+    def guarded_search(guard, evaluator, search, /, *, observer=None, **kwargs):
+        guard.register(evaluator=evaluator)
+        returned = False
+        try:
+            evaluate = evaluator.evaluate
+            if observer is not None:
+                evaluate = observer.wrap(evaluate)
+            result = search(evaluate, lambda: evaluator.ledger.rows, **kwargs)
+            returned = True
+        finally:
+            if observer is not None:
+                observer.close(search_returned=returned)
+            evaluator.close()
+        return result
+
+    monkeypatch.setattr(monitor, "guarded_search", guarded_search)
+
+
+@pytest.fixture
+def chooser_hook(monkeypatch):
+    """A-S3's e4_chooser keyword (sprint/a-s3-hook) is not on this branch before merge 1:
+    a test-only shim routes the engine's default_e4 to the chooser, as the hook does."""
+    from sketch2sim.optim.engine import loop
+
+    real = loop.run_search
+
+    def run_search(evaluate, rows, *, e4_chooser=None, **kwargs):
+        if e4_chooser is not None:
+            monkeypatch.setattr(loop, "default_e4", e4_chooser)
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", run_search)
+
+
+def test_agents_on_through_the_seam(tmp_path, chooser_hook, observer_hook):
+    case = Case(tmp_path, budget=12)
+    agents, a4 = StubAgents(), StubA4()
+    code = case.run(arm="engine", **agents_on(agents, a4))
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    written = run / "variables.json"
+    assert written.is_file() and agents.calls["A1"] == 1
+    assert agents.calls["A2"] == 1 and agents.calls["A3"] == 1  # A2 after Morris, A3 after F1
+    assert case.paper()[0]["variables_sha256"] == pb.sha256_file(written)
+    record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    assert record["e4"]["source"] == "llm" and record["e4"]["rules"]["kept"].startswith("A2:")
+    # A4: one observer with the decider made from the same context as A1 to A3
+    [made] = a4.made
+    [ctx] = a4.deciders
+    assert ctx.log_dir == run / "agents" and made["decide"] is not None
+    assert made["drill"] is None and made["stop_on_fallback"] is False
+    assert a4.closed == [True]
+    summary = case.summary()
+    assert summary["agents"]["outcomes"]["A1"]["source"] == "llm"
+    assert summary["agents"]["outcomes"]["A3"]["source"] == "llm"
+    assert summary["a4"]["format"] == "a-s3-a4-summary-1" and summary["crash_drill"] is None
+    assert summary["a4"]["withheld"] == {}  # the stand-in's summary has no such key: zero
+    assert json.loads((run / "agents" / "summary.json").read_text(encoding="utf-8"))["A1"] == {"calls": 1}
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert launcher["agents"] is True and launcher["try_of_record"] is False
+    assert launcher["a4_observer"] is True
+
+
+def test_a1_runs_once_per_run_folder_and_a_resume_reuses_its_file(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=10)
+    agents = StubAgents()
+    assert case.run(arm="random", **agents_on(agents)) == 0
+    first = (case.runs / "cs4_s1_test" / "variables.json").read_bytes()
+    assert case.run(arm="random", seed=2, **agents_on(agents)) == 0
+    assert agents.calls["A1"] == 1
+    assert (case.runs / "cs4_s1_test" / "variables.json").read_bytes() == first
+
+
+@pytest.mark.parametrize("agent", ["A1", "A2", "A3"])
+def test_a_try_of_record_ends_on_a_fallback(tmp_path, chooser_hook, observer_hook, agent):
+    case = Case(tmp_path, budget=12)
+    agents = StubAgents(**{agent.lower(): "fallback" if agent != "A2" else "default"})
+    a4 = StubA4()
+    standin = h.StandIn()
+    code = case.run(
+        arm="engine", **agents_on(agents, a4), try_of_record=True, standin=standin,
+    )
+    assert code == 11
+    assert any(f"{agent} took its fallback" in o for o in case.output)
+    if agent == "A1":
+        assert standin.sessions == [] and a4.made == []  # no HYSYS time on such a run
+    else:
+        assert "try of record" in case.manifest()["invocations"][-1]["ended"]
+        [made] = a4.made
+        assert made["stop_on_fallback"] is True  # A4's part of the switch
+
+
+@pytest.mark.parametrize("agent", ["A1", "A2", "A3"])
+def test_a_resumed_try_of_record_judges_each_stored_answer(tmp_path, chooser_hook, observer_hook, agent):
+    # review of the launcher, S1: the same command again on a folder whose stored answer
+    # is a fallback does not pass the switch, though no agent is asked again
+    case = Case(tmp_path, budget=12)
+    first = StubAgents(**{agent.lower(): "fallback" if agent != "A2" else "default"})
+    assert case.run(arm="engine", **agents_on(first)) == 0  # without the switch: kept, listed
+    again = StubAgents()  # a new answer would come from the model
+    assert case.run(arm="engine", **agents_on(again), try_of_record=True) == 11
+    assert again.calls["A1"] == 0 and again.calls["A3"] == 0
+    assert any("try of record" in o and agent in o for o in case.output)
+    outcomes_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    assert json.loads(outcomes_file.read_text(encoding="utf-8"))["source"] == first.sources["A1"]
+
+
+def test_a_variables_file_without_a1s_record_is_refused(tmp_path, chooser_hook, observer_hook):
+    case = Case(tmp_path, budget=10)
+    agents = StubAgents()
+    assert case.run(arm="random", **agents_on(agents)) == 0
+    record = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    record.unlink()  # a variables.json that A1 did not write through the launcher
+    assert case.run(arm="random", **agents_on(agents)) == 2
+    assert any("has no record of A1" in o for o in case.output) and agents.calls["A1"] == 1
+
+
+def stub_outcome():
+    return types_ns(
+        report="report.md", delivery=None, finished=True, source_notes=[],
+        verification=types_ns(status="verified_front", front=[{"eval_id": 1}]),
+    )
+
+
+def test_f1_gets_its_own_limit_and_the_gate_closes_before_a3(
+    tmp_path, chooser_hook, observer_hook, monkeypatch
+):
+    # review of the launcher, S2: F1's cold verification is limited from its own start,
+    # and A3 (no HYSYS) runs after the gate has closed and the watchdog ended
+    from sketch2sim.optim import pareto_run
+
+    case = Case(tmp_path, budget=12)
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: stub_outcome())
+    agents, seen = StubAgents(), {}
+    real = agents.tradeoff
+
+    def tradeoff(folder, rows, base_case_id, ctx):
+        seen["marker"], seen["events"] = case.marker.exists(), list(case.watchdog.events)
+        return real(folder, rows, base_case_id, ctx)
+
+    hooks = dataclasses.replace(agents.hooks(), write_tradeoff=tradeoff)
+    code = case.run(
+        arm="engine", agents=True, variables=None, agent_hooks=hooks,
+        a4_hooks=StubA4().hooks(), verify_front=True,
+    )
+    assert code == 0 and seen["marker"] is False
+    [(_, run_limit), (_, f1_limit), cancelled] = seen["events"]
+    # F1's own minutes plus one evaluation's overrun at the run's restart limit (here the
+    # session's defaults: 2 x 60 s and 3 restarts, 29 min; A-S1's review of 3 Dec, point 2)
+    _, limit, step, most = rs.session_restart_defaults()
+    overrun = rs.overrun_s(60.0, limit, step, most) / 60.0
+    assert f1_limit == pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)) and run_limit > 60.0 * 60
+    assert cancelled == ("cancel", False)
+
+
+def test_an_error_of_a3_or_of_the_counts_is_recorded_and_ends_only_a_try_of_record(
+    tmp_path, chooser_hook, observer_hook
+):
+    # review of the launcher, S3: steps after HYSYS never turn a stored search into exit 5
+    class Refusal(ValueError):
+        pass
+
+    def broken(*args):
+        raise RuntimeError("a pin mismatch, as a stand-in")
+
+    def refused(*args):
+        raise Refusal("no verified point")
+
+    def unreadable(log_dir):
+        raise OSError("the call log cannot be read")
+
+    for name, tradeoff, switch, code, a3 in [
+        ("plain", broken, False, 0, {"source": None, "error": "RuntimeError: a pin mismatch, as a stand-in"}),
+        ("record", broken, True, 11, None),
+        ("refused", refused, True, 0, {"not_run": "no verified point"}),
+    ]:
+        case = Case(tmp_path / name, budget=12)
+        hooks = dataclasses.replace(
+            StubAgents().hooks(), write_tradeoff=tradeoff, summarize=unreadable, a3_input_error=Refusal
+        )
+        assert case.run(
+            arm="engine", agents=True, variables=None, agent_hooks=hooks,
+            a4_hooks=StubA4().hooks(), try_of_record=switch,
+        ) == code
+        agents = case.summary()["agents"]
+        assert agents["summary"] == {"error": "OSError: the call log cannot be read"}
+        if a3 is not None:
+            assert agents["outcomes"]["A3"] == a3
+        else:
+            assert "A3 failed" in case.manifest()["invocations"][-1]["ended"]
+
+
+def test_run_audit_never_raises(tmp_path):
+    tree, run = tmp_path / "tree", tmp_path / "run"
+    run.mkdir()
+    write_tool(tree, "pass\n")
+
+    def undecodable(*args, **kwargs):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
+
+    record = rs.run_audit(run, tree=tree, runner=undecodable)
+    assert record["note"].startswith("audit failed: UnicodeDecodeError")
+
+
+def test_a_hysys_left_behind_keeps_the_marker(tmp_path):
+    # review of the launcher, B1: a HYSYS of the run that still runs at the end keeps the
+    # marker; the protected files are compared all the same
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+
+    def stray(copy_path):  # a HYSYS that appears during the run and is not ended
+        standin.backend.table.processes[424242] = fake.Entry(5, standin.backend.clock.now)
+
+    standin.on_session = stray
+    assert case.run(arm="random", standin=standin) == 5
+    text = case.marker.read_text(encoding="utf-8")
+    assert "HYSYS LEFT BEHIND" in text and "424242" in text
+    ended = case.manifest()["invocations"][-1]
+    assert "left behind" in ended["ended"] and ended["audit"]["note"].endswith("left behind")
+    assert any(o.startswith("protected ") for o in case.output)  # the hashes compared
+
+
+def test_left_behind_names_kept_ids_new_processes_and_an_unreadable_census():
+    from sketch2sim.optim.hysys import processes as hp
+
+    class Table:
+        def __init__(self, running=(), fail=False):
+            self.running, self.fail = running, fail
+
+        def listed(self):
+            if self.fail:
+                raise hp.ProcessTableError("tasklist failed")
+            return list(self.running)
+
+        def entries(self, pids):
+            return {p: fake.Entry(3, 1.0) for p in pids}
+
+    kept = types_ns(own_pid=77)  # a session that could not end its own process
+    assert rs.left_behind(Table([1, 2]), frozenset({1}), [kept, types_ns(own_pid=None)]) == [2, 77]
+    assert rs.left_behind(Table([1]), frozenset({1}), []) == []
+    assert rs.left_behind(Table(fail=True), frozenset(), [])[0].startswith(
+        "the HYSYS processes could not be listed"
+    )
+    assert rs.left_behind(None, None, [kept]) == [77]
+
+
+def test_the_screening_basis_is_written_before_a_stop_and_a_stored_base_row_without_it_is_named(tmp_path):
+    # review of the launcher, S4
+    basis = tmp_path / rs.SCREENING_BASIS
+    written = []
+
+    def write():
+        written.append(1)
+        basis.write_text("{}", encoding="utf-8")
+
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=True, write=write)
+    assert written == [1] and basis.is_file()  # an unsized base row: the basis first, then the stop
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=True, failed=False, write=write)
+    assert written == [1]  # once
+    basis.unlink()
+    with pytest.raises(rs.AskHaochen, match="cannot be rebuilt from a stored row"):
+        rs.screening_basis_step(costing="screening", basis_path=basis, served=True, failed=False, write=write)
+
+    def undecided():
+        raise RuntimeError("material classes are not decided yet")
+
+    rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=True, write=undecided)
+    with pytest.raises(RuntimeError):  # a costed base row that decides no basis is an error
+        rs.screening_basis_step(costing="screening", basis_path=basis, served=False, failed=False, write=undecided)
+    rs.screening_basis_step(costing="injected", basis_path=basis, served=True, failed=False, write=undecided)
+
+
+def test_a_handle_with_a_word_the_lookup_does_not_serve_is_refused_before_hysys():
+    # review of the launcher, N3: column_energy_stream is a word of the plan, not of the lookup
+    plan = pb.LookupPlan(
+        lookup_names={"column_energy_stream": frozenset({"Q-cond"}), "stream": frozenset({"S1"})},
+        column="Col",
+    )
+    variable = types_ns(id="v1", hysys_handle=types_ns(object="column_energy_stream", name="Q-cond"))
+    parsed = types_ns(all_variables=lambda: [variable])
+    assert rs._handle_problems(parsed, plan) == ["v1 (column_energy_stream 'Q-cond')"]
+
+
+def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=12)
+    agents = StubAgents(a1="fallback", a2="default")
+    code = case.run(arm="engine", **agents_on(agents))
+    assert code == 0
+    outcomes = case.summary()["agents"]["outcomes"]
+    assert outcomes["A1"]["source"] == "fallback" and outcomes["A2"]["source"] == "default"
+
+
+def test_live_calls_need_the_agents_and_a_short_client_time_limit(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path)
+    assert case.run(live_llm=True) == 2
+    assert any("--live-llm needs --agents on" in o for o in case.output)
+    agents = StubAgents()
+    case.output.clear()
+    assert case.run(agents=True, live_llm=True, agent_hooks=agents.hooks(timeout=3600.0)) == 2
+    assert any("S2S_LLM_TIMEOUT=600" in o for o in case.output)
+    assert agents.calls["A1"] == 0  # refused before A1
+    on = agents_on(agents)
+    on["agent_hooks"] = agents.hooks(timeout=600.0)
+    assert case.run("ok", live_llm=True, dry_run=True, **on) == 0
+
+
+def test_the_agents_need_the_engine_hook_and_b_s2s_modules(tmp_path, monkeypatch):
+    import sys
+
+    def no_hook(evaluate, rows, **kwargs):
+        raise AssertionError("not reached")
+
+    monkeypatch.setattr(rs, "engine_search", no_hook)
+    case = Case(tmp_path)
+    assert case.run(agents=True, variables=None, agent_hooks=StubAgents().hooks()) == 2
+    assert any("takes no e4_chooser" in o for o in case.output)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)
+    case.output.clear()
+    assert case.run(arm="random", agents=True, variables=None) == 2
+    assert any("B-S2's agents are not on this tree" in o for o in case.output)
+
+
+# -- step 7, part 2: A4's observer and the crash drill (stand-ins; no model call) ----------
+
+
+def test_without_the_agents_or_a_drill_no_observer_is_made(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
+    a4 = StubA4()
+    assert case.run(arm="random", a4_hooks=a4.hooks()) == 0
+    assert a4.made == [] and a4.closed == []
+    summary = case.summary()
+    assert "a4" not in summary and summary["crash_drill"] is None
+    assert not (case.search_dir() / "a4_events.jsonl").exists()
+    assert case.manifest()["invocations"][-1]["launcher"]["a4_observer"] is False
+
+
+@pytest.mark.parametrize("arm", ["random", "engine"])
+def test_the_drill_alone_runs_the_observer_with_the_agents_off(tmp_path, observer_hook, arm):
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4(marker=case.marker)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(arm=arm, crash_drill_after=8, a4_hooks=a4.hooks(), standin=standin)
+    assert code == 0, case.output
+    folder = case.search_dir()
+    # the observer, with A-S3's keywords; with the agents off A4 is never asked
+    [made] = a4.made
+    assert made["events_path"] == folder / "a4_events.jsonl"
+    assert made["decide"] is None and made["stop_on_fallback"] is False
+    assert made["drill"].after_rows == 8 and made["solve_budget"] == 12
+    assert made["session"] is standin.sessions[0]
+    searched = [v.id for v in made["variables"].variables if v.opposed_by]
+    assert searched == [v["id"] for v in h.variables_json(held=HELD)["variables"] if v["opposed_by"]]
+    rows = case.rows()
+    assert made["view"](rows[0]) is rows[0] and a4.closed == [True]
+    # the drill: one crash row, G1's restart reopened, its new process id in the marker
+    crashed = [r for r in rows if any(e.get("event") == "crash" for e in r.get("g1_events") or [])]
+    assert len(crashed) == 1 and len(a4.restarts) == 1
+    assert a4.marker_text.count("- hysys_pid: ") == 2
+    assert f"- hysys_pid: {a4.restarts[0]}" in a4.marker_text
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in rows) == 12  # the budget is reached
+    # the record: the plan of the drill and A4's counts
+    morris = sum(r["origin"] == "screening" for r in rows)
+    plan = case.summary()["crash_drill"]
+    assert plan == {
+        "after_rows": 8,
+        "budget": 12,
+        "base_rows": 1,
+        "morris_rows": morris,
+        "after_base_and_morris": 8 > 1 + morris,
+        "middle_third": [5, 8],
+        "in_middle_third": True,
+    }
+    assert (morris > 0) is (arm == "engine")
+    assert case.manifest()["invocations"][-1]["launcher"]["crash_drill"] == plan
+    counts = case.summary()["a4"]
+    assert counts["drill"]["search_rows"] == 8 and counts["triggers"] == {"crash": 1}
+    assert counts["not_asked"] == {"crash: agents off": 1} and counts["restarts_by_g1"] == 1
+    assert counts["file_sha256"] == hashlib.sha256((folder / "a4_summary.json").read_bytes()).hexdigest()
+    assert any(o.startswith("crash drill: after search row 8 of a budget of 12") for o in case.output)
+
+
+def test_a4s_stop_is_exit_10_and_the_same_command_resumes(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=10)
+    a4 = StubA4(stop_at=4)
+    code = case.run(arm="random", crash_drill_after=8, a4_hooks=a4.hooks())
+    assert code == 10 and case.line()["exit"] == 10
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended == "stop: A4: stop chosen at the crash trigger: stand-in; resumable"
+    assert a4.closed == [False]  # left by a stop: a trigger stays open for the resume
+    assert case.summary()["exit"] == 10
+    before = case.rows()
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in before) == 4
+    assert case.run(arm="random", crash_drill_after=8, a4_hooks=StubA4().hooks()) == 0
+    after = case.rows()
+    assert after[: len(before)] == before
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in after) == 10
+
+
+def test_the_drill_row_is_checked_before_a1_and_c0(tmp_path, observer_hook):
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4()
+    for row in (0, -1, True, 2.5):
+        case.output.clear()
+        assert case.run(crash_drill_after=row, a4_hooks=a4.hooks()) == 2
+        assert any("--crash-drill-after is a whole number" in o for o in case.output)
+    agents = StubAgents()
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=12, **agents_on(agents, a4)) == 2
+    assert any("at or past the solve budget (12)" in o for o in case.output)
+    assert agents.calls["A1"] == 0 and not (case.runs / "cs4_s1_test").exists()
+    assert a4.made == []
+    case.output.clear()  # a drill before the Morris rows end, or outside the middle third
+    assert case.run("smoke", crash_drill_after=2, a4_hooks=a4.hooks(), dry_run=True) == 0
+    assert any(o.startswith("note: this drill row fails line 1 of A4's check") for o in case.output)
+
+
+def test_a1s_refusal_of_its_inputs_is_exit_2(tmp_path, observer_hook):
+    case = Case(tmp_path)
+    agents = StubAgents()
+
+    def refuse(base_folder, skeleton, ctx):
+        raise ValueError("d0_record.json has no structure_operations")  # A1InputError's base
+
+    on = agents_on(agents)
+    on["agent_hooks"] = dataclasses.replace(agents.hooks(), propose_variables=refuse)
+    standin = h.StandIn()
+    assert case.run(arm="random", standin=standin, **on) == 2
+    assert any(o == "refused: A1: d0_record.json has no structure_operations" for o in case.output)
+    assert standin.sessions == [] and not (case.runs / "cs4_s1_test" / "variables.json").exists()
+
+
+def test_the_stand_in_base_lists_the_operations_a1_checks(tmp_path):
+    record = pb.check_folder(Case(tmp_path).base).d0_record
+    kinds = {name: op["type"] for name, op in record["structure_operations"].items()}
+    assert kinds[h.TEE] == "teeop" and {kinds[b] for b in h.BEDS} == {"pfreactorop"}
+
+
+def test_the_drill_never_runs_on_a_test_base(tmp_path, observer_hook):
+    case = Case(tmp_path)
+    image = tmp_path / "frozen" / "drawing.png"
+    image.parent.mkdir()
+    image.write_bytes(b"SYNTHETIC frozen drawing")
+    case.base = h.write_base(tmp_path, "test_kind_base", kind="test", image=image)
+    standin = h.StandIn()
+    assert case.run(crash_drill_after=5, a4_hooks=StubA4().hooks(), standin=standin) == 2
+    assert any("never part of a test's run" in o for o in case.output)
+    assert standin.sessions == []
+
+
+def test_a4_needs_a_s3s_observer_on_this_tree(tmp_path, chooser_hook, monkeypatch):
+    for name in ("A4Observer", "CrashDrill", "A4Stop"):
+        monkeypatch.delattr(monitor, name, raising=False)
+    case = Case(tmp_path)
+    agents = StubAgents()
+    assert case.run(agents=True, variables=None, agent_hooks=agents.hooks()) == 2
+    assert any("A-S3's A4 observer is not on this tree" in o for o in case.output)
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=5) == 2
+    assert any("A-S3's A4 observer is not on this tree" in o for o in case.output)
+    # injected A4 hooks, but a guarded_search without the observer keyword
+    def no_observer(guard, evaluator, search, /, **kwargs):
+        raise AssertionError("not reached")
+
+    monkeypatch.setattr(monitor, "guarded_search", no_observer)
+    case.output.clear()
+    assert case.run(arm="random", crash_drill_after=5, a4_hooks=StubA4().hooks()) == 2
+    assert any("takes no observer" in o for o in case.output)
+    assert agents.calls["A1"] == 0
+
+
+def test_each_new_hysys_pid_goes_into_the_marker(tmp_path, monkeypatch):
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    real_gate, real_close = gate.run_gate, rs.LightGate.close
+    calls, texts = {"n": 0}, []
+
+    def run_gate(**kwargs):
+        if kwargs.get("outcome") is None:
+            calls["n"] += 1
+            if calls["n"] == 3:  # the gate's read of the third point (SYNTHETIC kill)
+                backend = standin.backend
+                backend.table.kill(backend.pid, backend.table.processes[backend.pid].started)
+        return real_gate(**kwargs)
+
+    def close(self, left_behind=()):
+        texts.append(self.marker.read_text(encoding="utf-8"))
+        return real_close(self, left_behind)
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+    monkeypatch.setattr(rs.LightGate, "close", close)
+    assert case.run(arm="random", standin=standin) == 0
+    pids = [line for line in texts[0].splitlines() if line.startswith("- hysys_pid: ")]
+    assert len(pids) == 2 and len(set(pids)) == 2  # the first start, then G1's restart
+
+
+def test_the_command_line_takes_the_drill_row(tmp_path, capsys):
+    case = Case(tmp_path)
+    code = bench_main([
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "random", "--seed", "1", "--deadline-min", "5",
+        "--crash-drill-after", "0", "--fork-root", str(tmp_path),
+        "--marker", str(case.marker),
+    ])
+    assert code == 2
+    assert "--crash-drill-after is a whole number of at least 1" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(
+    not hasattr(monitor, "A4Observer"),
+    reason="A-S3's observer is not on this tree (it is on the integration tree)",
+)
+@pytest.mark.parametrize("arm", ["random", "engine"])
+def test_the_real_observer_runs_the_drill_on_the_fake(tmp_path, arm):
+    case = Case(tmp_path, budget=12)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(arm=arm, crash_drill_after=8, standin=standin)
+    assert code == 0, case.output
+    folder = case.search_dir()
+    text = (folder / "a4_events.jsonl").read_text(encoding="utf-8")
+    events = [json.loads(x) for x in text.splitlines() if x]
+    [drill] = [e for e in events if e["event"] == "crash_drill"]
+    assert drill["search_rows"] == 8
+    rows = case.rows()
+    crashed = [r for r in rows if any(e.get("event") == "crash" for e in r.get("g1_events") or [])]
+    assert [r["eval_id"] for r in crashed] == [drill["before_eval_id"]]
+    assert any(e["event"] == "not_asked" for e in events)  # the agents are off
+    counts = case.summary()["a4"]
+    assert counts["format"] == "a-s3-a4-summary-1" and counts["triggers"].get("crash") == 1
+    assert counts["drill"]["before_eval_id"] == drill["before_eval_id"]
+    assert sum(r["origin"] in SEARCH_ORIGINS for r in rows) == 12
+
+
+# -- the deadline and the resume -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("arm", ["random", "engine"])
+def test_the_deadline_stops_and_the_same_command_resumes(tmp_path, arm):
+    case = Case(tmp_path, budget=10)
+    ticks = itertools.count(0.0, 10.0)  # every wall reading is 10 s later
+    code = case.run(arm=arm, wall=lambda: next(ticks), deadline_min=2.0)
+    assert code == 6 and case.line()["exit"] == 6
+    first = case.rows()
+    assert 0 < len(first) < 10
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert "deadline" in ended and "resumable" in ended
+    assert not case.marker.exists()
+    assert case.run(arm=arm) == 0  # the same command, a fresh wall
+    rows = case.rows()
+    assert rows[: len(first)] == first  # nothing paid twice, nothing rewritten
+    search = [r for r in rows if r["origin"] in SEARCH_ORIGINS]
+    assert len({json.dumps(r["x"], sort_keys=True) for r in search}) == len(search) <= 10
+    if arm == "random":
+        assert len(search) == len(rows) == 10
+    paper = case.paper()
+    assert sorted(p["eval_id"] for p in paper) == sorted(r["eval_id"] for r in rows)
+    invocations = case.manifest()["invocations"]
+    assert len(invocations) == 2 and invocations[-1]["ended"].startswith("done:")
+
+
+# -- an unsized point is a failed point (Haochen, 1 Dec 20:12) -------------------------------
+
+
+@pytest.mark.parametrize("arm", ["engine", "random"])
+def test_an_unsized_point_is_a_failed_point_and_is_reported(tmp_path, arm):
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(unsized=lambda call: call == 4)  # one point of twelve
+    code = case.run(arm=arm, engine=engine)
+    if arm == "engine":
+        # Without E1's own marking (A-S2's 04d7967 marks only for its screening engine,
+        # not for this stand-in engine) the search runs through, but F1 replays the
+        # Morris report from E1's raw ledger, where the point is converged, while the
+        # engine saw it failed; F1 refuses and the launcher says so with exit 9. With
+        # E1's marking F1 passes: the next test.
+        assert code == 9 and "Morris report differs" in case.line()["front"]["error"]
+    else:
+        assert code == 0, case.output
+    rows = case.rows()
+    raw = [r for r in rows if r["gate"]["status"] == "ok" and r["metrics"]["capex_MUSD"] is None]
+    assert len(raw) == 1  # E1's ledger keeps what E1 measured: converged, no CapEx
+    assert "missing: E-102: area: a SYNTHETIC sizing gap" in raw[0]["e2_flags"]["capex_MUSD"]
+    paper = {p["eval_id"]: p for p in case.paper()}
+    line = paper[raw[0]["eval_id"]]
+    assert line["failure_class"] == "sizing_failed" and line["converged"] is False
+    assert line["feasible"] is False and line["capex_MUSD"] is None
+    assert line["failure_reasons"] == ["missing: E-102: area: a SYNTHETIC sizing gap"]
+    summary = case.summary()
+    assert summary["sizing_failed"] == 1 and summary["exit"] == code
+    assert summary["sizing_failed_share"] == pytest.approx(1 / summary["rows"])
+
+
+@pytest.mark.skipif(
+    not hasattr(rs.e1.Evaluator, "_sizing_outcome"),
+    reason="A-S2's E1 marking (04d7967) is not on this tree: it is on int-e1-1 and after merge 1",
+)
+def test_with_e1s_marking_f1_replays_a_sizing_failure_inside_the_morris_rows(tmp_path, monkeypatch):
+    """Amendment 6, the list "A-S2", item 3: the check A-S1 runs on the merged tree. E1's
+    rule-4 marking runs for A-S2's screening engine only; here it is switched on for the
+    stand-in engine, so that E1 itself stores the unsized point as failed."""
+    real_init = rs.e1.Evaluator.__init__
+
+    def init(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        self._screening = True  # as E1 sets it for A-S2's screening MetricsEngine
+
+    monkeypatch.setattr(rs.e1.Evaluator, "__init__", init)
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(unsized=lambda call: call == 4)  # inside the Morris rows
+    code = case.run(arm="engine", engine=engine)
+    assert code == 0, case.output
+    rows = case.rows()
+    [failed] = [r for r in rows if r["gate"].get("failure_label") == "sizing_failed"]
+    assert failed["origin"] == "screening" and failed["gate"]["status"] == "failed"
+    reasons = failed["gate"]["sizing_failure"]["reasons"]
+    assert "missing: E-102: area: a SYNTHETIC sizing gap" in reasons
+    summary = case.summary()
+    assert summary["front"]["verification"] is not None and "error" not in summary["front"]
+    assert summary["sizing_failed"] == 1
+    line = {p["eval_id"]: p for p in case.paper()}[failed["eval_id"]]
+    assert line["failure_class"] == "sizing_failed" and line["failure_reasons"] == reasons
+
+
+def test_the_engine_view_keeps_e1s_row_and_adds_the_reasons():
+    row = {
+        "eval_id": 3,
+        "origin": "screening",
+        "gate": {"status": "ok", "failure_label": None},
+        "metrics": {"capex_MUSD": None, "opex_MUSD_y": 1.0, "co2e_kg_t": 2.0},
+        "e2_breakdown": {"capex_by_unit_MUSD": None, "capex_gaps": ["T-101: diameter"]},
+        "e2_flags": [{"unit": "C-101", "flag": "priced_at_curve_edge_below"}],
+    }
+    view = rs.engine_view(row)
+    assert row["gate"] == {"status": "ok", "failure_label": None}  # not changed
+    assert view["gate"] == {"status": "failed", "failure_label": "sizing_failed"}
+    assert view["costing_failure"]["e1_gate_status"] == "ok"
+    assert view["costing_failure"]["reasons"][0] == "T-101: diameter"
+    assert "priced_at_curve_edge_below" in view["costing_failure"]["reasons"][1]
+    costed = {**row, "metrics": {**row["metrics"], "capex_MUSD": 3.0}}
+    assert rs.engine_view(costed) is costed
+    failed = {**row, "gate": {"status": "failed", "failure_label": "column_cap"}}
+    assert rs.engine_view(failed) is failed  # a stage-1 failure stays as it is
+
+
+def test_the_engine_view_reads_the_metrics_engines_flag_form():
+    row = {
+        "eval_id": 4,
+        "origin": "init",
+        "gate": {"status": "ok", "failure_label": None},
+        "metrics": {"capex_MUSD": None},
+        "e2_flags": {
+            "capex_MUSD": ["CapEx, study estimate", "missing: H-101: duty above the curve"],
+            "recovery": ["not computed"],
+        },
+    }
+    assert rs.engine_view(row)["costing_failure"]["reasons"] == [
+        "missing: H-101: duty above the curve"
+    ]
+
+
+def test_the_default_engine_passes_the_base_folders_bed_volumes(monkeypatch):
+    # A-S2's request of 2 Dec, 15:01: base_bed_volumes_m3 from the base folder's physical.json
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import cost_engine
+
+    calls = {}
+
+    class Recorder:
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None,
+                     material_classes=None, base_bed_volumes_m3=None):
+            calls["engine"] = {"base_bed_volumes_m3": base_bed_volumes_m3, "costing_scope": costing_scope}
+
+    def base_bed_volumes(physical):
+        return {b["hysys_name"]: b["volume_m3"] for b in physical["beds"] if "volume_m3" in b}
+
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: "units", build_cost_table=lambda units, **kwargs: "table",
+        utilities_from_manifest=lambda manifest: ({}, {}),
+        base_bed_volumes=base_bed_volumes,
+    )
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    chain = types.SimpleNamespace(
+        d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1", "volume_m3": 31.0}, {"hysys_name": "Bed 2"}]}
+    )
+    rs._default_engine({"sha256": "s"}, "plan", chain)
+    assert calls["engine"] == {"base_bed_volumes_m3": {"Bed 1": 31.0}, "costing_scope": "screening"}
+    bench = types.SimpleNamespace(d0_record={}, manifest={}, physical={"beds": [{"hysys_name": "Bed 1"}]})
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # no volume in the folder: no keyword
+    assert calls["engine"]["base_bed_volumes_m3"] is None
+
+    class Older:  # an engine of a tree before A-S2's change
+        def __init__(self, *, settings, plan, cost_table=None, costing_scope=None, material_classes=None):
+            calls["engine"] = "older"
+
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Older)
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+    rs._default_engine({"sha256": "s"}, "plan", bench)  # the bench base still runs there
+    assert calls["engine"] == "older"
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
+    del fake_module.base_bed_volumes  # a tree without A-S2's reader
+    with pytest.raises(rs._Refused, match="cannot take them"):
+        rs._default_engine({"sha256": "s"}, "plan", chain)
+
+
+CHOSEN = ({"SYNTHETIC-H": "LP Steam"}, {"SYNTHETIC-H": "Fired Heat"})
+"""A stand-in of A-S2's utilities_from_manifest: the manifest's utilities and provisional tags."""
+
+
+def test_the_default_engine_is_a_s2s_screening_factory(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+    from sketch2sim.optim import cost_engine
+
+    base = pb.check_folder(h.write_base(tmp_path))
+    calls = {}
+    fake_module = types.SimpleNamespace(
+        units_from_d0=lambda record: calls.setdefault("units", record) and "units",
+        build_cost_table=lambda units, **kwargs: calls.setdefault("table", (units, kwargs)) and "table",
+        utilities_from_manifest=lambda manifest: calls.setdefault("manifest", manifest) and CHOSEN,
+    )
+
+    class Recorder:
+        def __init__(self, **kwargs):
+            calls["engine"] = kwargs
+
+    monkeypatch.setattr(cost_engine, "MetricsEngine", Recorder)
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    rs._default_engine({"sha256": "s"}, "the plan", base)
+    assert calls["units"] == base.d0_record and calls["manifest"] == base.manifest
+    assert calls["table"] == ("units", {"utilities": CHOSEN[0], "provisional": CHOSEN[1]})
+    assert calls["engine"] == {
+        "settings": {"sha256": "s"},
+        "plan": "the plan",
+        "cost_table": "table",
+        "costing_scope": "screening",
+    }
+    with pytest.raises(rs._Refused, match="--costing is one of screening, not 'strict'"):
+        rs._default_engine({"sha256": "s"}, "the plan", base, costing="strict")
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
+    with pytest.raises(rs._Refused, match="screening_sizing"):
+        rs._default_engine({"sha256": "s"}, "the plan", base)
+
+
+def test_a_screening_run_without_the_screening_code_is_refused(tmp_path, monkeypatch):
+    import sys
+
+    import sketch2sim.optim as optim_package
+
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", None)
+    case = Case(tmp_path)
+    assert case.run(make_engine=None, arm="random") == 2
+    assert "screening_sizing" in case.manifest()["invocations"][-1]["ended"]
+    assert case.run("other", make_engine=None, arm="random", costing="cheap") == 2
+
+
+def test_more_than_one_unsized_point_in_ten_stops_and_asks(tmp_path):
+    case = Case(tmp_path, budget=20)
+    engine = StandInEngine(unsized=lambda call: call > 1)  # every point after the base
+    assert case.run(arm="random", engine=engine) == 8
+    assert "could not be costed" in case.manifest()["invocations"][-1]["ended"]
+    summary = case.summary()
+    assert summary["exit"] == 8 and summary["rows"] == 10  # stopped at ten search rows
+    assert summary["sizing_failed"] == 9
+    assert not case.marker.exists()
+
+
+# -- E1's plausibility bound in the run's record (amendment 47; 49.5, item 5) -----------------
+
+BOUND_ON_THIS_TREE = hasattr(rs.e1, "energy_bound_record")
+NO_BOUND = "A-S2's plausibility bound (amendment 47) is not on this tree: it is on A-S2's branch"
+
+
+@pytest.mark.skipif(not BOUND_ON_THIS_TREE, reason=NO_BOUND)
+@pytest.mark.parametrize("arm", ["engine", "random"])
+def test_the_summary_holds_e1s_record_of_the_plausibility_bound(tmp_path, arm):
+    """A-S2's request (amendment 47, 47.2, items 4 and 5; 49.5, item 5): the run's summary holds
+    ``e1.energy_bound_record`` of the ledger's rows and the run's base case. So the run's record
+    counts the ``implausible_energy`` rows on their own (the one-in-ten stop counts
+    ``sizing_failed`` only) and says whether the bound was on. Failing first: before the
+    launcher's line the summary has no key ``energy_bound``."""
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(energy_scale=lambda call: 1000.0 if call == 4 else 1.0)  # one point of twelve
+    code = case.run(arm=arm, engine=engine)
+    assert code == rs.EXIT_DONE, case.output
+    rows = case.rows()
+    [base] = [r for r in rows if r["origin"] == "base"]
+    failed = [r for r in rows if r["gate"].get("failure_label") == rs.e1.IMPLAUSIBLE_ENERGY]
+    assert len(failed) == 1 and failed[0]["origin"] in SEARCH_ORIGINS
+    summary = case.summary()
+    record = summary["energy_bound"]
+    assert record == rs.e1.energy_bound_record(rows, base["base_case_id"])
+    assert record["on"] is True and record["off_reason"] is None
+    assert record["base_eval_id"] == base["eval_id"]
+    assert record["failed"] == record["failed_search_rows"] == 1
+    assert record["failed_eval_ids"] == [failed[0]["eval_id"]]
+    assert summary["sizing_failed"] == 0  # the one-in-ten stop's count leaves the bound's rows out
+
+
+@pytest.mark.skipif(not BOUND_ON_THIS_TREE, reason=NO_BOUND)
+def test_the_summary_says_when_the_plausibility_bound_was_off(tmp_path):
+    """The bound is off when the base row has no energy use (amendment 47, 47.2, item 5). The
+    run's record says so, and no row fails by the bound, however large its energy."""
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(energy_scale=lambda call: 0.0 if call == 1 else 1000.0)  # call 1: the base row
+    assert case.run(arm="engine", engine=engine) == rs.EXIT_DONE, case.output
+    rows = case.rows()
+    [base] = [r for r in rows if r["origin"] == "base"]
+    record = case.summary()["energy_bound"]
+    assert record == rs.e1.energy_bound_record(rows, base["base_case_id"])
+    assert record["on"] is False and record["off_reason"] == rs.e1.ENERGY_BOUND_OFF_NO_ENERGY
+    assert record["failed"] == 0 and record["failed_eval_ids"] == []
+    assert not any(r["gate"].get("failure_label") == rs.e1.IMPLAUSIBLE_ENERGY for r in rows)
+
+
+# -- the error exits --------------------------------------------------------------------------
+
+
+def test_a_named_objective_gap_is_the_engines_objective_missing_exit_5(tmp_path):
+    case = Case(tmp_path)
+    engine = StandInEngine(missing={"capex_MUSD": ("a test gap",)})
+    assert case.run(arm="engine", engine=engine) == 5
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("error exit:") and "ObjectiveMissing" in ended
+    assert engine.calls == 0 and not case.marker.exists()
+
+
+def test_a_kill_mid_run_gives_a_restart_in_the_paper_ledger(tmp_path, monkeypatch):
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    real = gate.run_gate
+    calls = {"n": 0}
+
+    def run_gate(**kwargs):
+        if kwargs.get("outcome") is None:
+            calls["n"] += 1
+            if calls["n"] == 3:  # the gate's read of the third point (SYNTHETIC kill)
+                backend = standin.backend
+                backend.table.kill(backend.pid, backend.table.processes[backend.pid].started)
+        return real(**kwargs)
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+    assert case.run(arm="random", standin=standin) == 0
+    paper = case.paper()
+    assert sum(p["restarts"] for p in paper) >= 1
+    assert case.summary()["restarts"] >= 1
+    killed = [p for p in paper if p["restarts"]]
+    assert killed[0]["failure_class"] == "com_error"
+
+
+def test_a_changed_protected_file_is_exit_5_with_a_stop_line(tmp_path):
+    case = Case(tmp_path, budget=10)
+
+    def change(copy_path):
+        case.protected[0].write_bytes(b"changed while HYSYS ran")
+
+    assert case.run(arm="random", standin=h.StandIn(on_session=change)) == 5
+    assert any("CHANGED" in o for o in case.output)
+    assert "STOP" in case.note.read_text(encoding="utf-8")
+    assert not case.marker.exists()
+    # the run's own record says why it stopped (A-S3's review of H1's path, point 2)
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("STOP: protected file hash changed: ") and case.protected[0].name in ended
+    assert case.audits == []  # "stop all work": no audit after a STOP
+    assert case.manifest()["invocations"][-1]["audit"]["note"] == "not run: a protected file changed (STOP)"
+
+
+def test_the_launcher_audits_its_run_folder_at_its_end_after_hysys(tmp_path):
+    # STRUCTURE.md section 12, point 9, agreed with P-S1: every search run folder its own audit
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    assert case.audits == [(case.runs / "cs4_s1_test", False)]  # once, the marker already gone
+    record = {"ran": False, "note": "stand-in audit"}
+    assert case.manifest()["invocations"][-1]["audit"] == record
+    assert case.summary()["audit"] == record
+
+
+def write_tool(tree, body):
+    tool = tree / "tools" / "paper" / "audit_no_cs4.py"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(body, encoding="utf-8")
+    return tool
+
+
+def test_run_audit_runs_the_tree_s_tool_as_a_child_and_records_its_file(tmp_path):
+    tree, run = tmp_path / "tree", tmp_path / "runs" / "search_1"
+    run.mkdir(parents=True)
+    write_tool(tree, (
+        "import json, os, sys\n"
+        "out = os.path.join(sys.argv[sys.argv.index('--run-folder') + 1], 'audit')\n"
+        "os.makedirs(out, exist_ok=True)\n"
+        "json.dump({'hits': 0, 'pythonpath': os.environ.get('PYTHONPATH')},"
+        " open(os.path.join(out, 'no_cs4_audit.json'), 'w'))\n"
+        "print('audited')\n"
+        "sys.exit(0)\n"
+    ))
+    record = rs.run_audit(run, tree=tree, output=tmp_path / "audit_output.txt")
+    assert record["ran"] is True and record["exit"] == 0
+    audit = run / "audit" / "no_cs4_audit.json"
+    assert record["file"] == str(audit) and record["sha256"] == hashlib.sha256(audit.read_bytes()).hexdigest()
+    assert json.loads(audit.read_text(encoding="utf-8"))["pythonpath"] == str(tree)
+    assert (tmp_path / "audit_output.txt").read_text(encoding="utf-8").strip() == "audited"
+    assert record["tool_sha256"] == hashlib.sha256((tree / rs.AUDIT_TOOL).read_bytes()).hexdigest()
+
+
+def test_run_audit_records_a_missing_tool_a_failure_and_its_time_limit(tmp_path):
+    import subprocess
+
+    tree, run = tmp_path / "tree", tmp_path / "run"
+    run.mkdir()
+    assert rs.run_audit(run, tree=tree) == {
+        "tool": str(tree / rs.AUDIT_TOOL), "limit_s": rs.AUDIT_LIMIT_S,
+        "ran": False, "note": "no audit tool on this tree",
+    }
+    write_tool(tree, "import sys\nsys.exit(1)\n")
+    hits = rs.run_audit(run, tree=tree)
+    assert hits["ran"] is True and hits["exit"] == 1 and hits["file"] is None  # judged by record_check
+
+    def slow(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
+    late = rs.run_audit(run, tree=tree, limit_s=5.0, runner=slow)
+    assert late["ran"] is True and late["exit"] is None and late["note"] == "no result within 5.0 s"
+
+    def broken(*args, **kwargs):
+        raise OSError("no such interpreter")
+
+    assert rs.run_audit(run, tree=tree, runner=broken)["note"].startswith("not started: OSError")
+
+
+@pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
+def test_a_foreign_marker_refuses_before_c0_and_hysys(tmp_path, folder):
+    case = Case(tmp_path)
+    holder = case.marker.parent.parent / folder
+    holder.mkdir(parents=True)
+    (holder / "HYSYS_IN_USE_B-S1.md").write_text("B-S1 holds HYSYS", encoding="utf-8")
+    standin = h.StandIn()
+    assert case.run(standin=standin) == 5
+    assert standin.sessions == []  # no HYSYS started
+    assert any("another run holds HYSYS" in o for o in case.output)
+    assert not (case.runs / "cs4_s1_test").exists()  # C0 wrote nothing
+
+
+def test_the_light_gate_closes_fail_safe(tmp_path, monkeypatch):
+    case = Case(tmp_path)
+    output = []
+    gate_ = rs.LightGate(
+        case.marker, case.protected, stream="A-S1", command="test", deadline="d",
+        echo=output.append, progress_note=case.note,
+    )
+    gate_.check()
+    gate_.write()
+    real = rs._sha256
+
+    def locked(path):
+        if Path(path) == case.protected[0]:
+            raise PermissionError("locked by another process")
+        return real(path)
+
+    monkeypatch.setattr(rs, "_sha256", locked)
+    assert gate_.close() == [str(case.protected[0])]  # unreadable counts as CHANGED
+    assert not case.marker.exists()
+    assert "STOP" in case.note.read_text(encoding="utf-8")
+    assert any("unreadable (PermissionError)" in o for o in output)
+
+
+def test_protected_files_are_found_once_each_and_fork_never_guessed(tmp_path, monkeypatch):
+    results = tmp_path / "tools" / "probes" / "results"
+    results.mkdir(parents=True)
+    (results / rs.PROTECTED_NAMES[0]).write_bytes(b"x")
+    with pytest.raises(rs._Refused, match="found 0 times"):
+        rs.default_protected(tmp_path)
+
+    def no_git(*args, **kwargs):
+        raise OSError("no git")
+
+    monkeypatch.setattr(rs.subprocess, "run", no_git)
+    with pytest.raises(rs._Refused, match="--fork-root"):
+        rs.fork_root()
+
+
+def test_the_arm_is_pinned_to_its_search_folder(tmp_path):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    assert case.run(arm="lhs") == 4  # same run folder, same seed: another arm is refused
+    assert "this search folder was run with" in case.manifest()["invocations"][-1]["ended"]
+
+
+def test_no_cold_verification_starts_after_the_deadline(tmp_path, monkeypatch):
+    case = Case(tmp_path, budget=10)
+    clock = {"t": 0.0}
+    real = rs.engine_search
+
+    def search_then_late(*args, **kwargs):
+        result = real(*args, **kwargs)
+        clock["t"] = 1e9  # the search ends past the wall deadline
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", search_then_late)
+    standin = h.StandIn()
+    code = case.run(arm="engine", standin=standin, verify_front=True, wall=lambda: clock["t"])
+    assert code == 6 and len(standin.sessions) == 1  # no second HYSYS
+    assert "before the cold verification" in case.manifest()["invocations"][-1]["ended"]
+
+
+@pytest.mark.parametrize("verify", [False, True])
+def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
+    from sketch2sim.optim import pareto_run
+
+    def broken(*args, **kwargs):
+        raise ValueError("a synthetic F1 failure")
+
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", broken)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine", verify_front=verify) == 9
+    assert case.line()["front"] == {"verification": None, "error": "a synthetic F1 failure"}
+    assert case.manifest()["invocations"][-1]["ended"].startswith("stop: F1/F2 failed")
+
+
+def test_an_unexpected_error_records_its_end_and_its_line(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("a synthetic failure")
+
+    monkeypatch.setattr(rs.e1, "search_identity", broken)  # called after C0 began
+    case = Case(tmp_path)
+    assert case.run(arm="random") == 5
+    assert case.line()["exit"] == 5
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("error exit: launcher: RuntimeError: a synthetic failure")
+
+
+def test_a_handle_the_lookup_does_not_serve_refuses_before_c0(tmp_path):
+    case = Case(tmp_path)
+    lookup = h.lookup_json()
+    lookup["names"]["stream"].remove("Heated Feed")  # H101_Tout's handle
+    other = h.write_base(tmp_path, "other_base", lookup=lookup)
+    assert case.run(base=other) == 2
+    assert any("H101_Tout" in o for o in case.output)
+    assert not (case.runs / "cs4_s1_test").exists()
+
+
+def test_the_copy_session_opens_only_an_unchanged_copy(tmp_path):
+    from sketch2sim.optim.hysys import SessionError
+
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    log = tmp_path / "work" / "session_log.jsonl"
+    session = rs.copy_session(
+        copy, pb.sha256_file(copy), log,
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session.start()
+    try:
+        session.open(copy)  # the unchanged working copy opens
+        with pytest.raises(SessionError, match="not the working copy"):
+            session.open(tmp_path / "elsewhere.hsc")
+        copy.write_bytes(b"SYNTHETIC copy, changed")
+        with pytest.raises(SessionError, match="changed before its open"):
+            session.open(copy)
+    finally:
+        session.quit()
+    assert log.is_file() and log.read_text(encoding="utf-8").strip()
+
+
+class Handler:
+    """``faulthandler``'s two calls, recorded (no real timer)."""
+
+    def __init__(self):
+        self.calls = []
+
+    def dump_traceback_later(self, seconds, repeat=False, file=None, exit=False):
+        assert repeat is False and exit is True and file is not None
+        self.calls.append(("arm", round(seconds, 6)))
+
+    def cancel_dump_traceback_later(self):
+        self.calls.append(("cancel",))
+
+
+def test_the_watchdog_arms_the_run_limit_tightens_a_start_and_cancels(tmp_path):
+    # A-S3's review of H1's path, point 1: a DispatchEx that never returns ends the launcher
+    now, handler = [100.0], Handler()
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, clock=lambda: now[0], handler=handler)
+    watch.arm(3600.0)
+    now[0] += 600.0
+    with watch.tight(430.0, "a HYSYS start"):
+        now[0] += 30.0
+    now[0] += 2900.0  # near the run's limit, a start gets only what is left of it
+    with watch.tight(430.0, "a HYSYS start"):
+        pass
+    watch.cancel()
+    assert handler.calls == [
+        ("arm", 3600.0), ("arm", 430.0), ("arm", 2970.0), ("arm", 70.0), ("arm", 70.0), ("cancel",)
+    ]
+    text = (tmp_path / "work" / rs.WATCHDOG_FILE).read_text(encoding="utf-8")
+    assert "a HYSYS start" in text and "the run's limit again" in text and text.rstrip().endswith("cancelled")
+    alone = rs.Watchdog(tmp_path / "alone.txt", handler=Handler())  # no run limit: cancelled after
+    with alone.tight(10.0, "a HYSYS start"):
+        pass
+    assert alone.handler.calls == [("arm", 10.0), ("cancel",)]
+
+
+def test_each_hysys_start_of_the_copy_session_runs_under_the_watchdog_s_tight_bound(tmp_path):
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    watch = rs.Watchdog(tmp_path / "work" / rs.WATCHDOG_FILE, handler=Handler())
+    session = rs.copy_session(
+        copy, pb.sha256_file(copy), None, watchdog=watch,
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session.start()
+    try:
+        bound = session.start_timeout_s + session.pid_wait_s + rs.WATCH_START_MARGIN_S
+        assert watch.handler.calls == [("arm", bound), ("cancel",)] and session.own_pid is not None
+    finally:
+        session.quit()
+
+
+def test_the_launcher_arms_the_watchdog_for_the_run_and_cancels_it_after_the_light_gate(tmp_path):
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0
+    [(kind, seconds), cancelled] = case.watchdog.events
+    overrun = (2.0 * 60 + 3 * (300 + 120 + 90 + 30)) / 60.0  # E1's limits at eval_timeout_s 60
+    assert kind == "arm" and seconds == pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN))
+    assert cancelled == ("cancel", False)  # after the light gate closed: the marker is gone
+
+
+def test_the_copy_session_hands_on_each_start_s_pid_as_soon_as_it_is_logged(tmp_path):
+    # A-S3's review of H1's path, point 3: the marker gets a new HYSYS's id at its start
+    backend = fake.FakeHysys()
+    copy = tmp_path / "work" / "base.hsc"
+    copy.parent.mkdir()
+    copy.write_bytes(b"SYNTHETIC copy")
+    backend.add_case(str(copy))
+    seen = []
+    options = dict(
+        processes=backend.table, dispatch=backend.dispatch, sleep=backend.clock.sleep,
+        clock=backend.clock, timer=backend.clock.timer, poll_s=1.0,
+    )
+    session = rs.copy_session(copy, pb.sha256_file(copy), None, on_pid=seen.append, **options)
+    session.start()
+    try:
+        assert seen == [session.own_pid] and isinstance(seen[0], int)  # before any open
+    finally:
+        session.quit()
+
+    def broken(pid):
+        raise OSError("the marker cannot be written")
+
+    session = rs.copy_session(copy, pb.sha256_file(copy), None, on_pid=broken, **options)
+    session.start()  # a failure to note the id never breaks the start
+    try:
+        assert session.open(copy) is not None
+    finally:
+        session.quit()
+
+
+def test_refusals_and_their_exit_codes(tmp_path, monkeypatch):
+    import sys
+
+    case = Case(tmp_path)
+    assert case.run(arm="grid") == 2
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
+    assert case.run(arm="random", agents=True) == 2
+    monkeypatch.undo()
+    assert case.run(deadline_min=0) == 2
+    broken = tmp_path / "broken_base"
+    broken.mkdir()
+    assert case.run(base=broken) == 7
+    (pb.check_folder(case.base).base_path).write_bytes(b"changed")  # a changed base.hsc
+    assert case.run("other") == 7
+
+
+# -- the dry run and the command line ---------------------------------------------------------
+
+
+def test_the_dry_run_checks_everything_and_starts_no_hysys(tmp_path):
+    case = Case(tmp_path)
+    standin = h.StandIn()
+    assert case.run(dry_run=True, standin=standin) == 0
+    assert standin.sessions == []
+    assert any(o.startswith("marker written:") for o in case.output)
+    assert any(o.startswith("marker removed:") for o in case.output)
+    assert not case.marker.exists()
+    folder = case.search_dir()
+    assert (folder / "variables.json").is_file()
+    assert not (folder / "evaluations.jsonl").exists()
+    assert case.manifest()["invocations"][-1]["ended"].startswith("dry run")
+
+
+def test_the_search_takes_a_base_whose_gate_fails_on_balance_alone(tmp_path):
+    # ACCEPTANCE.md, section 3, point 4, option (a) (amendment 18, K7): the search's own check
+    # of its base (plain_base.check_folder) takes it; any other failed label is refused (exit 7)
+    balance_only = {
+        "status": "failed",
+        "failure_label": "balance",
+        "hidden": {"balance_rel_error": 3e-4, "purity_spec_met": True, "product_flow_kgmole_h": 4.0},
+    }
+    case = Case(tmp_path)
+    case.base = h.write_base(case.tmp, "balance_base", gate_record=balance_only)
+    assert case.run(dry_run=True) == 0, case.output
+    (tmp_path / "other").mkdir()
+    other = Case(tmp_path / "other")
+    other.base = h.write_base(other.tmp, "plain_base_ok")  # a good base, then a bad record
+    h.rewrite(other.base, "gate_record.json", {"status": "failed", "failure_label": "sentinel", "hidden": {}})
+    index = h.read(other.base, pb.INDEX)
+    index["gate_status"] = "failed"
+    h.rewrite(other.base, pb.INDEX, index)
+    assert other.run(dry_run=True) == rs.EXIT_BASE
+    assert any("taken only on the label 'balance' alone" in o for o in other.output), other.output
+
+
+def test_the_dry_run_reports_a_changed_protected_file(tmp_path, monkeypatch):
+    case = Case(tmp_path)
+    real = rs.LightGate.write
+
+    def write(self, **extra):
+        real(self, **extra)
+        case.protected[1].write_bytes(b"changed during the dry run")
+
+    monkeypatch.setattr(rs.LightGate, "write", write)
+    assert case.run(dry_run=True) == 5
+    assert any("CHANGED" in o for o in case.output)
+
+
+def test_the_command_line_dry_run(tmp_path, capsys, monkeypatch):
+    import sys
+
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
+    case = Case(tmp_path)
+    argv = [
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli"),
+        "--arm", "lhs", "--seed", "7", "--deadline-min", "5", "--dry-run",
+        "--marker", str(case.marker), "--fork-root", str(tmp_path),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ]
+    assert bench_main(argv) == 0
+    line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert line["exit"] == 0 and line["arm"] == "lhs" and line["seed"] == 7
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", None)  # B-S2's absent
+    assert bench_main([*argv, "--agents", "on"]) == 2
+    assert "B-S2's agents are not on this tree" in capsys.readouterr().out
+
+
+def test_the_launcher_never_names_the_run_specific_modules():
+    """The brief's done check, as a test: these names never appear in this stream's
+    files (the three of the brief, and the check command of step 7)."""
+    root = Path(rs.__file__).parent
+    forbidden = (
+        "m2_run3_evidence", "m2_run4_evidence", "m2_run6_evidence", "m2_first_e1",
+        "m2_driver", "m2_invocation", "hysys_probes",
+    )
+    for name in ("run_search.py", "plain_base.py", "paper_log.py", "record_check.py"):
+        text = (root / name).read_text(encoding="utf-8")
+        assert not [f for f in forbidden if f in text], name
+
+
+def test_the_launcher_takes_its_lookup_from_base_lookup():
+    """Brief A-S1 (intake), task 3, point 4: no bench module serves the evaluations."""
+    import ast
+
+    tree = ast.parse(Path(rs.__file__).read_text(encoding="utf-8"))
+    imported = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+    }
+    assert "specification_exec" not in imported and "base_lookup" in imported
+    assert rs.base_lookup.case_lookup.__module__ == "sketch2sim.optim.base_lookup"
+
+
+def test_the_default_protected_files_are_found_by_name(tmp_path):
+    results = tmp_path / "tools" / "some_probes" / "results"
+    results.mkdir(parents=True)
+    for name in rs.PROTECTED_NAMES:
+        (results / name).write_bytes(b"x")
+    assert [p.name for p in rs.default_protected(tmp_path)] == list(rs.PROTECTED_NAMES)
+    assert rs.default_marker(tmp_path) == tmp_path / "logs" / "notes_A" / "HYSYS_IN_USE_A-S1.md"
+    assert math.isfinite(1.0)
+
+
+# -- A-S3's opt-in after an unresolved backbone (the ruling of 2 Dec 2026, 21:21) -----------
+
+
+STANDIN_UNRESOLVED = {"reason": "SYNTHETIC stand-in", "runs": [{"subproblem": 4}], "not_started": [5]}
+"""A stand-in of the record that A-S3's engine writes under ``densify_after_unresolved_backbone``."""
+
+
+def _engine_taking_the_opt_in(seen):
+    """The engine of this tree behind a signature that takes A-S3's keyword: the value is
+    recorded, the engine is called without it (whether or not it takes it), and then the
+    stand-in record is written into the search's ``search.json``."""
+    real = rs.engine_search
+
+    def engine_search(evaluate, rows, *, densify_after_unresolved=False, **kwargs):
+        seen.append(densify_after_unresolved)
+        result = real(evaluate, rows, **kwargs)
+        kwargs["record"].set(rs.DENSIFY_RECORD_KEY, STANDIN_UNRESOLVED)
+        return result
+
+    return engine_search
+
+
+def test_the_engine_arm_passes_the_opt_in_and_the_summary_shows_it(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(rs, "engine_search", _engine_taking_the_opt_in(seen))
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert seen == [True]
+    summary = case.summary()
+    assert summary[rs.DENSIFY_KEYWORD] is True
+    assert summary[rs.DENSIFY_RECORD_KEY] == STANDIN_UNRESOLVED
+    assert case.line()[rs.DENSIFY_RECORD_KEY] == STANDIN_UNRESOLVED
+
+
+def test_an_engine_without_the_opt_in_gets_no_keyword(tmp_path, monkeypatch):
+    real, passed = rs.engine_search, []
+
+    def engine_search(evaluate, rows, **kwargs):
+        passed.append(sorted(kwargs))
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", engine_search)
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert len(passed) == 1 and rs.DENSIFY_KEYWORD not in passed[0]
+    assert case.summary()[rs.DENSIFY_KEYWORD] is None
+
+
+@pytest.mark.skipif(
+    rs.DENSIFY_KEYWORD not in inspect.signature(rs.engine_search).parameters,
+    reason="the engine of this tree has no densify_after_unresolved (A-S3's opt-in)",
+)
+def test_the_profile_as_designed_reaches_the_bayesian_phase_and_its_budget(tmp_path, monkeypatch):
+    """A bench part test under RULES.md rule 21 (amendment 23, R52): it runs on the cs4 bench
+    workbook (``a_s1_helpers.workbook``) with the profile designed for cs4 (solve budget
+    282, Morris r 10, Sobol 2(d'+1), 30 calls per backbone run), so what it shows holds
+    alone on cs4 (bench input), never in the chain.
+
+    A-S1's reproduction of the rehearsal's end at 190 of 282 search rows (note, row D1-1):
+    7 searched variables (purge held), the plateau rule off; the backbone's run 4 ends on
+    numerical_identity_unresolved. With the launcher's opt-in the Bayesian phase starts and
+    the search ends on its solve budget. Each Bayesian point is scripted from the engine's
+    seed of its densify index (as A-S3's test of eb53977 does): the model's acquisition,
+    about 2 minutes a row on machine A, would take hours here."""
+    from sketch2sim.optim.engine import loop
+
+    def proposal(self, rows, centre, region, frame, required, seed):
+        u = 0.2 + 0.6 * ((seed % 9973) / 9973)
+        return self.space.x_from_unit([u] * len(self.space.kept)), {}
+
+    monkeypatch.setattr(loop._FourPhaseSearch, "_proposal", proposal)
+    case = Case(tmp_path, budget=282, held=("purge",))
+    case.workbook = h.workbook(
+        tmp_path, budget=282, morris_r=10, sobol_factor=2, backbone=30, name="design.xlsx"
+    )
+    assert case.run(optimizer={"stopping.hv_window": "1000"}) == rs.EXIT_DONE, case.output
+    line = case.line()
+    assert (line["stop_rule"], line["rows"]) == (rs.STOP_BUDGET, 282), line
+    assert sum(1 for r in case.rows() if r["origin"] == "densify") > 0
+    summary = case.summary()
+    assert summary[rs.DENSIFY_KEYWORD] is True
+    assert summary[rs.DENSIFY_RECORD_KEY]["reason"] == "numerical_identity_unresolved", summary
+    assert line[rs.DENSIFY_RECORD_KEY] == summary[rs.DENSIFY_RECORD_KEY]
+
+
+# -- the opt-in in the pin launcher_search.json (the advising session's word of 2 Dec, 22:07) --
+
+
+def _pin(case):
+    return json.loads((case.search_dir() / "launcher_search.json").read_text(encoding="utf-8"))
+
+
+def _older_pin(case):
+    """The pin as a launcher before the opt-in was pinned wrote it (no such key)."""
+    path = case.search_dir() / "launcher_search.json"
+    older = {k: v for k, v in _pin(case).items() if k != rs.DENSIFY_KEYWORD}
+    path.write_text(json.dumps(older), encoding="utf-8")
+
+
+def test_the_pin_holds_the_opt_in_and_a_resume_by_another_way_is_refused(tmp_path, monkeypatch):
+    real = rs.engine_search
+
+    def engine_without_the_opt_in(evaluate, rows, **kwargs):
+        return real(evaluate, rows, **kwargs)
+
+    monkeypatch.setattr(rs, "engine_search", _engine_taking_the_opt_in([]))
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert _pin(case)[rs.DENSIFY_KEYWORD] is True
+    monkeypatch.setattr(rs, "engine_search", engine_without_the_opt_in)
+    assert case.run() == rs.EXIT_RUN_FOLDER
+    assert "this search folder was run with" in case.manifest()["invocations"][-1]["ended"]
+    (tmp_path / "lhs").mkdir()
+    other = Case(tmp_path / "lhs", budget=10)
+    assert other.run(arm="lhs") == rs.EXIT_DONE, other.output
+    assert _pin(other)[rs.DENSIFY_KEYWORD] is None
+
+
+def test_an_older_pin_refuses_an_engine_search_only(tmp_path):
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    _older_pin(case)
+    assert case.run() == rs.EXIT_RUN_FOLDER
+    assert "the build that started it" in case.manifest()["invocations"][-1]["ended"]
+    (tmp_path / "random").mkdir()
+    other = Case(tmp_path / "random", budget=10)
+    assert other.run(arm="random") == rs.EXIT_DONE, other.output
+    _older_pin(other)
+    assert other.run(arm="random") == rs.EXIT_DONE, other.output  # read as null
+
+
+# -- the light gate's protected hashes (amendment 21A, 21A.6, R11 and R17) --------------------
+
+
+def test_the_light_gate_stops_on_a_protected_file_that_is_not_rules_section_5s(tmp_path):
+    results = tmp_path / "results"
+    results.mkdir()
+    named = [results / name for name in rs.PROTECTED_NAMES]
+    for path in named:
+        path.write_bytes(b"SYNTHETIC: not the protected oracle file")
+    gate = rs.LightGate(tmp_path / "notes_A" / "HYSYS_IN_USE_A-S1.md", named, stream="A-S1",
+                        command="test", deadline="never", echo=lambda line: None)
+    with pytest.raises(rs._Refused, match="not the one RULES.md section 5 names"):
+        gate.check()
+    other = results / "oracle_a.hsc"  # a protected file of another name has no expected value
+    other.write_bytes(b"SYNTHETIC")
+    rs.LightGate(tmp_path / "notes_A" / "HYSYS_IN_USE_A-S1.md", [other], stream="A-S1",
+                 command="test", deadline="never", echo=lambda line: None).check()
+
+
+def test_the_expected_protected_hashes_are_those_of_rules_md_section_5():
+    rules = (rs.CODE_TREE / "docs" / "optimization" / "sprint" / "RULES.md").read_text(encoding="utf-8")
+    section = rules[rules.index("## 5 "):]
+    section = section[: section.index("\n## ", 4)]
+    for name, digest in rs.PROTECTED_SHA256.items():
+        assert f"{name.split('_')[0]} {digest}" in section, name
+
+
+# -- D3 of amendment 19, 19.3: the chain's cost engine, no strict cost module ----------------
+
+
+def test_the_launcher_loads_no_strict_cost_module():
+    # a fresh interpreter: importing the launcher loads cost_engine and none of the four
+    # strict modules (bench modules since A-S2's D1)
+    import os
+    import subprocess
+    import sys
+
+    code = (
+        "import sys; import sketch2sim.optim.run_search; "
+        "print(sorted(m for m in ('metrics_engine', 'sizing', 'capex_costing', 'column_hydraulics') "
+        "if 'sketch2sim.optim.' + m in sys.modules), 'sketch2sim.optim.cost_engine' in sys.modules)"
+    )
+    env = {**os.environ, "PYTHONPATH": str(rs.CODE_TREE)}
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=rs.CODE_TREE,
+                         env=env, check=True)
+    assert out.stdout.strip() == "[] True", out.stdout + out.stderr
+
+
+def test_the_strict_engine_is_not_offered(tmp_path, capsys):
+    assert rs.COSTINGS == ("screening",)
+    case = Case(tmp_path)
+    argv = ["--base", str(case.base), "--variables", str(case.variables), "--workbook", str(case.workbook),
+            "--run-folder", str(case.runs / "cli"), "--arm", "random", "--seed", "1", "--deadline-min", "5"]
+    with pytest.raises(SystemExit) as caught:
+        bench_main([*argv, "--costing", "strict"])
+    assert caught.value.code == 2 and "invalid choice: 'strict'" in capsys.readouterr().err
+
+
+def test_the_energy_plan_comes_from_the_chains_cost_engine(tmp_path, monkeypatch):
+    from sketch2sim.optim import cost_engine
+
+    real, products = cost_engine.plan_from_manifest, []
+
+    def plan_from_manifest(manifest, **kwargs):
+        products.append(kwargs["product"])
+        return real(manifest, **kwargs)
+
+    monkeypatch.setattr(cost_engine, "plan_from_manifest", plan_from_manifest)
+    case = Case(tmp_path)
+    assert case.run() == rs.EXIT_DONE, case.output
+    assert len(products) == 1
+
+
+def test_a_registered_scoped_engine_is_refused(monkeypatch):
+    from sketch2sim.optim import metrics
+
+    registered = {"scoped_versions": ("SYNTHETIC-scoped",), "full_study_version": "SYNTHETIC-study"}
+    monkeypatch.setattr(metrics, "registered_costing", lambda: registered, raising=False)
+
+    class Engine:
+        read_plan = missing_by_objective = None
+
+        def __init__(self, version):
+            self.version = version
+
+        def __call__(self, **kwargs):
+            return {}
+
+    for version in registered["scoped_versions"] + (registered["full_study_version"],):
+        with pytest.raises(rs._Refused, match="scoped version"):
+            rs._check_engine(Engine(version))
+    rs._check_engine(Engine("SYNTHETIC-screening"))
+    monkeypatch.setattr(metrics, "registered_costing", lambda: None, raising=False)
+    rs._check_engine(Engine("SYNTHETIC-scoped"))  # a chain process registers none
+
+
+def test_the_command_line_takes_the_engine_of_a_bench_module(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(rs, "run", lambda **kwargs: seen.update(kwargs) or 0)
+    argv = ["--base", "b", "--variables", "v", "--workbook", "w", "--run-folder", "r", "--arm", "engine",
+            "--seed", "1", "--deadline-min", "5"]
+
+    def engine(settings, plan, base):
+        return None
+
+    def finish(search_dir, *, run_id, evaluator=None, bench_report=True):
+        return None
+
+    # F1 and F2 of a bench base, handed over by a bench module (amendment 28, 28.2, item 2 (iii));
+    # failing first: main took no finish_bench
+    assert rs.main(argv, make_engine=engine, finish_bench=finish, prog="python -m SYNTHETIC.bench") == 0
+    assert seen["make_engine"] is engine and seen["costing"] == "injected"
+    assert seen["finish_bench"] is finish
+    assert seen["command"].startswith("python -m SYNTHETIC.bench --base b ")  # the bench's own
+    seen.clear()
+    assert rs.main(argv) == 0
+    assert seen["make_engine"] is None and seen["costing"] == "screening"
+    assert seen["finish_bench"] is None
+    assert seen["command"].startswith("python -m sketch2sim.optim.run_search --base b ")
+
+
+# -- D3's ruling (a): one search label from the start to F2, in a fresh interpreter ------------
+
+
+def _fresh(folder, way):
+    """One stand-in run of ``tests/optim/a_s1_fresh_run.py`` in a fresh interpreter (no strict
+    cost module loaded and no costing registered at its start, as a launcher process starts),
+    in ``folder``: the fixture ``short_tmp_path``, whose short path keeps F2's W9 receipt
+    inside Windows' 259 characters where long paths are off (Q10 of ``SUITES_C.md``, entry
+    0f76395)."""
+    import os
+    import subprocess
+    import sys
+
+    env = {**os.environ, "PYTHONPATH": str(rs.CODE_TREE)}
+    done = subprocess.run([sys.executable, "-m", "tests.optim.a_s1_fresh_run", str(folder), way],
+                          capture_output=True, text=True, cwd=rs.CODE_TREE, env=env, timeout=900)
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-4000:]
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_a_bench_folder_through_the_launcher_alone_is_refused_before_hysys(short_tmp_path):
+    # the fault, failing first: after D3 such a run went on, and F2's bench report, which loads
+    # the bench costing, refused the search's identity (ReportError, exit 9)
+    result = _fresh(short_tmp_path, "bench-alone")
+    assert result["start"] == {"strict_loaded": [], "registered": False}, result
+    assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
+    assert rs.BENCH_MODULE in " ".join(result["output"]), result
+
+
+def test_a_bench_base_through_the_launcher_alone_is_refused_before_hysys(short_tmp_path):
+    # amendment 38, 38.2 (i), failing first: a base without handover.json, in a run folder
+    # without F2's two hand-written files, passed the refusal of step 0, and the run went on
+    # through the whole search and F1 to F2's bench report, which loads the bench costing and
+    # then refused the search's identity (ReportError, exit 9)
+    result = _fresh(short_tmp_path, "bench-flat")
+    assert result["start"] == {"strict_loaded": [], "registered": False}, result
+    assert result["exit"] == rs.EXIT_SETTINGS and result["sessions"] == 0, result
+    assert rs.BENCH_MODULE in " ".join(result["output"]), result
+    assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # refused before C0 writes anything: the run folder is never made (A-S3's review, nit 1)
+    assert result["run_folder"] is False, result
+
+
+def test_a_bench_run_through_the_bench_module_keeps_one_label_to_f2(short_tmp_path):
+    result = _fresh(short_tmp_path, "bench-module")
+    assert result["start"]["registered"] is False and result["after_setup"]["registered"] is True, result
+    assert result["exit"] == 0 and result["report"] is True, result  # F2 took the search's identity
+    # F1 and F2 of the bench base came from the bench module, which loads the bench report
+    assert result["bench_report_loaded"] == ["nominal_report", "pareto_run"], result
+
+
+def test_a_chain_run_keeps_the_chains_label_and_loads_no_strict_module_to_its_end(short_tmp_path):
+    # failing first: F1's finish_nominal_search tried F2's bench report for a chain base too,
+    # whose source binding loads the bench costing (scenario_run), so the chain report that
+    # followed refused the search's identity; a chain base now leaves the bench report out
+    result = _fresh(short_tmp_path, "chain")
+    assert result["exit"] == 0 and result["front_report"] == "chain", result
+    assert result["end"] == {"strict_loaded": [], "registered": False}, result
+    # amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a), failing first: the launcher
+    # imported nominal_report at its top and pareto_run for F1, so a chain run loaded both; it
+    # now takes F1 and the chain report from the chain module's copies
+    assert result["bench_report_loaded"] == [], result
+
+
+def test_the_launcher_imports_neither_module_of_the_bench_report():
+    """Amendment 28, 28.2, item 2 (iii), and 29.7, item 5 (a): ``run_search.py`` imports neither
+    ``nominal_report`` nor ``pareto_run``: at its top, inside a function or by a written name
+    (read with ``ast`` from its file). Failing first: it imported ``nominal_report`` at its top
+    for the chain report, and ``pareto_run`` inside ``_run`` for F1."""
+    found = []
+    for node in ast.walk(ast.parse(Path(rs.__file__).read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            modules = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or "", *(a.name for a in node.names)]
+        elif isinstance(node, ast.Call) and (
+            getattr(node.func, "id", None) == "__import__" or getattr(node.func, "attr", None) == "import_module"
+        ):
+            modules = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        else:
+            continue
+        found += [(node.lineno, m) for m in modules if {"nominal_report", "pareto_run"} & set(m.split("."))]
+    assert found == []
+
+
+def test_a_bench_base_without_f1_and_f2_from_the_bench_module_is_refused_before_hysys(tmp_path):
+    """Amendment 28, 28.2, item 2 (iii): the launcher loads no module of F2's bench report, so a
+    bench base (no handover.json) runs only with F1 and F2 handed over by the bench module
+    (``finish_bench``). Without them it is refused, exit 2, before C0 writes and before HYSYS,
+    at any arm and in a dry run, as guard (i) of 38.2 is, even with the bench costing
+    registered (this file's fixture). Failing first: the launcher took no such hook. A hook
+    that cannot be called is refused the same way (A-S1's review of proposal 2, finding 2;
+    failing first: it passed step 1 and failed only at step 9, after the whole search)."""
+    assert "finish_bench" in inspect.signature(rs.run).parameters, "the launcher takes no F1 and F2 of a bench base"
+    for hook in (None, "pareto_run.finish_nominal_search"):  # nothing, or a name in place of the function
+        for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+            case = Case(tmp_path / f"{hook is None}_{arm}_{dry_run}")
+            standin = h.StandIn()
+            assert case.run(arm=arm, standin=standin, dry_run=dry_run, finish_bench=hook) == rs.EXIT_SETTINGS
+            assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+            assert rs.BENCH_MODULE in rs.BENCH_HOOK_REFUSAL
+            assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
+
+
+@pytest.mark.parametrize("verify", [False, True])
+def test_f1_and_f2_of_a_bench_base_that_return_no_outcome_are_f1s_failure(tmp_path, verify):
+    """A-S1's review of proposal 2, finding 2: a hook handed over as F1 and F2 of a bench base
+    that returns no outcome (here None, as the chain module's copy of F1 does when it is
+    called with ``bench_report=True``, running off the end of its cut) is F1's failure: exit
+    9, the search stored, the reason on the JSON line and in the manifest, at both calls of
+    step 9 (with and without the cold verification). Failing first: the run ended with exit 0,
+    with no front, no report and no word of it."""
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine", verify_front=verify, finish_bench=lambda *a, **k: None) == rs.EXIT_F1
+    assert case.line()["front"] == {"verification": None, "error": rs.F1_NO_OUTCOME}
+    assert case.manifest()["invocations"][-1]["ended"] == f"stop: F1/F2 failed: {rs.F1_NO_OUTCOME}"
+
+
+def test_a_bench_hook_that_cannot_take_step_9s_call_is_refused_before_hysys(tmp_path):
+    """A-S3's review of proposal 2, nit 1: a hook that can be called but cannot take step 9's
+    call of F1 and F2 for a bench base, ``(search_dir, run_id=..., evaluator=...,
+    bench_report=True)``, the evaluator only with the cold verification, is refused as a hook
+    that cannot be called is: exit 2, before C0 writes and before HYSYS, at any arm and in a
+    dry run. A hook that lacks only the evaluator runs without the cold verification. Failing
+    first: such a hook passed step 1; at the engine arm it failed only at step 9, after the
+    whole search, with a ``TypeError`` (exit 5), and at the random arm and in a dry run it
+    passed."""
+    from sketch2sim.optim import pareto_run
+
+    def no_bench_report(search_dir, *, run_id, evaluator=None):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, evaluator=evaluator)
+
+    def no_evaluator(search_dir, *, run_id, bench_report=True):
+        return pareto_run.finish_nominal_search(search_dir, run_id=run_id, bench_report=bench_report)
+
+    refused = ((no_bench_report, False), (no_bench_report, True), (no_evaluator, True), (print, False))
+    for i, (hook, verify) in enumerate(refused):
+        for arm, dry_run in (("engine", False), ("random", False), ("engine", True)):
+            case = Case(tmp_path / f"{i}_{arm}_{dry_run}")
+            standin = h.StandIn()
+            code = case.run(arm=arm, standin=standin, dry_run=dry_run, verify_front=verify, finish_bench=hook)
+            assert code == rs.EXIT_SETTINGS, (hook.__name__, verify, arm, dry_run, case.output[-1:])
+            assert f"refused: {rs.BENCH_HOOK_REFUSAL}" in case.output, case.output
+            assert standin.sessions == [] and not (case.runs / "cs4_s1_test").exists()
+    case = Case(tmp_path / "no_evaluator", budget=10)
+    assert case.run(arm="engine", finish_bench=no_evaluator) == rs.EXIT_DONE, case.output  # no --verify-front
+    assert "error" not in case.summary()["front"]
+
+
+# -- amendment 19, 19.2, point 4: the screening table takes the manifest's utility -----------
+
+
+def test_the_screening_table_takes_the_manifests_utility_over_a_provisional_d0_tag(monkeypatch):
+    # a heater that D0 tagged Fired Heat provisionally while the manifest names LP Steam is
+    # priced as an exchanger (A-S2's small plant record and screening_sizing, real); failing
+    # first: the table was built from D0's tags alone, so the heater was a fired heater
+    import types
+
+    from sketch2sim.optim import cost_engine
+    from sketch2sim.optim import screening_sizing as ss
+
+    from . import a_s2_helpers as s2
+
+    record = s2.small_plant_record()
+    record["tags"]["HEATER"] = {"utility": "Fired Heat"}
+    provisional = {"utility": "Fired Heat", "rule": "utility_without_outlet", "provisional": True}
+    entry = {"hysys_name": "Q-H", "utility": "LP Steam", "d0_tag": provisional}
+    manifest = {"units": {"HEATER": {"energy_stream": entry}}, "streams": {}}
+    tables = []
+    monkeypatch.setattr(cost_engine, "MetricsEngine", lambda **kwargs: tables.append(kwargs["cost_table"]))
+    base = types.SimpleNamespace(d0_record=record, manifest=manifest, physical={})
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert [(s.equipment_class, s.kind) for s in tables[-1]["HEATER"]] == [(ss.EXCHANGER, "heater")]
+    # a base in run 6's form (the manifest's utility is D0's tag, no d0_tag): today's table
+    manifest["units"]["HEATER"]["energy_stream"] = {"hysys_name": "Q-H", "utility": "Fired Heat"}
+    rs._default_engine({"sha256": "s"}, "plan", base)
+    assert tables[-1] == ss.build_cost_table(ss.units_from_d0(record))
+
+
+def test_a_screening_estimate_that_reads_no_manifest_utility_is_refused(monkeypatch):
+    import sys
+    import types
+
+    import sketch2sim.optim as optim_package
+
+    fake_module = types.SimpleNamespace(units_from_d0=lambda record: "units", build_cost_table=lambda units: "table")
+    monkeypatch.delattr(optim_package, "screening_sizing", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.screening_sizing", fake_module)
+    base = types.SimpleNamespace(d0_record={}, manifest={}, physical={})
+    with pytest.raises(rs._Refused, match="utilities_from_manifest"):
+        rs._default_engine({"sha256": "s"}, "plan", base)
+
+
+# -- amendment 23, R40: the chain report names the energy streams that D0 removed ------------
+
+
+@pytest.mark.parametrize("recorded", [True, False])
+def test_the_chain_report_names_each_unit_built_adiabatic(tmp_path, recorded):
+    # failing first: F2's chain report said nothing of a drawn energy stream that D0 removed
+    removed = [
+        {"unit_id": "R-SYNTH", "member": "SYNTHETIC member", "to": ["pfreactorop"],
+         "energy_streams": ["E-SYNTH"], "adiabatic": True},
+        {"unit_id": "F-SYNTH", "member": "SYNTHETIC member", "to": ["heaterop"],
+         "energy_streams": ["Q-SYNTH"], "adiabatic": False},
+    ]
+    changes = {pb.HANDOVER_REMOVED: removed} if recorded else {}
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop", handover=h.handover_json(**changes))
+    assert rs.chain_basis(pb.check_folder(case.base))[pb.HANDOVER_REMOVED] == (removed if recorded else None)
+    code = case.run(arm="engine")
+    assert code == 0, case.output
+    text = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+    if recorded:
+        assert "- R-SYNTH (pfreactorop): built adiabatic; its drawn energy stream E-SYNTH removed by D0" in text
+        assert "- F-SYNTH (heaterop): its drawn energy stream Q-SYNTH removed by D0" in text
+    else:  # a base exported before R40: never "none"
+        assert "Not recorded: this base's hand-over note was exported before" in text
+        assert "None: D0 removed no drawn energy stream." not in text
+
+
+# -- amendment 22, 22.3, items 9 to 11 and 13: the restart limit, its wait and A4's caps -----
+
+
+def _session_takes_the_restart_keywords() -> bool:
+    """Whether this tree's HysysSession takes A-S3's keywords (cdeb7c2; the build holds it)."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    return "max_restarts_without_solve" in inspect.signature(HysysSession.__init__).parameters
+
+
+@pytest.mark.skipif(
+    not _session_takes_the_restart_keywords(),
+    reason="A-S3's session keywords of the restart limit (cdeb7c2) are not on this tree",
+)
+def test_the_restart_limit_and_its_wait_reach_the_session_and_the_stated_overrun(tmp_path, monkeypatch):
+    # failing first: the launcher took no such keyword, and its overrun had 3 restarts written in
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+    seen = []
+
+    def copy_session(path, sha256, log_path=None, *, on_pid=None, watchdog=None, **options):
+        seen.append(options)
+        return standin.session(path)
+
+    monkeypatch.setattr(rs, "copy_session", copy_session)
+    code = case.run(arm="random", standin=standin, make_session=None, restart_limit=12, restart_wait_step_s=30.0)
+    assert code == 0, case.output
+    assert seen and all(o == {"max_restarts_without_solve": 12, "restart_wait_step_s": 30.0} for o in seen)
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert (launcher["restart_limit"], launcher["restart_wait_step_s"]) == (12, 30.0)
+    # 2 x 60 s, 12 restarts at 300 + 120 + 90 + 30 s, the waits 30, 60, 90 and 8 x 120 s: 129 min
+    overrun = (2.0 * 60 + 12 * (300 + 120 + 90 + 30) + (30 + 60 + 90 + 8 * 120)) / 60.0
+    (kind, seconds) = case.watchdog.events[0]
+    assert kind == "arm" and seconds == pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN))
+    # a value out of range is refused before any HYSYS start
+    other = Case(tmp_path / "zero", budget=10)
+    assert other.run(arm="random", restart_limit=0) == rs.EXIT_SETTINGS
+    assert any(o.startswith("refused: --restart-limit") for o in other.output), other.output
+
+
+@pytest.mark.skipif(
+    not _session_takes_the_restart_keywords(),
+    reason="A-S3's session keywords of the restart limit (cdeb7c2) are not on this tree",
+)
+def test_f1s_own_limit_follows_the_restart_limit(tmp_path, monkeypatch):
+    """A-S1's review of 3 Dec, point 2: F1's cold verification starts its session with the
+    run's restart limit and wait, so its own limit is WATCH_F1_MIN plus one evaluation's
+    overrun at those values (129 min at 12 restarts and a 30 s step), as the search's limit
+    holds the same overrun. Failing first: F1 was armed at WATCH_F1_MIN alone."""
+    from sketch2sim.optim import pareto_run
+
+    case = Case(tmp_path, budget=10)
+    standin = h.StandIn()
+    seen = []
+
+    def copy_session(path, sha256, log_path=None, *, on_pid=None, watchdog=None, **options):
+        seen.append(options)
+        return standin.session(path)
+
+    monkeypatch.setattr(rs, "copy_session", copy_session)
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: stub_outcome())
+    code = case.run(
+        arm="engine", standin=standin, make_session=None, verify_front=True,
+        restart_limit=12, restart_wait_step_s=30.0,
+    )
+    assert code == 0, case.output
+    # the search's session and F1's, each with the run's restart limit and wait
+    assert len(seen) >= 2 and all(o == {"max_restarts_without_solve": 12, "restart_wait_step_s": 30.0} for o in seen)
+    overrun = (2.0 * 60 + 12 * (300 + 120 + 90 + 30) + (30 + 60 + 90 + 8 * 120)) / 60.0
+    arms = [seconds for kind, seconds in case.watchdog.events if kind == "arm"]
+    assert arms == [
+        pytest.approx(60.0 * (60.0 + overrun + rs.WATCH_TAIL_MIN)),
+        pytest.approx(60.0 * (rs.WATCH_F1_MIN + overrun)),
+    ], arms
+
+
+def test_backbone_runs_gives_each_runs_report_with_n_and_its_model_steps():
+    """The advising session's ruling of 3 Dec, 02:51 (A-S1's proposal under R45): the key
+    ``backbone_runs`` of search.json holds each backbone run's report as the engine gives it,
+    with ``n`` (the variables the run searched: its first point in unit coordinates, else
+    its selected start) and ``model_steps`` = max(0, objective_calls - (2n + 1)), in a form
+    that search.json takes (no numpy scalar, no non-finite number). Failing first: the
+    launcher had no such function."""
+    import numpy as np
+
+    events = [
+        {"densify": "no converged centre"},
+        {"backbone_run": 1, "name": "A", "objective_calls": 30, "first_unit": [0.1] * 7, "selected_start_unit": [0.2] * 7},
+        {"backbone_run": 2, "name": "B", "objective_calls": 9, "first_unit": None, "selected_start_unit": [0.5] * 3},
+        {"subproblem": 1, "drift_check": 40},
+        {"backbone_run": 3, "name": "C", "objective_calls": 0, "first_unit": None, "selected_start_unit": None},
+        {"backbone_run": 4, "name": "D", "objective_calls": np.int64(16), "first_unit": [np.float64(0.25)] * 7,
+         "caps": {"capex": float("inf")}},
+    ]
+    runs = rs.backbone_runs(events)
+    assert [(r["backbone_run"], r["n"], r["model_steps"]) for r in runs] == [(1, 7, 15), (2, 3, 2), (3, None, None), (4, 7, 1)]
+    assert runs[0]["name"] == "A" and runs[0]["selected_start_unit"] == [0.2] * 7  # the report as given
+    assert runs[3]["objective_calls"] == 16 and runs[3]["caps"] == {"capex": "inf"}
+    assert json.loads(json.dumps(runs, allow_nan=False)) == runs  # as search.json takes it
+    assert rs.backbone_runs(None) == [] and rs.backbone_runs([{"densify": "x"}]) == []
+    assert rs.BACKBONE_RUNS_KEY == "backbone_runs"
+
+
+def test_an_engine_search_writes_its_backbone_runs_into_search_json(tmp_path, monkeypatch):
+    """The ruling of 3 Dec, 02:51: after an engine search returns, search.json holds the key
+    ``backbone_runs``, the same runs whose calls paper_summary.json's use beside limits gives
+    (R41); a list also when no backbone run ran. Failing first: search.json had no such key."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    record = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    runs = record[rs.BACKBONE_RUNS_KEY]
+    assert runs and runs[-1]["backbone_run"] == 99 and (runs[-1]["n"], runs[-1]["model_steps"]) == (2, 0)
+    for run in runs:
+        steps = None if run["n"] is None else max(0, run["objective_calls"] - (2 * run["n"] + 1))
+        assert run["model_steps"] == steps, run
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert [use[f"backbone run {r['backbone_run']}: calls"] for r in runs] == [r["objective_calls"] for r in runs]
+
+
+def test_the_same_command_on_a_stopped_search_keeps_its_backbone_runs(tmp_path, monkeypatch):
+    """A-S1's review of R41 and backbone_runs (3 Dec, point 1): the same command run again on a
+    search that has stopped (the launcher asks for it after exit 6 before the cold
+    verification, after exit 9, and for A3) does not enter the search: the engine returns its
+    stored stop rule with no event, so search.json keeps the backbone runs that the search
+    wrote, and the use beside limits gives them (R41). Failing first: the rerun wrote [] over
+    them."""
+    real = rs.engine_search
+
+    @functools.wraps(real)  # the launcher reads the engine's keywords from its signature
+    def with_a_run(*args, **kwargs):
+        result = real(*args, **kwargs)
+        result.events.append({"backbone_run": 99, "name": "SYNTHETIC", "objective_calls": 4, "first_unit": [0.5, 0.5]})
+        return result
+
+    monkeypatch.setattr(rs, "engine_search", with_a_run)
+    case = Case(tmp_path, budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    path = case.search_dir() / "search.json"
+    written = json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY]
+    assert written and written[-1]["backbone_run"] == 99
+    monkeypatch.setattr(rs, "engine_search", real)  # the rerun's engine adds no event
+    assert case.run(arm="engine") == 0, case.output  # the same command on the stopped search
+    assert json.loads(path.read_text(encoding="utf-8"))[rs.BACKBONE_RUNS_KEY] == written
+    use = {e["what"]: e["use"] for e in case.summary()[paper_log.USE_KEY]}
+    assert use["backbone run 99: calls"] == 4
+
+
+def test_use_beside_limits_gives_each_use_beside_its_limit():
+    """Amendment 23, 23.8, A-S1, item 5 (R41; Haochen's point 6): the rows of each phase and
+    in all beside the solve budget, the minutes beside the deadline, the restarts in all and
+    the most in a row beside the restart limit (the session log's restart events count
+    their place in a row), A4's calls and seconds beside its caps, each backbone run's calls
+    beside the calls per run. Failing first: the launcher had no such function. Amendment 26,
+    26.3, item 1: A4's restarts beside their cap ``max_restarts_by_a4``, only where A4's
+    observer ran (failing first: no such entry)."""
+    rows = [{"origin": o} for o in ["base"] + ["screening"] * 3 + ["init"] * 2 + ["backbone"] * 4 + ["eps_pair"] * 2]
+    events = [
+        {"event": "start", "pid": 1},
+        {"event": "restart", "count": 1},
+        {"event": "restart", "count": 2},
+        {"event": "open"},
+        {"event": "restart", "count": 1},
+    ]
+    use = rs.use_beside_limits(
+        rows=rows, budget=20, wall_s=600.0, deadline_min=30.0, session_events=events, restart_limit=12,
+        a4={"calls": 2, "a4_wall_s": 95.5, "restarts_by_a4": 1},
+        a4_caps={"max_calls": 30, "a4_wall_cap_s": 1000.0, "max_restarts_by_a4": 2},
+        backbone_runs=[{"backbone_run": 1, "objective_calls": 5}, {"backbone_run": 2, "objective_calls": 3}],
+        calls_per_run=5,
+    )
+
+    def entry(what, value, limit, unit):
+        return {"what": what, "use": value, "limit": limit, "unit": unit}
+
+    assert use == [
+        entry("search rows: base", 1, None, "rows"),
+        entry("search rows: screening", 3, None, "rows"),
+        entry("search rows: init", 2, None, "rows"),
+        entry("search rows: backbone", 4, None, "rows"),
+        entry("search rows: densify", 0, None, "rows"),
+        entry("search rows in all", 10, 20, "rows"),
+        entry("minutes of this invocation", 10.0, 30.0, "min"),
+        entry("HYSYS restarts of this invocation", 3, None, "restarts"),
+        entry("most HYSYS restarts in a row", 2, 12, "restarts"),
+        entry("A4 calls", 2, 30, "calls"),
+        entry("A4 seconds", 95.5, 1000.0, "s"),
+        entry("A4 restarts", 1, 2, "restarts"),
+        entry("backbone run 1: calls", 5, 5, "calls"),
+        entry("backbone run 2: calls", 3, 5, "calls"),
+    ]
+    # no A4 observer and no search result (a baseline arm, or a stop before the search's
+    # end): no A4 rows and no backbone rows
+    plain = rs.use_beside_limits(
+        rows=[], budget=10, wall_s=0.0, deadline_min=5.0, session_events=[], restart_limit=3,
+        a4=None, a4_caps=None, backbone_runs=None, calls_per_run=5,
+    )
+    assert [e["what"] for e in plain][5:] == [
+        "search rows in all", "minutes of this invocation", "HYSYS restarts of this invocation",
+        "most HYSYS restarts in a row",
+    ]
+
+
+def test_the_summary_holds_each_use_beside_its_limit(tmp_path):
+    """R41: paper_summary.json's key ``use_beside_limits`` for the engine arm and a baseline
+    arm. Failing first: the summary had no such key."""
+    from sketch2sim.optim import evaluator as e1
+
+    case = Case(tmp_path / "engine", budget=12)
+    assert case.run(arm="engine") == 0, case.output
+    summary = case.summary()
+    use = summary[paper_log.USE_KEY]
+    assert all(list(e) == ["what", "use", "limit", "unit"] for e in use), use
+    by = {e["what"]: e for e in use}
+    assert sum(by[f"search rows: {o}"]["use"] for o in e1.SEARCH_ORIGINS) == summary["rows"]
+    assert by["search rows in all"] == {"what": "search rows in all", "use": summary["rows"], "limit": 12, "unit": "rows"}
+    assert by["minutes of this invocation"]["limit"] == 60.0 and by["minutes of this invocation"]["use"] >= 0
+    assert by["most HYSYS restarts in a row"]["limit"] == rs.session_restart_defaults()[1]
+    assert not [w for w in by if w.startswith("A4 ")]  # no A4 observer in this run
+    runs = [e for w, e in by.items() if w.startswith("backbone run ")]
+    assert all(e["unit"] == "calls" and e["use"] <= e["limit"] for e in runs), runs
+    other = Case(tmp_path / "random", budget=10)
+    assert other.run(arm="random") == 0, other.output
+    words = [e["what"] for e in other.summary()[paper_log.USE_KEY]]
+    assert "search rows in all" in words and not [w for w in words if w.startswith("backbone run ")]
+
+
+@pytest.mark.skipif(
+    not hasattr(monitor, "A4Settings"), reason="A-S3's monitor.A4Settings is not on this tree (the build holds it)"
+)
+def test_a4s_caps_reach_the_observer_and_need_one(tmp_path, observer_hook):
+    # failing first: the launcher took no such keyword; A4's caps stayed monitor's 6 calls and 600 s
+    case = Case(tmp_path, budget=12)
+    a4 = StubA4(marker=case.marker)
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    code = case.run(
+        arm="random", crash_drill_after=8, a4_hooks=a4.hooks(), standin=standin, a4_max_calls=30, a4_wall_cap_s=1000.0
+    )
+    assert code == 0, case.output
+    [made] = a4.made
+    assert made["settings"] == monitor.A4Settings(max_calls=30, a4_wall_cap_s=1000.0)
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert (launcher["a4_max_calls"], launcher["a4_wall_cap_s"]) == (30, 1000.0)
+    # amendment 26, 26.3, item 1 (failing first): A4's restarts beside their cap in R41's list
+    use = {e["what"]: e for e in case.summary()[paper_log.USE_KEY]}
+    cap = getattr(made["settings"], "max_restarts_by_a4", None)
+    assert use["A4 restarts"] == {"what": "A4 restarts", "use": 0, "limit": cap, "unit": "restarts"}
+    # without A4's observer (the agents off, no drill) the caps are refused before any HYSYS start
+    other = Case(tmp_path / "plain", budget=10)
+    assert other.run(arm="random", a4_max_calls=30) == rs.EXIT_SETTINGS
+    assert any(o.startswith("refused: ") and "A4's observer" in o for o in other.output), other.output
+
+
+def test_a4s_withheld_actions_reach_paper_summary_and_an_older_summary_reads_zero(tmp_path):
+    # the advising session's order after A-S3's 01df8e9 (failing first: A4_COUNTS had no
+    # "withheld", so paper_summary.json did not show how often a stop was withheld)
+    def counts(name, summary):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "a4_summary.json").write_text(json.dumps(summary), encoding="utf-8")
+        return rs.a4_counts(folder, "a4_summary.json")
+
+    new = counts("new", {"format": "a-s3-a4-summary-1", "calls": 2, "withheld": {"cluster: stop": 3}})
+    assert new["withheld"] == {"cluster: stop": 3} and new["calls"] == 2
+    old = counts("old", {"format": "a-s3-a4-summary-1", "calls": 2})  # written before 01df8e9
+    assert old["withheld"] == {} and "unreadable" not in old
+    assert old["not_decided"] is None  # a count not named in A4_COUNTS_ABSENT reads as before
+    old["withheld"]["cluster: stop"] = 1  # each summary gets its own zero
+    assert counts("older", {"format": "a-s3-a4-summary-1"})["withheld"] == {}
+
+
+# -- open point 16 of STRUCTURE.md: one upper_limit entry per outlet that D0 added -----------------
+# (Haochen's word of 4 Dec, through the advising session's start word of 13:01; A-S1's proposal
+# of 3 Dec, 06:01.) The item is the one D0's own code writes (completion.AddedOutlet), on the
+# fake's streams: an added outlet "S16" beside a drawn outlet "Column Bottoms". Its tau comes from
+# check B3's record in the chain base's acceptance.json, never from a read of the launcher's own.
+
+OUTLET_ID = "outlet_V-9_vapour"
+
+
+def outlet_item():
+    from sketch2sim.optim import completion
+
+    return completion.AddedOutlet(
+        unit_id="V-9", unit_name="V-9 Drum", port="VapourProduct", outlet="vapour",
+        hysys_name="S16", drawn="Column Bottoms",
+    ).record()
+
+
+def b3_line(drawn_flow):
+    factor = outlet_item()["invariant"][1]["tolerance"]["factor"]
+    return {
+        "id": "B3",
+        "passed": True,
+        "read": {
+            "units": 1,
+            "operations": 1,
+            "removed_by_d0": [],
+            "outlets": [
+                {
+                    "term": "V-9:VapourProduct:no_flow", "outlet": "S16", "flow": 0.0,
+                    "drawn": "Column Bottoms", "drawn_flow": drawn_flow, "factor": factor,
+                    "tau": factor * drawn_flow, "unit": "kgmole/h", "passed": True,
+                }
+            ],
+        },
+        "detail": "every unit of the fork record is present; every outlet that D0 added flows within tau",
+    }
+
+
+def outlet_base(tmp_path, *, drawn_flow, b3=True, name="chain_base"):
+    """A chain base whose D0 record adds one outlet; B3's record (``b3``) gives the drawn
+    outlet's flow."""
+    d0 = {**h.D0_RECORD, "completion": {"add_outlets": [outlet_item()]}}
+    base = h.write_base(tmp_path, name, stage="spec_loop", d0_record=d0)
+    acceptance = h.read(base, "acceptance.json")
+    acceptance["blocking"] = [b3_line(drawn_flow)] if b3 else []
+    h.rewrite(base, "acceptance.json", acceptance)
+    return base
+
+
+def a1_answer():
+    data = h.variables_json(held=HELD)
+    for v in data["variables"]:
+        v["provenance"] = "derived:A1 stand-in (the fake's test box)"
+    return data
+
+
+def test_a_chain_base_gets_one_outlet_entry_per_added_outlet_after_a1(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Failing first: the launcher wrote A1's answer as it came, so no point of a chain run's
+    search was judged on the flow of an outlet that D0 added."""
+    case = Case(tmp_path, budget=12)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)  # tau 1000 kgmole/h: every point within
+    agents = StubAgents()
+    code = case.run(arm="engine", **agents_on(agents))
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    data = json.loads((run / "variables.json").read_text(encoding="utf-8"))
+    tau = outlet_item()["invariant"][1]["tolerance"]["factor"] * 1e9
+    [entry] = [c for c in data["constraints"] if c["id"].startswith("outlet_")]
+    assert entry["id"] == OUTLET_ID and entry["type"] == "upper_limit" and entry["kind"] == "outcome"
+    assert entry["read"] == {"object": "stream", "name": "S16", "member": "MolarFlow", "unit": "kgmole/h"}
+    assert entry["limit"]["value"] == entry["slack_scale"]["value"] == tau
+    # variables.json is A1's answer with the one entry at the end of its constraints
+    answer = a1_answer()
+    answer["constraints"] = [*answer["constraints"], entry]
+    assert data == answer and agents.calls["A1"] == 1
+    record = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+    assert record[rs.OUTLET_ENTRIES_KEY] == [entry]
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert launcher["outlet_check"] == {"items": 1, "entries": [OUTLET_ID], "tau": {OUTLET_ID: tau}}
+    assert launcher["agent_outcomes"]["A1"][rs.OUTLET_ENTRIES_KEY] == [entry]
+    assert f"outlets that D0 added: 1 upper_limit entries, tau from check B3's record: {OUTLET_ID} {tau!r} kgmole/h" in case.output
+    ok = [r for r in case.rows() if r["gate"].get("status") == "ok"]
+    assert ok and all(r["gate"]["slacks"][OUTLET_ID] >= 0 for r in ok)
+    # a resume reuses the file, A1 is not asked again, and the check holds it again
+    assert case.run(arm="random", seed=2, **agents_on(agents)) == 0, case.output
+    assert agents.calls["A1"] == 1 and json.loads((run / "variables.json").read_text(encoding="utf-8")) == data
+    assert case.manifest()["invocations"][-1]["launcher"]["outlet_check"]["entries"] == [OUTLET_ID]
+
+
+def test_a_point_above_tau_is_not_feasible(tmp_path, chooser_hook, observer_hook):
+    from sketch2sim.optim.evaluator import is_feasible
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e-3)  # tau 1e-9 kgmole/h; the fake's S16 flows
+    case.run(arm="random", **agents_on(StubAgents()))
+    ok = [r for r in case.rows() if r["gate"].get("status") == "ok"]
+    assert ok, case.output
+    for row in ok:
+        assert row["gate"]["slacks"][OUTLET_ID] < 0 and not is_feasible(row), row["eval_id"]
+
+
+def test_no_outlet_entry_without_an_added_outlet_or_on_a_bench_base(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=10)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop")  # no add_outlets item
+    assert case.run(arm="random", **agents_on(StubAgents())) == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    data = json.loads((run / "variables.json").read_text(encoding="utf-8"))
+    assert data == a1_answer()
+    record = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+    assert record[rs.OUTLET_ENTRIES_KEY] == []
+    assert case.manifest()["invocations"][-1]["launcher"]["outlet_check"] is None
+    # a bench base (no acceptance.json): its D0 record's outlets give no entry, as before
+    bench = Case(tmp_path / "bench", budget=10)
+    d0 = {**h.D0_RECORD, "completion": {"add_outlets": [outlet_item()]}}
+    bench.base = h.write_base(tmp_path / "bench", "outlet_bench_base", d0_record=d0)
+    assert bench.run(arm="random", **agents_on(StubAgents())) == 0, bench.output
+    run = bench.runs / "cs4_s1_test"
+    assert json.loads((run / "variables.json").read_text(encoding="utf-8")) == a1_answer()
+    assert bench.manifest()["invocations"][-1]["launcher"]["outlet_check"] is None
+
+
+def test_an_added_outlet_whose_tau_b3_did_not_record_is_refused_before_hysys(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=10.0, b3=False)  # an older record: no outlets
+    standin = h.StandIn()
+    agents = StubAgents()
+    code = case.run(arm="random", standin=standin, **agents_on(agents))
+    assert code == rs.EXIT_BASE == 7, case.output
+    assert any("the outlets that D0 added" in o and "reads nothing at the base case" in o for o in case.output)
+    assert standin.sessions == []
+    # before A1 is asked and before the run folder is written, so that the folder can be
+    # used once the base is accepted again (A-S1's review of 4 Dec, the launcher, point 1)
+    assert agents.calls["A1"] == 0 and not (case.runs / "cs4_s1_test").exists()
+
+
+def test_a_skeleton_whose_outlet_entry_is_not_b3s_is_refused_before_a1(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Failing first (A-S1's review of 4 Dec, the launcher, point 2): A1 keeps the skeleton's
+    constraints, so the launcher adds no entry of an id that the skeleton holds; an entry at
+    another tau (a file of an earlier run on another base) is refused before A1 is asked.
+    The entry that B3's record gives is taken."""
+    from sketch2sim.optim import variables
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)
+    agents = StubAgents()
+    for name, drawn_flow in (("other_tau", 5.0), ("b3_tau", 1e9)):
+        data = h.variables_json(held=HELD)
+        data["constraints"].append(variables.outlet_entry(outlet_item(), lambda read: drawn_flow))
+        skeleton = tmp_path / f"skeleton_{name}.json"
+        skeleton.write_text(json.dumps(data), encoding="utf-8")
+        standin = h.StandIn()
+        on = {**agents_on(agents), "variables": skeleton}  # A1's skeleton (agents_on gives none)
+        code = case.run(f"cs4_s1_{name}", arm="random", standin=standin, **on)
+        if name == "other_tau":
+            assert code == rs.EXIT_SETTINGS == 2, case.output
+            assert any(
+                f"holds {OUTLET_ID!r}, which is not the entry that check B3's record gives" in o
+                for o in case.output
+            )
+            assert agents.calls["A1"] == 0 and standin.sessions == []
+            assert not (case.runs / "cs4_s1_other_tau").exists()
+        else:
+            assert code == 0, case.output
+            assert agents.calls["A1"] == 1
+            check = case.manifest(f"cs4_s1_{name}")["invocations"][-1]["launcher"]["outlet_check"]
+            assert check["entries"] == [OUTLET_ID]
+
+
+def test_a_given_file_is_held_to_the_outlets_that_d0_added(tmp_path):
+    """The agents off: the file as given. With no outlet entry it runs as before, and the
+    launcher says and records so (``record_check``'s item 3 then fails a run of record); an
+    entry at another tau than B3's is refused before HYSYS."""
+    from sketch2sim.optim import variables
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)
+    assert case.run(arm="random") == 0, case.output
+    check = case.manifest()["invocations"][-1]["launcher"]["outlet_check"]
+    assert check["items"] == 1 and check["entries"] == []
+    assert any("no point is judged on the flow of an outlet that D0 added" in o for o in case.output)
+    data = h.variables_json(held=HELD)
+    data["constraints"].append(variables.outlet_entry(outlet_item(), lambda read: 5.0))
+    case.variables = tmp_path / "other_tau.json"
+    case.variables.write_text(json.dumps(data), encoding="utf-8")
+    standin = h.StandIn()
+    assert case.run("cs4_s1_other", arm="random", standin=standin) == 2
+    assert any("the outlets that D0 added" in o and "is not the writer's" in o for o in case.output)
+    assert standin.sessions == []
+
+
+def test_f1s_watch_limit_is_three_times_the_measured_verification():
+    """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
+    times the verification's 85 min on cs4's bench search of 4 Dec."""
+    assert rs.WATCH_F1_MIN == 255.0 == 3 * 85
