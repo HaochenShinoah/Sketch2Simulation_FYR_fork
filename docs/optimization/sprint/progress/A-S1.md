@@ -1,5 +1,59 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The agents-on bench search has ENDED: EXIT 10, A4 CHOSE STOP AT ITS THIRD CLUSTER TRIGGER (09:10:30), at 158 of 220 budget rows; F1, F2 AND A3 DID NOT RUN, so no front is verified; the end is clean; HYSYS SLOT FREE SINCE 09:10:54 (Fri 4 Dec, written from 09:15 by the clock; read only from the run's records and A-S1's own census; nothing resumed, nothing started on HYSYS)
+
+- HYSYS SLOT FREE SINCE 09:10:54, the start script's exit line. The launcher's HYSYS quit at 09:10:44, killed false.
+  - A-S1 starts nothing on HYSYS and resumes nothing. The stop is resumable by the same command, which only the advising session's word starts.
+- THE END CHECKS: all pass.
+  - The launcher's last line: exit 10 (`EXIT_A4_STOP`), "stop: A4: stop chosen at the cluster trigger ...; resumable". Run id `20261204T073940Z-0f9d57`; 91.2 min (5473 s) of the deadline of 1555.
+  - The marker was removed: the launcher's own line, and the folder read at 09:11 and 09:13.
+  - No HYSYS was left: only the two foreign processes 16716 and 24848, untouched. The session log lists them as ended entries at each start.
+  - The protected files are unchanged: the light gate's record (`changed` empty), and A-S1's own SHA-256 at 09:13 (probe11 e53fc107..., probe16 9d5ee289...).
+  - The audit is of d84b70b8 with no "+dirty", as `C:\work\wt_a_runs` is clean (81.4, question 3).
+    - It has 6 hits, exit 1. All six are the bench inputs that `run_manifest.json` names: the bench base folder, the cs4 workbook and the bench module's command, once in each invocation.
+    - That is a bench run's audit (amendment 40, 40.4, item 3).
+- THE PLANNED RESTART AND THE DRILL ON HYSYS (the session log):
+  - 5 starts of 17 to 21 s each, and 116 opens.
+  - 3 planned recycles, at 07:53:24, 08:02:54 and 08:23:21: each at 25 opens, quit true, killed false. So the planned restart worked three times in a search. F1's own recycle has still never run (the review's finding 4).
+  - The crash drill after search row 110, at 08:12:30: the restart's quit found the process gone, killed false, and HYSYS was back at 08:12:48.
+- THE AGENTS: every call from the model on try 1, and no fallback.
+  - A1: its stored answer from the dry run, reused (n = 10). A2: from the model, at 07:43:48.
+  - A4: 4 calls, a median of 11.9 s. The triggers were the crash 1 and the cluster 3. Its decisions:
+    - at the crash: continue (08:12:54);
+    - at the cluster triggers: continue (08:32:52), continue (08:49:28), and stop (09:10:30).
+    - Its reason for the stop, in short: the ten recent points exhausted every retry at nearly the same settings; continuing twice did not help; a restart would not change what the search keeps proposing.
+  - A3 did not run, as no front was verified.
+- THE ROWS: 219 evaluations.
+  - Base 1; screening 44 (1 failed); init 14; eps pairs 58; backbone 75 (3 failed: 2 by the column, and the drill's COM error); drift checks 3; densify 24 (21 failed).
+  - Budget rows: 158 of 220. Feasible: 133 (84 %).
+  - The search's own front has 37 points, with HV 0.2505. It is not verified.
+- THE TIMES (the paper ledger, minutes from the start):
+  - screening 0.3 to 3.8; init 4.2 to 5.1; eps pairs 5.2 to 25.5; backbone 25.6 to 40.1 (the drift checks to 40.6); densify 42.7 to 90.0.
+  - All solves took 8.9 min. The densify acquisition took 12.1 min, about 30 s a row. A failed densify row took 80 to 99 s of wall.
+- WHAT STOPPED IT. This is for the advising session and A-S3: the engine is not A-S1's, and A-S1 has not read why.
+  - From row 204 on, every densify proposal sits at one point: R-101's bed 2 volume at its upper bound 16, and bed 1 volume about 37.3, moving from 37.43 to 37.25 in steps of about 0.01. Every other variable is equal.
+  - Each of these rows fails with "column_unconverged" (T-101) after 7 solves at rung 0. 21 of the 24 densify rows failed, the last 14 in a row (rows 206 to 219).
+  - A4 saw it at three cluster triggers and stopped at the third.
+  - A RISK FOR THE MINIMUM TARGET: a run of record, or a test, with the same engine and profile can end the same way, by A4's stop before F1, with no verified front.
+- T AND F: NOT MEASURED TO THE END.
+  - T: 90.0 min to 158 of 220 budget rows. The 62 rows left would be densify rows.
+    - At this run's densify rate (about 2.0 min a row, failing), that is about 125 min more, so T is about 215 min.
+    - At the rate of its converged densify rows (11 to 37 s), it is far less.
+  - F: not measured, as F1 did not run. At about 23 s a point, cs4's 37-point front would take about 15 min.
+- THE DEADLINE NUMBERS, PROPOSED (62.10's forms; A3 at its 30 minutes and the reserve of 15 once, 81.3, item 5; nothing measured through `--stop-after search`, 81.3, item 12). NOTHING CHANGES BEFORE HAOCHEN'S WORD.
+  - The higher case:
+    - T 215: cs4 at its failing densify rate, an extrapolation. Oracle 3 is 212 with the agents' caps, an estimate.
+    - F 85: Oracle 3 at 220 front points, an estimate.
+    - A 31: A3's three tries of 600 s, with F2 and the audit as measured.
+  - A test's search line, `--deadline-min`: at least 3 (215 + 85 + 31) + 15 = 1008, so 1010.
+  - `STAGE_CAP_MIN['search']`: at least 3 (215 + 85 + 31) = 993, so 995.
+  - `WATCH_F1_MIN`: at least 3 x 85 = 255, so 255.
+  - `RECORD_DEADLINE_MIN`: at least 3 x 215 = 645, so 645. The launcher's deadline covers the search alone.
+  - These rest on one estimate and one extrapolation, not on a completed search. A completed search with F1, on cs4 or on Oracle 3, would replace them.
+  - The numbers are Haochen's. `run_search.py` and `record_check.py` are A-S1's files; `run_case.py` is C-R's.
+- NEXT FOR A-S1 (no marker stands on machine A at 09:13):
+  - A-S1's own set: `test_record_check.py` at A-S1's tip, then `test_run_search.py` on an export of a build with 2de0a96's two files, with the failing-first checks. These are stand-in tests only, and nothing starts on HYSYS.
+
 ## Amendment 81, 81.4: the four questions on `record_check` against a search started through the chain, ANSWERED (the advising session's message of about 08:40; Fri 4 Dec, written from 08:53 by the clock; read only: `record_check.py` at cb9f1fd, blob 702bcff, whose item 1 differs from A-S1's tip only in the initial design's part (2de0a96); `run_search.py`, `plain_base.py`, `agents/_harness.py` and `agents/a3_tradeoff.py`, `tools/sprint/run_case.py` and `tools/paper/audit_no_cs4.py` at cb9f1fd; `RULES.md` and `briefs/AMENDMENTS.md` at `sprint/dec7`'s tip e63bfcb; the git status of two trees on machine A, read with `--no-optional-locks`; one scratch repository for git's ignore order; no code change, nothing started on HYSYS; the bench search runs on)
 
 **QUESTION 1. (a) ONLY THE RUNS OF RECORD OF THE MINIMUM TARGET. `record_check` is not meant to pass on a search that the chain starts, a test's included.**
@@ -2201,11 +2255,14 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38 and 08:53; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53 and 09:15; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 07:39:39 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RUNS (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
+- SINCE 09:10:54 ON FRI 4 DEC: THE BENCH SEARCH HAS ENDED, EXIT 10, BY A4'S STOP AT ITS THIRD CLUSTER TRIGGER (the section at the top): 158 of 220 budget rows, F1, F2 and A3 not run, the end clean. HYSYS SLOT FREE. Nothing resumed and nothing started: the advising session's word decides the next HYSYS run on machine A.
+  - NOW: A-S1's own set (no marker at 09:13; look again before each pytest start), then the note and one line.
+  - The deadline numbers are proposed in the section at the top (1010, 995, 255, 645), from one estimate and one extrapolation; nothing changes before Haochen's word.
+- FROM 07:39:39 TO 09:10:54 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RAN (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
   - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
-  - AT ITS END: the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4), with A3 at its 30 minutes, the reserve of 15 once, the old profile's 599 minutes superseded, and nothing measured through the chain's `--stop-after search` (81.3, items 5 and 12). One line to the advising session.
+  - AT ITS END (DONE from 09:15, the section at the top; F1 did not run, so it has no records `recycle`): the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4), with A3 at its 30 minutes, the reserve of 15 once, the old profile's 599 minutes superseded, and nothing measured through the chain's `--stop-after search` (81.3, items 5 and 12). One line to the advising session.
   - PROPOSAL (A): BUILT AND PUSHED as 2de0a96 at 08:37:37, without a test run on machine A (the section at the top; the block under "Pushed without a test run on machine A"; its conditions in "Decisions received"). One review agent: no blocker, six points fixed once. AFTER THE MARKER FALLS: A-S1's own set (`test_record_check.py`; `test_run_search.py` in a build) with the failing-first checks. It is the profile of no run of record before Haochen's word.
   - 81.4, THE FOUR QUESTIONS ON `record_check` AGAINST A SEARCH STARTED THROUGH THE CHAIN: ANSWERED from 08:53, read only, no code change (the section at the top; question 3's reading also in the section on 70.7, item 3). One line to the advising session after the push. Nothing to build unless the advising session asks for the switch `--test`.
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
