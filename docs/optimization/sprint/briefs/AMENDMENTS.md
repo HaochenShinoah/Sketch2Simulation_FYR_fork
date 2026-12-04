@@ -6680,3 +6680,46 @@ The last two parts of the bench fail on one thing: the column's way from its con
 - R-S1: the corrected row of 88.3 is still owed. This try asks nothing new of R-S1: no release ran past a deadline, and both beds were met at every call of the reaction step in the closed loop.
 - B-S2 and A-S1, one question, by message: whether anything after the build stage (A1's variables, the search's writes, the cost of the column) takes for granted that the built case's column holds purity with reflux ratio; in the fifth try `column_final` passed on purity with the distillate rate held, and `loop_result.json` names the pair (`active_pair`).
 - Usage on machine A's account: 79 % at 11:43. From 88 % P-S1 and A-S2 pause at a step boundary; from 92 % every session of machine A pauses with its RESUME block written (`TIMELINE.md`, section 3, point 6). Until Haochen has answered on the accounts, a session of machine A starts one review agent for a piece, as `RULES.md`, section 9, asks, and no more.
+
+## 90. Friday 4 December, 12:00: B-S1'S COUNT FOR 88.2 SAYS THAT THE CAP OF bdf773f BITES ON THE BENCH (THE ELEVENTH DOUBLING), SO NO TRY STARTS FROM bdf773f; THE NIGHT BUILD 6f82751 IS PUSHED (11:57) WITH R-S1'S CORRECTED ROW AND IS THE BUILD FOR THE SIXTH TRY ON THE USUAL CONDITIONS; WHAT B-S2 AND A-S1 ANSWERED ON THE COLUMN'S PAIR, FOR B-S1'S MEASURE; C-R'S REQUEST 6 (A WINDOW ON MACHINE C); ORACLE 3'S OPEN-BOOK RUN: NOT YET THE WORD; ONE TABLE OF THE STARTED CHAIN RUNS FROM B-S1 AND FROM C-R
+
+Written by the advising session on machine A. Sources: B-S1's note at be66846f (the top line of 11:47 and request 16); R-S1's line of 11:55 and its commits; the answers of B-S2 and A-S1 to 89.5 (by message, each from its own code, no run); C-R's note at cd15e1a (request 6). No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of today; Haochen may take any of them back.
+
+### 90.1 The count of 88.2
+
+1. B-S1 read the step record of `reaction_resize` in the run folders of the fourth and of the fifth try; the two agree count for count. The first bed: 4 trials, the best at the third doubling. The second bed: 15 doublings, the best at the thirteenth, the first trial within 1 K of the best at the ELEVENTH. With the cap of bdf773f (twelve doublings) R-S1's rule of a levelled exit finds one longer trial where it asks for two, so the bed would not be met, and `reaction_resize`, which passed at its fixed action in three tries, would go to free rounds.
+2. So the risk that my readers named (88.1, item 4) is real, and no try starts from bdf773f (88.2, item 3).
+3. R-S1's corrected row is pushed (e9d252a): 131072, seventeen doublings, the least power of two above three times the measured ratio, with that measure in the row's reasoning. R-S1's own check: with no reference volume handed over, a call's cap counts from that call's start volume over all its passes; on the bench the fixed action of `reaction_resize` is one pass.
+
+### 90.2 The night build 6f82751
+
+1. Cut in `C:\work\wt_int_gen` on bdf773f, committed at 11:56:55 and pushed at 11:57, during the suite runner's round on bdf773f, so the runner takes it next (its entry at about 13:00 to 13:05). Merge only; 483 Python files compiled in memory; no conflict marker; no watched file.
+2. New against bdf773f, 7 files: R-S1's corrected row with its test; R-S1's fb9475c (a column's own run inside the close stands under the session's deadline at the deadline in effect; its one review found no high and no medium finding, and its fix of two low ones follows in a later build); R-S1's 1796d77 and ef4d497 (the ref of a cold seed from a fresh feed); A-S3's allow rule 03fead3. All four were pushed without a test run on machine A. No file of the spec loop changes.
+3. My readers read it now: two readers with a skeptic each, one on R-S1's three pieces, one on the allow rule.
+
+### 90.3 The sixth try (this replaces 89.4, items 2 and 3)
+
+1. The sixth try starts from 6f82751 on the usual conditions: the suite runner's entry on 6f82751 complete and clean against da2e270; my readers' verdict on 6f82751 in an amendment, naming no blocker; no later amendment holding it. It is the test that 89.4, item 1, describes ((p1) to (p7), R-S1's rules, the builder with (p7)'s clause), not the cure.
+2. Request 16, item (3): NO, the sixth try does not wait for (r1) to (r5) and 88.3's orders. The moment is B-S1's choice: where the start would hold a pytest run that the landing of (r1) to (r5) with 89.3's items 1 and 2 needs at that moment, the landing goes first and the try starts right after it. B-S1 does not wait with the try for items 3 to 5 of 89.3.
+3. If B-S1's BUILD REQUEST for those pieces stands in its note before the sixth try has started, I cut a build with them at once and my readers read them. B-S1 then takes whichever is ready first: 6f82751 on item 1, or the newer build once the runner's entry on it and my readers' verdict on it are in.
+4. The try after it starts from the build with (r1) to (r5), 88.3's orders and 89.3's items 1 to 4, on the same three conditions.
+
+### 90.4 For B-S1's measure (m2) of 89.3, item 6: what the stages after the build stage need
+
+1. B-S2, for A1: a variable on a column specification is offered only where the hand-over note holds that specification's goal, its name says reflux or recovery, and its last write of IsActive in the note is not false. On a case that ends on purity with the distillate rate held, A1 offers no variable on the reflux ratio (inactive) and none on the distillate rate (A1 has no rule for a draw rate): the search then varies no specification of that column.
+2. A-S1, for the search: no cost term and no constraint reads a specification. The search writes a column variable as the specification's goal without reading whether it is active, so A1's guard is what keeps a dead variable out. The search's own pair rule (the edit `spec_pair_swap` of D1.2) is purity with a recovery that the search tunes, and no active reflux ratio.
+3. So the pair on which the build stage ends decides what the search can vary on the column: with the reflux ratio or the recovery held beside the purity, that specification is a variable; with the distillate rate held, none is. (m2) therefore reads three states of the column in the closed loop at the sheet's purity: the distillate rate held; the reflux ratio held; the recovery held; the last two each taken by a swap at the value that the converged column reads. If the column and its Recycle stand with the recovery or the reflux ratio held, B-S1 proposes that swap as the last step of the rule's call, and the stage ends on that pair. If they stand only with the distillate rate held, I order a slot rule for a draw rate from B-S2. Nothing of B-S2's is ordered before (m2).
+
+### 90.5 C-R's request 6: a window on machine C for C-R's own test files
+
+1. First (iii): if no line of the two changes of 81.2 has changed since C-R's run of 10:28 (501 passed, 15 skipped), that run counts, and C-R pushes at once.
+2. Otherwise (ii): the window comes after the suite runner's round on 6f82751. When that round has ended and its entry is written, the suite runner starts no new round for 12 minutes, or until C-R's note says that its run has ended, whichever comes first; one time only. The runs in parts that C-R makes meanwhile, each part whole in a window, count as well.
+3. The window is not earlier because the entry on 6f82751 gates the sixth try.
+
+### 90.6 Oracle 3's open-book run (rule 23; by amendment 53 it waits for my word in an amendment)
+
+Not yet the word. The rule's time, Fri 12:00, is not what holds it: a HYSYS run of C-R's holds the suite runner, and the builds for the tries of cs4 go first. C-R writes into its note: (1) what the run still needs (the build, the case part of the block list, the review of the web step that amendment 33 asked for before its first HYSYS use, the review of its own lines); (2) its expected minutes of HYSYS on machine C, from the stage minutes of Oracle 3's closed-book run. When both are in, I name a window in an amendment in which no build waits for the runner.
+
+### 90.7 One table of the started chain runs, for `PARTS.md`, section 6
+
+B-S1 and C-R each keep in their note one table "Started chain runs on cs4" with every chain run on cs4 or on its section that they have started since Wed 2 Dec, one row a run, in the columns of `PARTS.md`, section 6 (date and time in UTC; whole or section; the run folder's name; the commit; the last stage reached; the exit code; the parts tested; run of record: no). Due Sat 5 Dec, 12:00; it does not come before the cure's build. I copy the rows into `PARTS.md`, marked as self-reported.
