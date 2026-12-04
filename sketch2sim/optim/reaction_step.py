@@ -1565,7 +1565,9 @@ def _execute_closed_loop(
     closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
     ``time_stop`` names the seconds left and needed where the time left ended them; no other reading of the clock
     goes into the result, so the same calls give the same result through any door. Each finished pass, and each
-    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step.
+    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step. Each pass's
+    record names its beds' sizings (``beds``), its trials, its releases (``releases``: none in a pass that wrote
+    nothing; the readers' r_121-3), the beds off at its snapshot (``off``) and the snapshot (``after``).
 
     With the caller's :data:`GUARD_KEY` true (X1 of the panel's page of 4 Dec, as amended in amendment 115, 115.4, and
     the advising session's word of 16:58 UTC on 4 Dec), each trial is guarded on the whole loop (:func:`_size`), and
@@ -1574,14 +1576,17 @@ def _execute_closed_loop(
     release in the call is its write-back. Where a bed's search ends
     :data:`LOOP_FELL`, nothing more is written for any bed: the later beds of the pass are read with no write, the
     snapshot is read, every bed is reported not met, none with a ``short_of_band`` (a bed sized earlier in that pass
-    keeps its own ``search_end``), and the passes end ``loop_fell``, with the error None. Each bed's
-    result then carries :data:`GUARD_FIELDS`, and the result ``loop``: the guard, how the call ended (``whole`` or
-    ``loop_fell``), the falls, the write-backs and the loop's reads after the step's last release (``at_end``, None
-    where the call made none). The caller's :data:`CEILING_KEY` and :data:`PREVIOUS_KEY` go to each bed's sizing, with
-    or without the guard; under a ceiling each bed's result names its last sizing's walk to the kept length (``walk``,
-    :func:`_size`; None where the write of the kept length took one release or none), and a bed bound after a fall,
-    in the result and in the records of the passes that hold it, the walk of the sizing that fell, with the fields of
-    its fall (the review of the word of 19:40, low 3; the review of 1f729a3, nit 3)."""
+    keeps its own ``search_end``; the pass's record says the same: the readers' r_guard-8), and the passes end
+    ``loop_fell``, with the error None. Each bed's result then carries :data:`GUARD_FIELDS`, and the result ``loop``:
+    the guard, how the call ended (``whole`` or ``loop_fell``), the falls and their bound (``falls_max``, one per bed
+    per call: 118.3, item 5), the write-backs, the floor of a bed's move ceiling (``halvings_max``, H, and
+    ``ceiling_floor_doublings``, 2**-H; the readers' r_guard-7, ``RULES.md`` rule 24) and the loop's reads after the
+    step's last release (``at_end``, None where the call made none). The caller's :data:`CEILING_KEY` and
+    :data:`PREVIOUS_KEY` go to each bed's sizing, with or without the guard; under a ceiling each bed's result names
+    its last sizing's walk to the kept length (``walk``, :func:`_size`; None where the write of the kept length took
+    one release or none), and a bed bound after a fall, in the result and in the records of the passes that hold it,
+    the walk of the sizing that fell, with the fields of its fall (the review of the word of 19:40, low 3; the review
+    of 1f729a3, nit 3)."""
     progress = {"passes": [], "trials": []} if progress is None else progress
     if params.get(GUARD_KEY) is True and not callable(getattr(io.block, "loop_state", None)):
         raise ReactionStepError(f"{GUARD_KEY}: the block gives no reads of the loop (loop_state()), so no trial can be "
@@ -1703,8 +1708,12 @@ def _execute_closed_loop(
                 b["met"] = False
         off = [b["name"] for b in snapshot if target is not None and (fell or b["name"] in bound or not (b["met"] or (
             b["solved"] and _within(b["outlet_temperature_C"], target, tol) and b["conversion"] is not None)))]
+        if fell:  # the pass's record says what the result says (the readers' r_guard-8): once the loop fell, none met
+            for s in sized:
+                s["met"], s["short_of_band"] = False, None
         passes.append({
-            "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized), "off": off,
+            "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized),
+            "releases": io.releases - released, "off": off,  # the readers' r_121-3: none in a pass that wrote nothing
             "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
         })
         progress["passes"].append(passes[-1])
@@ -1756,8 +1765,11 @@ def _execute_closed_loop(
         "sizings_met": bool(out) and all(b["sizing_met"] for b in out),
         "met": bool(out) and all(b["met"] for b in out),
     }
-    if guard:  # X1: how the call ended on the loop, its falls and write-backs, and the loop's last reads
-        result["loop"] = {"guard": True, "end": LOOP_FELL if fell else "whole", "falls": falls, "write_backs": falls,
+    if guard:  # X1: how the call ended on the loop, its falls and write-backs, the limits they are held to (the
+        # readers' r_guard-7, RULES.md rule 24: one fall per bed per call, 118.3, item 5; the floor 2**-H of a bed's
+        # move ceiling, H the row BED-LOOP-HALVINGS-MAX), and the loop's last reads
+        result["loop"] = {"guard": True, "end": LOOP_FELL if fell else "whole", "falls": falls, "falls_max": len(beds),
+                          "write_backs": falls, "halvings_max": _halvings(rows), "ceiling_floor_doublings": floor,
                           "at_end": io.last_loop}
     return result
 
