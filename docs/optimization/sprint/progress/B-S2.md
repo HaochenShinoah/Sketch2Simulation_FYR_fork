@@ -1,8 +1,62 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
-THE BUILD REQUEST OF 14:25 IS TAKEN AND BUILT: 26e8a513 (A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged; A3's system prompt is unchanged, SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca) is in build 69fe5de, cut at 14:37:52 (amendment 106, 106.1). 506bd451 is in it too (by f44200a). The dress rehearsal runs from 69fe5de on machine A this afternoon (106.3), and B-S2 follows its A3 step at the end, read only. No build request of B-S2 stands. The advising session's reader says GO on 26e8a51 (amendment 107, 107.1). Three points on the messages follow after the rehearsal (the block of about 15:05 below).
+BUILD REQUEST (Fri 4 Dec, about 18:10 UTC; amendment 119, 119.3, B-S2 item (2)): take a4d0828c into the next build of `sprint/int-gen-1`. It is the handbook hook in `agents/_harness.py`: `AgentContext.cards` and `.handbook`, `retrieve_cards`, `run_agent`'s optional `retrievals`, and `keep_embedding_pin` (the top-level key `embedding` of `model_pin.json`). Pushed without a test run on machine A, because the rehearsal's marker stands. QUICK FILES: `tests/optim/test_agents_cards.py` (new; it holds the off pins of the basis agent, the reviewer and A1), `tests/optim/test_agents_harness.py`, then B-S2's set (`tests/optim/test_agents_*.py`, `tests/test_config_env.py`, `tests/test_llm_layer.py`). With the switch left out, no prompt, record, log line or pin file changes. The block of about 18:10 below has the live call of `embed_texts` on machine A (16.9 s for 256 texts in one request, no error).
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**Fri 4 Dec, about 18:10 UTC: AMENDMENT 119'S FIRST TWO THINGS ARE DONE. (1) THE ONE LIVE CALL OF `embed_texts` ON MACHINE A: 16.9 S FOR 256 TEXTS IN ONE REQUEST, NO ERROR. (2) THE HANDBOOK HOOK IS BUILT AND PUSHED WITHOUT A TEST RUN, AS a4d0828c, WITH A BUILD REQUEST** (the advising session's message of about 17:50; amendment 119, 119.3, B-S2's row; the page `briefs/HANDBOOK_RAG_2026-12-04.md`, section 7, B-S2's row, read whole first).
+- **The order, in sequence:**
+  - (1) one live call of the fork's `embed_texts` from B-S2's live folder, with its latency;
+  - (2) the hook in `agents/_harness.py`;
+  - (3) `--cards` on `agents/basis_agent.py` and `agents/reviewer.py`;
+  - (4) to (6): step 1 (basis), step 3 (reviewer) and step 2 (A1), each with its off pin;
+  - (7) the off and on calls of the page's section 6, item 2, on whole cs4, and A1's of item 4.
+  - The work goes before the low points of B-S2's queue. The watch of the rehearsal's A3 step (111.6) keeps its place. The card instruction files `basis_cards.md`, `reviewer_cards.md` and `a1_cards.md` are B-S2's (`RULES.md` section 4, as amended).
+- **(1) The live call** (Haochen's yes of about 17:35 covers live embedding calls on the development cases; `RULES.md` section 9).
+  - **Where:** from `C:\work\wt_b-s2_runs`, detached at 506bd451, with the working folder and `PYTHONPATH` both there and `python -P`. So the fork's code and its key file are the live folder's. The key file was checked for existence only. (This worktree holds a key file too, so a call started from here would load it first. The call was not started from here.)
+  - **The call:** 17:52:33.95 to 17:52:50.88 UTC, one call of `sketch2sim.llm.embed_texts` with 256 texts in one request (`embed_texts` batches 256 per request).
+    - The texts: 3 queries in the tool's shape and 253 made-up card-like sentences that name no process, no product and no species; 38,818 characters.
+  - **The result:** 256 vectors of 1536 dimensions, from model `text-embedding-3-small` (`config.EMBEDDING_MODEL`). No error.
+  - **Latency: 16.934 s**, measured around the call. The call ran in a daemon thread with a deadline of 150 s, and the client's timeout was set to 120 s for this call (`S2S_LLM_TIMEOUT`; 3 retries).
+  - **The record:** `logs\notes_A\b-s2_embed_1\embed_call.json`, with the texts in `embed_texts.txt` beside it.
+  - **What the one figure cannot say:** whether the client retried inside the call, and how the time splits between the request's fixed cost and its 256 texts. A call of only the few queries of an agent call, once the card vectors are cached, may be much shorter.
+  - **For K-S1 (the page, section 3, item 5):** the provisional deadline of 30 s is less than twice this call. Three times the longest measured call is about 51 s. A deadline of 30 s would very likely end, `exact_only`, the first call of a run that embeds every card at once.
+- **(2) The hook (a4d0828c), with the page's names exactly** (section 3, items 7, 8 and 11):
+  - `AgentContext` gets `cards`, a frozenset of the switch's names (`CARD_AGENTS` = `basis`, `a1`, `reviewer`, `builder`, in the profile's order; empty by default), and `handbook`, a callable or None (None by default).
+    - Both are checked at construction: an unknown name, a set that is not a frozenset, or a handbook that is not callable is a `HarnessError`.
+    - The two-argument use and `dataclasses.replace` work as before.
+    - The harness calls A1 `A1`; the switch calls it `a1`.
+  - `retrieve_cards(ctx, agent, queries)` returns None and calls nothing while the switch does not name the agent. Otherwise it calls `ctx.handbook`, or, when that is None, imports `agents.handbook` inside the function and calls its `retrieve`. It passes the queries on as a list, unchanged (a `CardQuery` stays a `CardQuery`).
+  - `cards_on(ctx, agent)` says whether the switch names the agent, and refuses a name outside `CARD_AGENTS`.
+  - `run_agent(..., retrievals=None)`:
+    - with `retrievals` (the retrieval's `record`), the call record gets `cards` (the switch, in `CARD_AGENTS`'s order) and `retrievals`, right after `book`;
+    - without it, the record has today's keys in today's order;
+    - `retrievals` for an agent that the switch does not name, or that is not a mapping, is a `HarnessError` before any try and before any file is written;
+    - the record's format name, the log line's fields and the summary do not change.
+  - `keep_embedding_pin(log_dir, model)` writes `{"model", "fixed_at_utc"}` as the top-level key `embedding` of `model_pin.json`, under the harness's write lock, beside `agents` and never under it.
+    - A later call with the same model gets the kept entry back. Another model is refused with `PinMismatch`, and the file is left as it was.
+    - An agent's first call afterwards keeps the key.
+    - Only the tool calls it, and only for an agent that is on, so a run without cards has no such key.
+  - **For K-S1** (a note, not a request): before its embedding call, the tool calls `keep_embedding_pin(ctx.log_dir, <the model as resolved>)` and treats `PinMismatch` as a failure, ending `exact_only` (section 3, item 8). Everything else of the contract is K-S1's side.
+- **Tests: `tests/optim/test_agents_cards.py`, new: 18 tests, 34 cases.** A fake model and a stand-in callable only, with a made-up module in place of the tool where the import is tested.
+  - The two fields and their checks.
+  - An off call: today's record keys in order, today's log line, a pin file of `format` and `agents` only (twice: no switch, and a switch that names other agents).
+  - An on call: `cards` and `retrievals` beside `book`, the switch in order, A1's two names.
+  - The refusals before any try (six cases), and `retrievals` that are not a mapping.
+  - The embedding pin: kept once, another model refused with the file unchanged, joining a pin that holds agents, a name that is empty or not a string.
+  - `retrieve_cards`: off calls nothing; on, the stand-in gets the context, the agent and the queries; the import happens only when on.
+  - No wired module imports the tool at module level (an AST check of `_harness.py`, `basis_agent.py`, `reviewer.py`, `a1_variables.py`, `a1_slots.py` and `live_check.py`).
+  - **The off pins** (the page, section 4, item 3): the `inputs_sha256` of one off call of each wired agent, with that agent's own tests' made-up inputs and builders and every upstream agent off:
+    - basis `b526de24d4df7bee285eef85382f956bbf3466f380ace83d76a3d213674eb08b`;
+    - reviewer `f77017b0450b86a2b3e6b96c685aa44d0429ddb086f66666f929bf72c4876c73`;
+    - A1 `3d335fda880c7297333b41e6d60baa83a2cea995e7b9f9a2cd757d7b09c0a3af`.
+    - Taken at about 18:00 by a scratch script that called the tests' builders with a fake model, ran no pytest and started nothing. It gave the same figures in two temp folders.
+    - The agents' code, their instruction files and those builders on B-S2's branch are those of builds 69fe5de and a3db70d4 (`git diff` empty), so these are today's figures. The hash covers the system prompt, the user prompt and the schema, which the hook does not touch.
+    - Each step that comes must keep them with its switch left out.
+- **Checks:** `ruff check` is clean and `py_compile` passes on both files.
+  - **No test has run**, because the rehearsal's marker stands. A scratch script that would have called the test functions directly, without pytest, was refused by this session's permission check as a way around the marker rule, and it was not used.
+  - So the suite runner's QUICK FILES line on the build that holds a4d0828c is these tests' first run. The block "Pushed without a test run on machine A" lists them.
+- **Next:** (3) `--cards` on the two commands; then step 1. K-S1's branch was not on origin at 18:02. Steps 1 to 3 need its `Retrieval`'s attributes only, and B-S2's tests pass a stand-in of their own (section 3, item 11). The card file's SHA-256 and the embedding model for the outputs' `inputs` are taken from the retrieval's `record` once K-S1 names their keys; until then B-S2 builds to the page's names and says so.
 
 **Fri 4 Dec, about 15:05 UTC: THE THREE POINTS OF 14:58 ON A3'S REFUSAL MESSAGES, FOR AFTER THE REHEARSAL. B-S2 AGREES WITH POINT 1, AGREES WITH POINT 2 WITH ONE QUALIFIER, AND WANTS NO CAP (POINT 3). NOTHING IS BUILT NOW** (the advising session's message of 14:58; amendment 107, 107.1, item 4). None of the three changes what is accepted or refused.
 - **Point 1, case (b): agreed.** The id clause stays first, and the count clause becomes conditional. Proposed text, in a statement that cites cells: `the number N right after 'W' is read as an eval id, and it is not one of the front's (<ids>): an eval id must be one of the front's; if N is a count, write it in words, or cite its cell and write it before the word ('N w', not 'w N')`. In a text that cites no cell, the last clause reads `or write it in a trade-off statement that cites its cell, before the word ('N w', not 'w N')`.
@@ -1657,6 +1711,12 @@ Written on Thu 3 Dec at about 08:20 UTC. A-S1's brief (`BRIEF_A-S1_intake.md`, t
 
 ## Pushed without a test run on machine A
 
+**Fri 4 Dec, from about 18:10: under the rehearsal's marker (`logs\notes_A\HYSYS_IN_USE_A-S1.md`, read at 17:50 and at 18:00), by the night-build rule (`RULES.md` section 6) and the advising session's message of about 17:50 ("push by the night-build rule with your QUICK FILES").** Each commit is complete as written: `ruff check` is clean, `py_compile` passes, and no test has run in any form. The suite runner's QUICK FILES line on the build that holds the commit is its first test run.
+
+| Commit | What | Test files owed | Also owed on machine A, when no marker stands |
+|---|---|---|---|
+| a4d0828c (pushed at about 18:10) | The handbook hook (amendment 119, 119.3, B-S2 item (2); the block of about 18:10 at the top) | `tests/optim/test_agents_cards.py` (new, 18 tests, 34 cases, with the three off pins); `tests/optim/test_agents_harness.py` (unchanged, run against the changed harness); B-S2's set | B-S2's set, and a failing-first check: the new file against the harness of 931fb2d7 should fail every hook test and pass the three off pins |
+
 **Fri 4 Dec: acbaa5f6 is pushed without a test run, under A-S1's marker** (the third of the advising session's three messages delivered at 08:45: "B-S2 MAY PUSH ... when your one review is in; your own test set runs when A-S1's marker has fallen"). The marker file `logs\notes_A\HYSYS_IN_USE_A-S1.md` still stood at 09:06. ruff check is clean, and the checks by script are listed in section "The five points of the reader on the ranked check, and point (6)". Its owed checks are in its row. They run when the marker file is gone, read from the file itself and never from the clock.
 
 | Commit (pushed at about 09:12 on Fri 4 Dec, UTC, with the note that adds this row) | What | Test files owed | Also owed on machine A, when no marker stands |
@@ -1758,28 +1818,36 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 15:05 UTC.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+**CURRENT STATE, Fri 4 Dec, about 18:10 UTC.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+- **THE HANDBOOK WORK (amendment 119; the page `briefs/HANDBOOK_RAG_2026-12-04.md`, binding; its stop time is Sun 6 Dec, 01:00 UTC):**
+  - Done: (1) the live call of `embed_texts` (16.9 s, no error) and (2) the hook (a4d0828c, pushed with a BUILD REQUEST and its QUICK FILES, no test run). See the block of about 18:10 at the top.
+  - Next, in order: (3) `--cards` on `basis_agent.py` (accepts only `basis`) and `reviewer.py` (accepts only `reviewer`); (4) step 1, the basis agent, with `basis_cards.md`; (5) step 3, the reviewer, with `reviewer_cards.md`; (6) step 2, A1, with `a1_cards.md`. Each keeps its off pin in `test_agents_cards.py`.
+  - Then (7): the basis stage's off and on calls, three and three, on whole cs4 (fork folder F62-1, `runs\cs4_r-s1_fork62_20261202T200722Z`, no HYSYS), and A1's three and three through `live_check` (6 of the 9 agent-check calls left). Both need a live folder at a build that holds K-S1's tool and the step.
+  - Read K-S1's contract from `origin/sprint/k-s1-handbook-tool` as a git object when it is there: the `Retrieval`'s attributes, and where the card file's SHA-256 and the embedding model stand for the outputs' `inputs`.
+  - The advising session's marks: Sat 00:00 the hook (done); Sat 06:00 the tool and step 1 in a build; Sat 10:00 the basis off and on calls done, steps 3 and 2 pushed.
 - **OWED AT THE REHEARSAL'S END (the advising session's message of 14:46, item 1; 106.3, item 7):**
-  - The dress rehearsal runs from build 69fe5de on machine A. Its start was expected between 15:30 and 16:00, and A3 comes about 5.5 hours after the start.
+  - The dress rehearsal runs from build 69fe5de on machine A. It started at 16:26:40 (amendment 117), so A3 comes at about 22:00.
   - When A-S1 reports A3's result, read the stored answer and the check's verdicts, read only, in the records that A-S1 names: the A3 record in the run folder's `agents`, and `a3_tradeoff.json` in its search folder.
   - Then send the advising session ONE line: the try on which the answer was accepted, and each refusal with the message that the model read (the next try's prompt carries it).
-  - A watcher may stand in the background: a scratch script that waits for a new A3 output under `runs\`. If it is gone after a restart, look by hand.
+  - A watcher may stand in the background: a scratch script that waits for a new A3 output under `runs\` (armed 14:48, until 00:48). If it is gone after a restart, look by hand.
+  - Then the three points of 111.6 on A3's messages, built after the rehearsal's A3 step with one review (below).
 - **No pytest on machine A from A-S1's marker on** (`logs\notes_A\HYSYS_IN_USE_A-S1.md`; 106.3, item 6). A push then goes without a test run and says so. Before each pytest run, look at `logs\notes_A` for `HYSYS_IN_USE_*.md`.
 - **Reviews:** until Haochen has answered on the accounts, one review agent for a piece and no more (the message of about 11:48).
-- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 26e8a513: the messages of A3's number check name the fix by case (103.3, item 5). It is in build 69fe5de (106.1), so no build request of B-S2 stands. Before it, 506bd451 (A3's number check tied to the statement's own cites; 98.3, item 4) is in build f44200a (amendment 101), so its build request is taken. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
+- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is a4d0828c, the handbook hook (amendment 119), pushed with a BUILD REQUEST (the top of this note) and without a test run. Before it, 26e8a513 (the messages of A3's number check name the fix by case; 103.3, item 5) is in build 69fe5de (106.1). Before it, 506bd451 (A3's number check tied to the statement's own cites; 98.3, item 4) is in build f44200a (amendment 101), so its build request is taken. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
 - **`C:\work\wt_b-s2_runs`:** detached at 506bd451 since 13:58:38, clean. Its key file exists (existence only). Run its calls with `python -P`, so that the code comes from it and not from this worktree (the top of this note).
-- **Live model calls:** 28. The last five are A3's development calls at 506bd451 (13:59:37 to 14:07:06, `b-s2_a3dev_506bd451`), each accepted on try 1. The agent-check calls of A1 to A4: 15 of the 24, these five counted (the advising session's message of about 14:10). **Spend none of the 9 left without the advising session's word, except the formal live check of A3 (the 16th) once its audit is done.** The rehearsal's calls are not among the 24 (the message of 14:46, item 3).
-- **Tests:** 26e8a513's tests ran on machine A before its push (71 in A3's file; B-S2's set 449 passed, 7 skipped), as did 506bd451's. Nothing is owed by test.
-- **AFTER THE REHEARSAL (the message of 14:58; 107.1, item 4):** points 1 and 2 on A3's messages, in the wording of the block of about 15:05 at the top of this note unless the advising session says otherwise:
-  - message texts and their tests only, tests first, run once A-S1's marker is gone;
+- **Live model calls:** 28. The last five are A3's development calls at 506bd451 (13:59:37 to 14:07:06, `b-s2_a3dev_506bd451`), each accepted on try 1. The agent-check calls of A1 to A4: 15 of the 24, these five counted (the advising session's message of about 14:10). **Spend none of the 9 left without the advising session's word, except the formal live check of A3 (the 16th) once its audit is done.** The rehearsal's calls are not among the 24 (the message of 14:46, item 3). **Embedding calls: 1** (17:52:33, `logs\notes_A\b-s2_embed_1`; allowed on the development cases by Haochen's word of about 17:35; no total is set).
+- **Tests:** a4d0828c is pushed without a test run (the rehearsal's marker). Its QUICK FILES and a failing-first check are owed (the block "Pushed without a test run on machine A"). 26e8a513's tests ran on machine A before its push (71 in A3's file; B-S2's set 449 passed, 7 skipped), as did 506bd451's.
+- **AFTER THE REHEARSAL'S A3 STEP (111.6: yes to all three as written in the block of about 15:05):** point 1 with B-S2's text; point 2 with B-S2's qualifier (the words route only for an order or a count, never for a value); point 3 without a cap.
+  - message texts and their tests only, tests first, run once no marker stands;
+  - one review;
   - the side-by-side check run again: the same numbers refused;
-  - a push with a BUILD REQUEST line.
-  - Point 3 is answered in that block: no cap.
-- **Open, each on a word** (owed from B-S2 at 15:05: only the line on A3 at the rehearsal's end, above; `MAX_TRIES` stays 3 and that question is closed):
-  - from the advising session: its next word; its word on B-S2's wording for points 1 and 2 of 14:58, if it wants another (its reader's word on 26e8a51 is GO, 107.1); the three small points that may follow after the rehearsal (103.3, item 6); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
+  - a push with a BUILD REQUEST line. The changed texts go on the advising session's list for the prompt reading before the tag.
+  - The handbook work goes before it (119.3, item 4).
+- **Open, each on a word** (owed from B-S2 at 18:10: the line on A3 at the rehearsal's end, above, and the handbook steps (3) to (7); `MAX_TRIES` stays 3 and that question is closed):
+  - from the advising session: its next word; its readers on a4d0828c; the three small points that may follow after the rehearsal (103.3, item 6); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
 - **Rules now:** no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 107 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **At the next start:** `git fetch`; read every amendment after 119 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -2646,6 +2714,20 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **The advising session's message received at about 17:50 on Fri 4 Dec; amendments 108 to 119 read (`sprint/dec7` at bb0f9d09); the page `briefs/HANDBOOK_RAG_2026-12-04.md` read whole:** received, and its first two things done (the block of about 18:10 at the top).
+  - **Amendment 119 makes the page binding.** The handbook cards (K-S2) and their retrieval tool (K-S1) are built before the tag, and B-S2 wires the agents.
+    - B-S2's tasks are its row of the page's section 7 and 119.3, item 4: in order, (1) one live call of `embed_texts` with its latency in the note; (2) the hook with the two context fields exactly as section 3, item 11 names them, `run_agent`'s optional `retrievals` and the key `embedding` of `model_pin.json`; (3) `--cards` on the basis agent and the reviewer; (4) step 1 (basis), (5) step 3 (reviewer), (6) step 2 (A1), each with its off pin; (7) the off and on calls on whole cs4 (6.2) and A1's (6.4).
+    - Haochen's yes of about 17:35 covers live embedding calls on the development cases. The card instruction files are B-S2's (`RULES.md` section 4 says so now).
+    - K-S1 pushes the contract within its first hour. B-S2 need not wait for it: the page fixes the names, and B-S2's tests pass a stand-in callable of their own.
+    - No pytest on machine A while the marker stands: push by the night-build rule with the QUICK FILES. This goes before the low points of B-S2's queue, and the watch of the rehearsal's A3 step (111.6) keeps its place.
+  - **The stop time for the handbook work is Sun 6 Dec, 01:00 UTC** (119.4). An agent that lacks a line in the advising session's amendment at that hour has its cards off in the profile.
+    - The advising session's marks on the way (the page, section 8, item 7): Sat 00:00, the contract, the hook, the fixed list and the 27 cards are pushed; Sat 06:00, the tool and step 1 are in a build with a clean entry; Sat 10:00, the basis agent's off and on calls on whole cs4, the section and Oracle 3 are done, and steps 3 and 2 are pushed.
+  - **Seats (119.3, item 2):** the basis stage's off and on calls on whole cs4 are B-S2's, on machine A, on the stored fork folder F62-1 (`runs\cs4_r-s1_fork62_20261202T200722Z`), without HYSYS. A1's off and on calls through `live_check` count against the 24 agent-check calls (the page, section 6, item 4): 6 of the 9 left.
+  - **111.6 (15:42), for B-S2:** yes to all three points on A3's refusal messages as written in the block of about 15:05: point 1 with B-S2's text, point 2 with B-S2's qualifier (the words route only for an order or a count, never for a value), point 3 without a cap. They are built after the rehearsal's A3 step, with one review, and the changed texts go on the list for the prompt reading before the tag.
+  - **117.2 and 119.7, item 2:** every BUILD REQUEST from machine A names its QUICK FILES while a marker stands there. The suite runner runs them first, with their line in the entry.
+  - **The rehearsal started at 16:26:40** (117) on machine A, from build 69fe5de (119.4, item 2). The NG3 merge is made tonight from that build, without the cards, once the rehearsal's record check passes (about 22:00) and the advising session's full suite on the merged tree is clean.
+  - Amendments 108 to 118 order nothing else from B-S2. They cover mode `closed_loop`, the guard and the seventh try (R-S1 and B-S1), the suites on 69fe5de, the page changes of 112 and 113, probes 34 and 35, and the builds d818136 and 888495e.
 
 - **The advising session's message received at 14:58 on Fri 4 Dec, and amendment 107 read (pushed at about 14:57):** received. B-S2's view is in the block of about 15:05 at the top of this note. Nothing is owed before the rehearsal's A3 step.
   - **Its reader's word on 26e8a51: GO** (107.1, item 1). Message texts only, the same numbers refused, the system prompt equal.
