@@ -1,6 +1,53 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `d59a44e0` on `sprint/a-s1-launcher`, which holds `9fd65823` (open point 16's check: B3, the launcher's outlet entries, record_check item 3) and `d59a44e0` (98.3, item 1 with amendment 100's numbers: the profile's five fixed flags, `RECORD_DEADLINE_MIN` 730, `WATCH_F1_MIN` 255). Pushed at 14:36:52 UTC (Fri 4 Dec), as the advising session's message of about 14:08 asks.
+BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
+
+## 98.3, item 2 (an unclaimed case after a kill): BUILT AND PUSHED as 9a5c281c, tests GREEN on machine A (the verification records an unclaimed case, moves it aside and solves its point again; Fri 4 Dec, built from 14:38 by the clock, pushed by 15:13:34; nothing started on HYSYS)
+
+- WHAT IT DOES (`pareto_verification.py`, which A-S1 may edit, and its test file; nothing else):
+  - Before: a verify solve saves `verified/<eval_id>.hsc` before E1 appends its ledger row. Three things left a case that no row claims: a stop between the two, a save that failed after writing part of the file, or a failed append. Every later verification refused it (`_read_new_verify`), so the search could not be resumed without a hand edit.
+  - Now `_read_new_verify` hands such a case to `_set_aside_unclaimed`, after every check on the verification's side and just before the point's verify solve:
+    - a case that a ledger row claims (a verify row of that subject, anywhere in the ledger) is refused, and so is one that is not one ordinary file; nothing is written then;
+    - one line goes into `verified_unclaimed.jsonl` in the search folder: the subject, both names, the size, the SHA-256, the run id, the time and why. It is flushed and synced, and a torn last line is closed first;
+    - then the file is moved, unchanged, to `verified_unclaimed/<eval_id>.<n>.hsc` (n the first free number), and the point is solved like any pending subject.
+  - A stop between the line and the move leaves the case in place; the next verification writes a second line for the same move and makes it. A move that fails adds a line that says so and stops the verification. A record file linked elsewhere, an aliased folder, or a case that cannot be read stops it with nothing written.
+  - E1's own recovery runs first: a row that E1 holds in its G1 monitor is appended when E1 opens, before the verification reads the ledger, so its case counts as claimed.
+  - Nothing downstream changes. The verification's snapshot covers its five generation files only, and the new case is pinned after its solve. Delivery, the report and `record_check` read only cases that converged rows claim.
+- TESTS (no marker stood; machine A, on exports of the build b19600a9 with the two files laid over it):
+  - Five new tests: the line, the move and the new solve; a claimed case and a folder refused; an unmovable or unreadable case and a linked record or folder; a torn last line; a refusal before the solve moving nothing. Each failed on the code before item 2.
+  - The whole of `test_pareto_verification.py`: 179 passed on the final code. ruff check and format: clean.
+  - The whole suite: stopped by A-S1 at 15:13:17 at about 72 %, with no result claimed. It had run from 14:44:50 on the version before the review's fixes, which changed only `_set_aside_unclaimed` and where it is called. It was stopped to free machine A for the start word's conditions: R-S1's tests and the advising session's own suite run there. The build's suites on machine C read the commit.
+- REVIEW (`RULES.md` section 9, one review agent): no bug that loses or corrupts a claimed case. Fixed once:
+  - the line now comes before the move, synced, with a torn last line closed. It came after the move, unsynced, so a stop between them could leave a move with no line;
+  - the move now comes after every check of the verification's side, just before the solve. It came before E1's request check;
+  - the line's reason names all three causes, not only a stop;
+  - the case's read is inside the error's wrapping, and a redirect that is not a symbolic link is refused too.
+  - Stated, no change: E1 can still refuse inside its solve after the move, for example while it holds an unfinished G1 evaluation. The case then stays moved, with its line, which says the point is to be solved again; a later verification solves it.
+
+## The dress rehearsal on the bench base (amendment 106, 106.3): PREPARED, NOT STARTED; it starts only on the advising session's start word (Fri 4 Dec, prepared from 14:50 by the clock, the line "ready" sent at 15:10; no marker, no dry run, no HYSYS, no model call)
+
+- THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
+  - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
+  - The build holds 9fd65823 and d59a44e0. Its `run_search.py`, `record_check.py`, `acceptance.py`, `pareto_verification.py` and `run_search_strict.py` are those of A-S1's tip before item 2.
+  - Its `--help` lists every option of the line. Its `record_check` has `RECORD_DEADLINE_MIN` 730 and the five pairs, and its `WATCH_F1_MIN` is 255.
+- THE SCRIPTS, in the shared notes folder:
+  - `A-S1_rehearsal_dry.ps1`: the checks and the dry run (A1 asked live once, no HYSYS). Its check 5 compares the line's 730 with `record_check` at the build;
+  - `A-S1_rehearsal_start.ps1`: checks only, then `-StartNow`, then `-Copies` in the background;
+  - `A-S1_rehearsal_watch.ps1`: the watch.
+  - The line is the one in the section of 98.3, item 1 below, prepared at db3418a: `--try-of-record`, `--deadline-min 730`, `--optimizer eval_timeout_s=120` beside `--optimizer stopping.hv_window=1000`, A4's caps 30 and 1000 s, `--crash-drill-after 110`, the rest as the bench search had it. The dry run takes it with `--dry-run`.
+- THE LINE IS STORED ONCE (amendment 107, 107.1, item 1). The dry run writes it into `runs\cs4_rehearsal_1_logs\line.json`, and refuses if a different line is stored there. The start refuses any line that differs. A resume, on the advising session's word only, takes that same stored line, so every invocation gives the overrides in the same order and spelling (item 1 compares them as a list: `--morris-r 4` at the start and `--optimizer morris_r=4` at a resume would fail it).
+- THE RUN FOLDER: `runs\cs4_rehearsal_1`, new; the dry run makes it.
+- THE WATCHES:
+  - The launcher's own watch arms the search at 730 + 145 + 120 = 995 min, and F1 at 255 + 145 = 400 min. 145 min is one evaluation's overrun at `eval_timeout_s` 120, 12 restarts and 30 s wait steps.
+  - A-S1's watch reports A4's decisions, the backbone's end, the search's end (the first verify row), F1's end (`pareto_front.json`), A3's result (`a3_tradeoff.json`), the launcher's end, and no new row for 40 min (once per 40 min).
+  - It was tested on a scratch copy of the bench search's files and against a stand-in launcher of A-S1's own.
+- THE START WORD comes when R-S1 reports its runs on its corrections done, and at 16:30 at the latest (amendment 111, 111.3, of 15:43; amendment 109, 109.5, of 15:25 had moved it from the 16:00 of amendment 108, 108.3). Both suite readings of 69fe5de are clean (the advising session, 15:40). The rehearsal stays on 69fe5de. Machine C is not away tonight (111.7), so nothing of the rehearsal is bound to a gap.
+- ON THE START WORD:
+  - the census: no marker, no pytest on machine A;
+  - the dry run. If it passes with A1 from the model, the start at once;
+  - the dry run stays with the start word (15:40 and 15:43). It starts no HYSYS, but it writes the marker for about one second at its end (`run_search.py` at 69fe5de, lines 2467 to 2472), so it was not run ahead of the word while R-S1 ran pytest on machine A;
+  - the reports that 106.3, item 4 lists, and at the end `record_check` on the finished record, each item reported.
+- A rehearsal on the bench base: no attempt of record. From the marker on, no pytest on machine A for anybody.
 
 ## Item 1 of the advising session's message of 13:22 (98.3, item 1) and A-S1's part of amendment 100: BUILT AND PUSHED as d59a44e0, tests GREEN on machine A (record_check item 1 takes the profile's five fixed flags; `RECORD_DEADLINE_MIN` 730; `WATCH_F1_MIN` 255. Fri 4 Dec, built from 13:43 by the clock, pushed at 14:36:52 with open point 16; nothing started on HYSYS)
 
@@ -2677,8 +2724,25 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50 and 14:36; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47 and 15:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 15:10 ON FRI 4 DEC: THE DRESS REHEARSAL IS PREPARED, NOT STARTED (amendment 106, 106.3; the section second from the top). It starts on the advising session's start word only: the census, the dry run, the start; then the reports of 106.3, item 4. `C:\work\wt_a_runs` has been at 69fe5dea since 14:55:04. HYSYS slot free.
+  - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
+  - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.
+  - The start word comes when R-S1 reports its runs on its corrections done, and at 16:30 at the latest (amendment 111, 111.3, of 15:43). Both suite readings of 69fe5de are clean (15:40). On the word: the census, the dry run, and if it passes with A1 from the model, the start at once. The dry run is not run before the word: it writes the marker for about one second at its end. Machine C is not away tonight (111.7), so nothing of the rehearsal is bound to a gap. `9a5c281c` is taken for the next build (109.6); the rehearsal stays on 69fe5de. The advising session's readers said GO on both of A-S1's commits in the build (amendment 107, 107.1).
+  - May follow after the rehearsal's start, and none of them before a try (107.1, item 3):
+    - (a) an added or drawn outlet that the base's lookup does not serve ends the acceptance check with exit 8 and no verdict, where 13 is meant;
+    - (b) B3 takes a term more loosely than `variables._flow_term`, so a malformed item can pass B3 and be refused by the launcher with exit 7 (a later stop, no false pass);
+    - (c) the docstring of `OutletPlace.term` gives a bench unit's term as its example; a neutral one is wanted, for the audit;
+    - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
+    - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
+  - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
+  - AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
+  - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
+  - AFTER THE REHEARSAL, may follow, none holds anything (amendment 113, 113.3, 15:59; the reader found `9a5c281c` sound):
+    - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
+    - (b) no test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`;
+    - (c) the line's `run_id` names the invocation that verified, not the one that saved the case: one word in the line's `why`, or another name for the key.
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
@@ -3200,6 +3264,55 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 15:59 (Fri 4 Dec): amendment 113, 113.3 (`9a5c281c`: GO).**
+- The reader finds `9a5c281c` sound: GO, no blocker, nothing high or medium. It goes into the build of the seventh try as it is.
+- Three low points may follow after the rehearsal; none holds anything (RESUME).
+- The start word is unchanged: R-S1's line that its runs on the corrections are done (about 16:25), or 16:30 at the latest. On it: the dry run and, if it passes with A1 from the model, the start at once.
+- Still owed after the start: the reading of row B3 and entry 9 of ACCEPTANCE.md (112).
+
+**The advising session's message of 15:47 (Fri 4 Dec): amendment 112 (row B3 and entry 9 of ACCEPTANCE.md).**
+- Row B3 and a new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` are on `origin/sprint/dec7` since 15:46 (commit 8a13d121). A-S1 reads them against its code after the rehearsal has started, not before.
+- A-S1's wording is kept where two reader agents found it true of the code at 69fe5de. They changed four things:
+  - B3 takes the factor from the term, which D0 writes;
+  - the term's form is checked in two steps: exactly one no-flow term by kind, form and when; then its id, read and tolerance;
+  - an unknown flow also covers a value that is not finite and a stream the case does not hold;
+  - the launcher takes tau from B3's record, the reading before the save, on every run.
+- A clause that is not true of the code goes into A-S1's note with its line of code, and the advising session corrects the page at once.
+- Two notes of the readers, no order: B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (107.1).
+- The start word is unchanged.
+
+**The advising session's messages of 15:40 and 15:43 (Fri 4 Dec): amendment 111, 111.3 and 111.7 (the dry run stays with the start word).**
+- 15:40: both suite readings of 69fe5de are clean (machine A: the same 24 names as b19600a; machine C: the same 129, with no new failure and no new error). The dry run might run ahead of the start word if it started no HYSYS and set no marker. A-S1 found that it writes the marker for about one second at its end, did not run it, and said so.
+- 15:43: the dry run stays with the start word. On the word: the dry run and, if it passes with A1 from the model, the start at once. The word comes when R-S1 reports its runs on its corrections done, and at 16:30 at the latest.
+- Machine C is not away tonight (Haochen's word of about 15:41), so nothing of the rehearsal is bound to a gap.
+
+**The advising session's message of 15:25 (Fri 4 Dec): amendment 109, 109.5 and 109.6 (the start word's latest time).**
+- The start word comes at 16:30 at the latest, not at 16:00, and earlier if R-S1's runs on machine A end earlier. R-S1 tests five corrections of its build for the closed loop on machine A before A-S1's marker.
+- The other conditions stand: the readers' GO holds, and the advising session's own suite on 69fe5de was at 86 per cent, with the runner's entry due at about 15:32.
+- `9a5c281c` is taken for the next build; the rehearsal stays on 69fe5de. Everything stays as prepared, and nothing starts before the word.
+
+**The advising session's messages of 14:58 and 15:02 (Fri 4 Dec): amendment 107, 107.1 (GO on both commits; one rule; what may follow) and amendment 108, 108.3 (one more condition for the start word).**
+- 14:58: the readers say GO on both of A-S1's commits in 69fe5de. The rehearsal waits for one clean suite reading, then the start word.
+  - One rule: a resume gives the flags in the same order and spelling as the start, since item 1 compares the overrides as a list. The line is kept as one stored line, and a resume takes only it.
+  - Item 1 demands the drill, `--deadline-min` at exactly 730, seed 1, `--arm engine`, `--live-llm` and the same A4 caps in every invocation. On the bench base the outlet code returns before any lookup.
+  - Five small points (a) to (e) may follow after the rehearsal's start, none before a try (RESUME). Two notes, no order: B5's missing absolute tolerance, and a chain run with the agents off.
+- 15:02: R-S1 builds a change of the bed search and runs its tests on machine A before A-S1's marker. The start word comes when the suite reading is clean and R-S1 says its runs are done, or at 16:00, whichever comes first. Nothing else changes; one line when the start script is ready.
+
+**The advising session's message of 14:46 (Fri 4 Dec): amendment 106, 106.3; the dress rehearsal brought forward to this afternoon.**
+- The build 69fe5de (cut 14:37:52) holds A-S1's two code commits. Machine C's runner reads it, the advising session runs its own suites on machine A, and four readers read the build's commits.
+- The rehearsal starts from 69fe5de when all three hold:
+  - one clean suite reading of the build stands;
+  - the readers report no blocker in A-S1's two commits and in B-S2's 26e8a51;
+  - the advising session's own run on machine A has ended.
+  It is expected between 15:30 and 16:00. Nothing starts before its start word: no marker, no dry run, no HYSYS, no model call.
+- Prepare now:
+  - the run worktree detached at the build;
+  - the start script and the dry run's line as A-S1's note at db3418a prepares them;
+  - a new run folder and the watchdog.
+  One line when ready, with the start script's path.
+- During the run, reports at: the dry run's result; the start; the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of the record check on the finished record. If no new row comes for 40 minutes, tell at once.
+- A rehearsal on the bench base, no attempt of record. From the marker on, no pytest on machine A for anybody. Item 2 goes on as far as it needs none.
 
 **The advising session's messages of 13:01, 13:22, 13:30, about 14:08 and about 14:21 (Fri 4 Dec): open point 16 built; 98.3, items 1 to 3; amendment 100; one push; the usage guard.**
 

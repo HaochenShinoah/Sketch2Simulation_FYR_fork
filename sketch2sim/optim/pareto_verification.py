@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 from collections.abc import Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from typing import Any, Protocol
@@ -374,6 +376,109 @@ def _candidate_ids(
     )
 
 
+UNCLAIMED_DIR = "verified_unclaimed"
+"""Where a case file that no ledger row claims is moved before its point is solved again (the
+advising session's order of 4 Dec, 98.3, item 2): ``<eval_id>.<n>.hsc``, n the first number not
+yet taken, in the search folder beside ``verified``."""
+UNCLAIMED_RECORD = "verified_unclaimed.jsonl"
+"""The record of such moves in the search folder: one line before each move, and one more if
+the move fails."""
+
+
+def _append_record_line(record_file: Path, line: Mapping[str, Any]) -> None:
+    """Append one JSON line to :data:`UNCLAIMED_RECORD`, flushed and synced to the disk. A last
+    line torn by a stop is closed first, so it stays one unreadable line of its own and never
+    joins the new one."""
+    data = (json.dumps(line, sort_keys=True) + "\n").encode("utf-8")
+    with record_file.open("a+b") as stream:
+        if stream.seek(0, os.SEEK_END) > 0:
+            stream.seek(-1, os.SEEK_END)
+            if stream.read(1) != b"\n":
+                data = b"\n" + data
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _set_aside_unclaimed(
+    folder: Path, case: Path, index: int, rows: Sequence[Row], run_id: Any
+) -> dict[str, Any]:
+    """Move aside a case that no ledger row claims (98.3, item 2), with its line in the record.
+
+    A verify solve saves ``verified/<eval_id>.hsc`` before E1 appends its ledger row, so a stop
+    between the two, a save that failed after writing part of the file, or a failed append
+    leaves a case that no row claims; every later verification refused it, and the run could
+    not be resumed without a hand edit. Called just before the point's verify solve: the line
+    of :data:`UNCLAIMED_RECORD` (the case's size and SHA-256 and its new name) is written and
+    synced first, then the file is moved, unchanged, into :data:`UNCLAIMED_DIR`, so no move
+    goes unrecorded. A stop between the line and the move leaves the case in place, and the
+    next verification writes a second line for the same move and makes it. A move that fails
+    adds a line that says so and stops the verification. A case that a ledger row claims, and
+    one that is not one ordinary file, are refused as before, with nothing written."""
+    if any(r.get("origin") == "verify" and r.get("verifies") == index for r in rows):
+        raise VerificationError(
+            f"refusing to set aside the case of subject {index}: a ledger row claims it"
+        )
+    if case.is_symlink() or not case.is_file() or case.stat().st_nlink != 1:
+        raise VerificationError(
+            f"refusing an aliased verify destination for subject {index}"
+        )
+    ordinary_path(case)  # also a redirect that is not a symbolic link
+    aside = ordinary_path(folder / UNCLAIMED_DIR, directory=True, allow_missing=True)
+    if aside.resolve() != folder.resolve() / UNCLAIMED_DIR or (
+        aside.exists() and not aside.is_dir()
+    ):
+        raise VerificationError(
+            f"refusing an aliased folder for the unclaimed case {index}"
+        )
+    record_file = ordinary_path(folder / UNCLAIMED_RECORD, allow_missing=True)
+    try:
+        data = case.read_bytes()
+    except OSError as error:  # e.g. a case that another process holds open
+        raise VerificationError(
+            f"the unclaimed case of subject {index} could not be read: {error}"
+        ) from error
+    aside.mkdir(exist_ok=True)
+    n = 1
+    target = aside / f"{index}.{n}.hsc"
+    while target.exists() or target.is_symlink():
+        n += 1
+        target = aside / f"{index}.{n}.hsc"
+    line = {
+        "event": "unclaimed_case_set_aside",
+        "subject": index,
+        "case": f"verified/{case.name}",
+        "moved_to": f"{UNCLAIMED_DIR}/{target.name}",
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "run_id": run_id,
+        "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "why": "no ledger row claims it: a verify solve saved it and no row followed (a stop "
+        "between the save and the row, a failed save or a failed append); it is moved "
+        "aside before the point is solved again",
+    }
+    _append_record_line(record_file, line)
+    try:
+        case.rename(target)
+    except OSError as error:  # e.g. a case that another process still holds open
+        _append_record_line(
+            record_file,
+            {
+                "event": "unclaimed_case_not_moved",
+                "subject": index,
+                "case": line["case"],
+                "moved_to": line["moved_to"],
+                "error": str(error),
+                "run_id": run_id,
+                "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
+        )
+        raise VerificationError(
+            f"the unclaimed case of subject {index} could not be moved aside: {error}"
+        ) from error
+    return line
+
+
 def _verified_case_exists(folder: Path, subject_id: int) -> bool:
     case = folder / "verified" / f"{subject_id}.hsc"
     return (
@@ -405,11 +510,10 @@ def _read_new_verify(
     if (
         case_folder.resolve() != record.folder.resolve() / "verified"
         or (case_folder.exists() and not case_folder.is_dir())
-        or case.exists()
         or case.is_symlink()
     ):
         raise VerificationError(
-            f"refusing an aliased verify destination or an unclaimed case for subject {index}"
+            f"refusing an aliased verify destination for subject {index}"
         )
     request = port.check_request("verify", index)
     if not isinstance(request, Request) or (
@@ -422,6 +526,10 @@ def _read_new_verify(
         raise VerificationError(
             "the bound C0 invocation changed before the verify solve"
         )
+    # an unclaimed case: recorded and moved aside after every check of this side, just
+    # before its point is solved again (98.3, item 2)
+    if case.exists():
+        _set_aside_unclaimed(record.folder, case, index, rows, port.run_id)
     result = port.evaluate(request)
     fresh = record.producing_rows(base, spec.held)
     if (
