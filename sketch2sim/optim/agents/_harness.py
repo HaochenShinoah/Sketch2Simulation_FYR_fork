@@ -24,6 +24,10 @@ calls not switched on).
 Files in ``ctx.log_dir`` (``<run folder>/agents``):
 
 - ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``);
+- ``llm_answers.jsonl``: one line per live try (``ANSWER_FIELDS``): the model name and the
+  response id that the API answered with (amendment 57, 57.5). They are in a file of their
+  own because the prompt audit searches ``llm_calls.jsonl`` and the ``*.json`` files of this
+  folder as prompt text;
 - ``<agent>_<call_id>.json``: one record per agent call (format ``RECORD_FORMAT``): the
   source (``llm`` or ``fallback``), the fallback reason, the tries, the accepted answer or
   the fallback value, and the transcript (system prompt, each try's user prompt and answer
@@ -44,6 +48,18 @@ agent ``reader`` (the reader call of B-S1's value agent), and for the agent ``bu
 the call's context carries ``book`` = ``"open"`` (an open-book run, RULES.md rule 23);
 every other agent refuses an image (RULES.md rule 16). The call record names the book.
 
+The answered model and the response id: ``llm.complete`` returns an ``LLMResult`` that names
+only the requested model and drops the response object. At the first live try of a process
+(never at import), and again at each live try where they are gone, the harness puts a
+pass-through wrapper on the two functions of the fork's ``sketch2sim.llm`` that receive the
+response object (``ANSWER_WRAPPED``); no file of the fork changes. Each wrapper returns what
+the wrapped function returned and raises what it raised. It reads ``model`` and ``id`` of
+the response into the slot of the live try that runs in its thread, and leaves alone a
+thread with no open slot (the fork's own pipeline, or any call outside a live try). In
+background mode the create call gives the id and the polled final response the model. A
+capture that fails, or a write of ``llm_answers.jsonl`` that fails, changes nothing else of
+the call.
+
 The log holds no key and no request header: prompts are the agents' own texts, and an
 error text is cut short and has anything shaped like a key or a bearer token removed.
 """
@@ -59,6 +75,7 @@ import re
 import secrets
 import statistics
 import subprocess
+import sys
 import threading
 import time
 from collections import Counter
@@ -91,6 +108,7 @@ BOOKS = ("closed", "open")
 """The values of ``AgentContext.book``; None is a closed-book run."""
 
 LOG_FILE = "llm_calls.jsonl"
+ANSWERS_FILE = "llm_answers.jsonl"
 PIN_FILE = "model_pin.json"
 RECORD_FORMAT = "b-s2-agent-record-1"
 PIN_FORMAT = "b-s2-pin-1"
@@ -146,6 +164,16 @@ TRY_FIELDS = (
 ``deadline_s``, ``n_images``, ``llm_duration_s``, ``error_class`` and
 ``harness_version``). ``duration_s`` is the harness's wall time of the try;
 ``llm_duration_s`` is the model layer's own figure when an answer came back."""
+
+ANSWER_FIELDS = ("call_id", "try", "answered_model", "response_id")
+"""The fields of one line of ``llm_answers.jsonl`` (amendment 57, 57.5): the model name and
+the response id that the API answered with, each null when no response object came back (a
+deadline, an error before the response). A try that failed after a response came back (a
+refusal, a cut answer, a failed status) keeps both."""
+
+ANSWER_WRAPPED = ("_invoke_with_param_fallback", "_wait_for_background_response")
+"""The two functions of the fork's ``sketch2sim.llm`` that receive the response object; the
+first returns ``(response, stripped params)``, the second the polled final response."""
 
 PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_version", "live")
 """The pin entry's fields that a later call of the same agent must repeat."""
@@ -541,6 +569,82 @@ def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
             raise PinMismatch(f"{agent}: the call does not keep the folder's pin ({shown})")
 
 
+# -- the answered model and the response id (amendment 57, 57.5) ----------------------
+
+_ANSWER_RETURNS_PAIR = {"_invoke_with_param_fallback": True, "_wait_for_background_response": False}
+_ANSWER_MARK = "_b_s2_answer_wrapper"
+_answers = threading.local()
+"""``slot``: the dict of the live try that runs in this thread, while its call runs."""
+_answer_wrap_lock = threading.Lock()
+
+
+def _note_answer(response: Any) -> None:
+    """Read ``model`` and ``id`` of ``response`` into the open slot of this thread. A thread
+    with no open slot is left alone; a field that cannot be read is not set."""
+    slot = getattr(_answers, "slot", None)
+    if slot is None:
+        return
+    for field, attribute in (("answered_model", "model"), ("response_id", "id")):
+        try:
+            value = getattr(response, attribute, None)
+        except Exception:  # a property that raises: this field stays null
+            continue
+        if isinstance(value, str) and value:
+            slot[field] = value
+
+
+def _answer_wrapper(function: Callable[..., Any], returns_pair: bool) -> Callable[..., Any]:
+    """A pass-through wrapper of one function of the model layer: it returns what ``function``
+    returned and raises what it raised, untouched; a capture that fails changes nothing."""
+
+    @functools.wraps(function)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        returned = function(*args, **kwargs)
+        try:
+            _note_answer(returned[0] if returns_pair else returned)
+        except Exception:  # the capture never changes the call (57.5, item 4 (a))
+            pass
+        return returned
+
+    setattr(wrapper, _ANSWER_MARK, True)
+    return wrapper
+
+
+def _ensure_answer_wrappers() -> None:
+    """Put the wrappers on the model layer where they are not in place: at the first live try
+    of a process and at each live try after it, because another wrapper (L0's
+    ``live_check.AnsweredModel``) puts back what it found. Never at import."""
+    with _answer_wrap_lock:
+        for name in ANSWER_WRAPPED:
+            found = getattr(llm, name, None)
+            if callable(found) and not getattr(found, _ANSWER_MARK, False):
+                setattr(llm, name, _answer_wrapper(found, _ANSWER_RETURNS_PAIR[name]))
+
+
+def answer_wrappers_in_place() -> bool:
+    """Whether both wrappers of the answered model are on the model layer now."""
+    return all(getattr(getattr(llm, name, None), _ANSWER_MARK, False) for name in ANSWER_WRAPPED)
+
+
+def _write_answer(log_dir: Path, call_id: str, attempt: int, slot: Mapping[str, Any]) -> None:
+    """The line of ``ANSWERS_FILE`` for one live try. A write that fails is named on stderr
+    and changes nothing else of the call (57.5, item 4 (a))."""
+    try:
+        seen = dict(slot)
+        line = {
+            "call_id": call_id,
+            "try": attempt,
+            "answered_model": seen.get("answered_model"),
+            "response_id": seen.get("response_id"),
+        }
+        _append_line(log_dir / ANSWERS_FILE, line)
+    except Exception as error:
+        try:
+            print(f"[optim harness] {ANSWERS_FILE} not written: {type(error).__name__}", file=sys.stderr)
+        except Exception:
+            pass
+
+
 # -- the call ------------------------------------------------------------------------
 
 
@@ -693,21 +797,28 @@ def run_agent(
         ):
             budget_stop = True  # this try could not end inside the call's budget
             break
+        answer_slot: dict[str, Any] | None = {} if live else None  # each try opens its slot empty
+        if live:
+            _ensure_answer_wrappers()
         stamp = _utc_now()
         clock = time.monotonic()
 
-        def call_once(prompt_text: str = prompt) -> llm.LLMResult:
-            return caller(
-                settings["model"],
-                system_prompt,
-                prompt_text,
-                images_b64=images,
-                json_schema=schema,
-                schema_name=schema_name,
-                max_output_tokens=settings["max_output_tokens"],
-                reasoning_effort=settings["effort"],
-                log_label=f"optim_{agent}",
-            )
+        def call_once(prompt_text: str = prompt, slot: dict[str, Any] | None = answer_slot) -> llm.LLMResult:
+            _answers.slot = slot  # the try's own thread (``_invoke``): its slot, open while the call runs
+            try:
+                return caller(
+                    settings["model"],
+                    system_prompt,
+                    prompt_text,
+                    images_b64=images,
+                    json_schema=schema,
+                    schema_name=schema_name,
+                    max_output_tokens=settings["max_output_tokens"],
+                    reasoning_effort=settings["effort"],
+                    log_label=f"optim_{agent}",
+                )
+            finally:
+                _answers.slot = None
 
         kind, payload = _invoke(call_once, settings["deadline_s"])
         duration = round(time.monotonic() - clock, 3)
@@ -768,6 +879,8 @@ def run_agent(
         )
         with _write_lock:
             _append_line(log_dir / LOG_FILE, {key: tries[-1][key] for key in TRY_FIELDS})
+            if answer_slot is not None:  # after the line of llm_calls.jsonl, under the same lock
+                _write_answer(log_dir, call_id, attempt, answer_slot)
         if outcome == ACCEPTED:
             break
         prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
@@ -1100,6 +1213,9 @@ __all__ = [
     "ACCEPTED",
     "AGENT_ERROR",
     "AGENT_PIN",
+    "ANSWERS_FILE",
+    "ANSWER_FIELDS",
+    "ANSWER_WRAPPED",
     "AgentContext",
     "AgentOutcome",
     "BOOKS",
@@ -1125,6 +1241,7 @@ __all__ = [
     "PinMismatch",
     "REJECTED",
     "TRY_FIELDS",
+    "answer_wrappers_in_place",
     "code_commit",
     "configured_model",
     "find_record",

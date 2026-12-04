@@ -3,13 +3,22 @@ B-S2 item 3). A fake model only: no test calls the model (``no_live_llm``)."""
 
 from __future__ import annotations
 
+import fnmatch
+import inspect
 import json
+import os
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from sketch2sim import config, llm
 from sketch2sim.optim.agents import _harness as h
+from sketch2sim.optim.agents import live_check
 from sketch2sim.optim.agents._harness import (
     AgentContext,
     HarnessError,
@@ -552,3 +561,430 @@ def test_the_guard_blocks_the_model_layer():
         llm.chat("m", None, "u")
     with pytest.raises(AssertionError, match="live LLM call in a test"):
         llm.get_client()
+
+
+# -- the answered model and the response id: agents/llm_answers.jsonl (amendment 57, 57.5) ------
+
+REAL_COMPLETE = llm.complete  # the fork's own, taken at import (the guard replaces it in each test)
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LAYER = ("_invoke_with_param_fallback", "_wait_for_background_response")
+CONFIGURED = ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
+              "INSTANTIATION_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL")
+RESPONSE = SimpleNamespace(model="model-z-2026-01-01", id="resp_1")
+TOO_BIG = {"choice": "left", "size": 20.0, "note": None}
+
+
+@pytest.fixture(autouse=True)
+def _layer_left_as_found(monkeypatch):
+    """Each test of this file leaves the two functions of the model layer that the answers'
+    wrappers wrap as it found them: monkeypatch puts back what it found."""
+    for name in LAYER:
+        monkeypatch.setattr(llm, name, getattr(llm, name))
+
+
+def as_live(monkeypatch, complete=None):
+    """Both live switches, as outside pytest; ``complete`` stands in for ``llm.complete``."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv(h.LIVE_ENV, "1")
+    for name in CONFIGURED:
+        monkeypatch.setattr(config, name, "configured-model")
+    if complete is not None:
+        monkeypatch.setattr(llm, "complete", complete)
+
+
+def layer_stand_ins(monkeypatch):
+    """Stand-ins for the layer's two functions that see the response object, so that no test
+    wraps the fork's own: the first returns what its ``call`` returns; the second returns its
+    ``client`` argument, where the stand-in of ``complete`` passes the final response."""
+
+    def invoke(call, kwargs, model):
+        return call(**kwargs), []
+
+    def wait(client, response, model, log_label, started):
+        return client
+
+    monkeypatch.setattr(llm, "_invoke_with_param_fallback", invoke)
+    monkeypatch.setattr(llm, "_wait_for_background_response", wait)
+    return invoke, wait
+
+
+def step(create=None, final=None, answer=GOOD, error=None, before=None):
+    """One try of ``through_layer``: ``create`` is the response of the create call (None: the
+    try never reaches the layer), ``final`` the polled final response (background mode),
+    ``error`` an exception raised after the layer, ``before`` a callable run first."""
+    return SimpleNamespace(create=create, final=final, answer=answer, error=error, before=before)
+
+
+def through_layer(*steps):
+    """A stand-in for ``llm.complete``: each try passes its response objects through the
+    layer's two functions in the order of ``complete``, then answers or raises."""
+    queue, lock = list(steps), threading.Lock()
+
+    def complete(model, system_prompt, user_prompt, **kwargs):
+        with lock:
+            item = queue.pop(0)
+        if item.before is not None:
+            item.before()
+        if item.create is not None:
+            raw, _ = llm._invoke_with_param_fallback(lambda **_: item.create, {}, model)
+            if item.final is not None:
+                llm._wait_for_background_response(item.final, raw, model, None, 0.0)
+        if item.error is not None:
+            raise item.error
+        return result(item.answer, model=model)
+
+    return complete
+
+
+def answers(log_dir: Path):
+    path = log_dir / "llm_answers.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+
+
+def answer_line(out, attempt, model, response_id):
+    return {"call_id": out.call_id, "try": attempt, "answered_model": model, "response_id": response_id}
+
+
+class Watched:
+    """A response object that records each attribute read of ``model`` and ``id``."""
+
+    def __init__(self, **values):
+        self.values, self.read = values, []
+
+    def __getattr__(self, name):
+        self.read.append(name)
+        if name in self.values:
+            return self.values[name]
+        raise AttributeError(name)
+
+
+class Unreadable:
+    """A response object whose model cannot be read."""
+
+    id = "resp_u"
+
+    @property
+    def model(self):
+        raise RuntimeError("no model here")
+
+
+def test_the_answers_file_its_fields_and_the_two_functions_of_the_layer():
+    assert h.ANSWERS_FILE == "llm_answers.jsonl" and h.ANSWERS_FILE != h.LOG_FILE
+    assert not fnmatch.fnmatch(h.ANSWERS_FILE, "*.json")  # the prompt audit reads llm_calls.jsonl and agents/*.json
+    assert h.ANSWER_FIELDS == ("call_id", "try", "answered_model", "response_id")
+    assert not {"answered_model", "response_id"} & set(h.TRY_FIELDS)
+    assert (h.HARNESS_VERSION, h.RECORD_FORMAT) == ("b-s2-1", "b-s2-agent-record-1")  # pins kept (57.5, item 7)
+    assert h.ANSWER_WRAPPED == LAYER
+    assert list(inspect.signature(llm._invoke_with_param_fallback).parameters) == ["call", "kwargs", "model"]
+    assert list(inspect.signature(llm._wait_for_background_response).parameters) == [
+        "client", "response", "model", "log_label", "started"]
+
+
+def test_the_wrappers_are_not_put_in_place_at_import():
+    """A fresh process that imports every module of the agents' package finds the layer's two
+    functions as the fork has them."""
+    code = (
+        "import importlib, pkgutil\n"
+        "import sketch2sim.optim.agents as package\n"
+        "for module in pkgutil.iter_modules(package.__path__):\n"
+        "    importlib.import_module(f'sketch2sim.optim.agents.{module.name}')\n"
+        "from sketch2sim import llm\n"
+        "from sketch2sim.optim.agents import _harness as h\n"
+        "print(h.answer_wrappers_in_place(), [getattr(llm, n).__qualname__ for n in h.ANSWER_WRAPPED])\n"
+    )
+    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
+    done = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, env=env, capture_output=True,
+                          text=True, timeout=120, check=False)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == "False ['_invoke_with_param_fallback', '_wait_for_background_response']"
+
+
+def test_the_wrappers_go_in_place_at_the_first_live_try_and_not_by_a_fake_call(tmp_path, monkeypatch):
+    invoke, wait = layer_stand_ins(monkeypatch)
+    assert not h.answer_wrappers_in_place()
+    fake_dir = tmp_path / "fake" / "agents"
+    call(AgentContext(log_dir=fake_dir, call=ScriptedModel(GOOD)))
+    assert not h.answer_wrappers_in_place()
+    assert not (fake_dir / "llm_answers.jsonl").exists()  # a fake call writes no line
+    as_live(monkeypatch, through_layer(step(RESPONSE)))
+    live_dir = tmp_path / "live" / "agents"
+    out = call(AgentContext(log_dir=live_dir, live=True))
+    assert out.source == "llm" and h.answer_wrappers_in_place()
+    assert llm._invoke_with_param_fallback.__wrapped__ is invoke
+    assert llm._wait_for_background_response.__wrapped__ is wait
+    assert answers(live_dir) == [answer_line(out, 1, "model-z-2026-01-01", "resp_1")]
+
+
+def test_the_harness_puts_its_wrappers_back_at_each_live_try(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE), step(SimpleNamespace(model="model-y", id="resp_2"))))
+    first = call(AgentContext(log_dir=log_dir, live=True))
+    layer_stand_ins(monkeypatch)  # the layer's functions are put back, as AnsweredModel's exit does
+    assert not h.answer_wrappers_in_place()
+    second = call(AgentContext(log_dir=log_dir, live=True))
+    assert h.answer_wrappers_in_place()
+    assert answers(log_dir) == [answer_line(first, 1, "model-z-2026-01-01", "resp_1"),
+                                answer_line(second, 1, "model-y", "resp_2")]
+
+
+def test_a_wrapper_returns_and_raises_what_the_wrapped_function_does(monkeypatch):
+    pair, final, error, seen = (RESPONSE, ["reasoning"]), SimpleNamespace(model="m-final"), RuntimeError("boom"), []
+
+    def invoke(call, kwargs, model):
+        seen.append((call, kwargs, model))
+        if model == "raise":
+            raise error
+        return pair
+
+    def wait(client, response, model, log_label, started):
+        seen.append((client, response, model, log_label, started))
+        if model == "raise":
+            raise error
+        return final
+
+    monkeypatch.setattr(llm, "_invoke_with_param_fallback", invoke)
+    monkeypatch.setattr(llm, "_wait_for_background_response", wait)
+    h._ensure_answer_wrappers()  # as at a live try
+    assert h.answer_wrappers_in_place()
+    a_call, a_kwargs = object(), {"k": 1}
+    assert llm._invoke_with_param_fallback(a_call, a_kwargs, "m") is pair
+    assert seen[-1][0] is a_call and seen[-1][1] is a_kwargs and seen[-1][2] == "m"
+    assert llm._invoke_with_param_fallback(call=a_call, kwargs=a_kwargs, model="m") is pair
+    assert llm._wait_for_background_response(a_call, RESPONSE, "m", "label", 1.5) is final
+    assert seen[-1] == (a_call, RESPONSE, "m", "label", 1.5)
+    with pytest.raises(RuntimeError) as raised:
+        llm._invoke_with_param_fallback(a_call, a_kwargs, "raise")
+    assert raised.value is error
+    with pytest.raises(RuntimeError) as raised:
+        llm._wait_for_background_response(a_call, RESPONSE, "raise", None, 0.0)
+    assert raised.value is error
+
+
+def test_a_thread_with_no_open_slot_is_left_alone(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    h._ensure_answer_wrappers()
+    response = Watched(model="model-w", id="resp_w")
+    assert llm._invoke_with_param_fallback(lambda **_: response, {}, "m")[0] is response
+    assert llm._wait_for_background_response(response, response, "m", None, 0.0) is response
+    assert response.read == []  # no try runs in this thread: the response is not read
+    watched = Watched(model="model-w", id="resp_w")
+    as_live(monkeypatch, through_layer(step(watched)))
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert watched.read == ["model", "id"]
+    assert answers(log_dir) == [answer_line(out, 1, "model-w", "resp_w")]
+
+
+def test_each_try_opens_its_slot_empty(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE, answer=TOO_BIG), step(None)))
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert out.source == "llm" and out.tries == 2
+    assert answers(log_dir) == [answer_line(out, 1, "model-z-2026-01-01", "resp_1"), answer_line(out, 2, None, None)]
+
+
+def test_a_capture_that_raises_leaves_the_call_as_it_was(tmp_path, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(Unreadable()), step(RESPONSE)))
+    first_dir, second_dir = tmp_path / "a" / "agents", tmp_path / "b" / "agents"
+    first = call(AgentContext(log_dir=first_dir, live=True))
+
+    def broken(response):
+        raise RuntimeError("the capture failed")
+
+    monkeypatch.setattr(h, "_note_answer", broken)
+    second = call(AgentContext(log_dir=second_dir, live=True))
+    for out, folder in ((first, first_dir), (second, second_dir)):
+        assert out.source == "llm" and out.value == ("left", 2.0) and out.tries == 1
+        (line,) = lines(folder)
+        assert set(line) == set(h.TRY_FIELDS) and line["outcome"] == "accepted" and line["validation_errors"] == []
+        assert record(folder, out)["source"] == "llm"
+    assert answers(first_dir) == [answer_line(first, 1, None, "resp_u")]  # the field that can be read is kept
+    assert answers(second_dir) == [answer_line(second, 1, None, None)]
+
+
+def test_a_failed_write_of_the_answers_file_leaves_the_call_as_it_was(log_dir, monkeypatch, capsys):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE)))
+    append = h._append_line
+
+    def refuse_answers(path, payload):
+        if Path(path).name == "llm_answers.jsonl":
+            raise OSError("disk full")
+        append(path, payload)
+
+    monkeypatch.setattr(h, "_append_line", refuse_answers)
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert out.source == "llm" and out.value == ("left", 2.0)
+    (line,) = lines(log_dir)
+    assert line["outcome"] == "accepted" and set(line) == set(h.TRY_FIELDS)
+    assert record(log_dir, out)["source"] == "llm"
+    assert not (log_dir / "llm_answers.jsonl").exists()
+    assert "llm_answers.jsonl not written: OSError" in capsys.readouterr().err
+
+
+def test_the_answers_line_is_written_under_the_lock_after_the_line_of_llm_calls(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE, answer=TOO_BIG), step(RESPONSE)))
+    append, order = h._append_line, []
+
+    def watched_append(path, payload):
+        order.append((Path(path).name, h._write_lock.locked()))
+        append(path, payload)
+
+    monkeypatch.setattr(h, "_append_line", watched_append)
+    call(AgentContext(log_dir=log_dir, live=True))
+    assert order == [("llm_calls.jsonl", True), ("llm_answers.jsonl", True)] * 2
+
+
+def test_the_answered_model_and_the_response_id_reach_their_own_file(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE)))
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    (line,) = answers(log_dir)
+    assert line == answer_line(out, 1, "model-z-2026-01-01", "resp_1")
+    assert list(line) == list(h.ANSWER_FIELDS)
+    (calls_line,) = lines(log_dir)
+    assert set(calls_line) == set(h.TRY_FIELDS)  # the lines of llm_calls.jsonl keep their keys
+    for path in [log_dir / h.LOG_FILE, *log_dir.glob("*.json")]:  # what the prompt audit reads
+        text = path.read_text(encoding="utf-8")
+        assert "resp_1" not in text and "model-z-2026-01-01" not in text, path.name
+
+
+def test_in_background_mode_the_id_of_the_create_call_and_the_model_of_the_final_response(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    create = SimpleNamespace(model="model-z", id="resp_bg", status="queued")
+    final = SimpleNamespace(model="model-z-2026-01-01", status="completed")  # no id here
+    as_live(monkeypatch, through_layer(step(create, final)))
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert answers(log_dir) == [answer_line(out, 1, "model-z-2026-01-01", "resp_bg")]
+
+
+def test_without_a_response_object_both_fields_are_null(log_dir, monkeypatch):
+    """An error before the layer, a deadline and a try that never reaches the layer: each try
+    gets its line, with both fields null. The late response of the timed-out try goes into
+    that try's own slot and into no line."""
+    layer_stand_ins(monkeypatch)
+    release, late = threading.Event(), Watched(model="model-late", id="resp_late")
+    as_live(monkeypatch, through_layer(
+        step(None, error=llm.LLMError("connection refused")),
+        step(late, before=lambda: release.wait(10)),
+        step(None),
+    ))
+    try:
+        out = call(AgentContext(log_dir=log_dir, live=True, deadline_s=0.2))
+    finally:
+        release.set()
+    assert [x["outcome"] for x in lines(log_dir)] == ["llm_error", "deadline", "accepted"]
+    deadline = time.monotonic() + 10
+    while late.read != ["model", "id"] and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert late.read == ["model", "id"]  # the late response was read, into the timed-out try's slot
+    assert answers(log_dir) == [answer_line(out, n, None, None) for n in (1, 2, 3)]
+
+
+def test_a_try_that_fails_after_a_response_came_back_keeps_both_fields(log_dir, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    as_live(monkeypatch, through_layer(step(RESPONSE, error=llm.LLMError("the model refused")),
+                                       step(SimpleNamespace(model="model-y", id="resp_2"))))
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert [x["outcome"] for x in lines(log_dir)] == ["llm_error", "accepted"]
+    assert answers(log_dir) == [answer_line(out, 1, "model-z-2026-01-01", "resp_1"),
+                                answer_line(out, 2, "model-y", "resp_2")]
+
+
+def test_two_calls_in_two_threads_keep_their_own_values(tmp_path, monkeypatch):
+    layer_stand_ins(monkeypatch)
+    both_created = threading.Barrier(2, timeout=10)
+    responses = {
+        "Call L.": (SimpleNamespace(model="model-l", id="resp_l"), SimpleNamespace(model="model-l-final")),
+        "Call R.": (SimpleNamespace(model="model-r", id="resp_r"), SimpleNamespace(model="model-r-final")),
+    }
+
+    def complete(model, system_prompt, user_prompt, **kwargs):
+        create, final = responses[user_prompt]
+        raw, _ = llm._invoke_with_param_fallback(lambda **_: create, {}, model)
+        both_created.wait()  # each thread has noted its create call before either polls
+        llm._wait_for_background_response(final, raw, model, None, 0.0)
+        return result(GOOD, model=model)
+
+    as_live(monkeypatch, complete)
+    outs, errors = {}, []
+
+    def run(prompt):
+        try:
+            outs[prompt] = call(AgentContext(log_dir=tmp_path / prompt[5] / "agents", live=True), user_prompt=prompt)
+        except BaseException as error:  # noqa: BLE001 - shown by the assert below
+            errors.append(error)
+
+    threads = [threading.Thread(target=run, args=(prompt,)) for prompt in responses]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert errors == []
+    assert answers(tmp_path / "L" / "agents") == [answer_line(outs["Call L."], 1, "model-l-final", "resp_l")]
+    assert answers(tmp_path / "R" / "agents") == [answer_line(outs["Call R."], 1, "model-r-final", "resp_r")]
+
+
+@pytest.mark.parametrize("earlier_call", [False, True])
+def test_a_call_while_answered_model_is_in_place_and_a_later_call_after_its_block(log_dir, monkeypatch, earlier_call):
+    """L0's AnsweredModel wraps the same two functions for one block and puts back what it
+    found. The harness's wrappers work inside the block and again after it, whether or not
+    they were in place when the block began."""
+    layer_stand_ins(monkeypatch)
+    steps = [step(SimpleNamespace(model="model-0", id="resp_0"))] if earlier_call else []
+    steps += [step(SimpleNamespace(model="model-1", id="resp_1"), SimpleNamespace(model="model-1-final")),
+              step(SimpleNamespace(model="model-2", id="resp_2"))]
+    as_live(monkeypatch, through_layer(*steps))
+    outs = [call(AgentContext(log_dir=log_dir, live=True))] if earlier_call else []
+    with live_check.AnsweredModel() as answered:
+        outs.append(call(AgentContext(log_dir=log_dir, live=True)))
+    assert answered.ids == ["model-1", "model-1-final"]
+    outs.append(call(AgentContext(log_dir=log_dir, live=True)))
+    assert h.answer_wrappers_in_place()
+    expected = [("model-0", "resp_0")] if earlier_call else []
+    expected += [("model-1-final", "resp_1"), ("model-2", "resp_2")]
+    assert answers(log_dir) == [answer_line(out, 1, m, r) for out, (m, r) in zip(outs, expected)]
+
+
+def fake_response(**values):
+    """A response object of the Responses API as the fork's ``complete`` reads it."""
+    base = {"output_text": json.dumps(GOOD), "status": "completed", "incomplete_details": None,
+            "output": [], "usage": None, "error": None}
+    return SimpleNamespace(**{**base, **values})
+
+
+@pytest.mark.parametrize("api, background", [("responses", False), ("responses", True), ("chat", False)])
+def test_through_the_forks_own_complete_with_a_stand_in_client(log_dir, monkeypatch, api, background):
+    """The fork's own ``llm.complete`` passes its response objects through the two wrapped
+    functions, on both APIs and in background mode (a stand-in client: nothing leaves the
+    process)."""
+    deleted = []
+    final = fake_response(id="resp_real", model="model-z-2026-01-01")
+    create = fake_response(id="resp_real", model="model-z", status="queued", output_text="") if background else final
+    chat_answer = SimpleNamespace(
+        id="chatcmpl_real", model="model-z-2026-01-01", usage=None,
+        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(GOOD), refusal=None),
+                                 finish_reason="stop")],
+    )
+    client = SimpleNamespace(
+        responses=SimpleNamespace(create=lambda **_: create, retrieve=lambda response_id: final,
+                                  delete=deleted.append, cancel=lambda response_id: None),
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: chat_answer)),
+    )
+    as_live(monkeypatch, REAL_COMPLETE)
+    monkeypatch.setattr(llm, "get_client", lambda: client)
+    monkeypatch.setattr(llm, "_call_log_path", None)
+    monkeypatch.setattr(config, "OPENAI_API_MODE", api)
+    monkeypatch.setattr(config, "LLM_BACKGROUND", background)
+    monkeypatch.setattr(config, "OPENAI_STORE", False)
+    monkeypatch.setattr(config, "LLM_POLL_INTERVAL", 0.0)
+    out = call(AgentContext(log_dir=log_dir, live=True))
+    assert out.source == "llm" and out.value == ("left", 2.0)
+    response_id = "chatcmpl_real" if api == "chat" else "resp_real"
+    assert answers(log_dir) == [answer_line(out, 1, "model-z-2026-01-01", response_id)]
+    assert deleted == (["resp_real"] if background else [])
+    (line,) = lines(log_dir)
+    assert set(line) == set(h.TRY_FIELDS) and line["api"] == api
