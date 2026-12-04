@@ -1,5 +1,32 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## A-S1's review of A-S3's and A-S2's held commits for the planned restart (the message of 00:34, item 3; Fri 4 Dec, written from 02:04 by the clock; read only; tests on an export of the side build in A-S1's scratch folder, no marker standing)
+
+**A-S1 AGREES WITH BOTH HELD COMMITS AS THEY ARE. NO CHANGE IS ASKED.** Both were read in the side build f084bd3, where the advising session laid them over 6da4cf3; the ids are taken from there, ahead of the advising session's line:
+- A-S3's b8f8c58, on its local `sprint/a-s3-recycle-held`; in the side build, 8ee0c16. Patch id `e0d6522c0488664688a7df9ba290be92568f0eac` for both. It changes `hysys/session.py` and `tests/optim/test_a4_correction.py`.
+- A-S2's 7a2cf6c, on its local `sprint/a-s2-recycle-held`; in the side build, ed7fea8. Patch id `583c50b5db43363d69015e6661203b27eb1b66e5` for both, the one A-S2's note names. It changes `evaluator.py` and `tests/optim/test_screening_engine.py`. A-S1 read 7a2cf6c from 01:11.
+
+- AGAINST A-S1'S PROPOSAL (a202393; the section "Where F1's growing time a point goes, and one proposal" below):
+  - The count is reset at each start. A-S3 counts every open once `Activate` has returned, the first open after a start included, so each process opens exactly 25 cases and the next reopen comes in a new process.
+  - The recycle ends the session's own process as `restart()` does, writes the record `recycle` and starts through the session's own `start()`. Under the launcher that is `CopySession.start`, with the watchdog's start bound; the new id reaches the marker through `on_pid`.
+  - It leaves no case open, and leaves `restarts_without_solve` and `completed_solve()` alone. It checks no limit and waits for nothing.
+  - E1 recycles first in `_prepare`, before `_open`. It does so only when a reopen of `base.hsc` comes anyway, with one helper (`_reopen_due`) for both the reopen and the recycle, and outside any deadline.
+  - A refused or timed-out start leaves no application, and G1's counted restart takes over.
+  - No row field and no G1 event come from a planned restart. `EVALUATION_CODE_VERSION` stays "4" (6da4cf3 and f084bd3), so both runs of the check give one search id.
+  - One change against the proposal, agreed beforehand with A-S3 (1bff9c4, point 3): the record `recycle` names the old process and its `opens`, and the new id comes in the next record `start`. A-S1's `record_check.SESSION_ENDS` takes `recycle` for this (f084bd3).
+- AGAINST A-S3'S NEEDED CHANGE (59.4, item 4; never recycle a dead process): `recycle()` first asks the census (`_own_runs`) whether the own process still runs with its recorded start time. If not, or if the census cannot tell, nothing is ended or started, no record is written, and it returns False. The reopen then meets the crash as it would today, with its row, G1's count and A4's question.
+  - A hung process cannot quit cleanly: a `Quit` that raised, or that the Quit watchdog had to end, raises SessionTimeout with no application. That is G1's path again.
+- AGAINST A-S2'S FOUR CHANGES (its answer (a), 1 to 4, in its note):
+  1. the place and the one helper, as above;
+  2. never on a process that is gone or hung, as above;
+  3. none before M2's first E1 point is admitted, and none on a session without an int `opens_since_start` and a callable `recycle`, each read once. `CopySession` passes both through: it is a direct subclass with no proxy, as A-S1's test (1) shows;
+  4. K = `RECYCLE_AFTER_OPENS` = 25 is a constant in `evaluator.py` beside `ENERGY_PLAUSIBILITY_K`, in `__all__`, and not a key of the workbook.
+- TESTS ON AN EXPORT OF f084bd3 (no marker stood; nothing in the repo or the code folders touched):
+  - A-S1's two files (`test_run_search_recycle.py`, `test_record_check.py`), 01:55:06 to 01:55:30: 107 passed. Test (3) ran in full on A-S3's real `recycle()`, with no skip.
+  - A-S3's `test_a4_correction.py`, A-S2's `test_screening_engine.py`, the frozen `test_hysys_session.py` (unchanged against 6da4cf3) and `test_evaluator.py`, 01:56:18 to 01:59:13: 1061 passed, 1 skipped (the stored bench point, which an export does not hold).
+  - `test_pareto_verification.py` and `test_engine_four_phase.py`, 01:59:41 to 02:02:31: 263 passed. In these files A-S2 found the tests that open more than 25 cases in one fake process, so A-S3's recycle runs on the fake there.
+- WHAT THE CHECK ON HYSYS CAN STILL MEET (a risk to its reading, not a fault): a recycle whose `Quit` is not clean goes down G1's counted path. A G1 restart in run 1 only reads NEITHER, and the advising session rules.
+
 ## The agents-on bench search at the profile 220 / 4 / 24: its line, prepared (the advising session's message after amendment 60, point 4; Fri 4 Dec, written from 01:40 by the clock; read only; nothing started)
 
 **THE LINE, FROM `C:\work\wt_a_runs` AT THE BUILD THE ADVISING SESSION NAMES AFTER THE CHECK. F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE BY RULE 24 IS 1275 MIN, FROM THE SMOKE'S RATES WITH THE PLANNED RESTART. ITS REVIEW AGENT'S VERDICT: PENDING (written here when in).**
@@ -1526,7 +1553,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40 and 01:55; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55 and 02:06; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE ABOUT 00:34 ON FRI 4 DEC, HAOCHEN'S WORD ON THE PLANNED RESTART ("Decisions received"; the section at the top of the note):
   - DONE: the session wrapper needs no code; `record_check.SESSION_ENDS` needs the record `recycle`. Both are held as 6455bb3 on the local branch `sprint/a-s1-recycle-held` (cut from eb4d168; an earlier local 241b704 of the tests alone was amended into it before anyone was told). NEVER PUSH that branch before the advising session's line that the check passed. To go onto `sprint/a-s1-launcher` then, the one commit is picked over; it changes three files (`record_check.py`, `test_record_check.py`, the new `test_run_search_recycle.py`).
@@ -1538,7 +1565,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
     - The advising session chooses: (A) this line, or (B) a line whose design rows converge. See the section at the top.
     - `C:\work\wt_a_runs` is at 6da4cf3. The side build is f084bd3 in `C:\work\wt_int_gen`. Check-only passes for both (01:47).
   - DONE: the agents-on search's line at 220 / 4 / 24, with `--deadline-min 1275` (the section at the top). PENDING: its review agent's verdict. Fix once, write it at the top, and send one line.
-  - NEXT, at about 02:30 when the advising session passes the ids: review A-S3's and A-S2's held diffs, read only. Run the tests of 6455bb3 (test (3) in full) on an export of the side build. Write the verdict at the top of the note and send one line.
+  - DONE from 02:04, with the ids taken from the side build f084bd3 ahead of the advising session's line: the review of A-S3's b8f8c58 and A-S2's 7a2cf6c. A-S1 AGREES WITH BOTH AS THEY ARE (the section at the top). On an export of f084bd3: A-S1's tests, 107 passed, test (3) in full; A-S3's, A-S2's, the frozen session's and E1's, 1061 passed and 1 skipped; the two files where the recycle meets the fake, 263 passed.
   - THEN, only on the advising session's line that names A-S1: run 0's dry run and run, then run 1's, each detached with a waiter, copying the marker's text into each run's logs folder. Then `A-S1_compare_runs.py` and `--facts`, the result at the top, and one line.
   - Nothing on HYSYS before that line. The pytest of the builders comes first.
 
@@ -2008,7 +2035,7 @@ This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress note
   - The record `recycle` keeps the shape of `restart`. The new process id comes in the next record `start` (A-S3's note at 1bff9c4, point 3).
   - E1's part is A-S2's, with its four changes (0040176).
 - A-S1's code part: where the launcher's session wraps HYSYS, both names pass through to E1 (A-S2's point (a) 3). Tests first, one commit on a local branch `sprint/a-s1-recycle-held` cut from the pushed head, not pushed; the note names it, and A-S3 reviews it. If no code is needed, A-S1 says so in one line with the code lines that show it and holds only the test. DONE: 6455bb3, at the top of the note (the session wrapper needs no code; one line in A-S1's record check, which would otherwise have failed every run with a recycle).
-- The reviews: when the advising session passes the ids of A-S3's and A-S2's held commits (about 02:30), A-S1 reviews both diffs, read only. It reviews against its proposal (a202393), A-S3's needed change and A-S2's four changes, writes the verdict in the note and sends one line.
+- The reviews: when the advising session passes the ids of A-S3's and A-S2's held commits (about 02:30), A-S1 reviews both diffs, read only. It reviews against its proposal (a202393), A-S3's needed change and A-S2's four changes, writes the verdict in the note and sends one line. DONE from 02:04, with the ids read from the side build f084bd3 (b8f8c58 and 7a2cf6c, laid there as 8ee0c16 and ed7fea8): A-S1 agrees with both as they are (the section at the top of the note).
 - The check on HYSYS, after the reviews: two runs of the line of ac2d962, the same line and seed, one after the other under A-S1's marker.
   - Run 0 comes from the recorded build under the side build, in the run worktree. Run 1 comes from the advising session's side build, at the commit its line names.
   - To show: the five things from run 1's records, and equal results. The two ledgers must be equal row by row in every field but times and pids, the two verified fronts equal, and the rows before the 26th reopen equal. If those rows differ, the advising session rules again.
