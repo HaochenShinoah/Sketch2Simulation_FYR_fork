@@ -1,18 +1,19 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-## The agents-on bench search at 220 / 4 / 24 FROM THE NEW BUILD d84b70b8: the line; its deadline by rule 24 from A1's n, by the measure WITHOUT the planned restart and with the agents' caps; the review's verdict GO WITH FIXES; the dry run (amendment 72, 72.3; Fri 4 Dec, written from 05:25 by the clock, updated from 05:38 after the review; read only; nothing started on HYSYS)
+## The agents-on bench search at 220 / 4 / 24 FROM THE NEW BUILD d84b70b8: the line; its deadline by rule 24 from A1's n, by the measure WITHOUT the planned restart and with the agents' caps; the review's verdict GO WITH FIXES; the code folder switched; the expected time; the dry run (amendment 72, 72.3; the advising session's message of 05:40; Fri 4 Dec, written from 05:25 by the clock, updated from 05:38 after the review and from 05:42 after the switch; nothing started on HYSYS)
 
-**THE LINE, FROM A CODE FOLDER THAT THE ADVISING SESSION'S LINE NAMES, CLEAN AT d84b70b8 AND HOLDING A FILE `.env` (d84b70b8 is the tip of `sprint/int-gen-1` at 05:14, which holds dec7 5398cdf and A-S1's 6ece0e7). F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE D BY RULE 24 IS SET AFTER THE DRY RUN FROM A1'S n: 1555 MIN AT n = 10 (the smoke's n), 1575 AT n = 9, 1645 AT n = 6. IT BOUNDS THE SEARCH ONLY, BY THE MINUTES A ROW MEASURED WITHOUT THE PLANNED RESTART, WITH THE AGENTS' WAITS AT THEIR CAPS.**
+**THE LINE, FROM `C:\work\wt_a_runs` AT d84b70b8, CLEAN AND HOLDING A FILE `.env` (switched by A-S1 at about 05:41:59 on the advising session's word of 05:40; d84b70b8 is the tip of `sprint/int-gen-1` at 05:14, which holds dec7 5398cdf and A-S1's 6ece0e7). F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE D BY RULE 24 IS SET AFTER THE DRY RUN FROM A1'S n: 1555 MIN AT n = 10 (the smoke's n), 1575 AT n = 9, 1645 AT n = 6. IT BOUNDS THE SEARCH ONLY, BY THE MINUTES A ROW MEASURED WITHOUT THE PLANNED RESTART, WITH THE AGENTS' WAITS AT THEIR CAPS.**
 
-`$env:PYTHONPATH = '<the code folder>'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame F\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_220_1 --deadline-min D`
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame F\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_220_1 --deadline-min D`
 
-- AGAINST THE LINE OF 01:40 (its section below, with the review's seven points of 02:11), one change: `--deadline-min D` (was 1460). The start is made from the code folder itself (point 1 there).
+- AGAINST THE LINE OF 01:40 (its section below, with the review's seven points of 02:11), one change: `--deadline-min D` (was 1460). The start is made from `C:\work\wt_a_runs` itself (point 1 there).
 - THE CODE FOLDER MUST HOLD A FILE `.env` (the review's finding 1, below).
   - `sketch2sim/config.py` (128 to 131) loads the model's key only from the working folder and the code folder's root.
-  - `C:\work\wt_int_gen_b` holds no `.env`; `C:\work\wt_a_runs` holds one. Both were checked by existence only.
-  - A-S1 copies no `.env` and moves no folder. So the advising session chooses (one question sent at about 05:36):
-    - (a) A-S3 moves `C:\work\wt_a_runs` to d84b70b8 before the line, and the dry run runs there at once; or
-    - (b) the dry run runs after the line, from `C:\work\wt_a_runs` at the named build, about 5 to 8 min before the start.
+  - `C:\work\wt_int_gen_b` holds no `.env`; `C:\work\wt_a_runs` holds one. Both were checked by existence only. A-S1 copies no `.env`.
+  - THE ADVISING SESSION'S CHOICE (its message of 05:40): `C:\work\wt_a_runs`, switched to d84b70b8 by A-S1. `C:\work\wt_int_gen` stays at f084bd3.
+  - THE SWITCH, at about 05:41:59 by the clock: `git -C C:\work\wt_a_runs switch --detach d84b70b8`.
+    - Before: no marker stood; no launcher ran (the only python processes were the advising session's suite, which runs from `C:\work\wt_int_gen_b`). The folder was detached at 6da4cf33481fed40e4c49299eb769021ac95dc8a, `git status --short` empty, with a file `.env`.
+    - After: detached at d84b70b8acf0ee6affe590f4413967a0064512de, `git status --short` empty, no untracked file outside `.gitignore`, the file `.env` still there.
 - THE BUILD. Between f084bd3, the side build on which the check passed, and d84b70b8, five files under `sketch2sim/` and `tools/` differ: `reaction_step.py` and four files of `spec_loop/` (`free_rounds.py`, `instructions/builder.md`, `stage.py`, `values_agent.py`).
   - The launcher (`run_search.py`), the session (`hysys/session.py`), `evaluator.py`, `record_check.py`, `engine/`, `agents/` and `tools/bench/` are byte for byte f084bd3's. So the planned restart runs as the check ran it.
   - Outside `spec_loop/`, only R-S1's `recycle_step.py` and probes import `reaction_step`. Only `agents/basis_agent.py` (287 to 293, inside a function) imports `spec_loop`.
@@ -36,6 +37,17 @@
   - EXPECTED, by the check: the planned restart halved the check pairs' time (58 pairs: 39.6 min in run 0, 19.7 in run 1) and cut the search from 49.6 to 28.1 min.
   - F1's watch stays 369 min (`WATCH_F1_MIN` 240 plus the overrun of 129). Run 1's F1 took about 15 s a point (15 points in 3.8 min). With a planned restart every 25 opens, 220 points take at most about 82 min (point 2 of the 01:40 section).
   - The search's watchdog is then D + 129 + 120 min (1804 at n = 10).
+- THE EXPECTED TIME WITH THE PLANNED RESTART (the advising session's message of 05:40, item 3). This is not the deadline: the deadline stays rule 24's upper end. Script: `A-S1_agents_220_expect.py` in the shared notes folder (SHA-256 7026a03d..., read only).
+  - At n = 10 (the smoke's), d 6, the smoke's backbone share, the rows are: base 1, screening 44, init 14, check pairs 59, backbone 113, densify 48, drift checks 6. That is 227 opens and 9 planned restarts.
+  - The minutes a row come from three places:
+    - run 1's for base, screening, init and check pairs;
+    - run 1's check-pair rate (an open and an evaluation) for backbone, since after the first drift check every row opens;
+    - the smoke's for densify (its acquisition included) and drift checks.
+  - The fixed part is the smoke's 8.3 min, plus its A2 and A4 calls (17 s and 14 s) and one G1 restart for the drill. Each planned restart counts at 31 s.
+  - THE SEARCH: about 149 min (2.5 h). The cross-check gives 123 min: the smoke's own rates (218 min, without the planned restart) times the check's ratio of search times, 28.1 / 49.6.
+  - F1 after it takes 31 min at 114 points (v1's front share) and 59 min at 220 points: run 1's 15.1 s a point, with a planned restart every 25 points. A3 and F2 take about 1 min.
+  - IN ALL, about 3 to 3.5 h.
+  - WHAT WOULD MAKE IT LONGER: design rows that fail and wait out their timeouts, depending on A1's variables. At D1-2's and F1-2's screening and init rates, that would add up to about 1 h. A smaller n leaves more rows to backbone and densify.
 - THE REVIEW AGENT (RULES.md, section 9): it started at about 05:23 and its report came in at about 05:35. It covered the line at d84b70b8, the build's five-file reading, the deadline, the dry-run script and the start script.
   - **VERDICT: GO WITH FIXES.** Each fix was made once, by about 05:38:
   1. NO MODEL KEY IN `C:\work\wt_int_gen_b` (`config.py` 128 to 131; `llm.py` 88 to 94).
@@ -59,14 +71,14 @@
     - a run from another clean folder at the same commit reuses A1's answer without a refusal;
     - the start script is otherwise sound: a detached start, `-Copies` read only, the flags equal the dry run's.
   - IT COULD NOT CHECK: live behaviour, A1's actual n, the venv's packages, and whether D1-2's rates hold for agents-on rows.
-- THE DRY RUN: `A-S1_agents_220_dry.ps1` in the shared notes folder (SHA-256 10b7293a...), `-Build d84b70b8 -Code <the code folder>`.
+- THE DRY RUN: `A-S1_agents_220_dry.ps1` in the shared notes folder (SHA-256 10b7293a...), `-Build d84b70b8 -Code C:\work\wt_a_runs`.
   - The smoke's checks: no marker; the code folder clean at the build, holding a file `.env`, with `sketch2sim` and `tools.bench.run_search_strict` loaded from it; `--help` lists every option.
   - Then cs4's two F2 sources from the build's fixtures, then the line with `--dry-run` (A1 asked live once, no HYSYS). Then A1's source, which must be `llm`.
   - It also refuses while any pytest runs on machine A. The dry run writes the marker for a moment and closes it (`run_search.py` 2101 to 2106).
   - The run reuses A1's stored answer (`run_search.py` 1793 to 1810). The invocation records the commit (`code_commit`, `code_dirty`), not the code folder.
   - Then A1's n (`A-S1_p14_rows.py` with the build's code) and the deadline (`A-S1_agents_220_need_v4.py --n`), both written here before the start.
-  - RESULT: PENDING the advising session's choice of code folder.
-- THE START: `A-S1_agents_220_start.ps1` in the shared notes folder (SHA-256 a8e71133...): `-Build d84b70b8 -Code <the code folder> -DeadlineMin D -StartNow`, then the same with `-Copies` in the background, and a waiter in A-S1's session.
+  - RESULT: PENDING. It runs from `C:\work\wt_a_runs` on the advising session's next line, after its suite (end at about 05:55).
+- THE START: `A-S1_agents_220_start.ps1` in the shared notes folder (SHA-256 a8e71133...): `-Build d84b70b8 -Code C:\work\wt_a_runs -DeadlineMin D -StartNow`, then the same with `-Copies` in the background, and a waiter in A-S1's session.
   - It refuses unless no marker stands, no pytest runs, and the run folder holds no rows.
   - Its last invocation must be the dry run that passed at the same commit, with `code_dirty` false. A1's record must match `variables.json` and come from the model.
   - The code folder must be clean at the build, hold a file `.env`, and have the code loaded from it.
@@ -1869,17 +1881,18 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28 and 05:40; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40 and 05:44; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
     - Its tests on an export of a34da17 with the three files: 106 passed, 1 skipped.
     - On the branch alone, one test of A-S2's scope fails, as it did before the pick: the branch lacks A-S2's `GENERIC_SCOPE`.
   - READY (the section at the top): the line, and the start script. The review: GO WITH FIXES, each fixed once by about 05:38 (the code folder must hold `.env`; A1's source must be `llm`; the deadline comes from v4 with A1's n and the agents' caps, 1555 at n = 10; F1's records `recycle` are read after the run).
-  - PENDING: the advising session's choice of code folder (one question sent at about 05:36): (a) `C:\work\wt_a_runs` moved to d84b70b8 by A-S3 before the line, and the dry run at once; or (b) the dry run after the line. `C:\work\wt_int_gen_b` holds no `.env`, and A-S1 copies none.
-  - UNTIL THE LINE: `C:\work\wt_int_gen` stays at f084bd3 and `C:\work\wt_a_runs` at 6da4cf3 (unless the advising session chooses (a)). No HYSYS. No pytest of A-S1's on machine A.
-  - THE DRY RUN, in the chosen folder: `A-S1_agents_220_dry.ps1 -Build d84b70b8 -Code <the folder>`. Then A1's n (`A-S1_p14_rows.py`) and D (`A-S1_agents_220_need_v4.py --n`), both written in the note.
-  - AT THE LINE: `A-S1_agents_220_start.ps1 -Build <the named build> -Code <the named folder> -DeadlineMin D -StartNow`, then `-Copies` in the background and a waiter. If the named build is not d84b70b8, the dry run is repeated at that build first.
+  - THE CODE FOLDER (the advising session's message of 05:40): `C:\work\wt_a_runs`, SWITCHED BY A-S1 at about 05:41:59 from 6da4cf3 to d84b70b8 (detached; `git status --short` empty before and after; its `.env` in place). `C:\work\wt_int_gen` stays at f084bd3. `C:\work\wt_int_gen_b` holds the advising session's suite (its end at about 05:55).
+  - THE DRY RUN WAITS FOR THE ADVISING SESSION'S NEXT LINE: `A-S1_agents_220_dry.ps1 -Build d84b70b8 -Code C:\work\wt_a_runs`. Then A1's n (`A-S1_p14_rows.py`, PYTHONPATH `C:\work\wt_a_runs`, not with -I) and D (`A-S1_agents_220_need_v4.py --n`), both written in the note.
+  - THEN ONE LINE to the advising session: the review (GO WITH FIXES, fixed once), the dry run's exit 0 with A1's source and n, D, and the expected time with the planned restart (`A-S1_agents_220_expect.py --n`; about 3 to 3.5 h at n = 10).
+  - THE START LINE comes with amendment 73, on three conditions: the review with its fixes, the dry run's exit 0, and a clean census. It may come later by a short, fixed time if R-S1's stand-in tests run on machine A first. Until then: no HYSYS, and no pytest of A-S1's on machine A.
+  - AT THE START LINE: `A-S1_agents_220_start.ps1 -Build d84b70b8 -Code C:\work\wt_a_runs -DeadlineMin D -StartNow`, then `-Copies` in the background and a waiter. If the named build is not d84b70b8, the dry run is repeated at that build first.
   - THE RUN, while it runs: look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand.
   - The readers' three remarks are in the check's section; none changes the reading.
 
@@ -2360,6 +2373,13 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 05:41 (Fri 4 Dec, its time 05:40): the code folder for the agents-on search, and the start line's conditions.**
+- The code folder is the one A-S1's bench runs use on machine A, switched by A-S1 to the new build, detached and clean; the side build's folder stays where it is. This is not yet the start line. Done at about 05:41:59; both states are in the section at the top.
+- The advising session's full suite of the new build runs on machine A from its own build folder, to about 05:55. The dry run waits for its next line.
+- The start line comes with amendment 73 (the build's reading), on three conditions: the review agent's verdict with its fixes made once; the dry run with exit 0 from the code folder at the new build; and a clean census.
+- One line is due when the first two are in, with A-S1's estimate of the search's time with the planned restart. The deadline stays as rule 24 gives it.
+- The start may shift by a short, fixed time if R-S1 has a tested commit within the hour: its stand-in tests would then run on machine A before the marker. The start line will say so. Until then, nothing starts on HYSYS.
 
 **The advising session's message read at about 05:12 (Fri 4 Dec; amendment 72): the check has passed, the held commit goes up, and the next HYSYS run on machine A is A-S1's agents-on search, on its line.**
 - The planned restart's check: PASSED. A-S1's verdict was confirmed by three of its readers from both run folders.
