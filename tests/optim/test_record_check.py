@@ -686,6 +686,39 @@ def test_a_resume_with_another_handbook_switch_is_not_the_same_command(tmp_path)
         assert "invocation 2 is not the same command: cards differ" in details(result, 1)
 
 
+def test_a_resume_with_another_sheet_is_not_the_same_command(tmp_path):
+    """Amendment 119, 119.5, point 6: the SHA-256 of the user sheet (the launcher record's
+    sheet_limits) joins item 1's comparison, so a resume with another sheet, or with none,
+    is not the same command; a run that gave none twice is."""
+
+    def resumed(name, first, second):
+        record = Record(tmp_path / name)
+
+        def sheet(digest):
+            return None if digest is None else {"sha256": digest, "applied": [], "not_applied": []}
+
+        def resume(data):
+            head = data["invocations"][0]
+            launcher = {**head["launcher"], "sheet_limits": sheet(first)}
+            data["invocations"][0] = {
+                **head, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**head, "launcher": {**launcher, "sheet_limits": sheet(second)}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    for name, first, second in (("same", "a" * 64, "a" * 64), ("none", None, None)):
+        assert "not the same command" not in details(resumed(name, first, second), 1), name
+    for name, first, second in (
+        ("other", "a" * 64, "b" * 64), ("given_then_not", "a" * 64, None), ("not_then_given", None, "a" * 64)
+    ):
+        result = resumed(name, first, second)
+        assert statuses(result)[1] == "fail", name
+        assert "invocation 2 is not the same command: sheet_limits.sha256 differ" in details(result, 1)
+
+
 # -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------
 
 
@@ -1208,6 +1241,7 @@ def test_the_chain_record_line_prints_the_chain_runs_handbook_retrievals(tmp_pat
     agents/handbook_log.jsonl per agent and by mode, beside its fallbacks; an exact_only
     retrieval never fails the line."""
     from .test_plain_base import _lines as chain_lines
+    from .test_plain_base import _w
 
     record = Record(tmp_path)
 
@@ -1217,6 +1251,16 @@ def test_the_chain_record_line_prints_the_chain_runs_handbook_retrievals(tmp_pat
             {"seq": 2, "agent": "reviewer", "mode": "exact_only"},
             {"seq": 3, "agent": "basis", "mode": "exact_only"},
         ])
+        # the fallback that the line prints beside the retrievals (as in the test above)
+        _w(
+            chain.run / "agents" / "reviewer_call-8.json",
+            {
+                "agent": "reviewer",
+                "call_id": "call-8",
+                "source": "fallback",
+                "fallback_reason": "timeout",
+            },
+        )
 
     chain = chain_for(record, tmp_path, before_export=log)
     result = record.check(git=ChainGit(chain))
@@ -1885,6 +1929,74 @@ def test_item_3_names_the_launchers_files_and_keys():
     rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
     assert rc.A1_OUTCOME == rs.A1_RECORD_FILE and rc.OUTLET_ENTRIES == rs.OUTLET_ENTRIES_KEY
     assert rc.OUTLET_PREFIX == variables.OUTLET_PREFIX
+
+
+# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) -------
+# The launcher adds one entry per bed of a reactor unit that a temperature limit of the user
+# sheet names, after the outlet entries, and lists them in agents/a1_outcome.json under
+# sheet_entries; its launcher record holds sheet_limits, applied and not applied.
+
+SHEET_ENTRY = {
+    "id": "sheet_limit_lim01_R-101 Bed 1",
+    "kind": "outcome",
+    "type": "upper_limit",
+    "class": "measurable",
+    "read": {"object": "stream", "name": "R-101 Bed 1 Outlet", "member": "Temperature", "unit": "C"},
+    "limit": {"value": 655.0, "unit": "C", "note": "a stand-in limit"},
+    "source": "a stand-in sheet",
+    "slack_scale": {"value": 10.0, "unit": "K", "from": "a stand-in"},
+}
+
+
+def test_item_3_takes_a1s_answer_with_the_outlet_entries_and_then_the_sheets_entries(tmp_path):
+    """Failing first: item 3 took only the outlet entries beyond A1's answer, so a run whose
+    launcher added the entries of the user sheet's limits failed item 3."""
+    record = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY, SHEET_ENTRY])
+    outcome = {"source": "llm", "call_id": "a1-call", "outlet_entries": [OUTLET_ENTRY]}
+    write_json(record.agents / "a1_outcome.json", {**outcome, "sheet_entries": [SHEET_ENTRY]})
+    result = record.check()
+    assert statuses(result)[3] == "pass", details(result, 3)
+    assert (
+        f"1 entries of the user sheet's limits added by the launcher: [{SHEET_ENTRY['id']!r}]"
+        in details(result, 3)
+    )
+    write_json(record.agents / "a1_outcome.json", outcome)  # the sheet's entry not listed
+    result = record.check()
+    assert statuses(result)[3] == "fail"
+    assert "variables.json is not the output of the A1 record with the 1 outlet entries" in details(result, 3)
+    write_json(record.agents / "a1_outcome.json", {**outcome, "sheet_entries": [OUTLET_ENTRY]})
+    assert "sheet_entries is not a list of the sheet's entries" in details(record.check(), 3)
+
+
+def test_item_7_prints_the_sheets_limits_and_those_not_applied_without_failing(tmp_path):
+    """119.5, point 6: item 7 prints one line of the last launcher's sheet_limits, the limits
+    applied and those not applied with why; it never fails the item. A run with no sheet
+    prints no such line (today's output)."""
+    record = Record(tmp_path)
+    assert "the user sheet's limits" not in details(record.check(), 7)
+    sheet = {
+        "file": "reactions.json",
+        "sha256": "c" * 64,
+        "against": "not checked: a bench base holds no handover.json",
+        "applied": [{"limit": "lim01", "beds": {"R-101 Bed 1": ["e1"], "R-101 Bed 2": ["e2"]}}],
+        "not_applied": [{"limit": "lim02", "why": "a pressure limit: the search judges the temperature limits only"}],
+        "not_judged": "the beds' inlets",
+    }
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(sheet_limits=sheet))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        f"the user sheet's limits (SHA-256 {'c' * 64}): applied lim01 at 2 bed outlet(s); not "
+        "applied: lim02 (a pressure limit: the search judges the temperature limits only)"
+    ) in details(result, 7)
+
+
+def test_the_sheets_names_are_the_launchers():
+    from . import a_s1_helpers as h
+
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
+    assert rc.SHEET_ENTRIES == rs.SHEET_ENTRIES_KEY and rc.SHEET_PREFIX == rs.SHEET_PREFIX
+    assert rc.SHEET_LIMITS == rs.SHEET_LIMITS_KEY
 
 
 # -- the profile's fixed flags of the run of record ------------------------------------------------

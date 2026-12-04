@@ -78,7 +78,7 @@ from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
 from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
 from sketch2sim.optim.chain_report import write_chain_report
-from sketch2sim.optim.constraints import Read
+from sketch2sim.optim.constraints import ConstraintError, Read, parse_constraint
 from sketch2sim.optim.engine.config import KEEP_DEFAULT, optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
@@ -102,6 +102,8 @@ from sketch2sim.optim.settings import (
     load_settings,
 )
 from sketch2sim.optim.variables import (
+    CLASS_OF_KIND,
+    ID_FORBIDDEN,
     OUTLET_PREFIX,
     VariablesError,
     check_bounds,
@@ -114,6 +116,8 @@ from sketch2sim.optim.variables import (
 __all__ = [
     "ARMS",
     "LAUNCHER_VERSION",
+    "SHEET_LIMITS_KEY",
+    "SHEET_PREFIX",
     "SIZING_FAILED",
     "A4Hooks",
     "AgentHooks",
@@ -129,9 +133,13 @@ __all__ = [
     "initial_design",
     "main",
     "parse_cards",
+    "read_sheet_limits",
     "run",
+    "sheet_check",
+    "sheet_limits_due",
     "unsized",
     "with_cards",
+    "with_sheet_entries",
 ]
 
 LAUNCHER_VERSION = "a-s1-3"
@@ -1789,6 +1797,596 @@ def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
     }
 
 
+# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) ----
+
+SHEET_PREFIX = "sheet_limit_"
+"""The prefix of the entries that code writes from the user sheet's limits (119.5, point 3):
+one per bed of a reactor unit that a temperature limit names. Reserved for those entries, as
+``outlet_`` is for the outlets that D0 added."""
+SHEET_LIMITS_KEY = "sheet_limits"
+"""The key of the launcher record with the sheet's limits, applied and not applied (119.5,
+point 6; amendment 121 names the key until ``STRUCTURE.md`` is amended). None where no sheet
+is given and the base names none: today's record."""
+SHEET_ENTRIES_KEY = "sheet_entries"
+"""The key of A1's record with the sheet's entries that code added after A1's answer (beside
+``outlet_entries``); written only where a sheet is given or named."""
+SHEET_FORMAT = "s2s-reactions-1"
+"""The format of the user sheet's ``reactions.json`` (``USER_SHEET.md``, 2.2)."""
+SHEET_BED_TYPE = "pfreactorop"
+"""A plug-flow bed among the objects of a substitution of the D0 record (R-S1's
+``reactor_beds``)."""
+SHEET_JUDGED_AT = "bed_outlets"
+"""Where the search judges a limit that the sheet places at a reactor unit: at each bed's
+outlet, where the base's build applies it (amendment 121, change 5)."""
+SHEET_NOT_JUDGED = (
+    "the beds' inlets: a limit that the sheet places at a reactor unit is judged at each bed's "
+    "outlet only, where the base's build applies it"
+)
+SHEET_READ: Mapping[str, str] = {
+    "object": "stream",
+    "member": "Temperature",
+    "unit": "C",
+}
+"""The read of a bed outlet's temperature without its name: the read of ``raw.bed_T_out_C``
+(:func:`science_reads`)."""
+SHEET_SCALE_FROM = (
+    "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach "
+    "temperature (plan section 7.1)"
+)
+SHEET_UNJUDGED = {
+    "agents_off": "the agents off: the --variables file is used as it is and holds no entry on "
+    "this bed outlet's temperature at least as tight (119.5, point 5)",
+    "resumed": "A1's stored answer, which this resume reuses, holds no entry on this bed "
+    "outlet's temperature at least as tight (it was written without the sheet)",
+    "fresh": "the file holds no entry on this bed outlet's temperature at least as tight",
+}
+"""Why a bed is named not applied, by where the file the search uses comes from."""
+
+
+@dataclass(frozen=True)
+class SheetLimit:
+    """One entry of the sheet's ``limits``, as R-S1's ``read_reactions`` reads it, with its
+    position in the list."""
+
+    index: int
+    id: str
+    quantity: str
+    unit_id: str
+    bound: str
+    value: float
+    unit: str
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "limit": self.id,
+            "quantity": self.quantity,
+            "unit_id": self.unit_id,
+            "bound": self.bound,
+            "value": self.value,
+            "unit": self.unit,
+        }
+
+
+@dataclass(frozen=True)
+class SheetBed:
+    """One bed at which a temperature limit of the sheet is judged, with the entry that code
+    writes there."""
+
+    limit: SheetLimit
+    bed: str
+    outlet: str
+    entry: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class SheetPlan:
+    """The sheet's limits for one run, formed before A1 is asked (119.5, points 1 to 3):
+    the file and its SHA-256 (None where no sheet is given), what its SHA-256 was checked
+    against, the beds with their entries and the limits not applied with why."""
+
+    file: str | None
+    sha256: str | None
+    against: str
+    beds: tuple[SheetBed, ...]
+    not_applied: tuple[Mapping[str, Any], ...]
+
+
+def read_sheet_limits(path: str | os.PathLike[str]) -> tuple[SheetLimit, ...]:
+    """The ``limits`` of a user sheet's ``reactions.json`` (format ``s2s-reactions-1``,
+    ``USER_SHEET.md`` 2.2), with the checks of R-S1's ``read_reactions``: each limit has an
+    id, a quantity ``temperature`` or ``pressure``, a location of kind ``unit`` with its
+    label, a bound ``max`` or ``min``, a value and a unit; and, so that each entry has its own
+    id, a finite value and an id given once. The reactions are the basis agent's and R-S1's,
+    not read here. Raises ValueError with every problem."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            f"{path} cannot be read as JSON ({type(error).__name__}: {error})"
+        ) from None
+    if not isinstance(data, Mapping) or data.get("format") != SHEET_FORMAT:
+        raise ValueError(f"{path} is not a reactions file of format {SHEET_FORMAT!r}")
+    given = data.get("limits") or []
+    if not isinstance(given, list):
+        raise ValueError(f"{path}: limits is a list")
+    problems: list[str] = []
+    limits: list[SheetLimit] = []
+    for i, entry in enumerate(given):
+        where = f"limits[{i}]"
+        if not isinstance(entry, Mapping):
+            problems.append(f"{where}: not a JSON object")
+            continue
+        location = entry.get("location")
+        try:
+            limit = SheetLimit(
+                i,
+                str(entry["id"]),
+                str(entry["quantity"]),
+                str(location["label"]),  # type: ignore[index]
+                str(entry["bound"]),
+                float(entry["value"]),
+                str(entry["unit"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            problems.append(f"{where}: {type(error).__name__}: {error}")
+            continue
+        if not isinstance(location, Mapping) or location.get("kind") != "unit":
+            problems.append(f"{where}: a limit is placed at a unit")
+        if limit.quantity not in ("temperature", "pressure"):
+            problems.append(f"{where}: quantity {limit.quantity!r}")
+        if limit.bound not in ("max", "min"):
+            problems.append(f"{where}: bound {limit.bound!r}")
+        if not math.isfinite(limit.value):
+            problems.append(f"{where}: value {limit.value!r} is not a finite number")
+        if any(other.id == limit.id for other in limits):
+            problems.append(f"{where}: the id {limit.id!r} is given twice")
+        limits.append(limit)
+    if problems:
+        raise ValueError(f"{path}: " + "; ".join(problems))
+    return tuple(limits)
+
+
+def sheet_beds(base: Any, units: set[str]) -> dict[str, list[tuple[str, str]]]:
+    """Per reactor unit id of ``units``, its plug-flow beds in flow order with their outlets:
+    the objects of type ``pfreactorop`` of the unit's substitution in the D0 record's
+    ``completion.substitute_units`` (R-S1's ``reactor_beds``), each with the first product
+    that the record names as its outlet. Each must be a bed of ``physical.json`` with the same
+    name and outlet, on a stream that the base's lookup serves; otherwise the run is refused
+    (exit 7). A bench base takes its beds from the same two files."""
+    completion = base.d0_record.get("completion")
+    subs = (
+        completion.get("substitute_units") if isinstance(completion, Mapping) else None
+    )
+    held = {b.hysys_name: b.outlet for b in base.beds}
+    served = base.lookup_plan().lookup_names.get("stream", frozenset())
+    out: dict[str, list[tuple[str, str]]] = {}
+    problems: list[str] = []
+    for sub in subs if isinstance(subs, list) else ():
+        if not isinstance(sub, Mapping) or str(sub.get("unit_id")) not in units:
+            continue
+        unit = str(sub.get("unit_id"))
+        objects = sub.get("objects")
+        for item in objects if isinstance(objects, list) else ():
+            if not isinstance(item, Mapping) or item.get("type") != SHEET_BED_TYPE:
+                continue
+            name = item.get("hysys_name")
+            products = item.get("products")
+            outlet = products[0] if isinstance(products, list) and products else None
+            where = f"the D0 record's bed {name!r} of {unit}"
+            if not isinstance(name, str) or name not in held:
+                problems.append(f"{where} is not a bed of physical.json")
+            elif held[name] != outlet:
+                problems.append(
+                    f"{where} has the outlet {outlet!r}, physical.json {held[name]!r}"
+                )
+            elif outlet not in served:
+                problems.append(
+                    f"{where}: the plain base's lookup does not serve the stream {outlet!r}"
+                )
+            else:
+                out.setdefault(unit, []).append((name, outlet))
+    if problems:
+        raise _Refused(EXIT_BASE, "the user sheet's limits: " + "; ".join(problems))
+    return out
+
+
+def sheet_entry_id(limit_id: str, bed: str) -> str:
+    """``sheet_limit_<limit id>_<bed>``, each character that an id never holds
+    (``variables.ID_FORBIDDEN``) written as ``_``; the entry's note keeps both names."""
+    raw = f"{SHEET_PREFIX}{limit_id}_{bed}"
+    return "".join("_" if c in ID_FORBIDDEN else c for c in raw)
+
+
+def sheet_entry(
+    limit: SheetLimit, bed: str, outlet: str, scale: float, sha256: str
+) -> dict[str, Any]:
+    """The entry of one temperature limit at one bed, as code writes it (119.5, point 3): an
+    ``upper_limit`` for ``max``, a ``lower_limit`` for ``min``, on the bed outlet's
+    ``Temperature`` in C (the read of ``raw.bed_T_out_C``), at the sheet's value exactly
+    with no allowance (amendment 121, change 4), scaled by the settings' ``sizing.dT_min_C``
+    in K. Raises :class:`ConstraintError` where the catalogue refuses it."""
+    entry = {
+        "id": sheet_entry_id(limit.id, bed),
+        "kind": "outcome",
+        "type": "upper_limit" if limit.bound == "max" else "lower_limit",
+        "class": CLASS_OF_KIND["outcome"],
+        "read": {
+            "object": SHEET_READ["object"],
+            "name": outlet,
+            "member": SHEET_READ["member"],
+            "unit": SHEET_READ["unit"],
+        },
+        "limit": {
+            "value": limit.value,
+            "unit": limit.unit,
+            "note": (
+                f"the user sheet's limit {limit.id}: {limit.quantity} {limit.bound} "
+                f"{limit.value:g} {limit.unit} at the unit {limit.unit_id}, judged at the outlet "
+                f"of its bed {bed} (amendment 119, 119.5)"
+            ),
+        },
+        "source": (
+            f"user sheet reactions.json (SHA-256 {sha256}), limits[{limit.index}], id "
+            f"{limit.id}: written by code (amendment 119, 119.5)"
+        ),
+        "slack_scale": {"value": float(scale), "unit": "K", "from": SHEET_SCALE_FROM},
+    }
+    parse_constraint(
+        {k: entry[k] for k in ("type", "read", "limit", "source", "slack_scale")}
+    )
+    return entry
+
+
+def _sheet_reserved_problems(
+    constraints: Any, written: Mapping[str, Mapping[str, Any]], where: str
+) -> list[str]:
+    """An entry with the reserved prefix must be an entry that code writes from the sheet
+    given, unchanged (119.5, point 4: as for ``outlet_``)."""
+    problems = []
+    for c in constraints if isinstance(constraints, list) else ():
+        if not isinstance(c, Mapping) or not str(c.get("id", "")).startswith(
+            SHEET_PREFIX
+        ):
+            continue
+        want = written.get(c.get("id"))
+        if want is None:
+            problems.append(
+                f"{where} holds {c.get('id')!r}, which stands for no bed limit of the sheet given"
+            )
+        elif json.loads(json.dumps(c)) != json.loads(json.dumps(want)):
+            problems.append(
+                f"{where} holds {c.get('id')!r}, which is not the entry that code writes from the sheet"
+            )
+    return problems
+
+
+def sheet_limits_due(
+    base: Any,
+    reactions: Path | None,
+    skeleton: Path | None,
+    settings: Mapping[str, Any],
+) -> SheetPlan | None:
+    """The user sheet's limits, read and checked before A1 is asked and before the run folder
+    is written (119.5, points 1 to 3; amendment 121, changes 2 and 3). None where no sheet is
+    given and the base names none (today's run).
+
+    * A base made by the chain: the sheet's SHA-256 must be the hand-over note's
+      ``chain.user_sheet.reactions_sha256``, and a sheet given where the note names none is
+      refused (exit 7). Where the note names a sheet and none is given, the run goes on and the
+      record names the sheet not applied (push 1; push 2 refuses it).
+    * A bench base (no ``handover.json``): the sheet is taken, its SHA-256 not checked.
+    * Each temperature limit in C at a reactor unit gives one entry per bed of the unit
+      (:func:`sheet_beds`, :func:`sheet_entry`). A pressure limit, a temperature in another
+      unit and a unit with no plug-flow bed are named not applied, with why.
+    * A skeleton's entry with the reserved prefix that is not the entry written here is
+      refused (exit 2), as A1 keeps the skeleton's constraints."""
+    note = base.handover
+    chain = note.get("chain") if isinstance(note, Mapping) else None
+    sheet = chain.get("user_sheet") if isinstance(chain, Mapping) else None
+    named = sheet.get("reactions_sha256") if isinstance(sheet, Mapping) else None
+    if reactions is None:
+        if note is None or named is None:
+            return None
+        why = (
+            "no sheet given to the search: --reactions is missing, and the hand-over note names "
+            f"a reactions sheet (SHA-256 {named}), so none of its limits is read (amendment 121, "
+            "push 1)"
+        )
+        return SheetPlan(
+            None,
+            None,
+            f"the hand-over note names {named}",
+            (),
+            ({"limit": None, "why": why},),
+        )
+    try:
+        digest = _sha256(Path(reactions))
+    except OSError as error:
+        raise _Refused(
+            EXIT_SETTINGS, f"--reactions: {reactions} cannot be read ({error})"
+        ) from None
+    if note is not None:
+        if named is None:
+            raise _Refused(
+                EXIT_BASE,
+                f"--reactions {reactions}: the plain base's hand-over note names no reactions "
+                "sheet (chain.user_sheet.reactions_sha256 is null): the chain built this base "
+                "without one",
+            )
+        if named != digest:
+            raise _Refused(
+                EXIT_BASE,
+                f"--reactions {reactions}: its SHA-256 {digest} is not the one that the plain "
+                f"base's hand-over note names ({named}): not the sheet this base was built from",
+            )
+        against = "equal to the hand-over note's chain.user_sheet.reactions_sha256"
+    else:
+        against = "not checked: a bench base holds no handover.json"
+    try:
+        limits = read_sheet_limits(reactions)
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, f"--reactions: {error}") from None
+    not_applied: list[Mapping[str, Any]] = []
+    judged: list[SheetLimit] = []
+    for limit in limits:
+        if limit.quantity != "temperature":
+            why = f"a {limit.quantity} limit: the search judges the sheet's temperature limits only (119.5)"
+        elif limit.unit != "C":
+            why = (
+                f"a temperature limit in {limit.unit!r}: the search reads the beds' outlets in C, "
+                "as the base's build does"
+            )
+        else:
+            judged.append(limit)
+            continue
+        not_applied.append({**limit.record(), "why": why})
+    beds = sheet_beds(base, {limit.unit_id for limit in judged}) if judged else {}
+    scale = None
+    if judged:
+        node = (settings.get("sizing") or {}).get("dT_min_C")
+        scale = node.get("value") if isinstance(node, Mapping) else None
+        if (
+            isinstance(scale, bool)
+            or not isinstance(scale, (int, float))
+            or not scale > 0
+        ):
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"the user sheet's limits: the settings' sizing.dT_min_C is {scale!r}, not a "
+                "number above 0 (the scale of a temperature margin, plan section 7.1)",
+            )
+    planned: list[SheetBed] = []
+    for limit in judged:
+        at = beds.get(limit.unit_id)
+        if not at:
+            why = (
+                f"{limit.unit_id} has no plug-flow bed in the D0 record's "
+                "completion.substitute_units: no outlet to judge the limit at"
+            )
+            not_applied.append({**limit.record(), "why": why})
+            continue
+        for bed, outlet in at:
+            try:
+                entry = sheet_entry(limit, bed, outlet, float(scale), digest)  # type: ignore[arg-type]
+            except ConstraintError as error:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"the user sheet's limit {limit.id} at {bed}: {error}",
+                ) from None
+            planned.append(SheetBed(limit, bed, outlet, entry))
+    ids = [b.entry["id"] for b in planned]
+    twice = sorted({i for i in ids if ids.count(i) > 1})
+    if twice:
+        raise _Refused(
+            EXIT_SETTINGS, f"the user sheet's limits give the entry id(s) {twice} twice"
+        )
+    written = {b.entry["id"]: b.entry for b in planned}
+    try:
+        given = (
+            json.loads(Path(skeleton).read_text(encoding="utf-8")) if skeleton else {}
+        )
+    except (OSError, ValueError):
+        given = {}  # A1 or the variables check refuses a file it cannot read
+    problems = _sheet_reserved_problems(
+        given.get("constraints") if isinstance(given, Mapping) else None,
+        written,
+        f"the file {skeleton}",
+    )
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS, "variables: the user sheet's limits: " + "; ".join(problems)
+        )
+    return SheetPlan(
+        str(reactions), digest, against, tuple(planned), tuple(not_applied)
+    )
+
+
+def _bed_entries(constraints: Sequence[Any], bed: SheetBed) -> list[tuple[str, float]]:
+    """(id, limit) of each outcome entry of the file, other than the sheet's own, that judges
+    the bed outlet's temperature in C with the same bound as the sheet's entry, a number as
+    its limit."""
+    out = []
+    for c in constraints:
+        if (
+            not isinstance(c, Mapping)
+            or c.get("kind") != "outcome"
+            or c.get("type") != bed.entry["type"]
+            or str(c.get("id", "")).startswith(SHEET_PREFIX)
+        ):
+            continue
+        read, limit = c.get("read"), c.get("limit")
+        if not (isinstance(read, Mapping) and isinstance(limit, Mapping)):
+            continue
+        if {**SHEET_READ, "name": bed.outlet} != {
+            k: read.get(k) for k in ("object", "name", "member", "unit")
+        }:
+            continue
+        value = limit.get("value")
+        if (
+            read.get("components")
+            or limit.get("unit") != "C"
+            or isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            continue
+        out.append((str(c.get("id")), float(value)))
+    return out
+
+
+def _as_tight(value: float, limit: SheetLimit) -> bool:
+    """An entry's limit at least as tight as the sheet's (amendment 121, change 1)."""
+    return value <= limit.value if limit.bound == "max" else value >= limit.value
+
+
+def with_sheet_entries(
+    proposed: Mapping[str, Any], plan: SheetPlan | None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A1's answer and the sheet's entries at the end of ``constraints`` (119.5, point 3; 4 as
+    amendment 121, change 1, has it): for each bed the sheet's entry is left out where the
+    answer holds an entry on the same read with the same bound at least as tight, or the
+    sheet's entry itself (:func:`sheet_check` judges it); beside a looser one it is added, and
+    the record names the pair. Returns the file to write and the entries added."""
+    data = dict(proposed)
+    if plan is None or not plan.beds:
+        return data, []
+    constraints = data.get("constraints")
+    held = list(constraints) if isinstance(constraints, list) else []
+    present = {c.get("id") for c in held if isinstance(c, Mapping)}
+    added = [
+        json.loads(json.dumps(b.entry))
+        for b in plan.beds
+        if b.entry["id"] not in present
+        and not any(_as_tight(v, b.limit) for _, v in _bed_entries(held, b))
+    ]
+    if added:
+        data["constraints"] = [*held, *added]
+    return data, added
+
+
+def sheet_check(
+    variables_json: Mapping[str, Any], plan: SheetPlan | None, *, source: str
+) -> dict[str, Any] | None:
+    """The record of the sheet's limits against the file the search uses, before HYSYS
+    starts (119.5, point 6; amendment 121, changes 1 and 5): for each limit applied, the
+    entries that judge it at the bed outlets, by bed, and the pairs where the sheet's entry
+    stands beside a looser one; each limit not applied, with why (a bed whose outlet no entry
+    judges at least as tightly is named with its limit). An entry with the reserved prefix
+    that is not the entry written here is refused (exit 2). ``source``: ``agents_off``,
+    ``resumed`` or ``fresh`` (:data:`SHEET_UNJUDGED`). None where ``plan`` is None."""
+    if plan is None:
+        return None
+    constraints = variables_json.get("constraints")
+    held = list(constraints) if isinstance(constraints, list) else []
+    if plan.file is not None:
+        written = {b.entry["id"]: b.entry for b in plan.beds}
+        problems = _sheet_reserved_problems(held, written, "variables.json")
+        if problems:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "variables: the user sheet's limits: " + "; ".join(problems),
+            )
+    present = {c.get("id") for c in held if isinstance(c, Mapping)}
+    applied: dict[str, dict[str, Any]] = {}
+    unjudged: dict[str, tuple[SheetLimit, list[str]]] = {}
+    for b in plan.beds:
+        others = _bed_entries(held, b)
+        tight = [i for i, v in others if _as_tight(v, b.limit)]
+        if b.entry["id"] in present:
+            by = [b.entry["id"], *tight]
+            pairs = [
+                {"bed": b.bed, "entry": i, "limit": v, "sheet_entry": b.entry["id"]}
+                for i, v in others
+                if not _as_tight(v, b.limit)
+            ]
+        elif tight:
+            by, pairs = tight, []
+        else:
+            unjudged.setdefault(b.limit.id, (b.limit, []))[1].append(b.bed)
+            continue
+        item = applied.setdefault(
+            b.limit.id,
+            {
+                **b.limit.record(),
+                "judged_at": SHEET_JUDGED_AT,
+                "entries": [],
+                "beds": {},
+                "pairs": [],
+            },
+        )
+        item["entries"] = list(dict.fromkeys([*item["entries"], *by]))
+        item["beds"][b.bed] = by
+        item["pairs"].extend(pairs)
+    not_applied = [dict(n) for n in plan.not_applied]
+    for limit, beds in unjudged.values():
+        not_applied.append(
+            {**limit.record(), "beds": beds, "why": SHEET_UNJUDGED.get(source, source)}
+        )
+    return {
+        "file": plan.file,
+        "sha256": plan.sha256,
+        "against": plan.against,
+        "applied": list(applied.values()),
+        "not_applied": not_applied,
+        "not_judged": SHEET_NOT_JUDGED,
+    }
+
+
+def sheet_line(record: Mapping[str, Any]) -> str:
+    """The launcher's one line on the user sheet's limits (119.5, point 6)."""
+    applied = [
+        f"{a['limit']} ({a['quantity']} {a['bound']} {a['value']:g} {a['unit']} at "
+        f"{a['unit_id']}) at {len(a['beds'])} bed outlet(s) by {', '.join(a['entries'])}"
+        for a in record.get("applied") or ()
+    ]
+    missing = [
+        f"{n.get('limit') or 'the sheet'}: {n.get('why')}"
+        for n in record.get("not_applied") or ()
+    ]
+    return (
+        f"the user sheet's limits ({record.get('file') or 'no file given'}, SHA-256 "
+        f"{record.get('sha256')}; {record.get('against')}): applied {'; '.join(applied) or 'none'}; "
+        f"NOT APPLIED {'; '.join(missing) or 'none'}"
+    )
+
+
+def sheet_base_slacks(
+    record: Mapping[str, Any] | None, row: Mapping[str, Any]
+) -> tuple[Mapping[str, Any] | None, list[str]]:
+    """The record with the base row's signed slack (K; None where the row measured none) of
+    each entry that judges an applied limit, under ``base_row_slack`` (amendment 121, change
+    4), and one line per limit that the base row is past. The sheet's value is kept exactly,
+    with no allowance, and the search goes on."""
+    if not isinstance(record, Mapping) or not record.get("applied"):
+        return record, []
+    gate = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
+    slacks = gate.get("slacks") if isinstance(gate.get("slacks"), Mapping) else {}
+    out = copy.deepcopy(dict(record))
+    lines = []
+    for item in out["applied"]:
+        values: dict[str, float | None] = {}
+        for entry_id in item["entries"]:
+            value = slacks.get(entry_id)
+            good = (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and math.isfinite(value)
+            )
+            values[entry_id] = float(value) if good else None
+        item["base_row_slack"] = values
+        past = [
+            f"{i} by {-v:.4g} K" for i, v in values.items() if v is not None and v < 0
+        ]
+        if past:
+            lines.append(
+                f"the base row is past the user sheet's limit {item['limit']} ({item['quantity']} "
+                f"{item['bound']} {item['value']:g} {item['unit']} at {item['unit_id']}): "
+                + ", ".join(past)
+                + "; the sheet's value is kept exactly, with no allowance, and the search goes on"
+            )
+    return out, lines
+
+
 def _outcome_record(outcome: Any) -> dict[str, Any]:
     return {
         "source": getattr(outcome, "source", None),
@@ -1856,6 +2454,7 @@ def run(
     live_llm: bool = False,
     try_of_record: bool = False,
     cards: str | Sequence[str] | None = None,
+    reactions: str | os.PathLike[str] | None = None,
     agent_hooks: AgentHooks | None = None,
     crash_drill_after: int | None = None,
     restart_limit: int | None = None,
@@ -1883,6 +2482,8 @@ def run(
     refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
     None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9).
     ``cards``: the switch ``--cards`` (:func:`parse_cards`; None: left out, today's command).
+    ``reactions``: the user sheet's ``reactions.json`` (``--reactions``), whose limits are
+    judged at the beds' outlets (:func:`sheet_limits_due`; None: none given).
     ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
     command line always takes it, and only the stand-in tests written before the rule set it
     False, so that their small designs stay as they were (no record, no line, no override)."""
@@ -1949,6 +2550,7 @@ def run(
             live_llm=live_llm,
             try_of_record=try_of_record,
             cards=cards,
+            reactions=Path(reactions) if reactions is not None else None,
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             restart_limit=restart_limit,
@@ -2180,6 +2782,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             f"({early.solve_budget}), so the drill would never run",
         )
 
+    # the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121),
+    # read and checked before A1, so that a refused sheet costs no model call
+    sheet = sheet_limits_due(base, a["reactions"], a["variables"], data)
+
     # A1, once per run folder, before the variables are parsed: the --variables file is
     # its skeleton; the written <run folder>/variables.json is what the search uses, and
     # a resume reuses it without calling A1 again
@@ -2218,6 +2824,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             except ValueError as error:  # A1's own refusal of its inputs, before any call
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             proposed, added = with_outlet_entries(proposed, due)
+            proposed, sheet_added = with_sheet_entries(proposed, sheet)
             write_json_atomic(written, proposed)
             skeleton = a["variables"]
             a1_record = {
@@ -2226,6 +2833,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
                 "variables_sha256": _sha256(written),
                 OUTLET_ENTRIES_KEY: added,
+                **({SHEET_ENTRIES_KEY: sheet_added} if sheet is not None else {}),
             }
             write_json_atomic(a1_file, a1_record)
             state["agents"] = {"A1": a1_record}
@@ -2272,6 +2880,15 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             )
         else:
             echo(f"outlets that D0 added: {outlets['items']}; {outlets['note']}")
+    if not agents:
+        sheet_source = "agents_off"
+    elif (state.get("agents") or {}).get("A1", {}).get("reused"):
+        sheet_source = "resumed"
+    else:
+        sheet_source = "fresh"
+    sheet_record = sheet_check(variables_json, sheet, source=sheet_source)
+    if sheet_record is not None:
+        echo(sheet_line(sheet_record))
 
     # the initial design rule (amendment 77): a function of the number of searched
     # variables only, now that it is known and before C0 freezes the settings; the value
@@ -2377,6 +2994,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
             CARDS_KEY: list(cards) if cards is not None else None,
+            SHEET_LIMITS_KEY: sheet_record,  # amendment 121 names the key
             "agent_outcomes": state.get("agents"),
             "outlet_check": outlets,
             "a4_observer": a4 is not None,
@@ -2595,6 +3213,33 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     basis_path = folder.path / SCREENING_BASIS
     based: dict[str, bool] = {}
 
+    def record_base_slacks(row: Mapping[str, Any]) -> None:
+        """Amendment 121, change 4: the base row's slack of each entry that judges an
+        applied limit of the sheet, into this invocation's launcher record, and one line
+        where the base row is past one; the search goes on, whatever happens here."""
+        updated, lines = sheet_base_slacks(sheet_record, row)
+        for line in lines:
+            echo(line)
+        try:
+            manifest = folder.read_manifest() or {}
+            entry = next(
+                (
+                    e
+                    for e in manifest.get("invocations") or []
+                    if isinstance(e, Mapping) and e.get("run_id") == folder.run_id
+                ),
+                None,
+            )
+            launcher = entry.get("launcher") if isinstance(entry, Mapping) else None
+            if isinstance(launcher, Mapping):
+                folder.update_invocation(
+                    launcher={**launcher, SHEET_LIMITS_KEY: updated}
+                )
+        except (OSError, ValueError, RunFolderError) as error:
+            echo(
+                f"the base row's slack at the sheet's limits could not be recorded: {error}"
+            )
+
     def after_base(row: Mapping[str, Any], *, served: bool = False) -> None:
         """Once per run, at the first base row (paid or served): the screening basis is
         written once, before any stop (review of the launcher, S4); without
@@ -2628,6 +3273,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 raise BaseUnsized(
                     f"no hypervolume frame from the base row ({error}): ask Haochen"
                 ) from None
+        if sheet_record is not None and sheet_record.get("applied"):
+            record_base_slacks(row)
 
     def a2_chooser(inner: Callable[..., Any]) -> Callable[..., Any]:
         """A2's chooser, its source kept for the record; with the switch for tries of
@@ -3166,6 +3813,14 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
         "a1 (left out: no agent); needs --agents on and --live-llm",
     )
     parser.add_argument(
+        "--reactions",
+        type=Path,
+        metavar="PATH",
+        help="the user sheet's reactions.json: each temperature limit at a reactor unit is "
+        "judged at its beds' outlets (one entry per bed); on a base made by the chain its "
+        "SHA-256 must be the hand-over note's",
+    )
+    parser.add_argument(
         "--try-of-record",
         action="store_true",
         help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
@@ -3258,6 +3913,7 @@ def main(
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
         cards=args.cards,
+        reactions=args.reactions,
         crash_drill_after=args.crash_drill_after,
         restart_limit=args.restart_limit,
         restart_wait_step_s=args.restart_wait_step_s,

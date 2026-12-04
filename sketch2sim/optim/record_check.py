@@ -211,6 +211,15 @@ OUTLET_ENTRIES = "outlet_entries"
 """``run_search.OUTLET_ENTRIES_KEY``."""
 OUTLET_PREFIX = "outlet_"
 """``variables.OUTLET_PREFIX``: the id of an outlet's entry begins with it."""
+SHEET_ENTRIES = "sheet_entries"
+"""``run_search.SHEET_ENTRIES_KEY``: under it :data:`A1_OUTCOME` holds the entries that the
+launcher added to A1's answer from the user sheet's limits, one per bed, after the outlet
+entries (amendment 119, 119.5)."""
+SHEET_PREFIX = "sheet_limit_"
+"""``run_search.SHEET_PREFIX``: the id of an entry of the sheet's limits begins with it."""
+SHEET_LIMITS = "sheet_limits"
+"""``run_search.SHEET_LIMITS_KEY``: the launcher record's limits of the user sheet, applied
+and not applied (amendment 121 names the key until ``STRUCTURE.md`` is amended)."""
 AGENT_SUMMARY = "summary.json"
 A3_FILE = "a3_tradeoff.json"
 FRONT_FILE = "pareto_front.json"
@@ -492,6 +501,8 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
     )
     for n, record in enumerate(f.launchers[1:], 2):
         differ = [k for k in same if record.get(k) != f.launchers[0].get(k)]
+        if _sheet_sha256(record) != _sheet_sha256(f.launchers[0]):  # 119.5, point 6
+            differ.append("sheet_limits.sha256")
         if differ:
             problems.append(f"invocation {n} is not the same command: {', '.join(differ)} differ")
     for where, provenance in _launcher_settings(_json(f.run / "settings_resolved.json")):
@@ -739,11 +750,29 @@ def _outlet_entries(f: Folder, problems: list[str]) -> list[Any]:
     return added
 
 
+def _sheet_entries(f: Folder, problems: list[str]) -> list[Any]:
+    """The entries that the launcher added to A1's answer from the user sheet's limits
+    (:data:`SHEET_ENTRIES` of :data:`A1_OUTCOME`; none where no sheet was given), each an
+    object whose id begins with :data:`SHEET_PREFIX`."""
+    outcome = _json_or(f.agents / A1_OUTCOME, {})
+    added = outcome.get(SHEET_ENTRIES) if isinstance(outcome, Mapping) else None
+    if added is None:
+        return []
+    wrong = not isinstance(added, list) or not all(
+        isinstance(e, Mapping) and str(e.get("id", "")).startswith(SHEET_PREFIX) for e in added
+    )
+    if wrong:
+        problems.append(f"{A1_OUTCOME}: {SHEET_ENTRIES} is not a list of the sheet's entries")
+        return []
+    return added
+
+
 def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     problems: list[str] = []
     path = f.run / "variables.json"
     data = _json(path)
     added = _outlet_entries(f, problems)
+    sheet = _sheet_entries(f, problems)
     a1 = f.records_of("A1")
     if len(a1) != 1:
         problems.append(f"{len(a1)} A1 records, not one: A1 is called once per folder")
@@ -751,15 +780,20 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
         if a1[0].get("source") != "llm":
             problems.append(f"the A1 record's source is {a1[0].get('source')!r}, not llm")
         # A1's answer, with the launcher's outlet entries at the end of its constraints
-        # (open point 16): exactly those, and nothing else, beyond A1's answer
+        # (open point 16) and after them the entries of the user sheet's limits (119.5):
+        # exactly those, and nothing else, beyond A1's answer
         expected = a1[0].get("value")
-        if added and isinstance(expected, Mapping):
+        if (added or sheet) and isinstance(expected, Mapping):
             held = expected.get("constraints")
-            expected = {**expected, "constraints": [*(held if isinstance(held, list) else []), *added]}
+            expected = {
+                **expected,
+                "constraints": [*(held if isinstance(held, list) else []), *added, *sheet],
+            }
         if expected != data:
             problems.append(
                 "variables.json is not the output of the A1 record"
                 + (f" with the {len(added)} outlet entries of {A1_OUTCOME}" if added else "")
+                + (f" and the {len(sheet)} entries of the user sheet's limits" if sheet else "")
             )
     # the file's outlet entries are those that every launcher's outlet_check judged against
     # the outlets that D0 added and B3's tau, each with its tau (A-S1's review of 4 Dec, point 3)
@@ -818,6 +852,11 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     passed = [f"{len(held)} held variables still held"]
     if added:
         passed.append(f"{len(added)} outlet entries added by the launcher: {[e.get('id') for e in added]}")
+    if sheet:
+        passed.append(
+            f"{len(sheet)} entries of the user sheet's limits added by the launcher: "
+            f"{[e.get('id') for e in sheet]}"
+        )
     return (FAIL, problems) if problems else (PASS, passed)
 
 
@@ -928,6 +967,7 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
         )
     always.append(_backbone_line(record))  # the ruling of 3 Dec, 02:51: information only
     always.append(_use_line(f.summary))  # R41: information, never a problem
+    always += _sheet_lines(f.launchers)  # 119.5, point 6: information, never a problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
 
 
@@ -1064,6 +1104,38 @@ def _handbook_note(which: str, log: Path, switched: bool) -> str | None:
     if counts["unreadable"]:
         text += f"; {counts['unreadable']} line(s) not readable"
     return text
+
+
+def _sheet_sha256(record: Mapping[str, Any]) -> Any:
+    """The SHA-256 of the user sheet that an invocation was given (the launcher record's
+    :data:`SHEET_LIMITS`; None where none was given): a resume with another sheet, or with
+    none, is not the same command (119.5, point 6)."""
+    sheet = record.get(SHEET_LIMITS)
+    return sheet.get("sha256") if isinstance(sheet, Mapping) else None
+
+
+def _sheet_lines(launchers: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The user sheet's limits as the last invocation's launcher recorded them, those not
+    applied with why (119.5, point 6): one line, information printed whether item 7 passes
+    or fails, never a problem. No line where the run gave no sheet and its base names none
+    (today's output)."""
+    record = launchers[-1].get(SHEET_LIMITS) if launchers else None
+    if not isinstance(record, Mapping):
+        return []
+    applied = [
+        f"{a.get('limit')} at {len(a.get('beds') or {})} bed outlet(s)"
+        for a in record.get("applied") or ()
+        if isinstance(a, Mapping)
+    ]
+    missing = [
+        f"{n.get('limit') or 'the sheet'} ({n.get('why')})"
+        for n in record.get("not_applied") or ()
+        if isinstance(n, Mapping)
+    ]
+    return [
+        f"the user sheet's limits (SHA-256 {record.get('sha256')}): applied "
+        f"{', '.join(applied) or 'none'}; not applied: {'; '.join(missing) or 'none'}"
+    ]
 
 
 ITEMS: tuple[tuple[int, Callable[..., Result]], ...] = (

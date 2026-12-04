@@ -3534,3 +3534,558 @@ def test_f1s_watch_limit_is_three_times_the_measured_verification():
     """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
     times the verification's 85 min on cs4's bench search of 4 Dec."""
     assert rs.WATCH_F1_MIN == 255.0 == 3 * 85
+
+
+
+# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) -------
+# The stand-in base's D0 record substitutes R-101 by the fake's two beds, as the bench base's
+# record does, and the sheet places a temperature limit at R-101. No exit of the fake is typed
+# here: a limit lies far above the fake's exits, or is set from the base row of a first run.
+
+SHEET_D0 = {
+    **h.D0_RECORD,
+    "completion": {
+        "substitute_units": [
+            {
+                "unit_id": "R-101",
+                "objects": [
+                    {
+                        "hysys_name": bed,
+                        "type": "pfreactorop",
+                        "feeds": [],
+                        "products": [outlet],
+                    }
+                    for bed, outlet in h.BEDS.items()
+                ],
+                "removed": {"energy_streams": []},
+            }
+        ]
+    },
+}
+BED_IDS = [f"sheet_limit_lim01_{bed}" for bed in h.BEDS]
+
+
+def sheet_limit(
+    limit_id="lim01",
+    *,
+    quantity="temperature",
+    label="R-101",
+    bound="max",
+    value=5000.0,
+    unit="C",
+):
+    return {
+        "id": limit_id,
+        "quantity": quantity,
+        "location": {"kind": "unit", "label": label},
+        "bound": bound,
+        "value": value,
+        "unit": unit,
+        "provenance": "a test",
+    }
+
+
+def write_sheet(folder, *limits, name="reactions.json"):
+    path = Path(folder) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        "format": "s2s-reactions-1",
+        "case": "standin",
+        "version": 1,
+        "reactions": [],
+        "limits": list(limits),
+    }
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def sheet_base(tmp_path, name="sheet_base", *, sheet=None, chain=False, d0=None):
+    """A base whose D0 record substitutes R-101 by the two beds: a bench base, or a chain
+    base whose hand-over note names ``sheet`` (None: the note names none)."""
+    d0 = SHEET_D0 if d0 is None else d0
+    if not chain:
+        return h.write_base(tmp_path, name, d0_record=d0)
+    note = h.handover_json()
+    digest = (
+        None if sheet is None else hashlib.sha256(Path(sheet).read_bytes()).hexdigest()
+    )
+    note["chain"]["user_sheet"]["reactions_sha256"] = digest
+    return h.write_base(tmp_path, name, stage="spec_loop", d0_record=d0, handover=note)
+
+
+def settings_data(tmp_path):
+    from sketch2sim.optim.settings import load_settings
+
+    return load_settings(h.workbook(tmp_path, name="sheet_settings.xlsx")).data
+
+
+BED_LIMIT_IDS = ("reactor_bed1_T_max", "reactor_bed2_T_max")
+
+
+def without_bed_limits(data):
+    """The stand-in answer or file without its own limits on the bed outlets' temperature
+    (655 C): they are at least as tight as the sheets of these tests and would stand for the
+    sheet's entries."""
+    return {
+        **data,
+        "constraints": [c for c in data["constraints"] if c["id"] not in BED_LIMIT_IDS],
+    }
+
+
+class SheetAgents(StubAgents):
+    """The stand-in agents, A1 answering without bed limits of its own, so that the sheet's
+    entries are added at both beds."""
+
+    def propose(self, base_folder, skeleton, ctx):
+        data, outcome = super().propose(base_folder, skeleton, ctx)
+        return without_bed_limits(data), outcome
+
+
+def test_the_sheet_gives_one_entry_per_bed_of_the_unit_it_names_and_names_the_rest(
+    tmp_path,
+):
+    """119.5, points 1 to 3 (no HYSYS): each temperature limit in C at R-101 gives one entry
+    per bed in flow order, on the bed outlet's temperature at the sheet's value exactly,
+    scaled by the settings' dT_min_C in K; max gives upper_limit and min lower_limit. A
+    pressure limit, a temperature in K and a unit with no plug-flow bed are named not applied,
+    with why. No sheet given and none named: today's run."""
+    from sketch2sim.optim.constraints import parse_constraint
+
+    base = pb.check_folder(sheet_base(tmp_path))
+    data = settings_data(tmp_path)
+    scale = data["sizing"]["dT_min_C"]["value"]
+    sheet = write_sheet(
+        tmp_path,
+        sheet_limit("lim01", value=655.0),
+        sheet_limit("lim02", bound="min", value=500.0),
+        sheet_limit("lim03", quantity="pressure", value=3000.0, unit="kPa"),
+        sheet_limit("lim04", value=900.0, unit="K"),
+        sheet_limit("lim05", label="V-9"),
+    )
+    plan = rs.sheet_limits_due(base, sheet, None, data)
+    assert plan.sha256 == hashlib.sha256(sheet.read_bytes()).hexdigest()
+    assert plan.against == "not checked: a bench base holds no handover.json"
+    assert [(b.limit.id, b.bed, b.outlet) for b in plan.beds] == [
+        (limit_id, bed, outlet)
+        for limit_id in ("lim01", "lim02")
+        for bed, outlet in h.BEDS.items()
+    ]
+    for b in plan.beds:
+        entry = b.entry
+        assert (
+            entry["id"] == f"sheet_limit_{b.limit.id}_{b.bed}"
+            and entry["kind"] == "outcome"
+        )
+        assert entry["type"] == (
+            "upper_limit" if b.limit.id == "lim01" else "lower_limit"
+        )
+        assert entry["read"] == {
+            "object": "stream",
+            "name": b.outlet,
+            "member": "Temperature",
+            "unit": "C",
+        }
+        assert entry["limit"]["value"] == (655.0 if b.limit.id == "lim01" else 500.0)
+        assert entry["limit"]["unit"] == "C" and b.limit.id in entry["limit"]["note"]
+        assert (
+            entry["slack_scale"]["value"] == float(scale)
+            and entry["slack_scale"]["unit"] == "K"
+        )
+        assert (
+            plan.sha256 in entry["source"]
+            and f"limits[{b.limit.index}]" in entry["source"]
+        )
+        parse_constraint(
+            {k: entry[k] for k in ("type", "read", "limit", "source", "slack_scale")}
+        )
+    whys = {n["limit"]: n["why"] for n in plan.not_applied}
+    assert set(whys) == {"lim03", "lim04", "lim05"}
+    assert whys["lim03"].startswith("a pressure limit")
+    assert "a temperature limit in 'K'" in whys["lim04"]
+    assert whys["lim05"].startswith("V-9 has no plug-flow bed")
+    assert rs.sheet_limits_due(base, None, None, data) is None
+
+
+def test_a_bed_of_the_d0_record_that_physical_json_does_not_hold_is_refused(tmp_path):
+    """119.5, point 2: the beds come from the D0 record's substitution and each must be a bed
+    of physical.json with the same outlet, or the run is refused (exit 7); a sheet that is
+    not of the format is refused (exit 2)."""
+    data = settings_data(tmp_path)
+    sheet = write_sheet(tmp_path, sheet_limit())
+    for name, item, words in (
+        (
+            "unknown_bed",
+            {"hysys_name": "R-101 Bed 9", "products": ["S9"]},
+            "is not a bed of physical.json",
+        ),
+        (
+            "other_outlet",
+            {"hysys_name": "R-101 Bed 1", "products": ["Reactor Effluent"]},
+            "has the outlet 'Reactor Effluent'",
+        ),
+    ):
+        objects = [{**item, "type": "pfreactorop", "feeds": []}]
+        sub = {
+            "unit_id": "R-101",
+            "objects": objects,
+            "removed": {"energy_streams": []},
+        }
+        d0 = {**h.D0_RECORD, "completion": {"substitute_units": [sub]}}
+        base = pb.check_folder(sheet_base(tmp_path, name, d0=d0))
+        with pytest.raises(rs._Refused, match=words) as caught:
+            rs.sheet_limits_due(base, sheet, None, data)
+        assert caught.value.code == rs.EXIT_BASE == 7
+    base = pb.check_folder(sheet_base(tmp_path, "good"))
+    bad = tmp_path / "not_a_sheet.json"
+    bad.write_text(json.dumps({"format": "other", "limits": []}), encoding="utf-8")
+    with pytest.raises(
+        rs._Refused, match="is not a reactions file of format"
+    ) as caught:
+        rs.sheet_limits_due(base, bad, None, data)
+    assert caught.value.code == rs.EXIT_SETTINGS == 2
+
+
+def test_a_bed_held_at_least_as_tight_takes_no_sheet_entry_and_a_looser_one_gets_it_beside(
+    tmp_path,
+):
+    """Amendment 121, change 1: the sheet's entry is left out for a bed only where an entry on
+    the same read with the same bound is at least as tight; beside a looser one it is added,
+    and the record names the pair. Never a refusal. An entry with the other bound does not
+    stand for the sheet's."""
+    base = pb.check_folder(sheet_base(tmp_path))
+    plan = rs.sheet_limits_due(
+        base,
+        write_sheet(tmp_path, sheet_limit(value=655.0)),
+        None,
+        settings_data(tmp_path),
+    )
+    bed1, bed2 = plan.beds
+
+    def own(bed, entry_id, value):
+        entry = json.loads(json.dumps(bed.entry))
+        return {
+            **entry,
+            "id": entry_id,
+            "limit": {"value": value, "unit": "C"},
+            "source": "A1",
+        }
+
+    answer = {"constraints": [own(bed1, "T_bed1", 650.0), own(bed2, "T_bed2", 700.0)]}
+    data, added = rs.with_sheet_entries(answer, plan)
+    assert [e["id"] for e in added] == [bed2.entry["id"]]
+    assert data["constraints"] == [*answer["constraints"], *added]
+    record = rs.sheet_check(data, plan, source="fresh")
+    [item] = record["applied"]
+    assert item["judged_at"] == "bed_outlets" and item["entries"] == [
+        "T_bed1",
+        bed2.entry["id"],
+    ]
+    assert item["beds"] == {bed1.bed: ["T_bed1"], bed2.bed: [bed2.entry["id"]]}
+    assert item["pairs"] == [
+        {
+            "bed": bed2.bed,
+            "entry": "T_bed2",
+            "limit": 700.0,
+            "sheet_entry": bed2.entry["id"],
+        }
+    ]
+    assert record["not_applied"] == [] and "inlets" in record["not_judged"]
+    low = {**own(bed1, "T_bed1_min", 100.0), "type": "lower_limit"}
+    data, added = rs.with_sheet_entries({"constraints": [low]}, plan)
+    assert [e["id"] for e in added] == [bed1.entry["id"], bed2.entry["id"]]
+
+
+def test_a_changed_or_stray_entry_with_the_reserved_prefix_is_refused(tmp_path):
+    """119.5, point 4: an entry with the reserved prefix that is not the entry written here is
+    refused (exit 2), in the skeleton before A1 and in the file before HYSYS, as for
+    ``outlet_``; the entry as code writes it is taken, and none is added beside it."""
+    base = pb.check_folder(sheet_base(tmp_path))
+    data = settings_data(tmp_path)
+    sheet = write_sheet(tmp_path, sheet_limit(value=655.0))
+    plan = rs.sheet_limits_due(base, sheet, None, data)
+    entry = json.loads(json.dumps(plan.beds[0].entry))
+    for held, words in (
+        (
+            {**entry, "limit": {**entry["limit"], "value": 700.0}},
+            "is not the entry that code writes",
+        ),
+        (
+            {**entry, "id": "sheet_limit_lim09_R-101 Bed 1"},
+            "stands for no bed limit of the sheet given",
+        ),
+    ):
+        with pytest.raises(rs._Refused, match=words) as caught:
+            rs.sheet_check({"constraints": [held]}, plan, source="fresh")
+        assert caught.value.code == rs.EXIT_SETTINGS == 2
+        skeleton = tmp_path / "skeleton.json"
+        skeleton.write_text(json.dumps({"constraints": [held]}), encoding="utf-8")
+        with pytest.raises(rs._Refused, match=words):
+            rs.sheet_limits_due(base, sheet, skeleton, data)
+    kept, added = rs.with_sheet_entries({"constraints": [entry]}, plan)
+    assert [e["id"] for e in added] == [plan.beds[1].entry["id"]]
+    assert rs.sheet_check(kept, plan, source="fresh")["applied"][0]["entries"] == [
+        entry["id"],
+        plan.beds[1].entry["id"],
+    ]
+
+
+def test_the_base_rows_slack_is_recorded_per_entry_and_a_row_past_a_limit_gets_one_line():
+    """Amendment 121, change 4: each entry of an applied limit gets the base row's signed
+    slack (None where the row measured none), and one line names the limit the base row is
+    past; the record given is not changed."""
+    item = {
+        "limit": "lim01",
+        "quantity": "temperature",
+        "bound": "max",
+        "value": 655.0,
+        "unit": "C",
+        "unit_id": "R-101",
+        "entries": ["a", "b"],
+    }
+    record = {"applied": [item], "not_applied": []}
+    out, lines = rs.sheet_base_slacks(
+        record, {"gate": {"status": "ok", "slacks": {"a": 1.5, "b": -0.0025}}}
+    )
+    assert out["applied"][0]["base_row_slack"] == {"a": 1.5, "b": -0.0025}
+    assert "base_row_slack" not in item
+    assert lines == [
+        "the base row is past the user sheet's limit lim01 (temperature max 655 C at R-101): b by "
+        "0.0025 K; the sheet's value is kept exactly, with no allowance, and the search goes on"
+    ]
+    out, lines = rs.sheet_base_slacks(
+        record, {"gate": {"status": "failed", "slacks": None}}
+    )
+    assert out["applied"][0]["base_row_slack"] == {"a": None, "b": None} and lines == []
+    assert rs.sheet_base_slacks(None, {}) == (None, [])
+
+
+def test_a_chain_run_judges_each_bed_at_the_sheets_limit_and_records_it(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Failing first (119.5): no point of a search was judged on the user's reactor
+    temperature limit. With --reactions the launcher adds one entry per bed after A1's
+    answer, before HYSYS starts; the launcher record holds sheet_limits with where each limit
+    is judged and the base row's slack of each entry (amendment 121, changes 4 and 5); a
+    resume reuses the file and records the sheet again."""
+    case = Case(tmp_path, budget=12)
+    sheet = write_sheet(
+        tmp_path, sheet_limit(value=5000.0)
+    )  # far above the fake's exits
+    case.base = sheet_base(tmp_path, "chain_base", sheet=sheet, chain=True)
+    agents = (
+        SheetAgents()
+    )  # A1 without bed limits of its own, which would stand for these
+    code = case.run(arm="engine", reactions=sheet, **agents_on(agents))
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    data = json.loads((run / "variables.json").read_text(encoding="utf-8"))
+    added = [c for c in data["constraints"] if c["id"].startswith(rs.SHEET_PREFIX)]
+    assert [c["id"] for c in added] == BED_IDS
+    answer = without_bed_limits(a1_answer())
+    assert data == {**answer, "constraints": [*answer["constraints"], *added]}
+    record = json.loads(
+        (run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8")
+    )
+    assert record[rs.SHEET_ENTRIES_KEY] == added
+    sheet_record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    assert sheet_record["sha256"] == hashlib.sha256(sheet.read_bytes()).hexdigest()
+    assert (
+        sheet_record["against"]
+        == "equal to the hand-over note's chain.user_sheet.reactions_sha256"
+    )
+    [item] = sheet_record["applied"]
+    assert (
+        item["limit"] == "lim01"
+        and item["judged_at"] == "bed_outlets"
+        and item["entries"] == BED_IDS
+    )
+    base_row = next(r for r in case.rows() if r["origin"] == "base")
+    assert item["base_row_slack"] == {i: base_row["gate"]["slacks"][i] for i in BED_IDS}
+    for bed, entry_id in zip(h.BEDS, BED_IDS):
+        assert base_row["gate"]["slacks"][entry_id] == pytest.approx(
+            5000.0 - base_row["raw"]["bed_T_out_C"][bed]
+        )
+    assert sheet_record["not_applied"] == []
+    assert any(
+        o.startswith("the user sheet's limits (") and "applied lim01" in o
+        for o in case.output
+    )
+    assert not any("the base row is past" in o for o in case.output)
+    ok = [r for r in case.rows() if r["gate"].get("status") == "ok"]
+    assert ok and all(set(BED_IDS) <= set(r["gate"]["slacks"]) for r in ok)
+    assert case.run(arm="random", seed=2, reactions=sheet, **agents_on(agents)) == 0, (
+        case.output
+    )
+    assert agents.calls["A1"] == 1
+    again = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    assert again["applied"][0]["entries"] == BED_IDS
+
+
+def test_the_sheet_is_held_to_the_hand_over_note_and_a_missing_one_is_named_not_applied(
+    tmp_path, chooser_hook, observer_hook
+):
+    """119.5, point 1, and amendment 121, change 2 (push 1): on a chain base the sheet's
+    SHA-256 must be the hand-over note's, and a sheet where the note names none is refused,
+    both before A1 is asked and before the run folder is written (exit 7). Where the note
+    names a sheet and none is given, the run goes on: nothing is added and the record names
+    the sheet not applied."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    other = write_sheet(tmp_path, sheet_limit(value=4000.0), name="other.json")
+    for name, named, given, words in (
+        (
+            "other_sheet",
+            sheet,
+            other,
+            "is not the one that the plain base's hand-over note names",
+        ),
+        ("note_names_none", None, sheet, "names no reactions sheet"),
+    ):
+        case = Case(tmp_path / name, budget=10)
+        case.base = sheet_base(tmp_path / name, "chain_base", sheet=named, chain=True)
+        agents, standin = StubAgents(), h.StandIn()
+        code = case.run(
+            arm="random", standin=standin, reactions=given, **agents_on(agents)
+        )
+        assert code == rs.EXIT_BASE == 7, case.output
+        assert any(words in o for o in case.output), case.output
+        assert agents.calls["A1"] == 0 and standin.sessions == []
+        assert not (case.runs / "cs4_s1_test").exists()
+    case = Case(tmp_path / "missing", budget=10)
+    case.base = sheet_base(tmp_path / "missing", "chain_base", sheet=sheet, chain=True)
+    assert case.run(arm="random", **agents_on(StubAgents())) == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    assert (
+        json.loads((run / "variables.json").read_text(encoding="utf-8")) == a1_answer()
+    )
+    record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    assert record["file"] is None and record["applied"] == []
+    [missing] = record["not_applied"]
+    assert missing["limit"] is None
+    assert missing["why"].startswith(
+        "no sheet given to the search: --reactions is missing"
+    )
+    assert any(
+        "NOT APPLIED the sheet: no sheet given to the search" in o for o in case.output
+    )
+
+
+def test_a_bench_search_judges_the_sheet_and_a_base_row_just_past_it_does_not_stop_it(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Amendment 121, changes 3 and 4: a bench base (no handover.json) takes the sheet with its
+    SHA-256 unchecked and its beds from its D0 record, and applies the limit there. The
+    sheet's value is kept exactly, so a base row a few mK past it is not feasible: the
+    launcher says so in one line, records the base row's slack, and the search goes on to a
+    stop rule of its own."""
+    from sketch2sim.optim.evaluator import is_feasible
+
+    probe = Case(tmp_path / "probe", budget=10)
+    far = write_sheet(tmp_path / "probe", sheet_limit(value=5000.0))
+    probe.base = sheet_base(tmp_path / "probe")
+    assert probe.run(arm="random", reactions=far, **agents_on(SheetAgents())) == 0, (
+        probe.output
+    )
+    exits = next(r for r in probe.rows() if r["origin"] == "base")["raw"]["bed_T_out_C"]
+    hot = max(exits, key=exits.get)
+    case = Case(tmp_path / "bench", budget=12)
+    sheet = write_sheet(tmp_path / "bench", sheet_limit(value=exits[hot] - 0.002))
+    case.base = sheet_base(tmp_path / "bench")
+    code = case.run(arm="engine", reactions=sheet, **agents_on(SheetAgents()))
+    assert code == 0, case.output
+    record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    assert record["against"] == "not checked: a bench base holds no handover.json"
+    [item] = record["applied"]
+    assert item["entries"] == BED_IDS
+    assert item["base_row_slack"][f"sheet_limit_lim01_{hot}"] == pytest.approx(
+        -0.002, abs=1e-9
+    )
+    base_row = next(r for r in case.rows() if r["origin"] == "base")
+    assert not is_feasible(base_row)
+    assert any(
+        o.startswith("the base row is past the user sheet's limit lim01")
+        for o in case.output
+    ), case.output
+    search = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    assert search.get("stop_rule"), search
+    assert len([r for r in case.rows() if r["origin"] in SEARCH_ORIGINS]) > 1
+
+
+def test_with_the_agents_off_nothing_is_added_and_the_file_decides_each_bed(tmp_path):
+    """119.5, point 5: the --variables file is used as it is. The stand-in file's own limits
+    on both bed outlets (655 C) are at least as tight as a sheet at 5000 C and apply it there;
+    a file without them leaves both beds named not applied; one entry at least as tight
+    applies the limit at its bed alone."""
+    case = Case(tmp_path, budget=10)
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    case.base = sheet_base(tmp_path)
+    assert case.run(arm="random", reactions=sheet) == 0, case.output
+    record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    [item] = record["applied"]
+    assert item["entries"] == list(BED_LIMIT_IDS)
+    assert item["beds"] == {bed: [i] for bed, i in zip(h.BEDS, BED_LIMIT_IDS)}
+    assert item["pairs"] == [] and record["not_applied"] == []
+    variables = without_bed_limits(
+        json.loads(case.variables.read_text(encoding="utf-8"))
+    )
+    case.variables = tmp_path / "without_bed_limits.json"
+    case.variables.write_text(json.dumps(variables), encoding="utf-8")
+    assert case.run("cs4_s1_none", arm="random", reactions=sheet) == 0, case.output
+    record = case.manifest("cs4_s1_none")["invocations"][-1]["launcher"][
+        rs.SHEET_LIMITS_KEY
+    ]
+    assert record["applied"] == []
+    [named] = record["not_applied"]
+    assert named["limit"] == "lim01" and named["beds"] == list(h.BEDS)
+    assert named["why"].startswith(
+        "the agents off: the --variables file is used as it is"
+    )
+    bed, outlet = next(iter(h.BEDS.items()))
+    variables["constraints"].append(
+        {
+            "id": "T_bed1_max",
+            "kind": "outcome",
+            "type": "upper_limit",
+            "class": "measurable",
+            "read": {
+                "object": "stream",
+                "name": outlet,
+                "member": "Temperature",
+                "unit": "C",
+            },
+            "limit": {"value": 4000.0, "unit": "C"},
+            "source": "a test",
+            "slack_scale": {"value": 10.0, "unit": "K", "from": "a test"},
+        }
+    )
+    case.variables = tmp_path / "with_entry.json"
+    case.variables.write_text(json.dumps(variables), encoding="utf-8")
+    assert case.run("cs4_s1_entry", arm="random", reactions=sheet) == 0, case.output
+    record = case.manifest("cs4_s1_entry")["invocations"][-1]["launcher"][
+        rs.SHEET_LIMITS_KEY
+    ]
+    assert record["applied"][0]["beds"] == {bed: ["T_bed1_max"]}
+    assert record["not_applied"][0]["beds"] == [list(h.BEDS)[1]]
+
+
+def test_the_command_line_takes_reactions_and_hands_it_to_run(monkeypatch):
+    seen = []
+    monkeypatch.setattr(rs, "run", lambda **k: seen.append(k) or 0)
+    argv = [
+        "--base",
+        "b",
+        "--workbook",
+        "w.xlsx",
+        "--run-folder",
+        "runs/x",
+        "--arm",
+        "engine",
+        "--seed",
+        "1",
+        "--deadline-min",
+        "60",
+    ]
+    assert rs.main([*argv, "--reactions", "reactions.json"]) == 0
+    assert rs.main(argv) == 0
+    assert (
+        seen[0]["reactions"] == Path("reactions.json") and seen[1]["reactions"] is None
+    )
