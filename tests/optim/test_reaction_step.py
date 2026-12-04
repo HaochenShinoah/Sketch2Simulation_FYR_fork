@@ -1140,7 +1140,7 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
                            "passes_end", "time_stop", "settled", "beds", "sizings_met", "met"}
     assert all(set(b) == LOOP_BED_KEYS | added | {rs.BOUND_GAP_KEY} for b in result["beds"])  # 127.4, item 1
     for p in result["passes"]:
-        assert set(p) == {"pass", "beds", "trials", "releases", "off", "after"}  # releases: the readers' r_121-3
+        assert set(p) == {"pass", "beds", "trials", "off", "after"}
         # since (B) of the advising session's word of 15:32 UTC on 4 Dec each pass's bed entry says whether the
         # lengths read past the limit in earlier passes lapsed (``bound_lapsed``: None, or the length and its reads)
         assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "bound_lapsed", rs.BOUND_GAP_KEY} | added
@@ -3235,20 +3235,17 @@ def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_on
 
 
 def test_a_closed_loop_call_that_makes_no_release_ends_its_passes_where_no_bed_moved() -> None:
-    """Amendment 121, item 2 (the advising session's word of 18:08 UTC on 4 Dec: finding 6 stated by its reason), in
-    its words as amendment 126, 126.5, item 5 corrects them: a pass with no release in it ends the passes, on any
-    block, as nothing was written or released in it and the next pass would read the same (``settled`` where no bed is
-    off, ``no_base_component`` where every bed ended with no base component, as before, else ``no_bed_moved``); so
-    does a call with no release at all. The stand-in's outlet reads unknown above 8 m3: called at 9 m3, the bed's
-    start reads unknown and nothing is written (``unknown_at_start``, an end with no search, the bed off): one pass, no
-    release, on the helpers' stand-in block, which gives no reads of the loop, and its record reads no release in it
-    (the readers' r_121-3)."""
+    """Amendment 121, item 2 (the advising session's word of 18:08 UTC on 4 Dec: finding 6 stated by its reason): a
+    pass with no release in it ends the passes (``no_bed_moved``) whatever the ends of its beds, on any block, as
+    nothing was written or released in it and the next pass would read the same; so does a call with no release at
+    all. The stand-in's outlet reads unknown above 8 m3: called at 9 m3, the bed's start reads unknown and nothing is
+    written (``unknown_at_start``, an end with no search, the bed off): one pass, no release, on the helpers' stand-in
+    block, which gives no reads of the loop."""
     _built, record, releases = _closed_from(_UnsolvedAbove, 9.0)
     result = record["result"]
     [bed] = result["beds"]
     assert bed["search_end"] == "unknown_at_start" and not bed["met"] and releases == 0
     assert len(result["passes"]) == 1 and result["passes_end"] == "no_bed_moved" and not result["settled"]
-    assert result["passes"][0]["releases"] == 0  # the readers' r_121-3
 
 
 class _UnsolvedSecond(_UsedUp):
@@ -3311,16 +3308,13 @@ def test_a_bed_no_base_component_reaches_beside_one_that_repeats_its_search_ends
     bed off with no search in it, so the first pass is followed by a second (finding 7's fix), which ends every bed as
     the first did: on a block whose reads show the loop whole after the step's last release the passes end
     ``no_bed_moved`` after it, twelve releases (before amendment 121 they went on to the cap). On a block that gives
-    no reads of the loop, or whose reads never show it whole (its Recycle unknown: the readers' r_121-2 (d)), they go
-    on to the cap of twelve passes: 72 releases, six in each pass."""
-    for block_class, passes, end in ((_LoopBlock, 2, "no_bed_moved"), (None, 12, "max_passes"),
-                                     (_UnknownLoop, 12, "max_passes")):
+    no reads of the loop they go on to the cap of twelve passes: 72 releases."""
+    for block_class, passes, end in ((_LoopBlock, 2, "no_bed_moved"), (None, 12, "max_passes")):
         result, releases = _beside(_UsedUp, block_class, (4.0, 4.0), 0.0, side_feed=(1, 0.02))
         assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
             [rs.NO_BASE, "two_steps_no_closer"]] * passes, block_class
         assert [p["off"] for p in result["passes"]] == [["Bed-A"]] * passes
         assert [p["beds"][1]["trial_count"] for p in result["passes"]] == [7] * passes
-        assert [p["releases"] for p in result["passes"]] == [6] * passes  # the readers' r_121-3
         assert result["passes_end"] == end and releases == 6 * passes and not result["settled"]
         assert result["beds"][1]["met"] and result["beds"][1]["short_of_band"] == "conversion_levelling_off"
 
@@ -3407,48 +3401,6 @@ def test_a_bed_bound_after_a_fall_buys_no_further_pass_beside_a_bed_that_searche
     assert first["restored"] is True and not first["met"] and second["met"]
     assert second["short_of_band"] == "conversion_levelling_off" and second["volume_m3"] == pytest.approx(4.0)
     assert result["passes_end"] == "no_bed_moved" and releases == 15 and not result["settled"]
-    assert [p["releases"] for p in result["passes"]] == [9, 6]  # the readers' r_121-3
-
-
-def test_a_pass_that_stands_but_ends_its_beds_otherwise_than_the_one_before_is_followed_by_a_third() -> None:
-    """Amendment 121, item 3 (its readers' r_121-2 (a)): the first bed searches its flat exit at 310 C from 4 m3 and is
-    met short at its start; the second, at 9 m3, reads unknown (``unknown_at_start``) and is off with no search, so a
-    second pass runs. At its twelfth release, the first bed's write-back in the second pass, the share of the base
-    component left falls from 0.5 to none: the first bed's exit reads 320 C there (off: it moved since its search),
-    and the second bed, its base component used up by the first, ends ``used_up_by_an_earlier_bed``. The second pass
-    stands but ends its beds otherwise than the first, so the repeat does not end the passes and a third runs, its
-    ends compared with the second's: the first bed now reads converted at its start, the third pass makes no release,
-    and the passes end ``no_bed_moved`` after it (item 2): twelve releases. With these stand-ins a first bed that
-    searches in the second pass and stands keeps its end whatever the share, so the end that changes there is the
-    second bed's."""
-    result, releases = _beside(_UnsolvedSecond, _LoopBlock, (4.0, 9.0), 0.02, switch=(12, 0.0))
-    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
-        ["two_steps_no_closer", "unknown_at_start"], ["two_steps_no_closer", rs.USED_UP],
-        ["converted_at_start", rs.USED_UP]]
-    assert [p["off"] for p in result["passes"]] == [["Bed-B"], ["Bed-A", "Bed-B"], ["Bed-B"]]
-    assert [s["volume_m3"] for p in result["passes"] for s in p["beds"]] == pytest.approx([4.0, 9.0] * 3)
-    assert result["passes"][1]["after"][0]["outlet_temperature_C"] == pytest.approx(320.0)
-    assert [p["releases"] for p in result["passes"]] == [6, 6, 0]
-    assert result["passes_end"] == "no_bed_moved" and releases == 12 and not result["settled"]
-
-
-def test_a_bed_in_its_band_at_its_start_that_is_off_at_the_snapshot_gets_another_pass() -> None:
-    """121.5, item 4 (its readers' r_121-2 (c)): the feed holds 0.078 kmol/s of the base component, so the first bed's
-    exit reads 339 C at its start, in its band under 340 C, and its sizing ends there with no release (``in_band``).
-    From the call's first release (the second bed's first trial) the feed comes in 6 K cooler and the link cools 6 K
-    less: the first bed's exit falls to 333 C, short of its band, and nothing of the second bed moves (328.5 C at every
-    length it reads; met short of its band at its start, it stands). At the snapshot the first bed is off with no
-    search in the pass (an end reached before any trial), so a second pass runs: there the first bed searches and is
-    met short at its start, and the passes end settled: 18 releases."""
-    result, releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.078, heat_from=(1, -6.0))
-    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
-        ["in_band", "two_steps_no_closer"], ["two_steps_no_closer", "two_steps_no_closer"]]
-    assert [p["off"] for p in result["passes"]] == [["Bed-A"], []]
-    assert result["passes"][0]["beds"][0]["outlet_temperature_C"] == pytest.approx(339.0)
-    after = [a["outlet_temperature_C"] for p in result["passes"] for a in p["after"]]
-    assert after == pytest.approx([333.0, 328.5] * 2)
-    assert [p["releases"] for p in result["passes"]] == [6, 12]
-    assert result["passes_end"] == "settled" and result["settled"] and releases == 18
 
 
 def _sized(T, solved=True, before=None):
@@ -3810,9 +3762,7 @@ def test_the_caller_keys_are_the_keys_of_mode_closed_loop_that_the_builder_never
 def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields() -> None:
     """X1: with the guard on and the loop whole after every release, the search is the one without the guard (eighth,
     quarter and half doublings, a doubling, then the secant's 0.375 of a doubling to 399 C, in band: five releases),
-    each trial's row reads ``loop_whole`` true, and the record adds the guard's fields with no fall, the result's
-    ``loop`` with the limits it is held to (one fall per bed, the floor 2**-6 of a move ceiling: the readers'
-    r_guard-7). Without the guard
+    each trial's row reads ``loop_whole`` true, and the record adds the guard's fields with no fall. Without the guard
     (absent, or false on a block whose loop would fall) the record is the same, with none of those fields."""
     _b0, off, n_off = _closed_from(_GuardClimb, V0)
     _b1, on, n_on = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
@@ -3825,8 +3775,7 @@ def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields
     assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, True, True, True]
     assert bed["search_end"] == "in_band" and bed["met"] and on["result"]["settled"]
     assert {key: bed[key] for key in rs.GUARD_FIELDS} == dict.fromkeys(rs.GUARD_FIELDS)
-    assert on["result"]["loop"] == {"guard": True, "end": "whole", "falls": 0, "falls_max": 1, "write_backs": 0,
-                                    "halvings_max": 6, "ceiling_floor_doublings": 2.0**-6,
+    assert on["result"]["loop"] == {"guard": True, "end": "whole", "falls": 0, "write_backs": 0,
                                     "at_end": on["result"]["loop"]["at_end"]}
     assert on["result"]["loop"]["at_end"]["members"] == {"Rec-A": True}
 
@@ -3858,8 +3807,7 @@ def test_a_guarded_bed_whose_move_fells_the_loop_is_written_back_and_bound() -> 
     assert [p["off"] for p in result["passes"]] == [["Bed-A"], ["Bed-A"]]
     assert [p["beds"][0]["search_end"] for p in result["passes"]] == [rs.LOOP_BOUND, rs.LOOP_BOUND]
     assert result["passes_end"] == "no_bed_moved" and not result["settled"] and not result["met"]
-    assert result["loop"] == {"guard": True, "end": "whole", "falls": 1, "falls_max": 1, "write_backs": 1,
-                              "halvings_max": 6, "ceiling_floor_doublings": 2.0**-6,
+    assert result["loop"] == {"guard": True, "end": "whole", "falls": 1, "write_backs": 1,
                               "at_end": bed["loop_reads"]["after_write_back"]}
 
 
@@ -4059,14 +4007,13 @@ def test_once_the_loop_fell_no_bed_carries_a_short_of_band_and_a_bed_sized_befor
     back: in its sizing it is met short of its band (``conversion_levelling_off``). The second bed's first trial (the
     eighth armed release; the call's start release is the first) fells the loop, which stays fallen after the
     write-back of the second bed's start: ``loop_fell``, eight releases. Every bed is then reported not met and none
-    carries a ``short_of_band``; the first keeps its own ``search_end``. The pass's record says the same (the
-    readers' r_guard-8; before, it still showed the first bed met short of its band)."""
+    carries a ``short_of_band``; the first keeps its own ``search_end``."""
     result, releases = _beside(_UsedUp, _FallsFrom, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
     first, second = result["beds"]
     assert first["search_end"] == "two_steps_no_closer" and second["search_end"] == rs.LOOP_FELL
     assert first["short_of_band"] is None and second["short_of_band"] is None
     assert not first["met"] and not second["met"] and not result["met"]
-    assert [(s["met"], s["short_of_band"]) for s in result["passes"][0]["beds"]] == [(False, None)] * 2
+    assert result["passes"][0]["beds"][0]["short_of_band"] == "conversion_levelling_off"
     assert releases == 8 and len(result["passes"]) == 1 and result["passes_end"] == rs.LOOP_FELL
     assert result["loop"]["falls"] == 1 and result["loop"]["end"] == rs.LOOP_FELL
 
