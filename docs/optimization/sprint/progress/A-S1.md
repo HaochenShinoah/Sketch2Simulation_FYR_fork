@@ -1,11 +1,107 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+BUILD REQUEST: `d59a44e0` on `sprint/a-s1-launcher`, which holds `9fd65823` (open point 16's check: B3, the launcher's outlet entries, record_check item 3) and `d59a44e0` (98.3, item 1 with amendment 100's numbers: the profile's five fixed flags, `RECORD_DEADLINE_MIN` 730, `WATCH_F1_MIN` 255). Pushed at 14:36:52 UTC (Fri 4 Dec), as the advising session's message of about 14:08 asks.
+
+## Item 1 of the advising session's message of 13:22 (98.3, item 1) and A-S1's part of amendment 100: BUILT AND PUSHED as d59a44e0, tests GREEN on machine A (record_check item 1 takes the profile's five fixed flags; `RECORD_DEADLINE_MIN` 730; `WATCH_F1_MIN` 255. Fri 4 Dec, built from 13:43 by the clock, pushed at 14:36:52 with open point 16; nothing started on HYSYS)
+
+- WHAT IT DOES (A-S1's files only; no workbook changes):
+  - `record_check.py`: one table, `PROFILE_FLAGS`, holds the profile's fixed flags of the run of record:
+    - `--solve-budget 220`;
+    - `--optimizer morris_r=4`;
+    - `--optimizer backbone_evals_per_run=24` (the bench launcher's `--backbone-evals 24`);
+    - `--optimizer stopping.hv_window=1000`;
+    - the fifth pair, `--optimizer eval_timeout_s=120` (amendment 100).
+  - Item 1 takes such a flag at exactly its value, in each invocation's overrides and in `settings_resolved.json`. Any other flag fails as before, and so does a flag of the table at another value or on another path; item 1 then names the value beside the profile's.
+  - The table does not require the flags: a run without one runs its workbook's value, which item 1 does not judge (as before). If a run of record must hold all five, one more check can say so, on the advising session's word.
+  - `RECORD_DEADLINE_MIN` is 730, three times the search's 243 min. `WATCH_F1_MIN` in `run_search.py` is 255, three times the verification's 85 min. Each comment names its measure: cs4's bench search of 4 Dec, with the agents' waits at their caps (rule 24).
+  - THE LAUNCHER'S LINE TAKES THE FLAG (100.2, item 1): `--optimizer eval_timeout_s=120` passes today. It lies inside the row's range of 1 to 3600 s, and it sets the limit for the search and for F1's verify solves (question 3 above, answered at 13:30).
+- TESTS (no marker stood; machine A, on the export of the build b19600a9 with open point 16's six files and these four laid over it): 
+  - The new test of the table failed first on the code before it: a run of record with the profile's flags failed item 1.
+  - After the review's fixes: `test_record_check.py` 126 passed, with the pins of 730 and 255. `test_run_search.py` with `test_acceptance.py`: 315 passed.
+  - The whole suite: as in the section below. It ran before the review's fixes, which changed only comments and added one test.
+- REVIEW (`RULES.md` section 9, one review agent): 
+  - No bug lets a wrong value through or fails a correct record. The real record of the bench search passes the override and settings checks with its four flags.
+  - Fixed once:
+    - two new comments named the case, and the paper's audit counts such names; they now say "the bench search of 4 Dec";
+    - the module's docstring still said "no override but the run folder and the seed" and 4 hours;
+    - a test of a table provenance on another path was added.
+  - Stated, no change:
+    - (a) The budget is taken only as `--solve-budget 220`. `--optimizer solve_budget=220` records another provenance and fails item 1, so a line written by hand must use `--solve-budget`; the bench launcher and C-R's `run_case.py` already do.
+    - (b) A partial profile passes item 1 (see above).
+    - (c) The same-command check compares the overrides in their order, so a resume must give the identical line: an alias written another way reorders them.
+- THE DRESS REHEARSAL'S LINE, PREPARED (96.5, item 2; 98.6, item 1; 100.2, item 4). The advising session's amendment gives the line; nothing is started.
+  - Start from the line of the bench search's start script `A-S1_agents_220_start.ps1` in the shared notes, with these changes:
+    - `--deadline-min 730` in the dry run and in the run (= `RECORD_DEADLINE_MIN`);
+    - `--optimizer eval_timeout_s=120` added beside `--optimizer stopping.hv_window=1000`;
+    - `--try-of-record` added;
+    - a new run folder (for example `runs\cs4_rehearsal_1`), from the build that holds this push.
+  - Kept as they were:
+    - `--a4-max-calls 30 --a4-wall-cap-s 1000`, the same in every invocation, the dry run and the run (`RULES.md` section 9's caps for cs4 runs; the advising session's message of about 14:30, which corrects 98.6, item 1);
+    - `--solve-budget 220 --morris-r 4 --backbone-evals 24`;
+    - `--crash-drill-after 110`, inside the middle third of 220 (rows 74 to 146);
+    - `--agents on --live-llm --verify-front`;
+    - the bench base `runs\cs4_base_run6b`, `--costing screening`, `--seed 1`;
+    - `--restart-limit 12 --restart-wait-step-s 30`, `--hv-frame`.
+  - The dry run takes the same line with `--dry-run`, since item 1 holds every invocation to the same command.
+  - Its watchdog: the search is armed at 730 + the overrun + 120 min, F1 at 255 + the overrun. At 120 s for one evaluation, the overrun is 2 x 120 s plus the restarts.
+  - It does not exercise open point 16's check, because the bench base has no `acceptance.json` (amendment 99).
+  - CONFIRMED: item 1 accepts A4's two caps in a try of record. They are no workbook setting, so neither the launcher's list of workbook overrides nor `settings_resolved.json` holds them; the table reads only those two. Item 1 demands only that every invocation gives the same caps (`a4_max_calls` and `a4_wall_cap_s` of the launcher's record, which `run_manifest.json` holds). Read on the bench search's own record, which carried the same two flags.
+
+## Open point 16 of `STRUCTURE.md`: THE CHECK IS BUILT AND PUSHED as 9fd65823, tests GREEN on machine A (the advising session's start word of 13:01 on Haochen's word "d. Agree with your view"; Fri 4 Dec, built from 13:05 by the clock, pushed at 14:36:52; nothing started on HYSYS)
+
+- WHAT IT DOES, in A-S1's files only (the scope of the word, item 1):
+  - `acceptance.py`, B3: for each item of the D0 record's `completion.add_outlets`, the checker reads the `MolarFlow` in kgmole/h of the added outlet (the no-flow term's `read`) and of the drawn outlet (the tolerance's `of`). The live reader adds both streams to those it reads.
+    - The term passes when |the added outlet's flow| <= tau, with tau = the term's factor (1e-6) x |the drawn outlet's flow|. This is the term's own form `zero`, as `basis_check.check_term` judges it.
+    - B3 fails, and the case is not accepted (exit 13), when:
+      - either flow is unknown (not known, or -32767);
+      - tau is not above 0 (the drawn outlet does not flow);
+      - the item holds no single term that B3 can judge. B3 takes the term as `variables.outlet_entry` writes the search's entry from it: `when` holds every_point, no `components`, an id, and a finite factor above 0.
+    - B3's `read` holds, per outlet, the term's id, both flows, the factor, tau and the verdict (`read.outlets`). B5 judges it again after the reopen. A case whose D0 record adds no outlet keeps B3's read and words as before.
+    - `CHECKER_VERSION` is now `a-s1-acceptance-3`.
+  - `run_search.py`, on a base made by the chain (its folder holds `acceptance.json`):
+    - With the agents on, one `upper_limit` entry per item, written by `variables.outlet_entries` (unchanged) at the end of A1's constraints. Tau comes from B3's record of the drawn outlet's flow, never from a read of the launcher's own. The added entries go into `agents/a1_outcome.json` (`outlet_entries`) and into the launcher's record (`outlet_check`, with each tau), and one line is printed.
+    - The entries are formed BEFORE A1 is asked and before the run folder is written, so a refusal costs no model call and leaves the folder usable. Refused there:
+      - a B3 record that cannot give tau (exit 7), for example one of checker version 2 or older;
+      - an entry on a stream that the base's lookup does not serve (exit 2);
+      - an `outlet_` entry of A1's skeleton (A1 keeps it, so none is added) that is not the entry written there (exit 2).
+    - Before HYSYS starts, every run on such a base holds a file that has `outlet_` entries to the items (`variables.check_outlets` with B3's reader, unchanged) and to the base's lookup (exit 2).
+    - A file with no outlet entry (the agents off, or a run folder written before this check) runs as before; the launcher prints and records that no point is judged on the flow of an added outlet.
+    - A bench base (no `acceptance.json`) and a D0 record with no item: nothing changes. So the bench search of today and a rehearsal on the bench base get no entry.
+  - `record_check.py`, item 3:
+    - `variables.json` must be A1's answer plus exactly the entries that `a1_outcome.json` lists, at the end of its constraints.
+    - Its `outlet_` entries must be those of every launcher's `outlet_check`, each with its tau.
+    - A launcher record whose `outlet_check` has items and no entry fails the item.
+- THE BENCH BASE AND THE NEW B3 (item 3 of the word; one line sent at about 13:08, confirmed at 13:31): it passes.
+  - No stored acceptance record holds the two flows, because B3 did not read them.
+  - But the base row of today's bench search (eval 1, base folder `runs\cs4_base_run6b`, case 7eeda86b) reads the vent of V-101 at 0.0 kgmole/h in all four components, against tau = 1e-6 x 210.45 (Drum Liquid) = 2.1e-4 kgmole/h. D1-2's tau of 1.3818e-4 passes too.
+  - Today's agents-on bench search held no outlet entry: A1's answer holds no constraint.
+- TESTS (`RULES.md` section 9; no marker stood; machine A, on exports of the build b19600a9, which hold A-S1's files of the tip byte for byte, with the six changed files laid over them): 
+  - Failing first: on the code before the reviews' fixes, 8 of the 10 new or changed tests failed for the expected reasons (B3 took the loose terms; the big factor crashed; A1 was called; the run went on; item 3 passed). The two guards passed. The first version's new tests had failed first on the build's code (one guard of item 3 already held).
+  - The three changed test files on the final code: 430 passed.
+  - The whole optim suite: on the final code, open point 16 with item 1: 137 failed, 10529 passed, 5 skipped and 261 errors in 42 min (13:53 to 14:36). Run beside it on the clean build b19600a9: 137 failed, 10489 passed, 5 skipped and 261 errors. The failing and erring ids are the same on both, so none comes from these changes; the 40 more passes are the new tests. Those read fail because the export leaves out the sprint pages (for example, `run_case.py` cannot read `STRUCTURE.md`), and the 73 of `test_m2_driver.py` fail the same way with and without the changes.
+- REVIEW (`RULES.md` section 9; two review agents, one on B3 and one on the launcher with item 3; each finding fixed once, with a test that fails first on the code before the fix):
+  - B3: no bug for the records that D0 writes.
+    - Fixed: a factor too large for a float ended the check with no verdict (exit 8). It now fails B3.
+    - Fixed: B3 took a term more loosely than the writer of the search's entry: no every_point, `components: []`, no id. Such a case passed B3, and the launcher then refused it. B3 now fails it.
+    - Added: a guard test on cs4's tracked D0 sample (the vent of V-101, drawn beside Drum Liquid). Both streams are among the places' streams, the only names that the live reader's lookup serves.
+  - The launcher and item 3:
+    - Fixed (medium): a B3 record that cannot give tau was refused (exit 7) only after A1 had been asked and `agents\` written. A1 then refuses a second call in the same folder, so the folder could never be used again. Now refused before A1, with no call and no folder.
+    - Fixed (low): an outlet entry of the skeleton at another tau, and an entry on a stream that the lookup does not serve, were refused only after the write. Now they are refused before A1.
+    - Fixed (gap): item 3 held the listed entries only to their prefix. It now holds them to every launcher's `outlet_check`.
+  - Stated, no change:
+    - (a) The search's tau is formed from B3's reading before the save. B5 judges B3 again on its reading after the reopen, but it does not compare the drawn outlet's own flow, which is neither a feed nor a product. So tau can differ from the saved case's tau by as much as that flow changed. Only tau's value is affected (1e-6 of the flow).
+    - (b) Not from this change: B5 compares each product, the added outlet among them, with a relative tolerance of 1e-6 and no absolute one. A vent that flows 1e-12 and then 2e-12 kgmole/h fails B5, though it is far within tau. Today's bench base reads 0.0 exactly.
+- B3'S SENTENCE FOR `ACCEPTANCE.md` (the advising session's page, item 1 of the word), for row B3:
+  - "What is read", add: "; for each outlet that D0 added (an item of the D0 record's `completion.add_outlets`), the `MolarFlow` in kgmole/h of that outlet and of the vessel's drawn outlet, which the term's tolerance names".
+  - "Passes when", add: "Each outlet that D0 added keeps its no-flow term: with tau = the term's factor (1e-6) x |the drawn outlet's flow|, |the added outlet's flow| <= tau. The line fails when either flow is unknown (not known, or -32767), when tau is not above 0 because the drawn outlet does not flow, or when the item holds no single no-flow term judged at every point. B3's record holds, for each such outlet, the term's id, both flows, the factor and tau, and the search takes its tau from that record."
+- STILL OPEN: the dress rehearsal's line (the word's plan) is prepared after the push. A rehearsal on the bench base does not exercise the check; one on a chain base does.
+
 ## The advising session's message of 13:22, question 3 (`--optimizer eval_timeout_s=120`): ANSWERED in two lines; NOTHING CHANGED (Fri 4 Dec, written at about 13:30 by the clock; read only, from the code of the build b19600a9)
 
 - (1) YES, TODAY: the launcher takes `--optimizer eval_timeout_s=120`, since the workbook's row holds 60 s with the range 1 to 3600. It sets E1's limit of one evaluation for the search and for F1's verify solves (F1 solves through E1 with the run's settings), and the launcher's overrun on its watch arms (2 x the limit, plus the restarts) grows with it. The key is part of the search's identity, so a resume must give the same value.
 - (2) NO CHECK ON THE LAUNCHER'S PATH READS 60: `evaluator.py` 783 binds only the fixed first evaluation that the M2 driver passes (the launcher never passes it), and `tools\hysys_probes\hysys_cs4_first_e1_base.py` 1165 is a bench probe. But `record_check` item 1 fails every `--optimizer` override today (the extra overrides, and a setting set by the launcher), so 120 s needs one more row in item 1's new table of the profile's fixed flags (item 1 of the same message), added only on Haochen's word.
 
-## Open point 16 of `STRUCTURE.md`: the check's files and its time, ANSWERED; NOTHING BUILT (the advising session's message of 12:47; Fri 4 Dec, answered at about 12:49 by the clock, in one message; read only: `acceptance.py`, `variables.py`, `record_check.py`, `plain_base.py` and `run_search.py` of the night build 5da19c8a, in A-S1's scratch export. The proposal itself is the request line of 3 Dec, 06:01, with its two facts of 07:13, under "Requests to other streams")
+## Open point 16 of `STRUCTURE.md`: the check's files and its time, ANSWERED (built since: the sections above) (the advising session's message of 12:47; Fri 4 Dec, answered at about 12:49 by the clock, in one message; read only: `acceptance.py`, `variables.py`, `record_check.py`, `plain_base.py` and `run_search.py` of the night build 5da19c8a, in A-S1's scratch export. The proposal itself is the request line of 3 Dec, 06:01, with its two facts of 07:13, under "Requests to other streams")
 
 - (1) YES, ONLY A-S1'S FILES (`RULES.md` section 4):
   - `acceptance.py`: B3 reads, in its own session, the flow of each `completion.add_outlets` item (the term's `read`) and the flow of its drawn outlet (the tolerance's `of`).
@@ -2581,8 +2677,12 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41 and 12:50; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50 and 14:36; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
+  - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
+  - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
+  - Usage: this block is kept current at every step. My message to the advising session labelled 13:58 went at about 13:56 by the clock.
 - SINCE 12:33:27 ON FRI 4 DEC: THE RESUME HAS ENDED, EXIT 0, BY ITS BUDGET. F1 VERIFIED 85 POINTS, F2 AND A3 RAN, AND THE END IS CLEAN. HYSYS SLOT FREE. Nothing starts on HYSYS on machine A without the advising session's word.
   - The section second from the top has the end checks, T 206.2 min, F 32.6 min for 86 re-solves, F1's first `recycle` records and A3's call.
   - It also proposes the deadline numbers again: 1095, 1080, 255 and 730 with the agents' caps, or 1000, 985, 255 and 640 without them. One line goes to the advising session after the push.
@@ -3100,6 +3200,29 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's messages of 13:01, 13:22, 13:30, about 14:08 and about 14:21 (Fri 4 Dec): open point 16 built; 98.3, items 1 to 3; amendment 100; one push; the usage guard.**
+
+- 13:01: the start word for open point 16, in A-S1's files only: `acceptance.py`, `run_search.py`, item 3 of `record_check.py` and three test files. B3's wording in `ACCEPTANCE.md` is the advising session's. Push by about 17:00, with tests on machine A first; review as `RULES.md` section 9 says (the limit of one review agent has ended, amendment 93).
+- 13:22 (98.3), after point 16:
+  - item 1: `record_check` item 1 takes the profile's fixed flags, in one table, with no workbook changes, for the build of 18:00;
+  - item 2: an unclaimed case after a kill, before a run of record; it may come after 18:00;
+  - question 3: the limit of one evaluation, answered in the note;
+  - items 5 and 7 may follow before the paper.
+- 13:30 (amendment 100): Haochen's yes to the whole set.
+  - `WATCH_F1_MIN` 255 and `RECORD_DEADLINE_MIN` 730 go into A-S1's files, and `eval_timeout_s` 120 becomes the table's fifth pair, in the push of item 1.
+  - Each number's comment names its measure, with tests.
+  - The rehearsal runs with 730 and the flag.
+- About 14:08:
+  - One push of two code commits by about 15:00, with a BUILD REQUEST line at the top of the note; the build is cut at once.
+  - Nobody on machine A pauses for the usage guard. From 92 % each session keeps its RESUME block current at every step.
+  - Item 2 only after the reset or on the advising session's word.
+  - Stay available for the readers' findings and the rehearsal.
+- About 14:21: the account was reset at about 14:20, so item 2 starts as soon as the push of the two code commits is out, without a further word. The push with its BUILD REQUEST line stays first.
+- About 14:30:
+  - The rehearsal and cs4's run of record carry A4's caps of 30 calls and 1000 s, the same in every invocation. These are `RULES.md` section 9's caps for cs4 runs, and they correct 98.6, item 1.
+  - A-S1 confirms in its note that item 1 accepts them.
+  - The table keeps reading only the list of workbook overrides.
 
 **The advising session's message of 12:47 (Fri 4 Dec): two questions on open point 16; amendments 92 and 93.**
 - Haochen is back since about 12:36. He will be asked today whether A-S1's proposed check for open point 16 is built or becomes a stated limit: a chain run's search has no outcome constraint, and nothing judges the flow of an outlet that D0 added, in the search as at the acceptance check.
