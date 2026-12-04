@@ -39,6 +39,13 @@ What it checks:
   card (one rule may give several cards), ``left_out`` the number of its rules left out
   whole (a part left out leaves its rule among those that hold a card).
 
+Every rule by which K-S1's loader refuses a file or a card is a problem here too (K-S1's note,
+Requests to K-S2, item 6), so that no card passes this checker and is then dropped by the
+loader: a text, a quantity, a unit, a source or a locator holds no line break of any kind that
+Python's ``str.splitlines`` knows; no card has the source and the locator of a row of the file
+of rules left out; and the command passes K-S1's ``MAX_CARDS_IN_FILE``, the most cards that
+the loader takes in one file.
+
 It holds no list of species, processes or products (``RULES.md`` rule 19): that a card names
 none is checked by K-S2's second reader, card by card, and by P-S1's audit of the bench names.
 
@@ -199,6 +206,13 @@ def _rows(path: Path, columns: tuple[str, ...], report: Report) -> list[tuple[in
     return rows
 
 
+def _one_line(text: str) -> bool:
+    """Whether ``text`` is one line that is not blank: no line break of any kind that
+    ``str.splitlines`` knows (the line feed, the carriage return, the next-line character, the
+    line and paragraph separators, the form feed and the others), as K-S1's loader reads it."""
+    return text.splitlines() == [text] and bool(text.strip())
+
+
 def _count(text: str) -> int | None:
     return int(text) if re.fullmatch(r"0|[1-9][0-9]*", text) else None
 
@@ -234,8 +248,10 @@ def read_entries(
     for line, row in rows:
         where = f"{name} line {line}"
         source, prefix, note = row["source"], row["locator_prefix"], row["note"]
-        if not source.strip() or not prefix.strip() or source != source.strip() or prefix != prefix.strip():
-            report.problems.append(f"{where}: a blank source or locator_prefix, or a space at its start or end")
+        if not (_one_line(source) and _one_line(prefix)) or source != source.strip() or prefix != prefix.strip():
+            report.problems.append(
+                f"{where}: a blank source or locator_prefix, one of more than one line, or a space at its start or end"
+            )
             continue
         counts = [_count(row[column]) for column in ("rules_in_the_book", "cards", "left_out")]
         if None in counts:
@@ -265,7 +281,7 @@ def read_entries(
 
 def locate(source: str, locator: str, entries: Sequence[Entry]) -> Located | str:
     """The entry, the rule's label and the page of a locator, or the problem as a string."""
-    if not source or not locator or "\n" in locator or "\r" in locator:
+    if not (_one_line(source) and _one_line(locator)):
         return "a blank source or locator, or one of more than one line"
     matched = LOCATOR_END.match(locator)
     if not matched:
@@ -301,7 +317,7 @@ def _authors(entries: Iterable[Entry]) -> set[str]:
 
 
 def _text_problem(text: str, max_chars: int, authors: set[str], prefixes: set[str]) -> str | None:
-    if not text.strip() or "\n" in text or "\r" in text or text != text.strip():
+    if not _one_line(text) or text != text.strip():
         return "the text is blank, of more than one line, or has a space at its start or end"
     if len(text) > max_chars:
         return f"the text has {len(text)} characters (at most {max_chars})"
@@ -330,8 +346,10 @@ def check_files(
     unit_kinds: Iterable[str],
     topics: Iterable[str],
     max_sentence_chars: int,
+    max_cards: int | None = None,
 ) -> Report:
-    """Check the three files against the closed lists and the longest sentence given."""
+    """Check the three files against the closed lists and the longest sentence given, and,
+    when ``max_cards`` is given, against the most cards that K-S1's loader takes in one file."""
     report = Report()
     unit_kinds, topics = frozenset(unit_kinds), frozenset(topics)
     source_rows = _rows(Path(sources_csv), SOURCE_COLUMNS, report)
@@ -346,15 +364,21 @@ def check_files(
     prefixes = {entry.prefix for entry in entries}
 
     cards_name = Path(cards_csv).name
+    if max_cards is not None and len(card_rows) > max_cards:
+        report.problems.append(
+            f"{cards_name}: {len(card_rows)} cards, more than the {max_cards} that K-S1's loader takes in one file"
+        )
     carded: dict[tuple[str, str, str], list[str]] = defaultdict(list)
     pages: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     ids: dict[str, int] = {}
+    card_keys: dict[tuple[str, str], str] = {}
     for line, row in card_rows:
+        card_keys.setdefault((row["source"].strip(), row["locator"].strip()), row["card_id"])
         card_id = row["card_id"]
         where = f"{cards_name} line {line} ({card_id or 'no id'})"
         report.cards += 1
         problems: list[str] = []
-        if not CARD_ID.match(card_id):
+        if not CARD_ID.fullmatch(card_id):
             problems.append(f"the card_id {card_id!r} is not of the shape AA-NN")
         elif card_id in ids:
             problems.append(f"the card_id is used on line {ids[card_id]} already")
@@ -367,7 +391,7 @@ def check_files(
         text_problem = _text_problem(row["text"], max_sentence_chars, authors, prefixes)
         if text_problem:
             problems.append(text_problem)
-        if not QUANTITY.match(row["quantity"]):
+        if not QUANTITY.fullmatch(row["quantity"]):
             problems.append(f"the quantity {row['quantity']!r} is not a name (small letters, digits, '_' and '.')")
         numbers = {column: _number(row[column]) for column in ("low", "high", "typical")}
         for column, value in numbers.items():
@@ -375,7 +399,7 @@ def check_files(
                 problems.append(f"{column} {value}")
         low, high, typical = (value if isinstance(value, float) else None for value in numbers.values())
         unit = row["unit"]
-        if not unit or unit != unit.strip() or "\n" in unit or len(unit) > MAX_UNIT_CHARS:
+        if not _one_line(unit) or unit != unit.strip() or len(unit) > MAX_UNIT_CHARS:
             problems.append("the unit is blank, of more than one line or too long")
         elif all(value is None for value in numbers.values()) and unit != NO_UNIT:
             problems.append(f"a card that holds no number must have the unit {NO_UNIT!r}")
@@ -419,6 +443,11 @@ def check_files(
                 report.problems.append(
                     f"{where}: a part of a rule is left out only beside a card of that rule;"
                     " a rule with no card is left out whole, with no remark"
+                )
+            same = card_keys.get((row["source"].strip(), row["locator"].strip()))
+            if same is not None:
+                report.problems.append(
+                    f"{where}: the card {same} has this source and this locator, and K-S1's loader would drop it"
                 )
             continue
         if located.rule in left_out:
@@ -467,6 +496,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         unit_kinds = tuple(handbook.UNIT_KINDS)
         topics = tuple(handbook.TOPICS)
         max_sentence_chars = int(handbook.MAX_SENTENCE_CHARS)
+        max_cards = getattr(handbook, "MAX_CARDS_IN_FILE", None)
+        max_cards = None if max_cards is None else int(max_cards)
     except Exception as error:  # noqa: BLE001 - any failure of the import refuses the run
         print(
             "refused: the closed lists come from sketch2sim/optim/agents/handbook.py (K-S1's), which"
@@ -481,6 +512,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         unit_kinds=unit_kinds,
         topics=topics,
         max_sentence_chars=max_sentence_chars,
+        max_cards=max_cards,
     )
     for problem in report.problems:
         print(problem)

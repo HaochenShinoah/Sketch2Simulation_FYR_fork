@@ -118,6 +118,46 @@ def test_a_field_of_a_card_is_checked(tmp_path, column, value, fragment):
     _one_problem(_report(tmp_path, cards=cards), fragment)
 
 
+@pytest.mark.parametrize(
+    ("column", "value", "fragment"),
+    [
+        ("text", "A made-up rule over two lines.", "more than one line"),
+        ("text", "A made-up rule\x0bover two lines.", "more than one line"),
+        ("text", "A made-up rule\x85over two lines.", "more than one line"),
+        ("unit", "deg C", "the unit is blank, of more than one line"),
+        ("quantity", "made_up_ratio\n", "is not a name"),
+        ("card_id", "AA-01\n", "not of the shape"),
+        ("locator", "Table 1.1 rule 2\x1d; PDF p. 10", "one of more than one line"),
+    ],
+)
+def test_a_line_break_of_any_kind_is_refused(tmp_path, column, value, fragment):
+    """Any line break that ``str.splitlines`` knows, as K-S1's loader refuses it (K-S1's note,
+    Requests to K-S2, item 6)."""
+    cards = [_with(CARDS[0], column, value), *CARDS[1:]]
+    report = _report(tmp_path, cards=cards)
+    assert any(fragment in problem for problem in report.problems), report.problems
+    # a field with a line feed spans two lines of the file; the reader names the last
+    assert all(problem.startswith(("handbook_cards.csv line 2 ", "handbook_cards.csv line 3 ")) for problem in report.problems), report.problems
+
+
+def test_a_card_with_the_locator_of_a_left_out_part_is_refused(tmp_path):
+    """K-S1's loader drops a card whose source and locator equal a row of rules left out."""
+    part = (BOOK, CARDS[1][10], "the printed figure fails a check of its units")
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, part]), "the card AA-02 has this source and this locator")
+
+
+def test_no_more_cards_than_the_loader_takes(tmp_path):
+    files = _files(tmp_path)
+    report = check.check_files(
+        *files, unit_kinds=UNIT_KINDS, topics=TOPICS, max_sentence_chars=MAX_CHARS, max_cards=2
+    )
+    assert report.problems == ["handbook_cards.csv: 3 cards, more than the 2 that K-S1's loader takes in one file"]
+    report = check.check_files(
+        *files, unit_kinds=UNIT_KINDS, topics=TOPICS, max_sentence_chars=MAX_CHARS, max_cards=3
+    )
+    assert report.problems == []
+
+
 def test_a_card_id_is_used_once(tmp_path):
     cards = [*CARDS, _with(CARDS[2], "locator", "Table 1.11 rule 1 (again); PDF p. 11")]
     _one_problem(_report(tmp_path, cards=cards), "used on line 4 already")
@@ -319,6 +359,11 @@ def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
 
 def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)
+    # An earlier test of the same run may have imported K-S1's module, which leaves the attribute
+    # ``handbook`` on the package; ``from sketch2sim.optim.agents import handbook`` reads that
+    # attribute before ``sys.modules`` (K-S1's note, Requests to K-S2, item 7). monkeypatch puts
+    # the attribute back after the test.
+    monkeypatch.delattr(importlib.import_module("sketch2sim.optim.agents"), "handbook", raising=False)
     cards, sources, left_out = _files(tmp_path)
     code = check.main(["--cards", str(cards), "--sources", str(sources), "--left-out", str(left_out)])
     assert code == 2
