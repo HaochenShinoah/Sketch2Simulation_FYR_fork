@@ -197,6 +197,8 @@ def run_lines(folder: Path) -> list[str]:
             f"  {item.get('stage', '?'):8s} {item.get('start', '?')} -> {item.get('end', '?')}"
             f"  exit {item.get('exit_code')}  deadline {item.get('deadline_s')} s"
             + ("  TIMED OUT" if item.get("timed_out") else "")
+            + ("  INTERRUPTED (Ctrl+C)" if item.get("interrupted") else "")
+            + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
     return [f"run folder {folder}:", *rows]
 
