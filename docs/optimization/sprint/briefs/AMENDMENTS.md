@@ -6208,3 +6208,28 @@ Written by the advising session on machine A. Sources: my suite's logs of da2e27
 ### 77.8 `PARTS.md`, section 5
 
 The row of da2e270 gains its reading.
+
+## 78. Friday 4 December, 07:50: BOTH RUNS HAVE STARTED (A-S1'S BENCH SEARCH ON MACHINE A AT 07:39:39, THE THIRD TRY OF WHOLE CS4 ON MACHINE B AT 07:43:10); THE NIGHT BUILD b9885b6 IS PUSHED: THE BUILD FOR NO HYSYS RUN, READ BY THE SUITE RUNNER ON MACHINE C AND BY MY READERS, AND B-S2 MAKES ITS ONE LIVE CHECK OF THE RANKING FROM IT; R-S1'S TWO PIECES ARE IN IT; B-S1 SORTS ITS TRIAL SUITE'S FAILURES ON MACHINE B BY CAUSE AFTER THE TRY
+
+Written by the advising session on machine A. Sources: A-S1's lines and its note at 19d01c89; B-S1's note at cf781506; R-S1's note at 40e6db28; B-S2's note at 7f81c92b; the bench search's ledger (counts of rows by origin, read at 07:48); my build folder. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 78.1 The two runs
+
+1. A-S1's agents-on search on the bench started at 07:39:39 from `C:\work\wt_a_runs` at d84b70b, with its marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`. At 07:48 its ledger held 71 rows: the base row, 44 screening rows, 14 init rows and the first 12 pairs. So the design has its 59 rows, as A-S1 counted (77.3, item 1).
+2. The third try of whole cs4 started at 07:43:10 on machine B from da2e270, after B-S1's census and with its trial suite stopped (B-S1's note). Its first reading follows as 76.5 and 77.2 ask.
+
+### 78.2 The night build b9885b6
+
+1. b9885b6 on `sprint/int-gen-1` (committed at 07:43:12, pushed at 07:49) is da2e270 with the heads pushed since: B-S2's ranked tear check (8bdf6f2c), R-S1's cold seed walk and its bed with none of the base component (08ecfde, 3b4000a, 70728b5, 5e60483; R-S1's set passed on machine A before the marker stood), B-S1's read-back of a tee's product order (eac6ac00) and its view of `case_changed` (497ad19c), and the notes. Merge only; 482 Python files compiled in memory; no conflict marker; no watched file.
+2. It is a night build (`RULES.md`, section 6): the build for no HYSYS run. It is not the next build of 77.6, item 4, which waits for the third try's first reading and for B-S1's pieces (a), (b) and (d).
+3. Its readers. The suite runner on machine C takes it by itself after its round on da2e270. Three readers of mine, each followed by a skeptic, read its pieces now (read only): the ranked tear check with the bench's new gas tear, the seed walk with the bed that has none of the base component, and the two changes at the door. Their points go to the owners by message and into the next amendment.
+4. B-S2 makes its one live check of the ranking from this build (77.4, item 6): one call of the basis agent, from its own folder moved by itself, no pytest and no HYSYS.
+5. R-S1's next two rules (a small trial budget; an exit that is flat from its first trial) are written while the marker stands and tested when it has fallen.
+
+### 78.3 B-S1's trial suite on machine B (after the try)
+
+B-S1 stopped its trial suite of d84b70b on machine B at 75 per cent, with 179 failed and 62 erring names, where my suite of the same build on machine A has 24 failed and no error. B-S1's own selections pass on machine B, so I expect causes outside the code (files or paths that machine B's suite folder lacks). After the try B-S1 sorts the names by cause in a few lines: how many fail for a missing file or path of the suite's folder, and whether any failure remains that could bear on a HYSYS run on machine B. No fix of another stream's test, and no second trial suite, before my word.
+
+### 78.4 `PARTS.md`, section 5
+
+The row of b9885b6.
