@@ -63,7 +63,8 @@ short of its band inside its limit, or when its base component's conversion has 
 more than 1 - BED-CONV-FULL (a richer feed may let more volume bring the exit closer). A bed
 met as used up by an earlier bed is judged again at the snapshot, by the rule above on what the
 snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_reactor`` or
-``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. The
+``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. So is a
+pass after which no bed stands at another length (``no_bed_moved``). The
 result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
@@ -143,7 +144,8 @@ the row, and a search from below the cap more than half of it."""
 PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left", "no_bed_moved")
 """How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
 pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
-passes reached with a bed off; or the time left (the caller's door's ``time_left``) did not hold a further pass."""
+passes reached with a bed off; the time left (the caller's door's ``time_left``) did not hold a further pass; or a
+pass after which no bed stands at another length (item 4 of the advising session's word of 16:26 UTC on 4 Dec)."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
@@ -161,9 +163,11 @@ longer, so no bed is met in its band at an absurd volume. Also where the trial b
 larger budget would try no longer bed."""
 EXIT_LEVELLED = "exit_levelled"
 """The search end, in mode ``closed_loop`` only, where a bed's exit had already levelled where the call found it
-(amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32). Where the rule of a levelled exit (:func:`_why_short`) names the base
+(amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23, 15:32 and 16:26). Where the rule of a levelled exit (:func:`_why_short`) names the base
 component converted on the known trials so far, checked after every known trial on the start's side, the search ends
-here, and the bed is kept, as where any search ends so, at the smallest length within BED-SIZE-TOL-K of the best.
+here where (A) the exit rose by at most BED-SIZE-TOL-K per doubling of the span from the first trial within
+BED-SIZE-TOL-K of the best to the longest known trial, or (B) every reaction's base component reads converted on the
+latest known trial ((ii) of the advising session's word of 16:26 UTC on 4 Dec), and the bed is kept, as where any search ends so, at the smallest length within BED-SIZE-TOL-K of the best.
 Otherwise (``exit_levelling_off``) only after a doubling that came closer, where the shortest trial within
 BED-SIZE-TOL-K of the best is the start, the last three steps are doublings that shrink, the shrink not slowing, and
 the start lies within BED-SIZE-TOL-K of the level they point to (:func:`_levelled_at_start`). Equal steps, a steady
@@ -178,9 +182,10 @@ levelled exit gives a reason). Where the loop moved away since U was read, the b
 (:func:`_bound_lapse`)."""
 CONVERTED_AT_START = "converted_at_start"
 """The search end, in mode ``closed_loop`` only, where the bed's start read shows every reaction's base component
-converted (N5 of the panel's page; item 4 of the advising session's word of 15:23 UTC on 4 Dec): each distinct base
-component's inlet holds at most a trace (the row BED-BASE-TRACE), or the bed converted at least BED-CONV-FULL of it
-(:func:`_all_converted`), with its exit and its inlet short of the band. No length is written; the bed is met short of
+converted (N5 of the panel's page; item 4 of the advising session's word of 15:23 UTC on 4 Dec): the bed converted
+at least BED-CONV-FULL of each distinct base component, or its inlet and its outlet each hold at most a trace of it
+(the row BED-BASE-TRACE; item 3 of the word of 16:26 UTC) (:func:`_all_converted`), with its exit and its inlet short
+of the band. No length is written; the bed is met short of
 its band, ``base_component_converted``, by the test that meets any bed so, at its start."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
@@ -1285,7 +1290,8 @@ def _execute_closed_loop(
     again (the snapshot); another pass while a bed is off
     its band, at most ``cap`` passes, and none after a pass in which every bed ended
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
-    reads otherwise; its beds stay off). The passes count in the caller's clock: where the caller's door gives the
+    reads otherwise; its beds stay off), nor after a pass after which no bed stands at another length
+    (``no_bed_moved``). The passes count in the caller's clock: where the caller's door gives the
     seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
     BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
     closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
@@ -1654,7 +1660,10 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
     15:23, 15:32 and 16:26): whether a bed's search may end now
     (:data:`EXIT_LEVELLED`). Where every known trial so far lies inside its limit and short of its band and the rule of
     a levelled exit (:func:`_why_short`) names ``base_component_converted`` on them, yes, after any known trial on the
-    start's side, closer or not (N4). Otherwise only where it names ``exit_levelling_off`` after a doubling that came
+    start's side, closer or not (N4), where (ii) of the word of 16:26 holds: (A) the exit rose by at most ``tol`` per
+    doubling of the span from the first trial within ``tol`` of the best to the longest known trial, or (B)
+    ``every_converted`` (every reaction's base component reads converted on the latest known trial,
+    :func:`_all_converted`). Otherwise only where it names ``exit_levelling_off`` after a doubling that came
     ``closer``, every trial so far reads known with a length, the shortest trial within ``tol`` of the best is the
     reading at the start (``trials[0]``), and the last three steps are doublings that shrink, each by a ratio no larger
     than the one before (``0 < s3 < s2 < s1`` and ``s3 * s1 <= s2 * s2``), with the start within ``tol`` of the level
@@ -1675,7 +1684,8 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
         rise = sign * (best["outlet_temperature_C"] - first["outlet_temperature_C"])
         # (A) the exit rose by at most tol per doubling of the span from the first trial within tol of the best to the
         # longest known trial, or (B) every reaction's base component reads converted on the latest known trial
-        return rise <= tol * math.log2(placed[-1]["length_m"] / first["length_m"]) or every_converted
+        span = math.log2(placed[-1]["length_m"] / first["length_m"])
+        return rise <= tol * span + STEP_TIE_REL * tol or every_converted  # (A) or (B); a numerical tie, no process value
     if why != "exit_levelling_off" or not closer or len(trials) < 4 or len(known) < len(trials):
         return False
 

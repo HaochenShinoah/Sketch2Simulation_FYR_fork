@@ -1980,10 +1980,11 @@ def test_a_closed_loop_whose_later_bed_holds_a_trace_after_the_first_settles_wit
     assert second["met"] and second["sizing_met"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
 
 
-def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot_and_sized_again() -> None:
+def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot() -> None:
     """The third bed's sizing makes the first bed leave more of its base component: at the snapshot the second bed's
     inlet holds more than a trace, and its exit lies within the tolerance of its sizing's. It is not met on its
-    sizing's word, as no search ran there: it is off, and the next pass sizes it by a search."""
+    sizing's word, as no search ran there: it is off. Every bed ends the pass at its start, so the passes end
+    ``no_bed_moved`` and it is not sized again (pinned as it stands: finding 7 of R-S1's note)."""
     hysys, block, built = _used_up(THREE_BEDS, 0.02, _given(9.0), left=1e-4, side_feed=(2, 0.02))
     assert built["ok"], built["error"]
     assert built["result"]["beds"][1]["search_end"] == rs.USED_UP
@@ -2692,9 +2693,9 @@ def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_steps
     they do not count; the half doubling reads 1.75 K further, more than the tolerance, and counts (moving away is
     evidence at any step size), and the first doubling, no closer, makes two: the search ends ``two_steps_no_closer``
     at 2**1.875 times its start. Its exit fell by more than BED-SIZE-TOL-K, so the rule of a levelled exit gives no
-    reason, and the bed is not met; it ends at its start after one trial again there. Nothing else moves in this
-    one-bed loop, so each pass repeats the first, to the cap of twelve passes: 60 releases (pinned as it stands; the
-    end of the passes for a pass that moved nothing is for the next push). The build (a budget of three trials,
+    reason, and the bed is not met; it ends at its start after one trial again there. The bed stands at its start
+    after the pass, so the passes end ``no_bed_moved`` after one pass: 5 releases (item 4 of the advising session's
+    word of 16:26 UTC on 4 Dec). The build (a budget of three trials,
     doublings) does not meet it either."""
     built, record, releases = _closed_from(_Falling, V0)
     assert not built["result"]["beds"][0]["met"]
