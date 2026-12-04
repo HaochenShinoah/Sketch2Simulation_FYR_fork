@@ -22,6 +22,18 @@ The inputs are the files that the checker named: the write log and the basis blo
 hash to ``acceptance.json``'s ``inputs`` (a mismatch is a refused input). A bench check
 (hashes null) has no write log and no basis block; the reviewer then sees neither.
 
+The handbook cards (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 5, step 3), only when the
+switch names the reviewer (``--cards reviewer``): code reads the HYSYS types of the case from
+the ``structure_operations`` of the D0 record that hashes to ``acceptance.json``'s
+``inputs.d0_record_sha256`` (as A1's ``operations_of`` reads them) and asks the harness's
+retrieval once, one query per unit kind with the decision ``review`` (every topic of the kind).
+A record that is missing, unnamed or does not hash gives a call with no cards, never a
+refused input. The card block comes into the user prompt after the last status report, and
+``instructions/reviewer_cards.md`` after ``reviewer.md``; where a card is shown, each remark
+of a per-call schema carries ``cards`` (an enum of the ids shown), and a card's numbers count
+as numbers of the inputs. ``review.json``'s ``inputs`` then name the D0 record, the unit kinds
+and the card file. With the switch left out, prompts, schema and ``review.json`` are as before.
+
 Exit codes (``spec_loop`` numbers): 0 ``review.json`` is written, with remarks or with the
 fallback; 2 a refused input (no ``acceptance.json``, a ``review.json`` already there, an
 input that does not hash to the checker's record); 8 an error of this code. The stage's
@@ -31,6 +43,7 @@ exit code is the checker's, whatever this command returns.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import re
@@ -38,7 +51,7 @@ import sys
 import traceback
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -49,9 +62,16 @@ from ._harness import (
     AgentContext,
     AgentOutcome,
     LiveCallRefused,
+    card_ids,
+    card_inputs,
     card_switch,
+    cards_field,
+    cards_on,
+    named_cards,
     record_agent_error,
+    retrieve_cards,
     run_agent,
+    with_card_lines,
 )
 from .a3_tradeoff import matches, numbers_in
 
@@ -60,10 +80,18 @@ REVIEW_FORMAT = "s2s-review-1"
 ACCEPTANCE_FORMAT = "s2s-acceptance-1"
 SCHEMA_NAME = "reviewer_remarks"
 INSTRUCTIONS = Path(__file__).with_name("instructions") / "reviewer.md"
-ACCEPT_DIR, LOOP_DIR, BASIS_DIR = "accept", "loop", "basis"
+CARD_INSTRUCTIONS = Path(__file__).with_name("instructions") / "reviewer_cards.md"
+"""The card lines of the reviewer's system prompt, added only when its cards are on (the
+page, section 4, item 3)."""
+ACCEPT_DIR, LOOP_DIR, BASIS_DIR, D0_DIR = "accept", "loop", "basis", "d0"
 ACCEPTANCE_FILE, REVIEW_FILE = "acceptance.json", "review.json"
 WRITE_LOG, ROUNDS = "write_log.jsonl", "rounds.jsonl"
-BASIS_BLOCK = "basis_block.json"
+BASIS_BLOCK, D0_RECORD = "basis_block.json", "d0_record.json"
+REVIEW_DECISION = "review"
+"""The reviewer's one decision in a query: every topic of the unit kind (the page, section 5,
+step 3)."""
+CARD_NUMBER_KEYS = ("low", "high", "typical")
+"""The numbers of a card shown, beside those written in its text."""
 EXIT = {"ok": 0, "refused": 2, "error": 8}
 
 KINDS = ("note", "concern")
@@ -269,6 +297,88 @@ def load_review_inputs(run_folder: Path, run_id: str | None = None) -> ReviewInp
     return ReviewInputs(out_dir.name, out_dir, acceptance, counts, choices, report, record, proposers)
 
 
+# -- the handbook cards (briefs/HANDBOOK_RAG_2026-12-04.md, section 5, step 3) ---------------
+
+
+def case_unit_types(run_folder: Path, acceptance: Mapping[str, Any]) -> tuple[tuple[str, ...], dict[str, Any]]:
+    """Only when the reviewer's cards are on: the HYSYS types of the case's operations, in the
+    record's order, from the ``structure_operations`` of the D0 record under ``d0/`` that hashes
+    to ``acceptance.json``'s ``inputs.d0_record_sha256`` (as A1's ``operations_of`` reads them),
+    and that record's run id and SHA-256 (None each when none is read). The unit view holds no
+    HYSYS type. A record that is missing, unnamed (a bench check), does not hash or does not
+    read gives no type, so the call shows no card: never a refused input."""
+    from . import a1_variables  # noqa: PLC0415 - read only when the reviewer's cards are on
+
+    read: dict[str, Any] = {"d0_run_id": None, "d0_record_sha256": None}
+    inputs = acceptance.get("inputs")
+    expected = inputs.get("d0_record_sha256") if isinstance(inputs, Mapping) else None
+    if not isinstance(expected, str) or not expected:
+        return (), read
+    try:
+        records = sorted((Path(run_folder) / D0_DIR).glob(f"*/{D0_RECORD}"), reverse=True)
+        found = next((p for p in records if p.is_file() and _sha256(p) == expected), None)
+        if found is None:
+            return (), read
+        read = {"d0_run_id": found.parent.name, "d0_record_sha256": expected}
+        operations = a1_variables.operations_of(json.loads(found.read_text(encoding="utf-8")))
+        return tuple(op.type for op in operations.values()), read
+    except Exception:  # noqa: BLE001 - a record that does not read gives no card, never a refusal
+        return (), read
+
+
+def card_queries(hysys_types: Sequence[str]) -> tuple[list[tuple[str | None, str, str]], list[str]]:
+    """One query per unit kind of the case, with the decision ``review``, and the kinds in the
+    same order. A type's kind is A1's ``KIND_OF_TYPE`` (K-S1's ``TYPE_KIND`` is a copy of it); the
+    first type of a kind is kept. A type of no known kind is its own query with no unit kind
+    (it matches the cards of ``any``), named ``type:<the type>`` among the kinds. The queries are
+    K-S1's ``reviewer_queries`` of the same types."""
+    from . import a1_variables  # noqa: PLC0415 - read only when the reviewer's cards are on
+
+    queries: dict[str, tuple[str | None, str, str]] = {}
+    for hysys_type in hysys_types:
+        kind = a1_variables.KIND_OF_TYPE.get(hysys_type)
+        queries.setdefault(kind if kind is not None else f"type:{hysys_type}", (kind, hysys_type, REVIEW_DECISION))
+    return list(queries.values()), list(queries)
+
+
+@dataclass(frozen=True)
+class ReviewCards:
+    """The reviewer's cards in one call, when they are on: the harness's retrieval and the ids
+    shown (empty when no card is shown: the call then has today's schema)."""
+
+    retrieval: Any
+    ids: tuple[str, ...]
+
+
+def _shown(cards: ReviewCards | None) -> Sequence[Mapping[str, Any]]:
+    return cards.retrieval.cards if cards is not None and cards.ids else ()
+
+
+def card_numbers(cards: ReviewCards | None) -> list[float]:
+    """The numbers of the cards shown: their bounds and typical values, and the numbers written in
+    their texts. They count as numbers of the inputs in the number check (the page, section 5,
+    step 3)."""
+    out: list[float] = []
+    for card in _shown(cards):
+        for key in CARD_NUMBER_KEYS:
+            value = card.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                out.append(float(value))
+        for written in numbers_in(str(card.get("text") or "")):
+            try:
+                out.append(float(written.replace(",", "").replace("−", "-")))
+            except ValueError:
+                continue
+    return out
+
+
+def card_number_words(cards: ReviewCards | None) -> set[str]:
+    """The numbers written in words in the texts of the cards shown: a remark may repeat them."""
+    return {
+        m.group(1).lower() for card in _shown(cards) for m in NUMBER_WORDS.finditer(str(card.get("text") or ""))
+    }
+
+
 # -- what may be written ---------------------------------------------------------------------
 
 
@@ -374,12 +484,17 @@ def failed_blocking(inputs: ReviewInputs) -> set[str]:
     }
 
 
-def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[dict[str, Any]] | None, list[str]]:
-    """The remarks, checked in code, or the problems."""
+def check_answer(
+    answer: Mapping[str, Any], inputs: ReviewInputs, cards: ReviewCards | None = None
+) -> tuple[list[dict[str, Any]] | None, list[str]]:
+    """The remarks, checked in code, or the problems. Where cards are shown, their numbers count
+    as numbers of the inputs, and each remark keeps the ids of the cards shown that it names
+    (``cards``); nothing is refused because of cards."""
     names = known_names(inputs)
-    numbers = known_numbers(inputs)
-    words = known_number_words(inputs)
+    numbers = known_numbers(inputs) + card_numbers(cards)
+    words = known_number_words(inputs) | card_number_words(cards)
     failed = failed_blocking(inputs)
+    shown_ids = cards.ids if cards is not None else ()
     remarks = list(answer.get("remarks") or [])
     problems: list[str] = []
     if len(remarks) > MAX_REMARKS:
@@ -412,6 +527,8 @@ def check_answer(answer: Mapping[str, Any], inputs: ReviewInputs) -> tuple[list[
             problems.append(f"{where}: the same remark twice")
         seen.add((about, text))
         out.append({"about": about, "kind": kind, "text": text})
+        if shown_ids:  # step 3: kept, never checked
+            out[-1]["cards"] = named_cards(item.get("cards"), shown_ids)
     if problems:
         return None, problems
     return out, []
@@ -439,11 +556,25 @@ SCHEMA: dict[str, Any] = {
 }
 
 
-def system_prompt() -> str:
-    return INSTRUCTIONS.read_text(encoding="utf-8")
+def answer_schema(cards: ReviewCards | None = None) -> dict[str, Any]:
+    """:data:`SCHEMA`, or, where cards are shown, a per-call copy whose remarks carry the required
+    field ``cards`` (an enum of the ids shown). The constant stays for an off call."""
+    field = cards_field(cards.ids) if cards is not None else None
+    if field is None:
+        return SCHEMA
+    schema = copy.deepcopy(SCHEMA)
+    item = schema["properties"]["remarks"]["items"]
+    item["properties"]["cards"] = field
+    item["required"] = [*item["required"], "cards"]
+    return schema
 
 
-def user_prompt(inputs: ReviewInputs) -> str:
+def system_prompt(cards: bool = False) -> str:
+    text = INSTRUCTIONS.read_text(encoding="utf-8")
+    return with_card_lines(text, CARD_INSTRUCTIONS) if cards else text
+
+
+def user_prompt(inputs: ReviewInputs, cards: ReviewCards | None = None) -> str:
     shown = inputs.shown()
     lines = [
         "The checker's result (acceptance.json, without its hashes, paths and times):",
@@ -467,6 +598,10 @@ def user_prompt(inputs: ReviewInputs) -> str:
         json.dumps(shown["last_report"], ensure_ascii=False, indent=1)
         if shown["last_report"] is not None
         else "none: the build stage left no status report",
+    ]
+    if cards is not None and cards.retrieval.block:  # step 3: after the last status report
+        lines += ["", cards.retrieval.block]
+    lines += [
         "",
         "Check ids you may write in about: " + ", ".join(check_ids(inputs)) + "; or a name exactly as the inputs hold it.",
         "Answer with your remarks (an empty list when there is nothing to say).",
@@ -506,18 +641,29 @@ def run_review(
     """The reviewer on the check of one chain run folder: ``review.json``, with remarks
     or the labelled fallback (no remarks)."""
     inputs = load_review_inputs(run_folder, run_id)
-    system, user = system_prompt(), user_prompt(inputs)  # an error here is this code's: exit 8
+    cards = None
+    if cards_on(ctx, AGENT):  # step 3: the switch's name and the harness's are both "reviewer"
+        types, read = case_unit_types(Path(run_folder), inputs.acceptance)
+        queries, kinds = card_queries(types)
+        retrieval = retrieve_cards(ctx, AGENT, queries)
+        cards = ReviewCards(retrieval, card_ids(retrieval))
+        inputs = replace(
+            inputs, record={**inputs.record, **read, "handbook_unit_kinds": kinds, **card_inputs(retrieval)}
+        )
+    # an error here is this code's: exit 8
+    system, user = system_prompt(cards=cards is not None), user_prompt(inputs, cards)
     try:
         outcome = run_agent(
             agent=AGENT,
             ctx=ctx,
             system_prompt=system,
             user_prompt=user,
-            schema=SCHEMA,
+            schema=answer_schema(cards),
             schema_name=SCHEMA_NAME,
-            validate=lambda parsed: check_answer(parsed, inputs),
+            validate=lambda parsed: check_answer(parsed, inputs, cards),
             fallback=lambda reason: [],  # the labelled fallback: no remarks
             budget_s=REVIEW_BUDGET_S,
+            retrievals=cards.retrieval.record if cards is not None else None,
         )
     except LiveCallRefused:
         raise
@@ -531,9 +677,13 @@ def run_review(
 
 
 def main(
-    argv: Sequence[str] | None = None, *, call: Callable[..., Any] | None = None
+    argv: Sequence[str] | None = None,
+    *,
+    call: Callable[..., Any] | None = None,
+    handbook: Callable[..., Any] | None = None,
 ) -> int:
-    """The reviewer's command. ``call`` (a fake model) is for tests only."""
+    """The reviewer's command. ``call`` (a fake model) and ``handbook`` (a stand-in retrieval)
+    are for tests only."""
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.agents.reviewer",
         description="Stage accept: the reviewer agent's remarks on the checker's result (review.json).",
@@ -556,14 +706,9 @@ def main(
         ),
     )
     args = parser.parse_args(argv)
-    if args.cards:  # the page's step 3 wires the cards; until then the switch is refused, never ignored
-        print(
-            f"reviewer: refused input: --cards {AGENT}: the reviewer's handbook cards are not wired"
-            " in this build (step 3 of briefs/HANDBOOK_RAG_2026-12-04.md)",
-            file=sys.stderr,
-        )
-        return EXIT["refused"]
-    ctx = AgentContext(log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards)
+    ctx = AgentContext(
+        log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards, handbook=handbook
+    )
     try:
         result = run_review(args.run_folder, ctx=ctx, run_id=args.run_id)
     except ReviewInputError as error:

@@ -396,15 +396,6 @@ def test_each_command_lists_the_flag_and_its_parser_refuses_another_agent(main, 
     assert "--cards" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("main, own, other", [c for c in COMMANDS if c[0] is rv.main])
-def test_until_its_step_is_wired_a_command_refuses_its_own_switch_before_reading_anything(
-    main, own, other, tmp_path, capsys
-):
-    assert main([*_argv(main, tmp_path), "--cards", own]) == 2
-    assert "not wired" in capsys.readouterr().err
-    assert list(tmp_path.iterdir()) == []  # nothing read, nothing written
-
-
 # -- the off pins (the page, section 4, item 3) -----------------------------------------------------
 
 OFF_PINS = {
@@ -488,13 +479,26 @@ class MadeUpRetrieval:
     record: dict
 
 
-class CardStandIn:
-    """B-S2's own stand-in retrieval (section 3, item 11): made-up cards by decision, without any
-    service and any file. A card returned for two queries is shown once, at its first query."""
+def _made_up_card(card, index):
+    """A card as the contract's ``Retrieval.cards`` holds it, from (id, unit kind, topic, text) and
+    up to three numbers (low, high, typical)."""
+    card_id, kind, topic, text, *numbers = card
+    low, high, typical = (*numbers, None, None, None)[:3]
+    return {
+        "card_id": card_id, "unit_kind": kind, "topic": topic, "text": text, "quantity": "made_up", "unit": "-",
+        "low": low, "high": high, "typical": typical, "query": index, "stage": "exact", "score": None,
+    }
 
-    def __init__(self, cards_by_decision=None, model=None):
+
+class CardStandIn:
+    """B-S2's own stand-in retrieval (section 3, item 11): made-up cards by decision (or by what
+    ``key`` takes from a query), without any service and any file. A card returned for two queries
+    is shown once, at its first query."""
+
+    def __init__(self, cards_by_decision=None, model=None, key=None):
         self.cards_by_decision = MADE_UP_CARDS if cards_by_decision is None else cards_by_decision
         self.model = model
+        self.key = (lambda query: query[2]) if key is None else key
         self.calls = []
         self.returned = []
         self.seq = 0
@@ -502,19 +506,12 @@ class CardStandIn:
     def __call__(self, ctx, agent, queries):
         queries = list(queries)
         self.calls.append((agent, queries))
-        found = [self.cards_by_decision.get(query[2], ()) for query in queries]
+        found = [self.cards_by_decision.get(self.key(query), ()) for query in queries]
         first = {}
         for index, cards in enumerate(found):
             for card in cards:
                 first.setdefault(card[0], (index, card))
-        shown = tuple(
-            {
-                "card_id": card_id, "unit_kind": kind, "topic": topic, "text": text, "quantity": "made_up",
-                "unit": "-", "low": None, "high": None, "typical": None, "query": index, "stage": "exact",
-                "score": None,
-            }
-            for card_id, (index, (_, kind, topic, text)) in first.items()
-        )
+        shown = tuple(_made_up_card(card, index) for index, card in first.values())
         block = "\n".join([MADE_UP_HEADING, *(json.dumps({k: c[k] for k in PROMPT_FIELDS}) for c in shown)]) if shown else ""
         seqs = tuple(range(self.seq + 1, self.seq + 1 + len(queries)))
         self.seq += len(queries)
@@ -735,6 +732,222 @@ def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, cap
     assert _record_of(folder / "agents", "basis")["cards"] == ["basis"]
 
 
+# -- step 3: the reviewer's cards (the page, section 5, step 3, as corrected at amendment 121) ------
+
+D0_ID = "20261203T000500Z-dddddd"
+REVIEW_OPERATIONS = {
+    "CO1": {"type": "distillation", "feeds": ["S3"], "products": ["S4", "S5"]},
+    "E1": {"type": "heaterop", "feeds": ["S1"], "products": ["S2"]},
+    "E2": {"type": "heaterop", "feeds": ["S5"], "products": ["S6"]},
+    "P1": {"type": "pumpop", "feeds": ["S6"], "products": ["S7"]},
+    "X1": {"type": "madeupop", "feeds": ["S7"], "products": ["S8"]},
+}
+"""A made-up D0 record's operations: two of one kind, one of a kind with no card, one of no kind."""
+REVIEW_QUERIES = [
+    ("column", "distillation", "review"),
+    ("heater", "heaterop", "review"),
+    ("pump", "pumpop", "review"),
+    (None, "madeupop", "review"),
+]
+REVIEW_KINDS = ["column", "heater", "pump", "type:madeupop"]
+SHARED = ("MU-A1", "any", "general", "A made-up rule for every kind: about thrice a made-up count.")
+REVIEW_CARDS = {
+    ("column", "review"): (("MU-R1", "column", "reflux_ratio", "A made-up rule: a ratio between two bounds.", 1.15, 1.45), SHARED),
+    ("heater", "review"): (("MU-H1", "heater", "outlet_temperature", "A made-up rule on a made-up limit of 327.5."), SHARED),
+    (None, "review"): (SHARED,),
+}
+"""Made-up cards by (unit kind, decision): they name no process, no product, no species and no book."""
+REVIEW_IDS = ("MU-R1", "MU-A1", "MU-H1")
+
+
+def review_stand_in(cards=None):
+    return CardStandIn(REVIEW_CARDS if cards is None else cards, key=lambda query: (query[0], query[2]))
+
+
+def make_review_run(tmp_path, operations=None, *, name="hashes"):
+    """``test_agents_reviewer.make_run`` with a D0 record under ``d0/``, and ``acceptance.json``
+    naming it (``hashes``), naming another file (``other``) or naming none (``unnamed``)."""
+    run = tr.make_run(tmp_path)
+    d0 = run / "d0" / D0_ID
+    d0.mkdir(parents=True)
+    path = d0 / "d0_record.json"
+    record = {"structure_operations": REVIEW_OPERATIONS} if operations is None else operations
+    path.write_text(json.dumps(record), encoding="utf-8")
+    accept = run / "accept" / tr.ACCEPT_ID / "acceptance.json"
+    acceptance = json.loads(accept.read_text(encoding="utf-8"))
+    acceptance["inputs"]["d0_record_sha256"] = {"hashes": tr._sha(path), "other": "7" * 64, "unnamed": None}[name]
+    accept.write_text(json.dumps(acceptance), encoding="utf-8")
+    return run
+
+
+def run_review_on(tmp_path, *script, run=None, handbook=None, cards=frozenset({"reviewer"})):
+    run = make_review_run(tmp_path) if run is None else run
+    fake = ScriptedModel(*script)
+    tool = review_stand_in() if handbook is None else handbook
+    result = rv.run_review(run, ctx=AgentContext(log_dir=run / "agents", call=fake, cards=cards, handbook=tool))
+    return run, fake, result, tool
+
+
+def on_review(*cards):
+    """``test_agents_reviewer.GOOD`` with the field ``cards`` on each remark."""
+    remarks = [dict(remark) for remark in tr.GOOD["remarks"]]
+    for remark, ids in zip(remarks, cards or ([],) * len(remarks)):
+        remark["cards"] = list(ids)
+    return {"remarks": remarks}
+
+
+TODAY_REVIEW_INPUTS = [
+    "accept_run_id", "acceptance_sha256", "build_run_id", "write_log_sha256", "rounds_sha256", "basis_run_id",
+    "basis_block_sha256",
+]
+
+
+def test_step_3_asks_once_with_one_query_per_unit_kind_of_the_d0_record(tmp_path):
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    assert tool.calls == [("reviewer", REVIEW_QUERIES)]
+    assert rv.card_queries([op["type"] for op in REVIEW_OPERATIONS.values()]) == (REVIEW_QUERIES, REVIEW_KINDS)
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert list(inputs) == [
+        *TODAY_REVIEW_INPUTS, "d0_run_id", "d0_record_sha256", "handbook_unit_kinds", "handbook_cards_sha256",
+        "handbook_embedding_model",
+    ]
+    assert inputs["d0_run_id"] == D0_ID and inputs["d0_record_sha256"] == tr._sha(run / "d0" / D0_ID / "d0_record.json")
+    assert inputs["handbook_unit_kinds"] == REVIEW_KINDS
+    assert (inputs["handbook_cards_sha256"], inputs["handbook_embedding_model"]) == (MADE_UP_DIGEST, None)
+    rec = _record_of(run / "agents", "reviewer")
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == tool.returned[0].record
+
+
+@pytest.mark.parametrize("name, operations, read", [
+    ("other", None, False),
+    ("unnamed", None, False),
+    ("hashes", {"no_operations": True}, True),
+    ("hashes", {"structure_operations": {"CO1": {"type": 7}}}, True),
+])
+def test_a_d0_record_that_is_unnamed_does_not_hash_or_does_not_read_gives_a_call_with_no_card(
+    tmp_path, name, operations, read
+):
+    run = make_review_run(tmp_path, operations, name=name)
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, run=run)
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    assert tool.calls == [("reviewer", [])]
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"] == rv.SCHEMA
+    assert fake.calls[0]["system_prompt"] == rv.system_prompt(cards=True)
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert (inputs["d0_run_id"] is not None) == read and inputs["handbook_unit_kinds"] == []
+
+
+def test_a_missing_d0_record_gives_a_call_with_no_card(tmp_path):
+    run = tr.make_run(tmp_path)  # acceptance.json names a D0 record that is not in the folder
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, run=run)
+    assert result.exit_code == 0 and tool.calls == [("reviewer", [])]
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert (inputs["d0_run_id"], inputs["d0_record_sha256"], inputs["handbook_unit_kinds"]) == (None, None, [])
+
+
+def test_the_card_block_comes_after_the_last_status_report_and_the_card_lines_after_the_instructions(tmp_path):
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    (retrieval,) = tool.returned
+    call = fake.calls[0]
+    prompt = call["user_prompt"]
+    assert retrieval.block.startswith(MADE_UP_HEADING) and prompt.count(retrieval.block) == 1
+    before, after = prompt.split("\n\n" + retrieval.block + "\n\n")
+    assert '"recycles"' in before.split("The last status report of the build stage:")[1]
+    assert after.startswith("Check ids you may write in about:")
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert prompt.replace("\n\n" + retrieval.block, "", 1) == off.calls[0]["user_prompt"]
+    instructions = rv.INSTRUCTIONS.read_text(encoding="utf-8")
+    cards = rv.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert call["system_prompt"] == instructions.rstrip("\n") + "\n\n" + cards
+    assert off.calls[0]["system_prompt"] == instructions
+
+
+def test_the_reviewers_card_lines_say_what_a_card_is_and_never_cite_a_book():
+    text = rv.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "DEFAULT handbook rule" in text and "named only by its card_id" in text
+    assert "each remark's `cards`" in text and "`about` is never a card_id" in text
+    assert "count as numbers of the inputs" in text and "never cite a book or a page" in text
+    assert not any(ch.isdigit() for ch in text)
+
+
+def test_the_reviewers_schema_gets_cards_on_each_remark_only_where_a_card_is_shown(tmp_path):
+    before = json.dumps(rv.SCHEMA, sort_keys=True)
+    run, fake, result, tool = run_review_on(tmp_path, on_review())
+    schema = fake.calls[0]["json_schema"]
+    assert h.strict_schema_problems(schema) == []
+    item = schema["properties"]["remarks"]["items"]
+    assert item["required"] == ["about", "kind", "text", "cards"]
+    assert item["properties"]["cards"] == {"type": "array", "items": {"type": "string", "enum": list(REVIEW_IDS)}}
+    assert json.dumps(rv.SCHEMA, sort_keys=True) == before  # the constant stays for an off call
+    assert rv.answer_schema() is rv.SCHEMA and rv.answer_schema(rv.ReviewCards(tool.returned[0], ())) is rv.SCHEMA
+
+
+def test_the_remarks_keep_the_cards_they_name_and_no_answer_is_refused_for_cards(tmp_path):
+    answer = on_review(["MU-R1"], [], ["MU-H1", "MU-A1", "MU-H1"], [])
+    run, fake, result, tool = run_review_on(tmp_path, answer)
+    assert result.exit_code == 0 and result.outcome.tries == 1
+    review = json.loads(result.path.read_text(encoding="utf-8"))
+    assert [r["cards"] for r in review["remarks"]] == [["MU-R1"], [], ["MU-H1", "MU-A1"], []]
+    assert review["counts"] == {"notes": 3, "concerns": 1}
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["value"] == review["remarks"]
+
+
+def test_the_numbers_of_the_cards_shown_count_as_numbers_of_the_inputs(tmp_path):
+    run = make_review_run(tmp_path)
+    inputs = rv.load_review_inputs(run)
+    tool = review_stand_in()
+    retrieval = tool(None, "reviewer", REVIEW_QUERIES)
+    cards = rv.ReviewCards(retrieval, h.card_ids(retrieval))
+    text = "M6 fails; a ratio of 1.45 and a limit of 327.5 bear on it, about thrice a count."
+    answer = {"remarks": [{"about": "M6", "kind": "concern", "text": text, "cards": ["MU-R1", "MU-H1"]}]}
+    remarks, problems = rv.check_answer(answer, inputs, cards)
+    assert problems == [] and remarks[0]["cards"] == ["MU-R1", "MU-H1"]
+    _, off = rv.check_answer(answer, inputs)
+    assert any("1.45" in p for p in off) and any("327.5" in p for p in off) and any("thrice" in p for p in off)
+    stray = {"remarks": [{"about": "M6", "kind": "concern", "text": "A ratio of 9.75.", "cards": []}]}
+    assert any("9.75" in p for p in rv.check_answer(stray, inputs, cards)[1])
+    no_card = rv.ReviewCards(tool(None, "reviewer", []), ())
+    assert any("1.45" in p for p in rv.check_answer(answer, inputs, no_card)[1])
+    assert "cards" not in rv.check_answer(tr.GOOD, inputs, no_card)[0][0]
+
+
+def test_the_reviewer_is_off_while_the_switch_names_only_other_agents(tmp_path):
+    run, fake, result, tool = run_review_on(tmp_path, tr.GOOD, cards=frozenset({"basis", "a1"}))
+    assert result.exit_code == 0 and tool.calls == []
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["inputs_sha256"] == OFF_PINS["reviewer"] and "cards" not in rec and "retrievals" not in rec
+    assert list(json.loads(result.path.read_text(encoding="utf-8"))["inputs"]) == TODAY_REVIEW_INPUTS
+    assert fake.calls[0]["json_schema"] == rv.SCHEMA
+
+
+def test_a_failed_retrieval_runs_the_review_with_no_card_and_its_record_names_the_error(tmp_path):
+    run, fake, result, _ = run_review_on(tmp_path, tr.GOOD, handbook=_raises(Boom("the service is down")))
+    assert result.exit_code == 0 and result.outcome.source == "llm"
+    _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+    assert fake.calls[0]["json_schema"] == rv.SCHEMA
+    rec = _record_of(run / "agents", "reviewer")
+    assert rec["cards"] == ["reviewer"] and rec["retrievals"] == {"error": "Boom"}
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert inputs["handbook_unit_kinds"] == REVIEW_KINDS
+    assert {k: inputs[k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+
+
+def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
+    run = make_review_run(tmp_path)
+    tool = review_stand_in()
+    code = rv.main(["--run-folder", str(run), "--cards", "reviewer"], call=ScriptedModel(on_review()), handbook=tool)
+    assert code == 0, capsys.readouterr()
+    assert [agent for agent, _ in tool.calls] == ["reviewer"]
+    assert _record_of(run / "agents", "reviewer")["cards"] == ["reviewer"]
+
+
 # -- B-S2's lines against K-S1's helpers, wherever K-S1's module is in the tree (a build) ------------
 
 
@@ -767,3 +980,27 @@ def test_the_basis_agent_runs_with_k_s1s_own_stand_in(tmp_path):
     assert handbook.BLOCK_HEADING in fake.calls[0]["user_prompt"]
     block = json.loads(result.path.read_text(encoding="utf-8"))
     assert block["inputs"]["handbook_cards_sha256"] == tool.digest
+
+
+def test_b_s2s_reviewer_queries_agree_with_k_s1s():
+    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    every = [op["type"] for op in REVIEW_OPERATIONS.values()]
+    for hysys_types in ([], ["distillation"], every, ["mixerop", "teeop", "mixerop", "recycle", "flashtank", "tankop"]):
+        mine, kinds = rv.card_queries(hysys_types)
+        assert mine == [tuple(q) for q in handbook.reviewer_queries(hysys_types)]
+        assert len(kinds) == len(mine)
+    assert dict(a1.KIND_OF_TYPE) == dict(handbook.TYPE_KIND)
+
+
+def test_the_reviewer_runs_with_k_s1s_own_stand_in(tmp_path):
+    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    operations = {"structure_operations": {"CO1": {"type": "distillation"}, "E1": {"type": "heaterop"}}}
+    run = make_review_run(tmp_path, operations)
+    probe = handbook.stand_in()(None, "reviewer", REVIEW_QUERIES[:2])
+    answer = on_review(probe.ids[:1], [], [], [])
+    run, fake, result, _ = run_review_on(tmp_path, answer, run=run, handbook=handbook.stand_in())
+    assert result.exit_code == 0 and result.outcome.source == "llm", result
+    assert handbook.BLOCK_HEADING in fake.calls[0]["user_prompt"]
+    review = json.loads(result.path.read_text(encoding="utf-8"))
+    assert review["remarks"][0]["cards"] == list(probe.ids[:1])
+    assert review["inputs"]["handbook_cards_sha256"] == handbook.stand_in().digest
