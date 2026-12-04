@@ -8113,3 +8113,95 @@ Written by the advising session on machine A. Sources: the build tool's two outp
 ### 125.8 B-S1
 
 B-S1 read 124 at 18:57 and makes the second run of the NG3 lines. Its item for Haochen (the model's service as machine B reaches it) says that the service answered again at 18:38; I pass it on to him as told, and nothing is asked of him unless the smoke call fails twice.
+
+## 126. Friday 4 December, 19:50: BUILD 7f2b498 (B-S1'S X2, X4 AND THE CURE; B-S2'S STEP 3; K-S1'S FIXES) WITHOUT K-S2'S HEAD; MY READERS' RULINGS ON BUILDS 122d5cc AND c1e710a; A RULE FOR BUILDS THAT HOLD R-S1'S GUARD; GATE NG3 HOLDS AND THE MERGE WAITS FOR HAOCHEN; THE CHECK OF THE FIXED LIST RUNS; W-S1 HAS STARTED
+
+Written by the advising session on machine A. Sources: the build tool's output; the outputs of my two reader workflows on builds 122d5cc and c1e710a (nine readers, two judges); my reading of gate NG3 from B-S1's committed files; the notes of A-S1, B-S1 (its BUILD REQUEST of 19:26), B-S2 (its BUILD REQUEST of about 19:20), K-S1, K-S2, R-S1, C-R and W-S1; the suite runner's state of 19:35. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 126.1 Build 7f2b498
+
+1. Cut at 19:42:19 in `C:\work\wt_int_gen_b` and pushed at 19:42:43 to `sprint/int-gen-1`. It is build c1e710a plus: B-S1's ec9c3433 (X2 as 118.3 amends it, X4, and the cure at part `reaction_closed`, the other order of 89.3; by B-S1's note with `members` in the stage's reads; `spec_loop/stage.py`, `step_calls.py`, `free_rounds.py`, `writer.py` and four test files); B-S2's 64b63efd and 34ec269e (step 3, the reviewer's cards behind `--cards reviewer`, with the new file `agents/instructions/reviewer_cards.md`; the items of 123.3 applied to the harness and to both wired call sites; `handbook` in the chain modules of `tests/optim/test_agents_a1_note.py`); K-S1's fd08ee5b (its own readers' findings; 125.6 built as `UNDECIDED_TOPICS`; the longest label); P-S1's 629bf5cb and 56b38c39 (the paper's handbook table reads a failed retrieval by its class); notes of A-S1 and C-R; `sprint/dec7` at 450bb2b. 492 Python files compile, and 21 files under `sketch2sim`, `tools` and `tests` differ from c1e710a.
+2. It is a night build. No HYSYS run starts from it before my word.
+3. `sprint/k-s2-handbook-cards` IS NOT IN IT, on purpose (126.2). The card files, K-S2's checker and its test are those of c1e710a (57 cards).
+4. My readers read it since 19:47 (five and a judge): B-S1's commit in three parts (X2 and `members`; X4 and the repair; the cure and the rest), B-S2's step 3, and K-S1's fd08ee5b.
+
+### 126.2 K-S2's head is held out of the builds
+
+1. Before the cut I ran my audit of the handbook page, section 6, item 6, over the files of K-S2's head. By that item, `agents/handbook_cards.csv` at that head stays out of every build until Haochen has ruled on a point that I put to him alone.
+2. Nobody asks why, looks for a cause, or changes, moves or removes a card because of it. K-S2 goes on carding on its branch as 125.7 says and pushes as before.
+3. Until his ruling every build holds the card files of c1e710a. K-S1's lengths and bounds "at 125 cards" come from K-S1's own overlay and are no result of a build.
+4. K-S2's test fix (126.8, item 3 (a)) reaches a build only with K-S2's head, so the one known failure of 126.11 stays until then.
+
+### 126.3 R-S1's guard and B-S1's `members`: a rule for builds, and what the build of the seventh try needs
+
+1. THE RULE (my readers' finding on the guard). No HYSYS run of part `reaction_resize` or `reaction_closed` starts from a build that holds R-S1's guard unless B-S1's `members` (117.4, item 2; 118.3, item 2) is in the same build. Without it no release reads whole on a real block: a call with a release never ends `no_bed_moved` by the stood rule or the repeat rule and runs to the cap of passes, and with `loop_guard` true every guarded call ends `loop_fell` after two releases. The builds from the first that holds R-S1's 38c6c59 up to c1e710a hold the guard without `members`, so none of them starts such a run.
+2. By B-S1's note, 7f2b498 is the first build that holds `members`. B-S1 confirms it in its note, with the commit.
+3. THE BUILD OF THE SEVENTH TRY (119.6, item 6) IS NOT 7f2b498. It is the build that also holds R-S1's push of 126.5, items 1 to 4. The try starts when four things hold: that build; the suite runner's quick line on it with no new failure (the files of 126.11 and B-S1's selection; the full round follows and does not hold the start); the GO of B-S1's review (given at about 19:06, by its note); and my readers' GO on B-S1's ec9c3433 and on R-S1's push. I say by amendment when they hold.
+
+### 126.4 My readers on builds 122d5cc and c1e710a
+
+1. Nine readers and two judges read them. Eight readers say GO WITH CHANGES, and the reader of K-S2's 30 new cards says GO. None of the changes blocks the start of the bench search.
+2. Each stream of machine A got its rulings by message at about 19:38. Their full text stands on machine A in the shared notes folder `logs\notes_A`, one file per stream: `ADV_readers_2026-12-04_A-S1.md`, and the same name for B-S2, K-S1, K-S2 and R-S1. Sections 126.5 to 126.8 repeat what binds. Section 2 of each file holds the readers' low points: the stream takes each in a later push, or says in its note why not.
+3. THE GO. On A-S1's push 1: GO for the bench search's start (126.7, item 7). On B-S2's step 1 and on K-S1's tool: GO WITH CHANGES; 125.5, item 1, stands (no run with cards on before my word), and the changes of 126.8 come first.
+
+### 126.5 For R-S1 (mode `closed_loop` only; for B-S1 to know)
+
+1. R-S1'S POINT 7 (high). After a fall the write-back goes to the last whole length INSIDE THE LIMIT (the limit itself, not the band), and only where no whole trial lies inside it, to the last whole length. It stays one write, whatever its size (118.3, item 5): after a fall no loop is whole, so guarded steps would have nothing to protect. A pin on a fall inside the bracket.
+2. 118.3, ITEM 6, IS CHANGED. The ceiling that a fall leaves is half of the smaller of the given ceiling and the move that fell, never below 2^-H. As it stood, a fall at a kept write larger than the given ceiling left the ceiling where it was, and the next call repeated the same move.
+3. R-S1'S MEDIUM 1 (the write of the kept length): WAY (a). Under a given ceiling, where the write of the kept length would move the bed by more than the ceiling, the bed reaches the kept length in guarded steps of at most the ceiling, one release each, the last step landing on the kept length exactly.
+   - Each step judges nothing (those lengths were read on the way out). It counts in the bed's releases, in the call's releases and against U and the time budget.
+   - A step that fells the loop is a fall as items 1 and 2 rule it, so the walk's whole reads are rows that `fall_back` sees.
+   - Where the budget ends during the walk, the bed stands at the last walked length that read whole, and the bed's record says how many steps were made and that the kept length was not reached. R-S1 names that key in its note. No new value of `search_end` is added for it.
+   - With no ceiling given, the kept write is one release, as built.
+   - My reasons. Way (b) would leave a bed where a search that walked the wrong way ended, several times too long, and X3 would then hold it there. And a jump larger than the ceiling is the very move that the ceiling forbids.
+4. 121.5, ITEM 4, IS NARROWED. A bed bound after a fall does not count as a bed that ran no search: no further pass can search it (118.3, item 5), so it buys no pass.
+5. 121.5, ITEM 2, IS CORRECTED IN ITS WORDS. A pass in which no bed is off ends `settled`, and one in which every bed ended with no base component ends `no_base_component`, as before; `no_bed_moved` names every other pass with no release. With no limit no bed is off, so the passes end `settled` after the first pass (R-S1's point 3 stands).
+6. `CALLER_KEYS`: one tuple in `reaction_step.py` of the keys of mode `closed_loop` that the stage gives and the builder never gives (the reference, the guard, the ceiling and the previous keys), with a pin.
+7. The two-bed tests of the guard (seven cases, named in the file of 126.4). R-S1 checks each expected value against 118.3, 121.5 and this section before the push.
+8. The halving of the ceiling at `loop_fell` stands as built: the ceiling then reaches its floor, and X4's floor stop ends the retries. R-S1 names it in its note as a point.
+9. Taken from the low points: the limits beside the use in the result's `loop` (the floor of the ceiling, the bound of one fall per bed per call; `RULES.md` rule 24); the pass record after a fall says what the result says; four more tests of the ends of the passes; a count of releases in each pass.
+
+FOR B-S1 FROM THIS SECTION: after R-S1's push a call may make more releases than today (the walk of item 3), and the ceiling after a fall may be smaller (item 2). Check that nothing of X2 and X4 sizes a deadline or a count on today's numbers of one call, and say so in your note.
+
+### 126.6 For B-S1
+
+1. THE BUILDER'S KEYS (my readers' finding, medium). At c1e710a `stage.reaction_form` passes every flat name of a builder's params, and the step's closed-loop keys now hold the guard, so a builder's call with `loop_guard` true is accepted. In `stage.reaction_form`, refuse a builder's key that is one of R-S1's `CALLER_KEYS` (until that tuple is in your base: the four keys that 126.5, item 6, names), with a problem line that says the stage gives it, and with one test in which a builder's flat params with `loop_guard` true are refused and no block is opened. It comes in your next push and does not hold the seventh try.
+2. 126.3, item 2: confirm the commit and the build that first hold `members`.
+3. The last paragraph of 126.5.
+4. Gate NG3: 126.9.
+
+### 126.7 For A-S1 (with corrections of 121.3 and 122.4)
+
+1. `record_check`, link 2 of the chain, compares each launcher's `sheet_limits.sha256` with `chain.user_sheet.reactions_sha256` of `handover.json`, with no sheet constant in item 1's want; two stand-in tests.
+2. THE SWITCH `--cards a1`. B-S2 adds one tuple to the harness, `_harness.WIRED_CARD_AGENTS`, of the switch's names whose cards are wired in the commit (126.8, item 1 (c)). The search command refuses `--cards a1`, with the exit of settings, while that tuple does not hold `a1`, a missing tuple included. This replaces A-S1's wait for my word.
+3. The key `cards` of `a1_outcome.json`: in A-S1's first push after a build holds B-S2's step 2, with a test that an off call writes today's bytes.
+4. The sheet's SHA-256 is stored in A1's record at a new run, and a resume with another sheet is refused with the exit of settings; the same for the cards switch.
+5. 122.4, ITEM 2, NOW READS, in its part on the front: "every point of the verified front either lies inside the sheet's limit or lies past it by no more than F1's measured scaled-slack width for that entry and stands in `at_limit`; the report lists each such point with its entry id, its slack in K and the width in K; a point past the limit by more than the width is a failure of the check".
+6. 121.3, ITEM 2, IS CORRECTED for push 2: the refusal of a missing flag is exit 7 (the base's exit; 6 is the deadline); and with the flag missing the record names the sheet as a whole as not applied, never a single entry.
+7. THE BENCH SEARCH (122.4; 125.5, item 3). My readers' GO on push 1 is given, and the build is c1e710a. The start word comes by message when my full suite on machine A has ended. From the marker on, no pytest runs on machine A, and its streams push under the night-build rule.
+
+### 126.8 For B-S2, K-S1 and K-S2; the handbook page
+
+1. B-S2. (a) Step 3's source is the D0 record, as built in 64b63efd and 34ec269e; the earlier proposal, through the basis agent's seam, is not taken. (b) High: in `run_basis`, `card_queries` and `retrieve_cards` stay as they are, and `PlanCards`, `card_inputs`, `system_prompt(cards=True)`, the Plan, `user_prompt` and `answer_schema` stand inside one try; on any exception the call uses `failed_retrieval(error, len(queries))` and runs with no card block and no field cards. B-S2 says in its note whether 34ec269e already holds exactly this. (c) The tuple `_harness.WIRED_CARD_AGENTS`: each step's push adds its name, and a command refuses `--cards` only for a name that the tuple does not hold. (d) `sketch2sim.optim.agents.a1_variables` and `sketch2sim.optim.spec_loop.templates` in the allowed modules of `tests/optim/test_agents_a1_note.py`.
+2. K-S1. (a) With 125.6: one test on the commit's own card file that computes the longest card block per wired agent, and that length in the note, in characters, each time the card file grows. (b) The except branch of the tool's own call logs one line per query (mode `exact_only`, with `error_class`) and returns the record with its `seqs`, and with the card file's SHA-256 where the load had succeeded. (c) A warning on stderr and the refused lines in the log line. (d) The contract's helpers as the page now lists them. (e) Three corrections of its note. THE THREE TOPICS `sizing`, `structure` AND `general` STAY in the closed list: a listed table joins whole, and such a rule needs a topic of its own.
+3. K-S2. (a) High, a certain failure in every build that holds both heads: in `test_the_command_refuses_without_k_s1s_module`, remove the attribute `handbook` from the package (`monkeypatch.delattr` with `raising=False`) before the entry of `sys.modules` is set. (b) The two tests that need K-S1's module skip by the file's existence. (c) UT-09's quantity is renamed `synthetic_organic_fluid_heating_max_temperature`, in the card file only, and no quantity name holds a name of a process, a product, a trade name or a reacting species. (d) MY RULING ON ITS POINT 8: a misprinted word that is read by its sense, with no number changed, stands, and the locator's remark names the printed word; a printed number or unit basis that fails a check of units is left out with a new reason of the closed list, "the printed figure fails a check of its units", as a part of its rule where the rest is carded. No card states a figure that the book does not print (`RULES.md` rule 19).
+4. THE PAGE CHANGES with this amendment: section 2, item 11 (the new reason and the misprinted word); section 3, item 4 (the three topics stay); section 3, item 11 (the helpers that a call site calls, the one failure record, the line of the tool's own failure, the tuple of wired agents).
+
+### 126.9 Gate NG3 holds; the NG3 merge is prepared and waits for Haochen
+
+1. GATE NG3 HOLDS AT BUILD 69fe5de. I read it at 19:13 from the files that `TIMELINE.md` names, on B-S1's branch: the three SHA-256 lists and the five byte copies, each copy equal to its folder's list; `acceptance.json` accepted and searchable, with the build's commit; `base/handover.json`; every stage of `status.jsonl` with exit 0 except the audit, whose one hit is the known docstring line, which the gate does not read (60.3, item 5; 123.4); one evaluation with CapEx, OpEx and CO2e and the gate ok; A1 accepted at its first try. The run is B-S1's second run of 124.1 (18:58:48 to 19:07:40).
+2. THE MERGED TREE is prepared on machine A in a folder of its own and is pushed nowhere: on `sprint/dec7`, ten merges with `--no-ff`, one per stream, each of the commit that build 69fe5de holds (`sprint/c-cb-case-basis` among them). Its code equals build 69fe5de file for file. My full suite on it runs on machine A since 19:16.
+3. THE MERGE IS MADE ONLY ON HAOCHEN'S WORD (`RULES.md` section 6). His word of 17:35 holds two conditions: the rehearsal's record check, whose reading I put to him at 19:22 (124.2), and a clean suite. A third point, from my own audit of the merged tree's pages, is with him alone. When he has answered, the ten merges are made again on the `sprint/dec7` of that moment, the full suite runs on that tree, and then I push. An amendment says when, and from when: the section's chain run of record on machine B, R1, and the re-cut of W-S1.
+4. Nothing of this holds any stream. Every stream stays on its branch, and the builds go on from `sprint/int-gen-1`.
+
+### 126.10 The check of K-S2's fixed list; W-S1
+
+1. The check runs since 19:35. Nine readers and a judge read both books, with K-S2's two reading scripts and its page numbers, against the criterion's words only: each of the 47 entries, K-S2's judgment 4, its exception of Turton's section 13.4.3, and what it left off. The result comes by message and by amendment. Until then 125.7 holds.
+2. W-S1 started at 18:50 on Haochen's click. Its early look (the empty workbook and the bench case's workbook) is with Haochen since 19:44, and it changes the layout once on his words. MY RULING ON ITS REQUEST: until R-S1 gives the words of a limit's quantity and of its bound module-level names (`LIMIT_QUANTITIES` and `LIMIT_BOUNDS`; for R-S1 at a step boundary, with no hurry, after the tag is fine), the catalogue may hold those two short lists itself, with its two pins against `read_reactions`. W-S1's head enters no build before the tag (123).
+
+### 126.11 For the suite runner and C-R
+
+1. Take 7f2b498 after the round on c1e710a, the quick line first.
+2. QUICK FILES, in this order: B-S1's `tests/optim/test_spec_loop_long_order.py`, `tests/optim/test_spec_loop_step_calls.py`, `tests/optim/test_spec_loop_writer_status.py`, `tests/optim/test_spec_loop_free_rounds.py` and `tests/optim/test_spec_loop_stage.py`; B-S2's `tests/optim/test_agents_cards.py`, `tests/optim/test_agents_reviewer.py`, `tests/optim/test_agents_a1_note.py`, `tests/optim/test_agents_basis.py` and `tests/optim/test_agents_harness.py`; K-S1's three files; P-S1's `tests/paper/test_paper_tables.py` and `tests/paper/test_audit_no_cs4.py`; R-S1's set; then B-S1's selection, `tests/optim -k spec_loop`.
+3. ONE KNOWN FAILURE, in every build until K-S2's head is in a build again: `tests/optim/test_k_s2_cards.py::test_the_command_refuses_without_k_s1s_module` (your quick line on c1e710a shows it; 126.8, item 3 (a)). The known failure of 123.2, item 4, is gone, as your quick line says.
+4. C-R'S WINDOWS (its request of 18:15, with its addition of 19:28). (a) For C-R's test files on 94.3 and on its other changes: right after the runner's quick line on 7f2b498, the runner starts nothing until C-R's note says that its tests have ended, for at most 25 minutes; C-R then commits and pushes. (b) 96.7, the short search on Oracle 3 under C-R's marker, starts after the runner's quick line on the build of the seventh try (126.3, item 3), or at 22:00 UTC if I have announced no such build by then. Between (a) and (b) the runner runs its full round on 7f2b498.
