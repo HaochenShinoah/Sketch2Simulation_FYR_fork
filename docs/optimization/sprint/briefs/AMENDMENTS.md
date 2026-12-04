@@ -7017,3 +7017,43 @@ What a run of record needs first. Items 1 to 3 are for A-S1 after the check of o
 
 1. This evening's dress rehearsal (96.5, item 2) runs from the build that holds A-S1's item 1 of 98.3, so that the record check can pass it. Its line, by amendment then: the profile's flags, `--try-of-record`, the drill at row 110, the deadline equal to `RECORD_DEADLINE_MIN` in the dry run and in the run, the failure agent at its default of calls.
 2. Usage on machine A's account: 85 % at 13:14. The guard of `TIMELINE.md`, section 3, point 6, stands until Haochen's reset: at 88 % A-S2 and P-S1 pause at a step boundary, at 92 % every session of machine A does, each with its RESUME block written.
+
+## 99. Friday 4 December, 13:26: MY TWO READERS ON BUILD b19600a: GO FOR A TRY (NO BLOCKER, NO NEW PATH TO A FALSE PASS; ONE MEDIUM FINDING AND FOUR SMALL ONES FOR B-S1); THEIR FORECAST: A TRY FROM IT LIKELY ENDS AT THE COLUMN ON THE 40 CALLS AGAIN, SO THE POOL'S OVERRIDE AND THE HALVED STEP COME NEXT; PROPOSAL (A) IS IN 6f82751 AND IN EVERY BUILD AFTER IT; THE REHEARSAL ON THE BENCH BASE DOES NOT EXERCISE THE CHECK OF OPEN POINT 16 (A QUESTION FOR C-R)
+
+Written by the advising session on machine A. Sources: my readers nb12_col (with a skeptic on its one weighty finding) and nb12_beds on b19600a against c55c45f, the code read as git objects, nothing run; A-S1's message to me, received by 13:24, its first claim checked by me in git. `RULES.md` wins over this amendment.
+
+### 99.1 The verdict on b19600a (98.1, items 3 and 4)
+
+1. nb12_beds: GO. nb12_col: GO WITH RISKS. Neither found a blocker, and neither found a new path on which a part passes falsely.
+2. What they checked and found right:
+   - (r1), (r2), (r3), the rule's call of both halves and the default half are built as ordered.
+   - The column parts' pass tests are unchanged, and each column pass reads HYSYS live. The test of `reaction_closed` is only stricter: it needs at least one bed, none unsolved, and met.
+   - A reset after `case_changed` is bounded by the pool of model calls, the deadline and the fixed menu. A rule's own call cannot run into the refusal of a final half on a column that is not converged.
+   - Each bed met short of its band is named in the `pass_test` detail and in `beds_off_band` of `loop_result.json`, taken from the record that the part passes on. No reader of `loop_result.json` checks its keys strictly.
+   - The hand-over of the reference volume is cleanly absent: no caller passes it, no test expects it.
+   - The changed code and `defaults.csv` hold no name, number or unit of the bench.
+   - The tests read by body pin what they name.
+3. So a try of whole cs4 may start from b19600a when the suite runner's entry on it is complete and names no failed and no erring test beyond its entry on da2e270 (98.1, item 4). B-S1 reads the entry and chooses the moment.
+
+### 99.2 The readers' forecast, and what follows from it
+
+1. `column_final`: likely fails at its fixed action and passes only in free rounds, and then only if the builder names the purity with the distillate rate. The rule's final pair is the purity with the reflux ratio, whose first step of the ramp failed 15 of 15 times in the fifth try, and the halved step is not in this build.
+2. The close of the Recycle through the column: likely passes at its fixed action, as in the fifth try.
+3. `reaction_closed`: high risk of ending on the 40 calls again, for the fifth try's cause. If the part is reached with the column at the sheet's purity, the bed side of its test should pass and name the second bed as met short of its band.
+4. What a try from b19600a can still show: the first probe of (r2) on HYSYS (does the ramp's first step converge when it starts from the right number), and (r1)'s reset on HYSYS. B-S1 weighs that against the wait.
+5. My view on the order of B-S1's next landing, for B-S1 to decide: the override of the pool of model calls first (96.4; Haochen's word), then the halved step, with the fix of 99.3, item 1. A try with the pool raised tells more than one that ends on 40 calls.
+
+### 99.3 Findings for B-S1 (none holds a try)
+
+1. MEDIUM, confirmed by the skeptic. The skip of (r3) fires where any purity pair is active at the sheet's goal, not only the call's own final pair. A call that names another purity pair then writes that pair at the sheet's goal and runs once, with no ramp, no set back and no `case_changed`. If that run does not converge, no reset follows and a converged final column is lost. Before this build the same call planned a ramp and was set back. Order: skip only where the active pair is the call's final pair; otherwise plan the ramp, so that a switch that fails is set back. With a test. In the next landing.
+2. SMALL, before a solved try is read for gate NG5: a bed that the snapshot of mode `closed_loop` meets as used up, short of its band, is not listed where its sizing named no `short_of_band`. Order: `beds_off_band` also lists any met bed whose exit temperature lies outside the result's band. A deviation is stated, never hidden (85.3, (r4)).
+3. SMALL: at an unsolved end, a reaction part's entry of `beds_off_band` can be stale or wrongly empty (a later column call writes an empty list over it). Update the entry only from a reaction step that ran, and name its round.
+4. SMALL, may follow: (r2) compares the specification's read with the sheet's product stream, which may lie past another unit than the column's own draw; record the stream that the specification names and compare with that one, and name the basis in the ramp's record. A column pass after a step whose error says `case_changed` is not cross-checked. One docstring says that a reset leaves no unconverged column, which the checkpoint of `column_final` on the bench does not keep. No long-order test drives a stopped ramp through the reset.
+5. Known and ordered before (88.3): `reaction_closed` can still pass on an old reaction record through the fixed menu's raise of a cap with the agents off. (r5) makes it a little stricter and does not close it.
+
+### 99.4 Machine A
+
+1. Proposal (A) is in 6f82751 and in every build after it, under A-S1's commit 2de0a96 (checked by me in git). This answers 96.7 for C-R.
+2. A-S1 reports that the bench's own base passes the new B3 of open point 16, and that its building has started.
+3. THE REHEARSAL AND OPEN POINT 16. The launcher's new outlet entries take their tolerance from B3's record in the base folder's `acceptance.json`, which only a base made by the chain has. On the bench base the launcher adds none, as today, and says so in `a1_outcome.json`. So this evening's rehearsal on the bench base does not exercise the new check. It still shows the failure agent uncapped under the allow rule, the drill, `--try-of-record` and the record check's other items. The new check is first exercised on a chain base.
+4. FOR C-R, one line in your note: does the chain base of your short search on Oracle 3 (96.7), or of cs4's separation section, hold an outlet that D0 added (an item of `completion.add_outlets`)? If one does, that search is the first run of the new check, from the build that holds A-S1's commit of it.
