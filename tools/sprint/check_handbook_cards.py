@@ -29,9 +29,15 @@ What it checks:
   (``<locator_prefix> <rule label>[ (remark)]; PDF p. <page>``); one page for all the cards
   of one rule;
 - every rule left out: a source and a locator of the same form, a reason of the page's
-  closed list (section 2, item 11), no rule twice, no rule that also holds a card;
+  closed list (section 2, item 11, with the reason that the advising session added on
+  4 December for a printed figure that fails a check of its units), no rule twice, no rule
+  that also holds a card. A left-out row whose label carries a remark in brackets leaves out
+  one part of a rule, the part that its remark names (a figure of a rule whose other figures
+  stand on cards): it stands only beside a card of that rule, each part once, and never
+  beside a row that leaves the whole rule out;
 - the counts of the fixed list: ``cards`` is the number of the entry's rules that hold a
-  card (one rule may give several cards), ``left_out`` the number of its rules left out.
+  card (one rule may give several cards), ``left_out`` the number of its rules left out
+  whole (a part left out leaves its rule among those that hold a card).
 
 It holds no list of species, processes or products (``RULES.md`` rule 19): that a card names
 none is checked by K-S2's second reader, card by card, and by P-S1's audit of the bench names.
@@ -90,8 +96,12 @@ REASONS = (
     "copied from the user's sheet",
     "hit of the audit of the bench names",
     "not a rule for design",
+    "the printed figure fails a check of its units",
 )
-"""The closed list of reasons of ``handbook_left_out.csv`` (the page, section 2, item 11)."""
+"""The closed list of reasons of ``handbook_left_out.csv`` (the page, section 2, item 11; the
+last reason added by the advising session's ruling of 4 December, 19:19 UTC: no card states a
+figure that the book does not print, so a printed figure whose number or unit basis fails a
+check of units is left out, never corrected)."""
 
 CARD_ID = re.compile(r"^[A-Z]{2}-[0-9]{2,3}$")
 QUANTITY = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")
@@ -128,11 +138,13 @@ class Entry:
 
 @dataclass(frozen=True)
 class Located:
-    """A locator read against the fixed list: its entry, its rule's label and its page."""
+    """A locator read against the fixed list: its entry, its rule's label, its page and the
+    remark in brackets after the label (None when it has none)."""
 
     entry: Entry
     label: str
     page: int
+    remark: str | None = None
 
     @property
     def rule(self) -> tuple[str, str, str]:
@@ -145,12 +157,14 @@ class Report:
     cards: int = 0
     carded_rules: int = 0
     left_out_rules: int = 0
+    left_out_parts: int = 0
     entries: int = 0
     rules: int = 0
 
     def summary(self) -> str:
+        parts = f" {self.left_out_parts} parts of carded rules left out;" if self.left_out_parts else ""
         return (
-            f"{self.cards} cards from {self.carded_rules} rules; {self.left_out_rules} rules left out;"
+            f"{self.cards} cards from {self.carded_rules} rules; {self.left_out_rules} rules left out;{parts}"
             f" {self.entries} tables and lists on the fixed list with {self.rules} rules;"
             f" {len(self.problems)} problems"
         )
@@ -274,7 +288,7 @@ def locate(source: str, locator: str, entries: Sequence[Entry]) -> Located | str
             f"the label {label!r} does not name the rule's number ('rule <n>', after the words of a"
             " sub-heading where the table numbers again), a note ('note' or 'note <letter>') or a named row"
         )
-    return Located(entry, label, page)
+    return Located(entry, label, page, rest["remark"] if rest else None)
 
 
 def _authors(entries: Iterable[Entry]) -> set[str]:
@@ -386,6 +400,7 @@ def check_files(
 
     left_name = Path(left_out_csv).name
     left_out: dict[tuple[str, str, str], int] = {}
+    parts: dict[tuple[str, str, str, str], int] = {}
     for line, row in left_rows:
         where = f"{left_name} line {line}"
         if row["reason"] not in REASONS:
@@ -394,15 +409,33 @@ def check_files(
         if isinstance(located, str):
             report.problems.append(f"{where}: {located}")
             continue
+        if located.remark is not None:  # one part of a rule whose other parts hold cards
+            part = (*located.rule, located.remark)
+            if part in parts:
+                report.problems.append(f"{where}: the part stands on line {parts[part]} already")
+                continue
+            parts[part] = line
+            if located.rule not in carded:
+                report.problems.append(
+                    f"{where}: a part of a rule is left out only beside a card of that rule;"
+                    " a rule with no card is left out whole, with no remark"
+                )
+            continue
         if located.rule in left_out:
             report.problems.append(f"{where}: the rule stands on line {left_out[located.rule]} already")
             continue
         left_out[located.rule] = line
         if located.rule in carded:
             report.problems.append(f"{where}: the rule also holds the cards {', '.join(carded[located.rule])}")
+    for part, line in parts.items():
+        if part[:3] in left_out:
+            report.problems.append(
+                f"{left_name} line {line}: the rule is left out whole on line {left_out[part[:3]]}, and a part of it here"
+            )
 
     report.carded_rules = len(carded)
     report.left_out_rules = len(left_out)
+    report.left_out_parts = len(parts)
     sources_name = Path(sources_csv).name
     for entry in entries:
         holding = sum(1 for rule in carded if rule[:2] == (entry.source, entry.prefix))

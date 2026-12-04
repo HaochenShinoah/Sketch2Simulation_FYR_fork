@@ -242,12 +242,42 @@ def test_a_rule_is_left_out_once(tmp_path):
 
 
 def test_every_reason_of_the_page_is_taken(tmp_path):
-    sources = [(BOOK, "Table 1.1", "9", "1", "7", "carded in part"), *SOURCES[1:]]
+    assert len(check.REASONS) == 7
+    assert check.REASONS[-1] == "the printed figure fails a check of its units"
+    sources = [(BOOK, "Table 1.1", "10", "1", "8", "carded in part"), *SOURCES[1:]]
     left_out = [
         (BOOK, f"Table 1.1 rule {number}; PDF p. 10", reason)
-        for number, reason in zip((3, 4, 5, 6, 7, 8), check.REASONS)
+        for number, reason in zip((3, 4, 5, 6, 7, 8, 9), check.REASONS, strict=True)
     ] + [LEFT_OUT[0], LEFT_OUT[1]]
     assert _report(tmp_path, sources=sources, left_out=left_out).problems == []
+
+
+PART = (BOOK, "Table 1.1 rule 2 (a made-up figure that fails); PDF p. 10", "the printed figure fails a check of its units")
+
+
+def test_a_part_of_a_carded_rule_is_left_out_beside_its_cards(tmp_path):
+    report = _report(tmp_path, left_out=[*LEFT_OUT, PART])
+    assert report.problems == []
+    assert (report.carded_rules, report.left_out_rules, report.left_out_parts) == (2, 2, 1)
+    assert "; 1 parts of carded rules left out;" in report.summary()
+
+
+def test_a_part_is_left_out_only_beside_a_card_of_its_rule(tmp_path):
+    part = (BOOK, "Table 1.1 rule 3 (a made-up figure that fails); PDF p. 10", PART[2])
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, part]), "only beside a card of that rule")
+
+
+def test_a_part_is_left_out_once(tmp_path):
+    _one_problem(_report(tmp_path, left_out=[*LEFT_OUT, PART, PART]), "the part stands on line 4 already")
+
+
+def test_a_rule_is_not_left_out_whole_and_in_part(tmp_path):
+    whole = (BOOK, "Table 1.1 rule 2; PDF p. 10", "not a rule for design")
+    sources = [(BOOK, "Table 1.1", "3", "1", "2", "carded whole"), *SOURCES[1:]]
+    report = _report(tmp_path, left_out=[*LEFT_OUT, PART, whole], sources=sources)
+    assert len(report.problems) == 2, report.problems
+    assert any("also holds the cards AA-01, AA-02" in problem for problem in report.problems)
+    assert any("left out whole on line 5, and a part of it here" in problem for problem in report.problems)
 
 
 @pytest.mark.parametrize(
