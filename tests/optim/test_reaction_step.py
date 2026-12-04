@@ -2443,6 +2443,14 @@ class _UnknownLoop(_LoopBlock):
     member = None
 
 
+class _RaisingLoop(_LoopBlock):
+    """As ``_LoopBlock``, but its reads of the loop raise: they read unknown (the review of a1fc60b, finding 2), so the
+    loop never reads whole."""
+
+    def loop_state(self):
+        raise RuntimeError("the reads of the loop raised")
+
+
 class _Cooling(_Shaped):
     """The mirror of ``_Approaching``: the conversion approaches 0.55 slowly and the bed takes up heat, so its exit
     falls towards 256 C, by about half as much at every doubling as at the one before. Fixture numbers, not HYSYS
@@ -2726,11 +2734,11 @@ def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_doubl
     reason, and the bed is not met; it ends at its start after one trial again there: six releases a pass. The bed
     stands at its start after the pass. On a block whose reads show the loop whole after the step's last release the
     passes end ``no_bed_moved`` after one pass (items 4 and 6 of the words of 16:26 and 16:31); on a block that gives
-    no reads of the loop (the helpers' stand-in block), or whose reads leave a member unknown, they go on as before
-    item 4, each pass repeating the first, to the cap of twelve passes: 72 releases. The build (a budget of three
-    trials, doublings) does not meet it either."""
+    no reads of the loop (the helpers' stand-in block), whose reads leave a member unknown, or whose reads raise,
+    they go on as before item 4, each pass repeating the first, to the cap of twelve passes: 72 releases, with no
+    error. The build (a budget of three trials, doublings) does not meet it either."""
     for block_class, passes, end in ((_LoopBlock, 1, "no_bed_moved"), (None, 12, "max_passes"),
-                                     (_UnknownLoop, 12, "max_passes")):
+                                     (_UnknownLoop, 12, "max_passes"), (_RaisingLoop, 12, "max_passes")):
         built, record, releases = _closed_from(_Falling, V0, block_class=block_class)
         assert not built["result"]["beds"][0]["met"]
         result = record["result"]
@@ -2997,7 +3005,9 @@ def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_on
     the same length since the pass that read U (that pass included; every read where none names a pass) by more than
     the tolerance (BED-SIZE-TOL-K), under either bound, so that a drift adds up over the passes; the record keeps the
     two reads and the earlier one's pass. It stays where the start reads closer to the limit (the loop moved towards
-    it), the same within the tolerance, unknown, or at a length that no read since holds."""
+    it), the same within the tolerance, unknown, or at a length that no read since holds. Given the limit, a read past
+    it is not compared: on either side of a jump, two reads within the tolerance of one length are no drift (the
+    review of a1fc60b, finding 1)."""
 
     def at(length, T, known=True, k=None):
         return {"known": known, "length_m": length, "outlet_temperature_C": T, **({} if k is None else {"pass": k})}
@@ -3017,6 +3027,14 @@ def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_on
     assert rs._bound_lapse(drift, at(2.0, 393.8), 1.0, 1.0, since=1) == {
         "length_m": 2.0, "read_before_C": 395.0, "read_now_C": 393.8, "pass_before": 1}
     assert rs._bound_lapse(drift, at(2.0, 393.8), 1.0, 1.0, since=2) is None
+    # across a jump: the earliest read of the length since pass 8 lies 9e-10 of it above, past the limit (410.6 C)
+    across = [at(2.0 * (1.0 + 6e-10), 410.6, k=8), at(2.0, 390.6, k=8)]
+    start = at(2.0 * (1.0 - 3e-10), 390.6)
+    assert rs._bound_lapse(across, start, 1.0, 1.0, since=8)["read_before_C"] == 410.6  # every read compared
+    assert rs._bound_lapse(across, start, 1.0, 1.0, since=8, limit=400.0) is None  # only reads inside the limit
+    assert rs._bound_lapse(across, at(2.0, 389.0), 1.0, 1.0, since=8, limit=400.0) == {
+        "length_m": 2.0, "read_before_C": 390.6, "read_now_C": 389.0, "pass_before": 8}
+    assert rs._bound_lapse([at(2.0, 195.0, k=1)], at(2.0, 207.0), -1.0, 1.0, since=1, limit=200.0) is None  # a minimum
 
 
 def test_a_closed_loop_call_that_makes_no_release_ends_its_passes_where_no_bed_moved() -> None:
@@ -3064,12 +3082,46 @@ def test_mode_closed_loop_reads_the_loop_directly_after_each_of_its_own_releases
 
     class Counting(_LoopBlock):
         def loop_state(self):
+            assert self.hold_no == 0 and self.log[-1]["label"] == "release"  # directly after a release, solver free
             seen.append(self.hysys.step_releases)
             return super().loop_state()
 
     _built, record, releases = _closed_from(_Falling, V0, block_class=Counting)
     assert record["result"]["passes_end"] == "no_bed_moved" and releases == 6
     assert len(seen) == 6 and seen == list(range(seen[0], seen[0] + 6))
+
+
+def test_a_block_that_numbers_no_holds_never_reads_the_loop_whole() -> None:
+    """Amendment 117, 117.4, item 1 (the review of a1fc60b, nit 1): the step takes the reads only where their
+    ``hold`` is the number that its own hold returned; where the hold returns no number, no reads can be told fresh,
+    so none reads whole, not even reads that carry no number either."""
+    state = {"hold": None, "members": {"Rec-A": True}}
+    assert rs._loop_whole(state, None) is False and rs._loop_whole({**state, "hold": 3}, 3) is True
+
+
+def test_reads_of_the_loop_that_raise_leave_the_release_of_an_undo_whole() -> None:
+    """The review of a1fc60b, finding 2: where an error ends a call of mode closed_loop while the solver is held (here
+    the first write of the call fails), the undo releases it, and reads of the loop that raise after that release read
+    unknown instead of failing the undo: ``released`` true, the error not fatal."""
+
+    class PutFails(_RaisingLoop):
+        armed = False
+
+        def call(self, label, fn, record):
+            if self.armed and label == "pfr.TubeLengthValue.put":
+                raise RuntimeError("the write failed")
+            return super().call(label, fn, record)
+
+    hysys = _Falling(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
+                     feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = PutFails(hysys)
+    built = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], _given(V0, trial_budget=3), limits=(limit(400.0),))
+    assert built["error"] is None, built["error"]
+    block.armed = True
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(400.0),), mode="closed_loop")
+    error = record["error"]
+    assert error["class"] == "RuntimeError" and error["undo"] == {"released": True} and error["fatal"] is False
+    assert block.hold_no == 0 and not hysys.step_held
 
 
 def test_a_base_component_at_a_trace_that_forms_in_the_bed_is_not_read_converted() -> None:
