@@ -6963,3 +6963,142 @@ Written by the advising session on machine A, in the same push as the two pages.
 2. `STRUCTURE.md`, section 11, two limits: in its last phase the engine may spend the rest of its budget on points that fail; in a try of record a crash that gets no decision from the model ends the search, and the run is repeated.
 3. `ACCEPTANCE.md`: the sentence of check B3 for an outlet that D0 added, in A-S1's wording, when its check is in the build. If the check is in no build by 18:00, section 11 of `STRUCTURE.md` gets the stated limit instead.
 4. Not covered by his word of today, so they still wait for it: the pages of section 3, item g, of my list (the tear rule in 4.3 and the basis agent's row, the sentences on "met", the state of open point 18, the field `beds_off_band` in 4.6, the sentence of section 7 on a write's ref, the other limits of section 11) and the night rulings of its section 2.
+
+## 98. Friday 4 December, 13:21: BUILD b19600a WITH B-S1'S LANDING (THE SUITE RUNNER READS IT NEXT); THE ENTRY ON 6f82751 MEETS 93.2; MY THREE READERS ON THE FINISHED BENCH SEARCH: "VERIFIED" HOLDS AND THE OWNER'S NUMBERS MATCH; WHAT A RUN OF RECORD STILL NEEDS (ORDERS FOR A-S1 AND B-S2); THE SET PUT TO HAOCHEN FOR OPEN POINT 15; R-S1'S PROPOSAL: YES
+
+Written by the advising session on machine A. Sources: B-S1's note at 0cf24e3 (its line BUILD REQUEST of 13:12); `SUITES_C.md` on `sprint/c-suites` at 957bf9f, read by me; my three readers with a skeptic each on the run folder of the bench search and on the code at d84b70b and c55c45f; A-S1's note at c00d883; R-S1's note at 5832231. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 98.1 Build b19600a
+
+1. Cut in `C:\work\wt_int_gen` on c55c45f at 13:14:04 and pushed at 13:14:25: `sprint/dec7` 6593b0b, `sprint/b-s1-spec-loop` 0cf24e3 (the landing 3c16cbe), and the notes of a-s1 c00d883, c-r 73ba9e4 and r-s1 5832231. 483 Python files compiled in memory, none failed; no conflict marker; no watched file. Twelve files of code differ from c55c45f, all B-S1's: six of `sketch2sim/optim/spec_loop` and six test files. Its row is in `PARTS.md`, section 5.
+2. It was pushed seven minutes into the suite runner's round on c55c45f (started 13:07:14). By 96.3, item 7, the runner ends that round and reads b19600a; its entry comes at about 14:05 to 14:10. b19600a takes the place of c55c45f, also for Oracle 3's open-book run: C-R's window follows the entry on b19600a.
+3. Two readers of mine, a skeptic each, read B-S1's pieces in it now: the column's pieces (a failed step of the ramp, the ramp's start number, no step at the goal, the rule's call of both halves, the default half), and the reaction parts' tests and records with the paths to a false pass. Their verdict comes by amendment.
+4. A try of whole cs4 may start from b19600a when the runner's entry on it is complete and names no failed and no erring test beyond its entry on da2e270 (the test of 92.1 is fixed from c55c45f on), and when my readers' verdict is in. It holds (r1) to (r5) of 85.3, items 1 and 2 of 89.3 and the default half of 88.3. It does not hold the halved step, the purity pairs' order, the override of the pool of model calls or the hand-over of the reference volume.
+
+### 98.2 The entry on 6f82751
+
+1. Read by me in `SUITES_C.md`: the round ran from 12:14:36 to 13:04:30; 10840 passed, 124 failed, 6 skipped, 6 errors. Against the entry on da2e270 it names one failed test more, the test of 92.1, and no erring test more. That is the condition of 93.2, item 1.
+2. So the sixth try may start from 6f82751, on Haochen's word of 93. B-S1 chooses the build and the moment, as 93 says.
+3. My view, for B-S1 to weigh: 6f82751 holds nothing new for the column, and its pool is 40 calls, so a try from it is likely to end where the fifth ended. b19600a changes the ramp's start number, which is the first probe of (r2) on HYSYS. If no reason speaks for 6f82751, the next try starts from b19600a, at about 14:10.
+
+### 98.3 The finished bench search, read by three readers (run id `20261204T100115Z-e26406`; a skeptic on each weighty finding)
+
+What holds:
+
+1. "Verified" is true. 86 points were solved again, each from a reopened base case and none from a store. 85 are verified. Evaluation 248 was left out after two timeouts, and the report shows it as left out. The front file holds the 85 with their re-solved values. The readers found no path on which a point counts as verified without a fresh solve.
+2. The trade-off agent's choice, evaluation 180, is a verified point that no verified point dominates. Every number of its answer matches the records, by a reader's own recount.
+3. A-S1's reported numbers match the records: exit 0 by the budget at 220 rows, 284 evaluations, 206.2 minutes, 32.6 minutes for the verification.
+
+What a run of record needs first. Items 1 to 3 are for A-S1 after the check of open point 16, in this order; the build of 18:00 takes what is pushed by then.
+
+1. THE PROFILE IN A RUN OF RECORD (A-S1; way (ii) of A-S1's own note on item 1). Item 1 of `record_check.py` refuses every override but the run folder and the seed. The bench search carried the profile by four flags, and cs4's workbook holds other numbers, so no run at the profile can pass item 1 today. My ruling: item 1 accepts the profile's fixed flags, each with exactly the profile's value: the solve budget 220, `morris_r` 4, the backbone's 24 and `stopping.hv_window` 1000. One table in `record_check.py` holds them. A flag outside the table, or another value, fails as today. No workbook changes. So the run of record's line is the tests' profile (rule 24). With tests. The drill's row must lie in the middle third of 220, and the deadline of the dry run and of the run must both equal `RECORD_DEADLINE_MIN`; the line is launched by hand, as A-S1's note says.
+2. AN UNCLAIMED CASE AFTER A KILL (A-S1). The verification saves a point's case file before its ledger row is appended. A kill between the two leaves a file that every later verification refuses, so the run cannot be resumed without a hand edit. Order: where no ledger row claims a case file, the verification moves it aside, writes one record line that says so, and solves the point again. With a test. Before a run of record; it may come in a build after 18:00.
+3. THE LIMIT OF ONE EVALUATION (A-S1 answers now; nothing changes before Haochen's word, 98.5). `optimizer.eval_timeout_s` is 60 s, a placeholder of the workbook. On the bench one verification solve took 24.2 s (the knee point) and one recovery solve 33.2 s. Rule 24 asks for at least 100 s. Two timeouts on one point leave it out of the front, and two such points in a row end the verification by the restart limit. A-S1 says in its note: can the launcher's line set the limit by `--optimizer eval_timeout_s=120` today, and does any check read the value 60 (`evaluator.py` has one, for a fixed first evaluation).
+4. THE TRADE-OFF AGENT'S NUMBER CHECK (B-S2). `text_problems` in `a3_tradeoff.py` accepts a written number that matches any cell of any table within 1 %, and any integer that is a point's id. So a number set beside the wrong point can pass as checked. Order: each written number, ids aside, must match a cell that the same statement cites, and an id counts only where it is written as a point's id. With tests; the record check's recheck uses the same function. If it is in no build before the run of record, the attempt's page says that a person reads the agent's text against the tables.
+5. LABELS (A-S1; P-S1 for the paper's tables). Before the paper; they may follow the run of record. The report and the summary print 85 verified points. 49 of them are not dominated by another verified point; the 85 are the points that no point beats by more than epsilon in all three objectives. Print both counts and the rule. Print the hypervolume of the verified front beside the search's, and name the points that the search counted and the verification left out. `recommended.hsc` is the selection's point: say so, and write the trade-off agent's id beside it in `paper_summary.json` (both are 180 here). Write the wall time of each verify row into the paper ledger.
+6. KNOWN AND STATED, NO ORDER (A-S3). At a crash before the last phase, stop stays on the failure agent's menu. The drill's crash falls in the backbone phase, so it is such a crash. A run of record that the agent stops there is spent and repeated; it counts as an attempt (96.6, item 1). In the last phase stop is withheld (96.5, item 3).
+7. MAY FOLLOW (A-S1). Under `--try-of-record`, a trade-off agent that did not run ends with the exit of a try not of record. Where every candidate failed its re-solve, the status says so by its own name. The report names the model-fit warnings and the waits between rows. The note's 206.2 minutes count from the first start of HYSYS; from the launcher's starts it is 207.7.
+
+### 98.4 R-S1's note at 5832231 (its answer to 96.3)
+
+1. Item (2)(a), the row's measure and its planned words for the hand-over: agreed as written.
+2. Item (2)(b), the check on B-S1's trials: B-S1 writes the trials into its note when its hands are free, not before the next try has started.
+3. Item (3), the proposal that a bed already levelled at its start ends its search as soon as the rule can call it met: YES. R-S1 builds it now with the tests it names, runs its set on machine A before the push, and has it reviewed once. The review also answers one case: two equal steps after the start (the exit rising by the same amount at each doubling); the note says what the rule does there today at a budget's end and what it does with this change. It goes to `sprint/r-s1-steps` when the tests, the review and B-S1's line below are in, and my readers read it in its build before a try from it.
+4. B-S1 writes one line in its note: does anything in `sketch2sim/optim/spec_loop`, code or prompt, act on the value of `search_end` or of `short_of_band` (beyond showing it)? With R-S1's change, such a bed's `search_end` becomes `exit_levelled` and its `short_of_band` becomes `exit_levelling_off`, where they were `two_steps_no_closer` and `exit_no_closer`.
+
+### 98.5 The set put to Haochen for open point 15 (nothing changes before his word)
+
+1. The four deadline numbers, A-S1's set with the agents' waits at their caps, each at least three times the need (a search 243 min, the verification 85, the trade-off agent 31): a test's search line `--deadline-min` 1095; `STAGE_CAP_MIN['search']` 1080; `WATCH_F1_MIN` 255; `RECORD_DEADLINE_MIN` 730. My reader checked the arithmetic and where the code uses each. The set without the caps (1000, 985, 255 and 640) is only 2.6 to 2.7 times the need at the caps.
+2. The limit of one evaluation: 120 s in place of the placeholder 60 s, as one more fixed flag of the profile, for the tests' search line and for the run of record alike (98.3, item 3).
+3. What the numbers cost: a search that hangs outside one evaluation holds its machine until the watchdog fires, about 16 hours at 730. So every long search is watched. On machine A my look reads the row count; a search or a verification with no new row for 40 minutes goes to Haochen at once (on the bench the longest row took about 7 minutes and the longest wait between two rows about 5; 40 is three times their sum). C-R does the same on machine C.
+4. On his yes: A-S1 sets its two numbers and adds the flag of item 2 to the table of 98.3, item 1; C-R sets its two numbers and adds the flag to its search line; I name it by amendment.
+
+### 98.6 Machine A
+
+1. This evening's dress rehearsal (96.5, item 2) runs from the build that holds A-S1's item 1 of 98.3, so that the record check can pass it. Its line, by amendment then: the profile's flags, `--try-of-record`, the drill at row 110, the deadline equal to `RECORD_DEADLINE_MIN` in the dry run and in the run, the failure agent at its default of calls.
+2. Usage on machine A's account: 85 % at 13:14. The guard of `TIMELINE.md`, section 3, point 6, stands until Haochen's reset: at 88 % A-S2 and P-S1 pause at a step boundary, at 92 % every session of machine A does, each with its RESUME block written.
+
+## 99. Friday 4 December, 13:26: MY TWO READERS ON BUILD b19600a: GO FOR A TRY (NO BLOCKER, NO NEW PATH TO A FALSE PASS; ONE MEDIUM FINDING AND FOUR SMALL ONES FOR B-S1); THEIR FORECAST: A TRY FROM IT LIKELY ENDS AT THE COLUMN ON THE 40 CALLS AGAIN, SO THE POOL'S OVERRIDE AND THE HALVED STEP COME NEXT; PROPOSAL (A) IS IN 6f82751 AND IN EVERY BUILD AFTER IT; THE REHEARSAL ON THE BENCH BASE DOES NOT EXERCISE THE CHECK OF OPEN POINT 16 (A QUESTION FOR C-R)
+
+Written by the advising session on machine A. Sources: my readers nb12_col (with a skeptic on its one weighty finding) and nb12_beds on b19600a against c55c45f, the code read as git objects, nothing run; A-S1's message to me, received by 13:24, its first claim checked by me in git. `RULES.md` wins over this amendment.
+
+### 99.1 The verdict on b19600a (98.1, items 3 and 4)
+
+1. nb12_beds: GO. nb12_col: GO WITH RISKS. Neither found a blocker, and neither found a new path on which a part passes falsely.
+2. What they checked and found right:
+   - (r1), (r2), (r3), the rule's call of both halves and the default half are built as ordered.
+   - The column parts' pass tests are unchanged, and each column pass reads HYSYS live. The test of `reaction_closed` is only stricter: it needs at least one bed, none unsolved, and met.
+   - A reset after `case_changed` is bounded by the pool of model calls, the deadline and the fixed menu. A rule's own call cannot run into the refusal of a final half on a column that is not converged.
+   - Each bed met short of its band is named in the `pass_test` detail and in `beds_off_band` of `loop_result.json`, taken from the record that the part passes on. No reader of `loop_result.json` checks its keys strictly.
+   - The hand-over of the reference volume is cleanly absent: no caller passes it, no test expects it.
+   - The changed code and `defaults.csv` hold no name, number or unit of the bench.
+   - The tests read by body pin what they name.
+3. So a try of whole cs4 may start from b19600a when the suite runner's entry on it is complete and names no failed and no erring test beyond its entry on da2e270 (98.1, item 4). B-S1 reads the entry and chooses the moment.
+
+### 99.2 The readers' forecast, and what follows from it
+
+1. `column_final`: likely fails at its fixed action and passes only in free rounds, and then only if the builder names the purity with the distillate rate. The rule's final pair is the purity with the reflux ratio, whose first step of the ramp failed 15 of 15 times in the fifth try, and the halved step is not in this build.
+2. The close of the Recycle through the column: likely passes at its fixed action, as in the fifth try.
+3. `reaction_closed`: high risk of ending on the 40 calls again, for the fifth try's cause. If the part is reached with the column at the sheet's purity, the bed side of its test should pass and name the second bed as met short of its band.
+4. What a try from b19600a can still show: the first probe of (r2) on HYSYS (does the ramp's first step converge when it starts from the right number), and (r1)'s reset on HYSYS. B-S1 weighs that against the wait.
+5. My view on the order of B-S1's next landing, for B-S1 to decide: the override of the pool of model calls first (96.4; Haochen's word), then the halved step, with the fix of 99.3, item 1. A try with the pool raised tells more than one that ends on 40 calls.
+
+### 99.3 Findings for B-S1 (none holds a try)
+
+1. MEDIUM, confirmed by the skeptic. The skip of (r3) fires where any purity pair is active at the sheet's goal, not only the call's own final pair. A call that names another purity pair then writes that pair at the sheet's goal and runs once, with no ramp, no set back and no `case_changed`. If that run does not converge, no reset follows and a converged final column is lost. Before this build the same call planned a ramp and was set back. Order: skip only where the active pair is the call's final pair; otherwise plan the ramp, so that a switch that fails is set back. With a test. In the next landing.
+2. SMALL, before a solved try is read for gate NG5: a bed that the snapshot of mode `closed_loop` meets as used up, short of its band, is not listed where its sizing named no `short_of_band`. Order: `beds_off_band` also lists any met bed whose exit temperature lies outside the result's band. A deviation is stated, never hidden (85.3, (r4)).
+3. SMALL: at an unsolved end, a reaction part's entry of `beds_off_band` can be stale or wrongly empty (a later column call writes an empty list over it). Update the entry only from a reaction step that ran, and name its round.
+4. SMALL, may follow: (r2) compares the specification's read with the sheet's product stream, which may lie past another unit than the column's own draw; record the stream that the specification names and compare with that one, and name the basis in the ramp's record. A column pass after a step whose error says `case_changed` is not cross-checked. One docstring says that a reset leaves no unconverged column, which the checkpoint of `column_final` on the bench does not keep. No long-order test drives a stopped ramp through the reset.
+5. Known and ordered before (88.3): `reaction_closed` can still pass on an old reaction record through the fixed menu's raise of a cap with the agents off. (r5) makes it a little stricter and does not close it.
+
+### 99.4 Machine A
+
+1. Proposal (A) is in 6f82751 and in every build after it, under A-S1's commit 2de0a96 (checked by me in git). This answers 96.7 for C-R.
+2. A-S1 reports that the bench's own base passes the new B3 of open point 16, and that its building has started.
+3. THE REHEARSAL AND OPEN POINT 16. The launcher's new outlet entries take their tolerance from B3's record in the base folder's `acceptance.json`, which only a base made by the chain has. On the bench base the launcher adds none, as today, and says so in `a1_outcome.json`. So this evening's rehearsal on the bench base does not exercise the new check. It still shows the failure agent uncapped under the allow rule, the drill, `--try-of-record` and the record check's other items. The new check is first exercised on a chain base.
+4. FOR C-R, one line in your note: does the chain base of your short search on Oracle 3 (96.7), or of cs4's separation section, hold an outlet that D0 added (an item of `completion.add_outlets`)? If one does, that search is the first run of the new check, from the build that holds A-S1's commit of it.
+
+## 100. Friday 4 December, 13:30: HAOCHEN'S WORD ON THE SET OF 98.5 ("Yes, the whole set", about 13:28): OPEN POINT 15 IS CLOSED: 1095, 1080, 255 AND 730 MINUTES, AND 120 s FOR ONE EVALUATION AS A FIXED FLAG OF THE PROFILE; ORDERS FOR A-S1 AND C-R; TWO PAGES CHANGED; A-S2 HAS PAUSED AT THE USAGE GUARD
+
+Written by the advising session on machine A, in the same push as the two pages. Sources: Haochen's message of about 13:28; 98.5; A-S2's note at 2fc8405 (its reading of the evaluator's check of 60 s). `RULES.md` wins over this amendment.
+
+### 100.1 His word
+
+My question, the last line of my message to him: "Do you agree to the whole set (1095, 1080, 255 and 730 minutes, and 120 s for one evaluation)?" His answer: "Yes, the whole set".
+
+The set as it was put to him (98.5; item k of my list):
+
+1. A test's search line: `--deadline-min` 1095.
+2. `STAGE_CAP_MIN['search']`: 1080.
+3. `WATCH_F1_MIN`: 255.
+4. `RECORD_DEADLINE_MIN`: 730.
+5. The time limit of one evaluation: 120 s in place of the placeholder 60 s, as one more fixed flag of the profile, on a test's search line and on the run of record's line alike. No workbook changes.
+
+The measures (rule 24), from the bench search of 4 December with the agents' waits at their caps: a search 243 minutes, the verification 85, the trade-off agent 31; one solve 33.2 s. Open point 15 of `STRUCTURE.md` is closed.
+
+### 100.2 Orders
+
+1. A-S1, in its own files, in the same push as item 1 of 98.3, for the build of 18:00 to 18:30:
+   - `WATCH_F1_MIN` 255 in `run_search.py`, and `RECORD_DEADLINE_MIN` 730 in `record_check.py`.
+   - The table of 98.3, item 1, gains its fifth pair: `optimizer.eval_timeout_s` at 120, given on the line as `--optimizer eval_timeout_s=120`.
+   - Each number's comment names its measure. With the tests that pin them.
+   - A-S1 confirms in its note that the launcher's line takes the flag. A-S2 has read the evaluator: the search and the verification take 120 s without a refusal; only the fixed first evaluation of M2's driver requires 60 s, and that check stays.
+2. C-R, in `tools/sprint/run_case.py`, after Oracle 3's open-book run and before any chain search of a test:
+   - `STAGE_CAP_MIN['search']` 1080.
+   - The fixed pair of the search stage gains `--optimizer eval_timeout_s=120`, beside `stopping.hv_window=1000`.
+   - A test's search line takes `--deadline-min 1095`.
+   - With tests and its review. C-R says in its note which other numbers of the chain follow from the search stage's cap, and whether any test of the chain pins 240.
+   - This settles 96.6, item 3.
+3. The short development search on Oracle 3 (96.7) carries the flag once C-R's change is in a build. Before that it runs as planned.
+4. This evening's rehearsal on machine A: the deadline of the dry run and of the run is 730, and the flag is on its line.
+5. `FREEZE.md`: the profile of a search of record is set in its section "Search profile, order and commands" at the tag, on Haochen's word (`KNOWLEDGE_FLOW.md`, item 11). Nothing of that page changes today.
+6. Every long search is watched by its row count, as 98.5, item 3, says.
+
+### 100.3 Pages changed in this push, each new sentence marked "(amendment 100)"
+
+1. `STRUCTURE.md`: the owner's line names the word; section 12, open point 15: its state holds the set and its measures, and the point is closed.
+2. `KNOWLEDGE_FLOW.md`, item 11: the profile sets the time limit of one evaluation to 120 s by a fixed flag, and the value was set from cs4's bench search.
+
+### 100.4 Usage on machine A
+
+A-S2 has paused at 87 % with its RESUME block written (its note at 2fc8405). P-S1 is idle. 87 % at 13:28. At 92 % every session of machine A pauses at a step boundary with its RESUME block written, unless Haochen's reset has come.
