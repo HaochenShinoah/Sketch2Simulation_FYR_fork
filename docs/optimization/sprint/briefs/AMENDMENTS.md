@@ -6040,3 +6040,37 @@ Before its other work B-S1 reads the second try's run folder and answers at the 
 1. B-S1: show the builder a bed's target and band; let `column_feed_unknown` fail its part with free rounds and a true name, where it now ends the stage; read the case's status as solved before the built case is saved at the end of the long order (before any run of record); a rule for no progress inside the pool of calls.
 2. R-S1: the seed's walk over all products of a unit, not the first only; a first bed whose base component is absent at its inlet on the open loop; a call after a build that sizes the beds of a matching set (R-S1 leaves it for now, 73.4).
 3. For the paper's limits (`STRUCTURE.md`, section 11, by a later amendment): one reactor and one column per case; the conversion of the first law's base component only; forward power laws in the gas phase; `RECYCLE-SEED-FRACTION`, the Recycle's default cap and the beds' pass limit are general rows whose numbers were set on the bench's own runs.
+
+## 75. Friday 4 December, 06:30: B-S1'S RECORDS CONFIRM THE TEAR'S PLACE (BOTH TRIES TORE THE STREAM BETWEEN THE STORAGE TANK AND THE FEED PUMP); THE RULE OF 74.3 IS CORRECTED: A TEAR MUST NOT LIE ON A ONCE-THROUGH PATH (RULED AT NIGHT); THE TEE'S ORDER; THE STATE OF THE THREE FIXES FOR THE BUILD OF 07:15
+
+Written by the advising session on machine A. Sources: B-S1's note at e21cca1 (its answer to 74.2, written 06:26); R-S1's line of 06:15 and my reading of the diff of its commit 39f3714; B-S2's line of about 06:10; A-S1's line of about 06:08 and its note at 174b3ca; amendments 73 and 74. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 75.1 What the records of the two tries show (B-S1's answer to 74.2)
+
+1. Both tries had the same two tears. RCY-1's torn stream leaves the storage tank V-101 and enters the feed pump P-101A/B. RCY-2's torn stream leaves the tee on the overhead of V-102 and enters the recycle compressor C-101A/B.
+2. The seed of RCY-1 took its values from the fresh feed into V-101, as 74.1, item 3, read it: the walk went through the pump and the first product of the pump's tee, which is the return to V-101. With both tears cut that fresh feed reaches V-101 only; every unit past the pump ran on the other fresh feed and the two seeds. This is the fault, and it was in the first try as well.
+3. With RCY-2's tear cut, only the compressor and its tee run on a seed. These two units stand on the recycle line itself, and nothing downstream is short of feed because of it.
+4. The run for NG3 has no cycle and so no tear.
+
+### 75.2 The rule of 74.3, corrected (ruled at night)
+
+1. The wording of 74.3, item 1 (each unit that a fresh feed reaches is still reached with every tear cut) is too strict: on the bench's own graph it refuses the tear before the recycle compressor and forces the tears onto the last streams before the mixers, one of which enters the reactor and cannot be a tear. I take that wording back.
+2. THE RULE: A TEAR MUST NOT LIE ON A ONCE-THROUGH PATH. A once-through path is a path from a fresh feed (a material stream with no source unit) to a product (a material stream with no target unit) that passes no unit twice. This is the exact meaning of "a tear is a recycle stream". A unit that stands only on a recycle line may run on the seed on the open loop.
+3. Where a cycle holds no stream that is off every once-through path and that the other tear rules allow (two units that exchange streams, each with its own feed and product), the agent's tear on that cycle stands, and the choices record the waiver with its reason. So the sentence of 74.3, item 1, that such a set of tears exists for every graph does not hold for this rule; the waiver covers the rest.
+4. B-S2 has the corrected rule since my message of about 06:30 and builds it in the same two files, with a cap on the walk that marks the once-through streams (if the cap is hit the check does not refuse and records that it was not completed). Its push line stands (my message of about 06:12: it pushes when its stand-in tests have passed and its review's points are fixed once). After the build it makes one live check of the basis agent from the build and tells me the tries, whether the answer was accepted, and where the tears lie.
+5. On the bench's graph the rule refuses the tear between V-101 and the pump and leaves three kinds of stream for the tears: the pump's return into V-101, the return from the column into V-101, and the gas recycle line. Which the agent chooses is its own answer; nothing of it stands in code or in a prompt.
+6. 74.3, items 4 to 6, stand as written: the page waits for Haochen's word, the seed rule stays, and the third try's build holds the three fixes.
+
+### 75.3 The order of a tee's products (B-S1's answer to 74.2, item 5)
+
+1. B-S1's reading: HYSYS takes a tee's splits as a tuple in product order (a verified fact of the registry); D0's record lists a tee's products as HYSYS reads them back at D0's end, and nothing between that record and the slot reorders them (traced by its review agent, pinned by a new test).
+2. Not shown: that a tee keeps its products' order across D0's save, the loop's reopen and a reset to a checkpoint. B-S1's sign for it: the door reads the tee's product names before it writes the splits and refuses the write, naming both orders, when they differ from the slot's. It is not in the fix for this build.
+3. This is my word for it: B-S1 builds that read-back on a local branch after this build's push, with stand-in tests and one review, and pushes it for the next build without a further line of mine. The third try does not wait for it; if the try's records show a split the wrong way round again, it comes first.
+
+### 75.4 Where the three fixes stand
+
+1. R-S1: its tested commit 39f3714 is pushed (06:15:43): a bed whose every known trial lies inside its limit but short of its band, and whose exit has levelled off, is met short of its band (`short_of_band`: `base_component_converted` or `exit_no_closer`; one new row, `BED-CONV-FULL`). By my reading of the diff the second try's two beds would both read so, and part `reaction` would have passed at round 0's call. One case went back to R-S1 for its review round (a levelled exit whose search ends `trial_budget_used` below full conversion). Its final commit comes by 07:15.
+2. B-S1: 70.7's code is pushed as 8fac9da (tested and reviewed). Its fix of the tee's splits (local branch `b-s1-split`, tested and reviewed) has my word since 73.4, item 6; B-S1's note of 06:26 takes that word, and at e21cca1 the fix is not yet on the branch. The line BUILD REQUEST at the top of its note names what the build takes.
+3. B-S2: the tear check, see 75.2.
+4. The build is cut at 07:15 and I wait until 07:30 at the latest. Then: an amendment names the build at once, so that B-S1 can move its code folder and have its lines reviewed while my suite runs; a second amendment gives the reading and releases the third try. Four pre-flight readers of mine read the build meanwhile.
+5. A-S1's dry run of the bench line from d84b70b is in (06:00:55 to 06:02:23, exit 0, A1 answered live with n = 10; the deadline by rule 24 is 1555 minutes; its estimate with the planned restart is 3 to 3.5 hours with F1). Its start waits for my message, as 73.3 says.
