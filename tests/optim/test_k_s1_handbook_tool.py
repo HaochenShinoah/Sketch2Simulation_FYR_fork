@@ -240,11 +240,21 @@ def test_two_cards_without_an_id_refuse_only_themselves(files):
 
 
 def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
+    """The readers on build 29cd860 (f_code-6, the second test): a line of the source list
+    with a source and no locator_prefix gives one problem line, and its file and line stand
+    in ``refused_lines`` as e_ktool1 rules (amendment 128, section 3, item 3: the log names
+    each line of the fixed list that covers no card), with no value of the line; the cards
+    stay."""
     with open(files[1], "a", encoding="utf-8", newline="") as handle:
         handle.write(f"{hb.STAND_IN_SOURCE},,1,0,0,a made-up line\n")
     loaded = hb.load_cards(*files)
     assert loaded.error is None and len(loaded.cards) == 9
     assert sum("no source or no locator_prefix" in problem for problem in loaded.problems) == 1
+    line = f"{hb.SOURCES_CSV.name} line 3"
+    assert f"{line}: no source or no locator_prefix; it covers no card" in loaded.problems
+    assert loaded.refused_lines == (line, f"{hb.CARDS_CSV.name} line 11", f"{hb.CARDS_CSV.name} line 12")
+    assert not any(hb.STAND_IN_SOURCE in entry for entry in (*loaded.problems, *loaded.refused_lines))
+    assert not any("a made-up line" in entry for entry in (*loaded.problems, *loaded.refused_lines))
 
 
 # -- stage 1 and stage 2 ---------------------------------------------------------------------------
