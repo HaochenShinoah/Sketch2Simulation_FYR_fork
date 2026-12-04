@@ -6,6 +6,66 @@ BUILD REQUEST (earlier, kept; its tests have now run, the block under "Pushed wi
 
 BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
+## 122.4 and 125.5, item 3: the first bench search with `--reactions`, ITS LINE AND ITS MARKER, PREPARED; NOT STARTED: the dry run and the start wait for the advising session's start word, after its readers' GO on push 1 and its full suite of the NG3 merge (Fri 4 Dec, written from 19:25 by the clock; amendment 122.4 read at the tip of `sprint/dec7`, 450bb2b2; the code of the build c1e710a in `C:\work\wt_a_runs`, read only; four scripts written outside the repository; no HYSYS, no model call, no marker)
+
+**THE CODE FOLDER:** `C:\work\wt_a_runs` was switched by A-S1 from 69fe5dea to c1e710a (detached) by 19:15:05. It was clean before and after, no process used it, and it holds a file `.env` (its existence only). Nobody moves it until the run has ended.
+
+**THE EXACT COMMAND LINE (122.4, item 1)**, started from the working folder `C:\work\wt_a_runs` (with `-m`, Python puts the working folder before PYTHONPATH). The dry run is the same line with `--dry-run`. The dry script stores it once in `runs\cs4_limits_1_logs\line.json`; the start and any resume take exactly that stored line.
+
+```
+$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base C:\work\Sketch2Simulation_FYR_fork\runs\cs4_base_run6b --workbook C:\work\Sketch2Simulation_FYR_fork\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --optimizer eval_timeout_s=120 --hv-frame C:\work\Sketch2Simulation_FYR_fork\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --agents on --live-llm --verify-front --reactions C:\work\wt_a_runs\docs\optimization\sprint\dev_cases\cs4\reactions.json --fork-root C:\work\Sketch2Simulation_FYR_fork --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1 --deadline-min 730
+```
+
+**THREE CHANGES FROM THE REHEARSAL'S LINE, FOR THE ADVISING SESSION'S RULING:**
+1. `--reactions` with the build's bench sheet, from the code folder. It is a file of c1e710a, SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658, 1946 bytes, with one limit, `lim01`, temperature max 655 C at R-101. The scripts check its SHA-256 before the dry run and again before the start.
+2. No `--try-of-record`: 122.4, item 2, says the search is no run of record. Without the flag, a fallback of A1, A2 or A3 is recorded and the run goes on, so all five stages are seen to their end.
+3. No `--crash-drill-after 110`: the drill was the rehearsal's, and 122.4 does not ask for it.
+
+Everything else is as the bench profile has it (the rehearsal's line). That includes `--deadline-min 730` (`record_check.RECORD_DEADLINE_MIN`, which the dry script checks), `--optimizer eval_timeout_s=120` and A4's caps. `--cards` is not added: the profile's flags change on Haochen's word at the cards' merge (amendment 121, change 3).
+
+**THE MARKER:** the launcher's own, `logs\notes_A\HYSYS_IN_USE_A-S1.md` (`--marker`). The launcher writes it when the run starts and removes it at the end. The start script adds one line saying who started the run, on whose word, and that it is no run of record. The dry run asks A1 live once and starts no HYSYS, but it writes the marker for a moment at its end, so it too waits for the start word.
+
+**THE SCRIPTS (in the shared notes folder):**
+- `A-S1_limits_dry.ps1 -Build c1e710a -Code C:\work\wt_a_runs`:
+  - checks 0 to 6: no marker, no pytest and no search yet; `.env` (existence only); `git status` clean; the folder at the build; the code loaded from it; `--help` lists every option of the line; `RECORD_DEADLINE_MIN` is 730; the sheet is a file of the build at its SHA-256;
+  - then the two F2 sources, the line stored once, and the dry run;
+  - after the dry run: A1's answer is the model's; the launcher record's `sheet_limits` names lim01 applied at both beds and nothing not applied; and each entry it names is in `variables.json`.
+- `A-S1_limits_start.ps1 -Build c1e710a -Code C:\work\wt_a_runs -StartNow` starts the run on the word (without `-StartNow` it only checks). It runs the same checks, with the sheet's SHA-256 and the dry run's `sheet_limits`. With `-Copies`, run in the background, it takes the marker's copies.
+- `A-S1_limits_watch.ps1` is the rehearsal's watch plus a count of the rows the sheet's entries judge: converged rows, rows judged by every entry, rows past the limit, and the lowest sheet slack. A converged row that the entries do not judge is a milestone, told to the advising session at once.
+- `A-S1_limits_show.py <run folder>`, after the launcher's end, read only: the five items below. It ends with exit 0 only where each holds. Tried on the rehearsal's folder, 9 checks fail there (no `sheet_limits`, no row judged), as they must for a front without the limit.
+- Checked now (read only; no HYSYS, no model call, no marker):
+  - the three PowerShell scripts parse;
+  - `--help` of the build lists every option of the line, `--reactions` among them;
+  - the watch's count on a scratch folder of six rows: converged, judged, past, not judged and the lowest slack, with its state kept across two passes;
+  - `git status` of `C:\work\wt_a_runs` is empty at c1e710a7.
+
+**THE EXPECTED RUN TIME:** about 2.5 h from the start, as in the rehearsal (133 min: the search 100 min to 166 rows by "collapse with no new row", F1 32 min for 90 points, A3 about 1 min). The dry run comes first, about 2 min (A1's one call; at most `S2S_LLM_TIMEOUT`, 600 s).
+- UP TO ABOUT 4.5 H if the search runs to its budget of 220 rows at densify's slower pace (the earlier bench search: 206 min to 220 rows) and F1 verifies about 90 points at about 23 s each (about 35 min; at 220 points, about 85 min).
+- The limit makes many rows infeasible: most points of the earlier bench search broke 655 C (the finding of 119.5). So the stop rule may fire later than in the rehearsal; the budget bounds it.
+- R1 (Sat 12:00): a start between 21:30 and 23:00 ends by about 03:30 even at 4.5 h.
+- The launcher's own bound is wider. The search stops at 730 min plus one evaluation's overrun, and F1 is not started after that (exit 6, resumable). F1 could still end after 12:00, but only if the search ran close to its full 730 min (about 11 h or more for a start at 23:00, with F1 at about 1.5 h), and no bench search has come near that (the longest took 206 min).
+- If the advising session wants a hard bound inside R1, a shorter `--deadline-min` does it, for example 360 for a start by 23:00. The dry script's check 5, which holds the line to the record's 730, would then go.
+
+**WHAT THE RUN FOLDER MUST SHOW (122.4, item 2):**
+1. THE ENTRIES STAND IN `variables.json` (the run folder's and the search folder's copy):
+   - `sheet_limit_lim01_R-101 Bed 1` and `sheet_limit_lim01_R-101 Bed 2`;
+   - each an `upper_limit` at 655 C on the `Temperature` of `R-101 Bed 1 Outlet` and of `Reactor Effluent`, with scale 10 K (`sizing.dT_min_C`);
+   - added after A1's answer, and listed in A1's record under `sheet_entries`;
+   - where A1's own answer holds an entry at least as tight at a bed, that entry stands for the sheet's there, and the record names it.
+2. THE RECORD, the launcher record's `sheet_limits`:
+   - the sheet's SHA-256, and `against` "not checked: a bench base holds no handover.json";
+   - lim01 applied at both beds, judged at `bed_outlets`, nothing not applied;
+   - `base_row_slack` about -0.0023 and -0.0025 K: the base row's bed exits are a few mK past 655 C, as the smoke check read them. The output prints one line saying that the base row is past the limit, and the search goes on;
+   - `record_check`: item 3 passes, and item 7 prints the sheet's line with lim01 applied at both bed outlets and nothing not applied.
+3. THE GATE JUDGES EACH ROW: every converged row holds both entries' signed and scaled slacks, and the rows whose bed exit is above 655 C count as not feasible. The watch counts them as the run goes.
+4. THE FRONT LIES INSIDE THE LIMIT: every point of `pareto_front.json` has both verified slacks at 0 or above, or the entry in its `at_limit` (within F1's width).
+5. THE STAGES END:
+   - the search, F1, the verification, the report and the delivery all work with rows that are not feasible (what each does with them: the push 1 section below);
+   - exit 0, with an end "done: engine search, stop ...";
+   - `pareto_front.json`, `verified/`, `report.md`, `pareto/`, `recommended.hsc` and `a3_tradeoff.json` are in the search folder.
+
+**WAITS FOR:** the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
+
 ## Amendment 121, push 1 of 119.5: BUILT AND PUSHED as `1b816c12`, with a test run on machine A (the user sheet's temperature limits judged in the search; Fri 4 Dec, built after the advising session's yes of 18:14, pushed by 18:58:58; nothing started on HYSYS)
 
 **THE TEST RUN (18:44:50 to 18:50:32, and after the fix round 18:54:52 to 18:58:15 by the clock, after A-S1's marker fell; machine A; an export of the build 69fe5dea with this branch's files laid over it, the build holding no change to them since the merge-base db3418a2): first run 688 passed and 5 failed of 693 tests in seven files; after the one fix round, `test_run_search.py` and `test_record_check.py` again: 310 passed, 0 failed; the one failure left, `test_acceptance_bench.py`'s light-gate test, fails on any export without `.git`, not on this branch.** The files: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_pareto_verification.py`, `tests/optim/test_acceptance.py`, and the neighbours `test_run_search_strict.py`, `test_run_search_recycle.py` and `test_acceptance_bench.py`. The run covers the cards (`04e70245`) and the low points (`53ff7b67`) too.
@@ -2920,8 +2980,14 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47 and 18:59; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59 and 19:26; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 19:15 (amendment 122.4; the advising session's message 125.5, item 3): THE FIRST BENCH SEARCH WITH `--reactions` IS PREPARED AND NOT STARTED (the section at the top: the exact line, the three changes from the rehearsal's line for the advising session's ruling, the expected time, and what the run folder must show).
+  - `C:\work\wt_a_runs` has been at c1e710a since 19:15:05.
+  - The scripts, in the shared notes folder: `A-S1_limits_dry.ps1`, `A-S1_limits_start.ps1`, `A-S1_limits_watch.ps1` and `A-S1_limits_show.py`.
+  - THE DRY RUN AND THE START COME ONLY ON THE ADVISING SESSION'S START WORD, after its readers' GO on push 1 and its full suite of the NG3 merge; at 21:30 it rules whether the search goes first if the merge's conditions do not hold by then.
+  - Then: the watch and the marker's copies, the stations as for the rehearsal, and `A-S1_limits_show.py` after the end.
+  - The readers' rulings on push 1 are reported as they come. Push 2 waits for the build with C-R's forwarding.
 - THE DRESS REHEARSAL HAS ENDED (amendment 106, 106.3): exit 0, its last line at 18:40:02. F1's end, A3's result, the run's end and each item of the record check went to the advising session at about 18:42, in one message, and are in the section "The dress rehearsal on the bench base", "THE RUN SO FAR". Its front is a front without the user's limit, and no number of it is used as a result. A-S1's marker fell at F1's end; the watch and the marker's copies have ended. The sub-bullets below are kept from the run.
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
   - NEVER STOP IT BY HAND. No pytest on machine A, by anyone, while the marker stands. Nobody moves, switches or cleans `C:\work\wt_a_runs` (at 69fe5dea since 14:55:04).
@@ -3492,6 +3558,21 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message after the build c1e710a (Fri 4 Dec, read before 19:15): 125.5, item 3, and amendment 122.4 (the first bench search with the user sheet's limits).**
+- Push 1 and the low points are in the build c1e710a.
+- Prepare the line and the marker of the first bench search with `--reactions` from c1e710a, in the runs' code folder, at the bench profile with the bench sheet, into a new run folder `runs/cs4_limits_1`.
+- Do not start it; the start word comes from the advising session:
+  - after its readers' GO on push 1 (four readers and a judge read c1e710a; their rulings come by message);
+  - after its full suite of the NG3 merge;
+  - if the merge's conditions do not hold by 21:30 UTC, it rules then whether the search goes first.
+- 122.4: the search takes no slot of the runs of record and must end before R1 (Sat 12:00). It is no run of record. It is to show that:
+  - the entries stand in `variables.json`;
+  - the gate judges each row;
+  - the front lies inside the limit;
+  - the search, F1, the verification, the report and the delivery work with rows that are not feasible.
+- The changed docstring example of `acceptance.py` is in the build; P-S1 counts the audit on it. The `--cards` push is read by the advising session's readers at 122d5cc.
+- Once the line is ready, the note gives the exact command line, the expected run time, and what the run folder must show for 122.4, item 2. Done: the section at the top.
 
 **The advising session's message of 18:14 (Fri 4 Dec): amendment 121 (119.5, the sheet's reactor temperature limit in the search: yes, with five changes; the order).**
 - Yes to points 1 to 8 of A-S1's proposal, with five changes:
