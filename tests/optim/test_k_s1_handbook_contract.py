@@ -39,6 +39,17 @@ def test_unit_kinds_are_a1s_kinds_plus_air_cooler_and_any():
     assert hb.UNIT_KINDS == (*dict.fromkeys(KIND_OF_TYPE.values()), "air_cooler", "any")
 
 
+def test_the_forks_types_are_a_copy_of_its_closed_list_and_are_logged_as_given():
+    from sketch2sim.optim.completion import PORTS
+
+    assert hb.FORK_TYPES == frozenset(PORTS)
+    assert set(hb.TYPE_KIND) | set(hb.EXTRA_TYPE_KIND) <= hb.FORK_TYPES <= hb.LOGGED_TYPES
+    assert hb.FEED_TYPE in hb.LOGGED_TYPES and "a made-up type" not in hb.LOGGED_TYPES
+    (query,) = hb.reviewer_queries(["heatexop"])  # a type of the fork's list of no unit kind
+    assert hb.logged_query_fields("reviewer", query) == {"unit_kind": None, "hysys_type": "heatexop", "decision": hb.REVIEW}
+    assert hb.resolve("reviewer", query).unit_kind == hb.ANY  # so it matches the ``any`` cards only
+
+
 def test_the_forks_air_cooler_has_its_kind():
     assert dict(hb.EXTRA_TYPE_KIND) == {"aircoolerop": "air_cooler"}
     assert not set(hb.EXTRA_TYPE_KIND) & set(hb.TYPE_KIND)

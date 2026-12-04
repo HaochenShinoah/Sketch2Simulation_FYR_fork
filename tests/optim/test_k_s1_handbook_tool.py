@@ -153,6 +153,11 @@ def short_line(files, monkeypatch):
         handle.write("SI-99,any,general\n")
 
 
+def header_only(files, monkeypatch):
+    with open(files[0], "w", encoding="utf-8", newline="") as handle:
+        handle.write(",".join(hb.CARD_COLUMNS) + "\n")
+
+
 @pytest.mark.parametrize(
     ("change", "words"),
     [
@@ -163,6 +168,7 @@ def short_line(files, monkeypatch):
         (repeated_id, "repeated card ids"),
         (too_many, "more than 3"),
         (short_line, "fields expected"),
+        (header_only, "no card in the file"),
     ],
 )
 def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, capsys, change, words):
@@ -175,7 +181,7 @@ def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, capsys
     assert words in line["card_file_error"]
     assert line["returned"] == [] and line["embedded_texts"] == 0
     (warning,) = [text for text in capsys.readouterr().err.splitlines() if text.startswith("handbook: the card file: ")]
-    assert words in warning
+    assert words in warning and warning.endswith("; no card is shown (the log names why)")
 
 
 @pytest.mark.parametrize(
@@ -429,6 +435,7 @@ def test_the_log_line(files, ctx, capsys):
     assert first["over_cap"] is False and second["over_cap"] is False
     assert first["deadline_s"] == 60.0
     assert isinstance(first["latency_s"], float) and first["latency_s"] >= 0 and first["error"] is None
+    assert first["error_class"] is None and second["error_class"] is None
     assert first["embedded_texts"] == 11
     assert first["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
     assert (first["card_file_error"], first["cards_refused"]) == (None, 2)
@@ -438,7 +445,19 @@ def test_the_log_line(files, ctx, capsys):
         f"{hb.CARDS_CSV.name} line 12 (SI-11): the rule stands in the file of rules left out",
     ]
     assert not any(book[c].source in line or book[c].locator in line for c in ("SI-10", "SI-11") for line in first["cards_refused_lines"])
-    assert capsys.readouterr().err.count("handbook: the card file: loaded; 2 card(s) or line(s) refused") == 1
+    assert hb.load_cards(*files).refused_lines == (11, 12)
+    assert capsys.readouterr().err.count(
+        "handbook: the card file: loaded; 2 card(s) or line(s) refused (card file lines 11, 12);"
+        " a refused card is shown to no agent (the log names each)\n"
+    ) == 1
+
+
+def test_the_log_is_written_in_ascii(files, ctx):
+    gone = files[0].with_name("cards_\u00e9.csv")  # a made-up name outside ASCII, of no file
+    hb.HandbookTool(cards_csv=gone, sources_csv=files[1], left_out_csv=files[2])(ctx, "a1", [HEATER_OUT])
+    assert (ctx.log_dir / hb.LOG_FILE).read_bytes().isascii()
+    (line,) = log_lines(ctx)
+    assert line["card_file_error"] == "cards_\u00e9.csv: no card file" and line["error_class"] is None
 
 
 @pytest.mark.parametrize(
@@ -705,8 +724,11 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
         raise RuntimeError("a made-up crash")
 
     sha256 = make_tool(files).load().sha256
+    reads, load_cards = [], hb.load_cards
+    monkeypatch.setattr(hb, "load_cards", lambda *args: reads.append(args) or load_cards(*args))
     monkeypatch.setattr(hb, "exact_matches", broken)  # a failure after the card file loaded
     got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
+    assert len(reads) == 1  # the failure branch keeps the file that the call read; no second read
     assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only" and got.block == ""
     assert got.record["error_class"] == "RuntimeError" and got.seqs == (1, 2) and got.record["seqs"] == [1, 2]
     assert got.record["card_file_sha256"] == sha256 and got.record["embedding_model"] is None
@@ -714,12 +736,14 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     assert [(line["seq"], line["query_index"], line["mode"]) for line in lines] == [(1, 0, "exact_only"), (2, 1, "exact_only")]
     assert [line["problem"] for line in lines] == [hb.TOOL_FAILED, hb.TOOL_FAILED]
     assert all(line["error"] == "the tool failed: RuntimeError" for line in lines)
+    assert all(line["error_class"] == "RuntimeError" for line in lines)
     assert all(line["card_file_sha256"] == sha256 and line["returned"] == [] for line in lines)
     assert "the retrieval failed" in capsys.readouterr().err
     monkeypatch.setattr(hb, "load_cards", broken)  # the loader itself fails: no SHA-256 to keep
     again = embedding_tool(files)(ctx, "a1", [HEATER_OUT])
     assert again.record["error_class"] == "RuntimeError" and again.record["card_file_sha256"] is None
     assert again.seqs == (3,) and log_lines(ctx)[-1]["card_file_sha256"] is None
+    assert log_lines(ctx)[-1]["error_class"] == "RuntimeError"
     assert hb.HandbookTool()(ctx, "a1", None).by_query == ()
 
 
@@ -730,6 +754,7 @@ def test_queries_that_raise_when_read_give_no_card(files, ctx):
 
     got = embedding_tool(files)(ctx, "a1", queries())
     assert got.by_query == () and got.ids == () and got.record["error_class"] == "ValueError"
+    assert got.record["card_file_sha256"] is None  # the call failed before it loaded the card file
 
 
 def test_a_log_that_cannot_be_written_leaves_the_cards(files, ctx, capsys):

@@ -203,9 +203,26 @@ air cooler (``aircoolerop``), of the kind ``air_cooler``, which rows HX-09 and U
 FEED_TYPE = "feed"
 """The type that the builder's ``SlotInstance`` gives a feed stream's slots (B-S1's
 ``TEMPLATES``); the builder's table maps those slots to the topic ``feed``."""
-LOGGED_TYPES: frozenset[str] = frozenset((*TYPE_KIND, *EXTRA_TYPE_KIND, FEED_TYPE))
-"""The HYSYS types that a log line writes as given (:func:`logged_query_fields`); any
-other type is written as null."""
+FORK_TYPES: frozenset[str] = frozenset(
+    {
+        "absorber", "adjust", "aircoolerop", "compressor", "conversionreactorop", "coolerop",
+        "distillation", "dynamicfiredheaterop", "equilibriumreactorop", "expandop", "flashtank",
+        "fractop", "gibbsreactorop", "heaterop", "heatexop", "kineticreactorop", "liqliqextractor",
+        "mixerop", "pfreactorop", "pipeseg", "pumpop", "reboiledabsorber", "recycle",
+        "refluxedabsorber", "sep3op", "setop", "shdistop", "spreadsheetop", "tankop", "teeop",
+        "threephase", "valveop",
+    }
+)
+"""The fork's closed list of HYSYS type names: a copy of the keys of ``PORTS``
+(``sketch2sim/optim/completion.py``), which this module does not import (a test pins the
+copy). A type here of no unit kind (for example ``heatexop``, or a column type other than
+``distillation``) is logged as given; its query looks under the kind that the agent's
+table fixes for the decision, else under the query's own unit kind, else under ``any``
+(:func:`resolve`), and with neither it matches the ``any`` cards only."""
+LOGGED_TYPES: frozenset[str] = frozenset((*TYPE_KIND, *EXTRA_TYPE_KIND, FEED_TYPE, *FORK_TYPES))
+"""The HYSYS types that a log line writes as given (:func:`logged_query_fields`): those of
+a unit kind, the feed and the fork's closed list (:data:`FORK_TYPES`); any other type is
+written as null."""
 
 UNIT_KINDS: tuple[str, ...] = (
     *dict.fromkeys(TYPE_KIND.values()),
@@ -374,10 +391,10 @@ query's nearest cards number at most :func:`nearest_budget` of its exact count, 
 never cut (the page, section 3, item 10): when the exact cards alone pass the cap, all are
 shown and the query's log line writes ``over_cap`` true beside the counts and the caps.
 Set at three times a case-free bound: the reviewer's ``review`` returns every card of a
-unit kind and of ``any`` (K-S2's fixed list holds 567 rules, the largest groups on columns
-and exchangers; a file of about a thousand cards is expected). Where the commit's card
-file is in the tree, the self-check and a test check that this cap is at least three
-times its bound (:func:`cap_bounds`)."""
+unit kind and of ``any`` whose topic is not one of :data:`UNDECIDED_TOPICS` (amendment
+125, section 6; :func:`cap_bounds`); a file of about a thousand cards is expected (K-S2's
+estimate). Where the commit's card file is in the tree, the self-check and a test check
+that this cap is at least three times its bound."""
 MAX_CARDS_PER_CALL = 3000
 """A safety net (``RULES.md`` rule 24) that bounds the stage-2 cards of one agent call
 only: past it, stage-2 cards are cut, lowest score first, then by ``card_id``. An exact
@@ -995,13 +1012,15 @@ class CardFileError(ValueError):
 class Loaded:
     """The card file as the loader read it: the cards that pass (``cards``, in the file's
     order); the SHA-256 of the card file's bytes (None when there is no card file); one line
-    per card refused (``problems``); and ``error`` when a file is refused as a whole, so that
-    no card is shown."""
+    per card or line refused (``problems``); ``error`` when a file is refused as a whole, so
+    that no card is shown; and the card file's line numbers of the cards refused
+    (``refused_lines``; a line of the source list refused is in ``problems`` only)."""
 
     cards: tuple[Card, ...]
     sha256: str | None
     problems: tuple[str, ...] = ()
     error: str | None = None
+    refused_lines: tuple[int, ...] = ()
 
 
 def on_fixed_list(source: str, locator: str, fixed: Iterable[tuple[str, str]]) -> bool:
@@ -1132,6 +1151,8 @@ def load_cards(
         return Loaded((), sha256, (), f"refused as a whole: {type(error).__name__}: {error}")
     if len(rows) > MAX_CARDS_IN_FILE:
         return Loaded((), sha256, (), f"{cards_path.name}: {len(rows)} cards, more than {MAX_CARDS_IN_FILE}")
+    if not rows:
+        return Loaded((), sha256, (), f"{cards_path.name}: no card in the file")
     # Only ids of the id shape count: a blank or malformed id refuses its own card below,
     # never the whole file, and no free text reaches the error.
     ids = Counter(row["card_id"] for _, row in rows if CARD_ID_SHAPE.match(row["card_id"]))
@@ -1147,12 +1168,14 @@ def load_cards(
             problems.append(f"{sources_path.name} line {number}: no source or no locator_prefix; it covers no card")
     left_out = frozenset((row["source"], row["locator"]) for _, row in left_rows)
     cards: list[Card] = []
+    refused: list[int] = []
     for number, row in rows:
         try:
             cards.append(card_from_row(row, fixed, left_out))
         except CardFileError as error:
             problems.append(f"{cards_path.name} line {number} ({row['card_id'] or 'no id'}): {error}")
-    return Loaded(tuple(cards), sha256, tuple(problems), None)
+            refused.append(number)
+    return Loaded(tuple(cards), sha256, tuple(problems), None, tuple(refused))
 
 
 # -- what the embedding service reads ----------------------------------------------------------
@@ -1409,6 +1432,7 @@ LOG_FIELDS = (
     "deadline_s",
     "latency_s",
     "error",
+    "error_class",
     "embedded_texts",
     "card_file_sha256",
     "card_file_error",
@@ -1428,7 +1452,9 @@ settings ``k`` and the two caps (amendment 121, section 4, item 5), and ``over_c
 when exact cards alone pass a cap and are all shown (:func:`over_caps`); ``mode``; the
 embedding model; the
 embedding call's deadline and latency in seconds (null when no call was made) and its
-error (or why no call ran); the number of texts the call embedded; the card file's
+error (or why no call ran); the class of the error when the tool itself failed
+(``error_class``, the harness's name for it; null otherwise); the number of texts the call
+embedded; the card file's
 SHA-256; the card file's error; the number of cards the loader refused and the first
 :data:`MAX_REFUSED_LINES` of its lines on them, each as the loader writes it (no source,
 no locator). A line lists what its own query returned: a card that another query of the
@@ -1614,25 +1640,25 @@ class HandbookTool:
 
     def __call__(self, ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
         given: tuple[Any, ...] = ()
+        box: dict[str, Loaded] = {}  # the card file as this call loaded it, for the failure branch
         try:
             given = tuple(queries)
-            return self._retrieve(ctx, agent, given)
+            return self._retrieve(ctx, agent, given, box)
         except Exception as error:  # a retrieval never fails a run
-            return self._failed(ctx, agent, given, error)
+            return self._failed(ctx, agent, given, error, box.get("loaded"))
 
-    def _failed(self, ctx: Any, agent: str, queries: tuple[Any, ...], error: Exception) -> Retrieval:
+    def _failed(
+        self, ctx: Any, agent: str, queries: tuple[Any, ...], error: Exception, loaded: Loaded | None = None
+    ) -> Retrieval:
         """The retrieval after an unexpected error of the tool: no card, ``exact_only``, a
         record that names the error's class (``error_class``, the harness's name for it)
-        and keeps the card file's SHA-256 when the file loads (so that a run's record still
-        shows which card file was in force), a line on stderr, and one log line per query
-        where the log can be written."""
+        and keeps the SHA-256 of the card file that this call had loaded (``loaded``; the
+        file is not read again, so a run's record shows which card file was in force; None
+        when the call failed before the load or in it), a line on stderr, and one log line
+        per query, each with ``error_class``, where the log can be written."""
         name = type(error).__name__
         _warn(f"the retrieval failed ({_short(f'{name}: {error}')}); no card is shown")
-        loaded = Loaded((), None)
-        try:
-            loaded = self.load()
-        except Exception:  # the loader itself failed: no SHA-256 to keep
-            loaded = Loaded((), None)
+        loaded = loaded if loaded is not None else Loaded((), None)
         returned = [Returned(Resolved(None, None, TOOL_FAILED), ()) for _ in queries]
         retrieval, cut = assemble(
             returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=loaded.sha256, embedding_model=None
@@ -1642,7 +1668,7 @@ class HandbookTool:
             log_dir = getattr(ctx, "log_dir", None)
             log_dir = Path(log_dir) if isinstance(log_dir, (str, os.PathLike)) else None
             two = StageTwo(error=_short(f"the tool failed: {name}"))
-            seqs = self._log(log_dir, agent, queries, returned, cut, 0, two, loaded)
+            seqs = self._log(log_dir, agent, queries, returned, cut, 0, two, loaded, error_class=name)
         except Exception:  # the log is best effort here: the stderr line stands
             seqs = ()
         return replace(retrieval, seqs=seqs, record={**retrieval.record, "seqs": list(seqs), "error_class": name})
@@ -1650,15 +1676,22 @@ class HandbookTool:
     def load(self) -> Loaded:
         return load_cards(self.cards_csv, self.sources_csv, self.left_out_csv)
 
-    def _retrieve(self, ctx: Any, agent: str, queries: tuple[Any, ...]) -> Retrieval:
+    def _retrieve(
+        self, ctx: Any, agent: str, queries: tuple[Any, ...], box: dict[str, Loaded] | None = None
+    ) -> Retrieval:
         log_dir = getattr(ctx, "log_dir", None)
         log_dir = Path(log_dir) if isinstance(log_dir, (str, os.PathLike)) else None
         resolved = [resolve(agent, query) for query in queries]
         loaded = self.load()
+        if box is not None:
+            box["loaded"] = loaded
         if loaded.error or loaded.problems:
+            numbers = ", ".join(str(number) for number in loaded.refused_lines[:MAX_REFUSED_LINES])
             _warn(
-                f"the card file: {loaded.error or 'loaded'}; {len(loaded.problems)} card(s) or line(s)"
-                " refused (the log names them)"
+                f"the card file: {loaded.error or 'loaded'}; {len(loaded.problems)} card(s) or line(s) refused"
+                + (f" (card file lines {numbers})" if numbers else "")
+                + ("; no card is shown (the log names why)" if loaded.error
+                   else "; a refused card is shown to no agent (the log names each)")
             )
         matched: list[list[Card]] = []
         for item in resolved:
@@ -1819,9 +1852,12 @@ class HandbookTool:
         shown_in_call: int,
         two: StageTwo,
         loaded: Loaded,
+        error_class: str | None = None,
     ) -> tuple[int, ...]:
         """One line per query in the run's log; the ``seq`` numbers written (none when the
-        context names no log folder or the log cannot be written)."""
+        context names no log folder or the log cannot be written). Each line is JSON in
+        ASCII (``ensure_ascii``), so that a strict UTF-8 reader reads every line, and a line
+        cut short never ends inside a character."""
         if log_dir is None or not queries:
             return ()
         now = _utc_now()
@@ -1863,6 +1899,7 @@ class HandbookTool:
                     "deadline_s": two.deadline_s,
                     "latency_s": two.latency_s,
                     "error": two.error,
+                    "error_class": error_class,
                     "embedded_texts": two.embedded,
                     "card_file_sha256": loaded.sha256,
                     "card_file_error": loaded.error,
@@ -1880,7 +1917,7 @@ class HandbookTool:
                     if torn:  # a line cut short stays a line of its own, passed over by next_seq
                         handle.write("\n")
                     for offset, line in enumerate(lines):
-                        handle.write(json.dumps({"seq": first + offset, **line}, ensure_ascii=False) + "\n")
+                        handle.write(json.dumps({"seq": first + offset, **line}, ensure_ascii=True) + "\n")
         except (OSError, ValueError) as error:
             _warn(f"the log was not written ({type(error).__name__}); the retrieval goes on")
             return ()
@@ -2282,7 +2319,11 @@ def self_check(out: Callable[[str], None] = print) -> int:
         out(f"SKIP the commit's card file: {CARDS_CSV.name} is not in this tree (K-S2's files)")
     else:
         loaded = load_cards()
-        report(loaded.error is None, f"the commit's card file loads: {len(loaded.cards)} cards, SHA-256 {loaded.sha256} {loaded.error or ''}".rstrip())
+        report(
+            loaded.error is None,
+            f"the commit's card file loads: {len(loaded.cards)} cards (MAX_CARDS_IN_FILE {MAX_CARDS_IN_FILE}),"
+            f" SHA-256 {loaded.sha256} {loaded.error or ''}".rstrip(),
+        )
         for problem in loaded.problems:
             report(False, f"refused: {problem}")
         bound_per_decision, bound_per_call = cap_bounds(loaded.cards)
@@ -2302,7 +2343,10 @@ def self_check(out: Callable[[str], None] = print) -> int:
         )
         if loaded.cards:
             longest = max(len(card.text) for card in loaded.cards)
-            out(f"     the longest sentence: {longest} characters; cards per topic: {dict(Counter(c.topic for c in loaded.cards))}")
+            out(
+                f"     the longest sentence: {longest} characters (MAX_SENTENCE_CHARS {MAX_SENTENCE_CHARS});"
+                f" cards per topic: {dict(Counter(c.topic for c in loaded.cards))}"
+            )
     _self_check_tool(report, out)
     return failures
 
@@ -2498,6 +2542,7 @@ __all__ = [
     "LEFT_OUT_COLUMNS",
     "LEFT_OUT_CSV",
     "LIVE_ENV",
+    "FORK_TYPES",
     "LOGGED_TYPES",
     "LOG_FIELDS",
     "LOG_FILE",
