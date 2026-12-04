@@ -70,7 +70,8 @@ STREAM_WRITES = (
 COLD_SEED = "cold_seed"
 """The builder agent's answer for a tear that it gives no estimate for: the step derives one by :func:`cold_seed`."""
 COLD_SEED_RULE = "recycle_step.cold_seed"
-"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function."""
+"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function; where a walk upstream chose a
+fresh feed, the first part of the ref (:func:`_cold_seed_ref`), so that a match on this prefix finds every cold seed."""
 FOUND_BY = ("loop_unit_inlet", "fresh_feed_upstream")
 """How :func:`cold_seed` found its source stream (a seed's ``found_by``): an inlet of a unit of the loop that HYSYS reads
 as known, or a fresh feed stream upstream of such an inlet that reads unknown, through units outside the loop."""
@@ -664,8 +665,7 @@ def _cold_seed_ref(seed: Mapping[str, Any]) -> str:
 def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
               defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
     """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``, and where a walk
-    upstream chose a fresh feed ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``: :func:`_cold_seed_ref`),
-    reads only. The walk
+    upstream chose a fresh feed ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``), reads only. The walk
     goes downstream breadth first from the unit that the Recycle's estimate stream enters: every product of a unit, to
     every unit that takes it, each unit at most once, by distance from the estimate stream and by name among the units
     at one distance (a unit's feeds and products by name too), so that the result does not depend on the order in
@@ -722,16 +722,15 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
 def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
          defaults: Mapping[str, Mapping[str, str]] | None = None, held_by_caller: bool = False,
          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives
-    the seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``, ``ref``
-    its parameter) or derived (origin ``rule``, ``ref`` the rule's name, and where a walk upstream chose a fresh feed
-    also that feed's name, :func:`_cold_seed_ref`), under one hold and reads it back; reads and logs the estimate
-    stream of a Recycle with no
-    estimate, or with a cold seed that found no inlet (HYSYS's own values are kept). No release: when it wrote, the step
-    returns with the solver held (``result.held``), and the caller's writes and release follow. ``held_by_caller``:
-    the caller holds the solver already (round 0 of the long order writes the seeds under its own hold); the step then
-    takes no hold of its own and leaves the release to the caller. After an error the step releases only a hold it
-    took itself."""
+    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives the
+    seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``, ``ref`` its
+    parameter) or derived (origin ``rule``, ``ref`` the rule's name, and where a walk upstream chose a fresh feed the
+    rule's name, ``fresh_feed_upstream`` and that feed's name: :func:`_cold_seed_ref`), under one hold and reads it
+    back; reads and logs the estimate stream of a Recycle with no estimate, or with a cold seed that found no inlet
+    (HYSYS's own values are kept). No release: when it wrote, the step returns with the solver held (``result.held``),
+    and the caller's writes and release follow. ``held_by_caller``: the caller holds the solver already (round 0 of the
+    long order writes the seeds under its own hold); the step then takes no hold of its own and leaves the release to
+    the caller. After an error the step releases only a hold it took itself."""
     begun = clock()
     record = _record("seed", params)
     rows = load_defaults() if defaults is None else defaults

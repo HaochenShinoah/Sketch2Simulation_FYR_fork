@@ -744,12 +744,19 @@ def test_the_fresh_feed_that_a_walk_upstream_chose_is_named_in_the_write_log() -
     that feed after the rule's name; a seed copied from an inlet of a unit of the loop keeps the rule's name alone."""
     units, record = _variant(**WARMED)
     block = h.FakeBlock(SeedFake(units))
-    seeded = rc.seed(block, record, {"estimates": {"LOOP-1": rc.COLD_SEED}})
+    seeded = rc.seed(block, record, {"estimates": {"LOOP-1": rc.COLD_SEED, "LOOP-2": rc.COLD_SEED}})
     assert seeded["ok"], seeded["error"]
-    assert seeded["result"]["recycles"]["LOOP-1"]["cold_seed"]["found_by"] == "fresh_feed_upstream"
+    recycles = seeded["result"]["recycles"]
+    assert recycles["LOOP-1"]["cold_seed"]["found_by"] == "fresh_feed_upstream"
     lines = [e for e in block.log if "source" in e and e["name"] == "Loop one guess"]
     assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {
         ("rule", "recycle_step.cold_seed:fresh_feed_upstream:Fresh gas")}
+    # the next Recycle of the same call copies an inlet of a unit of its loop: its lines keep the rule's name alone
+    # (the review of item 5 (5): the ref is set again for each Recycle)
+    seed_two = recycles["LOOP-2"]["cold_seed"]
+    assert (seed_two["found_by"], seed_two["source_stream"]) == ("loop_unit_inlet", "Fresh liquid")
+    lines = [e for e in block.log if "source" in e and e["name"] == "Loop two guess"]
+    assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {("rule", "recycle_step.cold_seed")}
     # the same loop with a known inlet at the feed mixer: the seed copies it, under the rule's name alone
     units, record = _variant(**{**WARMED, "Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid", "Second gas"],
                                                          ["Mixed feed"])})
