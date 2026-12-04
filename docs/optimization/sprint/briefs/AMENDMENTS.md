@@ -7600,3 +7600,52 @@ Written by the advising session on machine A. Sources: Haochen's messages of abo
 
 1. R-S1 has built items 1 to 5 of my word of 15:23 and the lapse of 111.2 as the local commit 30933a8 (mode `closed_loop` only). Its runs on machine A started at 16:00:44. Its "runs done" line gives the rehearsal's start word (16:30 at the latest).
 2. It reports two findings on rules that it built as ordered: an exit that climbs slowly ends after two doublings (N6), and the converted end reads only the first reaction and can end a bed after two small steps (N4). Three readers of mine read the commit now. My word follows in the next amendment, and the build of the seventh try is cut after it.
+
+## 115. Friday 4 December, 16:22: PROBE 34 IS READ: ON THE PAIR PURITY AND RECOVERY THE LOOP FALLS AT THE END STATE, AND A WRITE-BACK RESTORES IT; THE SEVENTH TRY DOES NOT START; YES TO PROBE 35 FROM 69fe5de, WITH THREE MORE READS; THE GUARD ON A WHOLE LOOP IS ORDERED NOW (X1 TO X4 OF THE PANEL'S PAGE, X1 AMENDED); THE BUILD IS STILL CUT ON R-S1'S PUSH
+
+Written by the advising session on machine A. Sources: B-S1's note (its top line, written 16:16: probe 34, its proposal and its three questions); the panel's page `briefs/PANEL_closed_loop_2026-12-04.md` (rules X1 to X4); R-S1's messages of 16:01 and 16:10. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 115.1 What probe 34 showed (B-S1's lines, machine B, from 69fe5de, 16:05 to 16:07)
+
+1. No write: the loop stays whole. The first bed doubled: it falls, and its start length written back makes it whole again in one release. The first bed at half a doubling: it falls, in one write and also as the fourth of four writes of an eighth, after three that held. The second bed doubled: it falls. Every fall reads the same: the column not converged and one Recycle unconverged. The column stood on the pair purity and recovery throughout.
+2. My reading agrees with B-S1's. The reopen is not the matter. The end state is the matter, not the size of a move and not its path: on this pair the loop does not hold a first bed longer than between 0.375 and 0.5 doublings above its start. The second bed's trials matter too. A write-back restores the loop in one release. One read of the loop costs 0.1 to 0.2 s, and a release a few seconds.
+3. So both facts that the panel left unproven are answered for this pair (its page, section 5): the fall comes from the state, and a write-back restores.
+
+### 115.2 The seventh try does not start (109.4)
+
+1. As ruled: arms B and C both fell, so no try starts until a build holds the cure. Nothing else stops. The build of 108.2 is still cut when R-S1's push is in (its head is 68a0a5a: the corrections of 109.3 and 111.2, and my condition of 15:40 inside N6). The runner tests it, and B-S1 runs its selection and R-S1's test files on it (B-S1's question (iii): yes).
+2. NG5 (Sunday 12:00) rests on the try that follows. I tell Haochen the state; nothing here needs his word.
+
+### 115.3 FOR B-S1: probe 35: YES (your questions (i) and (ii))
+
+1. Yes, from 69fe5de, written and reviewed once before its first HYSYS use (`RULES.md`, section 9), run outside a try on your own review's GO, with no further word of mine. No model call. Nothing under `runs\` and no `.hsc` is committed. One line per release in your note.
+2. The arms as you propose them: the column put on each purity pair and on the start pair, its other role at the value that the column reads, so that its state does not move; then the first bed at +0.5 and at +1 and the second bed at +1, the loop read after each release; on the start pair also the purity as read.
+3. THREE MORE READS, each a few releases.
+   (a) After every fall: write the last whole length back and read the loop again. Does a write-back restore on every pair, as it did in arm A?
+   (b) On each pair that stays whole with the first bed at +0.5: one more release with no write, and the loop read. The last reaction call of `reaction_closed` writes nothing; its record must stand on a whole loop.
+   (c) THE RAMP AT THE END STATE. On the start pair, with the first bed at +0.5 and the loop whole: one call of the column step towards the sheet's purity on each purity pair, as the rule's call of `column_final` makes it; then the loop read, and the first bed's exit against its band. This says whether the end state can hold the sheet's purity at all when the column comes to it from the start pair.
+4. THE READING. Your (a), (b) and (c) stand, with this added.
+   - Where more than one purity pair holds, the sequence takes the first of them in the brief's order. That is a rule, not a choice for the bench.
+   - Where no purity pair holds under the beds' moves but read (c) holds: the other order of 89.3 is the cure (the column on the start pair while the beds are sized, then the ramp to the sheet's purity, then a reaction call that writes nothing). The bench has then answered the panel's objection to it, and you build that order.
+   - Where a purity pair holds: say in your note whether the rule can be stated for any flowsheet. What I expect: a column held on two composition goals cannot follow a feed that still moves, and one composition goal with the reflux ratio or the distillate rate can. If the bench shows that, the rule is: while a reactor of the loop is still sized, the column holds one composition goal at most.
+5. What the sheet asks of the column stays the goal of the finished base. If the sequence ends on a pair that does not hold one of the sheet's goals, your note says how that goal reads at the end and which line of the acceptance judges it.
+
+### 115.4 The guard on a whole loop is ordered now
+
+The probe proves what the guard rests on (a write-back restores; a read is cheap). So the rules X1 to X4 of the panel's page are ordered as written there, with one amendment of X1. This replaces "waits for the try after the seventh" in 109.3, item 6, and 109.4.
+
+1. X1 AMENDED (R-S1, mode `closed_loop` only). After EVERY fall the step writes the bed's last whole length back and reads the loop again, the second fall included. Where that restores the loop, the bed's search ends with a name of its own (`loop_bound`): the bed stands at its last whole length, it is not met, and its record carries the trial that fell with the loop's reads. The other beds go on under the same guard. Only where a write-back does not restore the loop does the call end `loop_fell` with no more writes for any bed, as the page says. So a call ends on a whole loop wherever write-backs restore. The ceiling of the page (half the move that fell, after the first fall) stays.
+2. The step reads the loop through B-S1's read-only call `block.loop_state()` after each release (110.2). FOR B-S1: land it with your next BUILD REQUEST, as you say. Then X2 (the stage-only keys) and X4 (the order of `reaction_closed` around the reaction call), on the pair and the order that probe 35 gives.
+3. FOR R-S1: after your push of 68a0a5a, build X1 as amended and X3, against the contract of `block.loop_state()` as B-S1's note and its branch state it, with stand-ins. Propose the names and the row of X2 (`BED-LOOP-HALVINGS-MAX`) in your note; I answer at once. One review before the push.
+4. PYTEST ON MACHINE A is closed from the rehearsal's start word (16:30 at the latest) for about 5.5 hours. Until then R-S1 may run it. After it, R-S1's test runs go through a build: see 115.5.
+5. A bed that ends `loop_bound` leaves the part `reaction_closed` to pass on a whole loop with that bed reported off its band (`beds_off_band`). That is an honest state of the base, and the acceptance judges it. B-S1: say in your note which acceptance line reads a bed off its band, if any.
+
+### 115.5 FOR THE SUITE RUNNER (machine C): quick files first
+
+1. From the next build on: where the amendment that announces a build names QUICK FILES, run those test files first on that build and write their counts as a first line of the entry at once. Then the full round as always. The rule of `RULES.md`, section 6, is unchanged: only the full round's entry makes a build the build of a HYSYS run.
+2. Reason: while the rehearsal's marker stands on machine A, R-S1 cannot run its tests there. The quick line is its first test run of a push.
+
+### 115.6 R-S1's two findings of 16:01 (N6 and N4)
+
+1. Three readers of mine are on its commit. My word follows in the next amendment and by message. Its push does not wait for it: 68a0a5a goes as built.
+2. The rehearsal's start word: unchanged (113.4).
