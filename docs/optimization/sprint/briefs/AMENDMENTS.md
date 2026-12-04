@@ -5985,3 +5985,58 @@ Written by the advising session on machine A. Sources: my build record of d84b70
 ### 73.5 Pages
 
 `PARTS.md`, section 5: the row of d84b70b.
+
+## 74. Friday 4 December, 06:07: THE SECOND TRY'S STARVED OPEN LOOP MOST LIKELY COMES FROM THE TEAR'S PLACE: B-S1 ANSWERS FIVE QUESTIONS FROM THE TRY'S RECORDS AT ONCE; A TEAR IS A RECYCLE STREAM: B-S2 BUILDS A GENERAL CHECK AT STAGE BASIS FOR THE BUILD OF 07:15 (RULED AT NIGHT); WHERE A THIRD TRY WOULD STOP NEXT
+
+Written by the advising session on machine A. Sources: four readers of mine (the reaction step; the spec loop's order, pass tests and free rounds; the recycle step, the seed and the closing; a critic who tried to break their joint reading), all on the code of d84b70b, read only; my own reading of `recycle_step.py` (the cold seed's walk), `spec_loop/stage.py` (the order of parts), `agents/basis_agent.py` (the tear checks) and `agents/instructions/basis.md` (the tear paragraph) at d84b70b; B-S1's note at 581c72b; `STRUCTURE.md`, its line on changes and section 6.1; amendment 73. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 74.1 What the readers found
+
+1. The spec loop, the reaction step, the recycle step and `step_defaults.csv` are the same at a34da17 and at d84b70b.
+2. The cold seed is not a fraction of the base component's flow by rule. The recycle step knows no base component. Its walk starts at the unit that takes the Recycle's estimate stream and follows each unit's first product; at the first unit with another inlet that reads known, with a flow, and that no Recycle's estimate reaches, it takes that inlet's temperature, pressure and whole composition and `RECYCLE-SEED-FRACTION` times its total molar flow.
+3. So B-S1's observation (a hundredth of the fresh base component's flow reached the beds) says where the tear lay: the walk went from the Recycle at the feed pump's suction through the pump and the tee's first outlet, the return to storage, and found the fresh feed there. That fresh feed then has no way to the process except through the torn stream. On the open loop every unit downstream saw the seed and nothing else.
+4. Why the tear lay there: `basis.md` tells the basis agent to use as few tears as cut all cycles, and that one stream on two cycles cuts both; the stream at the pump's suction lies on the pump's return loop and on the large loop. `basis_agent.py` checks only that every cycle is cut and that every tear lies on a cycle. The preference for the stream "that closes the loop just before the mixer where it joins the fresh feed" comes last in the paragraph and no code holds it.
+5. R-S1's bench runs of 2 December had their tears on the return streams. The long order of parts (`STRUCTURE.md`, 6.1: the loops without a column, then the resize, then the column's final pair, then the loops through a column) was shaped on that, and with one tear for both cycles no loop closes before part 8.
+6. The long order holds three reaction parts: `reaction` (mode `build`), `reaction_resize` (mode `closed_loop`, one pass) and `reaction_closed` (mode `closed_loop`, up to 12 passes). So the design sizes and judges the beds again after the loops close, and the open-loop sizing is only a start, as the page says.
+7. The ten resets of the second try were the builder's own: the reaction step's refusal text told it to reset to the part's last checkpoint first. Code makes no reset on a refusal, because the case is unchanged.
+8. The builder's view of a bed shows neither the target nor the band (`free_rounds.py`, the bed view), so it cannot tell why a bed is not met.
+9. What the readers could not read: the try's records on machine B. Items 3 and 4 rest on B-S1's words and on the code's walk; 74.2 asks for the records.
+
+### 74.2 B-S1: five questions from the records, at once
+
+Before its other work B-S1 reads the second try's run folder and answers at the top of its note, without any value: by the units' ids and types only.
+
+1. For each tear of the run (the basis block's `tears` and the D0 record's `completion.tears`): the unit that the torn stream leaves and the unit that it enters.
+2. From the step record of the seed (`steps\1_recycle.json`): the cold seed's `path`, `source_stream` and `unit`.
+3. With every tear cut, which units does no fresh feed reach in the run's graph?
+4. The same three for the first try and for the run for NG3 from a34da17: did the agent choose a tear of the same kind there?
+5. For its fix of the tee's splits: how does B-S1 know that the order in which the slot will name a tee's products is the order that the splits vector follows in HYSYS, for every tee? If the names came from the D0 record's order and that were not HYSYS's order, the fault would return without a sign.
+
+### 74.3 The ruling: a tear is a recycle stream (ruled at night)
+
+1. THE RULE, for any process: with every tear stream removed from the graph, each unit that a fresh feed reaches in the full graph is still reached from a fresh feed. A fresh feed is a material stream with no source unit. Such a set of tears exists for every graph: for each cycle, the stream that enters the unit where the cycle is first met from a feed.
+2. The reason: the first pass of this structure runs every unit on the open loop, with a small cold seed on each torn stream. That is sound when the torn streams are the recycles, because every unit then runs on its real fresh feed. A tear on a stream that carries a fresh feed forward leaves the units behind it with a seed in place of their feed: beds, columns and exchangers are then sized and judged on a flowsheet that is not the plant, and the closing must make up a hundredfold step.
+3. B-S2 builds it in its own files for the build that is cut at 07:15 (my message of about 06:05): a check in `agents\basis_agent.py` after the two present ones, on the same graph, whose problem line names the units left without feed and, for each cycle concerned, the streams that keep every unit fed; and the tear paragraph of `agents\instructions\basis.md`, which states the rule first and "as few tears as cut all cycles" only among such streams. Stand-in tests, one review agent, and one live check of the basis agent on a stored folder of the bench if its budget of calls allows. It pushes on my line.
+4. It changes prompt text and a check of stage `basis`, so two things follow. The prompt reading reads a build that holds it. And `STRUCTURE.md`, 4.3 (the checks in code) and the basis agent's row in section 5 gain a sentence: by the page's own line a change needs Haochen's word, so this ruling is marked "ruled at night", the page is patched after his word, and he may take the ruling back.
+5. R-S1's seed rule stays as it is for the third try. With the tears on recycle streams the seed is what it was on R-S1's bench.
+6. The third try starts from a build that holds R-S1's final commit, B-S1's fix of the tee's splits and B-S2's check (73.4, item 8, with this). If B-S1's records show that the try's tears lay on recycle streams after all, I say by amendment what follows. If B-S2's check is not in by 07:30, I decide then whether the third try waits for it; the bound of 73.3, item 3, for the bench search stays as it is.
+
+### 74.4 R-S1's rule for the reaction step
+
+1. R-S1's rule (73.4, item 4) stands, and I passed on one must from the critic: "cannot come closer" has to cover a plateau whose search ends `trial_budget_used`, because the search keeps doubling while the exit rises by any amount and then keeps the largest volume tried. R-S1 chooses the form of the plateau test and says in its note why it holds.
+2. For R-S1's judgement, small: a refusal text that says what a reset takes back and does not order it.
+3. With the tears on recycle streams the beds may reach their band on the open loop, as on R-S1's bench; the rule is then the safety net for a bed that cannot.
+
+### 74.5 Where a third try would stop next (the critic's ranking; for B-S1 and R-S1 to read, no order)
+
+1. Likely, if a tear still cuts a fresh feed off: the first closing of a Recycle. The column's start pair fixes a product rate that was computed on a starved feed, and the part needs the column still converged while its feed grows many times.
+2. Possible: `column_start`. A unit before the column that does not solve at seed flows, or a product component absent from the column's feed, ends the stage by a stop that has no free rounds.
+3. Possible: `reaction_closed`. Each trial is a release of the closed case; the trials per bed, the beds and up to 12 passes together may pass the stage's deadline, or the passes may not settle.
+4. Possible: `column_final` (its reflux comes from the open-loop feed), the loops through a column, and the pool of 40 calls, which nine parts share.
+5. Unlikely with the fixes: `reaction` again, and `open_loop`.
+
+### 74.6 Not for the third try: noted with their owners
+
+1. B-S1: show the builder a bed's target and band; let `column_feed_unknown` fail its part with free rounds and a true name, where it now ends the stage; read the case's status as solved before the built case is saved at the end of the long order (before any run of record); a rule for no progress inside the pool of calls.
+2. R-S1: the seed's walk over all products of a unit, not the first only; a first bed whose base component is absent at its inlet on the open loop; a call after a build that sizes the beds of a matching set (R-S1 leaves it for now, 73.4).
+3. For the paper's limits (`STRUCTURE.md`, section 11, by a later amendment): one reactor and one column per case; the conversion of the first law's base component only; forward power laws in the gas phase; `RECYCLE-SEED-FRACTION`, the Recycle's default cap and the beds' pass limit are general rows whose numbers were set on the bench's own runs.
