@@ -1,5 +1,52 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## (q2): THE PASSES OF MODE `closed_loop` COUNT IN THE CALLER'S CLOCK (amendment 82, 82.4: the advising session's message received at 09:10 by machine A's clock, and its hold on pytest received at 09:52; written 10:14 UTC; the code `4c79b6e` and its fix `bf1a8ea`)
+
+**Pushed without a test run on machine A** (the block of that name, below): the hold on pytest stands until A-S1's marker has come and gone. Ruff and `py_compile` are clean on the three files. Reviewed once, fixed once (`bf1a8ea`). Pushed for the night build cut at about 10:25 with every head pushed by then (amendment 85, 85.5, item 3).
+
+**What was wrong** (the advising session's (q2)):
+- Mode `closed_loop` (part `reaction_closed`) runs up to `BED-PASSES-MAX` (12) passes. Each trial of a pass is a release with every loop closed, so a pass takes as long as the loops take to close.
+- The clock counts the step as one door block, and the step started each further pass whatever the time left. A pass started too late ends at the wall, in the middle of a release.
+
+**Now** (R-S1's files `sketch2sim/optim/reaction_step.py` and `step_defaults.csv`):
+- Where the caller's door gives `time_left` (a function that gives the seconds left before the caller's deadline), a further pass starts only where those seconds hold the new row `BED-PASS-TIME-MARGIN` (3, rule 24) times the longest pass so far.
+  - `run`'s `clock` measures each pass.
+  - The first pass always runs: no pass is measured before it.
+  - A `time_left` that is not a function is ignored. A reading that is no number (or nan) holds no pass back; a negative one or -inf, past the deadline, holds the next pass back.
+- A pass held back ends the passes as the cap does. The result is the last pass's snapshot, and `ok` is its `met`. So a bed still off its band fails the part by `met`, with no error, and the case stays as the last pass left it.
+- The result names how the passes ended. `passes_end` is `settled`, `no_base_component`, `max_passes` or `time_left` (`PASSES_ENDS`). Where the time left ended them, `time_stop` holds `before_pass`, `time_left_s`, `longest_pass_s`, `margin` and `needed_s`; otherwise it is None.
+- No other reading of the clock goes into the result. So a run through the door and one on a fake still give equal results, as `test_r_s1_logged_block.py` asserts.
+- `check_params` in mode `closed_loop` refuses a row below 3, or none; mode `build` does not read it.
+- The signatures of `run` and `check_params` are unchanged; `clock` was already a keyword of `run`.
+
+**Not taken: a small cap of passes of its own.**
+- `BED-PASSES-MAX` (12) is three times the four passes measured (rule 24). A smaller cap would break that rule, and it would still not know the seconds of a pass.
+- The rule needs no figure from the fourth try, since it measures the passes of the run itself. So R-S1 set it without that measure, as the (q1) section said it would if the try ended first.
+
+**Which file is whose** (B-S1 reads this here; R-S1 changes none of B-S1's files; the names are those of the night build `9824c1c`):
+1. B-S1, `free_rounds.py` (`FreeRounds`) or `step_calls.py`: before the reaction step's call for part `reaction_closed`, give the door `time_left`.
+   - For example `door.time_left = lambda: self.deadline_at - self.clock()`: the seconds that `_clock_before_fixed` reads.
+   - It returns a number, also past the deadline, and never raises: an error of `time_left` ends the step as any error does (no result; the finished passes stay in the error's `progress`; a session error is fatal).
+   - Pass `run` the same clock (`clock=`) where the door counts time with its own, since the longest pass is measured with `run`'s clock.
+   - Until then no door gives it, and every pass runs as before. Only the two result keys are new.
+2. B-S1, `stage.py`, piece (d): the clock check before `reaction_closed` may count one pass, since the first always runs and the step now holds back the passes that do not fit.
+3. B-S1 may show `passes_end` and `time_stop` in its view of the part (`_view`, `free_rounds.py`), so that a part ended by the time says so.
+4. Point 5 of the (q1) section stands, as amendment 85, 85.4, item 3 rules: each trial is a release under the door's deadline, which B-S1 raises with `raised_release_deadline` around the call, for the sum of the caps of the Recycles that iterate. R-S1 changes nothing in `reaction_step.py` for it.
+
+**Review** (one agent, `4c79b6e`; fixed once in `bf1a8ea`):
+- No correctness bug. It traced by hand, with no test run: the stop logic; the five tests (the stepping clock is read four times: 0, 10, 20, 30); the other tests (no door or stand-in has `time_left`; the logged-block equality holds); and B-S1's callers on `9824c1c` (they read `met`, `sizings_met` and `beds`, and ignore extra keys).
+- Edge, fixed in `bf1a8ea`: a reading of -inf, or exactly HYSYS's empty value -32767, counted as no reading and held no pass back. `_seconds_left` now reads any number; only no number, or nan, holds no pass back.
+- Edge, for B-S1 (point 1 above): a `time_left` that raises ends the step as any error does.
+- For later: the builder's view shows neither `passes_end` nor `time_stop` (point 3 above). Once the door has `time_left`, a test door that counts time with a fake clock of its own passes that clock to `run`.
+
+**Tests** (stand-ins; none run, by the hold):
+- New, in `tests/optim/test_reaction_step.py`:
+  - `test_a_closed_loop_whose_time_left_does_not_hold_a_further_pass_stops_before_it`: a clock that moves 10 s at each reading and a door that gives 1 s left (also -1, -inf and -32767). One pass runs, then the stop before pass 2.
+  - `test_a_closed_loop_with_time_enough_or_no_clock_on_the_door_runs_its_passes_and_names_how_they_ended`: a door with no `time_left`, one whose `time_left` is not a function, two whose `time_left` gives no number (None, nan), and one with time enough give the same result, settled. A cap of one pass ends by `max_passes`.
+  - `test_the_pass_time_row_is_checked_in_mode_closed_loop_only`.
+- Changed: the result's key set, and the no-base closed loop now ends by `no_base_component`.
+- Owed when A-S1's marker has come and gone: the block's rows from `4c79b6e`, the failing-first check among them.
+
 ## (q1): THE RELEASE THAT CLOSES A RECYCLE HAS A DEADLINE THAT GROWS WITH ITS CAP (amendment 82, 82.4: the advising session's message received at 09:10 by machine A's clock; written 09:52 UTC; the code `134ba29` and its fix `fa08727`)
 
 **Tested on machine A** (A-S1's marker fell at 09:11:36; none stood at any run; every run ended before the advising session's hold on pytest of 09:52), reviewed once, fixed once, pushed with this note. It goes into the build after the one of about 09:37 (`9824c1c`), which holds R-S1 at `19b5047`.
@@ -56,12 +103,7 @@
   - B-S1: the stage reads `hysys_ended` and restarts from the checkpoint instead of ending, and `ERROR_VIEW` shows the name.
 - Why: a release that outlasts even the grown deadline is most likely a loop that does not converge inside its cap's time. The free rounds can treat that, while ending the stage loses every part still to come.
 
-**(q2), next, after this push** (the advising session's hold of 09:52 asks for it after (q1); it goes under the block, as no pytest runs on machine A during the hold).
-- Mode `closed_loop` runs up to `BED-PASSES-MAX` (12) passes of trials, and each trial is a release with every loop closed (point 5). The clock counts the step as one block.
-- Once B-S1's note gives the seconds of a trial with every loop closed, R-S1 proposes one of two:
-  - the clock counts each pass (the trials of a pass times the deadline of point 5);
-  - the mode gets a small cap of passes of its own, so that its whole block fits one count.
-- The fourth try is forecast to end at the close's deadline, perhaps before any trial with every loop closed. Then R-S1 sets (q2) without that measure, and says so.
+**(q2)**: built after this push (`4c79b6e` and its fix `bf1a8ea`), without the fourth try's measure; the section above.
 
 **Review** (one agent, `134ba29`; fixed once in `fa08727`):
 - Must 1: the keyword `pass_s` broke B-S1's two signature tests. Fixed: the measure goes through the door (above), and a test pins `close`'s signature.
@@ -698,11 +740,16 @@ Written Wed 2 Dec, 23:39 UTC, on the advising session's ruling of 23:37 (clock r
 | `0d70919` | the revert of piece 2's fix `5e60483` (`git revert`; the advising session's order (a), P3-1): `sketch2sim/optim/reaction_step.py`, `tests/optim/test_reaction_step.py` | with `651ca51` | with `651ca51` |
 | `651ca51` | the revert of piece 2 `70728b5`: the two files stand as at `c8e98ab` (`git diff c8e98ab` on both: empty) | `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, every `tests/optim/test_r_s1_*.py`; B-S1's `tests/optim/test_spec_loop_step_calls.py`, `test_spec_loop_long_order.py`, `test_spec_loop_free_rounds.py`, `test_spec_loop_free_rounds_history.py`; P-S1's `tests/paper/test_audit_no_cs4.py`. The reaction files' bytes are `c8e98ab`'s, which the suite of `da2e270` read; beside them stands piece 1, tested at 07:28 with piece 2 on top | R-S1's set at this head when the marker has fallen (about 11:15). No ruff owed: the bytes are `c8e98ab`'s, clean there |
 | the note commit after `651ca51` | this note (the section at the top, these rows) | none | none |
+| `4c79b6e` | (q2) of amendment 82, 82.4: `sketch2sim/optim/reaction_step.py` (mode `closed_loop` holds back a further pass that the door's `time_left` does not hold; `passes_end` and `time_stop`; `check_params` checks the row in mode `closed_loop`), `sketch2sim/optim/step_defaults.csv` (the new row `BED-PASS-TIME-MARGIN`, 3), `tests/optim/test_reaction_step.py` (three new tests, two changed) | `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, every `tests/optim/test_r_s1_*.py` (`test_r_s1_logged_block.py` compares the closed-loop results of the door and of a fake); B-S1's `tests/optim/test_spec_loop_step_calls.py`, `test_spec_loop_long_order.py` (the signatures; the real `check_params`), `test_spec_loop_free_rounds.py`, `test_spec_loop_free_rounds_history.py`; P-S1's `tests/paper/test_audit_no_cs4.py` | The failing-first check: the test file at `bf1a8ea` on `f2d784c`'s `reaction_step.py` and `step_defaults.csv` must fail exactly the tests of (q2), new and changed (the stop test's four cases among them), and pass the rest. Then R-S1's set at the pushed head. Ruff: done, clean |
+| `bf1a8ea` | (q2)'s one fix after its review: `sketch2sim/optim/reaction_step.py` (`_seconds_left`: -inf and -32767 read as numbers past the deadline) and `tests/optim/test_reaction_step.py` (the stop test for four readings; two more doors whose `time_left` gives no number) | with `4c79b6e` | with `4c79b6e` |
+| the note commit after `4c79b6e` | this note (the (q2) section at the top, these rows) | none | none |
 
 **Settled after A-S1's marker fell** (at 09:11:36 UTC, Fri 4 Dec):
 - The run owed for `651ca51`: R-S1's set at the pushed head `9e260a5`, in an export: 259 passed, 4 skipped (09:21:34 to 09:22:17 UTC).
 - The files of B-S1 and P-S1 owed with it ran on the night build `e72795e`, which holds `9e260a5`, in the step-related set: 991 passed, none failed.
 - Nothing in this block is owed any longer. The commits after `9e260a5` (`12121a8` to `fa08727`) were each tested on machine A before their push; none is pushed without a test run.
+
+**Owed since the advising session's hold on pytest** (received at 09:52 by machine A's clock; A-S1's development run under its marker, about 2.5 hours): the rows from `4c79b6e`. R-S1 runs them when the marker has come and gone, and writes the counts here.
 
 **What machine C ran, and what it skipped** (read Thu 3 Dec, 02:08 UTC: `SUITES_C.md` at `f70a4f0` of `sprint/c-suites`, the entry "### 0f76395", written at `0c1ea9c`):
 - Night build 1, `0f76395`, holds R-S1's `23a624f`, so `2d001f3` and `1865ab2`. The runner's result: 9819 passed, 140 failed, 6 skipped, 6 errors (00:30:22 to 01:12:39 UTC; `-rfE --tb=line`, no `--basetemp`).
@@ -718,6 +765,12 @@ Written Wed 2 Dec, 23:39 UTC, on the advising session's ruling of 23:37 (clock r
 What R-S1 read before the push (no test run). No test of another stream on `sprint/int-gen-1` at `458b060` reads the changed values. B-S1's `test_spec_loop_step_calls.py` calls R-S1's real modules for the signatures (unchanged), the closing order, the seed and `check_params` with `max_iterations` 1 and 20 (unchanged; no call of the real `close` without a cap). `test_spec_loop_stage.py`, `test_run_case.py`, `tests/paper/test_values_by_origin.py` and `c_r_helpers.py` name the steps only in text. The probe tests use the drivers' own constants (probe 30c's `MAX_PASSES` 4) or stand-in steps (probe 31). P-S1's token list counts a number only with 4 or more significant digits, and the new texts hold none.
 
 ## RESUME (a fresh session, under any account, starts here)
+
+**10:14 UTC, Fri 4 Dec: (q2), THE PASSES OF MODE `closed_loop` COUNT IN THE CALLER'S CLOCK** (`4c79b6e` and its fix `bf1a8ea`, pushed without a test run on machine A; the section at the top; amendment 82, 82.4). In short:
+- A further pass starts only where the door's `time_left` holds `BED-PASS-TIME-MARGIN` (3) times the longest pass so far; the first always runs. `passes_end` and `time_stop` say how the passes ended.
+- No door gives `time_left` yet: B-S1's part is in the section. A small cap of passes of its own was not taken (rule 24).
+- Next, amendment 85, 85.4, item 5, in its order: `met` never true for an empty list of beds (a named stop); a row that caps a bed's volume at a multiple of its first volume, with a named search end; `conversion_levelling_off` requires a real plateau or gets a neutral name; the fresh feed that a walk upstream chose, named in the log. Each under the block while the hold stands, one line at each push.
+- Then the block's owed tests, when A-S1's marker has come and gone.
 
 **09:52 UTC, Fri 4 Dec: (q1), THE RELEASE THAT CLOSES A RECYCLE HAS A DEADLINE THAT GROWS WITH ITS CAP** (`134ba29`, `fa08727`, pushed; the section at the top; amendment 82, 82.4). In short:
 - `recycle_release_deadline` gives the cap times `RECYCLE-PASS-S` (10 s a pass), or `RECYCLE-PASS-MARGIN` (3) times a measured pass where that is longer.
@@ -1408,6 +1461,7 @@ P7's pass rule: every bed's outlet known, `result.met` true, toluene's conversio
 | PF | The package write's field (the advising session's ruling of 09:25 UTC, Thu 3 Dec; 40.5, item 4; 46.7, item 4): `BasisChange.record()` in `sketch2sim/optim/completion_exec.py` adds `package_write_outcome`, in plain words, right after `writes`, and only when `writes["package"]` holds an error text (the new function `_package_write_outcome`). A record whose write went through stays byte-identical. `tests/optim/test_r_s1_package_write.py` (new, 4 stand-in tests). Held local from 09:34 until the line of 20:01 that the build of Thu 20:00 is made (49.2, item 3). | failing-first: 3 failed, 1 passed (09:40); R-S1's stand-in set: 347 passed (09:40 to 09:42); at a scratch export of `2ee713c` with the two files on top: 905 passed (16:33:37 to 16:35:44); ruff check and ruff format clean (20:03); no pytest by R-S1 after 16:35:44 (A-S1's smoke marker stands since 19:30) | `7d0fbec` |
 | A59 | Amendment 59, 59.2: (a) a call of mode `build` after a build stays refused, not resized; the try's loop is traced to the builder's prompt (no earlier round, no result after its own reset), with two proposals; (b) the refusal's text in `_execute` names the next step (reset to the part's last checkpoint first, then any write, then one call) and what a given volume does; (c) `ReactionSets.Add` counts as a write before its call, so an error in or after it and before the first put says `case_changed` true. Five new stand-in tests (seven cases) in `tests/optim/test_reaction_step.py`. The section at the top. | failing-first on the old code (`91e950dd`, the blob of `b7c9242` and of this branch before the change): 4 failed, 3 passed (00:39:07 to 00:39:10 UTC); R-S1's stand-in set: 177 passed, 4 skipped (00:39:31 to 00:40:00); on an export of the build `b7c9242` with the two files on top (R-S1's tests, B-S1's step-call, long-order and free-rounds tests, P-S1's audit test): 209 passed, none skipped (00:40:01 to 00:40:25), so P-S1's token list finds nothing on the step's code path; ruff check clean (ruff format is not applied to these two files, before or after); no marker stood on machine A at any start; one review agent, read only, in three rounds (about 00:20 to 00:41 UTC): the `case_changed` count correct from the first round. The first text had two statements false on some path (a given volume is kept where the bed does not solve; "the same conversion call after call" needs earlier rounds, which the builder does not see) and an order that loses a write in the reset; the second had one (a search stopped early does not move the volume towards the limit); the third had two narrow ones (no other volume when the start already lies in the band; one trial over the budget after an unknown reading). Each was reworded. Its last answer: every claim holds on every path | `4cae3c5` |
 | R-DL | The advising session's (q1) of amendment 82, 82.4: the release that closes a Recycle has a deadline that grows with its cap. In `sketch2sim/optim/recycle_step.py`: `recycle_release_deadline`, `raised_release_deadline`, `MARGIN_MIN`, `PASS_ROW`, `PASS_MARGIN_ROW`, `DEADLINE_RULE` and `_pass_rows`; `close()` makes every call inside the raised deadline (`_close`), the undo's release too, and records `release_deadline`; `check_params` checks the two rows. In `sketch2sim/optim/step_defaults.csv`: the new rows `RECYCLE-PASS-S` (10 s) and `RECYCLE-PASS-MARGIN` (3); the texts of `STEP-RELEASE-S` and `RECYCLE-CAP-MAX`. In `tests/optim/test_recycle_step.py`: ten tests (the deadline in effect; the measured pass through the door; the door's longer deadline kept; a column's wait; a release that times out; a block without the door's deadline; the waits counted; the undo's release; `close`'s signature; bad inputs and rows). The section at the top, with proposal (3) and (q2). | R-S1's set at `fa08727`: 296 passed, 4 skipped (09:46 UTC, Fri 4 Dec); failing-first: `134ba29` 7 failed, `fa08727` 6 failed; B-S1's two signature files on `9824c1c`: 54 passed | `134ba29`, `fa08727` |
+| R-PT | The advising session's (q2) of amendment 82, 82.4: the passes of mode `closed_loop` count in the caller's clock. In `sketch2sim/optim/reaction_step.py`: `PASS_TIME_ROW`, `PASS_TIME_MIN`, `PASSES_ENDS`, `_pass_time_margin` and `_time_left`; `_execute_closed_loop` holds back a further pass that the door's `time_left` does not hold (`clock` from `run`) and returns `passes_end` and `time_stop`; `check_params` checks the row in mode `closed_loop`. In `sketch2sim/optim/step_defaults.csv`: the new row `BED-PASS-TIME-MARGIN` (3). | three new tests and two changed in `tests/optim/test_reaction_step.py`; none run (the hold on pytest), owed in the block | `4c79b6e` and its fix `bf1a8ea` |
 | R-UP | The advising session's order P2-2 of Fri 4 Dec: the cold seed follows an inlet that reads unknown upstream. In `sketch2sim/optim/recycle_step.py`: `_cold_seed` gains the walk upstream (`upstream`), `FOUND_BY`, and the keys `found_by`, `via_inlet`, `upstream_path` and `upstream_visited`; the reason where nothing is found, and the docstring of `cold_seed`. In `tests/optim/test_recycle_step.py`: six new tests (a warmed fresh gas; the loop's distance first; fewest units, then flow, then name; a fresh feed upstream that reads unknown; listing orders, the Recycles' too; units at one distance by name, with one unit and one stream taken once). The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first on `12121a8`'s step: exactly the 6 new tests fail | `0c76c2b`, `f5791f0` |
 | R-NOB | The advising session's order (b) of Fri 4 Dec (P3-1, P3-2): the corrected rule. In `sketch2sim/optim/reaction_step.py`: `_no_reaction`, `_trace`, `TRACE_ROW`, `USED_UP`, `NO_BASE`, `FIRST_BASE_ABSENT`, `NO_SEARCH` and `PREVIOUS_VOLUME_RULE`; `_first_volumes` reads before any write and stops a reactor whose first bed holds none (no volume given); `_size` and the snapshot meet a bed with none only after an earlier bed reacted in the pass; the passes end after one in which every bed ended with no reaction to read; the docstrings. In `sketch2sim/optim/step_defaults.csv`: the new row `BED-BASE-TRACE` (0.0001). In `tests/optim/test_reaction_step.py`: a stand-in whose base component is used up by 4 m3, and the tests of the rule, the stop, the row and P3-2's name. The section on (b), P2-2 and items 2 and 3, with P3-2's proposal. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first on `9e260a5`'s step and rows: 14 failed (the 12 new tests, 2 changed) | `12121a8`, `33dee6f` |
 | R-BUD | The advising session's message after 07:19, item 2: a small trial budget. In `sketch2sim/optim/reaction_step.py`: `_budget` raises a budget below the row `BED-TRIALS-MIN` to it, in both modes, and `_budget_min` checks the row; each bed's result and each pass's bed name it (`trial_budget`). In `sketch2sim/optim/step_defaults.csv`: the new row `BED-TRIALS-MIN` (3). In `tests/optim/test_reaction_step.py`: the raise, the witness of three, the bracket closed by the budget's last trial, the key sets. The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first, with item 3, on `33dee6f`'s step: 13 failed (6 new, 5 changed); the pin `19b5047`, read after the marker fell | `1082ce9`, `19b5047` |
@@ -1631,6 +1685,15 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **Amendment 85, 85.4: the rulings on (q1) and the orders from the advising session's readers of `9824c1c`** (its message received at 10:05 by machine A's clock, read at the first step after it; the amendment on `origin/sprint/dec7` at `5bc0965`, read there):
+  - (q1) (`f2d784c`) goes into the next night build, cut at about 10:25. The row `RECYCLE-PASS-S` stays as R-S1 set it until a try gives a measured pass.
+  - The call sites of the (q1) section's list are B-S1's, point 5 too: B-S1 wraps the reaction step's closed-loop call with the raised deadline for the sum of the caps of the Recycles that iterate. R-S1 changes nothing in `reaction_step.py` for it.
+  - Proposal (3), a release that runs out fails its part by a true name: not ordered now; decided at the first reading of a try that reaches the close with (q1).
+  - The readers found no blocker in R-S1's six commits, and nothing in them changes the seven parts that passed on the bench.
+  - Ordered from R-S1, in this order: (q2); `met` never true for an empty list of beds (a named stop; with B-S1's (r5)); a defaults row that caps a bed's volume at a multiple of its first volume, with a named search end (a slow bed can be met in its band at an absurd volume, which then goes into the cost); the reason `conversion_levelling_off` either requires a real plateau or gets a neutral name; the fresh feed that a walk upstream chose, named in the log; the six commits described in this note.
+  - The hold on pytest stands until A-S1's marker has come and gone: push under the block "Pushed without a test run on machine A", one line at each push.
+  - Limits for Haochen's page (85.4, item 6): the step takes exactly one reactor; a reactant that reaches the first bed only as a trace stops by a true name; a bed is sized by its exit temperature alone.
+  - Done: (q2), `4c79b6e` and its fix `bf1a8ea`, under the block (the section at the top). The six commits were described in the section on (b), P2-2 and items 2 and 3 at `f2d784c`. Next: the four pieces, in the order above.
 - **The advising session's hold on pytest, machine A** (received at 09:52 by machine A's clock; to R-S1's note at `9e260a5`):
   - From then until A-S1's marker has come and gone (about 2.5 hours), no pytest starts on machine A. A-S1 resumes the bench search as a development run (amendment 84, 84.4, items 3 and 4). Its launcher writes the marker itself about 2 s after the start, and its census refuses the start while any pytest runs. A run in progress may finish; none starts after it.
   - R-S1's six commits up to `19b5047` are in the night build `9824c1c`. Machine C's suite reads it, and two readers of the advising session's read the no-base rule, the two conditions that meet a bed short of its band, and the walk upstream; their findings come as orders.
@@ -1643,7 +1706,7 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
     - R-S1's export set, in progress when the hold arrived, ended at 09:52:03; no pytest of R-S1's has started since;
     - the six commits in the section on (b), P2-2 and items 2 and 3;
     - (q1) pushed with this note. It was tested on machine A before the hold, so the block lists nothing owed for it;
-    - (q2): next, under the block.
+    - (q2): `4c79b6e` and its fix `bf1a8ea`, pushed under the block with the (q2) section at the top.
 - **The advising session's message of amendment 82, 82.4** (received at 09:10 by machine A's clock; to R-S1's note at `9e260a5`):
   - (q1), before everything else: the release that closes a Recycle (`close()`: `IsIgnored` false, then one release under the door's `RELEASE-S`, 120 s) covers every iteration. A timeout is in `SESSION_ERRORS`, so it is fatal and the stage ends. A column in the loop takes 3 to 9 s a pass, so a cap of 30 means 90 to 270 s. The same holds for a `set_cap` that resumes iterations and for a column call while the Recycle is active.
   - Asked, general, with no value of the bench:
@@ -1662,6 +1725,7 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
   - Done:
     - (b), P2-2 and items 2 and 3: pushed at 09:31:57 (`19b5047`), in the build `9824c1c`;
     - (q1): `134ba29` and `fa08727`, with the proposal and (q2), in the section at the top;
+    - (q2): `4c79b6e` and its fix `bf1a8ea`, under the block, in its own section at the top;
     - the line to the advising session after the push.
 - **The advising session's message on its reader's findings in the night build `b9885b6`** (received before 08:01 UTC by machine A's clock; to R-S1's note at `40e6db28`):
   - (1) P3-1, a blocker in piece 2: a reactor in which no bed reacts passed all three reaction parts (in mode `build` a first bed with none of the base component kept the case's volume and was met; in mode `closed_loop` `_bed_now` met it and the snapshot reported it settled). `_no_base` had no tolerance, while HYSYS leaves a trace of a used-up component. Piece 1 is go, with one order (P2-2).
