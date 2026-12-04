@@ -3413,14 +3413,14 @@ def test_a_bed_bound_after_a_fall_buys_no_further_pass_beside_a_bed_that_searche
 def test_a_pass_that_stands_but_ends_its_beds_otherwise_than_the_one_before_is_followed_by_a_third() -> None:
     """Amendment 121, item 3 (its readers' r_121-2 (a)): the first bed searches its flat exit at 310 C from 4 m3 and is
     met short at its start; the second, at 9 m3, reads unknown (``unknown_at_start``) and is off with no search, so a
-    second pass runs. At its twelfth release, the first bed's write-back in the second pass, the share of the base
-    component left falls from 0.5 to none: the first bed's exit reads 320 C there (off: it moved since its search),
-    and the second bed, its base component used up by the first, ends ``used_up_by_an_earlier_bed``. The second pass
-    stands but ends its beds otherwise than the first, so the repeat does not end the passes and a third runs, its
-    ends compared with the second's: the first bed now reads converted at its start, the third pass makes no release,
-    and the passes end ``no_bed_moved`` after it (item 2): twelve releases. With these stand-ins a first bed that
-    searches in the second pass and stands keeps its end whatever the share, so the end that changes there is the
-    second bed's."""
+    second pass runs. At its twelfth release, the first bed's write of its kept length in the second pass, the share
+    of the base component left falls from 0.5 to none: the first bed's exit reads 320 C there (off: it moved since
+    its search), and the second bed, its base component used up by the first, ends ``used_up_by_an_earlier_bed``. The
+    second pass stands but ends its beds otherwise than the first, so the repeat does not end the passes and a third
+    runs, its ends compared with the second's: the first bed now reads converted at its start, the third pass makes
+    no release, and the passes end ``no_bed_moved`` after it (item 2): twelve releases. With these stand-ins a first
+    bed that searches in the second pass and stands keeps its end whatever the share, so the end that changes there
+    is the second bed's (the review of 126.5, a nit: the write of the kept length, not a write-back)."""
     result, releases = _beside(_UnsolvedSecond, _LoopBlock, (4.0, 9.0), 0.02, switch=(12, 0.0))
     assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
         ["two_steps_no_closer", "unknown_at_start"], ["two_steps_no_closer", rs.USED_UP],
@@ -4342,3 +4342,70 @@ def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_in_every_closed_lo
         problems = rs.check_params(params, d0, reactions, mode="closed_loop", defaults=bad)
         assert any(rs.HALVINGS_ROW in p for p in problems), (params, problems)
     assert not any(rs.HALVINGS_ROW in p for p in rs.check_params({}, d0, reactions, mode="build", defaults=bad))
+
+
+class _FeedDoubles(h.StepFakeHysys):
+    """Two beds in a loop whose exits stay flat with their volumes: the first bed converts half of its feed's base
+    component and its exit lies 10 K above its inlet; once the second bed has stood longer than ``doubles_above``
+    (m3), the loop's state holds twice the base component in the first bed's feed and the first bed converts a quarter
+    of it, so that its exit stays where it was while its conversion falls from 0.5 to 0.25; the second bed's exit lies
+    20 K above its inlet, 30 K below the first bed's exit. Stand-in numbers, not HYSYS results."""
+
+    doubles_above = math.inf
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+        streams, ops = self.step_case.Flowsheet.MaterialStreams.items, self.step_case.Flowsheet.Operations.items
+        a, b = ops["Bed-A"], ops["Bed-B"]
+        self.doubled = getattr(self, "doubled", False) or b.volume > self.doubles_above
+        base = 0.04 if self.doubled else 0.02
+        feed = {"Comp-A": base, "Comp-B": 0.05, "Comp-C": 0.0}
+        streams["Feed-1"].set(300.0, 900.0, feed)
+        if a.ReactionSet is None or not a.volume > 0:
+            for name in ("Link-1", "Link-2", "Out-2"):
+                streams[name].clear()
+            return
+        x = 0.25 if self.doubled else 0.5
+        fa = dict(feed)
+        fa["Comp-A"] -= base * x
+        fa["Comp-C"] += base * x
+        T = 300.0 + 1000.0 * base * x
+        streams["Link-1"].set(T, 900.0, fa)
+        streams["Link-2"].set(T - 30.0, 900.0, fa)
+        if b.ReactionSet is None or not b.volume > 0:
+            streams["Out-2"].clear()
+            return
+        fb = dict(fa)
+        fb["Comp-A"] -= fa["Comp-A"] * 0.5
+        fb["Comp-C"] += fa["Comp-A"] * 0.5
+        streams["Out-2"].set(T - 10.0, 900.0, fb)
+
+
+def test_a_bed_whose_conversion_fell_while_its_exit_stayed_gets_its_next_pass() -> None:
+    """The advising session's word of 20:36 UTC on 4 Dec, item 3 (the review of the low points, low 3): "moved" reads
+    the snapshot's three tests, the exit, still short inside its limit and the conversion. The review's case: the
+    second bed's search makes the loop's state hold twice the base component in the first bed's feed, so the first
+    bed's exit stays at 310 C while its conversion falls from 0.5 to 0.25. Both beds keep their lengths; the first is
+    off at the snapshot, its conversion fallen by more than 1 - BED-CONV-FULL. Before, the rule read the exit only and
+    the passes ended ``no_bed_moved`` after one pass with the first bed off; now it gets its next pass, which meets it
+    short of its band, and the passes end with every bed met."""
+    hysys = _FeedDoubles(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
+                         feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = _LoopBlock(hysys)  # the loop reads whole, so the passes may end no_bed_moved
+    built = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(343.5),))
+    assert built["error"] is None, built["error"]
+    ops = hysys.step_case.Flowsheet.Operations.items
+    hysys.doubles_above = ops["Bed-B"].volume * 1.01
+    block.hold()
+    block.release()
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(343.5),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    first = result["passes"][0]
+    beds = [{s["name"]: s for s in p["beds"]} for p in result["passes"]]
+    assert first["off"] == ["Bed-A"] and beds[0]["Bed-A"]["conversion"] == pytest.approx(0.5)
+    assert all(s["volume_m3"] == pytest.approx(s["first_volume_m3"]) for p in beds for s in p.values())
+    assert result["passes_end"] == "settled" and len(result["passes"]) == 2 and result["met"]
+    assert beds[1]["Bed-A"]["met"] and beds[1]["Bed-A"]["conversion"] == pytest.approx(0.25)
+    again = beds[1]["Bed-A"]
+    assert again["short_of_band"] is not None and again["outlet_temperature_C"] == pytest.approx(310.0)

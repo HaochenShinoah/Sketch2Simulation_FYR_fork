@@ -66,8 +66,9 @@ snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_
 ``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. So is
 any other pass that made no release (``no_bed_moved``: the next pass would read the same), and a pass with a
 release after which no bed stands at another length, where the loop reads whole after the step's last release and
-either no bed off at the snapshot ran without a search in the pass (it made no release of its own, or its exit
-moved since its sizing in the pass: 118.2, item 3; a bed bound after a fall never counts so, as no later pass
+either no bed off at the snapshot ran without a search in the pass (it made no release of its own, or the
+snapshot's three tests moved since its sizing in the pass: 118.2, item 3, and the word of 20:36 UTC on 4 Dec, item
+3; a bed bound after a fall never counts so, as no later pass
 searches it: the advising session's word of 19:40 UTC on 4 Dec, item 4), or the pass before stood too, with such a
 bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
 result is read
@@ -1555,8 +1556,9 @@ def _execute_closed_loop(
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
     reads otherwise; its beds stay off), nor after any other pass that made no release, nor after a pass after
     which no bed stands at another length, where the loop reads whole after the step's last release and either no
-    bed off at the snapshot ran without a search in it (made no release of its own, or its exit moved since its
-    sizing in it: 118.2, item 3, :func:`_moved_since`; a bed bound after a fall never counts so, as no further pass can
+    bed off at the snapshot ran without a search in it (made no release of its own, or the snapshot's three tests
+    moved since its sizing in it: 118.2, item 3, and the word of 20:36 UTC on 4 Dec, item 3, :func:`_moved_since`; a
+    bed bound after a fall never counts so, as no further pass can
     search it: the word of 19:40 UTC on 4 Dec, item 4), or the pass before stood too, with such a bed, and every bed
     ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4; :data:`PASSES_ENDS`). The passes count
     in the caller's clock: where the caller's
@@ -1735,7 +1737,7 @@ def _execute_closed_loop(
                     for s in sized)
         unsearched = [s["name"] for s, b in zip(sized, snapshot)  # 121, item 4: by kind; 118.2, item 3: moved since
                       if s["name"] in off and s["name"] not in bound  # the word of 19:40, item 4: never searched again
-                      and (s["name"] in quiet or _moved_since(b, last[s["name"]], tol))]
+                      and (s["name"] in quiet or _moved_since(b, last[s["name"]], tol, target, full))]
         ends = [s["search_end"] for s in sized]
         if stood and (not unsearched or ends == ends_before) and io.loop_whole():
             passes_end = "no_bed_moved"  # items 4 and 6 of the words of 16:26 and 16:31 on 4 Dec; amendment 121, item 3
@@ -1993,7 +1995,8 @@ def _met(solved: bool, conversion: float | None, T: float | None, target: Limit 
     return bool(solved) and (conversion or 0.0) > 0.0 and _within(T, target, tol)
 
 
-def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float) -> bool:
+def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float, target: Limit | None = None,
+                 full: float | None = None) -> bool:
     """Mode ``closed_loop`` (118.2, item 3, of the advising session's amendments of 4 Dec): whether a bed's read at the
     snapshot (``now``, :func:`_bed_now`) shows that its exit moved since its own sizing in the pass (``sized``, the
     sizing's result with its trials): it lies further than ``tol`` (BED-SIZE-TOL-K) from the exit that the sizing last
@@ -2001,10 +2004,13 @@ def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float) -
     length followed the search, the exit that its own search last read at the kept length, as the word has it: the
     loop's state may move at the bed's own write too; the review of the low points, medium 1), as where another bed's
     trials and write-back moved the loop's state after its search. A read that is unknown or not solved, at the
-    snapshot or at the sizing's end, counts as moved (the review's low 2): nothing shows that the exit stayed. The
-    stated limit (the advising session's word of 20:36 UTC on 4 Dec, item 3): the rule reads the exit only, so a bed
-    whose conversion fell while its exit stayed ends the passes, though a second pass would meet it (the review of the
-    low points, low 3)."""
+    snapshot or at the sizing's end, counts as moved (the review's low 2): nothing shows that the exit stayed. Since
+    the advising session's word of 20:36 UTC on 4 Dec, item 3, the rule reads the snapshot's other two tests too (the
+    review of the low points, low 3): with ``target``, a bed moved where its exit lies short of its band inside its
+    limit (:func:`_short`) at the snapshot but not at its sizing's end, or the other way round; with ``full``
+    (BED-CONV-FULL), where its conversion fell by more than 1 - ``full`` since its sizing's end. So a bed whose
+    conversion fell while its exit stayed gets its next pass. Without ``target`` and ``full`` it reads the exit only, as
+    before."""
     if not now.get("solved") or not sized.get("solved"):
         return True
     rows = sized.get("trials") or []
@@ -2013,7 +2019,11 @@ def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float) -
               and t["length_m"] is not None and abs(t["length_m"] - length) <= READ_BACK_REL_TOL * length]
     a = now.get("outlet_temperature_C")
     reads = [sized.get("outlet_temperature_C")] + [t["outlet_temperature_C"] for t in before[-1:]]
-    return a is None or any(b is None or abs(a - b) > tol for b in reads)
+    if a is None or any(b is None or abs(a - b) > tol for b in reads):
+        return True
+    if target is not None and _short(a, target, tol) != _short(sized.get("outlet_temperature_C"), target, tol):
+        return True  # the snapshot's second test: still short of its band inside its limit
+    return full is not None and (now.get("conversion") or 0.0) < (sized.get("conversion") or 0.0) - (1.0 - full)
 
 
 def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | None, tol: float,
