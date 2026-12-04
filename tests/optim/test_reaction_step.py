@@ -2388,14 +2388,16 @@ def test_a_volume_reference_from_the_caller_sets_the_cap_in_every_pass_of_mode_c
 # -- amendment 98, 98.4: in mode closed_loop a bed whose exit had already levelled at its start ends its search there
 
 
-def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None, params=None):
+def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None, params=None,
+                 reactions=None):
     """One bed built from ``volume`` with a budget of three trials, set back to ``volume`` and called in mode
-    closed_loop with the default rows (or ``defaults``) and no parameters (or ``params``): the build's record, the
-    closed loop's record and the call's releases."""
+    closed_loop with the default rows (or ``defaults``), no parameters (or ``params``) and the helpers' one reaction
+    (or ``reactions``, in both calls): the build's record, the closed loop's record and the call's releases."""
+    reactions = reactions or [h.reaction()]
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
                        feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = h.FakeBlock(hysys)
-    built = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], _given(volume, trial_budget=3),
+    built = rs.run(block, h.d0_record(ONE_BED), reactions, _given(volume, trial_budget=3),
                    limits=(limit(target, bound),))
     assert built["error"] is None, built["error"]
     op = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
@@ -2403,7 +2405,7 @@ def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = 
     block.hold()
     block.release()
     releases = hysys.step_releases
-    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], params or {}, limits=(limit(target, bound),),
+    record = rs.run(block, h.d0_record(ONE_BED), reactions, params or {}, limits=(limit(target, bound),),
                     mode="closed_loop", defaults=defaults)
     assert record["error"] is None, record["error"]
     return built, record, hysys.step_releases - releases
@@ -2975,6 +2977,43 @@ def test_the_converted_end_needs_a_rise_within_the_tolerance_per_doubling_or_eve
     assert rs._levelled_at_start(flat, target, 1.0, 1.0, 0.999, inlets)
 
 
+class _SecondLawHeating(_Shaped):
+    """Two reactions in one bed: the first one's base component (Comp-A) reads converted at every length (0.9995),
+    while the second one's (Comp-B) is half converted and heats on, so the exit rises by 2 K at each doubling from
+    394 C at 64 m3. Stand-in numbers, not HYSYS results."""
+
+    def shape(self, V):
+        return 0.9995, 94.0 + 2.0 * _k(V)
+
+    def step_solve(self) -> None:
+        super().step_solve()
+        [(_name, _inlet, outlet)] = self.step_beds
+        out = self.step_case.Flowsheet.MaterialStreams.items[outlet]
+        if out.T is not None:  # the second reaction: half of Comp-B to Comp-C
+            flows = dict(out.flows)
+            flows["Comp-C"] += flows["Comp-B"] / 2.0
+            flows["Comp-B"] /= 2.0
+            out.set(out.T, out.P, flows)
+
+
+def test_a_closed_loop_bed_with_its_first_base_converted_and_a_second_reaction_heating_reaches_its_band() -> None:
+    """(ii) of the advising session's word of 16:26 UTC on 4 Dec, the whole call: called at 64 m3 (394 C under a limit
+    of 400 C, the band 398 to 400 C), the stand-in's first base component reads converted at every trial while the
+    second reaction heats the exit by 2 K at each doubling. After the second step (three eighths of a doubling) the
+    rule of a levelled exit names the base component converted, but the exit rose 0.75 K over that span, more than
+    BED-SIZE-TOL-K per doubling, and the second base component reads half converted: the search goes on (as built
+    before (ii), N4 ended it there and met it short of its band at its start). Steps of an eighth, a quarter, a half
+    and a whole doubling, then the secant's 0.625 of a doubling, read 399 C: in its band after five releases, in one
+    pass."""
+    _built, record, releases = _closed_from(_SecondLawHeating, V0, reactions=[h.reaction(), _on_comp_b()])
+    result = record["result"]
+    [bed] = result["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "in_band" and bed["short_of_band"] is None
+    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.5)
+    assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0 * 2.0**k for k in ladder]) and releases == 5
+    assert len(result["passes"]) == 1 and result["passes_end"] == "settled" and result["settled"]
+
+
 class _SlowClimb(_Shaped):
     """The exit at 300 + ``rise0`` C at 64 m3, climbing ``per`` K at each doubling, and 10 K more per doubling from
     2**``light`` times that on where ``light`` is given (a light-off beyond the trials). Stand-in numbers, not HYSYS
@@ -2990,7 +3029,7 @@ class _SlowClimb(_Shaped):
 @pytest.mark.parametrize(("rise0", "per", "light", "passes", "why", "k_kept", "releases"), [
     (96.0, 0.30, None, 1, "exit_no_closer", 0.0, 6),  # met short at its start
     (96.0, 0.45, None, 1, "exit_no_closer", 0.875, 6),  # met short at a middle trial
-    (90.0, 0.75, None, 4, None, 11.5, 20),  # not met in passes 1 to 3, each climbing on from the last; in band in pass 4
+    (90.0, 0.75, None, 4, None, 11.5, 20),  # not met in passes 1 to 3, each climbing on; in band in pass 4
     (96.0, 0.10, 5.0, 1, "exit_no_closer", 0.0, 6),  # a light-off beyond the trials: met short at its start (false)
 ])
 def test_the_stated_limits_of_n6_on_slow_climbs(rise0, per, light, passes, why, k_kept, releases) -> None:
