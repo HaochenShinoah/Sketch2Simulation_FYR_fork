@@ -4,6 +4,7 @@ block as the step calls it (every label must be a registry id), and test (b) of 
 from __future__ import annotations
 
 import inspect
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -952,9 +953,9 @@ def test_the_release_that_closes_a_recycle_has_its_cap_times_a_pass_as_its_deadl
     assert record["ok"], record["error"]
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass)]
     assert block.door.release_deadline_s == 1.0
-    assert record["release_deadline"] == {"seconds": cap * per_pass, "close_s": (2 + n) * cap * per_pass,
-                                          "waits": 2 + n, "per_pass_s": per_pass, "cap": cap, "pass_s": None,
-                                          "columns": n, "rule": rc.DEADLINE_RULE, "door_s": 1.0,
+    assert record["release_deadline"] == {"seconds": cap * per_pass, "close_s": (2 + 2 * n) * cap * per_pass,
+                                          "waits": 2 + n, "runs": n, "per_pass_s": per_pass, "cap": cap,
+                                          "pass_s": None, "columns": n, "rule": rc.DEADLINE_RULE, "door_s": 1.0,
                                           "in_effect_s": cap * per_pass, "applied": True}
     assert rc.recycle_release_deadline()["seconds"] == rc.recycle_release_deadline(cap)["seconds"] == cap * per_pass
 
@@ -977,11 +978,12 @@ def test_a_caller_with_a_measured_pass_raises_the_doors_deadline_around_the_clos
 
 
 def test_a_clock_check_counts_every_wait_of_a_close() -> None:
-    """Mode close waits at most twice plus once after each column's run: ``close_s`` counts them all."""
+    """Mode close waits at most twice plus once after each column's run, and runs each column under the same deadline
+    (amendment 87, 87.3): ``close_s`` counts them all."""
     per_pass, _margin, cap = _pass_rows()
     deadline = rc.recycle_release_deadline(columns=2)
-    assert (deadline["cap"], deadline["waits"], deadline["seconds"], deadline["close_s"]) == (
-        cap, 4, cap * per_pass, 4 * cap * per_pass)
+    assert (deadline["cap"], deadline["waits"], deadline["runs"], deadline["seconds"], deadline["close_s"]) == (
+        cap, 4, 2, cap * per_pass, 6 * cap * per_pass)
     block = DoorBlock(RecycleFake(column_drops=True))
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     assert record["ok"], record["error"]
@@ -1023,6 +1025,61 @@ def test_a_column_run_while_the_recycle_iterates_waits_under_the_same_deadline()
     assert record["ok"] and record["result"]["columns"]["Column one"]["runs"] == 1, record["error"]
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass), ("wait_idle", cap * per_pass)]
     assert block.door.release_deadline_s == 120.0
+
+
+class DeadlineSession:
+    """The door's session as a column's run inside the close meets it (``session.deadline``, B-S1's
+    ``hysys/session.py``): notes each deadline's seconds in the block's ``seen`` and the deadline that a call runs
+    inside; ``times_out`` raises ``SessionTimeout`` on leaving, as the session does once it has ended its own HYSYS."""
+
+    def __init__(self, seen: list, times_out: bool = False) -> None:
+        self.seen, self.times_out, self.inside = seen, times_out, None
+
+    @contextmanager
+    def deadline(self, seconds: float):
+        self.seen.append(("deadline", seconds))
+        self.inside = seconds
+        try:
+            yield
+        finally:
+            self.inside = None
+        if self.times_out:
+            raise SessionTimeout(f"no answer within {seconds} s: PID 0 killed")
+
+
+def test_a_columns_own_run_while_the_recycle_iterates_stands_under_the_deadline_in_effect() -> None:
+    """Amendment 87, 87.3: the column's own run inside the close stands under the session's deadline in effect (the
+    door's release deadline, which the close has raised), not under the wall alone; the run and the wait after it
+    under the same seconds, and the door's deadline set back after."""
+    per_pass, _margin, cap = _pass_rows()
+    hysys = RecycleFake(column_drops=True)
+    block = DoorBlock(hysys)
+    block.door.session = session = DeadlineSession(block.seen)
+    column = hysys.cfs["Column one"]
+    inside = []
+    run = column.Run
+    column.Run = lambda: (inside.append(session.inside), run())[-1]
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    assert record["ok"] and record["result"]["columns"]["Column one"]["runs"] == 1, record["error"]
+    assert inside == [cap * per_pass] and session.inside is None
+    assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass), ("deadline", cap * per_pass),
+                          ("wait_idle", cap * per_pass)]
+    assert block.door.release_deadline_s == 120.0
+
+
+def test_a_columns_own_run_that_outlasts_its_deadline_ends_the_close_fatally_and_names_the_deadline() -> None:
+    """The session ends its own HYSYS once the run outlasts the deadline in effect: the close ends in a fatal
+    ``SessionTimeout`` with no undo, the record names the deadline in effect, and the door's deadline is set back."""
+    per_pass, _margin, cap = _pass_rows()
+    hysys = RecycleFake(column_drops=True)
+    block = DoorBlock(hysys)
+    block.door.session = DeadlineSession(block.seen, times_out=True)
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    error = record["error"]
+    assert not record["ok"] and error["class"] == "SessionTimeout" and error["fatal"] is True, error
+    assert error["undo"] == {} and error["released"] and error["activated"]
+    assert ("deadline", cap * per_pass) in block.seen and hysys.cfs["Column one"].runs == 1
+    assert record["release_deadline"]["in_effect_s"] == cap * per_pass and block.door.release_deadline_s == 120.0
 
 
 def test_a_release_that_raises_sets_the_doors_deadline_back_and_the_record_keeps_the_one_in_effect() -> None:
