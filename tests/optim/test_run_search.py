@@ -1161,6 +1161,7 @@ def test_agents_on_through_the_seam(tmp_path, chooser_hook, observer_hook):
     assert summary["agents"]["outcomes"]["A1"]["source"] == "llm"
     assert summary["agents"]["outcomes"]["A3"]["source"] == "llm"
     assert summary["a4"]["format"] == "a-s3-a4-summary-1" and summary["crash_drill"] is None
+    assert summary["a4"]["withheld"] == {}  # the stand-in's summary has no such key: zero
     assert json.loads((run / "agents" / "summary.json").read_text(encoding="utf-8"))["A1"] == {"calls": 1}
     launcher = case.manifest()["invocations"][-1]["launcher"]
     assert launcher["agents"] is True and launcher["try_of_record"] is False
@@ -3139,3 +3140,21 @@ def test_a4s_caps_reach_the_observer_and_need_one(tmp_path, observer_hook):
     other = Case(tmp_path / "plain", budget=10)
     assert other.run(arm="random", a4_max_calls=30) == rs.EXIT_SETTINGS
     assert any(o.startswith("refused: ") and "A4's observer" in o for o in other.output), other.output
+
+
+def test_a4s_withheld_actions_reach_paper_summary_and_an_older_summary_reads_zero(tmp_path):
+    # the advising session's order after A-S3's 01df8e9 (failing first: A4_COUNTS had no
+    # "withheld", so paper_summary.json did not show how often a stop was withheld)
+    def counts(name, summary):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "a4_summary.json").write_text(json.dumps(summary), encoding="utf-8")
+        return rs.a4_counts(folder, "a4_summary.json")
+
+    new = counts("new", {"format": "a-s3-a4-summary-1", "calls": 2, "withheld": {"cluster: stop": 3}})
+    assert new["withheld"] == {"cluster: stop": 3} and new["calls"] == 2
+    old = counts("old", {"format": "a-s3-a4-summary-1", "calls": 2})  # written before 01df8e9
+    assert old["withheld"] == {} and "unreadable" not in old
+    assert old["not_decided"] is None  # a count not named in A4_COUNTS_ABSENT reads as before
+    old["withheld"]["cluster: stop"] = 1  # each summary gets its own zero
+    assert counts("older", {"format": "a-s3-a4-summary-1"})["withheld"] == {}

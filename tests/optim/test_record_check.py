@@ -487,6 +487,29 @@ def test_the_call_log_and_its_links(tmp_path):
     assert "A4 call a4-missing: no accepted live try" in details(record.check(), 2)
 
 
+def test_a4s_withheld_actions_change_no_item(tmp_path):
+    """The advising session's check after A-S3's 01df8e9: an event ``action_withheld`` in
+    a4_events.jsonl and the key ``withheld`` in a4_summary.json change no item's status, as
+    items 2, 6, 7 and 8 select A4's lines by their event and read named keys."""
+    record = Record(tmp_path)
+    withheld = {
+        "event": "action_withheld", "trigger_id": "t2", "kind": "cluster", "action": "stop",
+        "reason": "stop is withheld in the last phase", "phase": "densify", "phase_now": "densify",
+    }
+    record.edit_lines(
+        "search/" + "s" * 64 + "/a4_events.jsonl",
+        lambda lines: lines.extend([
+            {"event": "trigger", "trigger_id": "t2", "kind": "cluster", "eval_ids": [40, 41, 42], "at_eval_id": 42},
+            withheld,
+            {"event": "decision", "trigger_id": "t2", "kind": "cluster", "call_id": "a4-t2", "source": "llm",
+             "fallback_reason": None, "action": "continue"},
+        ]),
+    )
+    record.edit("search/" + "s" * 64 + "/" + rc.A4_SUMMARY, lambda data: data.update(withheld={"cluster: stop": 1}))
+    result = record.check()
+    assert statuses(result) == {1: "tag pending", **{n: "pass" for n in range(2, 9)}}, result
+
+
 def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
     record = Record(tmp_path)
     result = record.check(seams=seams(check_a4=lambda search, run_folder=None: a4_lines(failing=(4,))))
