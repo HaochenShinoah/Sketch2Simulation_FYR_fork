@@ -316,14 +316,17 @@ the column's pressures and its condensing temperature follow one rule (the coola
 
 K_NEAREST = 3
 """Stage 2: at most this many nearest other cards per query (the page's ``k``)."""
-MAX_CARDS_PER_DECISION = 300
+MAX_CARDS_PER_DECISION = 3000
 """A safety net (``RULES.md`` rule 24): the most cards returned for one query. Set at
 three times a case-free bound: the reviewer's ``review`` returns every card of a unit
-kind and of ``any``. The self-check prints the bound for the card file of the commit."""
-MAX_CARDS_PER_CALL = 900
+kind and of ``any``, which can be most of the file (K-S2's fixed list holds 567 rules, the
+largest groups on columns and exchangers; a file of about a thousand cards is expected).
+The self-check checks it against the card file of the commit."""
+MAX_CARDS_PER_CALL = 3000
 """A safety net (``RULES.md`` rule 24): the most cards of one agent call's block. Set at
-three times a case-free bound: every card of the file in one reviewer call (a few hundred
-rules in the two books' tables and lists). Stage-2 cards are cut first."""
+three times a case-free bound: every card of the file in one reviewer call (a file of
+about a thousand cards). Stage-2 cards are cut first. The self-check checks it against
+the card file of the commit."""
 MAX_SENTENCE_CHARS = 300
 """The longest ``text`` of a card, in characters (about fifty words): one sentence in our
 own words with its condition and its numbers; no paragraph of a book fits in it."""
@@ -340,9 +343,10 @@ section 3, item 5). A call of an agent call's few queries alone is one request, 
 the first call of a run, which also embeds every card, gets 60 s per request it sends."""
 EMBED_BATCH = 256
 """The texts per request of the fork's ``embed_texts`` (a copy of its batch size)."""
-MAX_CARDS_IN_FILE = 2000
-"""A safety net: a card file with more cards is refused (the two books' tables and lists
-hold a few hundred rules)."""
+MAX_CARDS_IN_FILE = 3000
+"""A safety net: a card file with more cards is refused. Three times the file expected:
+K-S2's fixed list holds 567 rules in the two books' tables and lists; most rules become
+one card and some several, about a thousand cards."""
 MAX_LABEL_CHARS = 64
 """The longest ``quantity`` and ``unit`` of a card (both reach the prompt; the 27 rows'
 longest quantity has 30 characters)."""
@@ -365,7 +369,7 @@ RELATED_HEADING = (
 """The first line of A1's block of related cards: the tool's cards that are not among the
 handbook rows already shown (section 5, step 2)."""
 BLOCK_END = "End of the handbook cards."
-"""The last line of every card block, under either heading (amendment 121, 121.4, item 5):
+"""The last line of every card block, under either heading (amendment 121, section 4, item 5):
 C-R's prompt audit finds a block by its first and its last line."""
 
 
@@ -784,13 +788,15 @@ class Loaded:
 def on_fixed_list(source: str, locator: str, fixed: Iterable[tuple[str, str]]) -> bool:
     """Whether (``source``, ``locator``) falls under an entry (``source``,
     ``locator_prefix``) of the fixed list: the same source, and a locator that starts with
-    the prefix at a boundary (the next character is no letter, no digit and no dot, so the
-    prefix "Table 4.1" does not cover "Table 4.12 rule 2")."""
+    the prefix followed by one space and then the rule's label (K-S2's form
+    ``<locator_prefix> <rule label>; PDF p. <page>``, the same rule as K-S2's checker). So
+    the prefix "Table 4.1" does not cover "Table 4.12 rule 2", and the prefix alone names no
+    rule. The rest of the form (the label, the page) is the checker's to read."""
     for fixed_source, prefix in fixed:
-        if not prefix or source != fixed_source or not locator.startswith(prefix):
+        if not prefix or source != fixed_source or not locator.startswith(f"{prefix} "):
             continue
-        rest = locator[len(prefix):]
-        if not rest or not (rest[0].isalnum() or rest[0] == "."):
+        label = locator[len(prefix) + 1 :]
+        if label and not label[0].isspace():
             return True
     return False
 
@@ -1000,15 +1006,15 @@ class StandInEmbedder:
 STAND_IN_SOURCE = "stand-in (no book)"
 STAND_IN_PREFIX = "stand-in list"
 FIXTURE_CARDS: tuple[Card, ...] = (
-    *(replace(card, locator=f"{STAND_IN_PREFIX}, rule {n}") for n, card in enumerate(STAND_IN_CARDS, start=1)),
+    *(replace(card, locator=f"{STAND_IN_PREFIX} rule {n}") for n, card in enumerate(STAND_IN_CARDS, start=1)),
     Card("SI-08", "cooler", "outlet_temperature", "A made-up rule for tests on a made-up coolant limit.",
-         "made_up_limit", "C", None, None, 40.0, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 8"),
+         "made_up_limit", "C", None, None, 40.0, STAND_IN_SOURCE, f"{STAND_IN_PREFIX} rule 8"),
     Card("SI-09", "heater", "pressure_drop", "A made-up rule for tests on a made-up drop.",
-         "made_up_drop", "kPa", 10.0, 60.0, None, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 9"),
+         "made_up_drop", "kPa", 10.0, 60.0, None, STAND_IN_SOURCE, f"{STAND_IN_PREFIX} rule 9"),
     Card("SI-10", "heater", "duty", "A made-up rule for tests from a list that is not on the fixed list.",
-         "made_up_duty", "-", None, None, None, STAND_IN_SOURCE, "another list, rule 1"),
+         "made_up_duty", "-", None, None, None, STAND_IN_SOURCE, "another list rule 1"),
     Card("SI-11", "pump", "efficiency", "A made-up rule for tests that stands in the file of rules left out.",
-         "made_up_efficiency", "-", None, None, 0.7, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 11"),
+         "made_up_efficiency", "-", None, None, 0.7, STAND_IN_SOURCE, f"{STAND_IN_PREFIX} rule 11"),
 )
 """Made-up cards for the fixture files of tests and the self-check: the seven stand-in
 cards on a made-up fixed list, two more (a cooler's outlet temperature, a heater's
@@ -1033,7 +1039,7 @@ def write_fixture_files(folder: Path | str, cards: Sequence[Card] = FIXTURE_CARD
 
     write(paths[0], CARD_COLUMNS, ([getattr(card, name) for name in CARD_COLUMNS] for card in cards))
     write(paths[1], SOURCE_COLUMNS, [(STAND_IN_SOURCE, STAND_IN_PREFIX, 11, 9, 1, "made up for tests")])
-    write(paths[2], LEFT_OUT_COLUMNS, [(STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 11", "not a rule for design")])
+    write(paths[2], LEFT_OUT_COLUMNS, [(STAND_IN_SOURCE, f"{STAND_IN_PREFIX} rule 11", "not a rule for design")])
     return paths
 
 
@@ -1171,7 +1177,7 @@ query's index in its agent call and the number of queries of the call; the query
 fields (a field that is not an identifier is written as null); the unit kind and the
 topic it looked under; the problem that kept it from any card; the cards returned and
 shown, each ``card_id``, ``stage`` and ``score``; the ids cut by a cap; the settings
-``k`` and the two caps (amendment 121, 121.4, item 5); ``mode``; the embedding model; the
+``k`` and the two caps (amendment 121, section 4, item 5); ``mode``; the embedding model; the
 embedding call's deadline and latency in seconds (null when no call was made) and its
 error (or why no call ran); the number of texts the call embedded; the card file's
 SHA-256; the card file's error; the number of cards the loader refused."""
@@ -1542,10 +1548,10 @@ def retrieve(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
     return HandbookTool()(ctx, agent, queries)
 
 
-# -- what each wired agent calls (K-S1's row, task 3; the page, section 5; amendment 121.4) -----
+# -- what each wired agent calls (K-S1's row, task 3; the page, section 5; amendment 121, section 4) -----
 #
 # A call site imports this module inside its function, only when the switch names its
-# agent, and catches every exception of that import itself (121.4, item 3):
+# agent, and catches every exception of that import itself (amendment 121, section 4, item 3):
 #
 #     cards = None
 #     if "basis" in ctx.cards:
@@ -1567,7 +1573,7 @@ class AgentCards:
     - ``block``: the card block for the user prompt; "" when no card is shown (the prompt
       is then today's);
     - ``ids``: the ids the model may name, the enum of its field ``cards``; empty: the field
-      is left out and the schema is today's (121.4, item 2; :meth:`schema`);
+      is left out and the schema is today's (amendment 121, section 4, item 2; :meth:`schema`);
     - ``fields``: the ids per field where the agent has more than one field ``cards`` (the
       basis agent: ``package`` and ``column``) or a block of part of its ids (A1:
       ``related``, the ids of its block of related cards);
@@ -1607,7 +1613,7 @@ def agent_on(ctx: Any, agent: str) -> bool:
 
 def failed_cards(agent: str, error: BaseException | str) -> AgentCards:
     """What a call site uses after a failure of the retrieval: no block, no id, and the
-    record ``{"error": <the error's class>}`` (121.4, item 3)."""
+    record ``{"error": <the error's class>}`` (amendment 121, section 4, item 3)."""
     name = error if isinstance(error, str) else type(error).__name__
     return AgentCards(
         agent=agent,
@@ -1659,7 +1665,7 @@ def _agent_cards(
             inputs=inputs_of(got),
             retrieval=got,
         )
-    except Exception as error:  # a retrieval never fails a run (121.4, item 3)
+    except Exception as error:  # a retrieval never fails a run (amendment 121, section 4, item 3)
         return failed_cards(agent, error)
 
 
@@ -1686,7 +1692,7 @@ def basis_cards(
 def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
     """Step 3 (the reviewer): one query per unit kind of the case, with the decision
     ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the case's
-    units, 121.4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the cards'
+    units, amendment 121, section 4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the cards'
     numbers, which count as input numbers."""
     queries = reviewer_queries(hysys_types)
     return _agent_cards(ctx, "reviewer", queries, lambda got: (got.block, got.ids, {}, got.ids))
@@ -1722,7 +1728,7 @@ def builder_cards(ctx: Any, instances: Iterable[tuple[str, str]]) -> AgentCards 
 def with_cards_field(schema: Mapping[str, Any], ids: Sequence[str]) -> dict[str, Any]:
     """A copy of an object schema with the field ``cards`` (:func:`cards_schema` of ``ids``)
     added to its ``properties`` and its ``required``, for a per-call copy of a strict schema;
-    when ``ids`` is empty, a plain copy (121.4, item 2: a call that shows no card keeps
+    when ``ids`` is empty, a plain copy (amendment 121, section 4, item 2: a call that shows no card keeps
     today's schema). The given schema is never changed."""
     out = json.loads(json.dumps(schema))
     fragment = cards_schema(ids)

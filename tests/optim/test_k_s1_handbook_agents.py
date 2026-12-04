@@ -1,5 +1,5 @@
 """Stand-in tests of what each wired agent calls (stream K-S1, task 3; briefs/HANDBOOK_RAG_2026-12-04.md,
-section 5; amendment 121, 121.4, items 2 and 3): basis_cards, reviewer_cards, a1_cards and builder_cards.
+section 5; amendment 121, section 4, items 2 and 3): basis_cards, reviewer_cards, a1_cards and builder_cards.
 
 The cards are the module's made-up stand-in cards, which name no process, no product and no species;
 no service is called and no file is written, except where a test runs the tool over made-up files in
