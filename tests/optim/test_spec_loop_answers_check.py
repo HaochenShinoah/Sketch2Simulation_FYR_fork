@@ -42,6 +42,18 @@ def _a_place(where: str) -> bool:
     return where == "sheet" or answers.problem_where(where) == where
 
 
+RESOLVED = "Peng Robinson"
+"""A package that ``d0_driver.resolve_package`` resolves (one of its six spellings once
+lower-cased); the made-up sheet's own, ``Package-X``, is none."""
+
+
+def _with_package(value) -> dict:
+    """The made-up sheet with the value of its package entry set to ``value``."""
+    sheet = _sheet(_source())
+    sheet["property_package"]["value"] = value
+    return sheet
+
+
 def _basis_on_a_temperature() -> dict:
     sheet = _sheet(_source())
     entry = sheet["values"][1]
@@ -95,7 +107,7 @@ def test_the_loaders_callers_get_what_they_got_before(tmp_path):
 
 
 def test_a_sheet_that_loads_ends_with_exit_0_and_prints_nothing(tmp_path, capsys):
-    path = _write(tmp_path, _sheet(_source()))
+    path = _write(tmp_path, _with_package(RESOLVED))
 
     assert answers.main(["check", str(path)]) == 0
     assert capsys.readouterr() == ("", "")
@@ -162,9 +174,89 @@ def test_distinctive_values_of_the_sheet_reach_neither_stdout_nor_stderr(tmp_pat
 
 
 def test_the_command_runs_as_a_child_process_on_a_sheet_that_loads(tmp_path):
-    done = _child("check", str(_write(tmp_path, _sheet(_source()))))
+    done = _child("check", str(_write(tmp_path, _with_package(RESOLVED))))
 
     assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+
+
+# -- the package (amendment 70, 70.7, item 1 (a); FIRST_ATTEMPT_RISKS.md, F3-1) ---------
+
+
+def test_a_package_that_d0_does_not_resolve_refuses_the_sheet_at_the_check(
+    tmp_path, capsys
+):
+    """A sheet that loads but names a package that ``resolve_package`` refuses ends with
+    the fixed code and one line, its value nowhere in the output: stage checks then
+    stops the chain before the fork, and not stage basis after it."""
+    sheet = _with_package("Package-QZ7411")
+    assert answers.check_answers(sheet) == []  # the loader alone takes it
+
+    code = answers.main(["check", str(_write(tmp_path, sheet))])
+
+    out, err = capsys.readouterr()
+    assert code == answers.CHECK_REFUSED
+    assert _lines(out) == [{"code": "value", "where": "property_package"}]
+    assert err == "" and "QZ7411" not in out
+    assert _a_place("property_package") and "value" in LOADER_CODES
+
+
+def test_the_same_refusal_from_the_child_process(tmp_path):
+    done = _child("check", str(_write(tmp_path, _with_package("Package-QZ7412"))))
+
+    assert done.returncode == answers.CHECK_REFUSED
+    assert _lines(done.stdout) == [{"code": "value", "where": "property_package"}]
+    assert done.stderr == "" and "QZ7412" not in done.stdout
+
+
+def test_every_spelling_that_d0_resolves_passes_and_not_given_is_not_held(
+    tmp_path, capsys
+):
+    from sketch2sim.optim.spec_loop import d0_driver
+
+    for i, key in enumerate(sorted(d0_driver.PACKAGE_ALIASES)):
+        for spelling in (key, key.upper(), f"  {key.title()} "):
+            path = _write(tmp_path, _with_package(spelling), f"sheet{i}.json")
+            assert answers.main(["check", str(path)]) == 0, spelling
+    sheet = _sheet(_source())
+    sheet["property_package"] = answers.NOT_GIVEN
+    assert answers.main(["check", str(_write(tmp_path, sheet))]) == 0
+    assert capsys.readouterr() == ("", "")
+
+
+def test_a_default_package_row_is_not_held_and_ends_with_exit_0(tmp_path, capsys):
+    """A package entry given as a DEFAULT row (no value, a rule) loads; the check holds
+    no package for it, as before the package check, and leaves its rule to stage checks's
+    own check of the rules (the review of c0efd1e6, nit 2)."""
+    sheet = _sheet(_source())
+    entry = sheet["property_package"]
+    entry.pop("value", None)
+    entry.pop("source_ref", None)
+    entry.update(source="DEFAULT", rule="QZ-RULE-7")
+    path = _write(tmp_path, sheet)
+    assert answers.load_answers(path).data["property_package"]["rule"] == "QZ-RULE-7"
+
+    assert answers.check_lines(path) == []
+    assert answers.main(["check", str(path)]) == 0
+    assert capsys.readouterr() == ("", "")
+
+
+def test_the_package_is_held_by_the_function_that_basis_and_d0_read_it_by(
+    tmp_path, monkeypatch
+):
+    from sketch2sim.optim.spec_loop import d0_driver
+
+    asked = []
+
+    def resolve(name):
+        asked.append(name)
+        raise d0_driver.UnknownPackage("made up", [])
+
+    monkeypatch.setattr(d0_driver, "resolve_package", resolve)
+    path = _write(tmp_path, _with_package(RESOLVED))
+
+    assert answers.check_lines(path) == [{"code": "value", "where": "property_package"}]
+    assert asked == [RESOLVED]
+    assert answers.package_resolves(RESOLVED) is False
 
 
 def test_each_line_is_an_object_with_exactly_the_keys_code_and_where(tmp_path, capsys):

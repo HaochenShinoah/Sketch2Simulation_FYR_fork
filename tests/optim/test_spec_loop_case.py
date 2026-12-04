@@ -187,6 +187,79 @@ def test_the_answers_fill_the_slots_by_rule(crop):
     assert [u["id"] for u in mapped.unmapped] == ["a17", "a20", "a22"]
 
 
+def _feed_relabelled(sheet: fmt.AnswerSheet, label: str, other: str) -> fmt.AnswerSheet:
+    """The sheet with each answer at the feed stream ``label`` placed at ``other``."""
+    data = copy.deepcopy(dict(sheet.data))
+    for entry in data["values"]:
+        loc = entry.get("location") or {}
+        if loc.get("kind") == "stream" and loc.get("role") == "feed":
+            if loc.get("label") == label:
+                loc["label"] = other
+    return fmt.AnswerSheet(path=sheet.path, sha256=sheet.sha256, data=data)
+
+
+def test_a_feed_answer_by_the_feeds_key_or_name_fills_the_feeds_slots(crop):
+    """Amendment 70, 70.7, item 1 (c) (FIRST_ATTEMPT_RISKS.md, F3-5): a feed answer
+    whose label is not the feed's own label is met to the feed by ``match_stream``, as
+    other streams' answers are: by the fork's key or by the stream's name. The slots and
+    the derivations are those of the feed's own label."""
+    case, instances = _case(crop)
+    record, build, view, sheet = crop
+    ids = {i.id for i in instances}
+    before = cs.answers_by_slot(case, sheet, build, slot_ids=ids)
+    (label,) = set(case.feeds.values())  # the stand-in's one feed
+    (key,) = [k for k, name in build.streams.items() if case.feeds.get(name) == label]
+    assert key != label and any(slot.startswith(f"{label}:") for slot in before.by_slot)
+    for other in (key, build.streams[key], build.streams[key].upper()):
+        assert other not in set(case.feeds.values())
+        moved = _feed_relabelled(sheet, label, other)
+        assert moved.data != sheet.data
+        after = cs.answers_by_slot(case, moved, build, slot_ids=ids)
+        assert _ids(after) == _ids(before), other
+        assert after.unmapped == before.unmapped
+
+
+def test_an_answer_under_the_feeds_own_label_wins_over_one_met_by_match_stream(crop):
+    """Two answers for one feed slot, one under the feed's own label and one under the
+    fork's key of the feed: the one under the feed's own label fills the slot in either
+    order, and the other is listed in ``unmapped`` (the review of c0efd1e6, nit 1)."""
+    case, instances = _case(crop)
+    record, build, view, sheet = crop
+    ids = {i.id for i in instances}
+    (label,) = set(case.feeds.values())
+    (key,) = [k for k, name in build.streams.items() if case.feeds.get(name) == label]
+    before = cs.answers_by_slot(case, sheet, build, slot_ids=ids)
+    slot = next(s for s in _ids(before) if s.startswith(f"{label}:"))
+    own = next(
+        e for e in sheet.data["values"] if str(e.get("id")) == _ids(before)[slot]
+    )
+    other = copy.deepcopy(dict(own))
+    other["id"] = "qz91"
+    other["location"] = dict(other["location"], label=key)
+    for first_own in (True, False):
+        data = copy.deepcopy(dict(sheet.data))
+        values = list(data["values"])
+        values.insert(values.index(own) + (1 if first_own else 0), other)
+        data["values"] = values
+        both = fmt.AnswerSheet(path=sheet.path, sha256=sheet.sha256, data=data)
+        after = cs.answers_by_slot(case, both, build, slot_ids=ids)
+        assert _ids(after) == _ids(before), first_own
+        assert "qz91" in {u["id"] for u in after.unmapped}
+
+
+def test_a_feed_answer_that_meets_no_feed_still_fills_nothing(crop):
+    case, instances = _case(crop)
+    record, build, view, sheet = crop
+    ids = {i.id for i in instances}
+    before = cs.answers_by_slot(case, sheet, build, slot_ids=ids)
+    (label,) = set(case.feeds.values())
+    moved = _feed_relabelled(sheet, label, "QZ-404")
+    after = cs.answers_by_slot(case, moved, build, slot_ids=ids)
+    gone = {slot for slot in _ids(before) if slot.startswith(f"{label}:")}
+    assert gone and not gone & set(_ids(after))
+    assert {u["id"] for u in after.unmapped} > {u["id"] for u in before.unmapped}
+
+
 def test_the_fallback_fills_every_slot_but_those_the_loop_or_the_filler_owns(crop):
     case, instances = _case(crop)
     record, build, view, sheet = crop

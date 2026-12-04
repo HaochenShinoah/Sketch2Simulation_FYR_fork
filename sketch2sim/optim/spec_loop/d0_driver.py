@@ -1577,9 +1577,18 @@ def _check_energy_units(
 
 
 def _column_answer(sheet: AnswerSheet, key: str, build: ForkBuild) -> Mapping[str, Any]:
-    for col in sheet.data["columns"]:
+    """The sheet's entry of the column ``key``: the one whose label :func:`match_unit`
+    gives as ``key``; else, when the fork's build holds this one column and the sheet one
+    column entry, that entry, as stage basis takes the stage count
+    (``basis_agent.sheet_column``), so that an answered condenser type is not dropped
+    when the label fails ``match_unit`` (amendment 70, 70.7, item 1 (d)); else none."""
+    entries = [c for c in sheet.data["columns"] if isinstance(c, Mapping)]
+    for col in entries:
         if match_unit(build, col["label"]) == key:
             return col
+    columns = {k for k, u in build.units.items() if u.type in COLUMN_TYPES}
+    if len(entries) == 1 and columns | set(build.column_products) == {key}:
+        return entries[0]
     return {}
 
 
@@ -1595,7 +1604,8 @@ def hysys_stages(n_stages: int, feed_stage: int, partial: bool) -> tuple[int, in
 
 def condenser_type(build: ForkBuild, column: str, sheet: AnswerSheet) -> str:
     """Total when the fork's record shows no overhead vapour product, partial otherwise
-    (amendment 4, item 4); an answered condenser type wins."""
+    (amendment 4, item 4); an answered condenser type wins (the sheet's column entry:
+    :func:`_column_answer`)."""
     answer = _column_answer(sheet, column, build).get("condenser_type")
     if isinstance(answer, Mapping):
         return str(answer["value"])

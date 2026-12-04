@@ -821,6 +821,121 @@ def test_a_missing_step_module_or_reactions_file_is_a_named_stop(given, code, as
     assert stop.value.questions
 
 
+def _plan_deps(tmp_path: Path, reactions: Path) -> stage.LoopDeps:
+    def no_session(log):  # the plan opens no session
+        raise AssertionError("a session was asked for")
+
+    return stage.LoopDeps(
+        session_factory=no_session,
+        image=tmp_path / "drawing.png",
+        settings=tmp_path / "settings.xlsx",
+        reactions=reactions,
+    )
+
+
+class LawSteps(ReactionSteps):
+    """The stand-in with two reactions and a ``build_law`` that refuses the second, by
+    R-S1's error (its ``problems``) or by a plain ValueError (its text)."""
+
+    def __init__(self, problems: bool = True):
+        super().__init__()
+        self.problems = problems
+
+    def read_reactions(self, path):
+        self.calls.append(("read_reactions", {"path": str(path)}))
+        return (Named("Rxn-QZ1"), Named("Rxn-QZ2")), ()
+
+    def build_law(self, reaction):
+        self.calls.append(("build_law", {"name": reaction.name}))
+        if reaction.name != "Rxn-QZ2":
+            return object()
+        if not self.problems:
+            raise ValueError("Rxn-QZ2: no rule reads this law: which law is it?")
+        error = ValueError("made up")
+        error.problems = ("Rxn-QZ2: rate per 'mass': no rule yet", "which basis?")
+        raise error
+
+
+class Named:
+    def __init__(self, name: str):
+        self.name = name
+
+
+@pytest.mark.parametrize("problems", [True, False])
+def test_a_law_that_r_s1s_step_does_not_build_is_a_named_stop_before_hysys(
+    tmp_path, problems
+):
+    """Amendment 70, 70.7, item 1 (b) (FIRST_ATTEMPT_RISKS.md, F3-2): each reaction of
+    the file goes through R-S1's ``build_law`` before HYSYS; a refusal is the named stop
+    ``reaction_law``, one question per refused reaction, not free rounds that each
+    reaction part refuses in its session."""
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    steps = LawSteps(problems)
+    deps = _plan_deps(tmp_path, tmp_path / "reactions.json")
+
+    with pytest.raises(stage.LoopStop) as stop:
+        stage.long_order_plan(record, deps, steps, None)
+
+    assert stop.value.code == "reaction_law"
+    (question,) = stop.value.questions
+    assert question["about"] == "Rxn-QZ2" and question["id"] == "q_reaction_law_Rxn-QZ2"
+    assert question["file"] == str(deps.reactions)
+    if problems:
+        assert question["asked"] == "Rxn-QZ2: rate per 'mass': no rule yet which basis?"
+    else:
+        assert question["asked"] == "Rxn-QZ2: no rule reads this law: which law is it?"
+    assert "Rxn-QZ2" in str(stop.value) and "Rxn-QZ1" not in str(stop.value)
+    assert [c[0] for c in steps.calls] == ["read_reactions", "build_law", "build_law"]
+
+
+def test_a_step_without_build_law_or_with_laws_it_builds_gives_the_plan(tmp_path):
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    deps = _plan_deps(tmp_path, tmp_path / "reactions.json")
+
+    plan = stage.long_order_plan(record, deps, ReactionSteps(), None)  # no build_law
+    assert plan.beds == ["Bed-QZ"] and plan.reactions == ()
+
+    class Builds(LawSteps):
+        def build_law(self, reaction):
+            return object()
+
+    plan = stage.long_order_plan(record, deps, Builds(), None)
+    assert [r.name for r in plan.reactions] == ["Rxn-QZ1", "Rxn-QZ2"]
+    assert stage.refused_laws(Builds(), plan.reactions) == []
+
+
+def test_r_s1s_own_build_law_refuses_a_rate_per_catalyst_mass_before_hysys(tmp_path):
+    """The same through R-S1's module and the reactions format, where this tree has it:
+    a rate per catalyst mass passes ``read_reactions`` and is refused by ``build_law``
+    (its text names the basis)."""
+    real = _real("reaction_step")
+    if real is None:
+        pytest.skip("R-S1's reaction_step is not on this tree")
+    from . import r_s1_helpers as h
+
+    good = json.loads(h.reaction().model_dump_json())
+    other = json.loads(h.reaction(rate_basis="catalyst_mass").model_dump_json())
+    other["name"] = "Rxn-QZ2"
+    path = tmp_path / "reactions.json"
+
+    def write(reactions):
+        data = {"format": real.FORMAT, "case": "made-up", "version": 1}
+        data.update(reactions=reactions, limits=[])
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    deps = _plan_deps(tmp_path, path)
+    write([good, other])
+    with pytest.raises(stage.LoopStop) as stop:
+        stage.long_order_plan(record, deps, real, None)
+    assert stop.value.code == "reaction_law"
+    assert [q["about"] for q in stop.value.questions] == ["Rxn-QZ2"]
+    assert "catalyst_mass" in stop.value.questions[0]["asked"]
+    write([good])
+    plan = stage.long_order_plan(record, deps, real, None)
+    assert [r.name for r in plan.reactions] == [good["name"]]
+
+
 def test_a_listed_recycle_without_its_place_in_the_handle_table_stops(long_chain):
     del long_chain.record["handle_table"]["units"]["RCY-2"]
     path = next((long_chain.folder / "d0").glob("*/d0_record.json"))

@@ -12,7 +12,10 @@ overhead vapour leaves by: ``integrated_via`` of its overhead outlet).
 :func:`answers_by_slot` maps the sheet's answers to the slots they fill (slot ids are
 ``<label>:<slot>``), by these rules, each an arithmetic or a lookup, never a value:
 
-- a feed stream's temperature, pressure, flow and composition to the feed's slots;
+- a feed stream's temperature, pressure, flow and composition to the feed's slots: the
+  feed whose label is the answer's label, else the feed that ``match_stream`` gives for
+  it, as for other streams (amendment 70, 70.7, item 1 (c)); an answer under the feed's
+  own label fills its slot before one that ``match_stream`` meets to it;
 - a temperature or pressure at a unit's outlet, or at the stream a unit produces, to
   that unit's outlet slot; a pressure drop at a unit to its pressure-drop slot;
 - the product's purity to the column's final purity specification;
@@ -401,6 +404,13 @@ def answers_by_slot(
             if key:
                 produced_by[key] = unit.label
     feed_labels = set(case.feeds.values())
+    # amendment 70, 70.7, item 1 (c): a feed answer whose label is no feed's own label
+    # is met to a feed as other streams' answers are, by match_stream, among the feeds
+    feed_by_key = {
+        key: case.feeds[name]
+        for key, name in build.streams.items()
+        if name in case.feeds
+    }
     column = case.column_label
     overhead_key = (build.column_products.get(column or "", {}) or {}).get(
         "overhead_vapour"
@@ -427,15 +437,16 @@ def answers_by_slot(
             continue
         if loc.get("kind") == "stream":
             key = match_stream(build, label)
-            if loc.get("role") == "feed" and label in feed_labels:
+            feed = label if label in feed_labels else feed_by_key.get(key or "")
+            if loc.get("role") == "feed" and feed is not None:
                 slot = {
                     "temperature": "temperature",
                     "pressure": "pressure",
                     "flow": "molar_flow",
                     "composition": "composition",
                 }.get(quantity)
-                if slot:
-                    by_slot[f"{label}:{slot}"] = dict(entry)
+                if slot and (feed == label or f"{feed}:{slot}" not in by_slot):
+                    by_slot[f"{feed}:{slot}"] = dict(entry)
                 continue
             if key and key == overhead_key and quantity == "pressure":
                 top = dict(entry)
