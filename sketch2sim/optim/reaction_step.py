@@ -114,6 +114,9 @@ FIRST_BASE_ABSENT = "first_base_component_absent"
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
+"""The ``ref`` of a later bed's volume in mode build where the builder agent gives none and no first volume follows
+from a rate at the bed's inlet (it holds at most a trace of every base component): the volume that the step first
+wrote for the bed before it (its step 3), which a later rewrite of that bed's volume does not change."""
 SHORT_OF_BAND = ("base_component_converted", "exit_no_closer", "exit_levelling_off", USED_UP)
 """Why a bed met short of its band cannot come closer at its present feed (each bed's ``short_of_band``, None for every
 other bed), its exit having levelled off: a trial inside its limit converted at least the row BED-CONV-FULL of the
@@ -870,9 +873,9 @@ def _execute(
     clash = [law.reaction for law in laws if law.reaction in present]
     if clash:
         raise ReactionStepError(f"the case already holds reactions named {clash}")
-    held = {}
+    held, ops = {}, {}
     for bed in beds:
-        op = io.operation(bed.name)
+        op = ops[bed.name] = io.operation(bed.name)
         held[bed.name] = {
             "tubes": io.call("pfr.NumberOfTubes.get", lambda op=op: op.NumberOfTubes, name=bed.name),
             "void_fraction": io.call("pfr.VoidFraction.get", lambda op=op: op.VoidFraction, name=bed.name),
@@ -883,11 +886,15 @@ def _execute(
         }
         if _known(held[bed.name]["void_fraction"]) != 1.0:
             raise ReactionStepError(f"{bed.name}: the void fraction reads {held[bed.name]['void_fraction']!r}, not 1: the law's volume is not the bed's")
+    # the first volumes before any write, so that a reactor whose first bed holds no base component stops with the
+    # case as it was (the review of (b), its finding 2)
+    first, given_beds, previous_beds = _first_volumes(io, laws, beds, bed_params, order, density, trace)
+    for bed in beds:
         wanted = (bed_params.get(bed.name) or {}).get("segments")
         if wanted is not None and not _same(held[bed.name]["segments"], wanted):
-            io.put(op, "pfr", "NumberOfSegments", int(wanted), source="llm", ref=f"params.beds.{bed.name}.segments", name=bed.name)
+            io.put(ops[bed.name], "pfr", "NumberOfSegments", int(wanted), source="llm", ref=f"params.beds.{bed.name}.segments",
+                   name=bed.name)
             io.block.wait_idle()
-    first = _first_volumes(io, laws, beds, bed_params, order, density, trace)
     # 2. the reaction set, one basis change under the hold
     io.hold()
     io.start_change(bm)
@@ -932,7 +939,7 @@ def _execute(
     for bed in beds:
         op = io.operation(bed.name)
         given = (bed_params.get(bed.name) or {}).get("volume_m3") is not None
-        rule = PREVIOUS_VOLUME_RULE if bed.name in first["previous"] else FIRST_VOLUME_RULE
+        rule = PREVIOUS_VOLUME_RULE if bed.name in previous_beds else FIRST_VOLUME_RULE
         geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name], given, rows,
                                        rule)
         io.writes += 1
@@ -973,7 +980,7 @@ def _execute(
     results = []
     reacted = False
     for i, bed in enumerate(beds):
-        if i and bed.name not in first["given"]:
+        if i and bed.name not in given_beds:
             inlet = io.state(bed.inlet, order, density)
             if inlet["known"] and _no_reaction(inlet, laws, trace) != "none":
                 first[bed.name] = first_volume(laws, inlet)
@@ -1002,7 +1009,9 @@ def _execute_closed_loop(
     """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
     the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
     budget as mode ``build``; after each pass every bed is read again (the snapshot); another pass while a bed is off
-    its band, at most ``cap`` passes. The last snapshot is the result. Each finished pass, and each trial as it is
+    its band, at most ``cap`` passes, and none after a pass in which every bed ended
+    ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
+    reads otherwise; its beds stay off). The last snapshot is the result. Each finished pass, and each trial as it is
     made, also goes into ``progress``, which the record keeps when an error ends the step."""
     progress = {"passes": [], "trials": []} if progress is None else progress
     groups = reactor_beds(d0_record)
@@ -1109,18 +1118,24 @@ def _target(limits: Sequence[Limit], unit_id: str) -> Limit | None:
     return found[0] if found else None
 
 
-def _first_volumes(io: _Steps, laws, beds, bed_params, order, density, trace: float) -> dict[str, Any]:
-    """Each bed's first volume: the one given; else, for the first bed, the first-volume rule at its inlet; else the
-    first volume of the bed before it (``previous``; mode build replaces it by the rule at the bed's own inlet where a
-    reaction can run there). A first bed whose inlet holds at most a trace of every reaction's base component is a named
-    stop before the set is made: no reaction can run in the reactor."""
-    out: dict[str, Any] = {"given": set(), "previous": set()}
+def _first_volumes(io: _Steps, laws, beds, bed_params, order, density,
+                   trace: float) -> tuple[dict[str, float], set[str], set[str]]:
+    """Each bed's first volume, by bed name, with the beds whose volume is given and those that take the first volume
+    of the bed before them: the volume given; else, for the first bed, the first-volume rule at its inlet; else the
+    first volume of the bed before (mode build replaces it by the rule at the bed's own inlet where a reaction can run
+    there). Reads only. Where the first bed has no volume given and its inlet holds at most a trace of every
+    reaction's base component, a named stop before any write: no reaction can run in that bed, and the step meets no
+    reactor whose first bed holds none of it, also where the base component enters at a later bed. With a volume given,
+    such a first bed ends ``no_base_component_reaches_the_reactor`` and is not met."""
+    out: dict[str, float] = {}
+    given_beds: set[str] = set()
+    previous_beds: set[str] = set()
     previous = None
     for i, bed in enumerate(beds):
         given = (bed_params.get(bed.name) or {}).get("volume_m3")
         if given is not None:
             out[bed.name] = float(given)
-            out["given"].add(bed.name)
+            given_beds.add(bed.name)
         elif i == 0:
             inlet = io.state(bed.inlet, order, density)
             if not inlet["known"]:
@@ -1131,14 +1146,15 @@ def _first_volumes(io: _Steps, laws, beds, bed_params, order, density, trace: fl
                 raise ReactionStepError(
                     f"{NO_BASE}: the inlet {bed.inlet!r} of the reactor's first bed {bed.name} holds at most a trace of "
                     f"each reaction's base component (mole fractions {fractions}; a trace is at most {trace}, the row "
-                    f"{TRACE_ROW} of step_defaults.csv), so no reaction can run in the reactor: the step made no "
-                    "reaction set and sized no bed. Which stream brings the base component to the reactor?")
+                    f"{TRACE_ROW} of step_defaults.csv), so no reaction can run in that bed, and the step meets no "
+                    "reactor whose first bed holds none of it: the step wrote nothing, made no reaction set and sized "
+                    "no bed. Which stream brings the base component to the reactor?")
             out[bed.name] = first_volume(laws, inlet)
         else:
             out[bed.name] = previous
-            out["previous"].add(bed.name)
+            previous_beds.add(bed.name)
         previous = out[bed.name]
-    return out
+    return out, given_beds, previous_beds
 
 
 def _geometry(io: _Steps, op: Any, bed: Bed, values: Mapping[str, Any], held: Mapping[str, Any], volume: float,

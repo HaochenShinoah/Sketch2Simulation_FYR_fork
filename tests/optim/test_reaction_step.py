@@ -975,7 +975,7 @@ def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: st
 
 @pytest.mark.parametrize("case", list(SEARCH_END))
 def test_each_bed_says_why_its_search_ended(case: str) -> None:
-    """Condition (b): one key, ``search_end``, with one of six values. With a limit, and on these stand-ins (every bed
+    """Condition (b): one key, ``search_end``, with one of ``SEARCH_ENDS``. With a limit, and on these stand-ins (every bed
     reacts, and a trial tried again reads the same), the bed's sizing is met (``met`` in mode build, ``sizing_met`` in
     mode closed_loop) exactly where it says ``in_band``, or where it ends short of its band and cannot come closer
     (``MET_SHORT``). In mode closed_loop each pass's beds carry it, and each bed of the result carries its last
@@ -1635,9 +1635,18 @@ def test_the_trace_row_is_an_operational_limit_and_check_params_names_a_bad_one(
     d0, rxn = h.d0_record(ONE_BED), [h.reaction()]
     assert rs.check_params({}, d0, rxn, defaults=rows) == []
     without = {k: v for k, v in rows.items() if k != rs.TRACE_ROW}
-    for bad in (without, {**rows, rs.TRACE_ROW: {**row, "value": "1"}}, {**rows, rs.TRACE_ROW: {**row, "value": "-0.1"}}):
+    for bad in (without, *({**rows, rs.TRACE_ROW: {**row, "value": v}} for v in ("1", "-0.1", "nan", "a trace"))):
         problems = rs.check_params({}, d0, rxn, defaults=bad)
         assert len(problems) == 1 and rs.TRACE_ROW in problems[0], problems
+
+
+def test_a_mole_fraction_exactly_at_the_trace_counts_as_none_and_one_just_above_it_does_not() -> None:
+    """The review of (b), its finding 6: "at most a trace" includes the trace itself. A trace of a quarter keeps the
+    arithmetic exact; an inlet with no flow reads as not known."""
+    laws = [rs.build_law(h.reaction())]
+    assert rs._no_reaction({"flows": {"Comp-A": 1.0, "Comp-B": 3.0, "Comp-C": 0.0}}, laws, 0.25) == "none"
+    assert rs._no_reaction({"flows": {"Comp-A": 1.0, "Comp-B": 2.5, "Comp-C": 0.0}}, laws, 0.25) is None
+    assert rs._no_reaction({"flows": {"Comp-A": 0.0, "Comp-B": 0.0, "Comp-C": 0.0}}, laws, 0.25) is None
 
 
 def test_an_inlet_with_a_trace_of_every_base_component_holds_none_and_the_first_one_alone_is_absent() -> None:
@@ -1703,20 +1712,37 @@ def test_with_no_base_component_and_no_volume_given_the_step_stops_by_its_name_b
         assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].ReactionSet is None  # it stopped before the set
 
 
+def test_with_no_base_component_and_no_volume_given_the_step_stops_before_any_write() -> None:
+    """The review of (b), its finding 2: the stop leaves the case as it was, also where the parameters ask for another
+    number of segments; with the base component in the feed, the same parameters are written."""
+    params = {"beds": {"Bed-A": {"segments": 7}}}
+    hysys, block, record = _used_up(ONE_BED, 0.0, params)
+    assert not record["ok"] and record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+    assert not [e for e in block.log if e.get("access") == "put"]
+    assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].NumberOfSegments == 20  # the fixture's own
+    hysys, block, record = _used_up(ONE_BED, 0.02, params)
+    assert [e["value"] for e in block.log if e.get("member") == "NumberOfSegments" and e.get("access") == "put"] == [7]
+    assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].NumberOfSegments == 7
+
+
 def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_closed_loop() -> None:
-    """The loop's feed comes to bring none of the base component: the pass runs no search, no bed is met, and the
-    passes end after it (it wrote nothing); the result is neither met nor settled, also where the exit lies in the band."""
-    for T in (300.0, 339.0):
-        hysys, block, built = _used_up(ONE_BED, 0.02, _given(9.0))
-        assert built["ok"], built["error"]
-        hysys.step_case.Flowsheet.MaterialStreams.items["Feed-1"].set(T, 900.0, {"Comp-A": 0.0, "Comp-B": 0.05})
-        hysys.step_solve()
-        record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
-        assert record["error"] is None and not record["ok"], record["error"]
-        result = record["result"]
-        [bed] = result["beds"]
-        assert not result["met"] and not result["settled"] and not result["sizings_met"] and len(result["passes"]) == 1
-        assert not bed["met"] and not bed["sizing_met"] and bed["search_end"] == rs.NO_BASE and len(bed["trials"]) == 1
+    """The loop's feed comes to bring none of the base component: the pass runs no search, no bed is met (a later bed
+    neither, as no bed before it reacted in the pass), and the passes end after it (it wrote nothing); the result is
+    neither met nor settled, also where the exit lies in the band."""
+    for beds, fake in ((ONE_BED, {}), (TWO_BEDS, {"left": 1e-4})):
+        for T in (300.0, 339.0):
+            hysys, block, built = _used_up(beds, 0.02, _given(9.0), **fake)
+            assert built["ok"], built["error"]
+            hysys.step_case.Flowsheet.MaterialStreams.items["Feed-1"].set(T, 900.0, {"Comp-A": 0.0, "Comp-B": 0.05})
+            hysys.step_solve()
+            record = rs.run(block, h.d0_record(beds), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+            assert record["error"] is None and not record["ok"], record["error"]
+            result = record["result"]
+            assert not result["met"] and not result["settled"] and not result["sizings_met"]
+            assert len(result["passes"]) == 1 and len(result["beds"]) == len(beds)
+            for bed in result["beds"]:
+                assert not bed["met"] and not bed["sizing_met"] and bed["search_end"] == rs.NO_BASE
+                assert len(bed["trials"]) == 1, (beds, T, bed["name"])
 
 
 def test_a_closed_loop_whose_later_bed_holds_a_trace_after_the_first_settles_with_it_met() -> None:
