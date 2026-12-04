@@ -1120,7 +1120,63 @@ def _item8(f: Folder, seams: Seams, git: Any) -> Result:
     retrievals = _handbook_note("the search run", f.agents / paper_log.HANDBOOK_LOG, switched)
     if retrievals is not None:  # beside the fallbacks; never a problem
         notes.append(retrievals)
+    for line in (_unretrieved_note(f.records), _shown_in_justification_note(f)):
+        if line is not None:  # beside the retrievals; never a problem
+            notes.append(line)
     return (FAIL, problems + notes) if problems else (PASS, notes)
+
+
+def _unretrieved_note(records: Sequence[Mapping[str, Any]]) -> str | None:
+    """Per agent, the calls with cards on whose record holds ``retrievals.seqs`` [] and an
+    ``error_class`` (the readers' e_a1cards-7): a retrieval that failed before the tool wrote a
+    line of its log, so the log's counts miss the call. Information beside the log's counts,
+    never a problem. None where no call record holds ``retrievals`` (no call had cards on)."""
+    on = [r for r in records if isinstance(r.get("retrievals"), Mapping)]
+    if not on:
+        return None
+    failed: dict[str, dict[str, int]] = {}
+    for record in on:
+        retrievals = record["retrievals"]
+        error = retrievals.get("error_class")
+        if retrievals.get("seqs") == [] and isinstance(error, str) and error:
+            by = failed.setdefault(str(record.get("agent")), {})
+            by[error] = by.get(error, 0) + 1
+    head = (
+        "calls with cards on whose record holds no retrieval (retrievals.seqs [] and an "
+        "error_class)"
+    )
+    if not failed:
+        return f"{head}: none of {len(on)}"
+    parts = [
+        f"{agent} {sum(by.values())} (" + ", ".join(f"{e} {n}" for e, n in by.items()) + ")"
+        for agent, by in failed.items()
+    ]
+    return f"{head}: {'; '.join(parts)}; {len(on)} call(s) with cards on in all"
+
+
+def _shown_in_justification_note(f: Folder) -> str | None:
+    """The card ids shown to A1 (``retrievals.ids`` of its call records) that a variable's
+    ``justification`` in ``variables.json`` names (the readers' e_a1cards-4). A1's card lines
+    keep card ids out of the justification, and no answer is refused because of cards, so this
+    is a count, never a problem. None where no call of A1 had its cards on."""
+    a1_on = [r for r in f.records_of("A1") if isinstance(r.get("retrievals"), Mapping)]
+    if not a1_on:
+        return None
+    shown = list(
+        dict.fromkeys(
+            i for r in a1_on for i in (r["retrievals"].get("ids") or []) if isinstance(i, str)
+        )
+    )
+    data = _json_or(f.run / "variables.json", {})
+    variables = data.get("variables") if isinstance(data, Mapping) else None
+    texts = [
+        str(v.get("justification") or "")
+        for v in (variables if isinstance(variables, list) else [])
+        if isinstance(v, Mapping)
+    ]
+    found = [i for i in shown if any(i in text for text in texts)]
+    head = "card ids shown to A1 that a justification of variables.json names"
+    return f"{head}: {len(found)} of {len(shown)}" + (f" ({', '.join(found)})" if found else "")
 
 
 def _handbook_note(which: str, log: Path, switched: bool) -> str | None:
@@ -1759,9 +1815,14 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
     named = sheet.get("reactions_sha256")
     for n, record in enumerate(f.launchers, 1):
         if _sheet_sha256(record) != named:
+            given = (  # the readers' e_launch-5: an older launcher named as such
+                f"run_manifest.json sheet_limits.sha256 {_sheet_sha256(record)}"
+                if SHEET_LIMITS in record
+                else "run_manifest.json holds no sheet_limits: a launcher record from before the key"
+            )
             problems.append(
-                f"invocation {n}: the search's user sheet (run_manifest.json sheet_limits.sha256 "
-                f"{_sheet_sha256(record)}) is not handover.json's chain.user_sheet.reactions_sha256 {named}"
+                f"invocation {n}: the search's user sheet ({given}) is not handover.json's "
+                f"chain.user_sheet.reactions_sha256 {named}"
             )
     out.append(_link(2, "the user sheet", problems))
 

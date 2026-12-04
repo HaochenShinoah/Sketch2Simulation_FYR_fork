@@ -247,6 +247,8 @@ CARDS_AGENTS: tuple[str, ...] = ("a1",)
 """The agents of the search that take the handbook's cards: A1 only. The switch ``--cards``
 names none (left out) or these; the chain's other names (``basis``, ``reviewer``,
 ``builder``) are refused here (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1)."""
+A1_CARD_NAME = "a1"
+"""A1's name in the switch ``--cards``; the harness's own name of A1 stays ``A1``."""
 CARDS_KEY = "cards"
 """The key of each invocation's launcher record that holds the switch: the names given, or
 None when the flag is left out (section 4, item 2); never written into ``handover.json``."""
@@ -256,9 +258,15 @@ where no sheet was read), so that a resume with another sheet, or one that gains
 sheet, is refused at launch (amendment 126, item 4)."""
 A1_CARDS_SWITCH_KEY = "cards_switch"
 """The key of A1's record with the switch ``--cards`` that its answer was written with (the
-names, or None where the flag was left out), so that a resume with another switch is refused
-at launch (amendment 126, item 4). Not ``cards``: that key is kept for A1's cards per variable
-(amendment 126, item 3)."""
+names), so that a resume with another switch is refused at launch (amendment 126, item 4).
+Written only where the switch is given: with ``--cards`` left out, A1's record is today's (the
+readers' e_launch-1), and a record of ``a-s1-4`` or later without the key was written without
+the switch. Not ``cards``: that key holds A1's cards per variable (:data:`A1_CARDS_KEY`)."""
+A1_CARDS_KEY = "cards"
+"""The key of A1's record with A1's cards per variable, read from the ``answer`` of A1's call
+record (the harness's ``find_record``), written only where ``--cards`` names ``a1``
+(``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row; 126.7, item 3): with ``a1`` off
+the record is byte for byte today's."""
 OUTLET_ENTRIES_KEY = "outlet_entries"
 """The key of A1's record that holds the entries the launcher added to A1's answer, one per
 outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
@@ -1357,6 +1365,10 @@ class AgentHooks:
     """The agents whose cards are wired in this commit: the harness's ``WIRED_CARD_AGENTS``
     (B-S2), None where the harness names none. ``--cards`` naming an agent outside it is
     refused (exit 2; amendment 126, item 2)."""
+    find_record: Callable[[Path, str], Path] | None = None
+    """The harness's ``find_record(log_dir, call_id)`` (B-S2): the path of a call's record in
+    the agents' folder, from which A1's cards per variable are read where ``--cards`` names
+    ``a1`` (:data:`A1_CARDS_KEY`); None where the harness has none."""
 
 
 @dataclass(frozen=True)
@@ -1617,6 +1629,7 @@ def default_agent_hooks() -> AgentHooks:
         pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
         a3_input_error=getattr(a3_tradeoff, "A3InputError", ValueError),
         wired_card_agents=wired_agents(getattr(_harness, "WIRED_CARD_AGENTS", None)),
+        find_record=getattr(_harness, "find_record", None),
     )
 
 
@@ -1692,30 +1705,85 @@ def stored_switches(
     kept: Mapping[str, Any], run_folder: Path
 ) -> tuple[str | None, list[str] | None]:
     """The user sheet's SHA-256 and the switch ``--cards`` that A1's stored answer was written
-    with (amendment 126, item 4): from A1's record (:data:`A1_SHEET_KEY`,
-    :data:`A1_CARDS_SWITCH_KEY`). A record written before it held them reads the first launcher
-    record of the run folder that holds ``sheet_limits`` (its SHA-256) or ``cards``, so that a
-    folder started by an earlier build with a sheet is resumed with it; None where no record
-    holds them (a folder older than both)."""
-    sheet_sha256, switch = kept.get(A1_SHEET_KEY), kept.get(A1_CARDS_SWITCH_KEY)
-    if A1_SHEET_KEY in kept and A1_CARDS_SWITCH_KEY in kept:
-        return sheet_sha256, switch
+    with (amendment 126, item 4): from A1's record (:data:`A1_SHEET_KEY`, and
+    :data:`A1_CARDS_SWITCH_KEY`, which is written only where the switch is given, so a record
+    of ``a-s1-4`` or later without it was written with ``--cards`` left out; the readers'
+    e_launch-1). A record written before ``a-s1-4`` holds neither: both then come from the
+    launcher record of the invocation that asked A1, whose A1 outcome is not a reused one
+    (e_launch-2), never from a later invocation's. A folder whose manifest holds no such record
+    is refused (exit 2): its sheet and switch are unknown."""
+    if A1_SHEET_KEY in kept:
+        # a record of a-s1-4 or later: one without the switch's key was written with --cards
+        # left out (e_launch-1)
+        return kept.get(A1_SHEET_KEY), kept.get(A1_CARDS_SWITCH_KEY)
     try:
         manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
     except RunFolderError as error:
         raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
-    launchers = [
-        e["launcher"]
-        for e in manifest.get("invocations") or []
-        if isinstance(e, Mapping) and isinstance(e.get("launcher"), Mapping)
-    ]
-    if A1_SHEET_KEY not in kept:
-        first = next((r for r in launchers if SHEET_LIMITS_KEY in r), {})
-        record = first.get(SHEET_LIMITS_KEY)
-        sheet_sha256 = record.get("sha256") if isinstance(record, Mapping) else None
-    if A1_CARDS_SWITCH_KEY not in kept:
-        switch = next((r for r in launchers if CARDS_KEY in r), {}).get(CARDS_KEY)
-    return sheet_sha256, switch
+    writer = next(
+        (
+            e["launcher"]
+            for e in manifest.get("invocations") or []
+            if isinstance(e, Mapping)
+            and isinstance(e.get("launcher"), Mapping)
+            and _asked_a1(e["launcher"])
+        ),
+        None,
+    )
+    if writer is None:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "this run folder holds no launcher record of the invocation that asked A1, so the "
+            "sheet and the switch that A1's answer was written with are unknown: start a new run "
+            "folder",
+        )
+    record = writer.get(SHEET_LIMITS_KEY)
+    return (record.get("sha256") if isinstance(record, Mapping) else None), writer.get(CARDS_KEY)
+
+
+def _asked_a1(launcher: Mapping[str, Any]) -> bool:
+    """Whether a launcher record is that of an invocation that asked A1: it holds A1's outcome,
+    and that outcome is not a reused one (a resume reuses A1's stored answer)."""
+    outcomes = launcher.get("agent_outcomes")
+    a1 = outcomes.get("A1") if isinstance(outcomes, Mapping) else None
+    return isinstance(a1, Mapping) and not a1.get("reused")
+
+
+def a1_cards_of(
+    find: Callable[[Path, str], Path] | None, log_dir: Path, outcome: Any
+) -> tuple[dict[str, list[str]] | None, str | None]:
+    """A1's cards per variable (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row;
+    126.7, item 3): the field ``cards`` of each variable of the ``answer`` in A1's call record,
+    which the harness's ``find_record`` finds by the outcome's call id. A variable without the
+    field names none; an answer that was not taken (A1's fallback) names none. ``(None, why)``
+    where the record cannot be read: the search goes on, and the launcher says why."""
+    call_id = getattr(outcome, "call_id", None)
+    if find is None:
+        return None, "the harness has no find_record"
+    if not isinstance(call_id, str) or not call_id:
+        return None, "A1's outcome has no call id"
+    try:
+        record = json.loads(Path(find(Path(log_dir), call_id)).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError) as error:
+        return None, f"{type(error).__name__}: {error}"
+    if not isinstance(record, Mapping):
+        return None, "A1's call record is not a JSON object"
+    if record.get("source") != "llm":
+        return {}, None
+    answer = record.get("answer")
+    variables = answer.get("variables") if isinstance(answer, Mapping) else None
+    if not isinstance(variables, list):
+        return None, "A1's call record holds no answer with a list of variables"
+    out: dict[str, list[str]] = {}
+    for item in variables:
+        if isinstance(item, Mapping) and isinstance(item.get("id"), str):
+            given = item.get("cards")
+            out[item["id"]] = (
+                list(dict.fromkeys(c for c in given if isinstance(c, str)))
+                if isinstance(given, list)
+                else []
+            )
+    return out, None
 
 
 def sheet_ids_in(path: Path | None) -> list[str]:
@@ -2949,6 +3017,15 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             proposed, sheet_added = with_sheet_entries(proposed, sheet)
             write_json_atomic(written, proposed)
             skeleton = a["variables"]
+            a1_on = cards is not None and A1_CARD_NAME in cards
+            a1_cards = None
+            if a1_on:  # 126.7, item 3: only where --cards names a1
+                a1_cards, why = a1_cards_of(hooks.find_record, run_folder / AGENTS_DIR, outcome)
+                if why is not None:
+                    echo(
+                        f"A1's cards per variable could not be read from its call record ({why}): "
+                        f"the key {A1_CARDS_KEY} of {A1_RECORD_FILE} is null; the search goes on"
+                    )
             a1_record = {
                 **_outcome_record(outcome),
                 "skeleton": None if skeleton is None else str(skeleton),
@@ -2957,7 +3034,9 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 OUTLET_ENTRIES_KEY: added,
                 **({SHEET_ENTRIES_KEY: sheet_added} if sheet is not None else {}),
                 A1_SHEET_KEY: None if sheet is None else sheet.sha256,
-                A1_CARDS_SWITCH_KEY: list(cards) if cards is not None else None,
+                # e_launch-1: the switch's key only where --cards is given
+                **({A1_CARDS_SWITCH_KEY: list(cards)} if cards is not None else {}),
+                **({A1_CARDS_KEY: a1_cards} if a1_on else {}),
             }
             write_json_atomic(a1_file, a1_record)
             state["agents"] = {"A1": a1_record}

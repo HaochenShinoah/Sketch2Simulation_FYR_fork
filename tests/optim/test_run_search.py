@@ -1406,8 +1406,8 @@ def test_the_harness_tuple_is_read_as_names_or_none():
 
 @pytest.mark.parametrize("declared", [True, False])
 def test_the_default_hooks_take_the_harness_tuple(monkeypatch, declared):
-    """default_agent_hooks reads B-S2's tuple from agents/_harness.py, None where it is
-    missing (a stand-in package in place of B-S2's agents)."""
+    """default_agent_hooks reads B-S2's tuple and find_record from agents/_harness.py, None
+    where they are missing (a stand-in package in place of B-S2's agents)."""
     harness = types.SimpleNamespace(
         AgentContext=dict,
         summarize=lambda folder: {},
@@ -1415,13 +1415,16 @@ def test_the_default_hooks_take_the_harness_tuple(monkeypatch, declared):
     )
     if declared:
         harness.WIRED_CARD_AGENTS = ("a1",)
+        harness.find_record = standin_find_record
     package = types.ModuleType("sketch2sim.optim.agents")
     package._harness = harness
     package.a1_variables = types.SimpleNamespace()
     package.a2_strategy = types.SimpleNamespace(make_e4_chooser=lambda ctx: None)
     package.a3_tradeoff = types.SimpleNamespace()
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents", package)
-    assert rs.default_agent_hooks().wired_card_agents == (("a1",) if declared else None)
+    hooks = rs.default_agent_hooks()
+    assert hooks.wired_card_agents == (("a1",) if declared else None)
+    assert hooks.find_record is (standin_find_record if declared else None)
 
 
 def test_a_resume_with_another_cards_switch_is_refused(tmp_path, chooser_hook, observer_hook):
@@ -1446,6 +1449,177 @@ def test_a_resume_with_another_cards_switch_is_refused(tmp_path, chooser_hook, o
     assert plain.run(arm="engine", **agents_on(CardsAgents()), live_llm=True) == 0, plain.output
     assert plain.run(arm="engine", **agents_on(CardsAgents()), live_llm=True, cards="a1") == 2
     assert any("written with --cards None, and this resume gives ['a1']" in o for o in plain.output)
+
+
+A1_RECORD_KEYS_TODAY = [
+    "source",
+    "call_id",
+    "fallback_reason",
+    "tries",
+    "skeleton",
+    "skeleton_sha256",
+    "variables_sha256",
+    rs.OUTLET_ENTRIES_KEY,
+    rs.A1_SHEET_KEY,
+]
+"""The keys of A1's record of a new run without --cards and without a sheet, in order."""
+
+AGENT_RECORD_FORMAT = "b-s2-agent-record-1"
+"""The harness's ``RECORD_FORMAT`` (B-S2's agents at 4334c2c): the field ``format`` of a call
+record."""
+
+
+def standin_find_record(log_dir, call_id):
+    """A stand-in of the harness's ``find_record`` with its semantics: the one file
+    ``*_<call_id>.json`` of ``log_dir`` that is a call record in the harness's format with
+    that call id; FileNotFoundError unless exactly one."""
+    matches = []
+    for path in Path(log_dir).glob(f"*_{call_id}.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (
+            isinstance(payload, dict)
+            and payload.get("format") == AGENT_RECORD_FORMAT
+            and payload.get("call_id") == call_id
+        ):
+            matches.append(path)
+    if len(matches) != 1:
+        raise FileNotFoundError(f"{log_dir}: {len(matches)} agent records for call {call_id}")
+    return matches[0]
+
+
+@pytest.fixture(params=["stand-in", "harness"])
+def find_record(request):
+    """The harness's own ``find_record`` where B-S2's agents are on the tree (an integration
+    build; skipped elsewhere), and the stand-in with its semantics."""
+    if request.param == "stand-in":
+        return standin_find_record
+    harness = pytest.importorskip("sketch2sim.optim.agents._harness")
+    assert harness.RECORD_FORMAT == AGENT_RECORD_FORMAT
+    return harness.find_record
+
+
+class CardRecordAgents(CardsAgents):
+    """CardsAgents whose A1 also writes its call record as the harness does
+    (``<agent>_<call_id>.json`` in the agents' folder, in the harness's format), its answer
+    naming ``cards`` at the first variable and none at the others (``cards`` None: no record
+    is written). The hooks' ``find_record`` is ``find``, each call id it is asked for kept."""
+
+    def __init__(self, find, cards=("hb-0002", "hb-0001", "hb-0002"), **sources):
+        super().__init__(**sources)
+        self.find, self.cards, self.found = find, cards, []
+
+    def hooks(self, timeout=600.0):
+        def find(log_dir, call_id):
+            self.found.append(call_id)
+            return self.find(log_dir, call_id)
+
+        return dataclasses.replace(super().hooks(timeout), find_record=find)
+
+    def propose(self, base_folder, skeleton, ctx):
+        data, outcome = super().propose(base_folder, skeleton, ctx)
+        if self.cards is not None:
+            first, *rest = data["variables"]
+            answer = {**data, "variables": [{**first, "cards": list(self.cards)}, *rest]}
+            record = {
+                "format": AGENT_RECORD_FORMAT,
+                "agent": "A1",
+                "call_id": outcome.call_id,
+                "source": outcome.source,
+                "answer": answer,
+            }
+            path = Path(ctx.log_dir) / f"A1_{outcome.call_id}.json"
+            path.write_text(json.dumps(record), encoding="utf-8")
+        return data, outcome
+
+
+def a1_record_of(case, name="cs4_s1_test"):
+    return json.loads((case.runs / name / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+
+
+def test_without_cards_a1s_record_has_no_switch_key_and_a_resume_must_leave_the_switch_out(
+    tmp_path, chooser_hook, observer_hook
+):
+    """The readers' e_launch-1: a new run without --cards writes A1's record without the key
+    cards_switch (sheet_sha256 stays, null without a sheet); a resume with --cards a1 is then
+    refused with the exit of settings, and a resume without it passes; A1 is asked once."""
+    case = Case(tmp_path, budget=12)
+    agents = CardsAgents()
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 0, case.output
+    record = a1_record_of(case)
+    assert rs.A1_CARDS_SWITCH_KEY not in record and record[rs.A1_SHEET_KEY] is None
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 2
+    assert any(
+        "written with --cards None, and this resume gives ['a1']: give --cards as at the start" in o
+        for o in case.output
+    ), case.output
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 0, case.output
+    assert len(agents.contexts) == 1 and agents.calls["A1"] == 1
+
+
+def test_with_a1s_cards_off_its_record_is_todays_byte_for_byte(
+    tmp_path, chooser_hook, observer_hook
+):
+    """126.7, item 3 (the page, section 7, A-S1's row): with --cards left out, A1's record
+    holds today's keys in today's order, neither cards nor cards_switch, written as the
+    launcher writes JSON, and find_record is never asked, even where A1's call record is
+    there."""
+    case = Case(tmp_path, budget=12)
+    agents = CardRecordAgents(standin_find_record)
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True) == 0, case.output
+    a1_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    record = json.loads(a1_file.read_text(encoding="utf-8"))
+    assert list(record) == A1_RECORD_KEYS_TODAY
+    assert a1_file.read_bytes() == (
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n"
+    ).encode("utf-8")
+    assert agents.found == [] and (case.runs / "cs4_s1_test" / "agents" / "A1_A1-1.json").is_file()
+    assert not any("A1's cards per variable" in o for o in case.output)
+
+
+def test_with_a1s_cards_on_its_record_holds_its_cards_per_variable(
+    tmp_path, chooser_hook, observer_hook, find_record
+):
+    """126.7, item 3: with --cards a1, A1's record holds the key cards after cards_switch: A1's
+    cards per variable, read from the answer of A1's call record, which find_record finds by
+    the outcome's call id; each variable's ids once, in the answer's order, and none where the
+    answer names none."""
+    case = Case(tmp_path, budget=12)
+    agents = CardRecordAgents(find_record)
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 0, case.output
+    record = a1_record_of(case)
+    first, *rest = [v["id"] for v in h.variables_json(held=HELD)["variables"]]
+    assert record[rs.A1_CARDS_KEY] == {first: ["hb-0002", "hb-0001"], **{i: [] for i in rest}}
+    assert list(record) == [*A1_RECORD_KEYS_TODAY, rs.A1_CARDS_SWITCH_KEY, rs.A1_CARDS_KEY]
+    assert record[rs.A1_CARDS_SWITCH_KEY] == ["a1"] and agents.found == ["A1-1"]
+    assert not any("A1's cards per variable" in o for o in case.output), case.output
+
+
+@pytest.mark.parametrize(
+    "a1, cards, held, words",
+    [
+        ("llm", None, None, "(FileNotFoundError: "),
+        ("fallback", (), {}, None),
+    ],
+)
+def test_a1s_cards_unread_leave_the_key_null_and_a_fallback_names_none(
+    tmp_path, chooser_hook, observer_hook, find_record, a1, cards, held, words
+):
+    """126.7, item 3: where A1's call record cannot be found the key cards is null, the
+    launcher says why in one line and the search goes on; where A1 took its fallback, its
+    answer was not taken and the key names no card."""
+    case = Case(tmp_path, budget=12)
+    agents = CardRecordAgents(find_record, cards=cards, a1=a1)
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 0, case.output
+    assert a1_record_of(case)[rs.A1_CARDS_KEY] == held
+    lines = [o for o in case.output if "A1's cards per variable could not be read" in o]
+    if words is None:
+        assert lines == [], case.output
+    else:
+        [line] = lines
+        assert words in line and "the key cards of a1_outcome.json is null" in line
 
 
 def test_with_cards_sets_only_the_field_and_leaves_the_context_alone_without_the_switch():
@@ -4064,6 +4238,13 @@ def test_the_sheet_is_held_to_the_hand_over_note_and_a_missing_one_is_named_not_
     assert any(
         "NOT APPLIED the sheet: no sheet given to the search" in o for o in case.output
     )
+    # the readers' e_launch-4 (h): A1's record stores no sheet on this branch, so a resume
+    # that gains the note's sheet is refused
+    a1 = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+    assert a1[rs.A1_SHEET_KEY] is None
+    assert case.run(arm="random", reactions=sheet, **agents_on(StubAgents())) == 2
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    assert any(f"written with user sheet None, and this resume gives {digest}" in o for o in case.output)
 
 
 def test_a_bench_search_judges_the_sheet_and_a_base_row_just_past_it_does_not_stop_it(
@@ -4294,7 +4475,9 @@ def test_a_resume_that_gains_drops_or_changes_the_sheet_is_refused(
     """Amendment 126, item 4 (a1_limits-3): A1's record stores the SHA-256 of the sheet that
     its answer was written with (None without one). A resume that drops the sheet, gives
     another or gains one is refused at launch with the exit of settings and no new call of
-    A1; the same resume with the same sheet passes."""
+    A1, and writes nothing: the manifest gains no invocation and A1's record keeps its bytes
+    (the readers' e_launch-4); the same resume with the same sheet passes. Without --cards
+    the record has no key cards_switch (e_launch-1)."""
     sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
     other = write_sheet(tmp_path, sheet_limit(value=4000.0), name="other.json")
     digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
@@ -4302,10 +4485,10 @@ def test_a_resume_that_gains_drops_or_changes_the_sheet_is_refused(
     case.base = sheet_base(tmp_path / "with")
     agents = SheetAgents()
     assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
-    record = json.loads(
-        (case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8")
-    )
-    assert record[rs.A1_SHEET_KEY] == digest and record[rs.A1_CARDS_SWITCH_KEY] is None
+    a1_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
+    record = json.loads(a1_file.read_text(encoding="utf-8"))
+    assert record[rs.A1_SHEET_KEY] == digest and rs.A1_CARDS_SWITCH_KEY not in record
+    stored, invocations = a1_file.read_bytes(), len(case.manifest()["invocations"])
     other_digest = hashlib.sha256(other.read_bytes()).hexdigest()
     for given, words in (
         (None, f"written with user sheet {digest}, and this resume gives None: give --reactions"),
@@ -4313,6 +4496,8 @@ def test_a_resume_that_gains_drops_or_changes_the_sheet_is_refused(
     ):
         assert case.run(arm="random", reactions=given, **agents_on(agents)) == 2
         assert any(words in o for o in case.output), case.output
+        assert a1_file.read_bytes() == stored
+        assert len(case.manifest()["invocations"]) == invocations
     assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
     assert agents.calls["A1"] == 1
     plain = Case(tmp_path / "without", budget=10)  # started without the sheet, resumed with it
@@ -4324,12 +4509,13 @@ def test_a_resume_that_gains_drops_or_changes_the_sheet_is_refused(
     ), plain.output
 
 
-def test_an_a1_record_without_the_keys_reads_them_from_the_first_launcher_record(
+def test_an_a1_record_without_the_keys_reads_them_from_the_launcher_record_that_asked_a1(
     tmp_path, chooser_hook, observer_hook
 ):
     """A folder started by a build before amendment 126 (A1's record without sheet_sha256
-    and cards_switch): the first launcher record that holds sheet_limits gives the sheet, so
-    the same resume with the sheet passes and one without it is refused."""
+    and cards_switch): the launcher record of the invocation that asked A1 gives the sheet
+    (the readers' e_launch-2), so the same resume with the sheet passes and one without it is
+    refused."""
     sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
     digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
     case = Case(tmp_path, budget=10)
@@ -4339,11 +4525,88 @@ def test_an_a1_record_without_the_keys_reads_them_from_the_first_launcher_record
     a1_file = case.runs / "cs4_s1_test" / "agents" / rs.A1_RECORD_FILE
     record = json.loads(a1_file.read_text(encoding="utf-8"))
     for key in (rs.A1_SHEET_KEY, rs.A1_CARDS_SWITCH_KEY):
-        del record[key]
+        record.pop(key, None)  # cards_switch is written only where --cards is given
     a1_file.write_text(json.dumps(record), encoding="utf-8")
     assert case.run(arm="random", **agents_on(agents)) == 2
     assert any(f"written with user sheet {digest}, and this resume gives None" in o for o in case.output)
     assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    assert agents.calls["A1"] == 1
+
+
+def test_a_resume_is_refused_for_its_sheet_before_its_switch_and_for_both_before_the_try_of_record(
+    tmp_path, chooser_hook, observer_hook
+):
+    """The readers' e_launch-4 (e): a resume that changes the sheet and the switch is refused
+    for the sheet first, then for the switch; both come before the try-of-record judgement of
+    A1's stored answer (exit 11). A1 is asked once in each folder."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    case = Case(tmp_path / "sheet", budget=10)
+    case.base = sheet_base(tmp_path / "sheet")
+    agents = CardsAgents()
+    on = {**agents_on(agents), "live_llm": True}
+    assert case.run(arm="random", reactions=sheet, cards="a1", **on) == 0, case.output
+    for changes, words in (
+        ({}, f"written with user sheet {digest}, and this resume gives None"),
+        ({"reactions": sheet}, "written with --cards ['a1'], and this resume gives None"),
+    ):
+        case.output.clear()
+        assert case.run(arm="random", **changes, **on) == 2
+        assert any(words in o for o in case.output), case.output
+    stored = Case(tmp_path / "fallback", budget=12)
+    fallback = CardsAgents(a1="fallback")
+    on = {**agents_on(fallback), "live_llm": True}
+    assert stored.run(arm="engine", cards="a1", **on) == 0, stored.output
+    assert stored.run(arm="engine", try_of_record=True, **on) == 2
+    assert any("written with --cards ['a1'], and this resume gives None" in o for o in stored.output)
+    assert stored.run(arm="engine", try_of_record=True, cards="a1", **on) == 11
+    assert any("try of record: A1's stored answer is not from the model" in o for o in stored.output)
+    assert agents.calls["A1"] == 1 and fallback.calls["A1"] == 1
+
+
+def test_an_older_a1_records_sheet_is_never_read_from_a_later_invocation(
+    tmp_path, chooser_hook, observer_hook
+):
+    """The readers' e_launch-2: an A1 record without the keys sheet_sha256 and cards_switch
+    takes both from the launcher record of the invocation that asked A1 (its A1 outcome not a
+    reused one), never from a resume's: here the invocation that asked A1 has no sheet_limits
+    (a launcher before the key, started without a sheet) and a resume gave the sheet, so a
+    resume with --reactions is refused. A run folder whose manifest holds no launcher record
+    of the invocation that asked A1 (no invocation, or resumes only) is refused with the exit
+    of settings, as its sheet and switch are unknown; nothing is written."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    case = Case(tmp_path, budget=10)
+    case.base = sheet_base(tmp_path)
+    agents = SheetAgents()
+    for _ in range(2):  # the start, which asks A1, and a resume, which reuses its answer
+        assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    a1_file = run / "agents" / rs.A1_RECORD_FILE
+    record = json.loads(a1_file.read_text(encoding="utf-8"))
+    for key in (rs.A1_SHEET_KEY, rs.A1_CARDS_SWITCH_KEY):
+        record.pop(key, None)
+    a1_file.write_text(json.dumps(record), encoding="utf-8")
+    manifest = case.manifest()
+    first, second = (e["launcher"] for e in manifest["invocations"])
+    assert first["agent_outcomes"]["A1"].get("reused") is None
+    assert second["agent_outcomes"]["A1"]["reused"] is True
+    assert second[rs.SHEET_LIMITS_KEY]["sha256"] == digest
+    del first[rs.SHEET_LIMITS_KEY]
+    manifest_file = run / "run_manifest.json"
+    manifest_file.write_text(json.dumps(manifest), encoding="utf-8")
+    assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 2
+    assert any(
+        f"written with user sheet None, and this resume gives {digest}" in o for o in case.output
+    ), case.output
+    words = "holds no launcher record of the invocation that asked A1"
+    for invocations in ([], [manifest["invocations"][1]]):
+        held = {**manifest, "invocations": invocations}
+        manifest_file.write_text(json.dumps(held), encoding="utf-8")
+        assert case.run(arm="random", reactions=sheet, **agents_on(agents)) == 2
+        assert any(words in o for o in case.output), case.output
+        assert json.loads(manifest_file.read_text(encoding="utf-8")) == held
+        case.output.clear()
     assert agents.calls["A1"] == 1
 
 
@@ -4367,6 +4630,30 @@ def test_a_variables_file_with_the_sheets_entries_needs_the_sheet(tmp_path, choo
     assert case.run(arm="random", standin=standin) == 2
     on = {**agents_on(agents), "variables": case.variables}
     assert case.run(arm="random", standin=standin, **on) == 2
+    assert len([o for o in case.output if words in o]) == 2, case.output
+    assert agents.calls["A1"] == 0 and standin.sessions == []
+    assert not (case.runs / "cs4_s1_test").exists()
+
+
+def test_on_a_chain_base_that_names_a_sheet_the_sheets_entries_need_reactions(
+    tmp_path, chooser_hook, observer_hook
+):
+    """The readers' e_launch-4 (h): on a chain base whose hand-over note names a sheet,
+    --reactions left out gives a sheet plan with no file; a --variables file that holds the
+    sheet's entries is refused there too (exit 2), before anything is written."""
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    case = Case(tmp_path, budget=10)
+    case.base = sheet_base(tmp_path, "chain_base", sheet=sheet, chain=True)
+    variables = json.loads(case.variables.read_text(encoding="utf-8"))
+    own = next(c for c in variables["constraints"] if c["id"] == BED_LIMIT_IDS[0])
+    variables["constraints"].append({**own, "id": BED_IDS[0]})
+    case.variables = tmp_path / "with_sheet_entry.json"
+    case.variables.write_text(json.dumps(variables), encoding="utf-8")
+    agents, standin = StubAgents(), h.StandIn()
+    assert case.run(arm="random", standin=standin) == 2
+    on = {**agents_on(agents), "variables": case.variables}
+    assert case.run(arm="random", standin=standin, **on) == 2
+    words = f"holds entries of the user sheet ({BED_IDS[0]}) but no sheet is given: give --reactions"
     assert len([o for o in case.output if words in o]) == 2, case.output
     assert agents.calls["A1"] == 0 and standin.sessions == []
     assert not (case.runs / "cs4_s1_test").exists()
