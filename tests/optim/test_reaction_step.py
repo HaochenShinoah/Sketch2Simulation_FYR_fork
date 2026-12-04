@@ -3851,7 +3851,7 @@ def test_under_a_ceiling_the_bed_walks_to_its_kept_length_in_steps_of_the_ceilin
     sized = result["passes"][0]["beds"][0]
     assert sized["search_end"] == "two_steps_no_closer" and sized["trial_count"] == 19
     assert sized["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 9, "reached": True}
-    assert bed["walk"] == sized["walk"] and releases == 18 * len(result["passes"])
+    assert bed["walk"] == sized["walk"] and len(result["passes"]) == 1 and releases == 18  # the review's nit 3
     _b2, plain, _n = _closed_from(_Falling, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
     [one] = plain["result"]["beds"]
     assert "walk" not in one and not any("walk_step" in t for t in one["trials"])
@@ -3881,8 +3881,38 @@ def test_a_step_of_the_walk_that_fells_the_loop_is_a_fall_written_back_inside_th
     assert fell["move_doublings"] == pytest.approx(0.25) and bed["move_ceiling_doublings"] == pytest.approx(0.125)
     assert result["passes"][0]["beds"][0]["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 3,
                                                       "reached": False}
-    assert bed["walk"] is None  # the result's bed names its last sizing's walk: held in pass 2, none
+    assert bed["walk"] == result["passes"][0]["beds"][0]["walk"]  # the walk that fell (the review's low 3)
     assert releases == 13 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
+
+
+class _RisesThenFlat(_Shaped):
+    """The exit 380 C at 64 m3, rising 10 K over the first 1.5 doublings to 390 C and flat beyond, under the limit of
+    400 C, its base component half converted (the review of the word of 19:40, medium 2). Stand-in numbers, not HYSYS
+    results."""
+
+    def shape(self, V):
+        return 0.5, 80.0 + (10.0 / 1.5) * min(max(_k(V), 0.0), 1.5)
+
+
+def test_a_bed_whose_walk_the_budget_cut_is_not_met_short_of_its_band_where_it_stands() -> None:
+    """The review of the word of 19:40 UTC on 4 Dec, medium 2: under a ceiling of an eighth with the guard, the exit
+    that rises 10 K over 1.5 doublings and then stays flat keeps 2**1.375 times its start, and the budget cuts the walk
+    back there after 13 steps, the bed standing at 2**2.375. It is not met short of its band there (before the fix it
+    was, ``exit_no_closer`` at twice its kept volume, and the call ended ``settled``); its walk says the kept length
+    was not reached. Without the ceiling the same call meets it short of its band at 2**1.875 times its start, in one
+    pass of seven releases."""
+    params = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.125}}
+    _built, record, _releases = _closed_from(_RisesThenFlat, V0, params=params, block_class=_LoopBlock)
+    [bed] = record["result"]["beds"]
+    first = record["result"]["passes"][0]["beds"][0]
+    start = bed["trials"][0]["length_m"]
+    assert math.log2(first["walk"]["kept_length_m"] / start) == pytest.approx(1.375)
+    assert (first["walk"]["steps"], first["walk"]["reached"]) == (13, False)
+    assert _k(first["volume_m3"]) == pytest.approx(2.375) and not first["met"] and first["short_of_band"] is None
+    _built, plain, releases = _closed_from(_RisesThenFlat, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
+    [one] = plain["result"]["beds"]
+    assert one["met"] and one["short_of_band"] == "exit_no_closer" and _k(one["volume_m3"]) == pytest.approx(1.875)
+    assert plain["result"]["passes_end"] == "settled" and releases == 7
 
 
 def test_where_the_budget_ends_during_the_walk_the_bed_stands_at_the_last_length_walked() -> None:

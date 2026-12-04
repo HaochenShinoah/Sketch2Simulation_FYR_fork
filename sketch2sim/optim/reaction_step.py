@@ -67,8 +67,9 @@ snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_
 any other pass that made no release (``no_bed_moved``: the next pass would read the same), and a pass with a
 release after which no bed stands at another length, where the loop reads whole after the step's last release and
 either no bed off at the snapshot ran without a search in the pass (it made no release of its own, or its exit
-moved since its sizing in the pass: 118.2, item 3), or the pass before stood too, with such a bed, and every bed
-ended its search as there (``no_bed_moved``; amendment 121). The
+moved since its sizing in the pass: 118.2, item 3; a bed bound after a fall never counts so, as no later pass
+searches it: the advising session's word of 19:40 UTC on 4 Dec, item 4), or the pass before stood too, with such a
+bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
 result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
@@ -1572,7 +1573,8 @@ def _execute_closed_loop(
     ``loop_fell``), the falls, the write-backs and the loop's reads after the step's last release (``at_end``, None
     where the call made none). The caller's :data:`CEILING_KEY` and :data:`PREVIOUS_KEY` go to each bed's sizing, with
     or without the guard; under a ceiling each bed's result names its last sizing's walk to the kept length (``walk``,
-    :func:`_size`; None where the write of the kept length took one release or none)."""
+    :func:`_size`; None where the write of the kept length took one release or none), and a bed bound after a fall the
+    walk of the sizing that fell, with the fields of its fall (the review of the word of 19:40, low 3)."""
     progress = {"passes": [], "trials": []} if progress is None else progress
     if params.get(GUARD_KEY) is True and not callable(getattr(io.block, "loop_state", None)):
         raise ReactionStepError(f"{GUARD_KEY}: the block gives no reads of the loop (loop_state()), so no trial can be "
@@ -1668,7 +1670,8 @@ def _execute_closed_loop(
                 one.update(bound[bed.name])
             elif hold_as is None and one["search_end"] in (LOOP_BOUND, LOOP_FELL):  # a fall in this search
                 falls += 1
-                bound[bed.name] = {key: one[key] for key in GUARD_FIELDS}
+                kept = (*GUARD_FIELDS, *(("walk",) if "walk" in one else ()))  # the walk that fell too (low 3)
+                bound[bed.name] = {key: one[key] for key in kept}
                 fell = one["search_end"] == LOOP_FELL
             if one["bound_lapsed"] is not None:  # (B): the loop moved away, so the lengths read past before lapse
                 remembered[bed.name] = []
@@ -2223,11 +2226,12 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         trial (one release, guarded like any other, its row marked ``walk_step``) that judges nothing, as its lengths
         lie between two that the search read. The steps before the last count in ``budget`` (the last, the write of the
         kept length, lies outside it, as the row BED-TRIALS has it); where the budget ends first, the bed stands at the
-        last length walked. ``walked`` names the kept length, the steps made and whether the kept length was reached.
-        Else the one write, as built."""
+        last length walked, and is not met short of its band there, as that is not its kept length (the review of the
+        word of 19:40, medium 2). ``walked`` names the kept length, the steps made and whether the kept length was
+        reached. Else the one write, as built (also where a length is not known: the review's nit 1)."""
         nonlocal walked
         here = trials[-1]["length_m"]
-        span = abs(math.log2(length / here)) if here else 0.0
+        span = abs(math.log2(length / here)) if ceiling is not None and length and here else 0.0
         if ceiling is None or span <= ceiling * (1.0 + READ_BACK_REL_TOL):
             trial(length)
             return
@@ -2311,6 +2315,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     elif target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
         end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
+          and (walked is None or walked["reached"])  # medium 2: a walk that the budget cut left it off its kept length
           and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
           and _short(inlets[-1], target, tol)):
         met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
