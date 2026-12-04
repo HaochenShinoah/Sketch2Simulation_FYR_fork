@@ -8,9 +8,15 @@ each arm one call of the column step's start half (``column_step.run``, ``half``
 ``start``, no reset) first puts the column on one pair: the purity at the sheet's goal,
 and every other role of the pair at the value that the column's specification of that
 role reads at the arm's start (``column_specification.CurrentValue``), so that the
-column's state does not move (115.3, item 2). The switch is checked: each role's
-``CurrentValue`` is read again after the call, and an arm whose column moved by more
-than ``KEPT_REL`` of a value says so (``kept`` False, with the roles that moved).
+column's state does not move (115.3, item 2). The switch is checked after a settle:
+each role's ``CurrentValue`` is read again, and so are reads that hang on no
+specification being active (the column's ``RefluxRatio``, the product stream's flow and
+fraction of the product's component, by the stage's own reader); a value that moved by
+more than ``KEPT_REL`` makes ``kept`` False, with the names of what moved. Where the
+start half did not end ok, ``kept`` is False, or the loop is not whole after the
+switch, the arm ends there with ``switch_note`` (why, with no value) and writes no bed:
+a fall after such a switch would not say whether the pair holds. A column step's record
+that says ``fatal`` ends the arm, and HYSYS starts again before the next one.
 
 - Arms ``R`` (purity and recovery: the checkpoint's pair, the control), ``X`` (purity
   and the reflux ratio), ``Y`` (purity and the distillate rate) and ``S`` (the start
@@ -19,22 +25,25 @@ than ``KEPT_REL`` of a value says so (``kept`` False, with the roles that moved)
   at +1 (115.3, item 2). After every release that leaves the loop not whole, the bed's
   last whole length is written back and the loop read again (item 3 (a)); a write-back
   that does not restore the loop ends the arm's moves. Where the loop stays whole with
-  the first bed at +0.5, one more release with no write (item 3 (b)).
+  the first bed at +0.5, one more release with no write (item 3 (b)); where the loop
+  falls on it, the moves end.
 - Arms ``SX``, ``SR`` and ``SY`` (item 3 (c), the ramp at the end state): on the start
   pair, the first bed at +0.5; where the loop stays whole, one call of the column
   step's final half towards the sheet's purity on the arm's purity pair (purity with
   the reflux ratio, with recovery, with the distillate rate: the brief's order), as
-  the rule's call of ``column_final`` makes it (the start half's parameters and cap);
-  then the reads, and one release with no write. Where the loop falls at +0.5: the
+  the rule's call of ``column_final`` makes it (the start half's parameters and cap,
+  and the product stream's reader, where the ramp may start); then a settle, the
+  reads, and one release with no write. Where the loop falls at +0.5: the
   write-back, and no ramp. Before its switch the arm puts the ramp's parameters to the
   column step's own check (``column_step.check_params``); where the step refuses them
   (a final pair whose other role is neither in the start pair nor given by the sheet)
   the arm records the refusal and ends with no write.
-- Arm ``N`` (amendment 114, 114.2, item 4): the checkpoint of part ``reaction`` of the
-  same try (``reaction.hsc`` beside ``--checkpoint``), where the column has never run:
-  no switch and no write; the reads at the arm's start and after one release with no
-  write, how they behave there and their seconds. Where the try's folder holds no such
-  checkpoint, the arm is skipped and says so.
+- Arm ``N`` (amendment 114, 114.2, item 4), the first arm, so that no slow arm takes
+  its time: the checkpoint of part ``reaction`` of the same try (``reaction.hsc``
+  beside ``--checkpoint``), where the column has never run: no switch and no write; the
+  reads at the arm's start and after one release with no write, how they behave there
+  and their seconds. Where the try's folder holds no such checkpoint, the arm is
+  skipped and says so.
 
 After every release, and after each switch and ramp, the reads: the loop (the column's
 state and each Recycle's, as the pass tests read them), whether the purity reads at or
@@ -61,7 +70,9 @@ move in doublings), the settle seconds, the column step's outcome, the loop read
 reduced to the column's ``converged`` and ``active_pair`` and each Recycle's id, state
 and ``ignored``, whether the loop is whole, the purity against the sheet's goal, each
 bed's exit against its band, the read's seconds and the class of an error that ended
-the arm: no length, no value and no HYSYS name, for the note. All in the probe's own
+the arm: no length and no value, the beds by their place, for the note. A ramp that
+stopped is read from the column step's own stop (its error's code
+``purity_ramp_stopped``). All in the probe's own
 run folder (``--run-folder``, a new folder ``runs\\new_probe35_<stamp>``); nothing of it
 is committed. Each copy is closed without a save.
 
@@ -98,6 +109,7 @@ STEP = "reaction"
 START = ("reflux_ratio", "distillate_rate")
 """The column step's start pair (``stage.START_PAIR``): it holds no purity."""
 ARMS: tuple[tuple[str, tuple[str, str] | None, tuple[str, str] | None], ...] = (
+    ("N", None, None),
     ("R", ("purity", "recovery"), None),
     ("X", ("purity", "reflux_ratio"), None),
     ("Y", ("purity", "distillate_rate"), None),
@@ -105,11 +117,11 @@ ARMS: tuple[tuple[str, tuple[str, str] | None, tuple[str, str] | None], ...] = (
     ("SX", START, ("purity", "reflux_ratio")),
     ("SR", START, ("purity", "recovery")),
     ("SY", START, ("purity", "distillate_rate")),
-    ("N", None, None),
 )
 """Each arm: the pair that the switch puts on (None: arm ``N``, no switch), and for a
 ramp arm (115.3, item 3 (c)) the purity pair of the column step's final half after the
-first bed's move to +0.5."""
+first bed's move to +0.5. Arm ``N`` comes first, so that no slow arm before it takes
+the time of its own question (114.2, item 4)."""
 MOVES: tuple[tuple[str, float], ...] = (
     ("first", 0.5),
     ("first", 1.0),
@@ -128,6 +140,9 @@ INTERNAL_PER_H = 3600.0
 """kgmole/s (HYSYS's internal molar flow) in kgmole/h (the slot's unit)."""
 KEPT_REL = 1e-3
 """A role's value after the switch within this share of its value before: kept."""
+OWN_KEYS = ("column_reflux_ratio", "product_flow", "product_fraction")
+"""The reads of the switch's check that hang on no specification being active
+(:func:`own_values`)."""
 CONVERGED = "converged"
 """R-S1's word for a converged Recycle (``recycle_step.STATES``)."""
 END_RESERVE_S = 240.0
@@ -250,7 +265,8 @@ def _flag(argv: Sequence[str], name: str) -> str:
 def case_objects(mods: SimpleNamespace, args: argparse.Namespace) -> SimpleNamespace:
     """The try's case objects, built as the stage builds them (read only), with
     the beds' objects, R-S1's step, the reactor's limit and the row BED-SIZE-TOL-K,
-    the sheet's purity and arm ``N``'s checkpoint (None where it is absent)."""
+    the sheet's purity, the product stream and its component, and arm ``N``'s
+    checkpoint (None where it is absent)."""
     stage = mods.stage
     folder_path = args.try_folder
     command_line = folder_path / "run_case_command.json"
@@ -305,6 +321,12 @@ def case_objects(mods: SimpleNamespace, args: argparse.Namespace) -> SimpleNames
         raise Refused(f"the column has no specification for {missing}")
     _, limits = reaction_mod.read_reactions(reactions_path)
     unrun = args.checkpoint.parent / f"{UNRUN_PART}.hsc"
+    # the product stream, as the stage finds it for the column step's reader
+    product = sheet.product
+    product_key = stage.d0_driver.match_stream(build, str(product["stream"]))
+    product_stream = build.streams.get(product_key or "", None)
+    if product_stream is None:
+        raise Refused("the sheet's product stream is not a stream of the build")
     return SimpleNamespace(
         case=case,
         places=plan.places,
@@ -317,6 +339,8 @@ def case_objects(mods: SimpleNamespace, args: argparse.Namespace) -> SimpleNames
         tol=reaction_mod._number(reaction_mod.load_defaults(), "BED-SIZE-TOL-K"),
         purity=float(sheet.product["purity"]["value"]),
         unrun=unrun if unrun.is_file() else None,
+        product_stream=str(product_stream),
+        component=str(product["component"]),
     )
 
 
@@ -437,15 +461,47 @@ def start_goals(
     return goals
 
 
-def moved_roles(before: Mapping[str, Any], after: Mapping[str, Any]) -> list[str]:
-    """The roles whose value after the switch is not within ``KEPT_REL`` of its value
-    before; a role unknown on either side is not compared."""
+def own_values(
+    mods: SimpleNamespace, lookup: Callable[[str, str], Any], objects: SimpleNamespace
+) -> dict[str, Any]:
+    """Reads of the switch's check that hang on no specification being active (the
+    review's finding 4: ``CurrentValue`` is verified on active specifications only): the
+    column's ``RefluxRatio`` (``column_flowsheet.RefluxRatio.get``, verified) and the
+    product stream's flow and fraction of the product's component (``stage.read_feed``,
+    the stage's own reader); None where a read raises or reads nothing."""
+    try:
+        value = float(lookup("column_flowsheet", objects.case.column).RefluxRatio)
+    except Exception:  # noqa: BLE001 - not known
+        value = None
+    if value is not None and (not math.isfinite(value) or value == -32767.0):
+        value = None
+    try:
+        flow, fraction, _ = mods.stage.read_feed(
+            lookup,
+            objects.product_stream,
+            objects.component,
+            objects.case.component_order,
+        )
+    except Exception:  # noqa: BLE001 - not known
+        flow = fraction = None
+    return {
+        "column_reflux_ratio": value,
+        "product_flow": flow,
+        "product_fraction": fraction,
+    }
+
+
+def moved_keys(
+    before: Mapping[str, Any], after: Mapping[str, Any], keys: Sequence[str]
+) -> list[str]:
+    """The keys whose value after the switch is not within ``KEPT_REL`` of its value
+    before; a key unknown on either side is not compared."""
     return [
-        role
-        for role in ROLES
-        if before.get(role) is not None
-        and after.get(role) is not None
-        and not math.isclose(after[role], before[role], rel_tol=KEPT_REL, abs_tol=1e-9)
+        key
+        for key in keys
+        if before.get(key) is not None
+        and after.get(key) is not None
+        and not math.isclose(after[key], before[key], rel_tol=KEPT_REL, abs_tol=1e-9)
     ]
 
 
@@ -503,22 +559,59 @@ def reads_now(
     }
 
 
-def step_brief(record: Mapping[str, Any]) -> dict[str, Any]:
-    """The column step's record for a line: its outcome and pair, no value."""
+def step_brief(mods: SimpleNamespace, record: Mapping[str, Any]) -> dict[str, Any]:
+    """The column step's record for a line: its outcome, its stop's code and pair, the
+    ramp's counts; no value. A ramp stopped is the step's own stop
+    (``column_step.RAMP_STOPPED`` as the error's code): the ramp's record has no key
+    of its own for it on 69fe5de."""
     result = record.get("result") or {}
     ramp = result.get("ramp") if isinstance(result.get("ramp"), Mapping) else None
     error = record.get("error") if isinstance(record.get("error"), Mapping) else {}
     return {
         "ok": record.get("ok"),
         "error_class": error.get("class"),
+        "stop_code": error.get("code"),
+        "fatal": error.get("fatal"),
+        "case_changed": error.get("case_changed"),
         "converged": result.get("converged"),
         "active_pair": jsonable(result.get("active_pair")),
         "final_pair_active": result.get("final_pair_active"),
         "purity_goal_is_sheet": result.get("purity_goal_is_sheet"),
-        "ramp_stopped": None if ramp is None else bool(ramp.get("stopped")),
+        "ramp_stopped": None
+        if ramp is None
+        else error.get("code") == mods.column_step.RAMP_STOPPED,
         "ramp_skipped": None if ramp is None else bool(ramp.get("skipped")),
+        "ramp_steps": None if ramp is None else ramp.get("steps"),
+        "ramp_done": None if ramp is None else ramp.get("done"),
+        "ramp_from_source": None if ramp is None else ramp.get("from_source"),
+        "ramp_set_back": None if ramp is None else bool(ramp.get("set_back")),
         "ramp_left_converged": None if ramp is None else ramp.get("left_converged"),
     }
+
+
+class StepFatal(RuntimeError):
+    """The column step's record says ``fatal`` (the case cannot be used: HYSYS gone,
+    or a call past its deadline): the arm ends, and HYSYS starts again before the next
+    arm (the review's finding 1)."""
+
+
+def switch_note(line: Mapping[str, Any], record: Mapping[str, Any]) -> str | None:
+    """Why the bed moves do not start after the switch (the review's finding 1): the
+    column step's start half did not end ok, the switch moved the column, or the loop
+    is not whole after it; None where none of these holds. No value: the step's class
+    and code, the names of what moved."""
+    why = []
+    if record.get("ok") is not True:
+        error = record.get("error") if isinstance(record.get("error"), Mapping) else {}
+        code = error.get("code")
+        said = f"{error.get('class')}" + (f" {code}" if code else "")
+        why.append(f"the start half did not end ok ({said})")
+    if line.get("kept") is not True:
+        moved = ", ".join(line.get("moved") or []) or "a role of the pair reads nothing"
+        why.append(f"the switch did not keep the column ({moved})")
+    if whole(line) is not True:
+        why.append(f"the loop is not whole after the switch ({whole(line)})")
+    return "; ".join(why) or None
 
 
 def whole(line: Mapping[str, Any]) -> bool | None:
@@ -544,13 +637,16 @@ def run_arm(
     other arm: the checkpoint's copy and its reads; for a ramp arm the ramp's
     parameters put to the column step's own check first (a refusal ends the arm before
     any write); the switch to the arm's pair by the column step's start half, and its
-    check; then the moves of 115.3, items 2 and 3 (a) and (b), or for a ramp arm the
-    first bed at +0.5 and, on a whole loop, the column step's final half on the arm's
-    purity pair, its reads and one release with no write (item 3 (c)). A call, a step
-    or a release that raises ends the arm: its error goes into ``found`` (``error``,
-    and ``gone`` where it says that HYSYS is gone), and its class onto the line it
-    ended; the caller then starts the next arm. An arm that reached its end says
-    ``ended``."""
+    check (each role's ``CurrentValue`` and :func:`own_values`, before and after);
+    where the start half did not end ok, the switch did not keep the column, or the
+    loop is not whole after it, the arm ends there with ``switch_note`` and no bed write
+    (the review's finding 1); else the moves of 115.3, items 2 and 3 (a) and (b), or
+    for a ramp arm the first bed at +0.5 and, on a whole loop, the column step's final
+    half on the arm's purity pair, its reads and one release with no write (item 3
+    (c)). A call, a step or a release that raises ends the arm: its error goes into
+    ``found`` (``error``, and ``gone`` where it says that HYSYS is gone or the column
+    step's record says ``fatal``), and its class onto the line it ended; the caller
+    then starts the next arm. An arm that reached its end says ``ended``."""
     pair, ramp = plan
     releases: list[dict[str, Any]] = found.setdefault("releases", [])
     steps: list[Any] = found.setdefault("steps", [])
@@ -672,11 +768,24 @@ def run_arm(
                 )
             )
 
+        def product_fraction() -> float | None:
+            """The product stream's fraction of the product's component, as the stage
+            hands it to the column step (stage.py, the rule's call of the column)."""
+            return mods.stage.read_feed(
+                lookup,
+                objects.product_stream,
+                objects.component,
+                objects.case.component_order,
+            )[1]
+
         def column_call(
             line: dict[str, Any], params: dict[str, Any], half: str
-        ) -> None:
+        ) -> Mapping[str, Any]:
             """One call of the column step (its record kept whole in ``steps``), after
-            its own check of the parameters."""
+            its own check of the parameters, with the product stream's reader as the
+            stage gives it; a record that says ``fatal`` raises :class:`StepFatal`;
+            then a settle (``wait_idle``), so that the reads after it follow an idle
+            solver (the review's findings 3 and 5)."""
             problems = check(params)
             if problems:
                 line["refused"] = problems
@@ -695,11 +804,18 @@ def run_arm(
                 half=half,
                 log=lambda event, rec: log(event, {"arm": arm, **dict(rec or {})}),
                 clock=clock,
+                product_fraction=product_fraction,
                 **labels,
             )
             line["settle_s"] = round(clock() - begun, 3)
             steps.append(jsonable(record))
-            line["step"] = step_brief(record)
+            line["step"] = step_brief(mods, record)
+            error = record.get("error")
+            if isinstance(error, Mapping) and error.get("fatal"):
+                raise StepFatal(f"the column step says fatal: {error.get('class')}")
+            with door.block(STEP, **labels) as block:
+                line["settle_after_s"] = (block.wait_idle() or {}).get("seconds")
+            return record
 
         with door.block(STEP, **labels) as block:
             found["settle_at_open"] = jsonable(block.wait_idle())
@@ -711,6 +827,8 @@ def run_arm(
             return
         before = role_values(lookup, objects.case)
         found["values_before"] = before
+        own_before = own_values(mods, lookup, objects)
+        found["own_before"] = own_before
         params = {
             "start_pair": list(pair),
             "final_pair": list(pair),
@@ -727,14 +845,25 @@ def run_arm(
                 return
         switch: dict[str, Any] = {"release": "switch", "kind": "switch", "write": None}
         releases.append(switch)
-        column_call(switch, params, "start")
+        made = column_call(switch, params, "start")
         after = role_values(lookup, objects.case)
         found["values_after_switch"] = after
-        moved = moved_roles(before, after)
+        own_after = own_values(mods, lookup, objects)
+        found["own_after_switch"] = own_after
+        moved = moved_keys(before, after, ROLES) + moved_keys(
+            own_before, own_after, OWN_KEYS
+        )
         switch["kept"] = not moved and all(after[r] is not None for r in pair)
         switch["moved"] = moved
         switch.update(reads_now(mods, lookup, objects, read_after(read, clock)))
         log("probe_after_switch", {"arm": arm, **jsonable(switch)})
+        note = switch_note(switch, made)
+        if note is not None:
+            # no bed moves from a column that the switch did not leave as it stood
+            # (the review's finding 1): the arm says why and ends with no bed write
+            found["switch_note"] = note
+            found["ended"] = True
+            return
         with door.block(STEP, **labels, **reads_kw) as block:
             flowsheet = block.call(
                 "simulation_case.Flowsheet.get", lambda: session.case.Flowsheet, {}
@@ -764,8 +893,15 @@ def run_arm(
                             break
                     if not move(block, place, doublings):
                         break
-                    if (place, doublings) == ("first", 0.5) and at["first"] == 0.5:
-                        release(block, "no_write")
+                    if (
+                        (place, doublings) == ("first", 0.5)
+                        and at["first"] == 0.5
+                        and whole(release(block, "no_write")) is not True
+                    ):
+                        # the loop fell with no write at a length that held: no
+                        # write-back of that same length, and no move from it (the
+                        # review's finding 6)
+                        break
                 found["ended"] = True
                 return
             ready = move(block, *RAMP_MOVE) and at[RAMP_MOVE[0]] == RAMP_MOVE[1]
@@ -787,7 +923,7 @@ def run_arm(
             for k, v in mods.command.error_record(error).items()
             if k in ("class", "error")
         }
-        found["gone"] = server_gone(error)
+        found["gone"] = server_gone(error) or isinstance(error, StepFatal)
         if releases and "settle_s" not in releases[-1]:
             releases[-1]["error_class"] = type(error).__name__
 
@@ -808,7 +944,7 @@ def summary(found: Mapping[str, Any]) -> dict[str, Any]:
     moves.sort(key=lambda r: r.get("release") or 0)
 
     def where(line: Mapping[str, Any]) -> dict[str, Any]:
-        return dict(line.get("write") or {})
+        return {"kind": line.get("kind"), **dict(line.get("write") or {})}
 
     return {
         "pair": found.get("pair"),
@@ -817,6 +953,7 @@ def summary(found: Mapping[str, Any]) -> dict[str, Any]:
         "switch_kept": None if switch is None else switch.get("kept"),
         "switch_moved": None if switch is None else switch.get("moved"),
         "whole_after_switch": None if switch is None else whole(switch),
+        "switch_note": found.get("switch_note"),
         "active_pair_after_switch": None
         if switch is None
         else (reduced(switch.get("loop"))["column"] or {}).get("active_pair"),
@@ -849,6 +986,7 @@ NOTE_KEYS = (
     "write_taken",
     "beds_at",
     "settle_s",
+    "settle_after_s",
     "step",
     "kept",
     "moved",
@@ -859,13 +997,15 @@ NOTE_KEYS = (
     "exits",
     "error_class",
 )
-"""A line's keys for the note: no length, no value and no HYSYS name."""
+"""A line's keys for the note: no length and no value; the beds by their place."""
 
 
 def note_lines(results: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
     """One line per release, switch and ramp for the note, with the arm's start first
-    and, where the arm ended early or was refused or skipped, its end: no length, no
-    value and no HYSYS name (a refusal's text stays in the result file)."""
+    and, where the arm ended early or was refused or skipped, its end: no length and
+    no value; the beds by their place, the Recycles by their ids in the D0 record (in
+    a case whose handle table names a Recycle by its id, its HYSYS name too); a
+    refusal's text stays in the result file."""
     out = []
     for arm, found in results.items():
         start = found.get("start") or {}
@@ -891,6 +1031,7 @@ def note_lines(results: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]
                 }
             )
         end = {
+            "switch_note": found.get("switch_note"),
             "ramp_refused": bool(found.get("ramp_refused")) or None,
             "ramp_note": found.get("ramp_note"),
             "skipped": found.get("skipped"),
