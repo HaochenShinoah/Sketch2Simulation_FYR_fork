@@ -2724,7 +2724,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25 and 15:43; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43 and 15:47; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 15:10 ON FRI 4 DEC: THE DRESS REHEARSAL IS PREPARED, NOT STARTED (amendment 106, 106.3; the section second from the top). It starts on the advising session's start word only: the census, the dry run, the start; then the reports of 106.3, item 4. `C:\work\wt_a_runs` has been at 69fe5dea since 14:55:04. HYSYS slot free.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
@@ -2737,6 +2737,8 @@ OWED:
     - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
     - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
+  - AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
+  - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
@@ -3258,6 +3260,17 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 15:47 (Fri 4 Dec): amendment 112 (row B3 and entry 9 of ACCEPTANCE.md).**
+- Row B3 and a new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` are on `origin/sprint/dec7` since 15:46 (commit 8a13d121). A-S1 reads them against its code after the rehearsal has started, not before.
+- A-S1's wording is kept where two reader agents found it true of the code at 69fe5de. They changed four things:
+  - B3 takes the factor from the term, which D0 writes;
+  - the term's form is checked in two steps: exactly one no-flow term by kind, form and when; then its id, read and tolerance;
+  - an unknown flow also covers a value that is not finite and a stream the case does not hold;
+  - the launcher takes tau from B3's record, the reading before the save, on every run.
+- A clause that is not true of the code goes into A-S1's note with its line of code, and the advising session corrects the page at once.
+- Two notes of the readers, no order: B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (107.1).
+- The start word is unchanged.
 
 **The advising session's messages of 15:40 and 15:43 (Fri 4 Dec): amendment 111, 111.3 and 111.7 (the dry run stays with the start word).**
 - 15:40: both suite readings of 69fe5de are clean (machine A: the same 24 names as b19600a; machine C: the same 129, with no new failure and no new error). The dry run might run ahead of the start word if it started no HYSYS and set no marker. A-S1 found that it writes the marker for about one second at its end, did not run it, and said so.
