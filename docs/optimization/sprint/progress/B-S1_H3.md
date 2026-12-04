@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (23:39 UTC, Thu 3 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (00:10 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -118,6 +118,10 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 59** (`f85287db` of `sprint/dec7`, committed at 00:02:22 UTC on Fri 4 Dec). This session read it at 00:10 UTC on its timer of 00:10, after `git fetch`. The 5190 lines before it are the same as in this session's copy of the file at `4c10ce3d`, and `RULES.md` is unchanged. The commit between them, `ecb930ad`, changes `FREEZE.md` only (59.6), and this session did not read it.
+  - 59.1: B-S1's request 7 is answered yes. The fix of the values agent, `7a63185`, goes into the next build, which the advising session makes tonight after its full suite at `1552ec5`; amendment 60 names that build.
+  - 59.1, item 6: a second try of the whole case may follow from that build. Among its conditions is the helpers' pytest hold, so B-S1 sends that message again before the try. Item 7: the answer to B-S1's request 6 follows tonight and sets the order on machine B.
+  - No item names this session.
 - **B-S1's message of about 23:38 UTC**: the try of the whole case has ended (the chain's exit 4 at 23:32:45 UTC), so the pytest hold is lifted. B-S1's census at 23:38:07 UTC: no marker, no HYSYS process and no pytest process on machine B, both protected hashes equal, and `C:\work\wt_b_runs` at `1552ec5` with an empty status. The light gate holds as before: no pytest while a `logs\notes_B\HYSYS_IN_USE_*.md` marker stands or a HYSYS process runs. The try stopped at its 40th call of reader and builder in part reaction; its result goes into `B-S1.md` within the hour. Nothing else is asked.
 - **Amendment 58** (`4c10ce3d` of `sprint/dec7`, committed at 23:28:59 UTC), read with amendment 57 (below).
   - The custody rows of the test inputs are entered in `FREEZE.md` on Haochen's word. A build session reads none of these lines (58.1, item 6), and nothing changes for it.
@@ -417,7 +421,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (23:39 UTC, Thu 3 Dec)
+## State (00:10 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.

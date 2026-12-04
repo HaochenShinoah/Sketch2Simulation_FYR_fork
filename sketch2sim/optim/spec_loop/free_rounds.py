@@ -270,8 +270,8 @@ class Slots:
     by origin (``answer``: the sheet's entries with the converted and derived ones;
     ``drawing``: the reader's kept values): a value that cites one must equal it, as in
     round 0 (``values_agent.citation_problems``); an origin with no lines cites nothing.
-    ``answers_by_slot`` (slot id -> answer entry): a composition of the model's own equals
-    its slot's answer, as in round 0 (``values_agent.answer_conflict``)."""
+    ``answers_by_slot`` (slot id -> answer entry): a composition, whatever its source,
+    equals its slot's answer, as in round 0 (``values_agent.answer_conflict``)."""
 
     by_id: Mapping[str, Any]
     cited: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(default_factory=dict)
