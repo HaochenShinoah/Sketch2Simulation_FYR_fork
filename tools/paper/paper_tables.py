@@ -61,17 +61,28 @@ manifest of its inputs::
    the tool's loader refused (``cards_refused`` of the log). Retrievals: the lines of
    ``agents/handbook_log.jsonl`` (K-S1's log, one line per query), in all, by ``mode`` and by
    the ``stage`` of the cards each returned. Cards shown: the ids of each call record's
-   ``retrievals``, for the calls that sent a prompt. Cards named: the ids under a key
+   ``retrievals``, for the calls that sent a prompt; A1's ids include the returned cards that
+   stand as handbook rows shown, not in its card block, and they count as shown (the page,
+   section 5, step 2, as amended at 128.5). Cards named: the ids under a key
    ``cards`` in the accepted answer of each call record (the basis agent's ``package.cards``
    and ``column.cards``, A1's ``cards`` per variable, a remark's, a proposal's), with those
    named but not shown in the same call. A record whose ``retrievals`` names an
-   ``error_class`` (the record of the harness's ``failed_retrieval``, amendment 123, 123.3 (a))
-   or holds no list of ids is a retrieval that failed (amendment 121, 121.4, item 3): its seqs
-   and its card file are read where it holds them, its call shows no card, and every card its
-   answer names is named and not shown. A failure that the tool absorbs (an empty retrieval) is a
-   call that showed no card; a call site that fails after the tool logged its lines leaves those
-   lines in no call record (a note). An agents folder with no log line and
-   no record with ``retrievals`` gives no row (every agent's cards off).
+   ``error_class`` or holds no list of ids is a retrieval that failed (amendment 121, 121.4,
+   item 3): the record of the harness's ``failed_retrieval`` (amendment 123, 123.3 (a)); the
+   record of an unexpected error of K-S1's tool, outside its stage 2, which the tool absorbs:
+   mode ``exact_only``, an ``error_class``, its seqs, and the card file's SHA-256 where the
+   file had loaded (the advising session's ruling of Fri 4 Dec, 20:49); and any other record
+   without a list of ids. Its seqs and its card file are read where it holds them, its call
+   shows no card, and every card its answer names is named and not shown. A failure of the
+   tool's stage 2 (the embedding call's deadline or error, a pin mismatch) gives mode
+   ``exact_only`` with the exact cards and no ``error_class``: a call that showed those cards.
+   From B-S2's 263ae15a on (the page, section 3, item 11, as amended at 128.5), a failed
+   record keeps the seqs of a retrieval that had returned before the exception at the call
+   site, so its log lines stand in its call record; a failed record of an earlier build holds
+   no seqs, and its lines are among those that the row's note counts as lines in no call
+   record. A retrieval with an empty list of ids and no ``error_class`` is a call that showed
+   no card. An agents folder with no log line and no record with ``retrievals`` gives no row
+   (every agent's cards off).
 
 It reads run folders, committed pages and the card files only, writes nothing but ``--out``
 and never reads a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
@@ -612,14 +623,21 @@ HANDBOOK_NOTES = (
     "the order of card_file_sha256 ('not found' or 'unreadable' in its place); the rows as written, before the "
     "tool's loader refused any. cards_refused: the rows that the loader refused, as the log gives it.",
     "calls_with_cards: the call records with retrievals; calls_retrieval_failed: those whose retrievals name an "
-    "error_class or hold no list of ids (a retrieval that failed, as the harness records it: the call ran with no "
-    "card). A failure that the tool absorbs gives an empty retrieval: a call that showed no card, not a failed one.",
+    "error_class or hold no list of ids, a retrieval that failed: the harness's failed retrieval (a failure at the "
+    "call site, or of the tool's import), an unexpected error of the tool outside its stage 2, which the tool absorbs "
+    "(mode exact_only, an error_class, its seqs, and the card file's SHA-256 where the file had loaded), or any other "
+    "record without a list of ids. The call ran with no card. A failure of the tool's stage 2 gives exact_only with "
+    "the exact cards and no error_class: a call that showed those cards. A retrieval with an empty list of ids and no "
+    "error_class is a call that showed no card, not a failed one.",
     "retrievals: the readable lines of the log, one per query; by mode, embedding or exact_only. returned_exact and "
     "returned_nearest: the cards those lines returned after the tool's cut, the cards it gave the call, by stage (a "
     "card returned for two queries of a call counts twice). A call whose retrieval then failed at its call site, or "
-    "that sent no prompt, showed none of them; such a failed call's lines stand as lines in no call record.",
+    "that sent no prompt, showed none of them. From B-S2's 263ae15a on, a failed record keeps the seqs of a "
+    "retrieval that had returned, so its lines stand in its call record; a failed record of an earlier build holds "
+    "none, and the note counts the lines of the log in no call record.",
     "cards_shown: the ids of each call record's retrievals, for the calls that sent a prompt (a try or more) and "
-    "whose retrieval did not fail, summed over the calls; cards_shown_distinct: each id once.",
+    "whose retrieval did not fail, summed over the calls; A1's ids include the returned cards that stand as handbook "
+    "rows shown, not in its card block, and they count as shown; cards_shown_distinct: each id once.",
     "cards_named: the ids under a key cards in the accepted answer of each call record, each once per call, summed "
     "over the calls (a call whose retrieval failed was shown none of them); cards_named_distinct: each id once; "
     "named_not_shown: those that the same call did not show.",
@@ -803,8 +821,10 @@ def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str,
         unsent = _int(payload.get("tries")) == 0
         if failed:
             # the retrieval failed and the call ran with no card: the record of the harness's
-            # failed_retrieval names the error's class (amendment 123, 123.3 (a)); a record
-            # without a list of ids counts the same (amendment 121, 121.4, item 3)
+            # failed_retrieval names the error's class (amendment 123, 123.3 (a)), and so does
+            # the record of an unexpected error that K-S1's tool absorbs (the advising session's
+            # ruling of Fri 4 Dec, 20:49); a record without a list of ids counts the same
+            # (amendment 121, 121.4, item 3)
             entry["failed"] += 1
         elif unsent:
             entry["unsent"] += 1  # no try: no prompt, so no card was shown (a fallback such as llm_disabled)
