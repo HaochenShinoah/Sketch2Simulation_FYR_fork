@@ -870,26 +870,34 @@ class BlockSize(NamedTuple):
     """The longest card block of one call of a wired agent (:func:`longest_blocks`):
     ``queries``, the number of queries of its widest call (:func:`widest_queries`);
     ``exact_chars``, the block of stage 1 alone, in characters, as an ``exact_only`` call
-    shows it; ``most_chars``, the block with the most that stage 2 may add."""
+    shows it; ``most_chars``, the block with the most that stage 2 may add; ``most_ids``,
+    the number of cards in that block, so the widest enum of card ids in the call's schema
+    fragment (:func:`cards_schema`)."""
 
     queries: int
     exact_chars: int
     most_chars: int
+    most_ids: int
 
 
 def widest_queries(agent: str) -> list[CardQuery]:
     """The queries of the widest call of ``agent`` that this module's tables allow, formed
     by the agent's own query function: a case with one unit of every HYSYS type of
     :data:`TYPE_KIND` and :data:`EXTRA_TYPE_KIND` (and, for the builder, a feed stream),
-    each unit asking every decision of the agent's table. It reads no case and no file."""
+    and one unit of no listed kind (a stream for A1, a HYSYS type outside the tables for
+    the reviewer), whose queries look under ``any``; each unit asks every decision of the
+    agent's table. It reads no case and no file."""
     hysys_types = (*TYPE_KIND, *EXTRA_TYPE_KIND)
     if agent == "basis":
         column = next((t for t in hysys_types if unit_kind_of_type(t) == "column"), None)
         return basis_queries(package=True, stages=True, feed_stage=True, column_type=column)
     if agent == "a1":
-        return a1_queries((unit_kind_of_type(t), t, slot) for t in hysys_types for slot in TABLES["a1"])
+        return a1_queries([
+            *((unit_kind_of_type(t), t, slot) for t in hysys_types for slot in TABLES["a1"]),
+            *((None, None, slot) for slot in TABLES["a1"]),  # a stream's slots: no listed kind
+        ])
     if agent == "reviewer":
-        return reviewer_queries(hysys_types)
+        return reviewer_queries((*hysys_types, "no_listed_type"))  # one type outside the tables
     if agent == "builder":
         return builder_queries((t, slot) for t in (*hysys_types, FEED_TYPE) for slot in TABLES["builder"])
     raise ValueError(f"{agent!r} is not a wired agent")
@@ -916,8 +924,8 @@ def longest_blocks(cards: Sequence[Card]) -> dict[str, BlockSize]:
             key=lambda prompt: len(json.dumps(prompt, ensure_ascii=False)),
             reverse=True,
         )
-        most = render_block([*exact.cards, *others[:room]])
-        out[agent] = BlockSize(len(queries), len(exact.block), len(most))
+        most = [*exact.cards, *others[:room]]
+        out[agent] = BlockSize(len(queries), len(exact.block), len(render_block(most)), len(most))
     return out
 
 
@@ -1012,15 +1020,17 @@ class CardFileError(ValueError):
 class Loaded:
     """The card file as the loader read it: the cards that pass (``cards``, in the file's
     order); the SHA-256 of the card file's bytes (None when there is no card file); one line
-    per card or line refused (``problems``); ``error`` when a file is refused as a whole, so
-    that no card is shown; and the card file's line numbers of the cards refused
-    (``refused_lines``; a line of the source list refused is in ``problems`` only)."""
+    per card or line refused, with its reason (``problems``, for the self-check); ``error``
+    when a file is refused as a whole, so that no card is shown; and the file name and the
+    line number of each card refused and of each line of the fixed list that covers no card
+    (``refused_lines``, with no value of the file: what the log and the line on stderr
+    write)."""
 
     cards: tuple[Card, ...]
     sha256: str | None
     problems: tuple[str, ...] = ()
     error: str | None = None
-    refused_lines: tuple[int, ...] = ()
+    refused_lines: tuple[str, ...] = ()
 
 
 def on_fixed_list(source: str, locator: str, fixed: Iterable[tuple[str, str]]) -> bool:
@@ -1160,21 +1170,23 @@ def load_cards(
     if repeated:
         return Loaded((), sha256, (), f"{cards_path.name}: repeated card ids {repeated[:10]}")
     problems: list[str] = []
+    refused: list[str] = []
     fixed: list[tuple[str, str]] = []
     for number, row in source_rows:
         if row["source"] and row["locator_prefix"]:
             fixed.append((row["source"], row["locator_prefix"]))
         else:
             problems.append(f"{sources_path.name} line {number}: no source or no locator_prefix; it covers no card")
+            refused.append(f"{sources_path.name} line {number}")
     left_out = frozenset((row["source"], row["locator"]) for _, row in left_rows)
     cards: list[Card] = []
-    refused: list[int] = []
     for number, row in rows:
         try:
             cards.append(card_from_row(row, fixed, left_out))
         except CardFileError as error:
-            problems.append(f"{cards_path.name} line {number} ({row['card_id'] or 'no id'}): {error}")
-            refused.append(number)
+            card_id = row["card_id"] if CARD_ID_SHAPE.match(row["card_id"]) else "no id of the id shape"
+            problems.append(f"{cards_path.name} line {number} ({card_id}): {error}")
+            refused.append(f"{cards_path.name} line {number}")
     return Loaded(tuple(cards), sha256, tuple(problems), None, tuple(refused))
 
 
@@ -1404,8 +1416,10 @@ embeds the card again); ``query_vectors`` by the query's text, which is built fr
 fields."""
 
 MAX_REFUSED_LINES = 50
-"""The most lines of the loader on refused cards that one log line writes
-(``cards_refused_lines``); ``cards_refused`` counts them all."""
+"""The most entries of ``cards_refused_lines`` that one log line writes: the file name
+and the line number of each refused card or line of the fixed list
+(:attr:`Loaded.refused_lines`, with no value of the file), the first this many;
+``cards_refused`` counts them all."""
 
 LOG_FIELDS = (
     "seq",
@@ -1454,10 +1468,11 @@ embedding model; the
 embedding call's deadline and latency in seconds (null when no call was made) and its
 error (or why no call ran); the class of the error when the tool itself failed
 (``error_class``, the harness's name for it; null otherwise); the number of texts the call
-embedded; the card file's
-SHA-256; the card file's error; the number of cards the loader refused and the first
-:data:`MAX_REFUSED_LINES` of its lines on them, each as the loader writes it (no source,
-no locator). A line lists what its own query returned: a card that another query of the
+embedded; the card file's SHA-256; the card file's error; the number of cards and lines
+the loader refused (``cards_refused``) and the file name and the line number of each
+refused card or line of the fixed list, the first :data:`MAX_REFUSED_LINES` of them, with
+no value of the file (``cards_refused_lines``; the loader's reasons stay for the
+self-check). A line lists what its own query returned: a card that another query of the
 call returned exact stands in the retrieval as exact (under that query), so a count of the
 stages counts each card once per call, at its stage in the retrieval's ``cards``."""
 
@@ -1657,7 +1672,14 @@ class HandbookTool:
         when the call failed before the load or in it), a line on stderr, and one log line
         per query, each with ``error_class``, where the log can be written."""
         name = type(error).__name__
-        _warn(f"the retrieval failed ({_short(f'{name}: {error}')}); no card is shown")
+        try:
+            detail = _short(f"{name}: {error}")
+        except Exception:  # an error that cannot be printed: its class alone
+            detail = name
+        try:
+            _warn(f"the retrieval failed ({detail}); no card is shown")
+        except Exception:  # stderr itself failed: the record and the log stand
+            pass
         loaded = loaded if loaded is not None else Loaded((), None)
         returned = [Returned(Resolved(None, None, TOOL_FAILED), ()) for _ in queries]
         retrieval, cut = assemble(
@@ -1686,10 +1708,10 @@ class HandbookTool:
         if box is not None:
             box["loaded"] = loaded
         if loaded.error or loaded.problems:
-            numbers = ", ".join(str(number) for number in loaded.refused_lines[:MAX_REFUSED_LINES])
+            where = ", ".join(loaded.refused_lines[:MAX_REFUSED_LINES])
             _warn(
                 f"the card file: {loaded.error or 'loaded'}; {len(loaded.problems)} card(s) or line(s) refused"
-                + (f" (card file lines {numbers})" if numbers else "")
+                + (f" ({where})" if where else "")
                 + ("; no card is shown (the log names why)" if loaded.error
                    else "; a refused card is shown to no agent (the log names each)")
             )
@@ -1904,7 +1926,7 @@ class HandbookTool:
                     "card_file_sha256": loaded.sha256,
                     "card_file_error": loaded.error,
                     "cards_refused": len(loaded.problems),
-                    "cards_refused_lines": list(loaded.problems)[:MAX_REFUSED_LINES],
+                    "cards_refused_lines": list(loaded.refused_lines)[:MAX_REFUSED_LINES],
                 }
             )
         path = log_dir / LOG_FILE
@@ -2304,10 +2326,10 @@ def self_check(out: Callable[[str], None] = print) -> int:
     every = len(render_block([card.as_prompt() for card in STAND_IN_CARDS]))
     decided = len(render_block([card.as_prompt() for card in STAND_IN_CARDS if card.topic not in UNDECIDED_TOPICS]))
     report(
-        blocks["reviewer"] == BlockSize(len(set(UNIT_KINDS) - {ANY}), decided, every)
+        blocks["reviewer"] == BlockSize(len(set(UNIT_KINDS) - {ANY}) + 1, decided, every, len(STAND_IN_CARDS))
         and all(0 < size.exact_chars <= size.most_chars <= every for size in blocks.values()),
-        "the longest card block of one call: over the stand-in, the reviewer's widest call (one query per unit kind)"
-        " shows by stage 1 every card of a decided topic, and with stage 2 every card",
+        "the longest card block of one call: over the stand-in, the reviewer's widest call (one query per unit kind"
+        " and one of no listed kind) shows by stage 1 every card of a decided topic, and with stage 2 every card",
     )
     _self_check_agents(report, out)
     report(
@@ -2339,7 +2361,10 @@ def self_check(out: Callable[[str], None] = print) -> int:
         out(
             "     the longest card block of one call (its widest call; characters, stage 1 alone"
             " / with stage 2 at most): "
-            + "; ".join(f"{agent} ({size.queries} queries) {size.exact_chars} / {size.most_chars}" for agent, size in blocks.items())
+            + "; ".join(
+                f"{agent} ({size.queries} queries) {size.exact_chars} / {size.most_chars} ({size.most_ids} ids at most)"
+                for agent, size in blocks.items()
+            )
         )
         if loaded.cards:
             longest = max(len(card.text) for card in loaded.cards)
