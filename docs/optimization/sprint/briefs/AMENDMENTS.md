@@ -6208,3 +6208,106 @@ Written by the advising session on machine A. Sources: my suite's logs of da2e27
 ### 77.8 `PARTS.md`, section 5
 
 The row of da2e270 gains its reading.
+
+## 78. Friday 4 December, 07:50: BOTH RUNS HAVE STARTED (A-S1'S BENCH SEARCH ON MACHINE A AT 07:39:39, THE THIRD TRY OF WHOLE CS4 ON MACHINE B AT 07:43:10); THE NIGHT BUILD b9885b6 IS PUSHED: THE BUILD FOR NO HYSYS RUN, READ BY THE SUITE RUNNER ON MACHINE C AND BY MY READERS, AND B-S2 MAKES ITS ONE LIVE CHECK OF THE RANKING FROM IT; R-S1'S TWO PIECES ARE IN IT; B-S1 SORTS ITS TRIAL SUITE'S FAILURES ON MACHINE B BY CAUSE AFTER THE TRY
+
+Written by the advising session on machine A. Sources: A-S1's lines and its note at 19d01c89; B-S1's note at cf781506; R-S1's note at 40e6db28; B-S2's note at 7f81c92b; the bench search's ledger (counts of rows by origin, read at 07:48); my build folder. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 78.1 The two runs
+
+1. A-S1's agents-on search on the bench started at 07:39:39 from `C:\work\wt_a_runs` at d84b70b, with its marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`. At 07:48 its ledger held 71 rows: the base row, 44 screening rows, 14 init rows and the first 12 pairs. So the design has its 59 rows, as A-S1 counted (77.3, item 1).
+2. The third try of whole cs4 started at 07:43:10 on machine B from da2e270, after B-S1's census and with its trial suite stopped (B-S1's note). Its first reading follows as 76.5 and 77.2 ask.
+
+### 78.2 The night build b9885b6
+
+1. b9885b6 on `sprint/int-gen-1` (committed at 07:43:12, pushed at 07:49) is da2e270 with the heads pushed since: B-S2's ranked tear check (8bdf6f2c), R-S1's cold seed walk and its bed with none of the base component (08ecfde, 3b4000a, 70728b5, 5e60483; R-S1's set passed on machine A before the marker stood), B-S1's read-back of a tee's product order (eac6ac00) and its view of `case_changed` (497ad19c), and the notes. Merge only; 482 Python files compiled in memory; no conflict marker; no watched file.
+2. It is a night build (`RULES.md`, section 6): the build for no HYSYS run. It is not the next build of 77.6, item 4, which waits for the third try's first reading and for B-S1's pieces (a), (b) and (d).
+3. Its readers. The suite runner on machine C takes it by itself after its round on da2e270. Three readers of mine, each followed by a skeptic, read its pieces now (read only): the ranked tear check with the bench's new gas tear, the seed walk with the bed that has none of the base component, and the two changes at the door. Their points go to the owners by message and into the next amendment.
+4. B-S2 makes its one live check of the ranking from this build (77.4, item 6): one call of the basis agent, from its own folder moved by itself, no pytest and no HYSYS.
+5. R-S1's next two rules (a small trial budget; an exit that is flat from its first trial) are written while the marker stands and tested when it has fallen.
+
+### 78.3 B-S1's trial suite on machine B (after the try)
+
+B-S1 stopped its trial suite of d84b70b on machine B at 75 per cent, with 179 failed and 62 erring names, where my suite of the same build on machine A has 24 failed and no error. B-S1's own selections pass on machine B, so I expect causes outside the code (files or paths that machine B's suite folder lacks). After the try B-S1 sorts the names by cause in a few lines: how many fail for a missing file or path of the suite's folder, and whether any failure remains that could bear on a HYSYS run on machine B. No fix of another stream's test, and no second trial suite, before my word.
+
+### 78.4 `PARTS.md`, section 5
+
+The row of b9885b6.
+
+## 79. Friday 4 December, 08:01: MY READERS ON THE NIGHT BUILD b9885b6: ONE BLOCKER (R-S1'S RULE FOR A BED WITH NONE OF THE BASE COMPONENT LETS A REACTOR IN WHICH NOTHING REACTS PASS; R-S1 REVERTS IT BEFORE THE NEXT BUILD), THE OTHER PIECES GO WITH RISKS; ORDERS FOR R-S1, B-S1 AND B-S2; B-S2'S LIVE CHECK OF THE RANKING IS ACCEPTED AT THE FIRST TRY; A CHAIN RUN'S SEARCH HAS NO OUTCOME CONSTRAINT (FOR HAOCHEN)
+
+Written by the advising session on machine A. Sources: three readers of mine and a skeptic on each reader's findings (read only, the night build b9885b6 as git objects; six agents); B-S2's two lines of about 07:52 and 07:55 and its note at 73f41aa5. No page of rules changes. `RULES.md` wins over this amendment. The rulings below are made at night; Haochen may take any of them back.
+
+### 79.1 The verdicts
+
+1. The ranked tear check (B-S2, 8bdf6f2c): go, with risks, no blocker. The three keys are computed as the rule states them; one allowed stream per cycle is always a complete answer; a stream picked from the problem line's lists cannot be refused by the ranking. On the bench D0 can place the gas Recycle onto the tee, each of the three Recycles gets a seed on its own loop, the closing order is unchanged, and nothing in the spec loop assumes the gas tear before the compressor.
+2. The seed walk (R-S1, 08ecfde and 3b4000a): go, with one order (79.2, item 4).
+3. The bed with none of the base component (R-S1, 70728b5 and 5e60483): NO GO. One blocker, confirmed by the skeptic line by line (79.2, item 1).
+4. The read-back of a tee's product order and the view of `case_changed` (B-S1, eac6ac00 and 497ad19c): go, with one risk at the read-back (79.3, item 2). The view's three states are mapped right on every path.
+
+### 79.2 R-S1 (by message at about 08:00)
+
+1. THE BLOCKER. With the new rule a reactor in which no bed reacts passes all three reaction parts. In mode build a first bed with none of the base component keeps the case's volume and is met, where the step stopped before. In mode `closed_loop` such a bed is met and the snapshot reports it settled. So in the short order a feed without the reactant passes part `reaction`, and in the long order `reaction_resize` and `reaction_closed` pass when the base component never arrives. The test for "none" has no tolerance, while HYSYS leaves a trace of a used-up component, so the rule seldom fires on its harmless case and mostly on faults. The form was mine to ask for; the reader shows that it masks faults.
+2. NOW: R-S1 reverts the two commits on its branch (nothing else) and pushes under the block "Pushed without a test run on machine A". Its step file and test file then stand as da2e270's suite read them; the seed walk's files are untouched.
+3. THEN, tested when the marker has fallen: a bed with none of the base component (at most a trace, by a tolerance with its row) is met with no sizing target only where an earlier bed of the same reactor reacted in the same pass. A reactor none of whose beds reacts is never met, in either mode: the part fails by a true name that says no base component reaches the reactor, so that the free rounds can take it. With it, a true name for the stop of a bed whose first reaction's base component is absent while another's is present (today the search runs with no conversion and ends under a name that does not say why); R-S1 proposes the general rule for several reactions in its note.
+4. THE SEED WALK. Only an inlet that reads known can qualify. Where the fresh feed reaches the loop through once-through units (a feed, a pump or a heater, then the loop's mixer), that inlet is a calculated stream, and it may read unknown when the seed is made. R-S1 states the fact first. If it reads unknown, the walk follows such an inlet upstream through the units outside the loop to the fresh feeds that feed it and takes the nearest known one, by the same order, and the record says how it was found; with a stand-in test of the layout.
+
+### 79.3 B-S1 (for the next build, after (a), (b) and (d); each with stand-in tests and one review)
+
+1. (h) ROUND 0 FAILS BY A TRUE NAME WHEN A SEED IS NOT FOUND. Today a Recycle whose seed is not found keeps HYSYS's own empty estimate, the record stays ok, round 0 passes, and the run stops later under another name. The part fails with the Recycle's name and the walk's record, so that the free rounds take it.
+2. (i) THE READ-BACK OF A TEE'S PRODUCT ORDER MUST NOT END IN A REFUSAL THAT NO WRITE CAN CLEAR. As built, when the open case lists a tee's products in another order than D0's record, the door refuses every split of that tee whatever the value's order; round 0 can then never pass, the builder's check accepts a split that the door refuses when it is applied, and the run ends on the limit of calls or on the clock. Instead: where the two lists hold the same names in another order, the door writes the value in the open case's order, product by product, and records both orders; where the names differ, the part fails by a true name that gives both lists.
+3. (j) The builder's view of a bed shows `short_of_band` (the forecast's finding 9; my reader again).
+4. One test gap from the reader: no test fails when the check inside an agent's call reads the products of the case; B-S1 adds one if it is cheap.
+5. A transient error of the read was raised as a risk and refuted by the skeptic for a HYSYS that is gone; a refused COM call at the read stays a note.
+
+### 79.4 B-S2
+
+1. THE LIVE CHECK OF THE RANKING at b9885b6 (one call, 07:51, no HYSYS, no pytest): accepted at the first try, and no problem line was needed. The agent tore after the recycle compressor at once: the pump's return into the storage tank, the column's return into the storage tank, and the stream from the recycle compressor into its tee. Code recorded that this tear leaves the tee without fresh feed while the Recycles are open (`tear_cuts_feed`); no waiver. The refusal path was shown apart, by a replay of stored answers through the same stage: the earlier answer is refused once, and the problem line names the allowed stream of each cycle.
+2. My reader's points, sent by message, for a local branch under the marker; B-S2 says for each what it takes. (1) The agent sees the ranking only after a refusal: the user prompt gains, for each cycle, the streams that rank first. (2) When the walk hits its cap, the second and third key alone can refuse the true recycle: when capped, the ranking refuses nothing and only records. (3) A cycle on which no stream can take a Recycle spends three tries and ends as `agent_fallback`: before the call such a cycle stops the stage by a true name. (4) A recycle that splits at a tee and returns to two units: the stream into the tee ranks behind the two returns, so two Recycles are forced where one would do; my view is that a tee fed by the torn stream alone counts neither as a unit cut off nor in the lost links, and B-S2 checks this against the bench's answer and the two-sided exchanger. (5) An exchanger between a recycle line and a once-through stream: the graph joins its two sides, the walk crosses from one side to the other, and the natural tear is refused with a waiver whose text is false; the walk treats the two sides as two nodes where the unit view gives the ports, or this becomes a stated limit and the text is corrected. (6) `basis.md` says a tear may enter the feeds of a separator, and code refuses a three-phase separator: the page says what code accepts.
+3. Points (1) and (6) change prompt text. The prompt reading reads the build that holds them, and one more live check follows on my word.
+
+### 79.5 A chain run's search has no outcome constraint (for Haochen)
+
+1. B-S2's reading, read only at b9885b6: every outcome constraint of a search comes from the run's variables file. In a chain run that file is A1's, the chain passes no skeleton, and A1 writes an empty list. With no purity floor the engine takes the purity as pinned and relies on the flowsheet's own specification to hold it. The constraint on the outlets that D0 adds is written only by a bench tool.
+2. What follows. A1 cannot hold or keep a variable on account of a constraint in a chain run, because none exists there; a small searched set (two of seven on Oracle 3) is then the method working as designed, and C-R's summary of A1's reasons (77.7, item 8) shows whether the holds are sound. And `STRUCTURE.md`, section 12, point 16, gains weight: no chain code judges the flow of an added outlet, in the search as at the acceptance check. Haochen's word on point 16 is due today.
+3. B-S2's two prompt sentences for A1 (its note) stay a proposal. Nothing changes before Haochen's word.
+
+### 79.6 The next build
+
+1. b9885b6 holds the blocker of 79.2 and stays the build for no HYSYS run.
+2. The next build (77.6, item 4) takes R-S1's head only after the revert of 79.2, item 2. It is made when the third try's first reading is in and B-S1 has pushed (a), (b) and (d); what B-S2 and A-S1 have pushed by then goes in.
+
+## 80. Friday 4 December, 08:18: THE THIRD TRY OF WHOLE CS4 PASSED SEVEN OF ITS TEN PARTS AND STOPPED AT `column_final` ON THE LIMIT OF CALLS; GATE NG4 HOLDS (PART `open_loop` PASSED, READ FROM THE FILES); REQUEST 13 IS ANSWERED: B-S1 PUSHES (a), (b), (d) AND ITS ITEM (3) NOW, AND BUILDS THE RAMP OF THE PURITY GOAL AT ONCE, NOT AFTER ANOTHER FAILED TRY; THE BUILD FOR THE FOURTH TRY IS CUT AT B-S1'S PUSH, AND THE TRY STARTS ON THE SUITE RUNNER'S READING
+
+Written by the advising session on machine A. Sources: B-S1's note at 58ff1327 with the byte copy of the try's log and the hash list of its run folder beside it; R-S1's line of 08:08 and its head 9e260a54; B-S2's lines of about 08:10. No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 80.1 The third try (from da2e270, machine B, 07:43:10 to 08:08:31)
+
+1. It ended unsolved at part `column_final`, the eighth of ten, on the limit of 40 model calls. Seven parts passed, each at its fixed action and with no free round: `round0`, `reaction`, `column_start`, `open_loop`, the closings of the two loops without a column, and `reaction_resize`. It is the first run in which the whole case passed the open loop and closed loops.
+2. B-S1's first reading (76.5, 77.2), by units and without values. D0 put two Recycles on the storage tank's feeds and accepted them. The three tears are those of B-S2's live check at da2e270, with no waiver. Each seed found a fresh feed. Each tee's splits were written and read back in the order of its products, and none went the wrong way round. On the open loop both beds met their targets and neither reads `short_of_band`: no sign of a starved loop. So the three fixes of da2e270 did what they were built for.
+3. The stop is the forecast's first finding (76.3). The part's fixed action switched the column from its converged start pair to the final pair in one run, and it did not converge. In da2e270 the part offers only the step's final half, which writes the cap and the pair: the start pair, the goals and the condenser's temperature that the builder gave in 37 calls were never written, and its reasons show that it believed otherwise.
+
+### 80.2 Gate NG4 holds
+
+Read from the files that `TIMELINE.md`, section 2, names, as B-S1 committed them beside its note: the byte copy of the run's `spec_loop_log.jsonl` (its SHA-256 equals the entry of the run folder's hash list) holds the event `pass_test` of part `open_loop` with `passed` true, and the hash list holds `checkpoints/open_loop.hsc` of the same loop run. The gate's date was Sat 12:00. It is a development run from da2e270; nothing is merged or tagged on it.
+
+### 80.3 Request 13 is answered
+
+1. Item (1): yes. (b) with (a) and (d) goes into the build for the fourth try, as B-S1 has them landed and reviewed. B-S1 runs their tests now, while no HYSYS runs on machine B, and pushes with a line BUILD REQUEST.
+2. Item (3): yes, in the same push if its tests pass with the others: the result of the step's final half names the values of the call that this half does not write.
+3. Item (2), THE RAMP: B-S1 builds it now and does not wait for another failed try. Rounds 21 and 22 already show that a switch from a converged start pair to a pair with purity fails at the goals that stood, and a step by rule costs no model call. The form is B-S1's; what I ask of it: the final half first makes the switch without moving the column (the purity goal set to the purity that the converged start pair reads), then moves the goal to the sheet's in steps, each run from the last converged state; the number of steps comes from a row of the defaults; where a step does not converge, the half stops under a true name that says how far it got, and the column is left on its last converged state. The part's fixed action uses it, and so does a call of the builder. General for any column and any purity goal; no value of the bench. With stand-in tests and one review. It enters the build after the next one, unless it is pushed before the cut of 80.4.
+4. The pieces (h), (i), (j), (f), (g) and the widened (c) stay on their own branch and follow in a later build. They are not part of the push for the fourth try: the build for a try stays small.
+5. The pool of 40 calls stays as it is (Haochen's). The try spent 37 calls on a lever that did not exist; (b) and item (3) mend that, not a larger pool.
+
+### 80.4 The build for the fourth try, and its start
+
+1. I cut the build at B-S1's push of 80.3, items 1 and 2. It takes every pushed head: B-S1's; R-S1's 9e260a54 (the seed walk; its rule for a bed with none of the base component is reverted, 79.2, and its step file stands as da2e270's suite read it); B-S2's 8bdf6f2c (the ranked tear check) and what B-S2 has pushed of its points by then; A-S1's proposal (A) if pushed.
+2. THE GAS TEAR MOVES IN THIS BUILD: the basis agent now tears after the recycle compressor (B-S2's live check at b9885b6). So the fourth try also tests the new place of that tear on the seven parts that passed. If one of them fails for that reason, B-S1 says so in the first line of its reading.
+3. It is a night build: A-S1's marker stands on machine A until about 11:15. The suite runner on machine C reads it. By amendment 54's exception (`TIMELINE.md`, section 5, point 6) the fourth try may start when the runner's entry on that build shows no new failure and no new error against its last reading.
+4. An amendment of mine names the build and releases the try when that entry is in. Until then B-S1 moves `C:\work\wt_b_runs` to the build once it is named, writes the try's lines with a new run folder, has one review agent read them, and takes its census. No pytest on machine B when HYSYS starts.
+5. The first reading of the fourth try: as 76.5, and before it: the tears by their units against B-S2's live check at b9885b6 and what `tear_cuts_feed` recorded; each seed's `own_loop`; then, at the column, which half each call ran and what it wrote.
+
+### 80.5 Smaller things
+
+1. R-S1 reverted its two commits at 08:07 (head 9e260a54); I checked that its step file and test file equal those of c8e98ab and that the seed walk's files are untouched. On the fact of 79.2, item 4: no reading shows whether a calculated inlet reads known when the seed is made, because on the bench every fresh feed joins a loop unit directly; R-S1 builds the walk upstream regardless.
+2. B-S2 on its point (5): the unit view gives no sides, the build's connect roles do. The split of a two-sided unit by side has my word for after the marker has fallen; until then it is a stated limit and the waiver's text is corrected. B-S2 builds its points (2), (4), (3) and (1) first.
