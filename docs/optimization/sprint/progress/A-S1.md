@@ -100,6 +100,14 @@
 
 **THE DRY RUN PASSED: 06:00:55 TO 06:02:23 BY THE CLOCK, EXIT 0, FROM `C:\work\wt_a_runs` AT d84b70b8 (code_dirty false); A1 ANSWERED LIVE, ONE TRY, NO FALLBACK; n = 10. SO D = 1555 MIN. THE CENSUS AT 06:02:56 IS CLEAN. ACCEPTED BY THE ADVISING SESSION (its message of about 06:08). THE START WAITS FOR ITS LINE "THE BENCH SEARCH MAY START" (amendment 73, 73.3), NOW EXPECTED AT ABOUT 07:40 (its message of about 06:57; never before it). Right before the start, the census again.**
 
+**CAN THIS SEARCH END AS C-R'S DID, WITH FEWER THAN 20 ε PAIRS? NO BY THE COUNT (the advising session's question read at about 07:37; A-S1's answer sent at about 07:37, before its start line; by the code, no run).**
+- THE DECIDING FACT: n = 10 is fixed. The run reuses A1's stored answer from the dry run (`variables.json` 8a4c5e2f...), and the start script refuses any other.
+- The pair subjects: 1 base row, plus the Morris rows, plus 2 x (k + 1) init rows.
+  - Morris: 4 x 11 = 44 requests. E1 serves only an exact repeat from its ledger. The check's runs used the same Morris settings (n 10, r 4, seed 1, so the same unit design) and had 44 distinct rows.
+  - A2's k is at least min(6, the searched variables with a screening score) and at least 1. All 10 are kept when no screening metric is usable.
+  - So there are at least 1 + 44 + 4 = 49 subjects, 59 at k = 6.
+- The count falls under 20 only if more than 29 design rows (39 at k = 6) fail to converge, or their pairs fail, or they lose a metric's or a slack's read. That part code cannot bound. The bench's worst so far, D1-2, lost 40 of 95 design rows; at that rate this search would keep about 34. The check's runs at n = 10 lost 1 of 59.
+
 **NOTHING HAS CHANGED SINCE THE DRY RUN (A-S1's check at 06:57:06 by the clock, on the advising session's message of about 06:57).**
 - `C:\work\wt_a_runs`: detached at d84b70b8acf0..., `git status --short --untracked-files=all` empty, the file `.env` there (existence only).
 - The run folder: no file written after 06:02:23. One invocation only, the dry run that passed (`code_commit` d84b70b8, `code_dirty` false). `variables.json` is still 8a4c5e2f..., and the F2 sources are still 2b8d5a87... and 67b4ea56....
@@ -2499,6 +2507,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's question read at about 07:37 (Fri 4 Dec), before its start line: can the agents-on bench search end with fewer than 20 ε pairs, as C-R's timing search did?**
+- By the code, no run: what fixes the number of ε pairs, and how many the bench search has at 220 / 4 / 24 for the smallest number of variables that A1 and the screening can leave. Can it fall below 20 (yes, no, or not bounded without a run, with the one deciding fact)?
+- The search does not start on this message. The start message follows the answer and the reading of the suite. If the answer is yes or not bounded, the advising session decides whether the run still starts as a check of the timing and the agents.
+- A-S1's answer, sent at about 07:37: NO by the count, since A1's n = 10 is fixed by its stored answer, giving at least 49 pair subjects (59 at k = 6). Only convergence failures of more than 29 design rows could bring it under 20 (the section on the agents-on search).
 
 **The advising session's message read at about 07:24 (Fri 4 Dec): a reading task by 09:00, on why F1 verified nothing in C-R's timing search, and a general fix as a proposal.**
 - The bench search's start does not change; its line comes at about 07:40.
