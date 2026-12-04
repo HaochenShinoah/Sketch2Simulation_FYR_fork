@@ -1,5 +1,101 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## C-R's timing search on Oracle 3: why F1 verified nothing, and a general fix, AS A PROPOSAL (the advising session's message read at about 07:24, its items 1 to 5; Fri 4 Dec, written from 07:25 by the clock; read only: C-R's note at 148ebe01, the tip of `sprint/c-r-rehearsal`; the code at d84b70b8, whose files named here are 6da4cf3's except `evaluator.py`, where the lines named here did not change; `RULES.md`, section 4, and `briefs/AMENDMENTS.md`, 62.10, at `sprint/dec7`'s tip 00d8829; no code change, nothing started on HYSYS)
+
+**THE SHORT ANSWER.**
+1. Neither the screening nor the launcher held the 5 variables. A1 held them (`keep` false, so `opposed_by` []), and the engine searches only a candidate with a non-empty `opposed_by` (rule W8). `screening.json`'s `not_searched` is that list and gives no reason of its own.
+2. F1 needs at least 20 usable pairs per metric and per constraint slack. A pair is a re-solve, at reporting tolerance, of a converged row of origin base, screening or init, so there are at most 1 + r(d + 1) + sobol_factor x (k + 1), and fewer when Morris repeats a grid point.
+   - C-R's 19 is right as the upper end at d = k = 2. Its run had 14: the 12 Morris requests gave 7 rows.
+   - At d = 1 the Morris grid has only 4 points, so F1 can never verify below sobol_factor 8, whatever the budget.
+   - TODAY (n = 10, k at least 6): 1 + 44 + 14 = 59 pairs, as in the check's runs (58 of 59), so F1 will have its 20.
+3. MY PROPOSAL, (A), lies only in A-S1's own files. Before the search, the launcher sets the initial design's size from A1's n, so that the init rows alone, with one Morris trajectory, give at least 23 pairs (20 and a margin of 3). It touches no frozen file.
+   - The cost at n = 2: 15 more init rows inside the same budget (so 15 fewer densify rows) and 15 more ε-pair re-solves outside it.
+   - On Oracle 3 that makes the search about 17 min SHORTER, since a densify row costs far more than an init row and its pair.
+4. ON A CASE LIKE ORACLE 3, WITH THE PLANNED RESTART (25 opens), estimated: the search about 174 min (C-R measured 294.8 without it), F1 about 75 min at its 194 front points, F2, A3 and the audit about 3 min.
+   - By 62.10's forms this gives: `RECORD_DEADLINE_MIN` 525 (640 with the agents' caps), `WATCH_F1_MIN` 255, `STAGE_CAP_MIN['search']` 760, and a test's `--deadline-min` 775.
+   - Today's bench search measures cs4's T and F with the planned restart (F1's first planned restarts included). PROPOSED: the numbers are set from the higher of the two cases once it has ended (about 11:30), as 62.10, item 2 plans.
+5. Against this profile for a run of record: on a 2-variable case it saturates the space, and most of the time goes to densify's acquisition in botorch's pure-Python form. F1 on such a case and A3 on Oracle 3 have never run. Details below.
+
+**1. WHY 5 OF THE 7 ARE NOT SEARCHED.**
+- The rule is W8, in `engine/space.py` (a frozen engine file; lines 7 to 13, 224 to 230 and 245 to 248). A candidate whose `opposed_by` list is empty is "not searched: no modelled trade-off". It is held at its `initial` in every request, Morris rows included, and is left out of d for Morris, Sobol, the trust region and the model's inputs. A candidate with no `opposed_by` at all is refused.
+- Who empties it: A1 (B-S2's `agents/a1_variables.py`). Per variable the model answers `keep`, and the code writes `"opposed_by": list(opposed_by) if keep else []` (929).
+  - Its prompt: "keep: true to search it, false to hold it at its base value", and "Hold a variable when no trade-off opposes it" (816 and the prompt's last paragraph). A kept variable must name the objectives or outcome constraints that pull it in opposite directions (1017 to 1023).
+  - On a bench base a skeleton (`--variables`) may also hold a variable; a chain run has no skeleton. A1's labelled fallback keeps every variable, opposed by every objective (1098).
+- `screening.json` (`engine/loop.py` 621 to 650) writes `not_searched` as the bare list `spec.not_searched`, then E4's `kept` (A2) and `rules`, and the Morris fields per kept variable (`mu_star`, the score, `one_signed` with its reason). For a held variable it gives no reason. The reason, if any, is A1's `justification` in `agents/A1_<call>.json`.
+- A2 dropped nothing here. With n searched at most `KEEP_DEFAULT` = 6 (`engine/config.py` 58), every searched candidate is kept (`engine/config.py` 353 to 355; `a2_strategy.py` 193 and 222 to 226).
+- IS IT RIGHT FOR ANY PROCESS? The code is general: no case name, one rule for every candidate. But how many variables a search gets rests on the model's judgement alone, with two limits that hold for any process:
+  - A1 can hold a variable that has a trade-off through a constraint (a reflux ratio against a purity floor is the usual example). n then shrinks, and with it every design-based count, F1's pairs included.
+  - A variable held because nothing opposes it stays at its BASE value, not at the bound that improves every objective, so the search cannot reach an improvement along it.
+  - Neither is a fault in code. They are limits of the method (for 70.8 and the paper). With proposal (A), F1 no longer depends on n.
+
+**2. WHAT FIXES THE NUMBER OF ε PAIRS; C-R'S COUNT; TODAY.**
+- One `eps_pair` row per converged row of origin `base`, `screening` or `init`, made when phase 1 ends (`engine/loop.py` 1237 to 1242 and 689 to 696). E1 permits an ε pair of those origins only (`evaluator.py` 172 to 186: `CHECK_SUBJECTS["eps_pair"] = REFERENCE_ORIGINS`).
+  - The pair is solved at "reporting" tolerances, its subject at "search" tolerances, so a pair measures the solver-tolerance error of a search row at the same x.
+- F1 (`pareto_verification.py`, A-S1's to edit by `RULES.md` section 4): `_calibrate` (508 to 567) takes |subject - pair| for each presentation metric and each constraint's scaled slack. For each with at least `_MIN_PAIRS` = 20 usable differences (481) it takes the 95th percentile, nearest rank. With fewer, F1 is `insufficient_calibration` before any verify row (1144).
+  - Why 20: it is the smallest sample whose nearest-rank 95th percentile is not simply the sample's maximum.
+- THE COUNT: base 1, plus the Morris rows, plus `sobol_factor` x (k + 1) init rows (`engine/config.py` 498 to 521, frozen; k is the number A2 keeps). The Morris rows are r x (d + 1) REQUESTS, but on the 4-level grid (`designs.py`: `MORRIS_LEVELS` 4) trajectories repeat points, and E1 serves a repeated request from its ledger without a new row (`evaluator.py` 2280 to 2282: `served=True`).
+  - So C-R's "at most 1 + 4 x 3 + 6 = 19" is RIGHT as the upper end at d = k = 2, and its run had 14: 12 requests gave 7 rows.
+  - At d = 2 the grid has 16 points, so at most 1 + 16 + 6 = 23 for any r. At d = 1 it has 4 points, so at most 1 + 4 + 2 x `sobol_factor`: below `sobol_factor` 8, F1 can never verify a front of a one-variable search, at any budget.
+- TODAY'S SEARCH: n = 10, k from 6 (`KEEP_DEFAULT`) to 8 (`E4_OFFER`). So 1 + 44 + 14 = 59 pair subjects at k = 6 (up to 63 at k = 8); repeats on a 4-level grid in 10 dimensions are rare. The check's two runs at n = 10 had 58 pairs of 59 subjects (one failed row).
+  - F1 WILL HAVE ITS 20, unless more than 39 design rows fail or lose a read.
+
+**3. A GENERAL FIX, AS A PROPOSAL (no code before the advising session's word; a frozen file is Haochen's).** The goal: at least 20 usable pairs for any n, without changing what a pair measures.
+- (A) THE LAUNCHER SETS THE INITIAL DESIGN'S SIZE FROM A1's n. RECOMMENDED. Owner: A-S1 (`run_search.py`, `record_check.py` and their tests); no frozen file.
+  - When: after A1, before the search, in both invocations alike (the dry run fixes n).
+  - The rule: for n up to `KEEP_DEFAULT` (k = n), `sobol_factor` = max(the workbook's, ceil((23 - 1 - (n + 1)) / (n + 1))).
+    - Base 1. One Morris trajectory always gives n + 1 distinct points. The margin of 3 covers failed rows and lost reads.
+    - The values: n = 1: 10; n = 2: 7; n = 3: 5; n = 4: 4; n = 5 and 6: 3.
+    - For n above 6, k is at least 6 and the Morris rows are at least 4 x 8 = 32, so the workbook's value stands.
+  - It is recorded as a launcher override with a provenance of its own, and `record_check` accepts that provenance.
+  - It changes the search identity's settings before the first row, never in a resumed search.
+  - COST at n = 2: init 21 rows instead of 6. That is 15 more init rows inside the same budget of 220 (so densify gets 15 fewer) and 15 more ε-pair re-solves outside the budget.
+    - On Oracle 3: an init row is warm (about 2 s, no open). An ε-pair row opens the case (C-R: 14 in 3.2 min, about 14 s each; about 22 s with the growth inside 25 opens). A densify row opens (about 22 s with the planned restart) and carries its acquisition (68 s on average over the last 20).
+    - So the search gets about 17 min shorter, and F1 gets 21 pairs. At n = 1: 16 more init rows; at n = 3 to 6: 6 to 12 more.
+  - Limit: it adds init rows even where the Morris rows alone would have been enough (n = 5 or 6). That is the price of deciding before the screening.
+- (B) THE ENGINE SIZES THE INIT DESIGN AFTER THE SCREENING: init points = max(`sobol_factor` x (k + 1), 23 - 1 - the converged Morris rows). Exact and smallest, but the init phase's size is set in `engine/config.py` (`_design_phases`, frozen: Haochen), and `engine/loop.py` (A-S3's) records and replays the design. It costs the same per pair as (A), fewer at n = 5 or 6.
+- (C) PAIRS FROM BACKBONE ROWS COUNT. Owners: `evaluator.py` (`CHECK_SUBJECTS`, A-S2 outside the crash path, additive only, and a changed tuple is not additive), `engine/loop.py` (A-S3) and `pareto_verification.py` (A-S1).
+  - The pairs would then come after phase 1, so the calibration would no longer be the frozen phase-1 evidence (`_freeze_boundary`). Its sample would be the rows the search chose, not a space-filling one.
+  - Cost: one re-solve per pair, none in the budget. Not taken: three owners, and the evidence's design changes.
+- (D) A SMALLER MINIMUM, OR THE MAXIMUM BELOW 20 (`pareto_verification.py`, A-S1's). No solve. Not taken: with 14 pairs the sample's maximum lies above the true 95th percentile with a chance of only 1 - 0.95^14 = 51 %, so F1 would verify against a width it cannot vouch for.
+- Not a fix: a larger `morris_r` (the grid caps the Morris points at 4 for d = 1 and 16 for d = 2), or a larger `sobol_factor` in every workbook (on a 10-variable case it takes rows from densify for nothing).
+
+**4. THE TIME OF 220 / 4 / 24 ON A CASE LIKE ORACLE 3, WITH THE PLANNED RESTART, AND THE NUMBERS BY RULE 24 (an estimate; for Haochen's word).**
+- From C-R's record (6da4cf3, without the planned restart): the search 294.8 min.
+  - 118.2 min without the growth of the reopen time, of which densify's acquisition is 94.7.
+  - 203 rows opened the case. A fresh reopen takes 6.28 s, and it grows by about 1.3 s for each open of the process (the check measured about 1.1 s on cs4).
+- WITH THE PLANNED RESTART AFTER 25 OPENS (the check: a restart costs at most 31 s, from the last open to the new start):
+  - the growth inside each process of 25 opens is 1.3 s x (0 + 1 + ... + 24) = 390 s. For 203 opens that is 8 x 390 + 4 = 3124 s = 52.1 min (44.1 at 1.1 s);
+  - 8 planned restarts x 31 s = 4.1 min;
+  - T = 118.2 + 52.1 + 4.1 = ABOUT 174 MIN. With the agents' caps (A2 15 min, A4 22.7 min) the upper end is about 212.
+  - The acquisition is more than half of it. botorch's fused extension, about 3 times faster by the library's own message, needs Ninja, an install that is Haochen's to allow.
+  - With proposal (A) the search is about 17 min shorter still.
+- F1 WITH A VERIFYING CALIBRATION (never run on Oracle 3; the estimate takes C-R's reopen times):
+  - each front point is a cold reopen, about 6.3 s fresh plus 15.6 s of growth on average over 25 opens, and a planned restart every 25 points, so about 23 s a point;
+  - at C-R's 194 front points, about 75 min; at 220 points, about 85.
+  - F1's planned restart has never run on HYSYS; today's search is its first (the review's finding 4).
+- F2, A3 and the audit: about 3 min (the audit 9.8 s; A3's one call about 1 min). Up to 31 min with A3's cap of 3 tries of 600 s.
+- BY 62.10, ITEM 2 (each three times the need):
+  - a test's search `--deadline-min` at least 3 (T + F + A) + 15 = 3 (174 + 75 + 3) + 15 = 771, so 775 (1000 at the upper ends 212, 85 and 31);
+  - `WATCH_F1_MIN` at least 3 F = 225 at 194 points and 255 at 220. Today's 240 covers the first only. PROPOSED: 255;
+  - `STAGE_CAP_MIN['search']` at least 3 (T + F + A) = 756, so 760 (985 at the upper ends);
+  - `RECORD_DEADLINE_MIN` (the search-only deadline of a run of record) at least 3 T = 523, so 525 (640 with the agents' caps).
+- FOR CS4 (today's line, n = 10): expected T about 149 min and F 31 to 59. But the upper end by the measure without the planned restart is 517.4 min (1555), and 328.0 (985) by the measure with it, because D1-2's failing design rows (1.386 min a row) are in them.
+- PROPOSED: one number for every run of record, from the higher case.
+  - Until today's search has ended: the Oracle-3 numbers above, with `RECORD_DEADLINE_MIN` 640.
+  - When it has ended (about 11:30): T and F of cs4 with the planned restart, measured, replace the cs4 bound, and each number is three times the higher measured need (62.10, item 2: "T and F come from this search and from the bench search of 60.9, item 5").
+  - The numbers are Haochen's. `run_search.py` and `record_check.py` are A-S1's files, `run_case.py` is C-R's.
+
+**5. WHAT ELSE IN C-R'S RECORD SPEAKS AGAINST THIS PROFILE FOR A RUN OF RECORD.**
+- A FIXED BUDGET ON A SMALL SPACE. With 2 searched variables, 194 of the 220 rows are on the front, and densify's 120 rows took 219 of the 294.8 min.
+  - Its acquisition grows with the rows: a mean of 23.7 s over the first 20 rows, 68.4 s over the last 20.
+  - The chain's fixed pair (`stopping.hv_window` 1000) keeps the plateau stop off, so every search runs all 220 rows. A budget that does not scale with n spends most of its time on a two-dimensional model. That is a time risk, not a fault.
+- THE ACQUISITION'S FORM: botorch ran without its fused extension (Ninja not installed), about 3 times slower by its own message. The same holds on every machine without Ninja, cs4's included.
+- THE MODEL'S CONDITIONING: 121 warnings that a matrix was not positive definite and got a jitter of 1e-8. That is a two-dimensional GP over clustered densify rows. No row failed by it, but it is a sign of over-sampling.
+- THE PARTS THAT HAVE NOT RUN ON SUCH A CASE: F1's verify rows and their planned restarts (about 75 min, above), A3's call on a verified front (its prompt audit is owed: 60.6, item 4), and the report of a chain base (F2's bench report is left out, by design: 19.3, D3).
+- WITHOUT THE PLANNED RESTART the record shows what the build of today removes: HYSYS at 1.8 GB, and two open timeouts at the 90th open, both repaired by G1.
+- THE AUDIT'S `code_commit` reads "+dirty" while the launcher's records read clean. The audit counts the untracked protected copy (`git status --porcelain`), the launcher does not. This is E14 again (70.7, item 3): a run of record from a clean worktree at the tag has neither.
+- THE DEADLINE: C-R ran with 780. A run of record must use `RECORD_DEADLINE_MIN` (240 today), below even the estimate with the planned restart (174 min x 3). Item 1 of the record check would hold such a run to a net that rule 24 does not allow.
+
 ## The agents-on bench search at 220 / 4 / 24 FROM THE NEW BUILD d84b70b8: the line; its deadline by rule 24 from A1's n, by the measure WITHOUT the planned restart and with the agents' caps; the review's verdict GO WITH FIXES; the code folder switched; the expected time; the dry run, PASSED (amendment 72, 72.3; the advising session's messages of 05:40 and 05:56; Fri 4 Dec, written from 05:25 by the clock, updated from 05:38 after the review, from 05:42 after the switch and from 06:04 after the dry run; nothing started on HYSYS)
 
 **THE DRY RUN PASSED: 06:00:55 TO 06:02:23 BY THE CLOCK, EXIT 0, FROM `C:\work\wt_a_runs` AT d84b70b8 (code_dirty false); A1 ANSWERED LIVE, ONE TRY, NO FALLBACK; n = 10. SO D = 1555 MIN. THE CENSUS AT 06:02:56 IS CLEAN. ACCEPTED BY THE ADVISING SESSION (its message of about 06:08). THE START WAITS FOR ITS LINE "THE BENCH SEARCH MAY START" (amendment 73, 73.3), NOW EXPECTED AT ABOUT 07:40 (its message of about 06:57; never before it). Right before the start, the census again.**
@@ -1907,7 +2003,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10 and 06:59; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59 and 07:35; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
@@ -1919,7 +2015,8 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
   - THE ONE LINE went to the advising session soon after the push of 06:05:23 (174b3ca). It said: the dry run's exit 0, A1 live with n = 10, D = 1555, the expected time with the planned restart (the search about 149 min, about 3 to 3.5 h with F1), the review's fixes made once (90cb36a), and no reason to take the newer build.
   - ACCEPTED (the advising session's message of about 06:08; "Decisions received"): the dry run and the review stand, and the search stays at d84b70b8. Its plan has the marker on machine A from about 08:00 to about 11:30.
   - THE START LINE is "THE BENCH SEARCH MAY START" (amendment 73, 73.3; its three conditions are in). NOW EXPECTED AT ABOUT 07:40 (the message of about 06:57): the advising session's suite runs on the build for the third try from 06:56 to about 07:38. Never start before the line. Until then: no HYSYS, and no pytest of A-S1's on machine A.
-  - CHECKED AT 06:57:06 (the section at the top): nothing has changed since the dry run, in `C:\work\wt_a_runs`, in the run folder or in the line. Anything that changes before 07:35 goes to the advising session at once.
+  - CHECKED AT 06:57:06 (the agents-on section): nothing has changed since the dry run, in `C:\work\wt_a_runs`, in the run folder or in the line. Anything that changes before 07:35 goes to the advising session at once.
+  - THE READING TASK OF ABOUT 07:24 (due 09:00): C-R's timing search verified nothing on F1. The answers to its five items are in the section at the top: A1 held 5 of 7 (W8); at most 19 pairs at d = k = 2 (14 in the run); today's search has about 59; proposal (A) in A-S1's own files; the deadline numbers wait for today's measured T and F. No code before the advising session's word.
   - 70.7, ITEM 3 (due by 10:00): written at 05:01 and RE-CHECKED from 06:08 at the tips (its section). The reading holds, none is taken, and only `record_check`'s line numbers moved.
   - AT THE START LINE: the census again, right before the start (no marker, no pytest, `C:\work\wt_a_runs` clean at d84b70b8, no HYSYS beside the two old entries). Then `A-S1_agents_220_start.ps1 -Build d84b70b8 -Code C:\work\wt_a_runs -DeadlineMin 1555 -StartNow`, then `-Copies` in the background and a waiter. If the named build is not d84b70b8, the dry run is repeated at that build first.
   - THE RUN, while it runs: look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand.
@@ -2402,6 +2499,16 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 07:24 (Fri 4 Dec): a reading task by 09:00, on why F1 verified nothing in C-R's timing search, and a general fix as a proposal.**
+- The bench search's start does not change; its line comes at about 07:40.
+- Five items:
+  1. Why 5 of the 7 chosen variables are not searched, which rule decides it, and whether it is right for any process.
+  2. What fixes the number of ε pairs, whether C-R's count is right, and how many pairs today's search will have.
+  3. A general fix so that F1 has enough pairs for any number of searched variables: each option's file, owner, whether it is frozen, and its cost in solves, and the one A-S1 would take.
+  4. The time of this profile on such a case with the planned restart, and the deadline numbers by rule 24, as a proposal for Haochen's word.
+  5. Anything else in C-R's record that speaks against this profile for a run of record.
+- The answers go in the note, with a short line to the advising session. No code before its word: parts may lie in frozen engine files, which are Haochen's. Done in the section at the top.
 
 **The advising session's message read at about 06:57 (Fri 4 Dec): the start comes earlier, at about 07:40.**
 - The three fixes for the third try's build were pushed by 06:55. The build da2e270 is made, and the advising session's suite runs on it on machine A from 06:56 to about 07:38. Its start line comes at about 07:40; A-S1 starts nothing before it.
