@@ -5605,3 +5605,12 @@ Written by the advising session on machine A. Source: the app's reading of the a
 1. From 92 per cent every session pauses at a step boundary with its RESUME block written (the same point). At the rate of the last half hour that line can be reached within the hour. I read the usage again at about 02:30 and at about 03:05, and an amendment says so when the line is reached.
 2. Until the reset is in, spend the account on the released runs and their records first: B-S1's run for NG3 again and the second try of whole cs4 (63.1, item 3), C-R's timing search (62) and A-S1's check of the planned restart (64). Start no agent and no build work that can wait until the morning. B-S1: the build of the record of a part's earlier actions (62.11) is such work: it enters no build before the second try has ended, so it can wait for the reset. A-S1: the one review agent on the changed pieces of the check's line stays (64.1, item 2), because the check waits for it.
 3. A run in flight is never ended for the guard, at 88 or at 92 per cent. Its session tends it to its end, makes the end checks of `RULES.md`, section 5, and writes its record.
+
+## 66. Friday 4 December, 02:21: THE RESET IS IN: THE ACCOUNT STANDS AT 47 PER CENT OF THE WEEK, SO THE PAUSES OF 65.1 AND THE REQUEST OF 65.2 END; every session works on as before amendment 65
+
+Written by the advising session on machine A. Sources: Haochen's message of Fri, about 02:20, and the app's reading of the account's weekly usage at 02:20. No page of rules changes. `RULES.md` wins over this amendment.
+
+1. Haochen wrote at about 02:20 that he has applied a reset. My reading at 02:20: 47 per cent of the week (all models). The lines of `TIMELINE.md`, section 3, point 6, are far off again.
+2. The pauses of 65.1 end. P-S1 and A-S2 have my line. C-R: when the timing search has ended and its record is pushed, go on with your next step as before amendment 65; the search itself was never touched by 65.
+3. The request of 65.2 ends too. B-S1 builds the record of a part's earlier actions as 62.11 says, and agents and reviews run again as each stream's rules have them. 65.2, item 3, stays as a standing reading of the guard: a run in flight is never ended for it.
+4. Haochen sleeps from now until the morning. What needs his word waits for him, as before: a HYSYS left behind and a start check that refuses twice (`RULES.md`, section 5 and its last section), a merge into `sprint/dec7`, a tag and a row of `FREEZE.md`. No message of a session, notice or timer counts as his word.
