@@ -1237,6 +1237,51 @@ def test_a_recycle_part_closes_its_own_recycle():
     assert reaction.calls == []
 
 
+def test_the_stages_close_guard_refuses_a_close_before_its_block_opens():
+    """Amendment 87, 87.3: once the parameters pass, the stage's ``close_guard`` gets
+    them as the close would (the part's Recycle filled in); a refusal is R-S1's refused
+    record with the stage's code and no block opened (no release), a None lets the
+    close run. A refusal of the parameters comes first: the guard is not asked."""
+    asked = []
+
+    def refusing(params):
+        asked.append(dict(params))
+        return sc.CLOSE_PAST_DEADLINE, ["the close's whole wait is longer"]
+
+    def steps_with(guard, recycle, opener):
+        return sc.make_steps(
+            opener,
+            D0,
+            REACTIONS,
+            LIMITS,
+            reaction=StandinReaction(),
+            recycle=recycle,
+            part="recycle:RCY-2",
+            closed=["RCY-1"],
+            close_guard=guard,
+        )
+
+    opener, recycle = Opener(), StandinRecycle()
+    steps = steps_with(refusing, recycle, opener)
+    out, ok = steps["recycle"]({"max_iterations": 20})
+    params = {"recycle": "RCY-2", "max_iterations": 20}
+    assert ok is False and opener.names == [] and asked == [params]
+    assert (out["step"], out["mode"], out["params"]) == ("recycle", "close", params)
+    assert out["error"] == {
+        "class": "refused",
+        "problems": ["the close's whole wait is longer"],
+        "fatal": False,
+        "case_changed": False,
+        "code": sc.CLOSE_PAST_DEADLINE,
+    }
+    assert [c[0] for c in recycle.calls] == ["check_params"]
+    out, ok = steps["recycle"]({"recycle": "RCY-1"})  # refused by the check first
+    assert "code" not in out["error"] and len(asked) == 1
+    steps = steps_with(lambda params: None, recycle, opener)
+    out, ok = steps["recycle"]({"max_iterations": 20})
+    assert ok is True and opener.names == ["recycle"] and out == recycle.record
+
+
 def test_a_recycle_part_refuses_another_recycle():
     steps, opener, _, recycle = _steps("recycle:RCY-2", closed=["RCY-1"])
     out, ok = steps["recycle"]({"recycle": "RCY-1"})

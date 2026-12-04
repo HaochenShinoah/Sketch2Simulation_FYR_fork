@@ -108,7 +108,36 @@ GOAL_SLOTS = {
     },
 }
 RUN_S = 120.0
-"""The deadline of one ``Run`` of the column (as ``loop.COLUMN_RUN_S``)."""
+"""The deadline of one ``Run`` of the column (as ``loop.COLUMN_RUN_S``); while a Recycle
+iterates, at least the door's raised deadline (:func:`own_deadline_s`)."""
+
+
+def own_deadline_s(fixed: float, door: Any) -> float:
+    """The session's deadline around one of the column step's own blocks (``fixed``: a
+    run, :data:`RUN_S`; the reset, ``stage.COLUMN_S``): while a Recycle iterates, the
+    larger of ``fixed`` and the release deadline that the stage has raised on the door
+    (``door.loop_deadline_s``; amendment 87, 87.3; amendment 85, 85.4, item 3), since
+    HYSYS may answer the call only once the Recycle's passes have run, and a session's
+    deadline around a block outlasts no release inside it; else ``fixed``."""
+    raised = getattr(door, "loop_deadline_s", None)
+    if isinstance(raised, (int, float)) and math.isfinite(raised) and raised > fixed:
+        return float(raised)
+    return fixed
+
+
+def clock_write_run_s(door: Any) -> float:
+    """One write of the door and one run of the column as the step's own clock checks
+    count them: the door's own release deadline (``door.own_release_deadline_s`` while the
+    stage raises it, ``stage.LoopDeadline``; else ``door.release_deadline_s``), its
+    read-backs and :data:`RUN_S`, not the raised deadline (the review of 87.3, must-fix 1),
+    as the round's clock checks count the door's own deadline. A stated limit: after the
+    first close a write or a run may take up to the raised deadline, past the free rounds'
+    deadline and into the end reserve, so that the wall may end the run (exit 11) where a
+    cut at the door's own deadline ended it unsolved."""
+    own = getattr(door, "own_release_deadline_s", None)
+    number = isinstance(own, (int, float)) and not isinstance(own, bool)
+    release = float(own) if number and math.isfinite(own) else door.release_deadline_s
+    return float(release) + float(door.read_back_s) + RUN_S
 
 
 def _pair(value: Any) -> tuple[str, str] | None:
@@ -467,7 +496,7 @@ def _run(
     by: str = "rule",
     call_id: str | None = None,
 ) -> None:
-    with session.deadline(RUN_S):
+    with session.deadline(own_deadline_s(RUN_S, door)):
         with door.block(
             "run the column", part=part, round_=round_, by=by, call_id=call_id
         ) as block:
@@ -1059,8 +1088,9 @@ def _ramp_steps(
     to_measure, to_purity = ramp_measure(ramp["from"], target)
     x_from = to_measure(ramp["from"])
     size = (to_measure(target) - x_from) / n if n else 0.0
-    # one write of the door (its release and read-backs) and one run of the column
-    write_run_s = door.release_deadline_s + door.read_back_s + RUN_S
+    # one write of the door (its release and read-backs) and one run of the column, at
+    # the door's own deadlines (clock_write_run_s)
+    write_run_s = clock_write_run_s(door)
 
     def short(before: str, count: int) -> dict[str, Any] | None:
         if time_left is None:
@@ -1546,9 +1576,7 @@ def run(
                 # the set back on the start pair (unless the column stands converged
                 # on it) and the next pair's switch, each a write and a run, only
                 # where the time left holds them
-                need = (1 if there else 2) * (
-                    door.release_deadline_s + door.read_back_s + RUN_S
-                )
+                need = (1 if there else 2) * clock_write_run_s(door)
                 left = None if time_left is None else float(time_left())
                 if left is not None and left < need:
                     ramp["out_of_time"] = {

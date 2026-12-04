@@ -1803,3 +1803,53 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
     world.engine.slots = fr.Slots(by_id)
     world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
     assert "composition_values_order" not in harness.made[-1]["prompt"]
+
+
+# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ---------------------------
+
+
+def test_each_write_and_step_call_enters_the_stages_loop_deadline(
+    tmp_path, monkeypatch
+):
+    """Amendment 87, 87.3: the engine enters the stage's ``loop_deadline`` around the
+    builder's write, a ``set_cap`` (with its object and new cap), a call of a step and
+    the fixed menu's raise of the columns' caps, with what is done and the part, and
+    leaves it after; never around R-S1's close (step ``recycle``), which raises the
+    door's deadline for its own cap; and nothing where the stage gives none."""
+    world = _make(tmp_path)
+    engine, entered, written = world.engine, [], []
+
+    @contextmanager
+    def loop_deadline(what, part, cap=None):
+        entered.append((what, part, cap))
+        yield
+        entered.append(("left", what))
+
+    def write(items, **labels):
+        written.append(labels.get("by"))
+        return SimpleNamespace(lines=[], failed=[], refused=[], passed=True)
+
+    monkeypatch.setattr(engine.door, "write", write)
+    engine.apply(_answer("write", items=[]), "heater", None)  # the loop_deadline: none
+    assert entered == [] and written == ["builder"]
+    engine.loop_deadline = loop_deadline
+    engine.apply(_answer("write", items=[]), "heater", "builder-1")
+    engine.apply(
+        _answer("set_cap", object="C-1 Column", value=2000), "heater", "builder-2"
+    )
+    engine.call_step("column", {"start_pair": "a"}, "heater", by="rule", call_id=None)
+    engine.call_step(
+        "recycle", {}, "heater", by="rule", call_id=None, fn=lambda p: ({}, True)
+    )
+    engine.fixed(fr.Part("heater", None, lambda last: (False, {})), 1)
+    assert entered == [
+        ("write", "heater", None),
+        ("left", "write"),
+        ("set_cap", "heater", ("C-1 Column", 2000)),
+        ("left", "set_cap"),
+        ("column", "heater", None),
+        ("left", "column"),
+        ("write", "heater", None),  # the fixed menu's raise of the column's cap
+        ("left", "write"),
+    ]
+    assert written == ["builder", "builder", "builder", "fallback"]

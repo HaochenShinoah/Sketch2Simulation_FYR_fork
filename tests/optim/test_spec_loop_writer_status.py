@@ -9,6 +9,7 @@ deadline raises ``SessionTimeout`` with a logged event. Numbers are made up.
 from __future__ import annotations
 
 import json
+import math
 from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
@@ -2192,3 +2193,27 @@ def test_a26_the_door_holds_an_llm_values_ref_against_its_writes_call_id(tmp_pat
         ("A1-2", "A1-2"),
         ("builder-3", "builder-3"),
     ]
+
+
+# -- the door's clock (amendment 87, 87.3) --------------------------------------------------
+
+
+def test_the_doors_time_left_never_raises(tmp_path):
+    """The door's ``time_left`` (amendment 87, 87.3; R-S1's (q2) reads it before each
+    further pass of mode ``closed_loop``): nan with no source, and where the source gives
+    no number or raises; a number as it is, a negative one or -inf past the deadline
+    (R-S1's step holds a further pass back on those, none on nan). A door starts with no
+    source and with no raised deadline of a loop."""
+    door = _door(tmp_path, _HeldSession(), lambda word, name: None)
+    assert door.time_source is None and door.loop_deadline_s is None
+    assert math.isnan(door.time_left())
+    for given in (12.5, -3, float("-inf"), 0):
+        door.time_source = lambda g=given: g
+        assert door.time_left() == float(given)
+
+    def failing():
+        raise RuntimeError("the clock fails")
+
+    for source in (lambda: None, lambda: "soon", lambda: float("nan"), failing):
+        door.time_source = source
+        assert math.isnan(door.time_left())

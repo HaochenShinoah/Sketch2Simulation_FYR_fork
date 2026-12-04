@@ -1173,6 +1173,28 @@ def test_the_ramp_stops_before_a_step_that_the_time_left_does_not_hold():
     assert "case_changed" not in record["error"]  # converged on the switch (85.3, (r1))
 
 
+def test_the_ramps_clock_counts_the_doors_own_deadline_while_it_is_raised():
+    """The review of 87.3, must-fix 1: while the stage raises the door's release
+    deadline (a Recycle iterates: ``stage.LoopDeadline`` keeps the door's own in
+    ``own_release_deadline_s``), each ramp step's clock check counts the door's own
+    deadline and ``RUN_S``, as the round's clock checks do: a ramp whose time left holds
+    each step at those deadlines runs to the sheet's purity, though no step would hold
+    at the raised one."""
+    column, lookup, case, door, events, out = _ramped()
+    own = door.release_deadline_s
+    need = 2 * (own + door.read_back_s + cs.RUN_S)
+    door.own_release_deadline_s = own
+    door.release_deadline_s = door.loop_deadline_s = 10 * own
+    try:
+        record = _final(door, lookup, case, time_left=lambda: need)
+    finally:
+        door.release_deadline_s, door.loop_deadline_s = own, None
+        door.own_release_deadline_s = None
+    ramp = record["result"]["ramp"]
+    assert record["ok"] is True and "out_of_time" not in ramp, ramp
+    assert need < 2 * (10 * own + door.read_back_s + 10 * own)
+
+
 def test_a_call_of_the_builder_ramps_under_its_own_call():
     """A call of the builder (half ``both``, the step in one call): the start pair,
     then the switch and the ramp; every write of the ramp names the builder's call, and

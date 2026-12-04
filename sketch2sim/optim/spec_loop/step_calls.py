@@ -22,7 +22,8 @@ request 11):
 - :func:`volume_reference`, :func:`move_ceilings`, :func:`previous_beds`: what the
   stage hands in from earlier records; :func:`loop_whole_at_end`, :func:`call_fell`
   and :func:`fallen_beds`: how those records read on the guard (X1, as amended in
-  amendment 118, 118.3).
+  amendment 118, 118.3); :func:`beds_that_fell`: the beds whose own search or write
+  fell, which X4's stop at the floor reads (amendment 130, 130.5, item 7 (a)).
 - :func:`step_ok`: a part's pass test, as far as the step's record holds it.
 - :func:`last_beds`: the beds of ``physical.json``.
 
@@ -94,6 +95,12 @@ those of an earlier call of the part that ended ``loop_fell`` (amendment 127, 12
 item 2). The code :data:`LOOP_BOUND` refuses one whose bed fell at the floor of its
 ceiling (X4, fourth point)."""
 
+CLOSE_PAST_DEADLINE = "close_past_deadline"
+"""The code of the stage's refusal of a call of step ``recycle`` (R-S1's mode ``close``)
+before its block opens: the close's whole wait (R-S1's ``close_s`` for the cap that it
+will write) is longer than the time left before the caller's deadline, the wall less
+the end reserve (amendment 87, 87.3: no close runs inside a shorter deadline)."""
+
 RECYCLE_PART = "recycle:"
 OTHER_PARTS = ("round0", "column_start", "open_loop", "column_final", "column", "done")
 """The parts that call no step of R-S1 through :func:`make_steps` (round 0's seed is
@@ -124,6 +131,11 @@ StageGuard = Callable[[], tuple[str, list[str]] | None]
 """The stage's rules around one call of step ``reaction`` (X4 of the panel of 4 Dec),
 asked once the caller's parameters pass and before any block opens: ``(code,
 problems)`` refuses the call with no release; None lets it run."""
+CloseGuard = Callable[[Mapping[str, Any]], tuple[str, list[str]] | None]
+"""The stage's rule before one call of step ``recycle`` (amendment 87, 87.3), asked with
+the parameters as the close gets them once they pass and before any block opens:
+``(code, problems)`` refuses the call with no release (:data:`CLOSE_PAST_DEADLINE`);
+None lets it run."""
 
 
 class StepCallError(ValueError):
@@ -298,6 +310,19 @@ def stage_only_problems(params: Any) -> list[str]:
     ]
 
 
+def caller_keys(reaction: Any = None) -> tuple[str, ...]:
+    """The keys of step ``reaction`` that the builder never gives (amendment 126, 126.6,
+    item 1): :data:`STAGE_ONLY_KEYS`, the four keys that 126.5, item 6, names (the
+    reference, the guard, the ceiling and the previous keys), with each key of R-S1's
+    tuple ``CALLER_KEYS`` where ``reaction`` (its ``reaction_step``) holds one; a
+    ``CALLER_KEYS`` that is no tuple or list of names adds nothing."""
+    own = getattr(reaction, "CALLER_KEYS", None) if reaction is not None else None
+    keys = list(STAGE_ONLY_KEYS)
+    if isinstance(own, (tuple, list)):
+        keys += [k for k in own if isinstance(k, str) and k and k not in keys]
+    return tuple(keys)
+
+
 def _close_params(uid: str, params: Any) -> Any:
     """The part's Recycle filled in; a ``recycle`` that the parameters give stands, so
     that the check names it."""
@@ -358,8 +383,19 @@ def _refused_reaction(
     }
 
 
-def _refused_close(params: Any, problems: list[str], begun: float) -> dict[str, Any]:
-    """The record of R-S1's ``close`` for refused parameters (no block opened)."""
+def _refused_close(
+    params: Any, problems: list[str], begun: float, code: str | None = None
+) -> dict[str, Any]:
+    """The record of R-S1's ``close`` for refused parameters (no block opened); with
+    ``code``, the stage's own refusal of the call by that name (87.3)."""
+    error: dict[str, Any] = {
+        "class": "refused",
+        "problems": list(problems),
+        "fatal": False,
+        "case_changed": False,
+    }
+    if code is not None:
+        error["code"] = code
     return {
         "step": RECYCLE,
         "mode": CLOSE,
@@ -367,12 +403,7 @@ def _refused_close(params: Any, problems: list[str], begun: float) -> dict[str, 
         "result": None,
         "ok": False,
         "seconds": round(time.monotonic() - begun, 6),
-        "error": {
-            "class": "refused",
-            "problems": list(problems),
-            "fatal": False,
-            "case_changed": False,
-        },
+        "error": error,
     }
 
 
@@ -388,6 +419,7 @@ def make_steps(
     closed: Sequence[str] | None = None,
     stage_keys: StageKeys | None = None,
     guard: StageGuard | None = None,
+    close_guard: CloseGuard | None = None,
 ) -> dict[str, Step]:
     """The ``steps`` mapping of ``FreeRounds`` for one part: a step name to
     ``fn(params) -> (record, ok)``, where ``record`` is R-S1's step record and ``ok``
@@ -418,7 +450,12 @@ def make_steps(
     :data:`STAGE_ONLY_KEYS` that R-S1's step takes (its ``CLOSED_LOOP_KEYS``) go in
     beside the caller's, and R-S1's check judges the whole before the block opens
     (refused: R-S1's refused record, with ``stage_keys`` in its error). A key that the
-    step does not take yet stays out. Mode ``build`` gets neither."""
+    step does not take yet stays out. Mode ``build`` gets neither.
+
+    ``close_guard`` (amendment 87, 87.3): in a part ``recycle:<id>``, after the
+    caller's parameters pass, ``close_guard(params)`` (the parameters as the close gets
+    them) may refuse the call by the stage's ``code`` before any block opens: R-S1's
+    refused record with the code, no release."""
     step, arg, max_passes = _part(part, d0_record, recycle)
     if step == REACTION:
         mode = arg
@@ -489,6 +526,10 @@ def make_steps(
             problems = check(params)
             if problems:
                 return _refused_close(filled, problems, begun), False
+            refusal = close_guard(filled) if close_guard is not None else None
+            if refusal is not None:
+                code, why = refusal
+                return _refused_close(filled, list(why), begun, code=code), False
             with open_block(RECYCLE) as block:
                 record = recycle.close(block, d0_record, filled)
             return record, step_ok(part, record, closed=earlier)[0]
@@ -794,6 +835,20 @@ def fallen_beds(record: Any) -> list[str]:
         for bed in _beds_of(record)
         if isinstance(bed.get("fell_at"), Mapping)
         or bed.get("search_end") in (LOOP_BOUND, LOOP_FELL)
+    ]
+
+
+def beds_that_fell(record: Any) -> list[str]:
+    """The beds of a call of step ``reaction`` whose own search or write fell: R-S1's
+    record gives the bed's ``fell_at`` as a mapping (amendment 130, 130.5, item 7 (a)).
+    After a fall R-S1's step holds every later bed of the pass with ``search_end``
+    :data:`LOOP_FELL` and ``fell_at`` None, and leaves it the ceiling that it was
+    handed: such a bed did not fall. :func:`fallen_beds`, which names it too, stays as
+    it is for its other readers; X4's stop at the floor reads this one."""
+    return [
+        str(bed["name"])
+        for bed in _beds_of(record)
+        if isinstance(bed.get("fell_at"), Mapping)
     ]
 
 

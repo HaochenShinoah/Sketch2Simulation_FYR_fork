@@ -421,6 +421,20 @@ class Door:
             book,
         )
         self.release_deadline_s, self.read_back_s = release_deadline_s, read_back_s
+        self.loop_deadline_s: float | None = None
+        """The release deadline that the stage has raised while a Recycle iterates
+        (amendment 87, 87.3; ``stage.LoopDeadline``), while it stands; None otherwise.
+        The column step's own fixed deadlines (a run, a reset) stand at least this long
+        then (``column_step.own_deadline_s``)."""
+        self.own_release_deadline_s: float | None = None
+        """The door's own release deadline while the stage raises it
+        (``stage.LoopDeadline``); None otherwise. The column step's own clock checks count
+        it, not the raised one (the review of 87.3, must-fix 1:
+        ``column_step.clock_write_run_s``)."""
+        self.time_source: Callable[[], float] | None = None
+        """The seconds left before the deadline of the door's caller: the stage gives the
+        free rounds' (the wall less the end reserve) once they exist (:meth:`time_left`).
+        None: no caller's deadline is known."""
         self.sleep, self.clock = sleep, clock
         self.seq = 0
         self.holds = 0
@@ -431,6 +445,21 @@ class Door:
         """The block now open: while it is, no other write or block goes through the
         door, since its lines wait for their read-back and the seqs keep their order."""
         self.out_dir.mkdir(parents=True, exist_ok=True)
+
+    def time_left(self) -> float:
+        """The seconds left before the deadline of the door's caller (amendment 87, 87.3):
+        what :attr:`time_source` gives, as a number, a negative one past the deadline;
+        nan where the door has no source, or where the source gives no number or raises.
+        It never raises: R-S1's step reads it before each further pass of its mode
+        ``closed_loop`` (``reaction_step._time_left``), where nan holds no pass back, and
+        the stage reads it before a close (``stage.close_guard``)."""
+        source = self.time_source
+        if source is None:
+            return math.nan
+        try:
+            return float(source())
+        except Exception:  # noqa: BLE001 - it never raises (87.3): no number, nan
+            return math.nan
 
     def _no_open_block(self, what: str) -> None:
         if self.open_block is not None:
