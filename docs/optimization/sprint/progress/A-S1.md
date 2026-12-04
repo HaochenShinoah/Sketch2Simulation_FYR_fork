@@ -1,5 +1,43 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## F1 and F2 on S3's ledger without the two cs4 files: IMPOSSIBLE AT b7c9242 (TIMELINE.md, section 4, Fri 00:00 to 12:00; P16's report half; the advising session's request of about 00:15; Fri 4 Dec, written from 00:20 by the clock; read only, plus one zero-solve dry check on a scratch copy; no HYSYS, nothing started)
+
+**NO LINE FROM `C:\work\wt_a_runs` AT b7c9242 CAN SHOW P16'S REPORT HALF ON S3'S LEDGER. THERE ARE TWO BLOCKERS, AND EACH IS ENOUGH ON ITS OWN. SO THIS SECTION GIVES NO LINE, FOLDER, MARKER, TIME OR DEADLINE, AND MACHINE A'S SEAT STAYS FREE FOR THE NEXT HYSYS USER IN THE ADVISING SESSION'S ORDER.**
+
+- BLOCKER 1, F1: S3's ledger has no stop that F1 can corroborate, so F1 refuses before any re-solve.
+  - Even before F1, the launcher at b7c9242 refuses to resume any of S3's three search folders, with exit 4.
+    - Their `launcher_search.json` hold 5 keys and no `densify_after_unresolved`, and an engine search with such a pin is refused (`run_search.py` lines 2019 to 2024, `PIN_BEFORE_OPT_IN` at line 135).
+    - The review agent found this; A-S1 checked the lines and the three pins.
+    - The refusal comes after the launcher has added an invocation to the folder's `run_manifest.json` (line 1896) and made `work\<run id>\base.hsc` (lines 1960 to 1963). So no one should try it on the record folders.
+  - S3's completed copy (row S3R, `runs\cs4_s1_m4_r1\cs4_s1_m4`) stopped on its plateau rule. F1 cannot prove that stop: the proof-work bound is still 512 states (`engine/loop.py` line 1149 at b7c9242), and S3R's 38 BO rows exceed it.
+  - THE DRY CHECK, Fri 00:19:38 to 00:19:42 (zero solves, no HYSYS, no marker):
+    - The command was `python -m sketch2sim.optim.pareto_run <copy>\search\b5f72ae3... --run-id 20261202T150054Z-3dfc58`.
+    - It ran from an export of b7c9242 in A-S1's scratch folder, on a copy of S3R's run folder without the two cs4 files.
+    - It exited 2: "Stored nominal delivery failed: the stored plateau is indeterminate: the proof-work limit of 512 distinct B5 states was exceeded". S3R's own run ended with the same words on 2 Dec.
+  - The other two folders of S3's ledger give no front either, by their own records (`run_manifest.json`, not rerun):
+    - S3 itself (`runs\cs4_s1_m4`) ended on its wall deadline with no stop rule, so F1 finds the search incomplete.
+    - S3F (`runs\cs4_s1_m4_f1\cs4_s1_m4`) was closed with a lowered budget, and F1 refused it because no producing invocation corroborates the historical stop limits.
+  - The launcher's own F1 calls the same `finish_nominal_search` and `verify_front`, with E1 lent (`run_search.py` lines 2445 to 2486 at b7c9242). So a run on HYSYS stops at the same place, before its first verify row.
+- BLOCKER 2, F2: S3's base has no hand-over note. So F2 can write only its bench report, and that report is made from the two cs4 files.
+  - S3's base `runs\cs4_base_run6` holds no `handover.json`, and neither does `runs\cs4_base_run6b`.
+    - For such a base the launcher uses the bench module's F1 and F2 (`finish_bench`) with the bench report on (`run_search.py` lines 2450 to 2452, 2475 and 2484).
+    - The chain report `write_chain_report` runs only when the base holds `handover.json` (lines 2510 to 2531).
+  - The bench report is always made from the two files (`pareto_run.py` line 688 passes neither, so F2 finds them itself). It takes them from an earlier report's archived copy, from the path that the originating search recorded, or from the run folder (`nominal_report.py` lines 2992 to 3037). With none of them it refuses with `ReportSourcesUnavailable`: "F2 requires <file> for base …" (lines 3038 to 3049 and 3097 to 3100).
+    - So where every copy is gone, no `report.md` is written.
+    - Where one copy remains (S3's own folders hold both files), the report is made from them, which is what P16's rule excludes.
+  - A hand-over note cannot be added to S3's base. `plain_base export-chain` writes one only for a case that the checker accepted from a chain run, never after a bench check. A note written by hand would be a hand file, the opposite of P16's test.
+  - No folder under `runs\` or `logs\` on machine A holds a `handover.json` (searched six levels deep at about 00:17). R-S1's chain runs stop at D0 and export no base.
+- WHAT CAN SHOW P16'S REPORT HALF: a search with `--verify-front` on a base made by the chain (`plain_base export-chain`, after the checker's exit 0), such as the search child of a chain run (`tools/sprint/run_case.py`). F2 then takes `write_chain_report`, and nothing of cs4's two files is read.
+  - The first such base on cs4 comes from a chain run: on machine B from Fri 20:00 (TIMELINE.md, section 4), or a chain run of the section.
+  - P16's row names the ledger of S3 as its test, which cannot pass at b7c9242. Where the test moves is the advising session's choice.
+- WHAT THE NEXT BENCH RUN SHOWS OF P16: the full agents-on bench search on `runs\cs4_base_run6b` shows F1's verified front and A3 again. It never shows the report half: its base has no hand-over note, so F2 writes the bench report from the two cs4 files placed in the run folder.
+- REVIEW: an independent review agent was given the same question without A-S1's answer. It read the code at b7c9242 and the run folders only, ran no code, and finished before 00:30.
+  - Its verdict: IMPOSSIBLE at b7c9242, with the same two blockers, each enough on its own.
+  - It added the launcher's pin refusal above. It also found that `chain_report.py` has no command line and no other caller.
+  - It found that `export-chain` needs a chain run folder and writes a new `base.hsc` and manifest, so its base could never carry S3's ledger.
+  - It is unsure only whether S3's search id would be reproduced at b7c9242. Either way the run stays impossible.
+  - It ends as A-S1 does: the two conditions of P16's row conflict at this commit, because S3 is a bench search and a bench base's report reads the two files.
+
 **PROPOSED PARTS LINE FOR P14 (PARTS.md, section 2, rule 2; amendment 59, 59.3, item 2; written Fri 4 Dec from 00:08 by the clock):**
 
 `PARTS P14: passed alone on cs4 (bench input); run folder runs\cs4_min_smoke_2; commit b8e6c0f; the agents-on smoke on the bench base runs\cs4_base_run6b (A1 live with n = 10, profile 156/2/22, deadline 1310 min, crash drill after search row 25) ended on Thu 3 Dec at 23:11:49 with exit 0 on its budget stop at 156 search rows inside its deadline, with rows and a step of their own kind in all four phases (screening 22, init 14, backbone 104 with model-based steps in each of its 5 runs, densify 15) and A2's answer from the model on try 1, and every file of the run folder and of runs\cs4_min_smoke_2_logs is listed with its SHA-256 in progress/A-S1_cs4_min_smoke_2_sha256.json.`
@@ -1265,6 +1303,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 **RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE ABOUT 00:14 ON FRI 4 DEC ("Decisions received"): P14's line and list are read; row P14 rises with amendment 60. The build b7c9242 holds the summary line. ANSWERED at the top of the note: F1 and F2 on S3's ledger without the two cs4 files are impossible at b7c9242, so no line is given and nothing waits on A-S1 for machine A's seat. P16's report half needs a base made by the chain; where its test moves is the advising session's choice.
 - SINCE ABOUT 00:03 ON FRI 4 DEC (amendment 59; "Decisions received"): DONE, at the top of the note and pushed with it:
   - P14's PARTS line;
   - the hash list `A-S1_cs4_min_smoke_2_sha256.json` beside the note (300 files);
@@ -1710,6 +1749,19 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message after A-S1's P14 line (Fri 4 Dec; read at about 00:14 by the clock).**
+- A-S1's P14 line and hash list (3403a18) are read. The advising session held the list against both folders on machine A: 294 and 6 files, every one equal, none missing, none more. Row P14 rises with amendment 60.
+- The answer on the two AspenHysys entries is read: old ended entries, known since amendment 14.2. Nothing follows from it.
+- The build b7c9242 is made (Fri 00:07:33). It holds A-S1's summary line (973c517, 4ffb645), B-S1's fix 7a63185, B-S2's a9d5022 and C-R's eeff7b9.
+  - A-S3 read the summary line: no blocker.
+  - The advising session's full suite runs on it on machine A since 00:07:50. pytest stays free for the streams; no marker stands.
+- To prepare now, with no HYSYS: TIMELINE.md, section 4, plans for Friday morning F1 and F2 on S3's ledger without the two cs4 files, the test that P16's report half still needs.
+  - At the top of the note: the exact line from the run worktree detached at b7c9242, the folder, the marker, the expected minutes and the deadline by rule 24, what the run must show for P16's pass rule, and the review agent's verdict on the line.
+  - A dry check if the line has one.
+  - Nothing is started: HYSYS on machine A starts on a line of the advising session that names A-S1, once its suite at b7c9242 is read and the line is ready.
+  - If something makes the run impossible tonight, say what.
+- ANSWERED at the top of the note: impossible at b7c9242, for two blockers, each enough on its own.
 
 **Amendment 59 and the advising session's message about it (Fri 4 Dec; the amendment at 00:02, `origin/sprint/dec7` f85287d; read at about 00:03 by the clock). Three things, none needing HYSYS.**
 - P14 (59.3, item 2): both of its readers read every condition of the pass rule as met. The row rises when two things stand on this branch:
