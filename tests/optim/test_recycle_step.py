@@ -953,10 +953,11 @@ def test_the_release_that_closes_a_recycle_has_its_cap_times_a_pass_as_its_deadl
     assert record["ok"], record["error"]
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass)]
     assert block.door.release_deadline_s == 1.0
-    assert record["release_deadline"] == {"seconds": cap * per_pass, "close_s": (2 + 2 * n) * cap * per_pass,
-                                          "waits": 2 + n, "runs": n, "per_pass_s": per_pass, "cap": cap,
-                                          "pass_s": None, "columns": n, "rule": rc.DEADLINE_RULE, "door_s": 1.0,
-                                          "in_effect_s": cap * per_pass, "applied": True}
+    seconds = cap * per_pass
+    assert record["release_deadline"] == {"seconds": seconds, "call_s": seconds, "close_s": (2 + 2 * n) * seconds,
+                                          "waits": 2 + n, "runs": n, "read_back_s": None, "per_pass_s": per_pass,
+                                          "cap": cap, "pass_s": None, "columns": n, "rule": rc.DEADLINE_RULE,
+                                          "door_s": 1.0, "in_effect_s": seconds, "applied": True}
     assert rc.recycle_release_deadline()["seconds"] == rc.recycle_release_deadline(cap)["seconds"] == cap * per_pass
 
 
@@ -983,11 +984,31 @@ def test_a_clock_check_counts_every_wait_of_a_close() -> None:
     per_pass, _margin, cap = _pass_rows()
     deadline = rc.recycle_release_deadline(columns=2)
     assert (deadline["cap"], deadline["waits"], deadline["runs"], deadline["seconds"], deadline["close_s"]) == (
-        cap, 4, 2, cap * per_pass, 6 * cap * per_pass)
+        cap, 4, 2, cap * per_pass, 6 * deadline["seconds"])
     block = DoorBlock(RecycleFake(column_drops=True))
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     assert record["ok"], record["error"]
     assert len(block.seen) == 3 <= record["release_deadline"]["waits"] == 2 + len(rc.columns(d0_record()))
+
+
+def test_a_clock_check_counts_the_deadline_in_effect_and_the_doors_read_back() -> None:
+    """The review of 87.3, low 1: each release, wait and run of a close stands under the deadline in effect, the
+    door's own where that is longer than the cap's (the close never lowers it), and the release's read-back of the
+    close's writes has a deadline of the door's own: ``close_s`` counts both where they are given, and mode close
+    gives both from its door."""
+    plain = rc.recycle_release_deadline(columns=2)
+    longer = rc.recycle_release_deadline(columns=2, door_s=1e6, read_back_s=60.0)
+    assert (longer["call_s"], longer["close_s"], longer["read_back_s"]) == (1e6, 6 * 1e6 + 60.0, 60.0)
+    shorter = rc.recycle_release_deadline(columns=2, door_s=1.0)
+    assert (shorter["call_s"], shorter["close_s"], shorter["read_back_s"]) == (plain["seconds"], plain["close_s"],
+                                                                         None)
+    n = len(rc.columns(d0_record()))
+    block = DoorBlock(CappedRecycleFake(iterations=4), door_s=1e6)
+    block.door.read_back_s = 60.0
+    record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
+    assert record["ok"], record["error"]
+    deadline = record["release_deadline"]
+    assert (deadline["call_s"], deadline["read_back_s"], deadline["close_s"]) == (1e6, 60.0, (2 + 2 * n) * 1e6 + 60.0)
 
 
 def test_an_undo_after_the_recycle_is_switched_on_releases_under_the_same_deadline() -> None:
@@ -1023,14 +1044,16 @@ def test_a_column_run_while_the_recycle_iterates_waits_under_the_same_deadline()
     block = DoorBlock(RecycleFake(column_drops=True))
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     assert record["ok"] and record["result"]["columns"]["Column one"]["runs"] == 1, record["error"]
+    assert record["result"]["columns"]["Column one"]["run_deadline_s"] is None  # no session deadline: unbounded
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass), ("wait_idle", cap * per_pass)]
     assert block.door.release_deadline_s == 120.0
 
 
 class DeadlineSession:
-    """The door's session as a column's run inside the close meets it (``session.deadline``, B-S1's
-    ``hysys/session.py``): notes each deadline's seconds in the block's ``seen`` and the deadline that a call runs
-    inside; ``times_out`` raises ``SessionTimeout`` on leaving, as the session does once it has ended its own HYSYS."""
+    """The door's session as a column's run inside the close meets it (``session.deadline`` of the shared session
+    module, ``sketch2sim/optim/hysys/session.py``): notes each deadline's seconds in the block's ``seen`` and the
+    deadline that a call runs inside; ``times_out`` raises ``SessionTimeout`` on leaving, as the session does once it
+    has ended its own HYSYS."""
 
     def __init__(self, seen: list, times_out: bool = False) -> None:
         self.seen, self.times_out, self.inside = seen, times_out, None
@@ -1053,7 +1076,7 @@ def test_a_columns_own_run_while_the_recycle_iterates_stands_under_the_deadline_
     under the same seconds, and the door's deadline set back after."""
     per_pass, _margin, cap = _pass_rows()
     hysys = RecycleFake(column_drops=True)
-    block = DoorBlock(hysys)
+    block = DoorBlock(hysys, door_s=1.0)  # the cap's deadline is in effect whatever the pass row
     block.door.session = session = DeadlineSession(block.seen)
     column = hysys.cfs["Column one"]
     inside = []
@@ -1064,7 +1087,8 @@ def test_a_columns_own_run_while_the_recycle_iterates_stands_under_the_deadline_
     assert inside == [cap * per_pass] and session.inside is None
     assert block.seen == [("release", cap * per_pass), ("wait_idle", cap * per_pass), ("deadline", cap * per_pass),
                           ("wait_idle", cap * per_pass)]
-    assert block.door.release_deadline_s == 120.0
+    assert record["result"]["columns"]["Column one"]["run_deadline_s"] == cap * per_pass
+    assert block.door.release_deadline_s == 1.0
 
 
 def test_a_columns_own_run_that_outlasts_its_deadline_ends_the_close_fatally_and_names_the_deadline() -> None:
@@ -1072,14 +1096,15 @@ def test_a_columns_own_run_that_outlasts_its_deadline_ends_the_close_fatally_and
     ``SessionTimeout`` with no undo, the record names the deadline in effect, and the door's deadline is set back."""
     per_pass, _margin, cap = _pass_rows()
     hysys = RecycleFake(column_drops=True)
-    block = DoorBlock(hysys)
+    block = DoorBlock(hysys, door_s=1.0)
     block.door.session = DeadlineSession(block.seen, times_out=True)
     record = rc.close(block, d0_record(), {"recycle": "LOOP-1"})
     error = record["error"]
     assert not record["ok"] and error["class"] == "SessionTimeout" and error["fatal"] is True, error
     assert error["undo"] == {} and error["released"] and error["activated"]
-    assert ("deadline", cap * per_pass) in block.seen and hysys.cfs["Column one"].runs == 1
-    assert record["release_deadline"]["in_effect_s"] == cap * per_pass and block.door.release_deadline_s == 120.0
+    assert block.seen[-1] == ("deadline", cap * per_pass) and hysys.cfs["Column one"].runs == 1  # it stops there
+    assert record["result"] is None
+    assert record["release_deadline"]["in_effect_s"] == cap * per_pass and block.door.release_deadline_s == 1.0
 
 
 def test_a_release_that_raises_sets_the_doors_deadline_back_and_the_record_keeps_the_one_in_effect() -> None:
@@ -1106,6 +1131,8 @@ def test_a_bad_measure_cap_or_count_is_a_named_stop_and_a_bad_pass_row_is_refuse
     bad_inputs = [{"pass_s": v} for v in (0.0, -1.0, float("nan"), float("inf"), "5", True)]
     bad_inputs += [{"cap": v} for v in (0, -3, float("nan"), float("inf"), True, "30")]
     bad_inputs += [{"columns": v} for v in (-1, 1.5, True, "2")]
+    bad_inputs += [{"door_s": v} for v in (0.0, -1.0, float("nan"), float("inf"), True, "120")]
+    bad_inputs += [{"read_back_s": v} for v in (-1.0, float("nan"), float("inf"), True, "60")]
     for kwargs in bad_inputs:
         with pytest.raises(rc.RecycleStepError) as stop:
             rc.recycle_release_deadline(**kwargs)
