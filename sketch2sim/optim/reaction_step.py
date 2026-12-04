@@ -21,8 +21,9 @@ such trial lies within BED-SIZE-TOL-K of that exit too; and, but where the base 
 used up, the exit came closer at least once. Where it never did, the bed is met short of its
 band only where, at its three longest trials, the base component reacts measurably and each
 exit lies no further from the band than its inlet, and either the conversion reached a
-plateau, its last step no larger than the one before and at most 1 - BED-CONV-FULL
-(``conversion_levelling_off``), or each exit rose towards the band and the three exits,
+plateau over at least a fourfold volume, its last step no larger than the one before (both
+signed, give or take a tenth of 1 - BED-CONV-FULL) and at most 1 - BED-CONV-FULL in size, up
+or down (``conversion_levelling_off``), or each exit rose towards the band and the three exits,
 extrapolated to a full conversion of the base component, agree and lie short of the band
 (``short_at_full_conversion``). So an exit that fell back by more than BED-SIZE-TOL-K after
 rising (a response that is not monotonic may peak between two trials), that moved away from
@@ -175,8 +176,9 @@ BED-SIZE-TOL-K of it) and whose base component no trial converted so is met so o
 measurably at its three longest trials (at least 1 - BED-CONV-FULL of it at each) and their exits lie no further from
 the band than their inlets, and then names one of two reasons: ``conversion_levelling_off`` where the conversion
 reached a plateau over those trials, which span at least a fourfold volume: its last step no larger than the one
-before and at most 1 - BED-CONV-FULL, the least conversion read as a reaction (an equilibrium reached by the first
-volume; a conversion that still grows by a measurable step at each doubling has slowed but not levelled off); or
+before (both signed, give or take a tenth of 1 - BED-CONV-FULL) and at most 1 - BED-CONV-FULL in size, up or down,
+the least conversion read as a reaction (an equilibrium reached by the first volume; a conversion that still grows,
+or falls, by a measurable step at each doubling has not levelled off); or
 ``short_at_full_conversion`` where each of their exits rose towards the band and, extrapolated to a full conversion
 of the base component (the inlet plus the rise over the conversion), the three agree within BED-SIZE-TOL-K and lie
 short of the band (a feed that holds little of the base component)."""
@@ -1453,12 +1455,12 @@ def _why_flat(placed: Sequence[Mapping[str, Any]], sign: float, tol: float, full
     the three longest trials (at least 1 - ``full`` of it at each: below that a trial shows no reaction to read, as
     before a light-off) and their exits lie no further from the band than their inlets (``inlet_of``, by the trial's
     ``id``). Then ``conversion_levelling_off`` where the conversion reached a plateau: the three span at least a
-    fourfold volume, its last step is no larger than the one before, give or take a tenth of 1 - ``full`` (the noise
-    of a read conversion at a plateau), and that step is at most 1 - ``full`` itself, the least conversion read as a
-    reaction (amendment 85, 85.4, item 5): an equilibrium reached by the first volume. A conversion that still grows
-    as fast as the volume, as before a light-off, has not levelled off, nor has one that still grows by a measurable
-    step at each doubling, however steadily (it slowed against the volume but did not stop). Else
-    ``short_at_full_conversion`` where each
+    fourfold volume, its last step is no larger than the one before (both signed), give or take a tenth of 1 - ``full``
+    (the noise of a read conversion at a plateau), and that step is at most 1 - ``full`` itself in size, up or down,
+    the least conversion read as a reaction (amendment 85, 85.4, item 5, and its review): an equilibrium reached by
+    the first volume. A conversion that still grows as fast as the volume, as before a light-off, has not levelled
+    off, nor has one that still grows or falls by a measurable step at each doubling, however steadily (it slowed
+    against the volume but did not stop). Else ``short_at_full_conversion`` where each
     exit rose towards the band and, extrapolated to a full conversion of the base component (its inlet plus its rise
     over its conversion: with one reaction in an adiabatic bed, the exit at full conversion), the three agree within
     ``tol`` and lie short of the band (a feed that holds little of the base component). Where they disagree, the rise
@@ -1477,7 +1479,7 @@ def _why_flat(placed: Sequence[Mapping[str, Any]], sign: float, tol: float, full
     x_a, x_b, x_c = conversions
     noise = (1.0 - full) / 10.0  # a tenth of the least conversion read as a reaction: the noise of a read conversion
     slowed = x_c - x_b <= x_b - x_a + noise
-    plateau = x_c - x_b <= 1.0 - full  # no step that the rule reads as a reaction (amendment 85, 85.4, item 5)
+    plateau = abs(x_c - x_b) <= 1.0 - full  # no step, up or down, that the rule reads as a reaction (85.4, item 5)
     if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and slowed and plateau:
         return "conversion_levelling_off"
     if min(rises) > 0.0:

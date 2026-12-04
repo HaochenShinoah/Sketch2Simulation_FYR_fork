@@ -2008,7 +2008,8 @@ def test_a_plateau_read_with_noise_still_levels_off() -> None:
 
 class _SlowingFlat(_Shaped):
     """An exit read flat, 44 K above the feed, while the conversion still grows by ``STEP`` at each doubling of the
-    volume, its last step as large as the one before: it slowed against the volume but did not stop. Fixture numbers,
+    volume (or falls, where ``STEP`` is below 0), its last step as large as the one before: it slowed against the
+    volume but did not stop. Fixture numbers,
     not HYSYS results."""
 
     STEP = 0.01
@@ -2017,19 +2018,20 @@ class _SlowingFlat(_Shaped):
         return 0.30 + self.STEP * math.log2(V), 44.0
 
 
-@pytest.mark.parametrize(("step", "levelled"), [(0.0005, True), (0.01, False)])
+@pytest.mark.parametrize(("step", "levelled"), [(0.0005, True), (0.01, False), (-0.01, False)])
 def test_conversion_levelling_off_names_only_a_real_plateau(step: float, levelled: bool) -> None:
     """Amendment 85, 85.4, item 5: ``conversion_levelling_off`` requires a real plateau. A conversion that still grows
     by the same step at each doubling (its last step no larger than the one before) slowed against the volume but did
     not stop: it levels off only where that step is at most 1 - BED-CONV-FULL, the least conversion that the rule
     reads as a reaction. Above it the bed is not met by this reason, and its exits, extrapolated to a full
-    conversion, disagree, so it is not met at all."""
+    conversion, disagree, so it is not met at all. Nor is one whose conversion falls by such a step at each
+    doubling (the review of item 5 (4): the bound holds up or down)."""
     record = _shaped(type("_Slowing", (_SlowingFlat,), {"STEP": step}), 360.0, _given(1.0))
     bed = record["result"]["beds"][0]
     known = sorted((t for t in bed["trials"] if t["known"]), key=lambda t: t["length_m"])
     x = [t["conversion"] for t in known[-3:]]
     assert bed["search_end"] == "two_steps_no_closer" and len({t["outlet_temperature_C"] for t in known}) == 1
-    assert math.isclose(x[2] - x[1], x[1] - x[0], rel_tol=1e-6) and (x[2] - x[1] <= 1.0 - _full()) == levelled
+    assert math.isclose(x[2] - x[1], x[1] - x[0], rel_tol=1e-6) and (abs(x[2] - x[1]) <= 1.0 - _full()) == levelled
     if levelled:
         assert record["ok"] and bed["met"] and bed["short_of_band"] == "conversion_levelling_off"
     else:
