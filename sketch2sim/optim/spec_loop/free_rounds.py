@@ -400,9 +400,8 @@ class FreeRounds:
     """The Recycles by HYSYS name: a ``set_cap`` that names one writes its
     ``MaximumIterationsValue`` (in ``cap_range``'s range: R-S1's rows) under a hold of
     its own, then releases, as the registry verifies it; any other object of ``set_cap``
-    is a column, whose ``MaximumIterations`` it writes with the solver free, and only in
-    a part that does not offer the step ``column`` (:meth:`FreeRounds.check`; B-S1's
-    request 9)."""
+    is a column, and :meth:`FreeRounds.check` refuses it before the door would write its
+    ``MaximumIterations`` (B-S1's request 9; amendment 67, ``STRUCTURE.md`` 6.3)."""
     io_s: float = 120.0
     """The deadline of each save, close and open of a checkpoint or a reset (the stage
     gives ``stage.OPEN_S``)."""
@@ -666,8 +665,8 @@ class FreeRounds:
             bounds = self.cap_range(str(obj)) if obj else None
             if bounds is None:
                 problems.append(f"{obj!r}: no column or Recycle with a cap range")
-            elif obj not in self.recycles and "column" in self.table(part).steps:
-                problems.append(self._column_cap_problem(str(obj)))
+            elif obj not in self.recycles:
+                problems.append(self._column_cap_problem(str(obj), part))
             elif not (
                 isinstance(value, int)
                 and not isinstance(value, bool)
@@ -679,19 +678,24 @@ class FreeRounds:
             checked.update(object=obj, value=value)
         return (None, problems) if problems else (checked, [])
 
-    def _column_cap_problem(self, column: str) -> str:
-        """``set_cap`` on a column, in a part that offers the step ``column``, is
-        refused (B-S1's request 9). The door would write the cap and run nothing, so the
-        column's state could not change: in the run for NG3 from 6da4cf3 the builder
-        wrote the same cap in 38 rounds with no change. There the column runs again only
-        through its step, whose own parameter ``iteration_cap`` sets the cap, as the
-        fixed menu's raise does (``stage.column_raise_cap``). In a part without that
-        step a column's cap is written as before and takes effect when the column next
-        solves (a close of a Recycle among them)."""
+    def _column_cap_problem(self, column: str, part: str) -> str:
+        """``set_cap`` on a column is refused in the free rounds, in every part (B-S1's
+        request 9; amendment 67, 67.2, item 2, and ``STRUCTURE.md`` 6.3). The door would
+        write the cap and run nothing, so the column's state could not change: in the
+        run for NG3 from 6da4cf3 the builder wrote the same cap in 38 rounds with no
+        change. The column runs again only through its step, whose own parameter
+        ``iteration_cap`` sets the cap, as the fixed menu's raise does
+        (``stage.column_raise_cap``). In a part that does not offer that step the
+        problem says so."""
+        offered = "column" in self.table(part).steps
         return (
-            f"{column!r} is a column: set_cap would write its cap and run nothing; in"
-            " this part a column's cap is the parameter iteration_cap of the step"
-            " column, which runs the column"
+            f"{column!r} is a column: set_cap would write its cap and run nothing; a"
+            " column's cap is the parameter iteration_cap of the step column"
+            + (
+                ", which runs the column"
+                if offered
+                else ", which this part does not offer"
+            )
         )
 
     # -- one free round ---------------------------------------------------------------
