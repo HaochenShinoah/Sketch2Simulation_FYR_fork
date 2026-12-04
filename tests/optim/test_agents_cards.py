@@ -302,6 +302,7 @@ def failed_record(error_class):
         (_raises(Boom("the service is down")), "Boom"),
         (_raises(TimeoutError()), "TimeoutError"),
         (_raises(PinMismatch("another embedding model")), "PinMismatch"),
+        (_raises(ValueError("the service is down")), "ValueError"),
     ],
 )
 def test_every_exception_of_a_retrieval_gives_a_failed_retrieval_that_names_its_class(tmp_path, tool, error):
@@ -317,10 +318,36 @@ def test_every_exception_of_a_retrieval_gives_a_failed_retrieval_that_names_its_
     assert h.card_inputs(got) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
 
 
+def test_a_made_up_tool_without_retrieve_gives_an_attribute_error(tmp_path, monkeypatch):
+    """Amendment 123, 123.3, item (a): a tool module that has no retrieve is a failed retrieval."""
+    made_up = types.ModuleType("sketch2sim.optim.agents.handbook")
+    monkeypatch.setitem(sys.modules, made_up.__name__, made_up)
+    monkeypatch.setattr(agents_package, "handbook", made_up, raising=False)
+    got = h.retrieve_cards(AgentContext(tmp_path, cards=frozenset({"a1"})), "a1", [("column", None, "x")])
+    assert isinstance(got, h.FailedRetrieval) and got == h.failed_retrieval("AttributeError", 1)
+    assert got.record == failed_record("AttributeError")
+
+
+def test_a_failed_retrieval_is_recorded_beside_book(log_dir):
+    """Amendment 123, 123.3, item (a): run_agent(..., retrievals=got.record) on an on context
+    writes a failed retrieval's record right after book, as it writes any retrieval's."""
+    tool = _raises(ValueError("the service is down"))
+    ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(GOOD), cards=frozenset({"basis"}), handbook=tool)
+    got = h.retrieve_cards(ctx, "basis", [("any", None, "property_package"), ("column", None, "feed_stage")])
+    out = call(ctx, retrievals=got.record)
+    rec = record(log_dir, out)
+    keys = list(rec)
+    at = keys.index("book")
+    assert keys[at + 1 : at + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == failed_record("ValueError")
+    assert "service" not in json.dumps(rec["retrievals"]) and out.source == "llm"
+
+
 def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
     assert h.failed_retrieval(Boom("x"), 3) == h.failed_retrieval("Boom", 3)
     assert h.failed_retrieval(KeyError("card_id"), 0).by_query == () and h.failed_retrieval("X", 1).by_query == ((),)
     assert h.failed_retrieval("X", 1).record is not h.failed_retrieval("X", 1).record  # a fresh dict each time
+    assert {"FailedRetrieval", "failed_retrieval"} <= set(h.__all__)  # both exported (amendment 123, 123.3 (a))
 
 
 def test_the_retrieval_is_returned_as_it_is_with_no_check_of_its_shape(tmp_path):
@@ -350,6 +377,8 @@ def test_a_context_without_the_two_fields_reads_as_off(tmp_path, monkeypatch):
     a stand-in namespace), and retrieve_cards reads handbook the same way."""
     for ctx in (None, types.SimpleNamespace(), types.SimpleNamespace(log_dir=tmp_path, cards=None)):
         assert not h.cards_on(ctx, "basis") and h.retrieve_cards(ctx, "a1", [("column", None, "x")]) is None
+    assert not h.cards_on(None, "builder") and not h.cards_on(types.SimpleNamespace(log_dir=tmp_path), "a1")
+    assert h.retrieve_cards(None, "builder", []) is None
     with pytest.raises(HarnessError):
         h.cards_on(None, "A2")  # a name that is no wired agent is still refused
     stand_in = StandIn()
