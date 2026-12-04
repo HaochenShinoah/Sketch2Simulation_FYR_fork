@@ -17,6 +17,22 @@ manifest of its inputs::
    allowed by class, registry and fork text mentions, the commit and the token list's
    SHA-256) and, when present, the open-book audit's file ``audit/open_book_audit.json``
    (passed, values of origin web, check (f) run or not); "no audit file" when it is absent.
+   Per chain run folder, the prompt audit's file ``prompt_audit.txt`` (C-R): its result
+   line, and its hits by place as the file lists them: in a prompt outside its card blocks;
+   inside a card block of a prompt; in the drawing reader's answer or the fork's script.
+   Then the hits that the result rests on (marked neither "also a value of the sheet" nor
+   "printed on the drawing"), in all places and inside a card block. The hits inside card
+   blocks stand apart from the other hits (amendment 133, 133.4, item 6 (c)); they count
+   toward the result as the file counts them, so a run with the cards on whose counted hits
+   all lie inside card blocks is read by these columns, not by its result alone (133.4,
+   item 5 (b)). A count is of the file's hit lines (one per line id or text, place and
+   mark). The file's own counts are checked against its hit lines (each place's heading, the
+   line of all hits, and the line of the hits that the result rests on against the hit lines
+   with no mark): a difference is a problem. "no prompt audit file" where it is absent; a
+   search run folder holds none, and its cells stay empty. A file of a build before 8b509906
+   (2 Dec, 21:19 UTC) lists its hits by no place: its result is read, and that is reported
+   as a problem. With ``--search-only`` the folder's own file is read, which searches every
+   logged prompt under the folder (the attempt's kept file is not read).
 3. ``parts``: ``PARTS.md`` rendered with its evidence checked (``render_parts.py``), at
    ``--parts-ref`` (default ``origin/sprint/dec7``); skipped with ``--parts-ref none``.
 4. ``campaign``: every started run of the campaign, from ``REHEARSALS.md``, from the sections
@@ -48,6 +64,19 @@ manifest of its inputs::
    time left less; 0 for a stage not started for want of time; null for a copied fork),
    shown in its own column beside the limit and never read as one. Values are shown as the
    records hold them (C-R writes minutes to 4 places, so 0 shows as ``0.0``).
+   On the chain's rows of the search, ``verify_wait_s`` is the key of the search's line of
+   the chain's ``status.jsonl`` (amendment 117, 117.6, item 2 (a); a name that
+   ``STRUCTURE.md`` is to take, amendment 133, 133.4, item 7): the part of the chain's wait
+   for the launcher's cold verification, in seconds, shown beside the search's limit (133.4,
+   item 6 (a)). The chain waits for the search child the deadline it gave it (``given``),
+   plus ``verify_wait_s``, plus its grace of 5 minutes (C-R's ``child``): beyond the search's
+   limit by ``verify_wait_s`` plus the grace where ``given`` equals the limit, and by less
+   where the command's time left less. The lines of the search in ``status.jsonl`` and the
+   entries of the search in the file (``search``, and in a retry ``search_stopped_<n>
+   search`` before it) are paired in their order. Where their numbers differ, only the entry
+   ``search`` gets the key, from the last line of the search (the folder's own search); where
+   a line of ``status.jsonl`` cannot be read or is torn, no entry gets it; either is reported
+   as a problem. Empty where the line holds no such key.
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
@@ -60,10 +89,11 @@ manifest of its inputs::
    ``handbook_cards.csv`` and its versions in git; the rows as written, beside the count that
    the tool's loader refused (``cards_refused`` of the log). Retrievals: the lines of
    ``agents/handbook_log.jsonl`` (K-S1's log, one line per query), in all, by ``mode`` and by
-   the ``stage`` of the cards each returned. Cards shown: the ids of each call record's
-   ``retrievals``, for the calls that sent a prompt; A1's ids include the returned cards that
-   stand as handbook rows shown, not in its card block, and they count as shown (the page,
-   section 5, step 2, as amended at 128.5). Cards named: the ids under a key
+   the ``stage`` of the cards each returned. Cards shown: the ids in each call record's
+   ``retrievals.ids``, for the calls that sent a prompt, never read from the log (amendment
+   133, 133.4, item 6 (b)); A1's ids include the returned cards that stand as handbook rows
+   shown, not in its card block, and they count as shown (the page, section 5, step 2, as
+   amended at 128.5). Cards named: the ids under a key
    ``cards`` in the accepted answer of each call record (the basis agent's ``package.cards``
    and ``column.cards``, A1's ``cards`` per variable, a remark's, a proposal's), with those
    named but not shown in the same call. A record whose ``retrievals`` names an
@@ -72,8 +102,9 @@ manifest of its inputs::
    record of an unexpected error of K-S1's tool, outside its stage 2, which the tool absorbs:
    mode ``exact_only``, an ``error_class``, its seqs, and the card file's SHA-256 where the
    file had loaded (the advising session's ruling of Fri 4 Dec, 20:49); and any other record
-   without a list of ids. Its seqs and its card file are read where it holds them, its call
-   shows no card, and every card its answer names is named and not shown. A failure of the
+   without a list of ids. Its seqs and its card file are read where it holds them; its call
+   shows no card, whatever the log's lines under its seqs list (133.4, item 6 (b)), and every
+   card its answer names is named and not shown. A failure of the
    tool's stage 2 (the embedding call's deadline or error, a pin mismatch) gives mode
    ``exact_only`` with the exact cards and no ``error_class``: a call that showed those cards.
    From B-S2's 263ae15a on (the page, section 3, item 11, as amended at 128.5), a failed
@@ -133,6 +164,25 @@ _LEVEL = re.compile(r"\bL([0-5])\b")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 NO_CS4 = Path("audit") / "no_cs4_audit.json"
 OPEN_BOOK = Path("audit") / "open_book_audit.json"
+PROMPT_AUDIT = "prompt_audit.txt"
+"""The chain's prompt audit in a chain run folder (C-R, ``tools/sprint/run_case.py``): every
+logged prompt searched for the source sheet's values and texts and for the card files' book
+titles and locators; its hits listed by place, each place under a heading with its count, then
+the count of the hits that the result rests on, then the result line."""
+PROMPT_PLACES = (
+    ("prompt_hits_in_prompt", "hits in a prompt: "),
+    ("prompt_hits_in_card_blocks", "hits inside a card block, listed apart: "),
+    ("prompt_hits_reported_apart", "hits in the drawing reader's answer or the fork's script, reported apart: "),
+)
+"""Each place's column and the heading of ``prompt_audit.txt`` that counts its hit lines, which
+follow it, each indented by two spaces (C-R's ``prompt_audit`` at 413532e). A file of a build
+before the cards has no card blocks: no line "card blocks: " and no heading of them."""
+PROMPT_BLOCKS_LINE = "card blocks: "
+PROMPT_BLOCKS_NOT_READ = "card blocks: not read"
+_PROMPT_COUNTED = re.compile(r"^hits not .+ and not .+: (\d+)$")
+"""The line of the hits that the result rests on: those marked neither way."""
+_UNMARKED_HIT = re.compile(r": \d+$")
+"""A hit line with no mark ends in its count; a marked one in the mark, in brackets."""
 
 
 class Refused(Exception):
@@ -283,7 +333,78 @@ def origin_rows(chain_runs: Sequence[Path], problems: list[str]) -> list[dict[st
 
 AUDIT_COLUMNS = ("run_folder", "kind", "no_cs4", "hits", "import_hits", "string_hits", "comment_mentions", "listed",
                  "allowed_hash_only", "allowed_own_name", "registry_mentions", "fork_text_mentions", "code_commit",
-                 "token_list_sha256", "open_book", "web_values", "check_f")
+                 "token_list_sha256", "open_book", "web_values", "check_f", "prompt_audit",
+                 *(column for column, _ in PROMPT_PLACES), "prompt_hits_counted", "prompt_hits_counted_in_card_blocks")
+AUDIT_NOTES = (
+    "prompt_audit: the result line of the chain run folder's prompt_audit.txt (C-R) without its 'result: '; 'no "
+    "result line' where the file holds none, 'unreadable (...)' where it cannot be read, 'no prompt audit file' "
+    "where it is absent; empty for a search run folder, which holds none.",
+    "prompt_hits_in_prompt, prompt_hits_in_card_blocks and prompt_hits_reported_apart: the file's hit lines by place "
+    "(one per line id or text, place and mark): in a prompt outside its card blocks; inside a card block of a "
+    "prompt, which stand apart from the other hits (amendment 133, 133.4, item 6 (c)); in the drawing reader's "
+    "answer or the fork's script. 'not read' where the file says that its card blocks were not read; empty for a "
+    "file of a build before the cards, and for one before 8b509906 (2 Dec, 21:19 UTC), which lists its hits by no "
+    "place (a problem).",
+    "prompt_hits_counted: the hits that the result rests on (marked neither 'also a value of the sheet' nor 'printed "
+    "on the drawing'), in all places; prompt_hits_counted_in_card_blocks: those inside a card block. The hits inside "
+    "card blocks count toward the result, so a run with the cards on whose counted hits all lie inside card blocks "
+    "is read by these columns, not by its result alone (133.4, item 5 (b)). The file's own counts are checked "
+    "against its hit lines; a difference is a problem.",
+)
+
+
+def prompt_audit_cells(path: Path) -> tuple[dict[str, Any], list[str]]:
+    """The cells of a chain run folder's ``prompt_audit.txt``, and what in it is not of the form
+    read here: the result line (the last line that begins with "result: "), the hit lines
+    under each heading of ``PROMPT_PLACES``, the count of the hits that the result rests on, and
+    those of them inside a card block (the hit lines there with no mark). The file's own counts
+    are checked against its hit lines: each heading's, the line of all hits ("hits: ") and the
+    line of the hits that the result rests on (C-R writes both as the sums of its places)."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    results = [line[len("result: "):] for line in lines if line.startswith("result: ")]
+    cells: dict[str, Any] = {"prompt_audit": results[-1] if results else "no result line"}
+    issues = [] if results else ["no result line"]
+    blocks = [line for line in lines if line.startswith(PROMPT_BLOCKS_LINE)]
+    if not blocks and not any(line.startswith(heading) for line in lines for _, heading in PROMPT_PLACES):
+        issues.append("its hits are listed by no place (a form before 8b509906, 2 Dec, 21:19 UTC): only its result is read")
+        return cells, issues
+    listed_by: dict[str, list[str]] = {}
+    for column, heading in PROMPT_PLACES:
+        at = [k for k, line in enumerate(lines) if line.startswith(heading)]
+        if len(at) != 1:
+            if at or blocks or column != "prompt_hits_in_card_blocks":  # a build before the cards has none
+                issues.append(f"the heading '{heading.rstrip(': ')}' stands {len(at)} time(s)")
+            continue
+        count = lines[at[0]][len(heading):]
+        listed = []
+        for line in lines[at[0] + 1:]:
+            if not line.startswith("  "):
+                break
+            listed.append(line)
+        if not count.isdigit() or int(count) != len(listed):
+            issues.append(f"the heading '{heading.rstrip(': ')}' counts {count}, and {len(listed)} hit line(s) follow it")
+            continue
+        listed_by[column] = listed
+        cells[column] = len(listed)
+    if "prompt_hits_in_card_blocks" in listed_by:
+        cells["prompt_hits_counted_in_card_blocks"] = sum(1 for line in listed_by["prompt_hits_in_card_blocks"] if _UNMARKED_HIT.search(line))
+    if blocks and blocks[0].startswith(PROMPT_BLOCKS_NOT_READ):
+        cells["prompt_hits_in_card_blocks"] = cells["prompt_hits_counted_in_card_blocks"] = "not read"
+    counted = [int(match.group(1)) for match in map(_PROMPT_COUNTED.match, lines) if match]
+    if len(counted) == 1:
+        cells["prompt_hits_counted"] = counted[0]
+    else:
+        issues.append(f"the line of the hits that the result rests on stands {len(counted)} time(s)")
+    if len(listed_by) == (len(PROMPT_PLACES) if blocks else len(PROMPT_PLACES) - 1):  # every place read
+        hit_lines = [line for listed in listed_by.values() for line in listed]
+        totals = [line[len("hits: "):] for line in lines if line.startswith("hits: ")]
+        if len(totals) == 1 and totals[0] != str(len(hit_lines)):
+            issues.append(f"the line of all hits counts {totals[0]}, and its places hold {len(hit_lines)} hit line(s)")
+        unmarked = sum(1 for line in hit_lines if _UNMARKED_HIT.search(line))
+        if len(counted) == 1 and counted[0] != unmarked:
+            issues.append(f"the line of the hits that the result rests on counts {counted[0]}, and {unmarked} hit line(s) "
+                          "of its places bear no mark")
+    return cells, issues
 
 
 def audit_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[dict[str, Any]]:
@@ -325,6 +446,18 @@ def audit_rows(runs: Sequence[tuple[Path, str]], problems: list[str]) -> list[di
             except (OSError, ValueError, AttributeError) as error:
                 row["open_book"] = f"unreadable ({type(error).__name__})"
                 problems.append(f"open-book audit of {run.name}: {row['open_book']}")
+        if kind == "chain":
+            prompt = run / PROMPT_AUDIT
+            if prompt.is_file():
+                try:
+                    cells, issues = prompt_audit_cells(prompt)
+                    row.update(cells)
+                    problems.extend(f"prompt audit of {run.name}: {issue}" for issue in issues)
+                except (OSError, ValueError) as error:  # a UnicodeDecodeError is a ValueError
+                    row["prompt_audit"] = f"unreadable ({type(error).__name__})"
+                    problems.append(f"prompt audit of {run.name}: {row['prompt_audit']}")
+            else:
+                row["prompt_audit"] = "no prompt audit file"
         rows.append(row)
     return rows
 
@@ -480,7 +613,16 @@ CHAIN_USE_FILE = "use_beside_limits.json"
 """The file of a chain run folder that holds each stage's minutes beside its cap, as C-R built
 it (09f6fb0): the same list, each entry with one more key, ``given`` (the minutes the stage
 was given to run)."""
-USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "given", "unit", "share_of_limit",
+CHAIN_STATUS_FILE = "status.jsonl"
+"""The chain's file of its stages (C-R): one line per stage; the search's line holds
+``verify_wait_s``, the part of the chain's wait for the launcher's cold verification, in
+seconds (amendment 117, 117.6, item 2 (a); a name that ``STRUCTURE.md`` is to take: amendment
+133, 133.4, item 7)."""
+SEARCH_STAGE = "search"
+"""The stage of the search: the last word of its entries' ``what`` in ``CHAIN_USE_FILE``
+(``search``, and in a retry ``search_stopped_1 search``; the attempt that a ``--search-only``
+command takes up holds no line of the search) and its lines' ``stage``."""
+USE_COLUMNS = ("run_folder", "side", "search_run", "what", "use", "limit", "verify_wait_s", "given", "unit", "share_of_limit",
                "test_limit", "share_of_test_limit")
 _USE_ALIASES = ("use", "used", "value")
 _LIMIT_ALIASES = ("limit", "cap", "budget", "deadline")
@@ -509,6 +651,41 @@ def _share(use: Any, limit: Any) -> str | None:
     except (TypeError, ValueError):
         return None
     return f"{100 * u / lim:.0f} %" if lim else None
+
+
+def search_waits(run: Path, run_name: str, entries: Sequence[dict[str, Any]], problems: list[str]) -> None:
+    """``verify_wait_s`` of the lines of the search in the chain's ``status.jsonl`` on the entries
+    of the search in its use record, paired in their order (amendment 133, 133.4, item 6 (a)).
+    Where their numbers differ, on the entry ``search`` alone, from the last line (the folder's
+    own search); where a line of the file cannot be read or is torn, or the file itself cannot
+    be read, on none; each is reported. Nothing where the chain wrote no status file or the
+    record holds no search."""
+    searches = [e for e in entries if e["what"].rsplit(" ", 1)[-1] == SEARCH_STAGE]
+    path = run / CHAIN_STATUS_FILE
+    if not searches or not path.is_file():
+        return
+    try:
+        lines, unreadable, torn = _read_jsonl(path)
+    except OSError as error:
+        problems.append(f"use beside limits of {run_name}: {CHAIN_STATUS_FILE} unreadable ({type(error).__name__}); "
+                        "no verify_wait_s")
+        return
+    if unreadable or torn:
+        what = " and ".join(part for part in (f"{unreadable} unreadable line(s)" if unreadable else "",
+                                              "a torn last line" if torn else "") if part)
+        problems.append(f"use beside limits of {run_name}: {what} of {CHAIN_STATUS_FILE}; no verify_wait_s, since its "
+                        "lines of the search may not pair")
+        return
+    waits = [line.get("verify_wait_s") for line in lines if line.get("stage") == SEARCH_STAGE]
+    if len(waits) == len(searches):
+        pairs = list(zip(searches, waits))
+    else:
+        problems.append(f"use beside limits of {run_name}: {CHAIN_STATUS_FILE} holds {len(waits)} line(s) of the search "
+                        f"and {CHAIN_USE_FILE} {len(searches)} entry(ies) of it; verify_wait_s only on the entry "
+                        f"'{SEARCH_STAGE}', from the last line")
+        pairs = [(e, waits[-1]) for e in searches if e["what"] == SEARCH_STAGE] if waits else []
+    for entry, wait in pairs:
+        entry["verify_wait_s"] = wait
 
 
 def use_rows(runs: Sequence[tuple[Path, str]], test_limits: Mapping[str, Any], problems: list[str]) -> list[dict[str, Any]]:
@@ -544,6 +721,8 @@ def use_rows(runs: Sequence[tuple[Path, str]], test_limits: Mapping[str, Any], p
                 continue
             data = data[key]
         entries = use_entries(data)
+        if side == "chain":
+            search_waits(path.parent, run_name, entries, problems)
         listed = len(data) if isinstance(data, (list, Mapping)) else 0
         if not entries:
             problems.append(f"use beside limits of {run_name}: {path.name} holds no entry with 'what'")
@@ -635,9 +814,11 @@ HANDBOOK_NOTES = (
     "that sent no prompt, showed none of them. From B-S2's 263ae15a on, a failed record keeps the seqs of a "
     "retrieval that had returned, so its lines stand in its call record; a failed record of an earlier build holds "
     "none, and the note counts the lines of the log in no call record.",
-    "cards_shown: the ids of each call record's retrievals, for the calls that sent a prompt (a try or more) and "
-    "whose retrieval did not fail, summed over the calls; A1's ids include the returned cards that stand as handbook "
-    "rows shown, not in its card block, and they count as shown; cards_shown_distinct: each id once.",
+    "cards_shown: the ids in each call record's retrievals.ids, for the calls that sent a prompt (a try or more) "
+    "and whose retrieval did not fail, summed over the calls; never read from agents/handbook_log.jsonl: a record "
+    "with an error_class showed none, whatever the log's lines under its seqs list (amendment 133, 133.4, item 6 "
+    "(b)). A1's ids include the returned cards that stand as handbook rows shown, not in its card block, and they "
+    "count as shown; cards_shown_distinct: each id once.",
     "cards_named: the ids under a key cards in the accepted answer of each call record, each once per call, summed "
     "over the calls (a call whose retrieval failed was shown none of them); cards_named_distinct: each id once; "
     "named_not_shown: those that the same call did not show.",
@@ -753,7 +934,7 @@ def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _read_handbook_log(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
+def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int, bool]:
     """``(lines, unreadable, torn)``: one object per readable line; a line that is no JSON object
     is counted and not read; a last line without its line end (a stop during a write) is left
     out as torn."""
@@ -781,7 +962,7 @@ def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str,
     notes: list[str] = []
     lines: list[dict[str, Any]] | None = None
     if (folder / HANDBOOK_LOG).is_file():
-        lines, unreadable, torn = _read_handbook_log(folder / HANDBOOK_LOG)
+        lines, unreadable, torn = _read_jsonl(folder / HANDBOOK_LOG)
         if torn:
             notes.append(f"a torn last line of {HANDBOOK_LOG} left out")
         if unreadable:
@@ -963,13 +1144,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         inputs.append({"run_folder": str(run.resolve()), "kind": kind})
     written += _write_table(args.out, "values_by_origin", "Values by origin, per chain run", origin_columns(),
                             origin_rows(args.chain_run, problems))
-    written += _write_table(args.out, "audit_counts", "The audits, per run", AUDIT_COLUMNS, audit_rows(runs, problems))
+    written += _write_table(args.out, "audit_counts", "The audits, per run", AUDIT_COLUMNS, audit_rows(runs, problems),
+                            notes=AUDIT_NOTES)
     written += _write_table(args.out, "agent_calls", "Agent calls: the chain beside the search", AGENT_COLUMNS, agent_rows(runs, problems))
     written += _write_table(
         args.out, "use_beside_limits", "Use beside limits (one budget rule for every case)", USE_COLUMNS,
         use_rows(runs, test_limits, problems),
         notes=[f"Search side: the key {USE_KEY} of paper_summary.json (A-S1); chain side: the file {CHAIN_USE_FILE} of the chain run folder (C-R).",
                "given: the minutes a chain stage was given to run (C-R; 0 for a stage not started for want of time); empty where the record has none.",
+               "verify_wait_s: on the chain's rows of the search, the key of the search's line of status.jsonl (C-R): the part of the "
+               "chain's wait for the launcher's cold verification, in seconds. The chain waits for the search the deadline it gave it "
+               "(given), plus verify_wait_s, plus its grace of 5 minutes: beyond the search's limit by verify_wait_s plus the grace "
+               "where given equals the limit (amendment 133, 133.4, item 6 (a)), and by less where given is below it. Empty elsewhere.",
                "A limit that is null (A-S1's entries; C-R's for a copied fork) gives no share_of_limit.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )

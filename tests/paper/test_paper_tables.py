@@ -348,7 +348,7 @@ def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
     out = tmp_path / "tables"
     assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none", "--test-limits", str(limits)]) == 0
     header = (out / "use_beside_limits.csv").read_text(encoding="utf-8").splitlines()[0].split(",")
-    assert header[header.index("limit") + 1] == "given"
+    assert header[header.index("limit") + 1:header.index("limit") + 3] == ["verify_wait_s", "given"]
     rows = {(r["side"], r["what"]): r for r in _rows(out / "use_beside_limits.csv")}
     assert rows[("chain", "loop")]["given"] == "60.0" and rows[("chain", "loop")]["share_of_limit"] == "33 %"
     assert rows[("chain", "accept")]["given"] == "0.0" and rows[("chain", "accept")]["share_of_limit"] == "0 %"
@@ -359,13 +359,219 @@ def test_use_beside_limits_shows_c_rs_given_beside_the_limit(tmp_path, capsys):
     assert restarts["limit"] == "" and restarts["share_of_limit"] == "" and restarts["use"] == "2"
     assert restarts["test_limit"] == "4" and restarts["share_of_test_limit"] == "50 %"  # a null limit still meets the tests' limit
     md = (out / "use_beside_limits.md").read_text(encoding="utf-8")
-    assert "| limit | given | unit |" in md
-    assert "| accept | 0.0 | 30.0 | 0.0 | min | 0 % |" in md  # a given of 0 stays 0 in the Markdown too
+    assert "| limit | verify_wait_s | given | unit |" in md
+    assert "| accept | 0.0 | 30.0 |  | 0.0 | min | 0 % |" in md  # a given of 0 stays 0 in the Markdown too
     assert "PLACEHOLDER" not in md and "to be confirmed" not in md
     assert "(A-S1)" in md and "(C-R)" in md and "given:" in md
     # the module's whole source, so the constants' docstrings (dropped at import) count too
     assert "PLACEHOLDER" not in Path(pt.__file__).read_text(encoding="utf-8")
     assert (pt.USE_KEY, pt.CHAIN_USE_FILE) == ("use_beside_limits", "use_beside_limits.json")
+    capsys.readouterr()
+
+
+def test_use_beside_limits_shows_verify_wait_s_beside_the_searchs_limit(tmp_path, monkeypatch, capsys):
+    """Amendment 133, 133.4, item 6 (a): on the chain's rows of the search, the key
+    ``verify_wait_s`` of the search's line of ``status.jsonl`` (seconds) stands beside the
+    search's limit. The chain waits for the search its ``given`` deadline, plus the wait, plus
+    the grace of 5 minutes, so where ``given`` is below the limit the wait ends that much sooner;
+    the note says so. The lines of the search and the entries of the search (a retry's
+    ``search_stopped_1 search``, then ``search``; the attempt holds none) pair in their order,
+    and a line without the key leaves its cell empty. Where their numbers differ, only ``search``
+    gets the key, from the last line; where a line was left out (torn) or the file cannot be
+    read, none does; each is reported."""
+    chain = make_chain_run(tmp_path / "chains")
+    uses = [  # C-R's list form, as a retry with --search-only writes it: the attempt's entries hold no search
+        {"what": "attempt dry_run", "use": 0.5, "limit": 10.0, "unit": "min", "given": 10.0},
+        {"what": "attempt audit", "use": 1.0, "limit": 15.0, "unit": "min", "given": 15.0},
+        {"what": "search_stopped_1 search", "use": 0.0, "limit": 1095.0, "unit": "min", "given": 1080.0},
+        {"what": "search_stopped_1 chain_search_only", "use": 0.2, "limit": 1095, "unit": "min", "given": 1095},
+        {"what": "search", "use": 1088.5, "limit": 1095.0, "unit": "min", "given": 1080.0},
+        {"what": "audit", "use": 1.0, "limit": 15.0, "unit": "min", "given": 15.0},
+        {"what": "chain_search_only", "use": 1092.0, "limit": 1095, "unit": "min", "given": 1095},
+    ]
+    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps(uses), encoding="utf-8")
+    status = [
+        {"stage": "dry_run", "exit_code": 0},
+        {"stage": "audit", "exit_code": 0},
+        {"stage": "search", "exit_code": None, "child_started": False},  # the stopped command's: no wait was set
+        {"stage": "search", "exit_code": 0, "child_started": True, "verify_wait_s": 600.0},
+        {"stage": "audit", "exit_code": 0},
+    ]
+
+    def write_status(lines, tail=""):
+        (chain / pt.CHAIN_STATUS_FILE).write_text("".join(json.dumps(x) + "\n" for x in lines) + tail, encoding="utf-8")
+
+    def waits(problems):
+        return {r["what"]: r.get("verify_wait_s") for r in pt.use_rows([(chain, "chain")], {}, problems)}
+
+    write_status(status)
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0, capsys.readouterr()
+    rows = {r["what"]: r for r in _rows(out / "use_beside_limits.csv")}
+    assert (rows["search_stopped_1 search"]["verify_wait_s"], rows["search"]["verify_wait_s"]) == ("", "600.0")
+    assert all(r["verify_wait_s"] == "" for w, r in rows.items() if w.rsplit(" ", 1)[-1] != "search")
+    assert (rows["search"]["limit"], rows["search"]["given"], rows["search"]["share_of_limit"]) == ("1095.0", "1080.0", "99 %")
+    assert pt.USE_COLUMNS[pt.USE_COLUMNS.index("limit") + 1] == "verify_wait_s"
+    md = (out / "use_beside_limits.md").read_text(encoding="utf-8")
+    assert "| search | 1088.5 | 1095.0 | 600.0 | 1080.0 | min | 99 % |" in md
+    assert "The chain waits for the search the deadline it gave it (given), plus verify_wait_s, plus its grace of 5 minutes" in md
+    assert "attempt search" not in pt.__doc__ and "where the command's time left less" in pt.__doc__
+    # the stopped command's entries are missing: only "search" gets the key, from the last line, and it is reported
+    (chain / pt.CHAIN_USE_FILE).write_text(json.dumps([u for u in uses if not u["what"].startswith("search_stopped_1")]),
+                                           encoding="utf-8")
+    problems: list[str] = []
+    assert waits(problems)["search"] == 600.0
+    assert problems == ["use beside limits of c_case_1: status.jsonl holds 2 line(s) of the search and use_beside_limits.json "
+                        "1 entry(ies) of it; verify_wait_s only on the entry 'search', from the last line"]
+    # a torn last line: the lines may not pair, so no entry gets the key
+    write_status(status[:3], '{"stage": "sea')
+    problems = []
+    assert waits(problems)["search"] is None
+    assert problems == ["use beside limits of c_case_1: a torn last line of status.jsonl; no verify_wait_s, since its lines "
+                        "of the search may not pair"]
+
+    # a file that cannot be read: reported, and the table goes on
+    def refused(path):
+        raise PermissionError(13, "made up")
+
+    monkeypatch.setattr(pt, "_read_jsonl", refused)
+    problems = []
+    assert waits(problems)["search"] is None
+    assert problems == ["use beside limits of c_case_1: status.jsonl unreadable (PermissionError); no verify_wait_s"]
+    capsys.readouterr()
+
+
+PROMPT_AUDIT_CARDS = """prompt audit (made up): every logged prompt, searched for each value of the source sheet.
+written: 2026-12-04T23:30:00Z
+files searched: 2
+  agents/llm_calls.jsonl sha256 aaaa
+  agents/reviewer_r1.json sha256 bbbb
+lines searched: L1, L2
+card blocks: 2, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of sketch2sim/optim/agents/handbook.py
+book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 4
+hits: 5
+hits in a prompt: 1
+  L1: agents/llm_calls.jsonl line 2: 1 (also a value of the sheet)
+hits inside a card block, listed apart: 3
+  L2: agents/llm_calls.jsonl line 5: 1
+  handbook_cards.csv, source, XX-01: agents/llm_calls.jsonl line 5: 2
+  L1: agents/llm_calls.jsonl line 5: 1 (also a value of the sheet)
+hits in the drawing reader's answer or the fork's script, reported apart: 1
+  L2: agents/reader_r1.json, answer: 1 (printed on the drawing)
+hits not also a value of the sheet: 3
+hits not also a value of the sheet and not printed on the drawing: 2
+result: HITS, listed above
+"""
+"""C-R's form of prompt_audit.txt at 413532e, made up: both hits that the result rests on lie
+inside card blocks."""
+PROMPT_AUDIT_OLD = """prompt audit (made up, a build before the cards)
+hits: 1
+hits in a prompt: 1
+  L1: agents/llm_calls.jsonl line 2: 1
+hits in the drawing reader's answer or the fork's script, reported apart: 0
+hits not also a value of the sheet: 1
+hits not also a value of the sheet and not printed on the drawing: 1
+result: HITS, listed above
+"""
+PROMPT_AUDIT_NOT_READ = """prompt audit (made up)
+card blocks: not read (the module is missing), so no part is taken as a card block
+hits: 0
+hits in a prompt: 0
+hits inside a card block, listed apart: 0
+hits in the drawing reader's answer or the fork's script, reported apart: 0
+hits not also a value of the sheet: 0
+hits not also a value of the sheet and not printed on the drawing: 0
+result: no hit
+"""
+PROMPT_AUDIT_BAD = """prompt audit (made up, not of the form)
+card blocks: 1, each from BLOCK_HEADING to the next BLOCK_END
+hits in a prompt: 2
+  L1: agents/llm_calls.jsonl line 2: 1
+hits not also a value of the sheet and not printed on the drawing: 1
+"""
+PROMPT_AUDIT_OLDER = """prompt audit (made up, a build before 8b509906)
+hits: 2
+  L1: agents/llm_calls.jsonl line 2: 1
+  L2: agents/llm_calls.jsonl line 3: 1 (also a value of the sheet)
+hits not also a value of the sheet: 1
+result: HITS, listed above
+"""
+PROMPT_AUDIT_CROSS = """prompt audit (made up, its own counts at odds with its hit lines)
+card blocks: 1, each from BLOCK_HEADING to the next BLOCK_END
+hits: 4
+hits in a prompt: 1
+  L1: agents/llm_calls.jsonl line 2: 1
+hits inside a card block, listed apart: 1
+  L2: agents/llm_calls.jsonl line 5: 1 (also a value of the sheet)
+hits in the drawing reader's answer or the fork's script, reported apart: 0
+hits not also a value of the sheet: 1
+hits not also a value of the sheet and not printed on the drawing: 2
+result: HITS, listed above
+"""
+
+
+def test_the_prompt_audit_by_place_with_the_hits_inside_card_blocks_apart(tmp_path, capsys):
+    """Amendment 133, 133.4, item 6 (c), with item 5 (b): the audit table reads a chain run
+    folder's prompt_audit.txt (C-R's form at 413532e) by place, the hits inside card blocks in
+    columns of their own, and the hits that the result rests on, in all places and inside card
+    blocks, so a run whose counted hits all lie inside card blocks is read by its columns. A file
+    of a build before the cards has no card-block cells; a file whose card blocks were not read
+    says so; a file not of this form, or unreadable, is a problem, and so is a file whose own counts
+    differ from its hit lines; a file of a build before 8b509906, which lists its hits by no place,
+    gives its result and one problem; a missing file is said; a search run folder has no prompt
+    audit."""
+    chain = make_chain_run(tmp_path / "chains")
+    (chain / pt.PROMPT_AUDIT).write_text(PROMPT_AUDIT_CARDS, encoding="utf-8")
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0, capsys.readouterr()
+    (row,) = _rows(out / "audit_counts.csv")
+    want = {"prompt_audit": "HITS, listed above", "prompt_hits_in_prompt": "1", "prompt_hits_in_card_blocks": "3",
+            "prompt_hits_reported_apart": "1", "prompt_hits_counted": "2", "prompt_hits_counted_in_card_blocks": "2"}
+    assert {k: row[k] for k in want} == want  # both counted hits lie inside card blocks
+    md = (out / "audit_counts.md").read_text(encoding="utf-8")
+    assert all(note in md for note in pt.AUDIT_NOTES)
+    assert "which stand apart from the other hits (amendment 133, 133.4, item 6 (c))" in md
+    runs = []
+    forms = (("p_old", PROMPT_AUDIT_OLD), ("p_not_read", PROMPT_AUDIT_NOT_READ), ("p_bad", PROMPT_AUDIT_BAD),
+             ("p_older", PROMPT_AUDIT_OLDER), ("p_cross", PROMPT_AUDIT_CROSS))
+    for name, text in forms:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / pt.PROMPT_AUDIT).write_text(text, encoding="utf-8")
+        runs.append((tmp_path / name, "chain"))
+    for name in ("p_unreadable", "p_none", "s_search"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "p_unreadable" / pt.PROMPT_AUDIT).write_bytes(b"result: no hit\n\xff\xfe\n")
+    runs += [(tmp_path / "p_unreadable", "chain"), (tmp_path / "p_none", "chain"), (tmp_path / "s_search", "search")]
+    problems: list[str] = []
+    rows = {r["run_folder"]: r for r in pt.audit_rows(runs, problems)}
+    columns = pt.AUDIT_COLUMNS[pt.AUDIT_COLUMNS.index("prompt_audit"):]
+    assert columns == ("prompt_audit", "prompt_hits_in_prompt", "prompt_hits_in_card_blocks", "prompt_hits_reported_apart",
+                       "prompt_hits_counted", "prompt_hits_counted_in_card_blocks")
+
+    def cells(name: str) -> tuple:
+        return tuple(rows[name].get(c) for c in columns)
+
+    assert cells("p_old") == ("HITS, listed above", 1, None, 0, 1, None)
+    assert cells("p_not_read") == ("no hit", 0, "not read", 0, 0, "not read")
+    assert cells("p_bad") == ("no result line", None, None, None, 1, None)
+    assert cells("p_older") == ("HITS, listed above", None, None, None, None, None)
+    assert cells("p_cross") == ("HITS, listed above", 1, 1, 0, 2, 0)  # the cells as the file has them
+    assert cells("p_unreadable")[0] == "unreadable (UnicodeDecodeError)"
+    assert cells("p_none") == ("no prompt audit file", None, None, None, None, None)
+    assert cells("s_search") == (None,) * 6
+    assert problems == [
+        "prompt audit of p_bad: no result line",
+        "prompt audit of p_bad: the heading 'hits in a prompt' counts 2, and 1 hit line(s) follow it",
+        "prompt audit of p_bad: the heading 'hits inside a card block, listed apart' stands 0 time(s)",
+        "prompt audit of p_bad: the heading 'hits in the drawing reader's answer or the fork's script, reported apart' "
+        "stands 0 time(s)",
+        "prompt audit of p_older: its hits are listed by no place (a form before 8b509906, 2 Dec, 21:19 UTC): only its "
+        "result is read",
+        "prompt audit of p_cross: the line of all hits counts 4, and its places hold 2 hit line(s)",
+        "prompt audit of p_cross: the line of the hits that the result rests on counts 2, and 1 hit line(s) of its places "
+        "bear no mark",
+        "prompt audit of p_unreadable: unreadable (UnicodeDecodeError)",
+    ]
     capsys.readouterr()
 
 
@@ -594,4 +800,32 @@ def test_both_kinds_of_failed_retrieval_the_kept_seqs_and_a1s_shown_rows(tmp_pat
     assert "From B-S2's 263ae15a on, a failed record keeps the seqs of a retrieval that had returned" in notes
     assert "A1's ids include the returned cards that stand as handbook rows shown" in notes
     assert "outside its stage 2" in pt.__doc__ and "From B-S2's 263ae15a on" in pt.__doc__
+    capsys.readouterr()
+
+
+def test_the_cards_shown_come_from_the_call_records_never_from_the_log(tmp_path, monkeypatch, capsys):
+    """Amendment 133, 133.4, item 6 (b) (the readers' j_agents-3): the cards shown per call are
+    those in the call record's retrievals.ids, never the lines of handbook_log.jsonl. A retrieval
+    that had returned before its call site raised leaves a failed record (an error_class, ids [],
+    mode exact_only, no card file) that keeps the retrieval's seqs, while the tool's line under
+    them lists the returned ids, in mode embedding: that call showed none of them (f1). A call
+    whose record holds fewer ids than its line returned showed the record's ids (s1). The log's
+    cards are counted as returned, by stage, beside them."""
+    monkeypatch.setattr(pt, "_git_bytes", _Git({}))
+    chain = make_chain_run(tmp_path / "chains")
+    _record(chain, "reviewer", "f1", retrievals={**_retrieved([1], [], None), "error_class": "RuntimeError"})
+    _record(chain, "reviewer", "s1", retrievals=_retrieved([2], ["XX-03"], None, "embedding"))
+    _handbook_log(chain, [_line(1, "reviewer", "embedding", [("XX-01", "exact"), ("XX-02", "nearest")]),
+                          _line(2, "reviewer", "embedding", [("XX-03", "exact"), ("XX-04", "nearest")])])
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0, capsys.readouterr()
+    (row,) = _rows(out / "handbook.csv")
+    assert (row["calls_with_cards"], row["calls_retrieval_failed"]) == ("2", "1")
+    assert (row["cards_shown"], row["cards_shown_distinct"]) == ("1", "1")  # s1's XX-03 only
+    returned = (row["retrievals"], row["retrievals_embedding"], row["returned_exact"], row["returned_nearest"])
+    assert returned == ("2", "2", "2", "2") and row["note"] == ""  # both lines stand in a call record
+    notes = " ".join(pt.HANDBOOK_NOTES)
+    assert ("never read from agents/handbook_log.jsonl: a record with an error_class showed none, whatever the log's "
+            "lines under its seqs list") in notes
+    assert "never read from the log (amendment" in pt.__doc__ and "whatever the log's lines under its seqs list" in pt.__doc__
     capsys.readouterr()
