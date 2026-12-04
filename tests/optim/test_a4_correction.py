@@ -3834,7 +3834,9 @@ def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
 
 # -- stop withheld at a cluster in the engine's last phase (the advising session's order of 4
 # December, after a search on the bench that A4's stop ended in its last phase: the engine
-# caught only BudgetSpent, so the search had no stop rule and no front, F1, F2 or A3) --------
+# caught only BudgetSpent, so the search had no stop rule and no front, F1, F2 or A3); since
+# its ruling of about 10:55 (amendment 87) one allow rule: a cluster's stop only where the
+# cluster is decided at a live search request of a phase before the last one -------------
 
 LAST = "trust-region BO"  # the phase that A4 is shown for a densify row (monitor.PHASES)
 WITHHELD = "action_withheld"  # the event of its own
@@ -3876,9 +3878,10 @@ def test_a_cluster_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(t
     assert (line["kind"], line["action"], line["phase"]) == ("cluster", "stop", LAST)
     assert line["phase_now"] == state.phase_now == LAST
     assert line["trigger_id"] == trigger.trigger_id
-    assert line["reason"] == a4.STOP_WITHHELD
+    assert line["reason"] == a4.STOP_WITHHELD == a4.WITHHELD_CASES["last phase"]
     assert "last phase" in line["reason"] and "are not checked" in line["reason"]
-    assert line["last_phase_stored"] is True  # the cluster's own rows are of it
+    assert (line["case"], line["resumed"]) == ("last phase", False)
+    assert a4.withheld_case(trigger, state) == "last phase"
     assert len(evaluator.calls) == len(script)  # the run went on
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["withheld"] == {"cluster: stop": 1}
@@ -3893,6 +3896,8 @@ def test_a_cluster_before_the_last_phase_still_offers_stop(tmp_path, origin):
     trigger, state = decider.asked[0]
     assert trigger.kind == "cluster" and state.phase == monitor.PHASES[origin] != LAST
     assert state.phase_now == state.phase  # asked at a request of the same phase
+    assert state.resumed is False  # a live request, not the first one of a resume
+    assert a4.withheld_case(trigger, state) is None  # the case the allow rule allows
     assert list(a4.available_actions(trigger, state))[-1] == "stop"
     assert a4.withheld_actions(trigger, state) == {}
     assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
@@ -3920,13 +3925,17 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     earlier = _state(CLUSTER, phase="COBYQA backbone")
     user = a4.build_prompt(CLUSTER, earlier, a4.available_actions(CLUSTER, earlier))[1]
     assert list(json.loads(user.split(ACTIONS_NOW)[1]))[-1] == "stop"
-    # the system prompt says so in one sentence, with the phase as A4 is shown it
+    # the system prompt says the allow rule in plain words, and why
     sentence = (
-        "It is not offered at a cluster once a row of the search's last phase, "
-        f"{LAST}, is stored or is the next to be evaluated, even when the phase shown is "
-        "an earlier one, because a stop there would stop the search before the engine's "
-        "own stop rule, and until that rule ends the search the points found are not "
-        "checked."
+        "At a cluster it is offered only when the cluster is decided at a search "
+        f"point of a phase before the last one ({LAST}), other than the first point "
+        "after a resume. It is not offered in the last phase, where a stop would stop "
+        "the search before the engine's own stop rule, and until that rule ends the "
+        "search the points found are not checked; nor at a check point (one that "
+        "checks an earlier result) or at the first point after a resume (one that "
+        "replays a stored point), whose phase is not the phase the search goes on "
+        "in. The phase shown is that of the cluster's last row, so the point at "
+        "which the cluster is decided can lie in a later phase."
     )
     assert sentence in " ".join(a4.SYSTEM_PROMPT.split())
     # the check refuses it with why, and keeps it where it is offered
@@ -3946,9 +3955,37 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert "Phase of the search: COBYQA backbone." in user  # the row's phase, as before
     made, problems = a4.validate(answer("stop"), CLUSTER, boundary)
     assert made is None and problems[0].startswith(a4.STOP_WITHHELD)
-    # a cluster of the backbone asked on a resume once the ledger holds a last-phase row
-    stored = _state(CLUSTER, phase="COBYQA backbone", last_phase_stored=True)
-    assert "stop" not in a4.available_actions(CLUSTER, stored)
+    assert a4.withheld_case(CLUSTER, boundary) == "last phase"
+    # a cluster of the backbone asked at a check request, or at the first request of a
+    # resume: no stop either, each refused with its own case's reason
+    assert a4.CHECK_PHASE == monitor.PHASES["drift_check"] == "check rows"
+    for case, changes, why in (
+        ("check point", {"phase_now": a4.CHECK_PHASE}, a4.STOP_WITHHELD_CHECK),
+        ("resume", {"phase_now": "base row", "resumed": True}, a4.STOP_WITHHELD_RESUME),
+    ):
+        shown = _state(CLUSTER, phase="COBYQA backbone", **changes)
+        assert a4.withheld_case(CLUSTER, shown) == case
+        assert a4.WITHHELD_CASES[case] == why
+        menu = list(a4.available_actions(CLUSTER, shown))
+        assert menu == ["continue", "reset", "restart"]
+        made, problems = a4.validate(answer("stop"), CLUSTER, shown)
+        assert made is None and problems[0].startswith(why)
+    # where two cases hold, the first in the allow rule's order is named (review of
+    # the allow rule, should-fix 1): a cluster of the last phase at a resume or a check
+    late = _state(CLUSTER, phase_now="base row", resumed=True)  # phase: the last one
+    assert a4.withheld_case(CLUSTER, late) == "resume"
+    late = _state(CLUSTER, phase_now=a4.CHECK_PHASE)
+    assert a4.withheld_case(CLUSTER, late) == "check point"
+    # a crash and an unconverged base keep today's menu in each of the three cases
+    for changes in (
+        {"phase": LAST},
+        {"phase": "COBYQA backbone", "phase_now": a4.CHECK_PHASE},
+        {"phase": "COBYQA backbone", "phase_now": "base row", "resumed": True},
+    ):
+        for trigger in (CRASH, BASE):
+            shown = _state(trigger, **changes)
+            assert a4.withheld_case(trigger, shown) is None
+            assert list(a4.available_actions(trigger, shown))[-1] == "stop"
     # through the decider: the refusal is fed back once and the next try is accepted
     harness = FakeHarness(answer("stop"), answer("continue"))
     made = _decider(harness)(CLUSTER, state)
@@ -4000,6 +4037,7 @@ def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(t
         "COBYQA backbone",
         LAST,
     )
+    assert (line["case"], line["reason"]) == ("last phase", a4.STOP_WITHHELD)
     # a stored state of the same ledger is asked in the next stored row's phase: the
     # same menu (the model check on stored windows)
     stored = a4.stored_state(trigger, evaluator.ledger.rows, VARIABLES, 40)
@@ -4011,48 +4049,163 @@ def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(t
     assert list(a4.available_actions(trigger, alone))[-1] == "stop"
 
 
-def test_a_resumed_cluster_has_no_stop_once_a_last_phase_row_is_stored(tmp_path):
-    """The advising session's message of about 10:30 on 4 December, item 1: a cluster
-    that an earlier invocation left open is decided at the resume's first request, a
-    replayed one of an early phase. Once the ledger holds a row of the last phase, its
-    stop is withheld too. With no such row stored it keeps its stop: the limit of a
-    deadline reached just before the first densify request (the launcher checks the
-    deadline before the observer's pre-hook, so no densify row is stored then)."""
+def test_a_cluster_decided_at_a_check_request_offers_no_stop(tmp_path):
+    """The advising session's ruling of about 10:55 on 4 December (amendment 87), case
+    ``check point``: the backbone issues a drift check at its drift checkpoints
+    (``engine/backbone.py``), so a cluster that a backbone row completes can be decided at
+    a check request, after which the phase the search goes on in is not known. Its stop
+    is withheld with the case's own reason; the check row stays out of the cluster, and
+    the run goes on."""
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    script = [
+        _fail(2, "backbone"),
+        _fail(3, "backbone"),
+        _fail(4, "backbone"),  # completes the cluster
+        row(5, "drift_check"),  # a check row: A4 is asked at its request
+        row(6, "backbone"),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
+    assert trigger.eval_ids == (1, 2, 3, 4)  # the base row and the three failures
+    assert evaluator.calls[3][1].origin == "drift_check"
+    assert (state.phase, state.phase_now, state.resumed) == (
+        "COBYQA backbone",
+        a4.CHECK_PHASE,
+        False,
+    )
+    assert a4.withheld_case(trigger, state) == "check point"
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "restart"]
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    line = _events(tmp_path)[1]
+    assert (line["case"], line["reason"], line["resumed"]) == (
+        "check point",
+        a4.STOP_WITHHELD_CHECK,
+        False,
+    )
+    assert (line["phase"], line["phase_now"]) == ("COBYQA backbone", a4.CHECK_PHASE)
+    # the model check on stored windows asks in the next stored row's phase: the same case
+    stored = a4.stored_state(trigger, evaluator.ledger.rows, VARIABLES, 40)
+    assert (stored.phase_now, stored.resumed) == (a4.CHECK_PHASE, False)
+    assert a4.withheld_case(trigger, stored) == "check point"
+
+
+def test_a_cluster_carried_over_a_resume_loses_its_stop_once(tmp_path):
+    """The advising session's ruling of about 10:55 on 4 December (amendment 87), case
+    ``resume``: a cluster that an earlier invocation left open is decided at the resume's
+    first request, a replayed one of an early phase, whose phase is not the phase the
+    search goes on in. Its stop is withheld whether a row of the last phase is stored or
+    not (a deadline just before the first densify request stores none: the launcher
+    checks the deadline before the observer's pre-hook). The cost: an early cluster
+    carried over a resume loses its stop once; the next cluster, decided live at a search
+    request of an early phase, offers it again."""
     stored = [
         row(1, "base"),
         _fail(2, "backbone"),
         _fail(3, "backbone"),
         _fail(4, "backbone"),  # the cluster, left open: no closing line
     ]
-    for tail, offered in (([row(5, "densify")], False), ([], True)):
+    later = [
+        *(row(i, "backbone") for i in range(5, 12)),
+        # the next cluster, once the first one's cooldown has passed
+        *(_fail(i, "backbone") for i in (12, 13, 14)),
+        row(15, "backbone"),  # A4 is asked at its request
+    ]
+    for tail in ([row(5, "densify")], []):
         folder = tmp_path / ("with_densify" if tail else "without_densify")
         folder.mkdir()
-        decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
-        evaluator = FakeEvaluator([*stored, *tail], script=[1])  # the base row, served
+        decider = ScriptedDecider(*[decision("stop", reason="stand-in stop")] * 2)
+        script = [1] if tail else [1, 2, 3, 4, *later]  # served rows, then new ones
+        evaluator = FakeEvaluator([*stored, *tail], script=script)
         observer = _observer(folder, evaluator, decide=decider)
+        assert observer._pending is not None and observer._pending.at_eval_id == 4
         evaluate = observer.wrap(evaluator.evaluate)
-        if offered:
-            with pytest.raises(monitor.A4Stop, match="stop chosen at the cluster trigger"):
-                evaluate(request("base"))
-        else:
-            evaluate(request("base"))  # no A4Stop: the stop is refused
+        evaluate(request("base"))  # no A4Stop: the stop is refused
         trigger, state = decider.asked[0]
         assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
-        assert (state.phase, state.phase_now) == ("COBYQA backbone", "base row")
-        assert state.last_phase_stored is not offered
-        assert ("stop" in a4.available_actions(trigger, state)) is offered
+        assert (state.phase, state.phase_now, state.resumed) == (
+            "COBYQA backbone",
+            "base row",
+            True,
+        )
+        assert a4.withheld_case(trigger, state) == "resume"
+        menu = list(a4.available_actions(trigger, state))
+        assert menu == ["continue", "reset", "restart"]
         kinds = _kinds(folder)
-        if offered:
-            assert kinds == ["trigger", "decision", "applied"]
-        else:
-            assert kinds[:3] == ["trigger", WITHHELD, "a4_error"]
-            assert "applied" not in kinds
-            line = _events(folder)[1]
-            assert (line["phase"], line["phase_now"], line["last_phase_stored"]) == (
-                "COBYQA backbone",
-                "base row",
-                True,
-            )
+        assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+        line = _events(folder)[1]
+        assert (line["case"], line["reason"], line["resumed"]) == (
+            "resume",
+            a4.STOP_WITHHELD_RESUME,
+            True,
+        )
+        assert (line["phase"], line["phase_now"]) == ("COBYQA backbone", "base row")
+        if tail:
+            continue
+        # the run goes on: rows 2 to 4 served, rows 5 to 14 new; the next cluster, decided
+        # live at the request of a backbone row, offers stop again
+        for _ in range(len(later) + 2):
+            evaluate(_next_request(evaluator))
+        with pytest.raises(monitor.A4Stop, match="stop chosen at the cluster trigger"):
+            evaluate(_next_request(evaluator))
+        assert len(decider.asked) == 2
+        again, shown = decider.asked[1]
+        assert (again.kind, again.at_eval_id) == ("cluster", 14)
+        assert (shown.phase, shown.phase_now, shown.resumed) == (
+            "COBYQA backbone",
+            "COBYQA backbone",
+            False,
+        )
+        assert a4.withheld_case(again, shown) is None
+        assert list(a4.available_actions(again, shown))[-1] == "stop"
+        assert _kinds(folder) == [
+            "trigger",
+            WITHHELD,
+            "a4_error",
+            "trigger",
+            "decision",
+            "applied",
+        ]
+
+
+def test_a_last_phase_cluster_carried_over_a_resume_is_named_by_its_request(tmp_path):
+    """The review of the allow rule (4 December), should-fix 1: where two cases hold, the
+    first in the allow rule's order is named. A deadline just after a densify row
+    completes a cluster leaves it open; on the resume it is decided at the replayed base
+    request, so its line names the case ``resume`` with its reason, in step with the
+    line's ``phase_now`` and ``resumed``."""
+    stored = [
+        row(1, "base"),
+        row(2, "backbone"),
+        _fail(3, "densify"),
+        _fail(4, "densify"),
+        _fail(5, "densify"),  # the cluster, left open: no closing line
+    ]
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    evaluator = FakeEvaluator(stored, script=[1])  # the base row, served
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    observer.wrap(evaluator.evaluate)(request("base"))  # no A4Stop: the stop is refused
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, trigger.at_eval_id) == ("cluster", 5)
+    assert (state.phase, state.phase_now, state.resumed) == (LAST, "base row", True)
+    assert a4.withheld_case(trigger, state) == "resume"
+    assert "stop" not in a4.available_actions(trigger, state)
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    line = _events(tmp_path)[1]
+    assert (line["case"], line["reason"]) == ("resume", a4.STOP_WITHHELD_RESUME)
+    assert (line["phase"], line["phase_now"], line["resumed"]) == (
+        LAST,
+        "base row",
+        True,
+    )
+    # the same cluster decided live, at a request of its own phase: the last phase
+    live = replace(state, phase_now=LAST, resumed=False)
+    assert a4.withheld_case(trigger, live) == "last phase"
 
 
 def test_the_summary_counts_a_withheld_action_once_per_trigger():

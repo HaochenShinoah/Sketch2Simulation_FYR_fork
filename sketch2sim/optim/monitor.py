@@ -613,9 +613,9 @@ PHASES: Mapping[str, str] = {
     "init": "initial design (Sobol or random points)",
     "backbone": "COBYQA backbone",
     "densify": a4.LAST_PHASE,  # "trust-region BO", where a cluster's stop is withheld
-    "verify": "check rows",
-    "eps_pair": "check rows",
-    "drift_check": "check rows",
+    "verify": a4.CHECK_PHASE,  # "check rows", where a cluster's stop is withheld too
+    "eps_pair": a4.CHECK_PHASE,
+    "drift_check": a4.CHECK_PHASE,
 }
 """The phase of the search by the origin of a row (shown to A4)."""
 
@@ -794,6 +794,10 @@ class A4Observer:
         self._solve_budget = solve_budget
         self.problems: list[str] = []  # faults of A4 that could not be logged
         self._pending: a4.Trigger | None = None
+        # the trigger that an earlier invocation left open (``_rebuild``), decided at
+        # this invocation's first request: at a cluster its stop is withheld
+        # (``a4.withheld_case``)
+        self._resumed_id: str | None = None
         self._scanner = TriggerScanner(settings, self.view)
         self._closed = False
         called = [
@@ -816,8 +820,8 @@ class A4Observer:
     def _rebuild(self) -> None:
         """Scan the stored ledger as the live run would have (a resume): every trigger
         is found again by the same rules; one without a closing line is decided at the
-        next call; it never asks again for a trigger that has one. An applied action
-        without its outcome line is watched again."""
+        next call (``A4State.resumed``); it never asks again for a trigger that has one.
+        An applied action without its outcome line is watched again."""
         rows = sorted(
             (r for r in getattr(self.evaluator.ledger, "rows", []) if "eval_id" in r),
             key=lambda r: str(r["eval_id"]).zfill(12),
@@ -841,6 +845,7 @@ class A4Observer:
                         "not_decided", trigger, reason=NOT_DECIDED_SUPERSEDED
                     )
             self._pending = keep
+            self._resumed_id = keep.trigger_id
         try:
             done = {line.get("trigger_id") for line in self.events.of("outcome")}
             made = {line.get("trigger_id"): line for line in self.events.of("decision")}
@@ -1039,18 +1044,21 @@ class A4Observer:
         try:
             state = self.state(trigger, request)
             available = a4.available_actions(trigger, state)
-            # an action left out of the menu is written with why, before the call, so
-            # that the record shows what A4 could not choose (the advising session's
-            # order of 4 December: stop at a cluster in the last phase)
+            # an action left out of the menu is written with why and its case, before the
+            # call, so that the record shows what A4 could not choose (the advising
+            # session's ruling of 4 December, amendment 87: a cluster's stop only at a live
+            # search request of a phase before the last one)
+            case = a4.withheld_case(trigger, state)
             for action, why in a4.withheld_actions(trigger, state).items():
                 self._log(
                     a4.WITHHELD_EVENT,
                     trigger,
                     action=action,
                     reason=why,
+                    case=case,
                     phase=state.phase,
                     phase_now=state.phase_now,
-                    last_phase_stored=state.last_phase_stored,
+                    resumed=state.resumed,
                 )
             called = True
             started = self.clock()
@@ -1137,11 +1145,13 @@ class A4Observer:
 
     def state(self, trigger: a4.Trigger, request: Any = None) -> a4.A4State:
         """What A4 is shown of the run when it decides ``trigger`` (built in code).
-        ``request`` is the one at which A4 is asked: the phase of its origin is the phase
-        the search is in now (``A4State.phase_now``; None without a request). A trigger is
+        ``request`` is the one at which A4 is asked: the phase of its origin
+        (``A4State.phase_now``; None without a request) is the phase the search is in now,
+        except at a resume's first request, which replays a stored row. A trigger is
         decided at the request after its last row, so a cluster that the backbone's last
         row completes is decided at the first request of the last phase (review of 4
-        December)."""
+        December); a trigger that an earlier invocation left open is decided at the
+        resume's first request (``A4State.resumed``)."""
         ledger = self.evaluator.ledger
         rows = {r["eval_id"]: r for r in ledger.rows if "eval_id" in r}
         window = tuple(self.view(rows[i]) for i in trigger.eval_ids if i in rows)
@@ -1153,12 +1163,6 @@ class A4Observer:
             budget = getattr(self.evaluator, "_solve_budget", None)
         at = rows.get(trigger.at_eval_id, {})
         now = getattr(request, "origin", None)
-        # whether the ledger holds a row of the last phase (the advising session's message
-        # of 4 December, about 10:30, item 1): a cluster carried over to a resume is decided
-        # at a replayed request, whose phase is an early one
-        stored_last = any(
-            PHASES.get(str(r.get("origin"))) == a4.LAST_PHASE for r in rows.values()
-        )
         # tier 1 reads no record of the search folder (delta review, nit 4): only the
         # bound shrink of tier 2 needs spec_edits.jsonl and search.json
         tier2 = self.menu_tier >= 2
@@ -1179,7 +1183,7 @@ class A4Observer:
             tier=self.menu_tier,
             before_boundary=self._before_boundary(rows.values()) if tier2 else False,
             phase_now=PHASES.get(str(now), str(now)) if now is not None else None,
-            last_phase_stored=stored_last,
+            resumed=trigger.trigger_id == self._resumed_id,
         )
 
     def _before_boundary(self, rows: Any = None) -> bool:
