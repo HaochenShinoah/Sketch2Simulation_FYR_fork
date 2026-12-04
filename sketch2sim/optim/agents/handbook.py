@@ -15,11 +15,16 @@ added):
   ``queries`` is a list of tuples of three strings or None, in the order (``unit_kind``,
   ``hysys_type``, ``decision``) (:class:`CardQuery` is a named tuple of that shape). It
   returns one :class:`Retrieval`.
-- No wired module imports this module at module level. A wired call site calls the
-  harness's ``retrieve_cards`` (B-S2's): it returns None when ``ctx.cards`` does not name
-  the agent, imports this module inside the function only when it does and
-  ``ctx.handbook`` is None, and catches every exception of that import and of the
-  retrieval (the harness's failed retrieval; this module adds no failure of its own).
+- No wired module imports this module at module level. Every wired call site calls the
+  harness's ``cards_on`` and ``retrieve_cards`` (B-S2's): ``retrieve_cards`` returns None
+  when ``ctx.cards`` does not name the agent, imports this module inside the function
+  only when it does and ``ctx.handbook`` is None, and catches every exception of that
+  import and of the retrieval (the harness's ``failed_retrieval`` is the one failure
+  record; this module adds no failure record of its own). Inside its own try, the call site then
+  calls only this module's pure helpers, imported inside the function:
+  :func:`basis_queries`, :func:`a1_queries`, :func:`reviewer_queries`,
+  :func:`builder_queries`, :func:`block_without`, :func:`ids_for`, :func:`cards_schema`,
+  :func:`with_cards_field`, :func:`inputs_of` and :data:`PROMPT_FIELDS` (amendment 126).
   Tests pass a stand-in callable (:func:`stand_in` gives one that returns fixed made-up
   cards without any service and without any file).
 
@@ -844,6 +849,61 @@ def label_margin_problem(cards: Sequence[Card], *, limit: int | None = None) -> 
     return None
 
 
+class BlockSize(NamedTuple):
+    """The longest card block of one call of a wired agent (:func:`longest_blocks`):
+    ``queries``, the number of queries of its widest call (:func:`widest_queries`);
+    ``exact_chars``, the block of stage 1 alone, in characters, as an ``exact_only`` call
+    shows it; ``most_chars``, the block with the most that stage 2 may add."""
+
+    queries: int
+    exact_chars: int
+    most_chars: int
+
+
+def widest_queries(agent: str) -> list[CardQuery]:
+    """The queries of the widest call of ``agent`` that this module's tables allow, formed
+    by the agent's own query function: a case with one unit of every HYSYS type of
+    :data:`TYPE_KIND` and :data:`EXTRA_TYPE_KIND` (and, for the builder, a feed stream),
+    each unit asking every decision of the agent's table. It reads no case and no file."""
+    hysys_types = (*TYPE_KIND, *EXTRA_TYPE_KIND)
+    if agent == "basis":
+        column = next((t for t in hysys_types if unit_kind_of_type(t) == "column"), None)
+        return basis_queries(package=True, stages=True, feed_stage=True, column_type=column)
+    if agent == "a1":
+        return a1_queries((unit_kind_of_type(t), t, slot) for t in hysys_types for slot in TABLES["a1"])
+    if agent == "reviewer":
+        return reviewer_queries(hysys_types)
+    if agent == "builder":
+        return builder_queries((t, slot) for t in (*hysys_types, FEED_TYPE) for slot in TABLES["builder"])
+    raise ValueError(f"{agent!r} is not a wired agent")
+
+
+def longest_blocks(cards: Sequence[Card]) -> dict[str, BlockSize]:
+    """Per wired agent, the longest card block that one call can show over ``cards``, in
+    characters as :func:`render_block` writes it (``RULES.md`` rule 24: the size of a
+    prompt beside the agent's deadline). Of the agent's widest call
+    (:func:`widest_queries`): the block of stage 1 alone (every exact match, each card
+    once); and that block with the most that stage 2 may add: of the cards that stage 1
+    does not show, the longest, as many as :func:`nearest_budget` allows per query and
+    never past :data:`MAX_CARDS_PER_CALL` in the call."""
+    out: dict[str, BlockSize] = {}
+    for agent in AGENTS:
+        queries = widest_queries(agent)
+        returned = exact_returned(cards, agent, queries)
+        exact, _ = assemble(returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=None, embedding_model=None)
+        shown = set(exact.ids)
+        room = sum(nearest_budget(len(item.cards)) for item in returned if item.resolved.problem is None)
+        room = min(room, max(0, MAX_CARDS_PER_CALL - len(shown)))
+        others = sorted(
+            (card.as_prompt() for card in cards if card.card_id not in shown),
+            key=lambda prompt: len(json.dumps(prompt, ensure_ascii=False)),
+            reverse=True,
+        )
+        most = render_block([*exact.cards, *others[:room]])
+        out[agent] = BlockSize(len(queries), len(exact.block), len(most))
+    return out
+
+
 def card_file_digest(cards: Sequence[Card]) -> str:
     """The SHA-256 of a list of cards held in memory (a stand-in's): of their canonical
     JSON. The tool itself pins the card file's bytes."""
@@ -1320,6 +1380,10 @@ the text embedded for each card (so a change of that text, a topic's meaning inc
 embeds the card again); ``query_vectors`` by the query's text, which is built from closed
 fields."""
 
+MAX_REFUSED_LINES = 50
+"""The most lines of the loader on refused cards that one log line writes
+(``cards_refused_lines``); ``cards_refused`` counts them all."""
+
 LOG_FIELDS = (
     "seq",
     "time_utc",
@@ -1349,6 +1413,7 @@ LOG_FIELDS = (
     "card_file_sha256",
     "card_file_error",
     "cards_refused",
+    "cards_refused_lines",
 )
 """The fields of one line of the log, in this order: ``seq``; the time; the agent; the
 query's index in its agent call and the number of queries of the call; the query's three
@@ -1364,7 +1429,11 @@ when exact cards alone pass a cap and are all shown (:func:`over_caps`); ``mode`
 embedding model; the
 embedding call's deadline and latency in seconds (null when no call was made) and its
 error (or why no call ran); the number of texts the call embedded; the card file's
-SHA-256; the card file's error; the number of cards the loader refused."""
+SHA-256; the card file's error; the number of cards the loader refused and the first
+:data:`MAX_REFUSED_LINES` of its lines on them, each as the loader writes it (no source,
+no locator). A line lists what its own query returned: a card that another query of the
+call returned exact stands in the retrieval as exact (under that query), so a count of the
+stages counts each card once per call, at its stage in the retrieval's ``cards``."""
 
 _FILE_LOCK = threading.Lock()
 """Held while the tool reads or writes the log or the vector cache of a run folder."""
@@ -1553,18 +1622,27 @@ class HandbookTool:
 
     def _failed(self, ctx: Any, agent: str, queries: tuple[Any, ...], error: Exception) -> Retrieval:
         """The retrieval after an unexpected error of the tool: no card, ``exact_only``, a
-        record that names the error's class (``error_class``, the harness's name for it),
-        a line on stderr, and one log line per query where the log can be written."""
+        record that names the error's class (``error_class``, the harness's name for it)
+        and keeps the card file's SHA-256 when the file loads (so that a run's record still
+        shows which card file was in force), a line on stderr, and one log line per query
+        where the log can be written."""
         name = type(error).__name__
         _warn(f"the retrieval failed ({_short(f'{name}: {error}')}); no card is shown")
+        loaded = Loaded((), None)
+        try:
+            loaded = self.load()
+        except Exception:  # the loader itself failed: no SHA-256 to keep
+            loaded = Loaded((), None)
         returned = [Returned(Resolved(None, None, TOOL_FAILED), ()) for _ in queries]
-        retrieval, cut = assemble(returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=None, embedding_model=None)
+        retrieval, cut = assemble(
+            returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=loaded.sha256, embedding_model=None
+        )
         seqs: tuple[int, ...] = ()
         try:
             log_dir = getattr(ctx, "log_dir", None)
             log_dir = Path(log_dir) if isinstance(log_dir, (str, os.PathLike)) else None
             two = StageTwo(error=_short(f"the tool failed: {name}"))
-            seqs = self._log(log_dir, agent, queries, returned, cut, 0, two, Loaded((), None))
+            seqs = self._log(log_dir, agent, queries, returned, cut, 0, two, loaded)
         except Exception:  # the log is best effort here: the stderr line stands
             seqs = ()
         return replace(retrieval, seqs=seqs, record={**retrieval.record, "seqs": list(seqs), "error_class": name})
@@ -1577,6 +1655,11 @@ class HandbookTool:
         log_dir = Path(log_dir) if isinstance(log_dir, (str, os.PathLike)) else None
         resolved = [resolve(agent, query) for query in queries]
         loaded = self.load()
+        if loaded.error or loaded.problems:
+            _warn(
+                f"the card file: {loaded.error or 'loaded'}; {len(loaded.problems)} card(s) or line(s)"
+                " refused (the log names them)"
+            )
         matched: list[list[Card]] = []
         for item in resolved:
             matched.append(
@@ -1784,6 +1867,7 @@ class HandbookTool:
                     "card_file_sha256": loaded.sha256,
                     "card_file_error": loaded.error,
                     "cards_refused": len(loaded.problems),
+                    "cards_refused_lines": list(loaded.problems)[:MAX_REFUSED_LINES],
                 }
             )
         path = log_dir / LOG_FILE
@@ -1819,19 +1903,22 @@ def retrieve(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
 
 # -- what each wired agent calls (K-S1's row, task 3; the page, section 5) --------------------
 #
-# A wired call site calls the harness's retrieve_cards(ctx, agent, queries) (B-S2's hook): it
-# returns None when the switch does not name the agent (and calls nothing), imports this
-# module inside the function only when it does, and catches every exception of that import
-# and of the retrieval, giving the harness's failed retrieval: no card and no block, and a
-# record that names the error's class (amendment 121, section 4, item 3). This module adds no
-# failure of its own. The functions below build each agent's queries, call retrieve_cards
-# themselves, and shape what comes back (a retrieval, or the harness's failed retrieval) for
-# the call site: the block, the ids for the field cards, the record and the inputs.
+# Every wired call site calls the harness's cards_on and retrieve_cards (B-S2's hook) and,
+# inside its own try, only the pure helpers of this module named in the module's docstring
+# (the page, section 3, item 11, as amendment 126 words it); the harness's failed_retrieval
+# is the one failure record, and this module adds no failure record of its own. AgentCards
+# and the four functions below (basis_cards, a1_cards, reviewer_cards, builder_cards) are
+# used by the self-check only; no call site uses them. They build each agent's queries,
+# call retrieve_cards, and shape what comes back (a retrieval, or the harness's failed
+# retrieval): the block, the ids for the field cards, the record and the inputs. They catch
+# nothing: a retrieval of another shape makes them raise, as the page leaves it to a call
+# site's own try.
 
 
 @dataclass(frozen=True)
 class AgentCards:
-    """What a wired agent's call site uses when its cards are on.
+    """What the self-check reads of one agent call with its cards on. Used by the self-check
+    only; no call site uses it (the page, section 3, item 11, as amendment 126 words it).
 
     - ``block``: the card block for the user prompt; "" when no card is shown (the prompt
       is then today's);
@@ -1952,7 +2039,8 @@ def _agent_cards(
 def basis_cards(
     ctx: Any, *, package: bool, stages: bool, feed_stage: bool, column_type: str | None
 ) -> AgentCards | None:
-    """Step 1 (the basis agent): the queries of the parts that are asked
+    """Used by the self-check only; no call site uses it. Step 1 (the basis agent): the
+    queries of the parts that are asked
     (:func:`basis_queries`; ``package=asks.package``, ``stages=asks.stages``,
     ``feed_stage=asks.feed_stage``, ``column_type`` the HYSYS type of the asked column).
     ``fields["package"]``: the ids for ``package.cards``; ``fields["column"]``: the ids for
@@ -1974,7 +2062,8 @@ def basis_cards(
 
 
 def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
-    """Step 3 (the reviewer): one query per unit kind of the case, with the decision
+    """Used by the self-check only; no call site uses it. Step 3 (the reviewer): one query
+    per unit kind of the case, with the decision
     ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the
     ``structure_operations`` of the D0 record that ``acceptance.json`` hashes; amendment
     121, section 4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the
@@ -1985,7 +2074,8 @@ def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
 def a1_cards(
     ctx: Any, slots: Iterable[tuple[str | None, str | None, str]], shown_rows: Iterable[str]
 ) -> AgentCards | None:
-    """Step 2 (A1): one query per pair of unit kind and slot that A1 forms (:func:`a1_queries`;
+    """Used by the self-check only; no call site uses it. Step 2 (A1): one query per pair of
+    unit kind and slot that A1 forms (:func:`a1_queries`;
     ``slots``: (unit kind, HYSYS type, slot name) per slot); ``shown_rows``: the ids of the
     handbook rows already shown, which stay as they are. ``block``: the tool's other cards,
     listed apart under :data:`RELATED_HEADING` (:func:`block_without`); ``ids``: every id
@@ -2006,7 +2096,8 @@ def a1_cards(
 
 
 def builder_cards(ctx: Any, instances: Iterable[tuple[str, str]]) -> AgentCards | None:
-    """Step 4 (the builder, round 0): one query per slot instance that the filler fills
+    """Used by the self-check only; no call site uses it. Step 4 (the builder, round 0): one
+    query per slot instance that the filler fills
     (:func:`builder_queries`; ``instances``: (HYSYS type, slot name) per instance, the type
     ``feed`` for a feed stream's slots). ``ids``: the enum of each proposal's ``cards``."""
     return _agent_cards(ctx, "builder", lambda: (builder_queries(instances), _all_cards))
@@ -2172,6 +2263,15 @@ def self_check(out: Callable[[str], None] = print) -> int:
         and label_margin_problem(FIXTURE_CARDS[:4]) is None,
         "the margin checks: four made-up cards fail them with both caps and the label limit at 3, and pass them at the set values",
     )
+    blocks = longest_blocks(STAND_IN_CARDS)
+    every = len(render_block([card.as_prompt() for card in STAND_IN_CARDS]))
+    decided = len(render_block([card.as_prompt() for card in STAND_IN_CARDS if card.topic not in UNDECIDED_TOPICS]))
+    report(
+        blocks["reviewer"] == BlockSize(len(set(UNIT_KINDS) - {ANY}), decided, every)
+        and all(0 < size.exact_chars <= size.most_chars <= every for size in blocks.values()),
+        "the longest card block of one call: over the stand-in, the reviewer's widest call (one query per unit kind)"
+        " shows by stage 1 every card of a decided topic, and with stage 2 every card",
+    )
     _self_check_agents(report, out)
     report(
         EMBED_DEADLINE_S >= 3 * LONGEST_MEASURED_EMBED_S,
@@ -2194,6 +2294,12 @@ def self_check(out: Callable[[str], None] = print) -> int:
         report(not margin, "the caps are at least three times the card file's bounds " + "; ".join(margin))
         label = label_margin_problem(loaded.cards)
         report(label is None, f"MAX_LABEL_CHARS ({MAX_LABEL_CHARS}) is at least three times the file's longest label {label or ''}".rstrip())
+        blocks = longest_blocks(loaded.cards)
+        out(
+            "     the longest card block of one call (its widest call; characters, stage 1 alone"
+            " / with stage 2 at most): "
+            + "; ".join(f"{agent} ({size.queries} queries) {size.exact_chars} / {size.most_chars}" for agent, size in blocks.items())
+        )
         if loaded.cards:
             longest = max(len(card.text) for card in loaded.cards)
             out(f"     the longest sentence: {longest} characters; cards per topic: {dict(Counter(c.topic for c in loaded.cards))}")
@@ -2371,6 +2477,7 @@ __all__ = [
     "AgentCards",
     "BLOCK_END",
     "BLOCK_HEADING",
+    "BlockSize",
     "CARDS_CSV",
     "CARD_COLUMNS",
     "CARD_ID_SHAPE",
@@ -2401,6 +2508,7 @@ __all__ = [
     "MAX_CARDS_PER_CALL",
     "MAX_CARDS_PER_DECISION",
     "MAX_LABEL_CHARS",
+    "MAX_REFUSED_LINES",
     "MAX_SENTENCE_CHARS",
     "MODES",
     "NOT_IN_TABLE",
@@ -2461,6 +2569,7 @@ __all__ = [
     "live_problem",
     "load_cards",
     "logged_query_fields",
+    "longest_blocks",
     "main",
     "nearest_budget",
     "nearest_cards",
@@ -2479,6 +2588,7 @@ __all__ = [
     "stand_in",
     "text_key",
     "unit_kind_of_type",
+    "widest_queries",
     "with_cards_field",
     "write_fixture_files",
     "write_vectors",

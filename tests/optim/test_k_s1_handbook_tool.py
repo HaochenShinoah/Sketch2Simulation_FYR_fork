@@ -165,7 +165,7 @@ def short_line(files, monkeypatch):
         (short_line, "fields expected"),
     ],
 )
-def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, change, words):
+def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, capsys, change, words):
     change(files, monkeypatch)
     loaded = hb.load_cards(*files)
     assert loaded.cards == () and words in loaded.error
@@ -174,6 +174,8 @@ def test_a_file_refused_as_a_whole_shows_no_card(files, ctx, monkeypatch, change
     (line,) = log_lines(ctx)
     assert words in line["card_file_error"]
     assert line["returned"] == [] and line["embedded_texts"] == 0
+    (warning,) = [text for text in capsys.readouterr().err.splitlines() if text.startswith("handbook: the card file: ")]
+    assert words in warning
 
 
 @pytest.mark.parametrize(
@@ -396,7 +398,7 @@ def test_cached_vectors_of_another_length_end_exact_only(files, ctx):
     assert "not of one length" in log_lines(ctx)[-1]["error"]
 
 
-def test_the_log_line(files, ctx):
+def test_the_log_line(files, ctx, capsys):
     embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
     first, second = log_lines(ctx)
     assert tuple(first) == hb.LOG_FIELDS and tuple(second) == hb.LOG_FIELDS
@@ -430,6 +432,13 @@ def test_the_log_line(files, ctx):
     assert first["embedded_texts"] == 11
     assert first["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
     assert (first["card_file_error"], first["cards_refused"]) == (None, 2)
+    # the refused cards' lines, as the loader writes them: no source, no locator
+    assert first["cards_refused_lines"] == second["cards_refused_lines"] == [
+        f"{hb.CARDS_CSV.name} line 11 (SI-10): the source and the locator are not on the fixed list",
+        f"{hb.CARDS_CSV.name} line 12 (SI-11): the rule stands in the file of rules left out",
+    ]
+    assert not any(book[c].source in line or book[c].locator in line for c in ("SI-10", "SI-11") for line in first["cards_refused_lines"])
+    assert capsys.readouterr().err.count("handbook: the card file: loaded; 2 card(s) or line(s) refused") == 1
 
 
 @pytest.mark.parametrize(
@@ -695,14 +704,22 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     def broken(*args, **kwargs):
         raise RuntimeError("a made-up crash")
 
-    monkeypatch.setattr(hb, "load_cards", broken)
+    sha256 = make_tool(files).load().sha256
+    monkeypatch.setattr(hb, "exact_matches", broken)  # a failure after the card file loaded
     got = embedding_tool(files)(ctx, "a1", [HEATER_OUT, COLUMN_REFLUX])
-    assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only"
+    assert got.by_query == ((), ()) and got.ids == () and got.mode == "exact_only" and got.block == ""
     assert got.record["error_class"] == "RuntimeError" and got.seqs == (1, 2) and got.record["seqs"] == [1, 2]
+    assert got.record["card_file_sha256"] == sha256 and got.record["embedding_model"] is None
     lines = log_lines(ctx)
+    assert [(line["seq"], line["query_index"], line["mode"]) for line in lines] == [(1, 0, "exact_only"), (2, 1, "exact_only")]
     assert [line["problem"] for line in lines] == [hb.TOOL_FAILED, hb.TOOL_FAILED]
     assert all(line["error"] == "the tool failed: RuntimeError" for line in lines)
+    assert all(line["card_file_sha256"] == sha256 and line["returned"] == [] for line in lines)
     assert "the retrieval failed" in capsys.readouterr().err
+    monkeypatch.setattr(hb, "load_cards", broken)  # the loader itself fails: no SHA-256 to keep
+    again = embedding_tool(files)(ctx, "a1", [HEATER_OUT])
+    assert again.record["error_class"] == "RuntimeError" and again.record["card_file_sha256"] is None
+    assert again.seqs == (3,) and log_lines(ctx)[-1]["card_file_sha256"] is None
     assert hb.HandbookTool()(ctx, "a1", None).by_query == ()
 
 
