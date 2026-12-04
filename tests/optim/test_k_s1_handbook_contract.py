@@ -9,7 +9,11 @@ import json
 import pytest
 
 from sketch2sim.optim.agents import handbook as hb
-from sketch2sim.optim.agents.a1_variables import HANDBOOK_CSV, KIND_OF_TYPE, load_handbook
+from sketch2sim.optim.agents.a1_variables import (
+    HANDBOOK_CSV,
+    KIND_OF_TYPE,
+    load_handbook,
+)
 
 
 def test_the_names_the_page_fixes_exist():
@@ -71,7 +75,9 @@ def test_settings_are_fixed_numbers():
     assert hb.MAX_CARDS_PER_DECISION >= 3 * hb.K_NEAREST
     assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
     assert hb.MAX_SENTENCE_CHARS == 300
-    assert hb.EMBED_DEADLINE_S == 30.0
+    assert hb.EMBED_DEADLINE_S == 60.0
+    assert hb.EMBED_DEADLINE_S >= 3 * hb.LONGEST_MEASURED_EMBED_S
+    assert hb.EMBED_BATCH == 256
 
 
 @pytest.mark.parametrize(
