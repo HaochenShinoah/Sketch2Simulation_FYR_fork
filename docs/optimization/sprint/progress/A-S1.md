@@ -1,6 +1,6 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
+BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6). The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
 ## 98.3, item 2 (an unclaimed case after a kill): BUILT AND PUSHED as 9a5c281c, tests GREEN on machine A (the verification records an unclaimed case, moves it aside and solves its point again; Fri 4 Dec, built from 14:38 by the clock, pushed by 15:13:34; nothing started on HYSYS)
 
@@ -41,7 +41,7 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
   - The launcher's own watch arms the search at 730 + 145 + 120 = 995 min, and F1 at 255 + 145 = 400 min. 145 min is one evaluation's overrun at `eval_timeout_s` 120, 12 restarts and 30 s wait steps.
   - A-S1's watch reports A4's decisions, the backbone's end, the search's end (the first verify row), F1's end (`pareto_front.json`), A3's result (`a3_tradeoff.json`), the launcher's end, and no new row for 40 min (once per 40 min).
   - It was tested on a scratch copy of the bench search's files and against a stand-in launcher of A-S1's own.
-- THE START WORD comes when one suite reading of 69fe5de is clean and R-S1 says its runs on machine A are done, or at 16:00, whichever comes first (amendment 108, 108.3).
+- THE START WORD comes when one suite reading of 69fe5de is clean and R-S1 says its runs on machine A are done, and at 16:30 at the latest (amendment 109, 109.5, of 15:25; it was 16:00 under amendment 108, 108.3). The rehearsal stays on 69fe5de.
 - ON THE START WORD:
   - the census: no marker, no pytest on machine A;
   - the dry run. If it passes with A1 from the model, the start at once;
@@ -2723,12 +2723,12 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36 and 15:14; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14 and 15:25; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 15:10 ON FRI 4 DEC: THE DRESS REHEARSAL IS PREPARED, NOT STARTED (amendment 106, 106.3; the section second from the top). It starts on the advising session's start word only: the census, the dry run, the start; then the reports of 106.3, item 4. `C:\work\wt_a_runs` has been at 69fe5dea since 14:55:04. HYSYS slot free.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
   - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.
-  - The start word comes when one suite reading of 69fe5de is clean and R-S1 says its runs on machine A are done, or at 16:00, whichever comes first (amendment 108, 108.3). The advising session's readers said GO on both of A-S1's commits in the build (amendment 107, 107.1).
+  - The start word comes when one suite reading of 69fe5de is clean and R-S1 says its runs on machine A are done, and at 16:30 at the latest (amendment 109, 109.5, of 15:25; it was 16:00 under amendment 108, 108.3). `9a5c281c` is taken for the next build (109.6); the rehearsal stays on 69fe5de. The advising session's readers said GO on both of A-S1's commits in the build (amendment 107, 107.1).
   - May follow after the rehearsal's start, and none of them before a try (107.1, item 3):
     - (a) an added or drawn outlet that the base's lookup does not serve ends the acceptance check with exit 8 and no verdict, where 13 is meant;
     - (b) B3 takes a term more loosely than `variables._flow_term`, so a malformed item can pass B3 and be refused by the launcher with exit 7 (a later stop, no false pass);
@@ -3257,6 +3257,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 15:25 (Fri 4 Dec): amendment 109, 109.5 and 109.6 (the start word's latest time).**
+- The start word comes at 16:30 at the latest, not at 16:00, and earlier if R-S1's runs on machine A end earlier. R-S1 tests five corrections of its build for the closed loop on machine A before A-S1's marker.
+- The other conditions stand: the readers' GO holds, and the advising session's own suite on 69fe5de was at 86 per cent, with the runner's entry due at about 15:32.
+- `9a5c281c` is taken for the next build; the rehearsal stays on 69fe5de. Everything stays as prepared, and nothing starts before the word.
 
 **The advising session's messages of 14:58 and 15:02 (Fri 4 Dec): amendment 107, 107.1 (GO on both commits; one rule; what may follow) and amendment 108, 108.3 (one more condition for the start word).**
 - 14:58: the readers say GO on both of A-S1's commits in 69fe5de. The rehearsal waits for one clean suite reading, then the start word.
