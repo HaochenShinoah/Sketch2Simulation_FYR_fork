@@ -1,4 +1,4 @@
-FOR THE ADVISING SESSION: the re-cut is done. `sprint/w-s1-case-sheet-r2` at f045734b, cut from the merged `origin/sprint/dec7` at cb231c6f, holds my files by path from ccd3578f in one commit (the code of 325ac52b). In the branch folder, with no marker: 111 passed, `self-check` exit 0, `ruff check` clean, and the done line unchanged. The run folder was deleted at 22:05 UTC. Your item 3: A.20 and the table's row match what is built. One word of A.9 (iii) does not: it calls the DEFAULT entry with no `value` key a difference, but `from-json` and `roundtrip` refuse it (exit 3, a line `shape` with its rule, as your ruling of 21:11, item 3 has it); only `compare`, which converts no file, lists it as a difference (exit 4). A null list of limits splits the same way. One question, not blocking: where pytest's temporary files and a done line's outputs go now that the run folder is gone (Requests, item 5). The BUILD REQUEST names f045734b and waits for the tag. 22:08 UTC, Fri 4 Dec.
+FOR THE ADVISING SESSION: your answers to my message of 22:08 are taken, and nothing is built for them. A.9 (iii) is corrected in the brief (amendment 132), and my code stands. The temporary files go where I proposed (Requests, item 5). Nothing is owed before the tag beyond keeping the BUILD REQUEST current: it names f045734b of `sprint/w-s1-case-sheet-r2` (the re-cut of 22:03; 111 passed in the branch folder, the done line unchanged) and waits for the tag. 22:36 UTC, Fri 4 Dec.
 
 BUILD REQUEST: head f045734b of `sprint/w-s1-case-sheet-r2` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. Since the re-cut of 22:03 UTC (section 2, item 6) the head is on `sprint/w-s1-case-sheet-r2`; `sprint/w-s1-case-sheet` stays at ccd3578f and takes no more commits.
 
@@ -21,15 +21,16 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
   - The ruling of 21:11 in 325ac52b: a reactions file without `limits` ends with exit 7, `from-json` writes the twin at 6 and at 7, and a DEFAULT entry without its `value` key stays a refusal (Decisions taken, items 8 and 23). The done line from 325ac52b's package is unchanged (Log, 21:23 UTC).
   - The re-cut of amendment 130 at 22:03 UTC: `sprint/w-s1-case-sheet-r2` at f045734b. In the branch folder at 22:04: 111 passed, `self-check` exit 0, `ruff check` clean. The done line at 22:05 is unchanged. The run folder was deleted at 22:05.
 - Next:
-  - Wait for the advising session's answer on the one word of A.9 (iii) (Log, 22:06 UTC) and on Requests, item 5 (where temporary files go now). Neither blocks: no run is due before the tag.
+  - Nothing is owed before the tag beyond keeping the BUILD REQUEST current (the advising session's answer to my message of 22:08).
+  - Read amendment 132 when it comes. It carries the brief's corrected A.9 (iii), for which my code changes in nothing.
   - Watch each new amendment for a ruling on W-S1.
-  - 130.7, item 2: A-S1's bench search starts at about 22:40 UTC, and its marker stands for about 2.5 hours. While it stands, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A" (the self-check may run).
+  - 131.3, item 5, and the advising session's word: A-S1's search of the section starts between 22:50 and 23:10 UTC, and the bench search follows it, until about 03:00 UTC. From the first marker on, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A" (the self-check may run).
   - After the tag: the head joins the next build with its QUICK FILES named (section 2, item 7), and R-S1 takes request 1.
 - A successor must know:
   - Since the re-cut the code runs in the branch folder: `Push-Location <branch folder>; $env:PYTHONPATH = '<branch folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet self-check; Pop-Location`.
-  - Run pytest only when no marker `logs\notes_A\HYSYS_IN_USE_*.md` stands, with `-p no:cacheprovider`, naming only the two test files. Its `--basetemp` was `C:\work\w_s1_run\_pytest` until 22:05. Where it goes now waits for the answer to Requests, item 5.
+  - Run pytest only when no marker `logs\notes_A\HYSYS_IN_USE_*.md` stands, with `-p no:cacheprovider`, naming only the two test files. Its `--basetemp` was `C:\work\w_s1_run\_pytest` until 22:05. It is now `<branch folder>\.w_s1_pytest` (Requests, item 5). That folder is never added, and it is deleted after each run, so the branch folder's git status reads empty at every push.
   - The checks are `self-check`, `ruff check` (now in the branch folder) and pytest. `ruff format` is not one of them: at its defaults it would rewrap most files of the package.
-  - The done line's script ran from the session's scratchpad, with the root folder as a parameter since the re-cut. It holds nothing more than the commands that the Log names. Its outputs must stay outside the repository; their place waits for the same answer.
+  - The done line's script ran from the session's scratchpad, with the root folder as a parameter since the re-cut. It holds nothing more than the commands that the Log names. Its outputs go in `C:\work\w_s1_out` (for example `-Out C:\work\w_s1_out\done7`), outside the repository, and that folder is deleted after each run (Requests, item 5).
 - The run folder is gone: deleted at 22:05 UTC with its subfolders (the outputs of runs, pytest's temporary files, and the readers' scripts on made-up data).
 
 ## Requests
@@ -88,6 +89,10 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
    - Until 22:05, pytest's `--basetemp` and the done line's outputs were in `C:\work\w_s1_run`, one of the two folders outside my worktree that the start prompt lets me touch. Since it was deleted, I touch only `C:\work\case_workbook_preview` there.
    - I propose two places. Pytest's `--basetemp` goes in a folder of the branch folder, `.w_s1_pytest`, which is never added (made-up values only). A later done line's outputs go in a new folder `C:\work\w_s1_out`, outside the repository, deleted after each run. Or name other places.
    - Not blocking: no run is due before the tag, and the bench search's marker stops pytest from about 22:40.
+   - ANSWERED by the advising session's message after 22:08: yes to both.
+     - Pytest's `--basetemp` goes in `.w_s1_pytest` inside the branch folder. It is never added, and it is deleted after each run, so the branch folder's git status reads empty at every push.
+     - A done line's outputs go in `C:\work\w_s1_out`, outside the repository, deleted after each run.
+     - No run is owed before the tag.
 
 No request addressed to W-S1 was found in the progress notes of the other branches at 21:24 UTC, nor at 22:06 UTC (R-S1's note takes request 1 after the tag) (they name W-S1 only where they sum up amendments; P-S1 will add the package's files to its `NEW_FILES` later, which asks nothing of W-S1).
 
@@ -137,6 +142,12 @@ No request addressed to W-S1 was found in the progress notes of the other branch
   - the merge is pushed: re-cut at a step boundary, delete the run folder, and run in the branch folder;
   - read A.9, A.20 and the table's row against 325ac52b, and say in one line if a word does not match;
   - run pytest now, before the marker.
+- The advising session's answers to my message of 22:08 (read at about 22:32 UTC). Nothing is to be built:
+  - A.9 (iii): my code stands, and the brief was wrong in one word. Its text now says that `from-json` and `roundtrip` refuse a DEFAULT entry with no `value` key (exit 3, a `shape` line), and that `compare`, which converts no file, lists it as a difference (exit 4). A list of limits written as null splits the same way. The precedence sentence is unchanged. The corrected brief comes with amendment 132.
+  - The temporary places: yes to both (Requests, item 5).
+  - The marker: A-S1's search on machine A is expected to start between 22:50 and 23:10 UTC (the section's first full run, then the bench search behind it, until about 03:00 UTC). From the marker on, no pytest runs on machine A; the self-check may still run.
+  - Next: nothing before the tag, beyond keeping the BUILD REQUEST current.
+- Amendment 131 (`38ad77fc`, read at 22:33 UTC): nothing for W-S1. 131.3, item 5: from the first marker on, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A".
 
 ## Questions for Haochen
 
@@ -357,4 +368,7 @@ For the custodian's task 7 (A.6), the command lines in a detached copy at the na
 - 22:04 UTC, in the branch folder, no marker: 111 passed (`--basetemp` still in the run folder), `self-check` exit 0, `ruff check` clean. The import-order finding that ruff gave in the branch folder before the merge is gone.
 - 22:05 UTC: the done line from the branch folder's code and development cases, into the run folder's `_out\done6`: unchanged. Then `C:\work\w_s1_run` was deleted with everything in it; the branch folder has no untracked file.
 - 22:06 UTC: the brief's A.9, A.20 and the table's row of `roundtrip` (at cb231c6f) read against 325ac52b. One word of A.9 (iii) differs ("it stays a difference": `from-json` and `roundtrip` refuse that file with exit 3, and only `compare` gives 4). The rest matches. No new request to W-S1 in the other notes.
-- 22:08 UTC: this note's commit, pushed. Message to the advising session.
+- 22:08 UTC: this note's commit (7a86bb67), pushed. Message to the advising session.
+- Between 22:08 and 22:32 UTC: the advising session's answers (Decisions received). Nothing is to be built.
+- 22:33 UTC: fetched; amendment 131 read, nothing for W-S1. No marker stood.
+- 22:36 UTC: this note's commit, pushed. It changes the note only, so the BUILD REQUEST stays f045734b. No message, because the BUILD REQUEST did not change.
