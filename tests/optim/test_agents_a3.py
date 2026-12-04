@@ -810,6 +810,18 @@ def test_the_reason_cites_no_cell_so_it_writes_no_number_but_ids(folder, reason,
     assert a3.check_answer(ids_only, t)[1] == []
 
 
+def test_the_reasons_message_on_a_count_after_an_id_word_word_for_word(folder):
+    """111.6, point 1, in a text that cites no cell (the reason), pinned as a literal and not
+    through count_as_id, which builds its text as the code does."""
+    t = a3.build_tables(folder, rows(), BASE)
+    assert a3.check_answer({**good(), "reason": "Of the front points 3 are strict."}, t)[1] == [
+        "reason: the number 3 right after 'points' is read as an eval id, and it is not one of the "
+        "front's (11, 12, 13, 14): an eval id must be one of the front's; if 3 is a count, write it "
+        "in words, or write it in a trade-off statement that cites its cell, before the word "
+        "('3 points', not 'points 3')"
+    ]
+
+
 def test_the_record_checks_recheck_applies_the_tie_to_a_stored_answer(folder):
     run(folder, good())
     path = folder / a3.OUTPUT_JSON

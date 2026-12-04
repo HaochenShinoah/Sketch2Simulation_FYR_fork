@@ -620,8 +620,8 @@ def text_problems(
     clause first, the count clause conditional); (c) any other number is written as the cited
     cell gives it, or its cell is cited, and an order or a count may be written in words
     (111.6, point 2: :data:`WORDS_ROUTE`). The messages alone differ by case: what is refused
-    does not. Every refusal is fed back, with the front's ids in each id message (111.6,
-    point 3: no cap)."""
+    does not. Every refusal is fed back, with the front's ids in each message on an id not of
+    the front (111.6, point 3: no cap)."""
     values = [
         cell.value
         for cite in cites
