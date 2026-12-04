@@ -1,5 +1,27 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## Run 0 of the check has ended: EXIT 0; run 1 waits for the advising session's line (Fri 4 Dec, written from 03:44 by the clock; read only from run 0's records; nothing started)
+
+**RUN 0 ENDED WITH EXIT 0 at about 03:41:20 by the clock** (the launcher was gone by 03:41:27). Its last line: stop `solve_budget`, 75 rows, F1's front verified with 15 points. Run id `20261204T024700Z-d8c66d`.
+- The search's HYSYS process 24088 started at 02:48:22 and quit cleanly at 03:36:38, after 61 opens. F1's process 45648 started at 03:37:10 and quit cleanly at 03:41:14, after 15 opens and 15 saved points.
+- No G1 restart in either: the session log holds start 2, exit 2 and no restart.
+- The launcher removed the marker; none stands. Only the two old processes 16716 and 24848 stand (the census lists them as not running HYSYS; not ours).
+- The protected files are unchanged (the launcher's own hashes before and after).
+- The one line went to the advising session at about 03:42. A-S1 starts nothing until its line "RUN 1 MAY START".
+- ONE FAILED ROW: eval 45, a screening row, `column_unconverged`. It loses its pair (the pairs verify 1 to 44 and 46 to 59), and the next row reopens. It lies before any planned restart, so run 1 should repeat it.
+- TIMES: the search took 49.6 min (02:47:00 to 03:36:38) and F1 4.1 min, about 54.5 min in all. The note expected 68 to 72 min of search; the deadline is 590.
+
+**AGAINST THE NOTE'S EXPECTATION (the line (B) section): THE BACKBONE MADE 5 ROWS, NOT 16, AND DENSIFY MADE 11 (eval_ids 123 to 133).**
+- In `search.json`, all five backbone runs start from eval 51. Run 1 made 5 new rows (served 0). Runs 2 to 5 asked for the same five points, all served (new 0).
+- So the note's "a served start, so at most 4 new rows a run, 20 in all" was wrong here. The first point differs from the start in three values (`first_x` against `selected_start_x`), so it was a new row, and the four later runs added nothing.
+- So densify rows enter the comparison, and 11 of F1's 15 verified points are densify rows (F1 verifies eval_ids 17, 18, 51, 121 and 123 to 133).
+- By review fix 1: if a densify row is the first difference, A-S1 writes down what the tool prints, names the row, and the advising session rules. Told to the advising session at about 03:43, before its line on run 1.
+
+**WHAT RUN 1 SHOULD HOLD on the same line:**
+- 61 search opens, so 2 records `recycle` in its search, before opens 26 and 51. In run 0, open 1 came with the base row and two more opens came with the failed row 45 (inside its 74 s), so opens 26 and 51 both fall among the 58 check pairs (evals 60 to 117).
+- After the second recycle come 10 or 11 pairs, the 5 backbone rows and the 11 densify rows. (The rows the two opens belong to are not pinned here: the ledger's times count from a start that the session log does not name.)
+- F1: 15 points, so no record `recycle` in F1.
+
 ## The span of machine A's HYSYS seat, and the six additions to the check's start line (the advising session's two messages, read at about 02:53 by the clock; amendment 68 will carry them; Fri 4 Dec, written from 02:54)
 
 **THE SPAN STARTED AT 02:46:58 BY THE CLOCK, WITH RUN 0'S START, AND ENDS WITH RUN 1'S END.**
@@ -1680,12 +1702,13 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55 and 03:02; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01 and 03:45; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 02:02 ON FRI 4 DEC, THE CHECK RUNS ON LINE (B) ("Decisions received"; the section at the top of the note, which wins over the check's older sections):
   - DONE: the line (base run 6b, A1's variables copied byte for byte, budget 75, deadline 590); its review, GO WITH FIXES, fixed once; both dry runs with exit 0 and one search id `0b031ac5...`; (i), (ii) and (iii) in the pushed note.
   - RUN 0 STARTED at 02:46:58 by the clock (no marker stood; the script's checks passed): run id `20261204T024700Z-d8c66d`, launcher PID 59864 (the marker names the interpreter's pid, 10384); the marker's deadline 12:37:00. `-Copies` runs as a process of its own, and a waiter in A-S1's session stops on the launcher's end, on no new row for 30 min, or after 240 min.
   - THE SPAN (the advising session's two messages read at about 02:53; the section at the top): the seat is A-S1's from 02:46:58 to run 1's end, marker or not. Send the advising session ONE LINE when run 1 has ended. Six additions: any other end or reading starts nothing and is written to the advising session; fewer than two records `recycle` in run 1's search reads "not shown"; a NEITHER from run 0 alone gets each row's kind, eval_id, place against run 1's records `recycle` and the open times before it; a differing front is read by hand before FAILED; a row of kind (c) says whether its only difference is a message text with a pid or a time. No second review is needed.
+  - RUN 0 ENDED WITH EXIT 0 at about 03:41:20 (the section at the top): 75 rows, F1 15 points, no G1 restart, one failed row (eval 45), marker gone, no HYSYS of the run left. The one line went at about 03:42. A second message at about 03:43 told the advising session that the backbone made 5 rows and densify 11, so densify rows enter the comparison. NOW: WAIT FOR "RUN 1 MAY START"; start nothing before it.
   - THE HOLD (the advising session's message read at about 03:00; the section at the top): WHEN RUN 0 HAS ENDED, SEND ONE LINE (its exit, the time, the marker gone, no HYSYS of the run left) AND START NOTHING. RUN 1 STARTS ONLY ON THE ADVISING SESSION'S LINE "RUN 1 MAY START"; it may run a full suite on machine A in the gap first (about 45 min; no HYSYS and no pytest of A-S1's meanwhile).
   - THEN, on that line only: run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, then `-Copies` and the waiter, as for run 0). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
   - AFTER THE RUNS: `A-S1_compare_runs.py` (both parts, `--facts --run0` as well), the five points, the SHA-256 lists of both run folders, all at the top of the note; then one message. Push 6455bb3's files only after the advising session's line.
