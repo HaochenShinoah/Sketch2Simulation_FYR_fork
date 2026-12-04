@@ -1,6 +1,6 @@
-FOR THE ADVISING SESSION: 128.8, item 3 is applied: each of the seven refusals that stay names its place and its rule (key `rule`). That push is b63e4c92: 105 stand-in tests pass, and the done line is unchanged. The condition of 128.8, items 2 and 3, does not hold at the basis stage (a stand-in test of the two loaders, and the build's code; Requests, items 2 and 3). So, by A.9's own clause, key order, a missing `limits` key and a DEFAULT entry without its `value` key stay refusals for now. If you rule that the prompt's text does not count, I build `key_order` and `absent_key` in about 30 minutes. The BUILD REQUEST names b63e4c92 and waits for the tag. 20:56 UTC, Fri 4 Dec.
+FOR THE ADVISING SESSION: your ruling of 21:04, item 3 (b) is built in a5b7886d. Key order alone ends with exit 6 in `roundtrip` and `compare`, each object listed as `key_order`, and the lines end with one line of the counts. 108 stand-in tests pass, and the done line is unchanged. Exit 7 is kept for (c), which I hold: item 6's statement (section "The statement owed by the ruling of 21:04, item 6") finds one reader that tells a missing DEFAULT `value` from `null`. So both absences stay refusals (exit 3) until you rule again. One question is open: should `from-json` write the twin for key order alone and end with 6 (Requests, item 4)? The BUILD REQUEST names a5b7886d and waits for the tag. 21:14 UTC, Fri 4 Dec.
 
-BUILD REQUEST: head b63e4c92 of `sprint/w-s1-case-sheet` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. After the NG3 merge the head moves to `sprint/w-s1-case-sheet-r2` (the re-cut of section 2, item 6), and this line then names it.
+BUILD REQUEST: head a5b7886d of `sprint/w-s1-case-sheet` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. After the NG3 merge the head moves to `sprint/w-s1-case-sheet-r2` (the re-cut of section 2, item 6), and this line then names it.
 
 # W-S1: the case workbook (progress note)
 
@@ -12,20 +12,20 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
 
 - Done:
   - The package `sketch2sim/optim/case_sheet/`: the catalogue, the strict reader, the writer, the conversion both ways, the comparison, the six commands (`new`, `check`, `to-json`, `from-json`, `roundtrip`, `compare`), `self-check`, and the made-up examples.
-  - Two test files: `tests/optim/test_case_sheet.py` (29 tests) and `tests/optim/test_case_sheet_edges.py` (76 tests).
+  - Two test files: `tests/optim/test_case_sheet.py` (29 tests) and `tests/optim/test_case_sheet_edges.py` (79 tests).
   - The early look, sent at 19:19 UTC. Haochen approved the layout at 19:52 UTC, so it stands unchanged.
   - One review by three reader agents, fixed once in cd30bc79 (section "The review").
   - The done line from cd30bc79 (Log, about 20:04 UTC), and again from b63e4c92's package (Log, 20:49 UTC).
   - 128.8, item 3, in b63e4c92: each refusal names its rule (Decisions taken, item 22). The stand-in test of the two loaders for 128.8, items 2 and 3 is in the same push.
+  - The ruling of 21:04, item 3 (b), in a5b7886d: key order alone ends with exit 6 (Decisions taken, item 23). The done line from a5b7886d is unchanged (Log, 21:11 UTC).
 - Next:
-  - Wait for the advising session's answer to my message of about 20:40 (Requests, items 2 and 3).
-    - If it rules that the prompt's text does not count, then:
-      - `compare.py` lists a difference of key order alone as `key_order`, as it lists `number_type`;
-      - `from-json` takes a reactions file without `limits` and a DEFAULT entry without `value`, each with a line `absent_key` at its place;
-      - `roundtrip` and `compare` list the same places;
-      - the refusal tests of these three cases become tests of the listed lines;
-      - push, and the BUILD REQUEST names the new head.
-    - Else nothing changes.
+  - Wait for the advising session's answer to my message of about 21:10: its ruling again on (c), and its answer to Requests, item 4.
+    - If (c) stands for both absences or for the limits alone:
+      - `from-json`'s refusal of that absence goes; the cell is written empty;
+      - `compare.py` lists the absence as `absent_key` at its place, and `roundtrip` and `compare` end with exit 7 when an absence is among the differences and nothing else is, key order apart;
+      - the refusal tests of that absence become tests of item 5 (each absence alone, an absence with shuffled keys, each with one real difference);
+      - the words of item 4 go into the docstrings, push, and the BUILD REQUEST names the new head.
+    - If `from-json` should write the twin for key order alone: it ends with 6, writes the workbook, and its record says so. That waits for the answer.
   - Watch each new amendment for the one that reports the NG3 merge. 128.1, item 2: the merge waits for Haochen's answer on one question. At the next step boundary after that amendment, make the re-cut:
     - `git fetch origin; git switch -c sprint/w-s1-case-sheet-r2 --no-track origin/sprint/dec7; git checkout sprint/w-s1-case-sheet -- sketch2sim/optim/case_sheet "tests/optim/test_case_sheet*.py" docs/optimization/sprint/progress/W-S1.md`;
     - commit, push to `sprint/w-s1-case-sheet-r2`, tell the advising session;
@@ -57,6 +57,10 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
      - Its `user_prompt` writes `json.dumps(sheet_for_prompt(...))` of each file into the model's prompt, and `sheet_for_prompt` keeps each object's key order.
      - So a loader of the chain reads the order of every object of both files, and the refusal stays for every object.
      - This changes if the advising session rules that the prompt's text does not count, because a twin is never the input of a run of record. Until then, `from-json` refuses (the line `not_held`, then each `order` line with its rule) and `roundtrip` ends with exit 4. The test `test_keys_in_another_order_are_refused_and_named_by_their_object` pins this.
+   - RULED AGAIN at 21:04, by message; amendment 130 will write it into A.9 and A.20. The prompt's text counts, so exit 0 stays strict, and key order alone gets an exit code of its own. Built in a5b7886d:
+     - `roundtrip` and `compare` list each object as a line `key_order` with its place, end with one line of the counts, and end with exit 6;
+     - any other difference wins (exit 4), and any refusal too (exit 3);
+     - `from-json` writes no workbook in that case (exit 3: `not_held`, the `key_order` lines, the counts). See Requests, item 4.
 3. To the advising session, also for A.20: the refusals of files that the loaders accept. The workbook refuses the cases below, either by the formats' pages or because one cell cannot hold the content:
    - a limit's unit outside the units that `ANSWERS_FORMAT.md` gives temperature and pressure (`USER_SHEET.md` 2.2 names those units);
    - two reactions of one name (the reaction sheets name a reaction by its name);
@@ -76,6 +80,11 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
      - `load_answers` keeps a DEFAULT entry without `value` apart from one with `null` (alike by `.get`, not as dicts);
      - the basis stage's prompt shows both forms apart, as in item 2.
    - So both stay refusals on the same reading, each line with its rule (`RULE_LIMITS`, `RULE_DEFAULT_VALUE`). The same ruling would change all three.
+   - RULED AGAIN at 21:04. The two absences would get a second exit code of their own, (c), on one condition: no code may read a DEFAULT entry with no `value` key differently from one with `value` null. Item 6 asks for a statement before (c) is built. The statement finds one such reader (section "The statement owed by the ruling of 21:04, item 6"). I sent it at about 21:10, and (c) waits for the advising session to rule again. Exit 7 is kept for it. Both absences stay refusals (exit 3, each with its rule) until then.
+4. To the advising session (sent at about 21:10): `from-json` and key order alone.
+   - Today `from-json` writes no workbook when only the order of an object's keys differs: exit 3, the line `not_held`, the `key_order` lines and the counts.
+   - Under A.20, such a test then has no twin, and it leaves custody with exit 3, which a real refusal gives too; `roundtrip` alone tells it by its exit 6.
+   - Should `from-json` write the twin in that case and end with 6? Its record would then say that the key order differs. Until you rule, `from-json` stays as built: it writes a workbook only when the workbook holds the content exactly.
 
 No request addressed to W-S1 was found in the progress notes of the other branches at 20:53 UTC (they name W-S1 only where they sum up amendments).
 
@@ -98,6 +107,16 @@ No request addressed to W-S1 was found in the progress notes of the other branch
   - 128.1, item 5 and 128.8, item 1: the layout stands.
   - 128.8, items 2 and 3: A.9 is changed, and the brief's sentence with it (Requests, items 2 and 3). The seven refusals stay, each with its place and its rule.
   - 128.8, item 4: the BUILD REQUEST waits for the tag. W-S1's request 1 (module-level names in `reaction_step.py`) comes after the tag.
+- Amendment 129 (`78da2235`, read at 21:11 UTC): nothing for W-S1. 129, item 2: no marker stands on machine A; the bench search starts on R-S1's message or at 22:30 UTC. 129, item 3: the NG3 merge still waits for Haochen's answer.
+- The advising session's message of 21:04 UTC, which amendment 130 will write into A.9 and A.20:
+  - The prompt's text counts, so exit 0 keeps one meaning: a run from the workbook gives every stage and every model prompt what the files gave.
+  - `roundtrip` and `compare` list each difference of key order alone as `key_order` and each of the two absences as `absent_key`, each with its place and never a value. They end with one line of the two counts.
+  - They end with a code of their own when key order alone differs (b), and with a second code when an absence is among the differences and nothing else is, key order apart (c). Every other refusal keeps its code, and any other difference wins.
+  - I choose the two codes: 6 for (b) and 7 for (c), named in this note.
+  - The words of item 4 are for the two codes in the docs.
+  - The stand-in tests of item 5.
+  - The statement owed by item 6, before (c) is built.
+  - The done line does not change, and the BUILD REQUEST still waits for the tag.
 
 ## Questions for Haochen
 
@@ -114,14 +133,14 @@ No request addressed to W-S1 was found in the progress notes of the other branch
 5. A quantity without a unit (stage count, feed stage, condenser type, package, component name) has an empty unit cell, read as the unit `""`. A DEFAULT row's empty value cell is read as `null`.
 6. `reactions.json` is written when the case sheet gives `reactions_version` or a reaction sheet has a row. Its `case` is the case sheet's one `case` cell, so `from-json` refuses a reactions file whose `case` differs from the answer file's.
 7. `catalyst` is one of the words `true`, `false`, `unknown`, written as `true`, `false` or `"unknown"`. `fitted_range` is `unknown` or `ranges` (the ranges on `fitted_ranges`).
-8. `from-json` makes the workbook and reads it back in memory first. It writes it only when it holds both files' content; else it prints the line `not_held` and each difference. With `--record FILE` it also writes a record `sheet_conversion.json` (the custodian's task 7 asks for one in each case folder).
+8. `from-json` makes the workbook and reads it back in memory first. It writes it only when it holds both files' content exactly, the order of each object's keys included. Else it prints the line `not_held`, each difference, and the `key_order` lines with their counts (exit 3). With `--record FILE` it also writes a record `sheet_conversion.json` (the custodian's task 7 asks for one in each case folder).
 9. No command writes over an existing file (code `exists`), and none leaves a file or a folder of its own behind when it stops part way.
 10. A problem line is one JSON object: `code`, then `sheet` and `cell`, or `file` and `where`, or both.
     - A key path names a key of the formats by its name, and a key that names a component, a species or a constant by its position.
     - Exit codes: 0 done, 2 usage, 3 refused (also a fault of a path), 4 the contents differ, 5 internal.
 11. Headers are found by their names, so a person may move a column. A single sheet (`case`, `product`) is read from row 2 only.
 12. `check` reads the form and the structure only; the real loaders run in `to-json`, on the files it wrote.
-13. Key order and list order are compared as A.9 says, so a difference of key order is a difference. Amendment 128 lists it apart only where no loader reads the order. The basis stage reads the order of every object, so the difference stays a difference (Requests, item 2). The order of a mapping of names (a composition, a stoichiometry) is the order of its rows, so the workbook keeps it.
+13. Key order and list order are compared. Since a5b7886d, a difference of key order alone in an object is listed apart as `key_order` and ends with exit 6 (item 23). The basis stage's prompt reads the order of every object, so it is never exit 0. A list's order stays a difference. The order of a mapping of names (a composition, a stoichiometry) is the order of its rows, so the workbook keeps it.
 14. The converter reads a JSON file as strictly as `design_basis.load_json` does (UTF-8; no NaN or Infinity; no number too large for a float; no key twice). A stand-in test holds the two readers equal on ten made-up files.
 15. A path is named by its role (`dest`, `record`, `out`, `workbook`, `source`) or by the converter's own fixed file names, never by the name that the user typed.
 16. The text rules:
@@ -150,6 +169,32 @@ No request addressed to W-S1 was found in the progress notes of the other branch
       - a fitted range's note.
       These are the constants `RULE_*` of `tables.py`.
     - Each rule is a fixed text, never a value. Lines of other codes are unchanged.
+23. The exit codes of the ruling of 21:04, item 3. They are free codes: not 0, and not a refusal's (2, 3, 4, 5, and 130 for an interrupt).
+    - 6, (b), built in a5b7886d. `roundtrip` and `compare` end with 6 when key order alone differs. Words in the docstrings: "equal in every value; the order of keys in an object differs from the file compared, so the basis agent's prompt would show the same content in another order".
+    - 7, (c), kept and not built: the two absences, held under item 6 (the statement below).
+    - The lines:
+      - the kinds listed apart (`number_type`, `key_order`), then the differences;
+      - then, when a `key_order` or an `absent_key` is listed, one line `{"code": "counts", "key_order": N, "absent_key": M}`. The two counts are numbers, never a value of the sheet.
+    - Any difference (exit 4) and any refusal (exit 3) win over 6. A number whose type changed is no difference, and it ends with 0 as before.
+    - `from-json` writes no workbook when key order alone differs: exit 3, `not_held`, the `key_order` lines and the counts (Requests, item 4).
+
+## The statement owed by the ruling of 21:04, item 6
+
+Which code reads a DEFAULT entry with no `value` key differently from one with `value` null? I read build 29cd860 (`origin/sprint/int-gen-1`) at about 21:05 to 21:09 UTC. I searched every module of `sketch2sim/optim` outside this package for `"value" in`, `"value" not in`, `.get("value", ...)` and `["value"]`, and read the hits in the modules that read `answers.json`.
+
+- It is read differently in `spec_loop/case.py`, `absolute_pressures` (line 327).
+  - For a pressure with a gauge basis, a DEFAULT one among them, it runs `float(entry["value"])` inside `try`.
+  - It records the error's name and text in its list of the pressures left unconverted: `KeyError` for the missing key, `TypeError` for null. So the record differs.
+- It may be read differently in `spec_loop/answers.py`, `AnswerSheet.package` (line 689) and `AnswerSheet.components` (line 693).
+  - Both index `entry["value"]`: the missing key raises `KeyError`, where null gives None (for the package, the path of "not given").
+  - I have not traced whether a run hands them a DEFAULT package or component. With `known_rules`, a DEFAULT row's rule must exist in the defaults table.
+- It is read alike in:
+  - `check_answers`: `entry.get("value") is not None` gives the problem `default`;
+  - `iter_entries`, which reads no value;
+  - the basis agent's readers of the sheet: `given` (`entry.get("value") is not None`) and `_text_value`.
+- Other hits read settings rows, source-sheet lines, HYSYS reads or reaction records, not answer entries. Examples: `run_search._override`, `chain_report`, `pareto_run`, `spec_loop/answers.py` line 590, `spec_loop/stage.py` lines 4909 and 4929.
+- The limits: `reaction_step.read_reactions` (`data.get("limits") or ()`) and `run_search.py` line 2000 (`data.get("limits") or []`) read a missing `limits` and `[]` alike. I found no other reader of `limits` outside this package.
+- So (c) is not "equal for code" for the DEFAULT absence, and I have not built it (item 6: the advising session rules again).
 
 ## The review
 
@@ -191,7 +236,7 @@ From cd30bc79, on the committed files of the three development cases (equal to b
 - The converted files hold no CR.
 - They differ from the hand files only in the lines of the whole-valued floats: 7 and 1 for cs4, 2 for cs4_separation, 2 for oracle3.
 
-From b63e4c92's package (20:49 UTC, into `C:\work\w_s1_run\_out\done3`): the same exit codes, the same counts and the same places.
+From b63e4c92's package (20:49 UTC, into `C:\work\w_s1_run\_out\done3`), and again from a5b7886d's package (21:11 UTC, into `_out\done4`): the same exit codes, the same counts and the same places. No `key_order` line, and no line of counts.
 
 The numbers whose type changes (float in the hand file, int in the twin), by key:
 - cs4, `answers.json`: `values[1].value[0]`, `values[1].value[1]`, `values[1].value[2]`, `values[1].value[3]`, `values[4].value`, `values[5].value[2]`, `values[5].value[3]`.
@@ -232,4 +277,12 @@ For the custodian's task 7 (A.6), the command lines in a detached copy at the na
 - 20:48 and 20:52 UTC, in the run folder: `self-check` exit 0, ruff clean, 104 and then 105 passed. No marker stood.
 - 20:49 UTC: the done line from b63e4c92's package into `_out\done3`: unchanged.
 - 20:53 UTC: no request to W-S1 in the other branches' notes.
-- 20:56 UTC: commit b63e4c92 and this note's commit, pushed.
+- 20:56 UTC: commit b63e4c92 and this note's commit (8066e940), pushed. Message to the advising session.
+- 21:04 UTC: the advising session's ruling on my finding, by message (Decisions received).
+- 21:05 to 21:09 UTC: I read build 29cd860 for item 6's statement.
+- About 21:10 UTC: message to the advising session: the statement, (c) held, and Requests, item 4.
+- 21:08 to 21:11 UTC: (b) built: exit 6, the `key_order` lines and the counts.
+  - Four stand-in tests replace the old order test: identical files; key order alone in `roundtrip` and `compare`; `from-json`; another difference and a refusal winning over key order.
+  - Run-folder results at 21:11 UTC: `self-check` exit 0, ruff clean, 108 passed. No marker stood.
+- 21:11 UTC: the done line from a5b7886d's package into `_out\done4`: unchanged. Amendment 129 read; no marker.
+- 21:14 UTC: commit a5b7886d and this note's commit, pushed.
