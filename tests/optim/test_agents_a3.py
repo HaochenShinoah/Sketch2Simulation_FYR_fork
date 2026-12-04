@@ -169,9 +169,18 @@ def _with(change):
     "change, expected",
     [
         (lambda a: a["tradeoffs"][0].update(text="CapEx falls by 37 percent along the front."),
-         "trade-off 1: the number 37 is the value of no cell that it cites"),
+         "trade-off 1: the number 37 is the value of no cell that it cites: write the value as the "
+         "cited cell gives it, or cite its cell"),
         (lambda a: a.update(reason="Point 12 costs 17 MUSD."),
-         "reason: the number 17 is the value of no cell that it cites, and it cites none"),
+         "reason: the number 17 is the value of no cell that it cites, and it cites none: write values "
+         "only in a trade-off statement that cites their cells"),
+        # the fix named by case (amendment 103, 103.3, item 5): (a) a bare id; (b) a count read as an id
+        (lambda a: a.update(reason="Point 12 is cheaper than 11."),
+         "reason: the number 11 is written bare, and 11 is an eval id of the front: write an eval id "
+         "as 'point 11', with the word right before it"),
+        (lambda a: a["tradeoffs"][0].update(text="Of the front points 3 are strict."),
+         "trade-off 1: the number 3 right after 'points' is read as an eval id, and it is not one of the "
+         "front's (11, 12, 13, 14): an eval id must be one of the front's; a count is written in words"),
         (lambda a: a["relations"].__setitem__(
             0, {"a": "capex_MUSD", "b": "opex_MUSD_y", "direction": "agree"}),
          "makes them conflict, not agree"),
@@ -565,7 +574,8 @@ def test_a_switch_price_or_a_strict_span_passes_the_number_check_and_a_made_up_p
     t = a3.build_tables(steps, rows(), BASE)
     made_up = "Above 777 USD/tCO2e the cheapest design moves from point 34 to point 36."
     assert a3.text_problems(made_up, t, "x", price) == [
-        "x: the number 777 is the value of no cell that it cites; write an eval id as 'point N'"]
+        "x: the number 777 is the value of no cell that it cites: write the value as the cited cell "
+        "gives it, or cite its cell"]
     answer = {"tradeoffs": [{"text": made_up, "cites": [
         {"table": "carbon_steps", "key": "1.switch_price_USD_tCO2e", "value": 777.0}]}],
         "relations": [], "recommended_eval_id": 36, "reason": "Point 36 has the least CO2e."}
@@ -615,11 +625,34 @@ def test_the_format_2_prompt_holds_the_new_flags_line_and_the_two_lines_word_for
 
 # -- each written number tied to a cell that the same statement cites (amendment 98, 98.3, item 4) --
 
-NOT_CITED = "is the value of no cell that it cites; write an eval id as 'point N'"
+NOT_CITED = "is the value of no cell that it cites: write the value as the cited cell gives it, or cite its cell"
 NONE_CITED = (
     "is the value of no cell that it cites, and it cites none: write values only in a trade-off "
-    "statement that cites their cells; write an eval id as 'point N'"
+    "statement that cites their cells"
 )
+"""Case (c) of amendment 103, 103.3, item 5: any other number, in a text that cites cells or
+in one that cites none (the reason)."""
+
+
+def bare_id(where: str, written: str, cited: bool = False) -> str:
+    """Case (a) of amendment 103, 103.3, item 5: a bare integer that is an eval id of the front."""
+    number = written.replace(",", "")
+    fix = "write it as the cited cell gives it, or cite its cell" if cited else (
+        "write it only in a trade-off statement that cites its cell")
+    return (f"{where}: the number {written} is written bare, and {number} is an eval id of the front: "
+            f"write an eval id as 'point {number}', with the word right before it; if {written} is a "
+            f"value, not an id, {fix}")
+
+
+def count_as_id(where: str, written: str, word: str, front: str, cited: bool = False) -> str:
+    """Case (b) of amendment 103, 103.3, item 5: an integer right after a plural id word that is
+    no eval id of the front."""
+    cite = "cited" if cited else "cited in a trade-off statement"
+    lower = word.lower()
+    return (f"{where}: the number {written} right after '{word}' is read as an eval id, and it is not "
+            f"one of the front's ({front}): an eval id must be one of the front's; a count is written "
+            f"in words, or {cite} and written before the word ('{written} {lower}', not "
+            f"'{lower} {written}')")
 RULE_LINES = (
     "- Each trade-off statement cites the cells it rests on: table, key and the value as the table "
     "gives it. Every number you write in a statement, counts included, must be the value of a cell "
@@ -659,29 +692,51 @@ def test_an_id_written_as_a_points_id_needs_no_cite(folder, text):
     assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x") == []
 
 
-NOT_ON_FRONT = "is not a verified point of the front (11, 12, 13, 14)"
+FRONT_IDS = "11, 12, 13, 14"
+NOT_ON_FRONT = f"is not a verified point of the front ({FRONT_IDS})"
+"""An id written after a singular id word, or as a later item of a list, that is no eval id of
+the front: this message is not changed by amendment 103, 103.3, item 5."""
 
 
 @pytest.mark.parametrize(
     "text, problems",
     [
-        ("A payback of 12 years.", [f"x: the number 12 {NONE_CITED}"]),  # 12 is a point's id
-        ("Choose 12 over 11.", [f"x: the number 12 {NONE_CITED}", f"x: the number 11 {NONE_CITED}"]),
-        ("Point 12 and 13 are cheap.", [f"x: the number 13 {NONE_CITED}"]),  # one point: no list
-        ("For points 11 and 12, 14 MUSD more buys nothing.", [f"x: the number 14 {NONE_CITED}"]),
+        ("A payback of 12 years.", [bare_id("x", "12")]),  # 12 is a point's id
+        ("Choose 12 over 11.", [bare_id("x", "12"), bare_id("x", "11")]),
+        ("Point 12 and 13 are cheap.", [bare_id("x", "13")]),  # one point: no list
+        ("For points 11 and 12, 14 MUSD more buys nothing.", [bare_id("x", "14")]),
         ("At points 11, 12, 14 MUSD more buys nothing.",  # no "and" or "or": no list
-         [f"x: the number 12 {NONE_CITED}", f"x: the number 14 {NONE_CITED}"]),
-        ("points 11 to 14", [f"x: the number 14 {NONE_CITED}"]),  # a range is no list
-        ("#12 is the knee", [f"x: the number 12 {NONE_CITED}"]),
+         [bare_id("x", "12"), bare_id("x", "14")]),
+        ("points 11 to 14", [bare_id("x", "14")]),  # a range is no list
+        ("#12 is the knee", [bare_id("x", "12")]),
         ("Points 11 and 12.5", [f"x: the number 12.5 {NONE_CITED}"]),
         ("Points 11 and 15 have the lowest OpEx.", [f"x: point 15 {NOT_ON_FRONT}"]),
         ("Points 11 and 2 more.", [f"x: point 2 {NOT_ON_FRONT}"]),
         ("point 15 is not verified.", [f"x: point 15 {NOT_ON_FRONT}"]),
         ("eval 99", [f"x: point 99 {NOT_ON_FRONT}"]),
+        # an integer right after a plural id word that is no id of the front (the skeptic's case)
+        ("Of the front points 3 are strict.", [count_as_id("x", "3", "points", FRONT_IDS)]),
+        ("Points 15 and 11 have the lowest OpEx.", [count_as_id("x", "15", "Points", FRONT_IDS)]),
+        ("eval ids 2", [count_as_id("x", "2", "eval ids", FRONT_IDS)]),
     ],
 )
 def test_an_integer_counts_as_an_id_only_where_it_is_written_as_a_points_id(folder, text, problems):
     assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x") == problems
+
+
+def test_the_message_on_a_refusal_names_the_fix_by_case(folder):
+    """Amendment 103, 103.3, item 5, in a statement that cites cells: (a) a bare integer that is
+    an eval id of the front; (b) an integer right after a plural id word that is no eval id of
+    the front; (c) any other number. Only the messages change: each refused number still gives
+    one problem, and an accepted text stays accepted."""
+    t = a3.build_tables(folder, rows(), BASE)
+    cites = [{"table": "front", "key": "12.capex_MUSD", "value": 12.3456}]
+    assert a3.text_problems("Point 12 costs 12.35 MUSD, less than 11.", t, "x", cites) == [
+        bare_id("x", "11", cited=True)]
+    assert a3.text_problems("Of the front points 3 are strict.", t, "x", cites) == [
+        count_as_id("x", "3", "points", FRONT_IDS, cited=True)]
+    assert a3.text_problems("CapEx falls by 37 percent.", t, "x", cites) == [f"x: the number 37 {NOT_CITED}"]
+    assert a3.text_problems("Point 12 costs 12.35 MUSD.", t, "x", cites) == []
 
 
 def test_an_id_cell_stands_for_no_number_written_bare(tmp_path):
@@ -693,7 +748,7 @@ def test_an_id_cell_stands_for_no_number_written_bare(tmp_path):
     assert a3.text_problems("The selection recommends point 180.", t, "x", chosen) == []
     for written in ("180", "181"):  # 181 also lies within 1 % of 180
         assert a3.text_problems(f"The selection recommends {written}.", t, "x", chosen) == [
-            f"x: the number {written} {NOT_CITED}"]
+            bare_id("x", written, cited=True)]
     # the order's case: the CapEx written beside point 180 is point 181's
     own = [{"table": "front", "key": "180.capex_MUSD", "value": 14.2}]
     assert a3.text_problems("Point 180 costs 15.5 MUSD.", t, "x", own) == [
@@ -703,7 +758,7 @@ def test_an_id_cell_stands_for_no_number_written_bare(tmp_path):
     steps = a3.build_tables(write_front(tmp_path / "steps", STEP_POINTS), rows(), BASE)
     step = [{"table": "carbon_steps", "key": f"0.{name}", "value": value}
             for name, value in (("from_eval_id", 32), ("to_eval_id", 34), ("switch_price_USD_tCO2e", 375.0))]
-    for price, problems in (("375", []), ("34", [f"x: the number 34 {NOT_CITED}"])):
+    for price, problems in (("375", []), ("34", [bare_id("x", "34", cited=True)])):
         text = f"The cheapest design changes from point 32 to point 34 at {price} USD/tCO2e."
         assert a3.text_problems(text, steps, "x", step) == problems
 
@@ -728,17 +783,17 @@ def test_an_id_above_999_may_be_written_with_a_thousands_comma(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "reason, numbers",
+    "reason, problems",
     [
-        ("Point 12 is the knee among the 4 verified points.", ["4"]),
-        ("Point 12 is the knee; it costs 12.35 MUSD.", ["12.35"]),
-        ("Choose 12 over 11.", ["12", "11"]),
+        ("Point 12 is the knee among the 4 verified points.", [f"reason: the number 4 {NONE_CITED}"]),
+        ("Point 12 is the knee; it costs 12.35 MUSD.", [f"reason: the number 12.35 {NONE_CITED}"]),
+        ("Choose 12 over 11.", [bare_id("reason", "12"), bare_id("reason", "11")]),
+        ("Of the front points 3 are strict.", [count_as_id("reason", "3", "points", FRONT_IDS)]),
     ],
 )
-def test_the_reason_cites_no_cell_so_it_writes_no_number_but_ids(folder, reason, numbers):
+def test_the_reason_cites_no_cell_so_it_writes_no_number_but_ids(folder, reason, problems):
     t = a3.build_tables(folder, rows(), BASE)
-    assert a3.check_answer({**good(), "reason": reason}, t)[1] == [
-        f"reason: the number {n} {NONE_CITED}" for n in numbers]
+    assert a3.check_answer({**good(), "reason": reason}, t)[1] == problems
     ids_only = {**good(), "reason": "Point 12 is the knee; point 11 is TAC-minimal."}
     assert a3.check_answer(ids_only, t)[1] == []
 

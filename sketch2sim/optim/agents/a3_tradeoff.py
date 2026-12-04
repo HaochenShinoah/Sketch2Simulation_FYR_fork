@@ -567,13 +567,16 @@ def _integer(written: str) -> int | None:
     return int(digits) if digits.isdigit() else None
 
 
-def _numbers_and_ids(text: str) -> list[tuple[str, bool]]:
+def _numbers_and_ids(text: str) -> list[tuple[str, bool, str | None]]:
     """Each number written in ``text``, in order, with whether it is written as a point's id:
     an integer right after an id word (:data:`_ID_WORD`), or an item of a list after a plural
-    id word whose last item follows "and" or "or" ("points 12, 13 and 14")."""
+    id word whose last item follows "and" or "or" ("points 12, 13 and 14"). The third field is
+    the plural id word as written where the number stands right after it, else ``None``: it
+    only names the fix in the message on a refusal (amendment 103, 103.3, item 5)."""
     text = text or ""
     tokens = sorted([*_NUMBER.finditer(text), *_FROM_THE_POINT.finditer(text)], key=lambda m: m.start())
     as_id = [False] * len(tokens)
+    plural: list[str | None] = [None] * len(tokens)
     for i, token in enumerate(tokens):
         head = None if _integer(token.group()) is None else _ID_WORD.search(text[: token.start()])
         if head is None:
@@ -581,6 +584,7 @@ def _numbers_and_ids(text: str) -> list[tuple[str, bool]]:
         as_id[i] = True
         if not _PLURAL.fullmatch(head.group("word")):
             continue
+        plural[i] = head.group("word")
         end = token.end()
         for j in range(i + 1, len(tokens)):
             gap, item = text[end : tokens[j].start()], tokens[j]
@@ -592,7 +596,7 @@ def _numbers_and_ids(text: str) -> list[tuple[str, bool]]:
             if not _LIST_COMMA.fullmatch(gap):
                 break
             end = item.end()
-    return [(token.group(), flag) for token, flag in zip(tokens, as_id, strict=True)]
+    return [(token.group(), flag, word) for token, flag, word in zip(tokens, as_id, plural, strict=True)]
 
 
 def text_problems(
@@ -601,7 +605,13 @@ def text_problems(
     """The number check on one text (amendment 98, 98.3, item 4). A number written as a
     point's id (:func:`_numbers_and_ids`) must be an eval id of the front. Every other number
     must be the value of a cell that ``cites`` names (:func:`matches`); an id cell stands for
-    no number written bare. The reason cites no cell, so it may write no number but ids."""
+    no number written bare. The reason cites no cell, so it may write no number but ids.
+
+    Each refusal's message names its fix by case (amendment 103, 103.3, item 5): (a) a bare
+    integer that is an eval id of the front is written "point N"; (b) an integer right after a
+    plural id word that is no eval id of the front is either an id of the front or a count,
+    written in words or cited; (c) any other number is written as the cited cell gives it, or
+    its cell is cited. The messages alone differ by case: what is refused does not."""
     values = [
         cell.value
         for cite in cites
@@ -609,23 +619,44 @@ def text_problems(
         and (cell := tables.cell(str(cite.get("table")), str(cite.get("key")))) is not None
         and not cell.is_id
     ]
+    front = ", ".join(map(str, tables.front_ids))
     problems = []
-    for written, as_id in _numbers_and_ids(text):
+    for written, as_id, plural in _numbers_and_ids(text):
+        number = _integer(written)
         if as_id:
-            if _integer(written) not in tables.front_ids:
+            if number in tables.front_ids:
+                continue
+            if plural is None:
+                problems.append(f"{where}: point {written} is not a verified point of the front ({front})")
+            else:  # (b)
+                word = plural.lower()
                 problems.append(
-                    f"{where}: point {written} is not a verified point of the front "
-                    f"({', '.join(map(str, tables.front_ids))})"
+                    f"{where}: the number {written} right after '{plural}' is read as an eval id, and it is "
+                    f"not one of the front's ({front}): an eval id must be one of the front's; a count is "
+                    f"written in words, or {'cited' if cites else 'cited in a trade-off statement'} and "
+                    f"written before the word ('{written} {word}', not '{word} {written}')"
                 )
-        elif not any(matches(written, value) for value in values):
+        elif any(matches(written, value) for value in values):
+            continue
+        elif number in tables.front_ids:  # (a)
+            problems.append(
+                f"{where}: the number {written} is written bare, and {number} is an eval id of the front: "
+                f"write an eval id as 'point {number}', with the word right before it; if {written} is a "
+                "value, not an id, "
+                + (
+                    "write it as the cited cell gives it, or cite its cell"
+                    if cites
+                    else "write it only in a trade-off statement that cites its cell"
+                )
+            )
+        else:  # (c)
             problems.append(
                 f"{where}: the number {written} is the value of no cell that it cites"
                 + (
-                    ""
+                    ": write the value as the cited cell gives it, or cite its cell"
                     if cites
                     else ", and it cites none: write values only in a trade-off statement that cites their cells"
                 )
-                + "; write an eval id as 'point N'"
             )
     return problems
 
