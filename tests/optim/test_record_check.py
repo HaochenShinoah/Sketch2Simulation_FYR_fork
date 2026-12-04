@@ -575,6 +575,36 @@ def test_a_resume_must_be_the_same_command(tmp_path):
     assert "2 commits" in details(result, 1)
 
 
+def test_a_resume_must_keep_a4_s_caps_and_the_restart_limits(tmp_path):
+    """Amendment 84, 84.4, item 5: a resume of a run of record with A4's call cap lowered
+    (which silences A4, as its observer rebuilds the calls made), with another wall cap of
+    A4, or with other restart limits fails item 1, each by its key; a value left to the
+    code's default (None) differs from a value given; the same caps pass."""
+    caps = {"restart_limit": 12, "restart_wait_step_s": 30, "a4_max_calls": 30, "a4_wall_cap_s": 1000}
+
+    def resumed(name, **changed):
+        record = Record(tmp_path / name)
+
+        def resume(data):
+            first = data["invocations"][0]
+            launcher = {**first["launcher"], **caps}
+            data["invocations"][0] = {
+                **first, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**first, "launcher": {**launcher, **changed}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    assert "not the same command" not in details(resumed("same"), 1)
+    for key, value in (("a4_max_calls", 4), ("a4_wall_cap_s", 600), ("restart_limit", 6),
+                       ("restart_wait_step_s", None)):
+        result = resumed(key, **{key: value})
+        assert statuses(result)[1] == "fail", key
+        assert f"invocation 2 is not the same command: {key} differ" in details(result, 1)
+
+
 # -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------
 
 

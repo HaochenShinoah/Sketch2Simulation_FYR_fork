@@ -26,7 +26,9 @@ folder and the seed, and no setting whose provenance is the launcher's), a wall 
 of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
 (:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
-the run's count of searched variables and the workbook's value, and no other.
+the run's count of searched variables and the workbook's value, and no other. A resume is
+the same command: item 1 compares the launcher's records of every invocation, A4's caps
+and the restart limits included (amendment 84, 84.4, item 5).
 
 Then it follows the hash chain (STRUCTURE.md, 3.3; brief A-S1, intake, task 4) from the
 search back to the drawing, one line per link: links 10, 8 and 7 (the base folder the
@@ -445,10 +447,15 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
     problems.extend(_initial_design_problems(f))
+    # a resume is the same command: the launcher's records as given, A4's caps and the restart
+    # limits included, where None (the code's own default) differs from a value given
+    # (amendment 84, 84.4, item 5: a resume with A4's call cap lowered silences A4, as its
+    # observer rebuilds the calls made from a4_events.jsonl)
     same = (
         "arm", "seed", "agents", "live_llm", "try_of_record", "deadline_min", "costing",
         "verify_front", "plain_base_sha256", "base_sha256", "workbook_sha256", "code_commit",
         "overrides", "crash_drill",
+        "restart_limit", "restart_wait_step_s", "a4_max_calls", "a4_wall_cap_s",
     )
     for n, record in enumerate(f.launchers[1:], 2):
         differ = [k for k in same if record.get(k) != f.launchers[0].get(k)]
