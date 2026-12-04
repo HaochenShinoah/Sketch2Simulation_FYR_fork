@@ -3388,3 +3388,423 @@ def test_a4s_summary_names_the_restart_limit_it_is_shown_and_where_it_came_from(
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["restart_limit"] == {"value": shown, "source": source}
     assert summary["format"] == monitor.SUMMARY_FORMAT  # an added key; the format stays
+
+
+# -- the planned restart of HYSYS, the recycle (Haochen's word of 4 December, 00:19:
+# amendment 60, 60.9; the design in amendment 59, 59.4, items 3 and 4) -----------------
+#
+# The frozen hysys/session.py gets the count of reopens in one process
+# (opens_since_start: raised in open() once Activate has returned, set to 0 in start()
+# once the own process is identified) and recycle(): it ends the own process and
+# starts a new one, only while the census shows the own process running with its start
+# time. It returns False, and does nothing at all, when the own process is not found
+# running, so that a crash between two rows is still met by E1 as a crash (A-S3's
+# change 1 of its answer at 1bff9c4). A Quit that fails or that the watchdog ends is
+# not a recycle: the process is ended, no new one is started, and SessionTimeout sends
+# it down G1's path (the review's S1). No limit, no wait, and the count of restarts in
+# a row is not touched. E1 decides when to call it and opens the case itself
+# afterwards (A-S2's part).
+
+
+def _recycling_session(factory_options=None, **options):
+    from .test_hysys_session import DEAD, Factory, FakeTable, make_session
+
+    table = FakeTable(DEAD)
+    factory = Factory(table, **(factory_options or {}))
+    session, events = make_session(table, factory, **options)
+    return session, events, table, factory
+
+
+def _names(events):
+    return [event for event, _ in events]
+
+
+def test_the_count_of_reopens_rises_with_each_open_and_starts_again_at_each_start():
+    session, events, _, _ = _recycling_session()
+    assert session.opens_since_start == 0 and type(session.opens_since_start) is int
+    session.start()
+    assert session.opens_since_start == 0
+    for n in (1, 2, 3):
+        session.open("base.hsc")
+        assert session.opens_since_start == n
+    session.restart()  # a new process, and its case reopened once
+    assert session.opens_since_start == 1
+    assert session.recycle() is True
+    assert session.opens_since_start == 0
+    # the records keep their keys: the count goes into neither "open" nor "start"
+    assert {tuple(sorted(r)) for e, r in events if e == "open"} == {("path",)}
+    assert {tuple(sorted(r)) for e, r in events if e == "start"} == {
+        ("pid", "seconds", "started")
+    }
+
+
+def test_an_open_that_fails_is_not_counted():
+    from .test_hysys_session import ComError
+
+    session, _, _, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    cases = factory.apps[0].SimulationCases
+
+    def refused(path):
+        raise ComError("HYSYS refused the case")
+
+    cases.Open = refused
+    with pytest.raises(ComError):
+        session.open("other.hsc")
+
+    class NotActivated:
+        def Activate(self):  # noqa: N802 - COM member name
+            raise ComError("the case could not be activated")
+
+    cases.Open = lambda path: NotActivated()
+    with pytest.raises(ComError):
+        session.open("other.hsc")
+    assert session.opens_since_start == 1
+
+
+def test_the_recycle_ends_its_own_process_starts_a_new_one_and_leaves_the_case_closed():
+    session, events, table, factory = _recycling_session()
+    session.start()
+    for _ in range(3):
+        session.open("base.hsc")
+    seen = len(events)
+    assert session.recycle() is True
+    assert 5001 not in table.threads and not table.kill_calls  # its Quit ended it
+    assert session.app is factory.apps[1] and session.own_pid == 5002
+    assert session.own_started == table.started[5002]
+    assert session.case is None and session.held is False
+    # case_path is kept, as a restart keeps it
+    assert session.case_path == Path("base.hsc").resolve()
+    # the new HYSYS has opened nothing: E1 opens the case
+    assert factory.apps[1].log == []
+    new = events[seen:]
+    # the start comes beside ended entries
+    assert _names(new) == ["recycle", "ended_listed", "start"]
+    assert new[0][1] == {"opens": 3, "quit": True, "killed": False, "pid": 5001}
+    assert new[2][1]["pid"] == 5002 and new[2][1]["started"] == table.started[5002]
+    session.open("base.hsc")  # E1's open after the recycle counts from 1 again
+    assert session.opens_since_start == 1 and events[-1][0] == "open"
+
+
+def test_the_recycle_checks_no_limit_waits_nothing_and_leaves_the_restarts_in_a_row():
+    from sketch2sim.optim.hysys import RestartLimit
+
+    session, events, _, _ = _recycling_session(restart_wait_step_s=30.0)
+    session.start()
+    session.open("base.hsc")
+    for _ in range(3):
+        session.restart()  # three in a row: a fourth is refused (3 by default)
+    assert session.restarts_without_solve == 3
+    before = session._clock()
+    assert session.recycle() is True  # a restart here would be refused
+    assert session._clock() == before  # nothing was waited
+    assert session.restarts_without_solve == 3  # neither counted nor started again
+    assert "restart_limit" not in _names(events)
+    assert _names(events).count("restart_wait") == 2  # the restarts' own waits only
+    with pytest.raises(RestartLimit):
+        session.restart()  # the recycle did not stand in for a completed solve
+
+
+def test_the_recycle_starts_through_the_sessions_own_start():
+    """The launcher's session overrides ``start`` (the start under the run's watchdog);
+    the recycle's start goes through the override, as the restart's does."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    from .test_hysys_session import DEAD, Clock, Factory, FakeTable, Timers
+
+    starts = []
+
+    class Watched(HysysSession):
+        def start(self):
+            starts.append(len(starts) + 1)
+            super().start()
+
+    table = FakeTable(DEAD)
+    clock = Clock()
+    session = Watched(
+        table, Factory(table), sleep=clock.sleep, clock=clock, timer=Timers()
+    )
+    session.start()
+    session.open("base.hsc")
+    assert session.recycle() is True
+    assert starts == [1, 2] and session.own_pid == 5002
+
+
+def test_a_recycle_whose_quit_leaves_the_process_kills_only_its_own():
+    session, events, table, _ = _recycling_session({"quit_ends": False})
+    session.start()
+    session.open("base.hsc")
+    started = session.own_started
+    assert session.recycle() is True
+    assert table.kill_calls == [(5001, started)] and table.killed == [5001]
+    assert table.threads[16716] == 0 and table.threads[24848] == 0  # listed, untouched
+    record = {"opens": 1, "quit": True, "killed": True, "pid": 5001}
+    assert ("recycle", record) in events
+    assert session.own_pid == 5002
+
+
+@pytest.mark.parametrize("how", ["ended", "gone", "reused", "timed_out", "quit"])
+def test_a_dead_own_process_is_not_recycled(how):
+    """Change 1 of A-S3's answer (1bff9c4): a HYSYS that died between two rows (the
+    crash drill's kill, a real crash) is met by E1's next COM call, which takes the
+    crash path. A recycle due at that row must not hide it: it finds the own process
+    not running, ends nothing, starts nothing, writes nothing and returns False."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    from .test_hysys_session import START, ComError
+
+    session, events, table, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    if how == "ended":  # killed, and still listed with no thread
+        table.threads[5001] = 0
+    elif how == "gone":
+        table.leave(5001)
+    elif how == "reused":  # the PID is another process's now
+        table.leave(5001)
+        table.spawn(5001, started=START + 999)
+    elif how == "timed_out":  # a deadline killed it: the session holds no application
+        with pytest.raises(SessionTimeout):
+            with session.deadline(60.0):
+                session._timer.made[-1].fire()
+                raise ComError("the RPC server is unavailable")
+    else:
+        session.quit()
+    app, pid = session.app, session.own_pid
+    kills, seen = list(table.kill_calls), list(events)
+    assert session.recycle() is False
+    assert events == seen  # no record at all
+    assert session.app is app and session.own_pid == pid
+    assert table.kill_calls == kills and len(factory.apps) == 1
+    assert factory.apps[0].quit_calls == (1 if how == "quit" else 0)
+
+
+@pytest.mark.parametrize("fault", ["listing", "thread_count", "start_time"])
+def test_a_census_that_cannot_tell_recycles_nothing(fault):
+    """Only a census that shows the own process running with its start time lets the
+    recycle end it (decision 16 and the crash drill read it so). A census that cannot
+    tell gives False: nothing is ended or started, and E1 opens the case as today."""
+    session, events, table, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    if fault == "listing":
+        table.fail_list = True
+    elif fault == "thread_count":
+        table.fail_threads = True
+    else:
+        table.started[5001] = None
+    seen = list(events)
+    assert session.recycle() is False
+    assert events == seen and session.app is factory.apps[0] and session.own_pid == 5001
+    assert not table.kill_calls and factory.apps[0].quit_calls == 0
+    assert len(factory.apps) == 1
+
+
+def test_a_session_that_never_started_recycles_nothing():
+    session, events, _, factory = _recycling_session()
+    assert session.recycle() is False
+    assert events == [] and factory.apps == [] and session.app is None
+
+
+def test_a_recycle_whose_start_is_refused_raises_with_no_application():
+    from sketch2sim.optim.hysys import StartRefused
+
+    session, events, table, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    table.spawn(7777)  # a foreign HYSYS: the start check of decision 16 refuses
+    with pytest.raises(StartRefused, match=r"is running \(PID 7777\)"):
+        session.recycle()
+    assert session.app is None and session.case is None and session.own_pid is None
+    assert 5001 not in table.threads and not table.kill_calls
+    assert 7777 in table.running()
+    assert len(factory.apps) == 1 and session.restarts_without_solve == 0
+    assert _names(events)[-2:] == ["recycle", "refused"]
+
+
+def test_a_recycle_whose_start_times_out_raises_with_no_application():
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    from .test_hysys_session import DEAD, Factory, FakeTable, Timers, make_session
+
+    table = FakeTable(DEAD)
+    timers = Timers()
+    factory = Factory(table)
+
+    def dispatch(prog_id):
+        app = factory(prog_id)
+        if app.pid != 5001:
+            # the start timer acted just before DispatchEx returned
+            timers.made[-1].fire()
+        return app
+
+    session, events = make_session(table, dispatch, timer=timers)
+    session.start()
+    session.open("base.hsc")
+    with pytest.raises(SessionTimeout, match="nothing was killed"):
+        session.recycle()
+    assert session.app is None and session.own_pid is None
+    assert table.running() == {5002} and not table.kill_calls  # left for the host check
+    assert factory.apps[1].quit_calls == 0
+    ends = ["recycle", "ended_listed", "start_timeout", "start_failed"]
+    assert _names(events)[-4:] == ends
+
+
+def test_a_recycle_whose_own_process_cannot_be_ended_is_the_error_exit():
+    session, events, table, factory = _recycling_session({"quit_ends": False})
+    session.start()
+    session.open("base.hsc")
+    table.kill_fails = True
+    with pytest.raises(SessionError, match="could not be ended"):
+        session.recycle()
+    event, record = events[-1]
+    assert event == "recycle" and record["opens"] == 1
+    assert record["killed"] is False and "still running" in record["error"]
+    # the PID is kept, so that quit() tries again
+    assert session.app is None and session.own_pid == 5001
+    assert len(factory.apps) == 1 and session.restarts_without_solve == 0
+
+
+@pytest.mark.parametrize("how", ["dying", "died"])
+def test_a_recycle_whose_quit_fails_starts_nothing_and_is_left_to_g1(how):
+    """S1 of A-S3's review of this part: a process that the census shows running but
+    whose Quit fails was not healthy (a crash that Windows still holds open, or a death
+    between the census and the Quit). The recycle ends it, starts no new HYSYS and
+    raises SessionTimeout, which E1 sends down G1's path: its restart is counted and
+    reopens the case."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    from .test_hysys_session import ComError
+
+    session, events, table, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    started, app = session.own_started, factory.apps[0]
+
+    def failing_quit():
+        app.quit_calls += 1
+        if how == "died":
+            table.leave(5001)  # it died between the census and the Quit
+        raise ComError("the RPC server is unavailable")
+
+    app.Quit = failing_quit
+    with pytest.raises(SessionTimeout, match="no new HYSYS was started"):
+        session.recycle()
+    event, record = events[-1]
+    assert event == "recycle" and "by" not in record and record["opens"] == 1
+    assert record["quit"] == "ComError: the RPC server is unavailable"
+    assert record["killed"] is (how == "dying")
+    assert table.kill_calls == ([(5001, started)] if how == "dying" else [])
+    assert session.app is None and session.case is None and session.own_pid is None
+    assert len(factory.apps) == 1 and 5001 not in table.running()
+    assert session.case_path == Path("base.hsc").resolve()
+    assert session.restarts_without_solve == 0
+    # G1's path: its restart is counted, starts HYSYS and reopens the case
+    session.restart()
+    assert session.restarts_without_solve == 1 and session.own_pid == 5002
+    assert session.case is not None and session.opens_since_start == 1
+
+
+@pytest.mark.parametrize("quit_returns", [False, True])
+def test_a_recycle_whose_quit_the_watchdog_ends_starts_nothing_and_is_left_to_g1(
+    quit_returns,
+):
+    """A Quit that has not returned within ``quit_wait_s`` is a fault for G1, not a
+    recycle (A-S2's answer, (a) 2): the watchdog kills the process, the record says
+    ``by: "watchdog"``, no new HYSYS is started, and SessionTimeout is raised."""
+    from sketch2sim.optim.hysys import SessionTimeout
+
+    from .test_hysys_session import ComError
+
+    session, events, table, factory = _recycling_session()
+    session.start()
+    session.open("base.hsc")
+    started, app = session.own_started, factory.apps[0]
+
+    def hung_quit():
+        app.quit_calls += 1
+        session._timer.made[-1].fire()  # the Quit watchdog kills the hung process
+        if not quit_returns:
+            raise ComError("the RPC server is unavailable")
+
+    app.Quit = hung_quit
+    with pytest.raises(SessionTimeout, match="killed by the watchdog"):
+        session.recycle()
+    event, record = events[-1]
+    assert event == "recycle" and record["by"] == "watchdog"
+    assert record["killed"] is True
+    quit = True if quit_returns else "ComError: the RPC server is unavailable"
+    assert record["quit"] == quit
+    assert table.kill_calls == [(5001, started)]
+    assert session.app is None and session.own_pid is None and len(factory.apps) == 1
+
+
+@pytest.mark.parametrize("k", [1, 3, 25])
+def test_with_e1s_rule_each_process_makes_k_opens_before_its_planned_restart(k):
+    """The count includes the first open after a start (the advising session's question
+    of about 01:15 on 4 December). E1 (A-S2's part) calls recycle() before a reopen when
+    opens_since_start >= K, so each process makes exactly K opens: the record
+    ``recycle`` comes after the K-th ``open`` of the old process and names ``opens`` K,
+    and the next ``open`` is the first of the new process."""
+    session, events, _, _ = _recycling_session()
+    session.start()
+    for _ in range(3 * k + 1):
+        if session.opens_since_start >= k:  # E1's rule, before the reopen
+            assert session.recycle() is True
+        session.open("base.hsc")
+    opens_per_process = []
+    for event, _ in events:
+        if event == "start":
+            opens_per_process.append(0)
+        elif event == "open":
+            opens_per_process[-1] += 1
+    assert opens_per_process == [k, k, k, 1]
+    assert [r["opens"] for e, r in events if e == "recycle"] == [k, k, k]
+    assert session.opens_since_start == 1
+
+
+@pytest.mark.parametrize("how", ["quits", "stays_after_quit", "killed_before"])
+def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
+    """The fake E1 tests that open more than 25 cases in one process (among them
+    test_pareto_verification.py and test_engine_four_phase.py) hold a real HysysSession
+    over FakeHysys: the backend's own process table, which lists the two dead entries
+    16716 and 24848 (machine A's, no thread), its dispatch and its virtual clock. The
+    suite's autouse guard refuses the real Windows process table and DispatchEx. There
+    the recycle is a planned restart inside the fake. It quits its own fake process,
+    kills it only by its own PID and start time when it stays, and starts a new one.
+    With its own process already killed, it returns False with nothing ended and nothing
+    started. 16716 and 24848 are never passed to a kill."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    with pytest.raises(fake.RealHysysRefused):
+        HysysSession()  # the real Windows process table is refused under the guard
+    backend = fake.FakeHysys(quit_frees=how != "stays_after_quit")
+    kills = []
+    real_kill = backend.table.kill
+
+    def watched_kill(pid, started):
+        kills.append(pid)
+        return real_kill(pid, started)
+
+    backend.table.kill = watched_kill
+    base = backend.add_case("C:/fake/recycle_base.hsc")
+    session = backend.session()
+    assert session.processes is backend.table
+    session.start()
+    session.open(base)
+    first, started, made = session.own_pid, session.own_started, backend.next_pid
+    if how == "killed_before":  # the crash drill's kill, between two rows
+        backend.table.kill(first, started)
+        kills.clear()
+        assert session.recycle() is False
+        assert backend.next_pid == made and kills == []  # nothing started or ended
+        assert session.own_pid == first
+    else:
+        assert session.recycle() is True
+        assert session.own_pid == backend.pid != first
+        assert kills == ([first] if how == "stays_after_quit" else [])
+        assert backend.table.killed == kills
+    for dead in (16716, 24848):
+        assert backend.table.processes[dead].threads == 0  # listed, never killed
+    assert 16716 not in kills and 24848 not in kills
