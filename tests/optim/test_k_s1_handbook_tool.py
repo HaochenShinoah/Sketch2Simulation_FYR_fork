@@ -242,8 +242,9 @@ def test_two_cards_without_an_id_refuse_only_themselves(files):
 def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
     """The readers on build 29cd860 (f_code-6, the second test): a line of the source list
     with a source and no locator_prefix gives one problem line, and its file and line stand
-    in ``refused_lines`` as e_ktool1 rules (amendment 128.3, item 3: the log names each line
-    of the fixed list that covers no card), with no value of the line; the cards stay."""
+    in ``refused_lines`` as e_ktool1 rules (amendment 128, section 3, item 3: the log names
+    each line of the fixed list that covers no card), with no value of the line; the cards
+    stay."""
     with open(files[1], "a", encoding="utf-8", newline="") as handle:
         handle.write(f"{hb.STAND_IN_SOURCE},,1,0,0,a made-up line\n")
     loaded = hb.load_cards(*files)
