@@ -1140,7 +1140,7 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
                            "passes_end", "time_stop", "settled", "beds", "sizings_met", "met"}
     assert all(set(b) == LOOP_BED_KEYS | added | {rs.BOUND_GAP_KEY} for b in result["beds"])  # 127.4, item 1
     for p in result["passes"]:
-        assert set(p) == {"pass", "beds", "trials", "off", "after"}
+        assert set(p) == {"pass", "beds", "trials", "releases", "off", "after"}  # releases: the readers' r_121-3
         # since (B) of the advising session's word of 15:32 UTC on 4 Dec each pass's bed entry says whether the
         # lengths read past the limit in earlier passes lapsed (``bound_lapsed``: None, or the length and its reads)
         assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "bound_lapsed", rs.BOUND_GAP_KEY} | added
@@ -1830,13 +1830,16 @@ class _UsedUp(h.StepFakeHysys):
     holds none of it keeps its exit at its inlet temperature, and one that holds a trace keeps it there to within the
     trace's heat. ``side_feed``: the bed (by its index) whose link takes in that flow of the base component.
     ``left_from``: from that release on, the share left is the second number. ``side_from``: from that release on,
-    ``side_feed`` is the second item. Fixture numbers, not HYSYS results."""
+    ``side_feed`` is the second item. ``heat_from``: at that release the feed's temperature rises by the second number
+    (K) and each link's cooling by as much, so that of two beds only the first one's exit moves. Fixture numbers, not
+    HYSYS results."""
 
     RISE_K_S_PER_KMOL = 1000.0
     left = 0.0
     side_feed: tuple[int, float] | None = None
     left_from: tuple[int, float] | None = None
     side_from: tuple[int, tuple[int, float]] | None = None
+    heat_from: tuple[int, float] | None = None
 
     def step_solve(self) -> None:
         self.step_releases += 1
@@ -1844,6 +1847,10 @@ class _UsedUp(h.StepFakeHysys):
             self.left = self.left_from[1]
         if self.side_from is not None and self.step_releases >= self.side_from[0]:
             self.side_feed = self.side_from[1]
+        if self.heat_from is not None and self.step_releases == self.heat_from[0]:
+            feed = self.step_case.Flowsheet.MaterialStreams.items[self.step_beds[0][1]]
+            feed.set(feed.T + self.heat_from[1], feed.P, dict(feed.flows))
+            self.link_cooling_K += self.heat_from[1]
         streams = self.step_case.Flowsheet.MaterialStreams.items
         for i, (name, inlet, outlet) in enumerate(self.step_beds):
             bed, source = self.step_case.Flowsheet.Operations.items[name], streams[inlet]
@@ -2431,13 +2438,13 @@ def test_a_volume_reference_from_the_caller_sets_the_cap_in_every_pass_of_mode_c
 
 
 def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None, params=None,
-                 reactions=None, block_class=None, feed=None):
+                 reactions=None, block_class=None, feed=None, stops=False):
     """One bed built from ``volume`` with a budget of three trials, set back to ``volume`` and called in mode
     closed_loop with the default rows (or ``defaults``), no parameters (or ``params``) and the helpers' one reaction
     (or ``reactions``, in both calls), on the helpers' stand-in block, which gives no reads of the loop (or on
     ``block_class``; a block with ``armed`` is armed before the call's start release), the feed holding 0.02 kmol/s of
     Comp-A and 0.05 of Comp-B (or the flows ``feed``): the build's record, the closed loop's record and the call's
-    releases."""
+    releases (with ``stops``, the call must end in an error, which its record holds)."""
     reactions = reactions or [h.reaction()]
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
                        feed=(ONE_BED[0][1], 300.0, 900.0, feed or {"Comp-A": 0.02, "Comp-B": 0.05}))
@@ -2454,7 +2461,7 @@ def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = 
     releases = hysys.step_releases
     record = rs.run(block, h.d0_record(ONE_BED), reactions, params or {}, limits=(limit(target, bound),),
                     mode="closed_loop", defaults=defaults)
-    assert record["error"] is None, record["error"]
+    assert (record["error"] is not None) is stops, record["error"]
     return built, record, hysys.step_releases - releases
 
 
@@ -3228,17 +3235,20 @@ def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_on
 
 
 def test_a_closed_loop_call_that_makes_no_release_ends_its_passes_where_no_bed_moved() -> None:
-    """Amendment 121, item 2 (the advising session's word of 18:08 UTC on 4 Dec: finding 6 stated by its reason): a
-    pass with no release in it ends the passes (``no_bed_moved``) whatever the ends of its beds, on any block, as
-    nothing was written or released in it and the next pass would read the same; so does a call with no release at
-    all. The stand-in's outlet reads unknown above 8 m3: called at 9 m3, the bed's start reads unknown and nothing is
-    written (``unknown_at_start``, an end with no search, the bed off): one pass, no release, on the helpers' stand-in
-    block, which gives no reads of the loop."""
+    """Amendment 121, item 2 (the advising session's word of 18:08 UTC on 4 Dec: finding 6 stated by its reason), in
+    its words as amendment 126, 126.5, item 5 corrects them: a pass with no release in it ends the passes, on any
+    block, as nothing was written or released in it and the next pass would read the same (``settled`` where no bed is
+    off, ``no_base_component`` where every bed ended with no base component, as before, else ``no_bed_moved``); so
+    does a call with no release at all. The stand-in's outlet reads unknown above 8 m3: called at 9 m3, the bed's
+    start reads unknown and nothing is written (``unknown_at_start``, an end with no search, the bed off): one pass, no
+    release, on the helpers' stand-in block, which gives no reads of the loop, and its record reads no release in it
+    (the readers' r_121-3)."""
     _built, record, releases = _closed_from(_UnsolvedAbove, 9.0)
     result = record["result"]
     [bed] = result["beds"]
     assert bed["search_end"] == "unknown_at_start" and not bed["met"] and releases == 0
     assert len(result["passes"]) == 1 and result["passes_end"] == "no_bed_moved" and not result["settled"]
+    assert result["passes"][0]["releases"] == 0  # the readers' r_121-3
 
 
 class _UnsolvedSecond(_UsedUp):
@@ -3253,15 +3263,16 @@ class _UnsolvedSecond(_UsedUp):
 
 
 def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, params=None, switch=None,
-            side_from=None):
+            side_from=None, heat_from=None):
     """Two beds of ``fake_class`` built under a limit of 340 C, then found at ``volumes`` (m3) with half their base
     component left unconverted (``left`` 0.5: each bed's conversion is flat at 0.5 from 2 m3 on), the feed holding
     ``base_in_feed`` kmol/s of it and, with ``side_feed``, the second bed's link taking in that flow of it; called in
     mode closed_loop with no parameters (or ``params``) on ``block_class`` (or the helpers' stand-in block; a block
     with ``armed`` is armed before the call's start release, as in ``_closed_from``); with ``switch`` (n, share), the
     share left is ``share`` from the call's release numbered n on, as where the loop's state moves; with ``side_from``
-    (n, (bed, flow)), the side feed is that from the call's release numbered n on: the result and the call's
-    releases."""
+    (n, (bed, flow)), the side feed is that from the call's release numbered n on; with ``heat_from`` (n, x), at
+    the call's release numbered n the feed's temperature rises by x K and the link's cooling by as much, so that only
+    the first bed's exit moves: the result and the call's releases."""
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
                        feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = (block_class or h.FakeBlock)(hysys)
@@ -3282,6 +3293,8 @@ def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, para
         hysys.left_from = (releases + switch[0], switch[1])
     if side_from is not None:
         hysys.side_from = (releases + side_from[0], side_from[1])
+    if heat_from is not None:
+        hysys.heat_from = (releases + heat_from[0], heat_from[1])
     record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], params or {}, limits=(limit(340.0),),
                     mode="closed_loop")
     assert record["error"] is None, record["error"]
@@ -3298,13 +3311,16 @@ def test_a_bed_no_base_component_reaches_beside_one_that_repeats_its_search_ends
     bed off with no search in it, so the first pass is followed by a second (finding 7's fix), which ends every bed as
     the first did: on a block whose reads show the loop whole after the step's last release the passes end
     ``no_bed_moved`` after it, twelve releases (before amendment 121 they went on to the cap). On a block that gives
-    no reads of the loop they go on to the cap of twelve passes: 72 releases."""
-    for block_class, passes, end in ((_LoopBlock, 2, "no_bed_moved"), (None, 12, "max_passes")):
+    no reads of the loop, or whose reads never show it whole (its Recycle unknown: the readers' r_121-2 (d)), they go
+    on to the cap of twelve passes: 72 releases, six in each pass."""
+    for block_class, passes, end in ((_LoopBlock, 2, "no_bed_moved"), (None, 12, "max_passes"),
+                                     (_UnknownLoop, 12, "max_passes")):
         result, releases = _beside(_UsedUp, block_class, (4.0, 4.0), 0.0, side_feed=(1, 0.02))
         assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
             [rs.NO_BASE, "two_steps_no_closer"]] * passes, block_class
         assert [p["off"] for p in result["passes"]] == [["Bed-A"]] * passes
         assert [p["beds"][1]["trial_count"] for p in result["passes"]] == [7] * passes
+        assert [p["releases"] for p in result["passes"]] == [6] * passes  # the readers' r_121-3
         assert result["passes_end"] == end and releases == 6 * passes and not result["settled"]
         assert result["beds"][1]["met"] and result["beds"][1]["short_of_band"] == "conversion_levelling_off"
 
@@ -3391,6 +3407,48 @@ def test_a_bed_bound_after_a_fall_buys_no_further_pass_beside_a_bed_that_searche
     assert first["restored"] is True and not first["met"] and second["met"]
     assert second["short_of_band"] == "conversion_levelling_off" and second["volume_m3"] == pytest.approx(4.0)
     assert result["passes_end"] == "no_bed_moved" and releases == 15 and not result["settled"]
+    assert [p["releases"] for p in result["passes"]] == [9, 6]  # the readers' r_121-3
+
+
+def test_a_pass_that_stands_but_ends_its_beds_otherwise_than_the_one_before_is_followed_by_a_third() -> None:
+    """Amendment 121, item 3 (its readers' r_121-2 (a)): the first bed searches its flat exit at 310 C from 4 m3 and is
+    met short at its start; the second, at 9 m3, reads unknown (``unknown_at_start``) and is off with no search, so a
+    second pass runs. At its twelfth release, the first bed's write of its kept length in the second pass, the share
+    of the base component left falls from 0.5 to none: the first bed's exit reads 320 C there (off: it moved since
+    its search), and the second bed, its base component used up by the first, ends ``used_up_by_an_earlier_bed``. The
+    second pass stands but ends its beds otherwise than the first, so the repeat does not end the passes and a third
+    runs, its ends compared with the second's: the first bed now reads converted at its start, the third pass makes
+    no release, and the passes end ``no_bed_moved`` after it (item 2): twelve releases. With these stand-ins a first
+    bed that searches in the second pass and stands keeps its end whatever the share, so the end that changes there
+    is the second bed's (the review of 126.5, a nit: the write of the kept length, not a write-back)."""
+    result, releases = _beside(_UnsolvedSecond, _LoopBlock, (4.0, 9.0), 0.02, switch=(12, 0.0))
+    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+        ["two_steps_no_closer", "unknown_at_start"], ["two_steps_no_closer", rs.USED_UP],
+        ["converted_at_start", rs.USED_UP]]
+    assert [p["off"] for p in result["passes"]] == [["Bed-B"], ["Bed-A", "Bed-B"], ["Bed-B"]]
+    assert [s["volume_m3"] for p in result["passes"] for s in p["beds"]] == pytest.approx([4.0, 9.0] * 3)
+    assert result["passes"][1]["after"][0]["outlet_temperature_C"] == pytest.approx(320.0)
+    assert [p["releases"] for p in result["passes"]] == [6, 6, 0]
+    assert result["passes_end"] == "no_bed_moved" and releases == 12 and not result["settled"]
+
+
+def test_a_bed_in_its_band_at_its_start_that_is_off_at_the_snapshot_gets_another_pass() -> None:
+    """121.5, item 4 (its readers' r_121-2 (c)): the feed holds 0.078 kmol/s of the base component, so the first bed's
+    exit reads 339 C at its start, in its band under 340 C, and its sizing ends there with no release (``in_band``).
+    From the call's first release (the second bed's first trial) the feed comes in 6 K cooler and the link cools 6 K
+    less: the first bed's exit falls to 333 C, short of its band, and nothing of the second bed moves (328.5 C at every
+    length it reads; met short of its band at its start, it stands). At the snapshot the first bed is off with no
+    search in the pass (an end reached before any trial), so a second pass runs: there the first bed searches and is
+    met short at its start, and the passes end settled: 18 releases."""
+    result, releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.078, heat_from=(1, -6.0))
+    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+        ["in_band", "two_steps_no_closer"], ["two_steps_no_closer", "two_steps_no_closer"]]
+    assert [p["off"] for p in result["passes"]] == [["Bed-A"], []]
+    assert result["passes"][0]["beds"][0]["outlet_temperature_C"] == pytest.approx(339.0)
+    after = [a["outlet_temperature_C"] for p in result["passes"] for a in p["after"]]
+    assert after == pytest.approx([333.0, 328.5] * 2)
+    assert [p["releases"] for p in result["passes"]] == [6, 12]
+    assert result["passes_end"] == "settled" and result["settled"] and releases == 18
 
 
 def _sized(T, solved=True, before=None):
@@ -3420,6 +3478,32 @@ def test_a_bed_moved_since_its_sizing_where_its_exit_lies_further_than_the_toler
     of the kept length followed); further than the tolerance from either, or a read unknown or not solved, counts as
     moved."""
     assert rs._moved_since({"outlet_temperature_C": now, "solved": solved}, sized, 1.0) is moved
+
+
+def _sized3(T, conversion):
+    """A bed's sizing as the widened rule reads it: its last read at the length it kept, with its conversion."""
+    return {**_sized(T), "conversion": conversion}
+
+
+@pytest.mark.parametrize(("now", "conversion", "sized", "moved"), [
+    (313.0, 0.5, _sized3(310.0, 0.5), True),  # the exit moved 3 K, as before
+    (341.2, 0.5, _sized3(342.0, 0.5), True),  # 0.8 K, into the short region below 341.5 C: the second test changed
+    (342.0, 0.5, _sized3(341.2, 0.5), True),  # 0.8 K, out of it: the other way round
+    (341.0, 0.5, _sized3(340.5, 0.5), False),  # short at both, 0.5 K apart
+    (310.0, 0.25, _sized3(310.0, 0.5), True),  # the conversion fell by more than 1 - BED-CONV-FULL (0.001)
+    (310.0, 0.75, _sized3(310.0, 0.5), True),  # it rose as much: up or down (the review of 7a691e4, low 2)
+    (310.0, 0.5005, _sized3(310.0, 0.5), False),  # within 1 - BED-CONV-FULL
+])
+def test_moved_reads_the_snapshots_three_tests_where_the_limit_and_the_full_conversion_are_given(
+        now, conversion, sized, moved) -> None:
+    """The advising session's word of 20:36 UTC on 4 Dec, item 3 (the review of 7a691e4, low 3): given the limit
+    (here 343.5 C, a maximum, with the tolerance 1 K here, so that an exit below 341.5 C is short of its band inside its
+    limit) and BED-CONV-FULL, ``_moved_since`` counts a bed as moved where its exit moved, where its exit lies short at
+    the snapshot but not at its sizing's end or the other way round, or where its conversion moved by more than
+    1 - BED-CONV-FULL either way; without them, only where its exit moved, as before."""
+    read = {"outlet_temperature_C": now, "solved": True, "conversion": conversion}
+    assert rs._moved_since(read, sized, 1.0, limit(343.5), _full()) is moved
+    assert rs._moved_since(read, sized, 1.0) is (abs(now - sized["outlet_temperature_C"]) > 1.0)
 
 
 @pytest.mark.parametrize(("state", "whole"), [
@@ -3739,10 +3823,22 @@ class _GuardClimb(_Shaped):
         return 0.5, 90.0 + 4.0 * _k(V)
 
 
+def test_the_caller_keys_are_the_keys_of_mode_closed_loop_that_the_builder_never_gives() -> None:
+    """The advising session's word of 19:40 UTC on 4 Dec, item 5 (its readers' r_guard-3): ``CALLER_KEYS`` names the
+    four keys that the stage gives and the builder never gives, all of mode ``closed_loop``; the trial budget, which
+    the builder agent chooses, is not among them, and mode ``build`` takes none of them."""
+    assert rs.CALLER_KEYS == ("volume_reference_m3", "loop_guard", "move_ceiling_doublings", "previous")
+    assert rs.CALLER_KEYS == (rs.REFERENCE_KEY, rs.GUARD_KEY, rs.CEILING_KEY, rs.PREVIOUS_KEY)
+    assert set(rs.CALLER_KEYS) == set(rs.CLOSED_LOOP_KEYS) - {"trial_budget"}
+    assert not set(rs.CALLER_KEYS) & set(rs.PARAM_KEYS)
+
+
 def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields() -> None:
     """X1: with the guard on and the loop whole after every release, the search is the one without the guard (eighth,
     quarter and half doublings, a doubling, then the secant's 0.375 of a doubling to 399 C, in band: five releases),
-    each trial's row reads ``loop_whole`` true, and the record adds the guard's fields with no fall. Without the guard
+    each trial's row reads ``loop_whole`` true, and the record adds the guard's fields with no fall, the result's
+    ``loop`` with the limits it is held to (one fall per bed, the floor 2**-6 of a move ceiling: the readers'
+    r_guard-7). Without the guard
     (absent, or false on a block whose loop would fall) the record is the same, with none of those fields."""
     _b0, off, n_off = _closed_from(_GuardClimb, V0)
     _b1, on, n_on = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
@@ -3755,7 +3851,8 @@ def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields
     assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, True, True, True]
     assert bed["search_end"] == "in_band" and bed["met"] and on["result"]["settled"]
     assert {key: bed[key] for key in rs.GUARD_FIELDS} == dict.fromkeys(rs.GUARD_FIELDS)
-    assert on["result"]["loop"] == {"guard": True, "end": "whole", "falls": 0, "write_backs": 0,
+    assert on["result"]["loop"] == {"guard": True, "end": "whole", "falls": 0, "falls_max": 1, "write_backs": 0,
+                                    "halvings_max": 6, "ceiling_floor_doublings": 2.0**-6,
                                     "at_end": on["result"]["loop"]["at_end"]}
     assert on["result"]["loop"]["at_end"]["members"] == {"Rec-A": True}
 
@@ -3787,7 +3884,8 @@ def test_a_guarded_bed_whose_move_fells_the_loop_is_written_back_and_bound() -> 
     assert [p["off"] for p in result["passes"]] == [["Bed-A"], ["Bed-A"]]
     assert [p["beds"][0]["search_end"] for p in result["passes"]] == [rs.LOOP_BOUND, rs.LOOP_BOUND]
     assert result["passes_end"] == "no_bed_moved" and not result["settled"] and not result["met"]
-    assert result["loop"] == {"guard": True, "end": "whole", "falls": 1, "write_backs": 1,
+    assert result["loop"] == {"guard": True, "end": "whole", "falls": 1, "falls_max": 1, "write_backs": 1,
+                              "halvings_max": 6, "ceiling_floor_doublings": 2.0**-6,
                               "at_end": bed["loop_reads"]["after_write_back"]}
 
 
@@ -3842,6 +3940,28 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 6, "two_steps_no_closer")
     assert fell["move_doublings"] == pytest.approx(2.875) and bed["move_ceiling_doublings"] == 0.5
     assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
+
+
+def test_the_length_whose_write_fell_is_never_the_length_written_back() -> None:
+    """Ruling 2 after the advising session's readers of build 7b4d6b8 (h_r_fall-1): the light-off exit under 400 C with
+    the guard and a budget of three. Its three trials, 2**0.125, 2**0.375 and 2**0.5625 times its start (390.25 C,
+    395.25 C and 406.875 C), end ``trial_budget_used`` past the limit; the write of its kept length, 2**0.375 (the
+    stand-in's fifth armed release), fells the loop. The last whole trial inside the limit in trial order is the one at
+    that same length, so before the ruling the write-back went there again, a write of an unchanged value. Now it goes
+    to the last whole length inside the limit other than the fallen one, 2**0.125, and the loop reads whole again: the
+    bed ends ``loop_bound``. Stand-in numbers, not HYSYS results."""
+    falls = type("_FallsOnTheKeptWrite", (_FallsOnce,), {"fall_on": 5})
+    _built, record, _n = _closed_from(_LightOff, V0, params={rs.GUARD_KEY: True, "trial_budget": 3}, block_class=falls)
+    [bed] = record["result"]["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    start = first[0]["length_m"]
+    assert [_k(t["volume_m3"]) for t in first] == pytest.approx([0.0, 0.125, 0.375, 0.5625, 0.375, 0.125], abs=1e-9)
+    fell = bed["fell_at"]
+    assert fell["search_end"] == "trial_budget_used" and fell["length_m"] == pytest.approx(start * 2 ** 0.375)
+    assert [t.get("loop_whole") for t in first] == [None, True, True, True, False, True] and fell["trial"] == 4
+    assert bed["last_whole_length_m"] == pytest.approx(start * 2 ** 0.125)
+    assert bed["last_whole_length_m"] != pytest.approx(fell["length_m"])
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True
 
 
 _QUARTER = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}
@@ -3987,15 +4107,139 @@ def test_once_the_loop_fell_no_bed_carries_a_short_of_band_and_a_bed_sized_befor
     back: in its sizing it is met short of its band (``conversion_levelling_off``). The second bed's first trial (the
     eighth armed release; the call's start release is the first) fells the loop, which stays fallen after the
     write-back of the second bed's start: ``loop_fell``, eight releases. Every bed is then reported not met and none
-    carries a ``short_of_band``; the first keeps its own ``search_end``."""
+    carries a ``short_of_band``; the first keeps its own ``search_end``. The pass's record says the same (the
+    readers' r_guard-8; before, it still showed the first bed met short of its band)."""
     result, releases = _beside(_UsedUp, _FallsFrom, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
     first, second = result["beds"]
     assert first["search_end"] == "two_steps_no_closer" and second["search_end"] == rs.LOOP_FELL
     assert first["short_of_band"] is None and second["short_of_band"] is None
     assert not first["met"] and not second["met"] and not result["met"]
-    assert result["passes"][0]["beds"][0]["short_of_band"] == "conversion_levelling_off"
+    assert [(s["met"], s["short_of_band"]) for s in result["passes"][0]["beds"]] == [(False, None)] * 2
     assert releases == 8 and len(result["passes"]) == 1 and result["passes_end"] == rs.LOOP_FELL
     assert result["loop"]["falls"] == 1 and result["loop"]["end"] == rs.LOOP_FELL
+
+
+def test_two_beds_a_fall_that_stays_ends_the_pass_and_the_second_bed_is_read_with_no_write() -> None:
+    """118.3, item 5, with the word of 19:40 UTC on 4 Dec, item 1 (its readers' r_guard-5 (a)): two beds under 340 C,
+    the guard on. The first bed's second trial (the stand-in's third armed release) fells the loop, and the loop stays
+    fallen after the write-back of the first trial's length (the last whole length inside the limit), so the first bed
+    ends ``loop_fell`` there. The second bed is read with no write and ends ``loop_fell`` too, with no release of its
+    own, and the passes end ``loop_fell`` after that pass: three releases, no bed met."""
+    falls = type("_FallsFromTheSecondTrial", (_FallsFrom,), {"fall_on": 3})
+    result, releases = _beside(_UsedUp, falls, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
+    [one] = result["passes"]
+    assert [s["search_end"] for s in one["beds"]] == [rs.LOOP_FELL] * 2
+    assert [s["trial_count"] for s in one["beds"]] == [4, 1] and one["off"] == ["Bed-A", "Bed-B"]
+    first, second = result["beds"]
+    assert [math.log2(t["volume_m3"] / 4.0) for t in first["trials"]] == pytest.approx(
+        [0.0, 0.125, 0.375, 0.125], abs=1e-9)
+    assert [t.get("loop_whole") for t in first["trials"]] == [None, True, False, False]
+    assert first["restored"] is False and first["last_whole_length_m"] == pytest.approx(first["trials"][1]["length_m"])
+    assert [t.get("loop_whole") for t in second["trials"]] == [None] and second["volume_m3"] == pytest.approx(4.0)
+    assert releases == 3 and result["passes_end"] == rs.LOOP_FELL and result["loop"]["end"] == rs.LOOP_FELL
+    assert not first["met"] and not second["met"] and not any(s["met"] for s in one["beds"])
+
+
+def test_a_fall_under_a_given_ceiling_leaves_half_of_it_and_a_fall_at_the_floor_leaves_the_floor() -> None:
+    """The word of 19:40 UTC on 4 Dec, item 2 (its readers' r_guard-5 (d)): under a given ceiling of a quarter of a
+    doubling the search steps an eighth, then quarters; the third trial (2**0.625 times the start, a move of a
+    quarter) fells the loop, the last whole length inside the limit (2**0.375) is written back and the bed is bound
+    there, its ceiling half of the smaller of the move and the ceiling given: an eighth (four releases). Under a given
+    ceiling at the floor, 2**-6 of a doubling (H = 6, the row BED-LOOP-HALVINGS-MAX), the first trial is a step of the
+    ceiling and fells the loop; the start is written back and the bed keeps the floor (two releases; no bed stands at
+    another length, so the passes end ``no_bed_moved`` after the first)."""
+    quarter = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}
+    _built, record, releases = _closed_from(_GuardClimb, V0, params=quarter, block_class=_FallsAbove)
+    [bed] = record["result"]["beds"]
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.375, 0.625, 0.375, 0.375])
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["fell_at"]["trial"] == 3 and releases == 4
+    assert bed["fell_at"]["move_doublings"] == pytest.approx(0.25)
+    assert bed["move_ceiling_doublings"] == pytest.approx(0.125)
+    floor = 2.0**-6
+    falls = type("_FallsOnTheFirstTrial", (_FallsOnce,), {"fall_on": 2})
+    at_floor = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": floor}}
+    _built, record, releases = _closed_from(_GuardClimb, V0, params=at_floor, block_class=falls)
+    [bed] = record["result"]["beds"]
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, floor, 0.0], abs=1e-12)
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["fell_at"]["trial"] == 1 and bed["restored"] is True
+    assert bed["fell_at"]["move_doublings"] == pytest.approx(floor)
+    assert bed["move_ceiling_doublings"] == pytest.approx(floor)
+    assert releases == 2 and record["result"]["passes_end"] == "no_bed_moved" and len(record["result"]["passes"]) == 1
+
+
+def test_a_loop_not_whole_at_the_calls_start_ends_the_call_loop_fell_after_two_releases() -> None:
+    """118.3, item 2 (its readers' r_guard-5 (e)): two beds under 340 C, the guard on, the loop not whole from before
+    the call (the stand-in's first armed release, the call's start release, fells it, and it stays fallen). The first
+    bed's first trial reads the loop fallen, so does the write-back of its start, and the call ends ``loop_fell``
+    after two releases with nothing more written: the second bed is read with no write."""
+    falls = type("_FallenFromTheStart", (_FallsFrom,), {"fall_on": 1})
+    result, releases = _beside(_UsedUp, falls, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
+    [one] = result["passes"]
+    assert [s["search_end"] for s in one["beds"]] == [rs.LOOP_FELL] * 2
+    assert [s["trial_count"] for s in one["beds"]] == [3, 1]
+    first = result["beds"][0]
+    assert [t.get("loop_whole") for t in first["trials"]] == [None, False, False]
+    assert first["volume_m3"] == pytest.approx(4.0) and first["restored"] is False and first["fell_at"]["trial"] == 1
+    assert releases == 2 and result["passes_end"] == rs.LOOP_FELL and not result["met"]
+
+
+def test_a_held_bed_whose_exit_moves_after_its_hold_counts_as_unsearched_and_gets_another_pass() -> None:
+    """121.5, items 3 and 4 (its readers' r_guard-5 (f)): two beds under 340 C. The caller gives the first bed as a
+    first call left it, met short of its band at 4 m3 (310 C), so it is held there with no write (``held_short``, one
+    of the ends with which a bed runs no search). From the call's first release (the second bed's first trial) the feed
+    comes in 6 K cooler and the link cools 6 K less: the first bed's exit falls to 304 C, and nothing of the second bed
+    moves (285 C at every length it reads; met short of its band at its start, it stands). At the snapshot the first
+    bed reads 6 K from its held exit, more than BED-SIZE-TOL-K: it is off with no search in the pass, so a second pass
+    runs. There its start no longer reads as the first call left it, so it searches (six releases) and is met short at
+    4 m3, and the passes end settled: 18 releases. Without the move it stays held, and the first pass settles them: six
+    releases."""
+    first, _releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.02)
+    then = {key: first["beds"][0][key] for key in ("volume_m3", "outlet_temperature_C", "conversion", "short_of_band")}
+    held = {rs.PREVIOUS_KEY: {"Bed-A": then}}
+    result, releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.02, params=held, heat_from=(1, -6.0))
+    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+        [rs.HELD_SHORT, "two_steps_no_closer"], ["two_steps_no_closer", "two_steps_no_closer"]]
+    assert [p["off"] for p in result["passes"]] == [["Bed-A"], []]
+    assert result["passes"][0]["beds"][0]["outlet_temperature_C"] == pytest.approx(310.0)
+    after = [a["outlet_temperature_C"] for p in result["passes"] for a in p["after"]]
+    assert after == pytest.approx([304.0, 285.0] * 2)
+    assert result["passes_end"] == "settled" and result["settled"] and releases == 18
+    still, releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.02, params=held)
+    assert [s["search_end"] for s in still["passes"][0]["beds"]] == [rs.HELD_SHORT, "two_steps_no_closer"]
+    assert still["passes_end"] == "settled" and len(still["passes"]) == 1 and releases == 6
+
+
+class _MisreadsAfterAFall(_FallsAbove):
+    """As ``_FallsAbove``, but once the loop has fallen, a length put reads back one part in a hundred longer than it
+    was written: the read-back of the write-back fails. Stand-in reads, not HYSYS results."""
+
+    def __init__(self, hysys) -> None:
+        super().__init__(hysys)
+        self.after_put = False
+
+    def call(self, label, fn, record):
+        out = super().call(label, fn, record)
+        if label == "pfr.TubeLengthValue.get" and self.after_put and self.fallen:
+            out *= 1.01
+        self.after_put = record.get("access") == "put"
+        return out
+
+
+def test_a_write_back_that_does_not_read_back_stops_the_call_and_says_the_case_changed() -> None:
+    """Its readers' r_guard-5 (g): as the guarded fall above (the third trial, to 2**0.875 times the start, fells the
+    loop), but the length put by the write-back reads back one part in a hundred longer than written. The call stops
+    there with no result: class ``stop``, naming the bed's length as read back after the put; ``case_changed`` true
+    (the step wrote the case); not fatal (the hold that the write-back took is released). Four releases: the three
+    trials and that release. The record's progress keeps the trials up to the one that fell."""
+    _built, record, releases = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True},
+                                            block_class=_MisreadsAfterAFall, stops=True)
+    error = record["error"]
+    assert error["class"] == "stop" and error["problems"][0].startswith("Bed-A.TubeLengthValue: read back")
+    assert error["case_changed"] is True and error["fatal"] is False and error["undo"] == {"released": True}
+    assert record["result"] is None and not record["ok"] and releases == 4
+    trials = error["progress"]["trials"]
+    assert [_k(t["volume_m3"]) for t in trials] == pytest.approx([0.0, 0.125, 0.375, 0.875])
+    assert [t.get("loop_whole") for t in trials] == [None, True, True, False]
 
 
 def test_a_guarded_call_on_a_block_that_gives_no_reads_of_the_loop_stops_before_any_write() -> None:
@@ -4146,3 +4390,70 @@ def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_in_every_closed_lo
         problems = rs.check_params(params, d0, reactions, mode="closed_loop", defaults=bad)
         assert any(rs.HALVINGS_ROW in p for p in problems), (params, problems)
     assert not any(rs.HALVINGS_ROW in p for p in rs.check_params({}, d0, reactions, mode="build", defaults=bad))
+
+
+class _FeedDoubles(h.StepFakeHysys):
+    """Two beds in a loop whose exits stay flat with their volumes: the first bed converts half of its feed's base
+    component and its exit lies 10 K above its inlet; once the second bed has stood longer than ``doubles_above``
+    (m3), the loop's state holds twice the base component in the first bed's feed and the first bed converts a quarter
+    of it, so that its exit stays where it was while its conversion falls from 0.5 to 0.25; the second bed's exit lies
+    20 K above its inlet, which lies 30 K below the first bed's exit. Stand-in numbers, not HYSYS results."""
+
+    doubles_above = math.inf
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+        streams, ops = self.step_case.Flowsheet.MaterialStreams.items, self.step_case.Flowsheet.Operations.items
+        a, b = ops["Bed-A"], ops["Bed-B"]
+        self.doubled = getattr(self, "doubled", False) or b.volume > self.doubles_above
+        base = 0.04 if self.doubled else 0.02
+        feed = {"Comp-A": base, "Comp-B": 0.05, "Comp-C": 0.0}
+        streams["Feed-1"].set(300.0, 900.0, feed)
+        if a.ReactionSet is None or not a.volume > 0:
+            for name in ("Link-1", "Link-2", "Out-2"):
+                streams[name].clear()
+            return
+        x = 0.25 if self.doubled else 0.5
+        fa = dict(feed)
+        fa["Comp-A"] -= base * x
+        fa["Comp-C"] += base * x
+        T = 300.0 + 1000.0 * base * x
+        streams["Link-1"].set(T, 900.0, fa)
+        streams["Link-2"].set(T - 30.0, 900.0, fa)
+        if b.ReactionSet is None or not b.volume > 0:
+            streams["Out-2"].clear()
+            return
+        fb = dict(fa)
+        fb["Comp-A"] -= fa["Comp-A"] * 0.5
+        fb["Comp-C"] += fa["Comp-A"] * 0.5
+        streams["Out-2"].set(T - 10.0, 900.0, fb)
+
+
+def test_a_bed_whose_conversion_fell_while_its_exit_stayed_gets_its_next_pass() -> None:
+    """The advising session's word of 20:36 UTC on 4 Dec, item 3 (the review of the low points, low 3): "moved" reads
+    the snapshot's three tests, the exit, still short inside its limit and the conversion. The review's case: the
+    second bed's search makes the loop's state hold twice the base component in the first bed's feed, so the first
+    bed's exit stays at 310 C while its conversion falls from 0.5 to 0.25. Both beds keep their lengths; the first is
+    off at the snapshot, its conversion fallen by more than 1 - BED-CONV-FULL. Before, the rule read the exit only and
+    the passes ended ``no_bed_moved`` after one pass with the first bed off; now it gets its next pass, which meets it
+    short of its band, and the passes end with every bed met."""
+    hysys = _FeedDoubles(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
+                         feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = _LoopBlock(hysys)  # the loop reads whole, so the passes may end no_bed_moved
+    built = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(343.5),))
+    assert built["error"] is None, built["error"]
+    ops = hysys.step_case.Flowsheet.Operations.items
+    hysys.doubles_above = ops["Bed-B"].volume * 1.01
+    block.hold()
+    block.release()
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(343.5),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    first = result["passes"][0]
+    beds = [{s["name"]: s for s in p["beds"]} for p in result["passes"]]
+    assert first["off"] == ["Bed-A"] and beds[0]["Bed-A"]["conversion"] == pytest.approx(0.5)
+    assert all(s["volume_m3"] == pytest.approx(s["first_volume_m3"]) for p in beds for s in p.values())
+    assert result["passes_end"] == "settled" and len(result["passes"]) == 2 and result["met"]
+    assert beds[1]["Bed-A"]["met"] and beds[1]["Bed-A"]["conversion"] == pytest.approx(0.25)
+    again = beds[1]["Bed-A"]
+    assert again["short_of_band"] is not None and again["outlet_temperature_C"] == pytest.approx(310.0)
