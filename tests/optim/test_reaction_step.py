@@ -747,7 +747,8 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
 # and the test's own) and each length the step put on a bed, in order, as at 4cae3c5, before the key was added (the
 # bed's last letter, then the lengths; a trial's volume is its length times the bed's fixed cross-section).
 
-SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit")
+SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
+               "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent")
 
 
 class _UnsolvedBetween(h.StepFakeHysys):
@@ -1023,7 +1024,8 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
     ``short_of_band``; the result's other keys stay as they were. The step lists the values as ``SEARCH_ENDS`` and
     ``SHORT_OF_BAND``."""
     assert rs.SEARCH_ENDS == SEARCH_ENDS
-    assert rs.SHORT_OF_BAND == ("base_component_converted", "exit_no_closer", "exit_levelling_off")
+    assert rs.SHORT_OF_BAND == ("base_component_converted", "exit_no_closer", "exit_levelling_off",
+                                "used_up_by_an_earlier_bed")
     _block, built = CASES["two beds to 340 C"]()
     _block, loop = CASES["closed loop"]()
     assert set(built["result"]) == {"mode", "set_name", "reactions", "law_after_release", "first_release", "target",
@@ -1113,16 +1115,23 @@ def test_the_row_of_a_full_conversion_is_an_operational_limit() -> None:
 
 def test_beds_on_a_lean_feed_pass_short_of_their_band_at_their_first_volume() -> None:
     """Point 1: part ``reaction`` passes in mode build when the beds' exits cannot reach their band at the present
-    feed; each bed keeps the smallest volume whose exit lies within the tolerance of its highest exit, here its
-    first, as the whole rise lies within the tolerance."""
+    feed; the first bed keeps the smallest volume whose exit lies within the tolerance of its highest exit, here its
+    first, as the whole rise lies within the tolerance. At that volume it uses its base component up, so the second
+    bed's inlet holds only a trace of it: the second bed runs no search and is met with no sizing target at the first
+    volume of the bed before it (the advising session's order (b) of Fri 4 Dec; before it, the second bed was sized by
+    a search on the trace)."""
     _block, record = _lean(TWO_BEDS, 340.0)
     assert record["error"] is None and record["ok"] and record["result"]["met"]
-    for bed in record["result"]["beds"]:
-        assert bed["met"] and bed["solved"] and bed["search_end"] == "two_steps_no_closer"
-        assert bed["short_of_band"] in rs.SHORT_OF_BAND
-        assert _short_of(bed["outlet_temperature_C"], 340.0) and bed["conversion"] > 0
-        assert math.isclose(bed["volume_m3"], bed["trials"][0]["volume_m3"], rel_tol=1e-9)
-        assert bed["trials"][-1]["length_m"] == min(t["length_m"] for t in bed["trials"])
+    first, second = record["result"]["beds"]
+    assert first["met"] and first["solved"] and first["search_end"] == "two_steps_no_closer"
+    assert first["short_of_band"] in rs.SHORT_OF_BAND
+    assert _short_of(first["outlet_temperature_C"], 340.0) and first["conversion"] > 0
+    assert math.isclose(first["volume_m3"], first["trials"][0]["volume_m3"], rel_tol=1e-9)
+    assert first["trials"][-1]["length_m"] == min(t["length_m"] for t in first["trials"])
+    assert second["met"] and second["solved"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+    assert len(second["trials"]) == 1 and second["conversion"] is None
+    assert _short_of(second["outlet_temperature_C"], 340.0)
+    assert math.isclose(second["volume_m3"], first["first_volume_m3"], rel_tol=1e-9)
 
 
 def test_a_bed_met_short_of_its_band_ends_at_the_smallest_length_near_its_highest_exit() -> None:
@@ -1549,3 +1558,198 @@ def test_size_reads_the_full_conversion_row_when_no_value_is_given() -> None:
     import inspect
 
     assert inspect.signature(rs._size).parameters["full"].default is None
+
+
+# -- the advising session's order (b) of Fri 4 Dec, after its reader's blocker P3-1: a bed with none of the base component
+
+
+THREE_BEDS = [("Bed-A", "Feed-1", "Link-1"), ("Bed-B", "Link-2", "Link-3"), ("Bed-C", "Link-4", "Out-3")]
+
+
+class _UsedUp(h.StepFakeHysys):
+    """Beds in series whose reaction uses its base component up by 4 m3, all but the share ``left`` (its conversion rises
+    linearly to 1 - ``left``), and whose exit rises by 20 K for each 0.02 kmol/s of it that reacts: a bed whose inlet
+    holds none of it keeps its exit at its inlet temperature, and one that holds a trace keeps it there to within the
+    trace's heat. ``side_feed``: the bed (by its index) whose link takes in that flow of the base component.
+    ``left_from``: from that release on, the share left is the second number. Fixture numbers, not HYSYS results."""
+
+    RISE_K_S_PER_KMOL = 1000.0
+    left = 0.0
+    side_feed: tuple[int, float] | None = None
+    left_from: tuple[int, float] | None = None
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+        if self.left_from is not None and self.step_releases >= self.left_from[0]:
+            self.left = self.left_from[1]
+        streams = self.step_case.Flowsheet.MaterialStreams.items
+        for i, (name, inlet, outlet) in enumerate(self.step_beds):
+            bed, source = self.step_case.Flowsheet.Operations.items[name], streams[inlet]
+            if i:
+                previous = streams[self.step_beds[i - 1][2]]
+                if previous.T is None:
+                    source.clear()
+                else:
+                    flows = dict(previous.flows)
+                    if self.side_feed is not None and self.side_feed[0] == i:
+                        flows[self.step_base] += self.side_feed[1]
+                    source.set(previous.T - self.link_cooling_K, previous.P, flows)
+            if bed.ReactionSet is None or not bed.volume > 0 or source.T is None:
+                streams[outlet].clear()
+                continue
+            flows = dict(source.flows)
+            reacted = flows[self.step_base] * min(1.0 - self.left, bed.volume / 4.0)
+            flows[self.step_base] -= reacted
+            flows[self.step_product] += reacted
+            streams[outlet].set(source.T + self.RISE_K_S_PER_KMOL * reacted, source.P - bed.PressureDropValue, flows)
+
+
+def _used_up(beds, base_in_feed: float, params=None, lim=(340.0, "max"), T_feed=300.0, reactions=None, **fake):
+    hysys = _UsedUp(order=h.ORDER, base="Comp-A", product="Comp-C", beds=beds,
+                    feed=(beds[0][1], T_feed, 900.0, {"Comp-A": base_in_feed, "Comp-B": 0.05}))
+    for key, value in fake.items():
+        setattr(hysys, key, value)
+    block = h.FakeBlock(hysys)
+    limits = () if lim is None else (limit(*lim),)
+    return hysys, block, rs.run(block, h.d0_record(beds), reactions or [h.reaction()], params or {}, limits=limits)
+
+
+def _on_comp_b() -> rs.Reaction:
+    """A second reaction whose base component is another one (Comp-B, first order in it)."""
+    data = json.loads(h.reaction().model_dump_json())
+    data.update(name="Rxn-2", stoichiometry={"Comp-B": -1, "Comp-C": 1}, base_component="Comp-B")
+    data["kinetics"].update(orders={"Comp-B": 1}, form="r = k0 exp(-E / (R T)) c_B")
+    data["kinetics"]["parameter_sets"][0]["constants"]["k0"] = {"value": 50.0, "unit": "1/s"}
+    return rs.Reaction.model_validate(data)
+
+
+def _length_puts(block, name: str) -> list[tuple[str, str]]:
+    return [(e["source"], e["ref"]) for e in block.log
+            if e.get("member") == "TubeLengthValue" and e.get("access") == "put" and e.get("name") == name]
+
+
+def test_the_trace_row_is_an_operational_limit_and_check_params_names_a_bad_one() -> None:
+    rows = rs.load_defaults()
+    row = rows[rs.TRACE_ROW]
+    assert row["rule"] == "value" and 0.0 < float(row["value"]) < 1e-3 and "operational limit" in row["source"]
+    d0, rxn = h.d0_record(ONE_BED), [h.reaction()]
+    assert rs.check_params({}, d0, rxn, defaults=rows) == []
+    without = {k: v for k, v in rows.items() if k != rs.TRACE_ROW}
+    for bad in (without, {**rows, rs.TRACE_ROW: {**row, "value": "1"}}, {**rows, rs.TRACE_ROW: {**row, "value": "-0.1"}}):
+        problems = rs.check_params({}, d0, rxn, defaults=bad)
+        assert len(problems) == 1 and rs.TRACE_ROW in problems[0], problems
+
+
+def test_an_inlet_with_a_trace_of_every_base_component_holds_none_and_the_first_one_alone_is_absent() -> None:
+    trace = float(rs.load_defaults()[rs.TRACE_ROW]["value"])
+    one, two = [rs.build_law(h.reaction())], [rs.build_law(h.reaction()), rs.build_law(_on_comp_b())]
+
+    def inlet(a: float, b: float, c: float = 0.05) -> dict:
+        return {"flows": {"Comp-A": a, "Comp-B": b, "Comp-C": c}, "known": True}
+
+    assert rs._no_reaction(inlet(0.0, 0.05), one, trace) == "none"
+    assert rs._no_reaction(inlet(0.1 * trace * 0.1, 0.05), one, trace) == "none"  # a trace, below the row
+    assert rs._no_reaction(inlet(2.0 * trace * 0.1, 0.05), one, trace) is None  # above it
+    assert rs._no_reaction(inlet(0.02, 0.05), two, trace) is None
+    assert rs._no_reaction(inlet(0.0, 0.05), two, trace) == "first_absent"
+    assert rs._no_reaction(inlet(0.0, 0.0), two, trace) == "none"
+    assert rs._no_reaction({"flows": None, "known": False}, one, trace) is None
+    assert rs._no_reaction(inlet(0.0, 0.0, 0.0), one, trace) is None  # no flow: nothing to read
+
+
+def test_a_later_bed_holding_a_trace_after_an_earlier_bed_used_its_base_component_up_is_met_with_no_sizing_target() -> None:
+    """The first bed uses its base component up, all but 1e-4 of it: the second bed's inlet holds a trace (a mole
+    fraction below the row BED-BASE-TRACE). It runs no search, keeps the first volume of the bed before it, written
+    with the ref that says so, and is met with no sizing target, its exit inside its limit."""
+    hysys, block, record = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-4)
+    assert record["error"] is None and record["ok"] and record["result"]["met"], record["error"]
+    first, second = record["result"]["beds"]
+    assert first["met"] and first["short_of_band"] == "base_component_converted" and first["conversion"] > 0.999
+    assert second["met"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+    assert len(second["trials"]) == 1 and second["conversion"] is None
+    assert math.isclose(second["volume_m3"], 9.0, rel_tol=1e-9)
+    assert _length_puts(block, "Bed-B") == [("rule", rs.PREVIOUS_VOLUME_RULE)]
+
+
+def test_a_later_bed_holding_more_than_a_trace_is_sized_by_a_search() -> None:
+    """The first bed leaves 1e-2 of its base component: above the trace at the second bed's inlet, so that bed's first
+    volume follows from its own inlet and a search sizes it, as before."""
+    hysys, block, record = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-2)
+    assert record["error"] is None, record["error"]
+    _first, second = record["result"]["beds"]
+    assert second["search_end"] not in rs.NO_SEARCH and len(second["trials"]) > 1 and second["conversion"] > 0
+    assert _length_puts(block, "Bed-B")[:2] == [("rule", rs.PREVIOUS_VOLUME_RULE), ("rule", rs.FIRST_VOLUME_RULE)]
+
+
+def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_build() -> None:
+    """None of the base component in the feed, or a trace of it as HYSYS leaves of a used-up component: no bed reacts,
+    so none is met, with or without a limit and whatever its exit reads; each says why, and no trial runs."""
+    for base, lim, T_feed in ((0.0, (340.0, "max"), 300.0), (1e-7, (340.0, "max"), 300.0),
+                              (0.0, None, 300.0), (0.0, (340.0, "max"), 339.0)):
+        hysys, block, record = _used_up(TWO_BEDS, base, _given(9.0), lim=lim, T_feed=T_feed)
+        assert record["error"] is None and not record["ok"] and not record["result"]["met"], (base, lim, T_feed)
+        for bed in record["result"]["beds"]:
+            assert not bed["met"] and bed["search_end"] == rs.NO_BASE and bed["short_of_band"] is None
+            assert len(bed["trials"]) == 1 and bed["conversion"] is None
+        assert hysys.step_releases == 1  # the build's release, and no trial's
+
+
+def test_with_no_base_component_and_no_volume_given_the_step_stops_by_its_name_before_the_set() -> None:
+    for base in (0.0, 1e-7):
+        hysys, block, record = _used_up(ONE_BED, base)
+        assert not record["ok"] and record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+        [problem] = record["error"]["problems"]
+        assert problem.startswith(rs.NO_BASE + ":") and rs.TRACE_ROW in problem
+        assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].ReactionSet is None  # it stopped before the set
+
+
+def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_closed_loop() -> None:
+    """The loop's feed comes to bring none of the base component: the pass runs no search, no bed is met, and the
+    passes end after it (it wrote nothing); the result is neither met nor settled, also where the exit lies in the band."""
+    for T in (300.0, 339.0):
+        hysys, block, built = _used_up(ONE_BED, 0.02, _given(9.0))
+        assert built["ok"], built["error"]
+        hysys.step_case.Flowsheet.MaterialStreams.items["Feed-1"].set(T, 900.0, {"Comp-A": 0.0, "Comp-B": 0.05})
+        hysys.step_solve()
+        record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+        assert record["error"] is None and not record["ok"], record["error"]
+        result = record["result"]
+        [bed] = result["beds"]
+        assert not result["met"] and not result["settled"] and not result["sizings_met"] and len(result["passes"]) == 1
+        assert not bed["met"] and not bed["sizing_met"] and bed["search_end"] == rs.NO_BASE and len(bed["trials"]) == 1
+
+
+def test_a_closed_loop_whose_later_bed_holds_a_trace_after_the_first_settles_with_it_met() -> None:
+    hysys, block, built = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-4)
+    assert built["ok"], built["error"]
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None and record["ok"], record["error"]
+    result = record["result"]
+    assert result["met"] and result["settled"] and len(result["passes"]) == 1
+    second = result["beds"][1]
+    assert second["met"] and second["sizing_met"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+
+
+def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot_and_sized_again() -> None:
+    """The third bed's sizing makes the first bed leave more of its base component: at the snapshot the second bed's
+    inlet holds more than a trace, and its exit lies within the tolerance of its sizing's. It is not met on its
+    sizing's word, as no search ran there: it is off, and the next pass sizes it by a search."""
+    hysys, block, built = _used_up(THREE_BEDS, 0.02, _given(9.0), left=1e-4, side_feed=(2, 0.02))
+    assert built["ok"], built["error"]
+    assert built["result"]["beds"][1]["search_end"] == rs.USED_UP
+    hysys.left_from = (hysys.step_releases + 4, 1e-2)  # the first bed's three trials, then the third bed's first
+    record = rs.run(block, h.d0_record(THREE_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    first, second = record["result"]["passes"][:2]
+    assert first["beds"][1]["search_end"] == rs.USED_UP and first["beds"][1]["met"] and "Bed-B" in first["off"]
+    assert second["beds"][1]["search_end"] not in rs.NO_SEARCH and second["beds"][1]["trial_count"] > 1
+
+
+def test_a_bed_whose_first_reactions_base_component_is_absent_while_anothers_flows_runs_no_search_and_says_so() -> None:
+    """P3-2: the step reads a bed's conversion on the first reaction's base component. Where that one is absent and
+    another reaction's is present, no conversion can be read, so the bed is not met: it runs no search and says why."""
+    hysys, block, record = _used_up(ONE_BED, 0.0, _given(3.0), reactions=[h.reaction(), _on_comp_b()])
+    assert record["error"] is None, record["error"]
+    [bed] = record["result"]["beds"]
+    assert not record["ok"] and not bed["met"] and bed["search_end"] == rs.FIRST_BASE_ABSENT
+    assert len(bed["trials"]) == 1 and bed["conversion"] is None and bed["short_of_band"] is None
