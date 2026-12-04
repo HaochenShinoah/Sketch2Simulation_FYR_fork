@@ -142,10 +142,15 @@ __all__ = [
     "with_sheet_entries",
 ]
 
-LAUNCHER_VERSION = "a-s1-4"
+LAUNCHER_VERSION = "a-s1-5"
 """Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
 launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
-A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126)."""
+A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126). ``a-s1-5``: A1's record
+writes ``cards_switch`` only where ``--cards`` is given and ``cards`` (A1's cards per variable)
+only where it names a1 (128.3, e_launch-1; 126.7, item 3), and a missing ``--reactions`` where
+the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 133.3, item 1).
+The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
+and the last line; no code compares it (133.4, item 4 (e))."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
 """A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
@@ -1764,7 +1769,9 @@ def a1_cards_of(
         return None, "A1's outcome has no call id"
     try:
         record = json.loads(Path(find(Path(log_dir), call_id)).read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError) as error:
+    # any error: the search goes on, as record_base_slacks does, so that a paid A1 answer whose
+    # variables.json is written always gets its A1 record (the judge's j_launch-6; 133.4, item 4 (c))
+    except Exception as error:  # noqa: BLE001 - the search goes on
         return None, f"{type(error).__name__}: {error}"
     if not isinstance(record, Mapping):
         return None, "A1's call record is not a JSON object"
@@ -2231,8 +2238,9 @@ def sheet_limits_due(
 
     * A base made by the chain: the sheet's SHA-256 must be the hand-over note's
       ``chain.user_sheet.reactions_sha256``, and a sheet given where the note names none is
-      refused (exit 7). Where the note names a sheet and none is given, the run goes on and the
-      record names the sheet not applied (push 1; push 2 refuses it).
+      refused (exit 7). Where the note names a sheet and none is given, the search is refused
+      (exit 7), before any agent call, any session and any run folder (amendment 121, push 2;
+      126.7, item 6; 133.3, item 1).
     * A bench base (no ``handover.json``): the sheet is taken, its SHA-256 not checked.
     * Each temperature limit in C at a reactor unit gives one entry per bed of the unit
       (:func:`sheet_beds`, :func:`sheet_entry`). A pressure limit, a temperature in another
@@ -2246,17 +2254,11 @@ def sheet_limits_due(
     if reactions is None:
         if note is None or named is None:
             return None
-        why = (
+        raise _Refused(
+            EXIT_BASE,
             "no sheet given to the search: --reactions is missing, and the hand-over note names "
-            f"a reactions sheet (SHA-256 {named}), so none of its limits is read (amendment 121, "
-            "push 1)"
-        )
-        return SheetPlan(
-            None,
-            None,
-            f"the hand-over note names {named}",
-            (),
-            ({"limit": None, "why": why},),
+            f"a reactions sheet (SHA-256 {named}): give --reactions with that sheet (amendment "
+            "121, push 2; 126.7, item 6)",
         )
     try:
         digest = _sha256(Path(reactions))

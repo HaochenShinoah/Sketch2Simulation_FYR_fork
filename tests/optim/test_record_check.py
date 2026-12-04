@@ -601,6 +601,24 @@ def test_item_8_counts_the_on_calls_without_a_retrieval_and_the_shown_ids_in_a_j
     assert f"{head}: none of 1" in details(result, 8)
     assert f"{shown}: 1 of 2 (hb-0002)" in details(result, 8)
 
+    # the judge's j_launch-5 (133.4, item 4 (b)): whole ids only, so a justification that names
+    # hb-12 does not name hb-1. Failing first: 1 of 1 (hb-1), by substring
+    a1_retrievals(seqs=[3], ids=["hb-1"], mode="embedding")
+
+    def justified_12(data):
+        data["variables"][0]["justification"] = "the bed's limit, as hb-12 gives it"
+
+    record.edit("variables.json", justified_12)
+    record.edit("agents/A1_a1-call.json", lambda d: justified_12(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{shown}: 0 of 1" in details(result, 8), details(result, 8)
+
 
 def test_the_search_rows_and_the_session_log(tmp_path):
     record = Record(tmp_path)
@@ -2129,6 +2147,22 @@ def test_item_7_prints_the_sheets_limits_and_those_not_applied_without_failing(t
     ) in details(result, 7)
 
 
+def test_item_7_says_where_no_sheet_was_given_to_the_search(tmp_path):
+    """The judge's j_launch-4 (133.4, item 4 (a); 121.2, item 5): where the last launcher record
+    holds sheet_limits null (no sheet given to the search), item 7 prints one line that says
+    so, and the item passes; a launcher record from before the key prints none (the test
+    above). Failing first: no line, so a bench search with no limit looked like one before the
+    fix."""
+    record = Record(tmp_path)
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(sheet_limits=None))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "the user sheet: none given to the search (where the plain base holds no handover.json, "
+        "this check cannot tell whether the case's sheet gives a limit; 121.2, item 5)"
+    ) in details(result, 7)
+
+
 def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
     """Amendment 126, item 1 (a1_limits-2): link 2 compares each launcher's
     sheet_limits.sha256 with handover.json's chain.user_sheet.reactions_sha256, never with a
@@ -2292,3 +2326,28 @@ def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_o
     record.edit(*manifest_change(lambda e: e["launcher"].update(deadline_min=other)))
     result = record.check()
     assert statuses(result)[1] == "fail" and "deadline_min" in details(result, 1)
+
+
+@pytest.mark.parametrize("other", [["a1"], []], ids=["a1_on", "an_empty_list"])
+def test_item_1_wants_the_named_value_of_cards_and_fails_another(tmp_path, other):
+    """133.3, item 2 (the handbook page, section 4, item 2; the judge's j_launch-2): cards joins
+    item 1's want as the named constant RECORD_CARDS, null until the stop time's amendment names
+    its value, and a launcher record with another value fails item 1. Failing first: cards was
+    only in the tuple of the resume's sameness, so one invocation with the cards on passed."""
+    assert rc.RECORD_CARDS is None
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].update(cards=other)))
+    result = record.check()
+    text = details(result, 1)
+    assert statuses(result)[1] == "fail", text
+    assert f"invocation 1: cards is {other!r}, not None" in text, text
+
+
+def test_item_1_reads_a_launcher_record_without_cards_as_null(tmp_path):
+    """133.3, item 2: an older launcher record without the key reads as null, which is what
+    RECORD_CARDS wants until the stop time's amendment."""
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].pop("cards", None)))
+    result = record.check()
+    assert statuses(result)[1] in ("pass", "tag pending"), details(result, 1)
+    assert "cards" not in details(result, 1), details(result, 1)

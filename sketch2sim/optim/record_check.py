@@ -109,6 +109,11 @@ RECORD_DEADLINE_MIN = 730.0
 """The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
 rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
 agents' waits at their caps."""
+RECORD_CARDS: list[str] | None = None
+"""The launcher record's ``cards`` in the run of record (``briefs/HANDBOOK_RAG_2026-12-04.md``,
+section 4, item 2; 133.3, item 2): null, A1's cards off, as the profile stands, until the stop
+time's amendment names the final value on Haochen's word; then this constant and its test's
+expected value change. An older launcher record without the key reads as null, which is meant."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -469,6 +474,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "live_llm": True,
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
+        "cards": RECORD_CARDS,  # 133.3, item 2
     }
     for n, record in enumerate(f.launchers, 1):
         for key, value in want.items():
@@ -1174,7 +1180,13 @@ def _shown_in_justification_note(f: Folder) -> str | None:
         for v in (variables if isinstance(variables, list) else [])
         if isinstance(v, Mapping)
     ]
-    found = [i for i in shown if any(i in text for text in texts)]
+    # whole ids only (the judge's j_launch-5; 133.4, item 4 (b)): the card file holds both
+    # TW-19 and TW-192, and a justification that names TW-192 does not name TW-19
+    found = [
+        i
+        for i in shown
+        if any(re.search(rf"(?<![A-Za-z0-9]){re.escape(i)}(?![0-9])", text) for text in texts)
+    ]
     head = "card ids shown to A1 that a justification of variables.json names"
     return f"{head}: {len(found)} of {len(shown)}" + (f" ({', '.join(found)})" if found else "")
 
@@ -1214,9 +1226,18 @@ def _sheet_sha256(record: Mapping[str, Any]) -> Any:
 def _sheet_lines(launchers: Sequence[Mapping[str, Any]]) -> list[str]:
     """The user sheet's limits as the last invocation's launcher recorded them, those not
     applied with why (119.5, point 6): one line, information printed whether item 7 passes
-    or fails, never a problem. No line where the run gave no sheet and its base names none
-    (today's output)."""
-    record = launchers[-1].get(SHEET_LIMITS) if launchers else None
+    or fails, never a problem. Where the last launcher record holds the key with null (no sheet
+    given to the search), one line says so, as a bench base cannot tell whether its case's
+    sheet gives a limit (the judge's j_launch-4; 121.2, item 5; 133.4, item 4 (a)). No line
+    for a launcher record from before the key."""
+    last = launchers[-1] if launchers else {}
+    record = last.get(SHEET_LIMITS) if isinstance(last, Mapping) else None
+    if record is None and isinstance(last, Mapping) and SHEET_LIMITS in last:
+        return [
+            "the user sheet: none given to the search (where the plain base holds no "
+            "handover.json, this check cannot tell whether the case's sheet gives a limit; "
+            "121.2, item 5)"
+        ]
     if not isinstance(record, Mapping):
         return []
     applied = [
