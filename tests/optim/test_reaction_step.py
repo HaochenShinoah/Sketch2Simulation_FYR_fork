@@ -3958,6 +3958,7 @@ def test_the_length_whose_write_fell_is_never_the_length_written_back() -> None:
     assert [_k(t["volume_m3"]) for t in first] == pytest.approx([0.0, 0.125, 0.375, 0.5625, 0.375, 0.125], abs=1e-9)
     fell = bed["fell_at"]
     assert fell["search_end"] == "trial_budget_used" and fell["length_m"] == pytest.approx(start * 2 ** 0.375)
+    assert [t.get("loop_whole") for t in first] == [None, True, True, True, False, True] and fell["trial"] == 4
     assert bed["last_whole_length_m"] == pytest.approx(start * 2 ** 0.125)
     assert bed["last_whole_length_m"] != pytest.approx(fell["length_m"])
     assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True
