@@ -1,0 +1,66 @@
+{
+  "format": "s2s-reactions-1",
+  "case": "cs4",
+  "version": 1,
+  "reactions": [
+    {
+      "name": "hydrodealkylation of toluene",
+      "type": "kinetic",
+      "stoichiometry": {
+        "Toluene": -1,
+        "Hydrogen": -1,
+        "Benzene": 1,
+        "Methane": 1
+      },
+      "base_component": "Toluene",
+      "kinetics": {
+        "form": "-r_tol = k * c_tol * c_hyd^0.5 with k = k0 * exp(-E_over_R / T); -r_tol in kmol/(m3 reactor s), T in K, c_tol and c_hyd the concentrations of toluene and hydrogen",
+        "orders": {
+          "Toluene": 1,
+          "Hydrogen": 0.5
+        },
+        "regime": "heterogeneous_catalytic",
+        "rate_basis": "reactor_volume",
+        "reactor": {
+          "unit_id": "R-101",
+          "catalyst": true,
+          "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
+        },
+        "nominal": "k1",
+        "parameter_sets": [
+          {
+            "id": "k1",
+            "role": "unknown",
+            "constants": {
+              "k0": {
+                "value": 28330000.0,
+                "unit": "m^1.5/(kmol^0.5 s)"
+              },
+              "E_over_R": {
+                "value": 17814,
+                "unit": "K"
+              }
+            },
+            "fitted_range": "unknown",
+            "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
+          }
+        ],
+        "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
+      }
+    }
+  ],
+  "limits": [
+    {
+      "id": "lim01",
+      "quantity": "temperature",
+      "location": {
+        "kind": "unit",
+        "label": "R-101"
+      },
+      "bound": "max",
+      "value": 655,
+      "unit": "C",
+      "provenance": "lit:Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed., PDF p. 482"
+    }
+  ]
+}

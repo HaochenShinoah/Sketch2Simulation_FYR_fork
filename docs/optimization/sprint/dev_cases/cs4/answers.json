@@ -1,0 +1,204 @@
+{
+  "format": "s2s-answers-1",
+  "case": "cs4",
+  "version": 2,
+  "status": "draft",
+  "source_sheet_sha256": "4c0c7aceeba378522a1a4a11273e336eb71f7437abd7b1ad373c6d22e4cc54f9",
+  "property_package": "not given",
+  "components": [
+    {
+      "id": "a01",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "value": "Hydrogen",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p14"
+    },
+    {
+      "id": "a02",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "value": "Methane",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p15"
+    },
+    {
+      "id": "a03",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "value": "Benzene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p16"
+    },
+    {
+      "id": "a04",
+      "quantity": "component_name",
+      "location": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "value": "Toluene",
+      "unit": "",
+      "source": "answer",
+      "source_ref": "p17"
+    }
+  ],
+  "product": {
+    "stream": "15",
+    "component": "Benzene",
+    "purity": {
+      "id": "a05",
+      "quantity": "purity",
+      "location": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "value": 0.996,
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "p12"
+    }
+  },
+  "values": [
+    {
+      "id": "a06",
+      "quantity": "flow",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 108.7,
+      "unit": "kmol/h",
+      "source": "answer",
+      "source_ref": "p03"
+    },
+    {
+      "id": "a07",
+      "quantity": "composition",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": {
+        "Hydrogen": 0.0,
+        "Methane": 0.0,
+        "Benzene": 0.0,
+        "Toluene": 1.0
+      },
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "p05"
+    },
+    {
+      "id": "a08",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 25,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "p01"
+    },
+    {
+      "id": "a09",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "value": 1.9,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "p02"
+    },
+    {
+      "id": "a10",
+      "quantity": "flow",
+      "location": {
+        "kind": "stream",
+        "label": "3",
+        "role": "feed"
+      },
+      "value": 301.0,
+      "unit": "kmol/h",
+      "source": "answer",
+      "source_ref": "p08"
+    },
+    {
+      "id": "a11",
+      "quantity": "composition",
+      "location": {
+        "kind": "stream",
+        "label": "3",
+        "role": "feed"
+      },
+      "value": {
+        "Hydrogen": 0.950166,
+        "Methane": 0.049834,
+        "Benzene": 0.0,
+        "Toluene": 0.0
+      },
+      "unit": "fraction",
+      "basis": "mole",
+      "source": "answer",
+      "source_ref": "p10"
+    },
+    {
+      "id": "a12",
+      "quantity": "temperature",
+      "location": {
+        "kind": "stream",
+        "label": "3",
+        "role": "feed"
+      },
+      "value": 25,
+      "unit": "C",
+      "source": "answer",
+      "source_ref": "p06"
+    },
+    {
+      "id": "a13",
+      "quantity": "pressure",
+      "location": {
+        "kind": "stream",
+        "label": "3",
+        "role": "feed"
+      },
+      "value": 25.5,
+      "unit": "bar",
+      "pressure_basis": "absolute",
+      "source": "answer",
+      "source_ref": "p07"
+    }
+  ],
+  "columns": [
+    {
+      "label": "T-101",
+      "stages": "not given",
+      "feed_stage": "not given",
+      "condenser_type": "not given"
+    }
+  ]
+}

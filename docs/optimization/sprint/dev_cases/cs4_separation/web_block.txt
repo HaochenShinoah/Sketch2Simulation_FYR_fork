@@ -1,0 +1,16 @@
+# s2s-web-block-1 case
+# Case part of the web block list of cs4 and of its separation section; both files are equal.
+# The published design of this process stands in one textbook. Every entry comes from the
+# front matter of that book; SOURCES.md of this folder names the page of each.
+# The publisher's web site, as the copyright page prints its host.
+informit.com
+# The authors' site of design projects, as the preface prints it; the book prints no scheme.
+http://www.che.cemr.wvu.edu/publications/projects/
+https://www.che.cemr.wvu.edu/publications/projects/
+# The exact title, from the title page.
+text: Analysis, Synthesis, and Design of Chemical Processes
+# The two ISBN of the copyright page, each as printed and without its hyphens.
+text: 978-0-13-261812-0
+text: 9780132618120
+text: 0-13-261812-5
+text: 0132618125
