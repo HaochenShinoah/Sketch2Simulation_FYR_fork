@@ -1427,8 +1427,9 @@ def test_a_bed_whose_exit_still_creeps_closer_when_the_budget_ends_is_met_short_
     """The advising session's must of Fri 4 Dec: the search counts no step away while the exit comes closer by any
     amount, so on a plateau it can double to its trial budget. Here the exit lies within the tolerance of its highest
     from 256 m3 on, and its last step is no larger than the one before: the bed is met short of its band at 256 m3,
-    and names ``exit_levelling_off``."""
-    record = _shaped(_Approaching, 400.0, _given(1.0, trial_budget=12))
+    and names ``exit_levelling_off``. The volume cap is raised here: at the row's value the next doubling would pass
+    the cap where the budget runs out, and the cap would name the end."""
+    record = _shaped(_Approaching, 400.0, _given(1.0, trial_budget=12), defaults=_volume_cap(1e6))
     bed = record["result"]["beds"][0]
     known = [t for t in bed["trials"] if t["known"]]
     assert bed["search_end"] == "trial_budget_used"
@@ -2108,27 +2109,32 @@ def test_a_reactor_with_an_empty_list_of_beds_stops_by_name_and_more_than_one_re
 
 
 @pytest.mark.parametrize(
-    ("f", "tol", "most", "tried", "end"),
+    ("f", "tol", "most", "budget", "tried", "end"),
     [
-        (lambda x: x - 1000.0, 1.0, 8.0, [2.0, 4.0, 8.0], "volume_cap"),
-        (lambda x: x - 1000.0, 1.0, 6.0, [2.0, 4.0, 6.0], "volume_cap"),
-        (lambda x: x - 6.0, 1.0, 8.0, [2.0, 4.0, 8.0, 6.0], "in_band"),
-        (lambda x: x - 0.4, 0.2, 1.0, [0.5], "in_band"),
+        (lambda x: x - 1000.0, 1.0, 8.0, 30, [2.0, 4.0, 8.0], "volume_cap"),
+        (lambda x: x - 1000.0, 1.0, 6.0, 30, [2.0, 4.0], "volume_cap"),
+        (lambda x: x - 6.0, 1.0, 8.0, 30, [2.0, 4.0, 8.0, 6.0], "in_band"),
+        (lambda x: x - 0.4, 0.2, 1.0, 30, [0.5], "in_band"),
+        (lambda x: x - 1000.0, 1.0, 8.0, 3, [2.0, 4.0, 8.0], "volume_cap"),
+        (lambda x: x - 1000.0, 1.0, 8.0, 2, [2.0, 4.0], "trial_budget_used"),
     ],
-    ids=["the doubling reaches the cap", "a cap between two doublings", "a bracket inside the cap",
-         "a halving, under the cap"],
+    ids=["the doubling reaches the cap", "a cap between two doublings is not tried", "a bracket inside the cap",
+         "a halving, under the cap", "the budget used at the cap: the cap names the end",
+         "the budget used below the cap"],
 )
-def test_the_search_tries_no_length_above_the_volume_cap_and_names_it(f, tol, most, tried, end) -> None:
+def test_the_search_tries_no_length_above_the_volume_cap_and_names_it(f, tol, most, budget, tried, end) -> None:
     """``_search`` from a start length of 1 with ``most``, the bed's volume cap as a length: the doubling tries no
-    longer length, a step past it tries the cap itself, and a cap tried still short of the target ends the search
-    ``volume_cap``. A bracket inside the cap, or a halving, goes as before."""
+    longer length, and no length at the cap between two doublings (the review of the cap, finding 1: the longest
+    trials stay a doubling apart); where the next doubling would pass the cap with the exit still short, the search
+    ends ``volume_cap``, also where the trial budget runs out there (finding 3: no budget would try a longer bed). A
+    bracket inside the cap, a halving, or a budget used below the cap goes as before."""
     made = []
 
     def trial(x):
         made.append(x)
         return f(x)
 
-    assert rs._search(trial, 1.0, f(1.0), tol, 30, most=most) == end
+    assert rs._search(trial, 1.0, f(1.0), tol, budget, most=most) == end
     assert made == tried and max(made) <= most
 
 
@@ -2149,8 +2155,9 @@ def test_a_bed_that_needs_more_than_its_volume_cap_ends_by_name_short_of_its_ban
 
 
 def test_the_volume_cap_is_the_first_volume_in_mode_build_and_the_start_volume_in_mode_closed_loop() -> None:
-    """Mode build caps each bed at the row times the volume its sizing starts from; mode closed_loop at the row times
-    its volume at the start of the step, in every pass, so that the passes do not compound the cap."""
+    """Mode build caps each bed at the row times the volume its sizing starts from; mode closed_loop, where the caller
+    gives no reference, at the row times its volume at the start of the step, in every pass, so that the passes do
+    not compound the cap."""
     ratio = float(rs.load_defaults()[rs.VOLUME_RATIO_ROW]["value"])
     seen = []
     size = rs._size
@@ -2186,3 +2193,59 @@ def test_the_volume_cap_row_is_checked_in_both_modes() -> None:
             assert any(rs.VOLUME_RATIO_ROW in p for p in problems), (mode, value)
         missing = {k: v for k, v in rows.items() if k != rs.VOLUME_RATIO_ROW}
         assert any(rs.VOLUME_RATIO_ROW in p for p in rs.check_params({}, d0, rxn, defaults=missing, mode=mode)), mode
+
+
+@pytest.mark.parametrize(("budget", "end", "met"), [(30, "volume_cap", True), (10, "volume_cap", True),
+                                                    (9, "trial_budget_used", False)])
+def test_an_exit_that_levelled_off_when_the_volume_cap_ended_its_search_is_met_short_of_its_band(budget, end,
+                                                                                                 met) -> None:
+    """The review of the cap, findings 1 and 3: the cap's own trial lay between two doublings, so the three longest
+    trials spanned less than a fourfold volume and no bed that the cap stopped could name a levelled exit. Now the
+    search tries doublings only: the exit of ``_Approaching`` with the row at 1024 stops at 1024 m3, its three
+    longest trials span 256 to 1024 m3, and the bed is met short of its band at 256 m3 (``exit_levelling_off``),
+    also where the trial budget runs out at the cap, which the cap names. One doubling short of the cap the budget
+    names the end, and the exit has not yet levelled within the tolerance there, so the bed is not met."""
+    record = _shaped(_Approaching, 400.0, _given(1.0, trial_budget=budget), defaults=_volume_cap(1024))
+    bed = record["result"]["beds"][0]
+    known = [t for t in bed["trials"] if t["known"]]
+    assert bed["search_end"] == end and math.isclose(bed["volume_cap_m3"], 1024.0, rel_tol=1e-9)
+    longest = 1024.0 if end == "volume_cap" else 512.0
+    assert math.isclose(max(t["volume_m3"] for t in known), longest, rel_tol=1e-9)
+    assert bool(bed["met"]) == met and record["ok"] == met
+    if met:
+        assert bed["short_of_band"] == "exit_levelling_off" and math.isclose(bed["volume_m3"], 256.0, rel_tol=1e-9)
+    else:
+        assert bed["short_of_band"] is None
+
+
+def test_a_volume_reference_from_the_caller_sets_the_cap_in_every_pass_of_mode_closed_loop() -> None:
+    """The review of the cap, finding 2: mode closed_loop took its cap from each bed's volume at the start of the
+    step, so a later call that started where a capped bed ended compounded it. The caller now gives the reference
+    (``volume_reference_m3``, the volume as mode build left the bed), and every pass caps each bed at the row times
+    it; the parameter names beds of the D0 record with a number above 0, in mode closed_loop only."""
+    ratio = float(rs.load_defaults()[rs.VOLUME_RATIO_ROW]["value"])
+    given = {"Bed-A": 0.5, "Bed-B": 0.25}
+    seen = []
+    size = rs._size
+
+    def spy(*args, **kwargs):
+        seen.append((args[1].name, args[5]["area_m2"], kwargs.get("most_length")))
+        return size(*args, **kwargs)
+
+    _hysys, block = _built_loop()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rs, "_size", spy)
+        record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {rs.REFERENCE_KEY: given},
+                        limits=(limit(LOOP_LIMIT),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    assert len(seen) == 2 * len(record["result"]["passes"]) >= 2
+    assert all(math.isclose(most * area, ratio * given[name], rel_tol=1e-9) for name, area, most in seen)
+    assert all(math.isclose(b["volume_cap_m3"], ratio * given[b["name"]], rel_tol=1e-9)
+               for b in record["result"]["beds"])
+    d0, rxn = h.d0_record(TWO_BEDS), [h.reaction()]
+    assert rs.check_params({rs.REFERENCE_KEY: {"Bed-A": 2.0, "Bed-B": None}}, d0, rxn, mode="closed_loop") == []
+    for bad in ({"Bed-Z": 1.0}, {"Bed-A": 0.0}, {"Bed-A": -1.0}, {"Bed-A": math.nan}, {"Bed-A": math.inf},
+                {"Bed-A": True}, {"Bed-A": "1"}, [1.0]):
+        problems = rs.check_params({rs.REFERENCE_KEY: bad}, d0, rxn, mode="closed_loop")
+        assert any(rs.REFERENCE_KEY in p for p in problems), bad
+    assert any(rs.REFERENCE_KEY in p for p in rs.check_params({rs.REFERENCE_KEY: {"Bed-A": 2.0}}, d0, rxn))

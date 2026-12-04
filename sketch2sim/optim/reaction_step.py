@@ -114,8 +114,15 @@ RATE_VOLUMES = ("bed_volume", "reactor_volume")
 BED_KEYS = ("volume_m3", "diameter_m", "pressure_drop_kPa", "segments")
 PARAM_KEYS = ("beds", "trial_budget")
 MODES = ("build", "closed_loop")
-CLOSED_LOOP_KEYS = ("trial_budget",)
-"""Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget."""
+REFERENCE_KEY = "volume_reference_m3"
+"""The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the volume that the row
+BED-VOLUME-MAX-RATIO multiplies for the bed's volume cap (:data:`VOLUME_RATIO_ROW`): the volume as mode build left
+the bed, the same in every call, so that no call that starts where an earlier one grew a bed compounds the cap
+(the review of the cap, finding 2). A bed that it does not name is capped at the row times its volume at the start
+of the step."""
+CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY)
+"""Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget; the caller
+gives :data:`REFERENCE_KEY`."""
 PASSES_ROW = "BED-PASSES-MAX"
 PASS_TIME_ROW = "BED-PASS-TIME-MARGIN"
 """The row of step_defaults.csv that gives how many times its longest pass so far the time left must hold before mode
@@ -124,8 +131,12 @@ PASS_TIME_MIN = 3.0
 """Rule 24: every budget, cap and deadline is a safety net of at least three times the measured need."""
 VOLUME_RATIO_ROW = "BED-VOLUME-MAX-RATIO"
 """The row of step_defaults.csv that gives how many times its first volume a bed's sizing may try at most: in mode
-``build`` the volume its sizing starts from, in mode ``closed_loop`` its volume at the start of the step (so that the
-passes do not compound it); a number above 1."""
+``build`` the volume its sizing starts from; in mode ``closed_loop`` the volume that the caller gives for the bed
+(:data:`REFERENCE_KEY`), else its volume at the start of the step (the passes of one call do not compound the cap;
+a later call does, unless the caller gives the reference); a number above 1. The search tries doublings only and
+ends ``volume_cap`` before the first doubling above the cap, so that its longest trials lie a doubling apart, as
+the tests of a levelled exit read them: a search from the first volume reaches the largest power of two not above
+the row, and a search from below the cap more than half of it."""
 PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left")
 """How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
 pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
@@ -141,8 +152,9 @@ NO_BED = "no_plug_flow_bed"
 of beds (amendment 85, 85.4, item 5), so the step refuses or stops by this name instead of judging no bed."""
 VOLUME_CAP = "volume_cap"
 """The search end where a bed's sizing reached its volume cap (the row BED-VOLUME-MAX-RATIO times its first volume) with
-its exit still short of its band (amendment 85, 85.4, item 5): no trial is longer, so no bed is met in its band at an
-absurd volume."""
+its exit still short of its band (amendment 85, 85.4, item 5): its next doubling would pass the cap, and no trial is
+longer, so no bed is met in its band at an absurd volume. Also where the trial budget runs out at that point: a
+larger budget would try no longer bed."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
@@ -180,7 +192,8 @@ lies above it (``first_base_component_absent``: not met; which reaction a bed is
 note). Each of these names holds whatever the bed's exit reads. The state
 the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met`` in mode ``closed_loop``. Last,
 ``volume_cap``: the search reached the bed's volume cap (:data:`VOLUME_RATIO_ROW`) with its exit still short of its
-band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search."""
+band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search (its trials
+are doublings, so the same tests read them)."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -619,7 +632,8 @@ def check_params(
     ``beds`` (bed name to ``volume_m3``, ``diameter_m``, ``pressure_drop_kPa``,
     ``segments``, each optional) and ``trial_budget``; a value left out keeps HYSYS's own
     or takes the first-volume rule. Mode ``closed_loop``: ``params`` holds only
-    ``trial_budget`` (each bed keeps its geometry); ``max_passes``, set by the caller's
+    ``trial_budget`` (each bed keeps its geometry) and, from the caller, ``volume_reference_m3``
+    (bed name to a number above 0, :data:`REFERENCE_KEY`); ``max_passes``, set by the caller's
     part, is a whole number from 1 to the row BED-PASSES-MAX; the row BED-PASS-TIME-MARGIN
     must hold a number of at least 3 (rule 24). In both modes the row BED-VOLUME-MAX-RATIO must hold a number
     above 1. A ``trial_budget`` from 1 to
@@ -657,6 +671,16 @@ def check_params(
     if not beds:
         problems.append(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true for an "
                         "empty list of beds)")
+    given = params.get(REFERENCE_KEY) if mode == "closed_loop" else None
+    if given is not None and not isinstance(given, Mapping):
+        problems.append(f"{REFERENCE_KEY}: not an object of bed name to volume")
+    for name, value in (given.items() if isinstance(given, Mapping) else ()):
+        where = f"{REFERENCE_KEY}.{name}"
+        if name not in beds:
+            problems.append(f"{where}: not a plug-flow bed of the D0 record")
+        elif value is not None and (isinstance(value, bool) or not isinstance(value, int | float)
+                                    or not math.isfinite(value) or not value > 0):
+            problems.append(f"{where}: not a number above 0")
     for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
         if name not in beds:
             problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
@@ -1140,7 +1164,9 @@ def _execute_closed_loop(
 ) -> dict[str, Any]:
     """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
     the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
-    budget as mode ``build``; after each pass every bed is read again (the snapshot); another pass while a bed is off
+    budget as mode ``build``, its volume cap the row BED-VOLUME-MAX-RATIO times the volume that the caller gives for
+    it (:data:`REFERENCE_KEY`), else times its volume at the start of the step; after each pass every bed is read
+    again (the snapshot); another pass while a bed is off
     its band, at most ``cap`` passes, and none after a pass in which every bed ended
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
     reads otherwise; its beds stay off). The passes count in the caller's clock: where the caller's door gives the
@@ -1159,6 +1185,7 @@ def _execute_closed_loop(
     set_name = _set_name(unit_id)
     budget = _budget(params, rows)
     ratio = _volume_ratio(rows)
+    reference = params.get(REFERENCE_KEY) or {}
     tol = _number(rows, "BED-SIZE-TOL-K")
     full = _number(rows, CONV_ROW)
     trace = _trace(rows)
@@ -1212,9 +1239,11 @@ def _execute_closed_loop(
                                         f"length {held['length_m']!r} does not allow a sizing")
             geom = {"diameter_m": D, "tubes": int(N), "area_m2": math.pi / 4.0 * D**2 * N, "length_m": L}
             start.setdefault(bed.name, L * geom["area_m2"])
+            base = reference.get(bed.name)
+            base = start[bed.name] if base is None else float(base)  # the caller's reference, else this call's start
             one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, full=full,
                         sink=progress["trials"], tag={"pass": k}, trace=trace, reacted_before=reacted,
-                        most_length=ratio * start[bed.name] / geom["area_m2"])
+                        most_length=ratio * base / geom["area_m2"])
             reacted = reacted or _reacted(one["conversion"], full)
             trials[bed.name] += [{**t, "pass": k} for t in one["trials"]]
             last[bed.name] = one
@@ -1598,9 +1627,11 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
     doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
     from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
     true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end.
-    With ``most`` (the bed's volume cap as a length), the doubling tries no length above it; where the exit at ``most``
-    is still short of its target, :data:`VOLUME_CAP`. Returns why it ended: ``in_band``, ``two_steps_no_closer``,
-    ``unknown_twice``, ``trial_budget_used`` or ``volume_cap``."""
+    With ``most`` (the bed's volume cap as a length), the doubling tries no length above it, and none at it between
+    two doublings: where the next step would pass it with the exit still short of its target, :data:`VOLUME_CAP`,
+    also where the trial budget runs out there (a larger budget would try no longer bed). So the longest trials stay
+    a doubling apart, as the tests of a levelled exit read them. Returns why it ended: ``in_band``,
+    ``two_steps_no_closer``, ``unknown_twice``, ``trial_budget_used`` or ``volume_cap``."""
     lo, f_lo, used = start, f_start, 0
     hi, f_hi = None, None
     step = 2.0 if f_lo < 0 else 0.5
@@ -1610,10 +1641,8 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
         x = lo * step
         if cap is not None and (x >= cap if step > 1 else x <= cap):
             x = (lo + cap) / 2.0
-        if most is not None and step > 1 and x > most:  # the volume cap: no longer trial
-            if lo >= most * (1.0 - READ_BACK_REL_TOL):
-                return VOLUME_CAP
-            x = most
+        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+            return VOLUME_CAP  # the volume cap: no trial above it, and none at it between two doublings
         f = trial(x)
         used += 1
         if f is None:
@@ -1627,8 +1656,15 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             continue
         hi, f_hi = x, f
         break
-    if hi is None:  # no bracket: the stop test met (at the start or after a step), or the budget used
-        return "in_band" if abs(f_lo) <= tol else "trial_budget_used"
+    if hi is None:  # no bracket: the stop test met (at the start or after a step), the budget used, or the cap
+        if abs(f_lo) <= tol:
+            return "in_band"
+        x = lo * step
+        if cap is not None and (x >= cap if step > 1 else x <= cap):
+            x = (lo + cap) / 2.0
+        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+            return VOLUME_CAP  # the budget ran out where the next step would pass the cap: no budget helps
+        return "trial_budget_used"
     g_lo, g_hi, side = f_lo, f_hi, 0
     while used < budget:
         x = (lo * g_hi - hi * g_lo) / (g_hi - g_lo)
