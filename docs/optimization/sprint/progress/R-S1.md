@@ -264,6 +264,12 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**02:40 UTC, Fri 4 Dec: NO PYTEST AND NO HYSYS ON MACHINE A UNTIL THE ADVISING SESSION'S LINE THAT A-S1'S CHECK OF THE PLANNED RESTART HAS ENDED, WHETHER OR NOT A MARKER STANDS** (the advising session's message, received at 02:40 by machine A's clock; under the Decisions).
+- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs
+otes_A`, and a pytest started in that gap would run beside run 1.
+- Reading, notes and pushes are free.
+- `4c701b6` goes into the build that machine B waits for tonight, with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67). No answer was asked.
+
 **01:50 UTC, Fri 4 Dec: FOR THE NEXT BUILD: EACH BED SAYS WHY ITS SEARCH ENDED** (`4c701b6`, pushed; the section at the top; the advising session's ruling on 59.2, proposal 2). In short:
 - One key, `search_end`, on each bed of the result. Its six values are `in_band`, `trial_budget_used`, `two_steps_no_closer`, `unknown_twice`, `unknown_at_start` and `no_limit`.
 - In mode `closed_loop` the key comes from the bed's last sizing, and each pass's beds carry it too.
@@ -1110,6 +1116,12 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message received at 02:40 UTC, Fri 4 Dec** (by machine A's clock; no answer needed):
+  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs
+otes_A`.
+    - Why: between the two runs no marker stands, and a pytest started in that gap would run beside run 1.
+    - Reading, notes and pushes are free.
+  - (2) For the record: `4c701b6` goes into the build that machine B waits for tonight, together with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67).
 - **The advising session's message headed 01:53 UTC, Fri 4 Dec** (to R-S1's line with `4c701b6`; received and recorded at 01:51 by machine A's clock):
   - (1) `4c701b6` is received (two files, both R-S1's: `reaction_step.py` and its test) and goes into the next build.
     - That build is not made before Fri 03:00 (amendment 62, 62.4, item 4): C-R's timing search runs on machine C, and no build may start a round of the suite runner into it.
