@@ -6944,3 +6944,22 @@ The letters are the items of section 1 ("Decide first") of my list of this morni
 ### 96.7 Proposal (A) on a case with two searched variables
 
 My list tied one short development search on Oracle 3 on machine C to his yes: about 60 budget rows, to show the verification and the trade-off agent on a case with two searched variables. C-R names in its note the build that holds (A) (A-S1 tells me the commit), the line and its expected minutes. It runs when no build waits for the suite runner, after the open-book run, and not before the build with B-S1's landing has its entry.
+
+## 97. Friday 4 December, 13:06: TWO PAGES CHANGED ON HAOCHEN'S WORD OF ABOUT 12:59 (96.1): `STRUCTURE.md` (THE TRIAL BUDGET OF A BED'S SEARCH; THE STATE OF OPEN POINTS 15 AND 16) AND `KNOWLEDGE_FLOW.md` (THE TRIAL BUDGET); WHICH PAGE CHANGES STILL COME WITH THE BUILD OF 18:00
+
+Written by the advising session on machine A, in the same push as the two pages. Source: Haochen's message of about 12:59 (96.1). `RULES.md` wins over this amendment. Every new sentence in the two pages is marked "(amendment 96)".
+
+### 97.1 What changed
+
+1. `STRUCTURE.md`, the owner's line at the top: one sentence that says on which word the sentences marked "(amendment 96)" rest.
+2. `STRUCTURE.md`, section 9, point 3: `BED-TRIALS` is 45 and `BED-TRIALS-MAX` 90 since 4 December, three times the 15 trials that a bed's search on the bench has needed (rule 24). The sentence of 2 December with 30 and 60 stays beside it, as the page's history.
+3. `STRUCTURE.md`, section 12, open point 15, its state: proposal (A) is part of the profile; the deadline numbers of a search of record follow the bench search measured today, by rule 24, on Haochen's word. The date stays Fri 20:00.
+4. `STRUCTURE.md`, section 12, open point 16, its state: A-S1 builds the check in its own files for the build of Fri 18:00; if it is in no build by then, the point becomes a stated limit in section 11.
+5. `KNOWLEDGE_FLOW.md`, the item on the rows of `step_defaults.csv` (item 9 of its list): the same sentence on `BED-TRIALS`, with the remark that these values too were set from cs4.
+
+### 97.2 What still comes, with the build of 18:00, each on the word of 96.1
+
+1. `STRUCTURE.md`, section 10, point 3: the failure agent's menu with the allow rule as built (stop offered at a cluster only at a live search request of a phase before the last one; in the last phase withheld also at a crash and at an unconverged base; the event that names the case), when A-S3's commit of 96.5, item 3, is in the build.
+2. `STRUCTURE.md`, section 11, two limits: in its last phase the engine may spend the rest of its budget on points that fail; in a try of record a crash that gets no decision from the model ends the search, and the run is repeated.
+3. `ACCEPTANCE.md`: the sentence of check B3 for an outlet that D0 added, in A-S1's wording, when its check is in the build. If the check is in no build by 18:00, section 11 of `STRUCTURE.md` gets the stated limit instead.
+4. Not covered by his word of today, so they still wait for it: the pages of section 3, item g, of my list (the tear rule in 4.3 and the basis agent's row, the sentences on "met", the state of open point 18, the field `beds_off_band` in 4.6, the sentence of section 7 on a write's ref, the other limits of section 11) and the night rulings of its section 2.
