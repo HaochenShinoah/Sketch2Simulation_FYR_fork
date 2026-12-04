@@ -734,3 +734,326 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
     assert result["max_passes"] == AMENDMENT_22["BED-PASSES-MAX"] and len(result["passes"]) == AMENDMENT_22["BED-PASSES-MAX"]
     assert all(p["off"] == ["Bed-A", "Bed-B"] for p in result["passes"])
     assert not result["settled"] and not record["ok"]
+
+
+# -- each bed's search_end: why its search ended (the advising session's ruling on 59.2, proposal 2) -------------------
+# One key is added to each bed of the result and to each bed of a closed-loop pass; the search makes the same calls.
+# TRIALS_PUT holds, for every case below, the number of entries in the block's log (in a closed loop, also the build's
+# and the test's own) and each length the step put on a bed, in order, as at 4cae3c5, before the key was added (the
+# bed's last letter, then the lengths; a trial's volume is its length times the bed's fixed cross-section).
+
+SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit")
+
+
+class _UnsolvedBetween(h.StepFakeHysys):
+    """The invented case, but a bed's outlet reads unknown for a volume inside a window (an outlet that does not solve
+    there). From a start of 1 m3 the doublings bracket a limit of 340 C between 2 and 4 m3; the Illinois rule's trial
+    and the trial halfway back towards the known end both fall inside the window."""
+
+    UNSOLVED_M3 = (2.2, 3.5)
+
+    def step_solve(self) -> None:
+        super().step_solve()
+        streams = self.step_case.Flowsheet.MaterialStreams.items
+        low, high = self.UNSOLVED_M3
+        for name, _inlet, outlet in self.step_beds:
+            if low <= self.step_case.Flowsheet.Operations.items[name].volume < high:
+                streams[outlet].clear()
+
+
+def _given(volume: float, **params) -> dict:
+    return {"beds": {"Bed-A": {"volume_m3": volume}}, **params}
+
+
+def _volume_for(exit_C: float = 339.0) -> float:
+    """The fixture's volume whose exit is ``exit_C`` from a feed at 300 C (339 C lies inside the band of 340 C)."""
+    return -h.StepFakeHysys.V_SCALE * math.log(1 - (exit_C - 300.0) / h.StepFakeHysys.DT_AD)
+
+
+def _one_bed_on(fake_class, params):
+    hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
+                       feed=("Feed-1", 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = h.FakeBlock(hysys)
+    return block, rs.run(block, h.d0_record(ONE_BED), [h.reaction()], params, limits=(limit(340.0),))
+
+
+def _min_limit():
+    block = h.FakeBlock(h.fake(ONE_BED))
+    return block, rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(330.0, "min"),))
+
+
+def _default_rows():
+    hysys = h.fake(ONE_BED)
+    bed = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
+    bed.TubeDiameterValue, bed.PressureDropValue = -32767.0, -32767.0
+    block = h.FakeBlock(hysys)
+    return block, rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+
+
+def _new_bed_defaults():
+    hysys = h.fake(ONE_BED)
+    _new_bed(hysys, -2147467259)
+    block = h.FakeBlock(hysys)
+    return block, rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {}, limits=(limit(340.0),))
+
+
+def _loop(params, *, bound=LOOP_LIMIT, hot=False, shrink=None, **kw):
+    hysys, block = _built_loop()
+    if hot:  # as in the closed loop that cannot settle: the feed now lies above the limit
+        hysys.T0 = LOOP_LIMIT + 40.0
+    if shrink is not None:  # the first bed far short of its band, so that its first pass uses the budget
+        hysys.step_case.Flowsheet.Operations.items["Bed-A"].TubeLengthValue *= shrink
+    if hot or shrink is not None:
+        block.hold()
+        block.release()
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], params,
+                    limits=() if bound is None else (limit(bound),), mode="closed_loop", **kw)
+    return block, record
+
+
+def _loop_error():
+    """As in the error of a later pass: the seventh void-fraction read (the second pass's first) raises."""
+    _hysys, block = _built_loop()
+    original, seen = block.call, {"n": 0}
+
+    def call(label, fn, record):
+        if label == "pfr.VoidFraction.get":
+            seen["n"] += 1
+            if seen["n"] == 7:
+                raise RuntimeError("a read failed")
+        return original(label, fn, record)
+
+    block.call = call
+    return block, rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),),
+                         mode="closed_loop")
+
+
+CASES = {
+    "one bed to 340 C": lambda: _run(ONE_BED, 340.0)[1:],
+    "two beds to 340 C": lambda: _run(TWO_BEDS, 340.0)[1:],
+    "no limit, 3 m3 given": lambda: _run(ONE_BED, None, _given(3.0))[1:],
+    "a limit the exit cannot reach": lambda: _run(ONE_BED, 500.0)[1:],
+    "a min limit on the other side": _min_limit,
+    "the default rows": _default_rows,
+    "a new bed whose geometry reads raise E_FAIL": _new_bed_defaults,
+    "a start far below": lambda: _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5))[1:],
+    "a start far below, five trials":
+        lambda: _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5, trial_budget=5))[1:],
+    "a start of 9 m3": lambda: _run(ONE_BED, 340.0, _given(9.0))[1:],
+    "a start in the band": lambda: _run(ONE_BED, 340.0, _given(_volume_for()))[1:],
+    "unknown at a start of 9 m3": lambda: _one_bed_on(_UnsolvedAbove, _given(9.0)),
+    "unknown twice inside the bracket": lambda: _one_bed_on(_UnsolvedBetween, _given(1.0)),
+    "the budget ends inside the bracket": lambda: _run(ONE_BED, 340.0, _given(1.0, trial_budget=3))[1:],
+    "the bracket on the budget's one trial, in the band":
+        lambda: _run(ONE_BED, 340.0, _given(_volume_for(339.5) / 2, trial_budget=1))[1:],
+    "closed loop": lambda: _loop({}),
+    "closed loop, one pass of 12 trials": lambda: _loop({"trial_budget": 12}, max_passes=1),
+    "closed loop, no limit": lambda: _loop({}, bound=None),
+    "closed loop that cannot settle": lambda: _loop({"trial_budget": 2}, hot=True),
+    "closed loop, an error in its second pass": _loop_error,
+    "closed loop, its first bed far short of its band": lambda: _loop({"trial_budget": 4}, shrink=2**-6),
+}
+"""Each case of this file in which the step sizes a bed by trial, called as its test calls it, and five more: the
+budget used before a bracket and inside one, two unknown readings inside one, a bracket found in the band on the
+budget's one trial, and a closed loop whose passes end differently."""
+
+TRIALS_PUT = {
+    "one bed to 340 C": (426, "AAAAAAA", (
+        63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301, 3.47736094843)),
+    "two beds to 340 C": (728, "ABAAAAAABBBBBBB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        3.47736094843, 54.8287171933, 27.4143585967, 13.7071792983, 6.85358964917, 3.42679482458, 1.71339741229,
+        2.4021502061)),
+    "no limit, 3 m3 given": (210, "A", (3.81971863421,)),
+    "a limit the exit cannot reach": (392, "AAAAAA", (
+        63.0290557764, 126.058111553, 252.116223106, 504.232446211, 1008.46489242, 252.116223106)),
+    "a min limit on the other side": (324, "AAAA", (63.0290557764, 126.058111553, 252.116223106, 63.0290557764)),
+    "the default rows": (434, "AAAAAAA", (
+        63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301, 3.47736094843)),
+    "a new bed whose geometry reads raise E_FAIL": (432, "AAAAAAA", (
+        63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301, 3.47736094843)),
+    "a start far below": (822, "AAAAAAAAAAAAAAAAAAA", (
+        7.34644231144e-05, 0.000146928846229, 0.000293857692457, 0.000587715384915, 0.00117543076983, 0.00235086153966,
+        0.00470172307932, 0.00940344615864, 0.0188068923173, 0.0376137846345, 0.0752275692691, 0.150455138538,
+        0.300910277076, 0.601820554153, 1.20364110831, 2.40728221661, 4.81456443322, 3.54368887237, 3.41765704418)),
+    "a start far below, five trials": (380, "AAAAAA", (
+        7.34644231144e-05, 0.000146928846229, 0.000293857692457, 0.000587715384915, 0.00117543076983,
+        0.00235086153966)),
+    "a start of 9 m3": (346, "AAAAA", (11.4591559026, 5.72957795131, 2.86478897565, 3.53424177841, 3.41119548651)),
+    "a start in the band": (210, "A", (3.40441115919,)),
+    "unknown at a start of 9 m3": (210, "A", (11.4591559026,)),
+    "unknown twice inside the bracket": (380, "AAAAAA", (
+        1.27323954474, 2.54647908947, 5.09295817894, 3.54981404075, 3.04814656511, 2.54647908947)),
+    "the budget ends inside the bracket": (346, "AAAAA", (
+        1.27323954474, 2.54647908947, 5.09295817894, 3.54981404075, 2.54647908947)),
+    "the bracket on the budget's one trial, in the band": (244, "AA", (1.73345111381, 3.46690222761)),
+    "closed loop": (1838, "ABAAAAAAABBBBBBBAAABBBAAABBAABB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167, 2.80801143849, 5.61602287697, 3.06334952129, 2.22689933084, 3.06551923934,
+        2.96367804442, 6.12669904258, 3.86610344922, 3.71539158836, 1.48183902221, 2.61233556892, 7.43078317672,
+        3.99829532649, 1.30616778446, 2.44667021849)),
+    "closed loop, one pass of 12 trials": (1172, "ABAAAAAAABBBBBBBAAABBB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167, 2.80801143849, 5.61602287697, 3.06334952129, 2.22689933084, 3.06551923934,
+        2.96367804442)),
+    "closed loop, no limit": (968, "ABAAAAAAABBBBBBB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167)),
+    "closed loop that cannot settle": (4582, "ABAAAAAAABBBBBBBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167, 0.702002859622, 0.351001429811, 2.22689933084, 1.11344966542, 0.175500714905,
+        0.0877503574527, 0.556724832709, 0.278362416354, 0.0438751787263, 0.0219375893632, 0.139181208177,
+        0.0695906040886, 0.0109687946816, 0.00548439734079, 0.0347953020443, 0.0173976510222, 0.0027421986704,
+        0.0013710993352, 0.00869882551108, 0.00434941275554, 0.000685549667599, 0.0003427748338, 0.00217470637777,
+        0.00108735318888, 0.0001713874169, 8.56937084499e-05, 0.000543676594442, 0.000271838297221, 4.28468542249e-05,
+        2.14234271125e-05, 0.000135919148611, 6.79595743053e-05, 1.07117135562e-05, 5.35585677812e-06,
+        3.39797871526e-05, 1.69898935763e-05, 2.67792838906e-06, 1.33896419453e-06, 8.49494678816e-06,
+        4.24747339408e-06, 6.69482097265e-07, 3.34741048632e-07, 2.12373669704e-06, 1.06186834852e-06,
+        1.67370524316e-07, 8.36852621581e-08, 5.3093417426e-07, 2.6546708713e-07)),
+    "closed loop, an error in its second pass": (1182, "ABAAAAAAABBBBBBBAAABBB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167, 2.80801143849, 5.61602287697, 3.06334952129, 2.22689933084, 3.06551923934,
+        2.96367804442)),
+    "closed loop, its first bed far short of its band": (2258, "ABAAAAAAABBBBBBBAAAABBBAAAABBAAABBAABB", (
+        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+        0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
+        4.56750391689, 4.45379866167, 0.0438751787263, 0.0877503574527, 0.175500714905, 0.351001429811, 8.90759732334,
+        6.54837614358, 6.15674894797, 0.702002859622, 1.40400571924, 2.80801143849, 2.52348420538, 3.07837447399,
+        3.42074584911, 5.04696841076, 3.606880827, 3.47190653972, 1.71037292456, 2.77502997783, 6.94381307943,
+        3.93317136124, 1.38751498892, 2.49148102014)),
+}
+
+SEARCH_END = {
+    "one bed to 340 C": ["in_band"],
+    "two beds to 340 C": ["in_band", "in_band"],
+    "no limit, 3 m3 given": ["no_limit"],
+    "a limit the exit cannot reach": ["two_steps_no_closer"],
+    "a min limit on the other side": ["two_steps_no_closer"],
+    "the default rows": ["in_band"],
+    "a new bed whose geometry reads raise E_FAIL": ["in_band"],
+    "a start far below": ["in_band"],
+    "a start far below, five trials": ["trial_budget_used"],
+    "a start of 9 m3": ["in_band"],
+    "a start in the band": ["in_band"],
+    "unknown at a start of 9 m3": ["unknown_at_start"],
+    "unknown twice inside the bracket": ["unknown_twice"],
+    "the budget ends inside the bracket": ["trial_budget_used"],
+    "the bracket on the budget's one trial, in the band": ["in_band"],
+    "closed loop": ["in_band", "in_band"],
+    "closed loop, one pass of 12 trials": ["in_band", "in_band"],
+    "closed loop, no limit": ["no_limit", "no_limit"],
+    "closed loop that cannot settle": ["trial_budget_used", "trial_budget_used"],
+    "closed loop, its first bed far short of its band": ["in_band", "in_band"],
+}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: str) -> None:
+    """The ruling's condition (a): in each case the step leaves as many entries in the block's log as at 4cae3c5, and
+    it puts the same lengths on the same beds in the same order."""
+    block, _record = CASES[case]()
+    entries, beds, lengths = TRIALS_PUT[case]
+    puts = [e for e in block.log if e.get("event") == "begin" and e["label"] == "pfr.TubeLengthValue.put"]
+    assert len(block.log) == entries
+    assert "".join(e["name"][-1] for e in puts) == beds
+    assert len(puts) == len(lengths) and all(math.isclose(e["value"], x, rel_tol=1e-9) for e, x in zip(puts, lengths))
+
+
+@pytest.mark.parametrize("case", list(SEARCH_END))
+def test_each_bed_says_why_its_search_ended(case: str) -> None:
+    """Condition (b): one key, ``search_end``, with one of six values. With a limit, and on these stand-ins (every bed
+    reacts, and a trial tried again reads the same), ``in_band`` stands exactly where the bed's sizing is met (``met``
+    in mode build, ``sizing_met`` in mode closed_loop). In mode closed_loop each pass's beds carry it, and each bed of
+    the result carries its last pass's."""
+    _block, record = CASES[case]()
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    assert [b["search_end"] for b in result["beds"]] == SEARCH_END[case]
+    assert set(SEARCH_END[case]) <= set(SEARCH_ENDS)
+    sizing = "sizing_met" if result["mode"] == "closed_loop" else "met"
+    if result["target"] is not None:
+        assert all((b["search_end"] == "in_band") == b[sizing] for b in result["beds"])
+    if result["mode"] == "closed_loop":
+        assert all(s["search_end"] in SEARCH_ENDS for p in result["passes"] for s in p["beds"])
+        assert [s["search_end"] for s in result["passes"][-1]["beds"]] == SEARCH_END[case]
+
+
+def test_a_closed_loop_bed_carries_its_last_passs_search_end_not_its_first() -> None:
+    _block, record = CASES["closed loop, its first bed far short of its band"]()
+    result = record["result"]
+    assert [s["search_end"] for s in result["passes"][0]["beds"]] == ["trial_budget_used", "in_band"]
+    assert [b["search_end"] for b in result["beds"]] == [s["search_end"] for s in result["passes"][-1]["beds"]]
+    assert [b["search_end"] for b in result["beds"]] == ["in_band", "in_band"] and result["settled"]
+
+
+def test_a_closed_loop_ended_by_an_error_keeps_the_search_end_of_each_finished_pass() -> None:
+    _block, record = CASES["closed loop, an error in its second pass"]()
+    passes = record["error"]["progress"]["passes"]
+    assert len(passes) == 1 and [s["search_end"] for s in passes[0]["beds"]] == ["in_band", "in_band"]
+
+
+BUILD_BED_KEYS = {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diameter_m", "tubes", "void_fraction",
+                  "outlet_temperature_C", "conversion", "first_volume_m3", "trials", "hysys_read_at_start"}
+"""A bed of mode build's result at 4cae3c5, before the key."""
+
+LOOP_BED_KEYS = {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diameter_m", "tubes", "void_fraction",
+                 "outlet_temperature_C", "conversion", "sizing_met", "start_volume_m3", "trials"}
+"""A bed of mode closed_loop's result at 4cae3c5: the snapshot after the last pass, with its last sizing."""
+
+
+def test_search_end_is_the_one_key_added_and_the_result_keeps_every_other_key() -> None:
+    """Condition (b), additive: each bed gains ``search_end``; the result's other keys stay as they were. The step
+    lists the six values as ``SEARCH_ENDS``."""
+    assert rs.SEARCH_ENDS == SEARCH_ENDS
+    _block, built = CASES["two beds to 340 C"]()
+    _block, loop = CASES["closed loop"]()
+    assert set(built["result"]) == {"mode", "set_name", "reactions", "law_after_release", "first_release", "target",
+                                    "beds", "met"}
+    assert all(set(b) == BUILD_BED_KEYS | {"search_end"} for b in built["result"]["beds"])
+    result = loop["result"]
+    assert set(result) == {"mode", "set_name", "target", "band_K", "max_passes", "passes", "settled", "beds",
+                           "sizings_met", "met"}
+    assert all(set(b) == LOOP_BED_KEYS | {"search_end"} for b in result["beds"])
+    for p in result["passes"]:
+        assert set(p) == {"pass", "beds", "trials", "off", "after"}
+        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "search_end"} for s in p["beds"])
+        assert all(set(a) == {"name", "volume_m3", "outlet_temperature_C", "solved", "met"} for a in p["after"])
+
+
+@pytest.mark.parametrize(
+    ("f", "tol", "budget", "tried", "end"),
+    [
+        (lambda x: x - 1.5, 1.0, 30, [], "in_band"),
+        (lambda x: x - 4.5, 1.0, 30, [2.0, 4.0], "in_band"),
+        (lambda x: x - 6.0, 1.0, 30, [2.0, 4.0, 8.0, 6.0], "in_band"),
+        (lambda x: None if x >= 7.0 else x - 6.0, 1.0, 30, [2.0, 4.0, 8.0, 6.0, 6.0], "in_band"),
+        (lambda x: None if 5.5 <= x < 6.5 else x - 6.0, 1.0, 30, [2.0, 4.0, 8.0, 6.0, 5.0], "in_band"),
+        (lambda x: -5.0 - x, 1.0, 30, [2.0, 4.0], "two_steps_no_closer"),
+        (lambda x: -3.0, 1.0, 30, [2.0, 4.0], "two_steps_no_closer"),
+        (lambda x: x - 1000.0, 1.0, 3, [2.0, 4.0, 8.0], "trial_budget_used"),
+        (lambda x: x - 6.0, 1.0, 3, [2.0, 4.0, 8.0], "trial_budget_used"),
+        (lambda x: x * x - 30.0, 0.01, 5, [2.0, 4.0, 8.0, 5.166666666666667, 5.417721518987341], "trial_budget_used"),
+        (lambda x: None if 4.5 <= x < 7.5 else x - 6.0, 1.0, 30, [2.0, 4.0, 8.0, 6.0, 5.0], "unknown_twice"),
+    ],
+    ids=["a start in the band", "doubling reaches the band", "a bracket, then the Illinois rule",
+         "an unknown reading bounds the doubling", "unknown once inside the bracket", "an exit that recedes",
+         "a flat exit", "no bracket within the budget", "the bracket on the budget's last trial",
+         "the budget ends inside the bracket", "unknown twice inside the bracket"],
+)
+def test_the_search_on_invented_functions_returns_why_it_ended(f, tol, budget, tried, end) -> None:
+    """``_search`` from a start length of 1 (f < 0: short of the target; None: an unknown reading). On each path it
+    tries the lengths, in order, that it tried at 4cae3c5 (condition (a)), and it returns why it ended."""
+    made = []
+
+    def trial(x):
+        made.append(x)
+        return f(x)
+
+    ended = rs._search(trial, 1.0, f(1.0), tol, budget)
+    assert len(made) == len(tried) and all(math.isclose(a, b, rel_tol=1e-12) for a, b in zip(made, tried))
+    assert ended == end
