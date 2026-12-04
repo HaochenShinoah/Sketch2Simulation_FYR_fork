@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (09:37 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (10:08 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,13 +22,13 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (09:37 UTC, Fri 4 Dec)
+## RESUME (10:08 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
-- A hold stands since 09:12 UTC (B-S1's message of about 09:11 UTC; the fourth try of the whole case from `cb9f1fd`, amendment 81, 81.1, items 3 and 4): no pytest on machine B until B-S1's next message, which comes when the try has ended. Notes and git work stay free. This session never touches `C:\work\wt_b_runs` or `runs\`.
+- A hold stands since 09:12 UTC (B-S1's message of about 09:11 UTC; the fourth try of the whole case from `cb9f1fd`, amendment 81, 81.1, items 3 and 4): no pytest on machine B until B-S1's next message, which comes when the try has ended. Notes and git work stay free. The try runs since 09:42:30 UTC (amendment 85, 85.1), and a fifth try from `9824c1c` may follow without a further amendment. This session never touches `C:\work\wt_b_runs` or `runs\`.
 - On B-S1's word, no pytest on machine B from B-S1's start message of a HYSYS run until its end line. Outside a hold, the light gate: no pytest while a `logs\notes_B\HYSYS_IN_USE_*.md` marker stands or a HYSYS process runs.
-- Usage guard (amendment 83, 83.5): 70 per cent of the week at 09:10 UTC. From 92 per cent every session pauses at a step boundary with its RESUME block written; at the present rate that comes at about noon. This session keeps this block current at each step and pauses with it at 92 per cent. (The reset of amendments 65 and 66 was in at 02:20 UTC, at 47 per cent.)
+- Usage guard (amendment 83, 83.5, and amendment 84, 84.5): 72 per cent of the week at 09:37 UTC (70 at 09:10); at the present rate 88 per cent comes at about noon. From 92 per cent every session pauses at a step boundary with its RESUME block written. This session keeps this block current at each step and pauses with it at 92 per cent. (The reset of amendments 65 and 66 was in at 02:20 UTC, at 47 per cent.)
 
 ## Questions for B-S1
 
@@ -126,6 +126,19 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 85** (`5bc09653` of `sprint/dec7`, committed at 10:02:44 UTC), read with amendment 84 (below).
+  - 85.1: B-S1 started the fourth try at 09:42:30 UTC from `cb9f1fd`, on the runner's entry read at 09:41:42 UTC. A fifth try may start from the night build `9824c1c` without a further amendment when the fourth try has ended and the short form of its first reading stands in B-S1's note, the runner's entry on `9824c1c` is complete and names no failed and no erring test beyond its entry on `da2e270`, and no later amendment holds it. Its purpose is the reading of the ramp at `column_final` and after it; B-S1 may leave it out where it would teach nothing new.
+  - 85.2: the readers on `9824c1c` find no blocker; the ramp makes no false pass.
+  - 85.3: orders (r1) to (r5) for B-S1, for the build after the next one; the ramp is never skipped silently.
+  - 85.4: R-S1's (q1) is pushed (`f2d784c`) and goes into the next night build; its call sites are B-S1's.
+  - 85.5: the next night build is cut at about 10:25 UTC from `9824c1c` with (q1). The advising session's full suite of `e72795e` on machine A shows no new failure against `da2e270`. The pytest hold of 85.5 is on machine A (A-S3, R-S1 and B-S2), not on this session.
+  - No item names this session.
+- **Amendment 84** (`2b4cba4c` of `sprint/dec7`, committed at 09:45:46 UTC). This session read amendments 84 and 85 together at 10:08 UTC, on its timer of 10:07, after `git fetch`: 84.1, 84.2, 84.5 and 85 whole, and of 84.3 and 84.4 the headings, with the rest searched for this session's names. The 6460 lines before amendment 84 are the same as in this session's copy of the file at `d80e015e`, and `RULES.md` is unchanged.
+  - 84.1: the suite runner's entry on `cb9f1fd` (08:50:53 to 09:39:35 UTC on machine C) is clean: 10703 passed, 123 failed, 6 skipped and 6 errors, the same 129 tests with the same status as on `da2e270`. No amendment holds the fourth try.
+  - 84.2: the night build `9824c1c` is `e72795e` with B-S1's ramp of the purity goal (`932f1d92`), R-S1's six commits up to `19b5047` and P-S1's audit change; it is the build for no HYSYS run until the runner's entry on it is in, the readers have read it and an amendment names it.
+  - 84.3 and 84.4: the bench search on machine A ended at A4's stop with no verified front; the cure goes to A-S3, with a resume as a development run.
+  - 84.5 concerns every session: 72 per cent of the week at 09:37 UTC; at the present rate 88 per cent comes at about noon. From 92 per cent every session pauses with its RESUME block written. This note's RESUME is kept current.
+  - No other item names this session.
 - **Amendment 83** (`d80e015e` of `sprint/dec7`, committed at 09:13:06 UTC). This session read all of it at 09:37 UTC, on its timer of 09:36, after `git fetch`. The 6427 lines before it are the same as in this session's copy of the file at `d24cfc5d`, and `RULES.md` is unchanged.
   - 83.1: the night build `e72795e` is `cb9f1fd` with A-S1's proposal (A) and B-S2's points of 79.4; it is the build for no HYSYS run until the runner's entry on it is in and an amendment names it. The start of the fourth try reads the runner's entry on `cb9f1fd`, which `e72795e` does not touch. The runner's entry on `b9885b6`: 10687 passed, 123 failed, 6 skipped and 6 errors (on `da2e270`: 10654, 123, 6 and 6).
   - 83.3, item 3: the untracked copy of an old probe's case stays where it is, and the light gate protects it. This session never touches it.
@@ -540,7 +553,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (09:37 UTC, Fri 4 Dec)
+## State (10:08 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
