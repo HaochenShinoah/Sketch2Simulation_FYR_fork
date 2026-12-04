@@ -224,6 +224,16 @@ LAW_MEMBERS = (
     "ReactionPhase",
 )
 READ_BACK_REL_TOL = 1e-9
+STEP_TIE_REL = 1e-9
+"""The slack, as a share of BED-SIZE-TOL-K, with which the test of a slowing step (:func:`_why_short`, where the trial
+budget, the volume cap or an exit already levelled at its start ended a search) reads a bed's last step towards its band
+as no larger than the one before: a numerical tolerance on a comparison of two differences of floating-point readings,
+which holds no process value (the review of amendment 98, 98.4, low 1; the advising session's yes, amendment 102).
+Its measure: the steps between exits of some hundreds of degrees carry a rounding of about 1e-13 K (343.1, 343.4 and
+343.7 C read steps of 0.29999999999995 and 0.30000000000001 K, so equal steps were met or not by the rounding); a
+billionth of the tolerance (1e-9 K at the rows' 1 K) is some ten thousand times that. So a last step larger than the
+one before by no more than that reads as no larger: a growth of at most STEP_TIE_REL times the tolerance per doubling
+reads as none. The slack covers the rounding at such readings for any tolerance above about 1e-4 K."""
 
 
 class ReactionStepError(ValueError):
@@ -1432,8 +1442,9 @@ def _why_short(inside: Sequence[Mapping[str, Any]], best: Mapping[str, Any], end
     a light-off). Where it came closer and the trial budget, the volume cap or an exit already levelled at its start
     (:data:`EXIT_LEVELLED`) ended the search, it must have slowed: its three longest
     trials span at least a fourfold volume (two doublings, as in the search's own stop), and its last step towards
-    the band is no larger than the one before. A rise that still grows with the volume, as before a light-off, gives
-    None."""
+    the band is no larger than the one before (give or take :data:`STEP_TIE_REL` times ``tol``, a numerical tolerance
+    that covers the rounding of the readings). A rise that still grows with the volume by more than that at each
+    doubling, as before a light-off, gives None."""
     def gap(t: Mapping[str, Any]) -> float:
         return sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"])
 
@@ -1455,7 +1466,8 @@ def _why_short(inside: Sequence[Mapping[str, Any]], best: Mapping[str, Any], end
         a, b, c = placed[-3:]
         last = sign * (c["outlet_temperature_C"] - b["outlet_temperature_C"])
         before = sign * (b["outlet_temperature_C"] - a["outlet_temperature_C"])
-        if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and last <= before:
+        slowed = last <= before + STEP_TIE_REL * tol  # a numerical tolerance on the comparison, no process value
+        if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and slowed:
             return "exit_levelling_off"
     return None
 

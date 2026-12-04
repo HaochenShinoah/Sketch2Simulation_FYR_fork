@@ -2504,3 +2504,30 @@ def test_mode_build_ends_no_search_at_an_exit_levelled_at_its_start() -> None:
     [bed] = record["result"]["beds"]
     assert bed["search_end"] == rs.VOLUME_CAP and bed["met"] and bed["short_of_band"] == "exit_levelling_off"
     assert len(bed["trials"]) == 19 and math.isclose(bed["volume_m3"], 256.0, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize(("bound", "exits", "limit_C"), [("max", (343.1, 343.4, 343.7), 400.0),
+                                                         ("min", (356.9, 356.6, 356.3), 300.0)])
+def test_equal_steps_at_a_budgets_end_read_equal_give_or_take_a_numerical_tolerance(bound, exits, limit_C) -> None:
+    """Amendment 102, the advising session's yes to R-S1's proposal of 98.4 (its review's low 1): where the trial
+    budget ends a search, the test of a slowing step reads the last step as no larger than the one before give or
+    take ``rs.STEP_TIE_REL`` times the tolerance, a numerical tolerance on a comparison that holds no process value.
+    Three exits 0.3 K apart in decimal read steps of 0.29999999999995 and 0.30000000000001 K in binary: the bed is met
+    short of its band at its levelled exit (before the slack the rounding broke the tie, and it was not). A last step
+    larger than the one before by twice the slack is not met. The same under a lower limit. The tolerance is
+    pinned at 1 K, since the three exits span 0.6 K. Fixture numbers, not HYSYS results."""
+    tol, full = 1.0, float(rs.load_defaults()["BED-CONV-FULL"]["value"])
+    sign = 1.0 if bound == "max" else -1.0
+    target = limit(limit_C, bound)
+
+    def why(readings):
+        trials = [{"length_m": 2.0**k, "volume_m3": 2.0**k, "outlet_temperature_C": T, "known": True,
+                   "conversion": 0.5} for k, T in enumerate(readings)]
+        best = max(trials, key=lambda t: sign * t["outlet_temperature_C"])
+        inlet_of = {id(t): readings[0] - sign * 40.0 for t in trials}  # the feed, further from the band than every exit
+        return rs._why_short(trials, best, "trial_budget_used", sign, tol, full, target, inlet_of)
+
+    a, b, c = exits
+    assert sign * (c - b) > sign * (b - a)  # the rounding breaks the tie: the last step reads larger
+    assert why(exits) == "exit_levelling_off"
+    assert why((a, b, c + sign * 2.0 * rs.STEP_TIE_REL * tol)) is None
