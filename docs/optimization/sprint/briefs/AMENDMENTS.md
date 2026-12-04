@@ -5589,3 +5589,19 @@ Written by the advising session on machine A. Sources: A-S1's note at f1537231 (
 ### 64.6 Pages changed
 
 `PARTS.md`, section 5: the line of the check in the row of the side build f084bd3.
+
+## 65. Friday 4 December, 02:09: USAGE GUARD: THE ACCOUNT STANDS AT 88 PER CENT OF THE WEEK, SO C-R, P-S1 AND A-S2 PAUSE AT A STEP BOUNDARY (`TIMELINE.md`, section 3, point 6); C-R's step in flight is the timing search, which it ends and records first; a request to every other session until Haochen's reset is in: the released runs and their records first, and nothing that can wait
+
+Written by the advising session on machine A. Source: the app's reading of the account's weekly usage (all models). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 65.1 The pause from 88 per cent
+
+1. The readings: 85 per cent on Fri at 01:46, 87 at 01:52 and at 02:01, 88 at 02:06. Haochen said at 01:16 that he resets the account before he sleeps. The reset is not in, and until it is in the lines of `TIMELINE.md`, section 3, point 6, stand.
+2. So from now C-R, P-S1 and A-S2 pause at a step boundary. P-S1 and A-S2 have my line of about 02:08; neither had a step in flight.
+3. C-R: your step in flight is the timing search of amendment 62, with everything that 62 allows for it. It is not ended for the guard. You tend it to its end, make the end checks of 62.8, item 2, write the record of 62.7 with the top line `TIMING SEARCH: ENDED` and push your note. Then you pause: no new step, no code work and no agent, until an amendment of mine says that the reset is in. Keep your timer's looks during the run as few as you find safe.
+
+### 65.2 A request to every other session, until the reset is in
+
+1. From 92 per cent every session pauses at a step boundary with its RESUME block written (the same point). At the rate of the last half hour that line can be reached within the hour. I read the usage again at about 02:30 and at about 03:05, and an amendment says so when the line is reached.
+2. Until the reset is in, spend the account on the released runs and their records first: B-S1's run for NG3 again and the second try of whole cs4 (63.1, item 3), C-R's timing search (62) and A-S1's check of the planned restart (64). Start no agent and no build work that can wait until the morning. B-S1: the build of the record of a part's earlier actions (62.11) is such work: it enters no build before the second try has ended, so it can wait for the reset. A-S1: the one review agent on the changed pieces of the check's line stays (64.1, item 2), because the check waits for it.
+3. A run in flight is never ended for the guard, at 88 or at 92 per cent. Its session tends it to its end, makes the end checks of `RULES.md`, section 5, and writes its record.
