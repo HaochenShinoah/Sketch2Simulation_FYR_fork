@@ -58,7 +58,13 @@ from sketch2sim.optim.cost_engine import (
     costing_read_members,
     scaled_costing,
 )
-from sketch2sim.optim.hysys import HysysSession, SessionError, SessionTimeout, census
+from sketch2sim.optim.hysys import (
+    HysysSession,
+    SessionError,
+    SessionTimeout,
+    StartRefused,
+    census,
+)
 from sketch2sim.optim.run_folder import _private_path, write_json_atomic
 from sketch2sim.optim.settings import settings_identity_sha256, settings_sha256
 from sketch2sim.optim.settings.loader import canonical_json
@@ -98,6 +104,7 @@ __all__ = [
     "SIZING_FAILED",
     "IMPLAUSIBLE_ENERGY",
     "ENERGY_PLAUSIBILITY_K",
+    "RECYCLE_AFTER_OPENS",
     "ENERGY_BOUND_QUANTITY",
     "ENERGY_BOUND_OFF_NO_BASE",
     "ENERGY_BOUND_OFF_NO_ENERGY",
@@ -235,6 +242,15 @@ counts ``sizing_failed`` only); :func:`energy_bound_record` counts it."""
 ENERGY_PLAUSIBILITY_K = 100.0
 """K of E1's plausibility bound (amendment 47, 47.2, item 2): one named constant, not a key
 of the workbook."""
+
+RECYCLE_AFTER_OPENS = 25
+"""E1's planned restart of HYSYS (amendment 59, 59.4, items 3 and 4, with Haochen's word of
+4 Dec 2026): before a reopen of ``base.hsc`` that comes anyway, E1 asks the session to end
+its own process and start a new one (its ``recycle()``) once the session has opened this
+many cases since its last start (its ``opens_since_start``). Each further open in one
+process takes longer, and a start costs time and can fail. One named constant, not a key
+of the workbook: a planned restart changes no row field and writes no G1 event, so the
+evaluation code's version stays (:meth:`Evaluator._planned_restart`)."""
 
 ENERGY_BOUND_QUANTITY = "energy_GJ_t"
 """The bound's quantity: the metric of E2's engine output that the bound compares, the
@@ -3028,7 +3044,17 @@ class Evaluator:
     def _prepare(self, *, fresh: bool) -> None:
         """Restart a dead session, or reopen ``base.hsc`` after a failed row, for a check
         row, when cold, and when someone else restarted or reopened the case (points 10
-        and 12; R6.1)."""
+        and 12; R6.1). Before such a reopen, a planned restart of HYSYS when one is due
+        (:meth:`_planned_restart`). One whose start is refused or times out leaves no
+        application, and G1's restart below takes over with its event and its count. The
+        session's False (its own process not found running) leaves the process as it was,
+        and the reopen meets a crash as it would without the planned restart."""
+        recycle = self._planned_restart(fresh)
+        if recycle is not None:
+            try:
+                recycle()
+            except (StartRefused, SessionTimeout):
+                pass  # no application now: G1's restart below, with its event and count
         if self.session.app is None:
             event = self._restart_event("session_unavailable")
             try:
@@ -3041,14 +3067,39 @@ class Evaluator:
                 ):
                     self._g1_events.append(event)
             return
-        if (
+        if self._reopen_due(fresh):
+            self._open()
+
+    def _reopen_due(self, fresh: bool) -> bool:
+        """Whether :meth:`_prepare` reopens ``base.hsc``: the one condition for the reopen
+        and for a planned restart before it."""
+        return (
             self.session.case is None
             or self.session.case is not self._case_seen
             or self.session.case_path != self._base
             or self._state in ("dirty", "dead")
             or (fresh and self._state != "fresh")
-        ):
-            self._open()
+        )
+
+    def _planned_restart(self, fresh: bool) -> Callable[[], Any] | None:
+        """The session's ``recycle`` when a planned restart of HYSYS comes before this
+        reopen (:data:`RECYCLE_AFTER_OPENS`), else None. Only before a reopen that comes
+        anyway (:meth:`_reopen_due`), and never before M2's first E1 point is admitted (its
+        start opens the case through :meth:`_restart_base`). Only on a session whose
+        application is there, that has opened at least K cases since its last start (an
+        int ``opens_since_start``) and that offers a callable ``recycle``. Each name is read
+        once, and a session without them (a fake, a session of an older build, a wrapper
+        that does not pass them through) has no planned restart. G2's ladder reopens
+        through :meth:`_open` and so never has one."""
+        if self.session.app is None or not self._reopen_due(fresh):
+            return None
+        if self._first_e1_point is not None and not self._first_e1_admitted:
+            return None
+        opens = getattr(self.session, "opens_since_start", None)
+        if type(opens) is not int or opens < RECYCLE_AFTER_OPENS:
+            return None
+        recycle = getattr(self.session, "recycle", None)
+        return recycle if callable(recycle) else None
 
     def _open(self) -> None:
         operation, step = "reopen", "write"

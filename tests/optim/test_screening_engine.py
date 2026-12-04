@@ -2814,3 +2814,381 @@ def test_the_bound_raises_e1s_own_version_so_a_chain_search_gets_a_new_id(monkey
     before = ev.search_identity(plant.SHA, data, workbook)
     assert before.evaluation_code_version == "3"
     assert before.search_id != now.search_id
+
+
+# -- E1's planned restart of HYSYS before a reopen (amendment 59, 59.4, items 3 and 4) ---------
+# On the fake plant of `test_evaluator`. The session's part is built in `hysys/session.py`
+# by another stream; the stand-in session here has only the two names agreed for it, with
+# the agreed answers. Every number is made up.
+
+
+def recycling_session():
+    """A stand-in session class with the two names agreed for the session's part.
+    ``opens_since_start``: the cases opened since the last start. ``recycle()``: True when
+    the own process was ended and a new one started; False, with nothing done, when the own
+    process is not found running; otherwise what ``restart()`` raises. An error set in
+    ``stand_in_fail`` makes the next recycle end the own process and raise it in place of
+    the start; ``stand_in_recycled`` keeps the count at each recycle that went ahead. The
+    count is the stand-in's own, also in a build whose session keeps one (that session's
+    writes to it are ignored), so the tests read the same in every build."""
+    from sketch2sim.optim.hysys import HysysSession
+
+    class RecyclingSession(HysysSession):
+        def __init__(self, *args, **kwargs):
+            self._stand_in_opens = 0
+            super().__init__(*args, **kwargs)
+            self.stand_in_recycled: list[int] = []
+            self.stand_in_fail: Exception | None = None
+
+        @property
+        def opens_since_start(self):
+            return self._stand_in_opens
+
+        @opens_since_start.setter
+        def opens_since_start(self, value):
+            pass  # a build's own session keeps a count too: the stand-in's governs
+
+        def start(self):
+            super().start()
+            self._stand_in_opens = 0
+
+        def open(self, path):
+            case = super().open(path)
+            self._stand_in_opens += 1
+            return case
+
+        def recycle(self):
+            if self._own_state() is None:
+                return False
+            self.stand_in_recycled.append(self._stand_in_opens)
+            self._end_own_process(quit_first=True, event="recycle")
+            if self.stand_in_fail is not None:
+                error, self.stand_in_fail = self.stand_in_fail, None
+                raise error
+            self.start()
+            return True
+
+    return RecyclingSession
+
+
+def recycle_plant(tmp_path, monkeypatch, k=None, **kw):
+    """E1 on the fake plant, made by `test_evaluator`'s ``build``. ``k`` None: the session
+    of today, without the two names. ``k`` "built": the stand-in session, with E1's
+    ``RECYCLE_AFTER_OPENS`` as built. A number: the stand-in session, with E1's constant set
+    to it for the test. Returns the backend, E1 and the session."""
+    from sketch2sim.optim import evaluator as ev
+
+    from . import fake_hysys as fake
+    from . import test_evaluator as plant
+
+    if k is None:
+        backend, e = plant.build(tmp_path, **kw)
+        return backend, e, e.session
+    if k != "built":
+        monkeypatch.setattr(ev, "RECYCLE_AFTER_OPENS", k)
+    stand_in = recycling_session()
+
+    def session(backend, **options):
+        return stand_in(
+            processes=backend.table, dispatch=backend.dispatch,
+            sleep=backend.clock.sleep, clock=backend.clock, timer=backend.clock.timer,
+            **{"poll_s": 1.0, **options},
+        )  # fmt: skip
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fake.FakeHysys, "session", session)
+        backend, e = plant.build(tmp_path, **kw)
+    return backend, e, e.session
+
+
+def metric_engine():
+    """The stub cost engine of `test_evaluator`, with one more metric ``m`` that the test
+    sets before each row (the drift check compares it)."""
+    from . import test_evaluator as plant
+
+    class Engine(plant.StubEngine):
+        version = "a-s2-recycle-1"
+        m = 1.0
+
+        def __call__(self, **kwargs):
+            out = super().__call__(**kwargs)
+            out["metrics"]["m"] = self.m
+            return out
+
+    return Engine()
+
+
+TIME_FIELDS = ("solve_s",)
+"""A row's fields that hold times: the only fields a planned restart may change."""
+
+
+def without_times(row):
+    return {key: value for key, value in row.items() if key not in TIME_FIELDS}
+
+
+def saved_cases(backend):
+    """The cases the fake holds in the search folder's verified folder, by file name."""
+    from sketch2sim.optim import evaluator as ev
+
+    return {
+        Path(key).name: case
+        for key, case in backend.files.items()
+        if Path(key).parent.name == ev.VERIFIED_DIR
+    }
+
+
+def recycle_sequence(tmp_path, monkeypatch, k):
+    """One request sequence on the fake plant: warm rows, a failed row, check rows, a drift
+    check that turns E1 cold, cold rows, and verify rows with their saved cases. Returns
+    the backend, E1, the session, the rows, the backend's calls in each `_prepare`, and
+    the search id."""
+    from . import test_evaluator as plant
+
+    engine = metric_engine()
+    backend, e, session = recycle_plant(tmp_path, monkeypatch, k, metrics_engine=engine)
+    real, prepares, rows = e._prepare, [], []
+
+    def watched(*, fresh):
+        before = len(backend.calls)
+        try:
+            real(fresh=fresh)
+        finally:
+            prepares.append(backend.calls[before:])
+
+    def run(m, request):
+        engine.m = m
+        rows.append(e.evaluate(request).row)
+
+    monkeypatch.setattr(e, "_prepare", watched)
+    with e:
+        run(1.0, e.base_request())  # 1: the first open of the process
+        run(2.0, plant.moved(e, origin="init", H101_Tout=630.0))  # 2: warm
+        run(2.0, plant.moved(e, origin="init", H101_Tout=631.0))  # 3: warm
+        backend.regions = (plant.region("column_cap"),)
+        run(2.0, plant.moved(e, origin="init", H101_Tout=632.0))  # 4: fails
+        backend.regions = ()
+        run(2.0, plant.moved(e, origin="init", H101_Tout=633.0))  # 5: reopens after 4
+        run(2.0, e.check_request("verify", 2))  # 6: a check, its case saved
+        run(2.0, e.check_request("eps_pair", 3))  # 7: a check
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=634.0))  # 8: warm
+        run(1.5, e.check_request("drift_check", 1))  # 9: drifts, E1 turns cold
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=635.0))  # 10: cold
+        run(100.0, plant.moved(e, origin="densify", H101_Tout=636.0))  # 11: cold
+        run(100.0, e.check_request("verify", 10))  # 12: a check, its case saved
+        search_id = e.search_identity.search_id
+    return backend, e, session, rows, prepares, search_id
+
+
+@pytest.mark.parametrize("k", [1, 3])
+def test_planned_restarts_change_no_row_and_no_saved_case(tmp_path, monkeypatch, k):
+    """A-S2's proof (b) 1 for amendment 59, 59.4: one request sequence with a planned
+    restart before every reopen that comes anyway (k = 1, the strongest case) or before
+    some (k = 3), against the session of today. The rows are equal field by field but the
+    times, so are the saved cases and the number of opens. Every planned restart quits the
+    old process and is followed by the open of ``base.hsc`` in the same `_prepare`; none
+    comes before a warm row; none writes a G1 event; the search id stays."""
+    from sketch2sim.optim import evaluator as ev
+
+    from . import fake_hysys as fake
+    from . import test_evaluator as plant
+
+    old, _, _, rows_old, _, id_old = recycle_sequence(tmp_path / "today", monkeypatch, None)
+    backend, e, session, rows, prepares, search_id = recycle_sequence(
+        tmp_path / "planned", monkeypatch, k
+    )
+    # the sequence holds what it is meant to hold
+    assert [row["gate"]["status"] for row in rows].count("failed") == 1
+    assert rows[3]["gate"]["status"] == "failed" and rows[8]["warm_start_noise"] is True
+    assert e.cold and sorted(saved_cases(backend)) == ["10.hsc", "2.hsc"]
+    # planned restarts ran, each after k opens at least
+    opens = plant.opens(backend)
+    assert session.stand_in_recycled and min(session.stand_in_recycled) >= k
+    assert len(session.stand_in_recycled) == (opens - 1 if k == 1 else 2)
+    # each in a `_prepare` that quits the old process and then opens base.hsc, and solves
+    # nothing; a `_prepare` that opens nothing starts and quits nothing
+    base, with_start = fake._key(plant.BASE), 0
+    for calls in prepares:
+        kinds = [call.kind for call in calls]
+        if "open" not in kinds:
+            assert "start" not in kinds and "quit" not in kinds
+            continue
+        if "start" in kinds:
+            with_start += 1
+            at = kinds.index("start")
+            assert "quit" in kinds[:at] and "solve" not in kinds
+            assert [call.value for call in calls[at:] if call.kind == "open"] == [base]
+    assert with_start == len(session.stand_in_recycled)
+    # nothing else changes
+    assert [without_times(row) for row in rows] == [without_times(row) for row in rows_old]
+    assert saved_cases(backend) == saved_cases(old)
+    assert opens == plant.opens(old)
+    assert not any("g1_events" in row for row in rows + rows_old)
+    assert search_id == id_old and ev.EVALUATION_CODE_VERSION == "4"
+
+
+def test_the_built_planned_restart_comes_before_the_reopen_after_25_opens(
+    tmp_path, monkeypatch
+):
+    """K is one named constant, 25, not a key of the workbook: with E1 cold, every row
+    reopens, and the session started once has its first planned restart before the
+    twenty-sixth open, and no other."""
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    assert ev.RECYCLE_AFTER_OPENS == 25 and type(ev.RECYCLE_AFTER_OPENS) is int
+    assert "RECYCLE_AFTER_OPENS" in ev.__all__
+    backend, e, session = recycle_plant(tmp_path, monkeypatch, "built")
+    with e:
+        e.evaluate(e.base_request())
+        e.cold_per_evaluation()
+        for i in range(26):
+            row = e.evaluate(plant.moved(e, H101_Tout=600.0 + i)).row
+            assert row["gate"]["status"] == "ok"
+            assert session.stand_in_recycled == ([] if i < 24 else [25])
+    assert plant.opens(backend) == 27 and session.opens_since_start == 2
+
+
+@pytest.mark.parametrize("error", ["StartRefused", "SessionTimeout"])
+def test_a_planned_restart_whose_start_fails_hands_over_to_g1s_restart(
+    tmp_path, monkeypatch, error
+):
+    """A planned restart whose start is refused or times out leaves no application, and
+    `_prepare`'s branch for a dead session runs G1's restart in the same `_prepare`, with
+    its event and its count; the row is solved on the new process at its first attempt
+    (a timeout's one retry, B7, is not spent on it)."""
+    from sketch2sim.optim import hysys
+
+    from . import test_evaluator as plant
+
+    backend, e, session = recycle_plant(tmp_path, monkeypatch, 1)
+    with e:
+        e.evaluate(e.base_request())
+        e.evaluate(plant.moved(e, origin="init", H101_Tout=630.0))
+        first = backend.pid
+        session.stand_in_fail = getattr(hysys, error)("a made-up failed start")
+        real, prepares = e._prepare, []
+
+        def watched(*, fresh):
+            before = len(backend.calls)
+            try:
+                real(fresh=fresh)
+            finally:
+                prepares.append([call.kind for call in backend.calls[before:]])
+
+        monkeypatch.setattr(e, "_prepare", watched)
+        row = e.evaluate(e.check_request("verify", 2)).row
+    assert session.stand_in_recycled == [1] and row["gate"]["status"] == "ok"
+    assert prepares == [["quit", "start", "setting", "open"]]  # G1's start and reopen
+    (event,) = row["g1_events"]
+    assert (event["event"], event["trigger"], event["outcome"]) == (
+        "restart", "session_unavailable", "reopened",
+    )  # fmt: skip
+    assert (event["count_before"], event["count_after"]) == (0, 1)
+    assert event["pid"] == backend.pid != first
+
+
+def test_a_planned_restart_that_cannot_end_the_old_process_is_the_error_exit(
+    tmp_path, monkeypatch
+):
+    """A SessionError that says the own process could not be ended is not caught: the run
+    ends in the error exit (A9b), with no row and no G1 restart."""
+    from sketch2sim.optim.hysys import SessionError
+
+    from . import test_evaluator as plant
+
+    backend, e, session = recycle_plant(tmp_path, monkeypatch, 1)
+    with e:
+        e.evaluate(e.base_request())
+        e.evaluate(plant.moved(e, origin="init", H101_Tout=630.0))
+        session.stand_in_fail = SessionError("made up: the own process could not be ended")
+        with pytest.raises(SessionError) as info:
+            e.evaluate(e.check_request("verify", 2))
+        assert type(info.value) is SessionError
+        assert len(e.ledger.rows) == 2 and session.restarts_without_solve == 0
+
+
+def test_a_process_gone_before_a_planned_restart_is_the_crash_of_today(tmp_path, monkeypatch):
+    """The own process dies between rows, and the next row reopens with a planned restart
+    due: the session finds no process of its own and does nothing (False), and the reopen
+    meets the crash as today, with the same row and the same G1 events."""
+    from . import test_evaluator as plant
+
+    rows, recycled = {}, None
+    for name, k in (("today", None), ("planned", 1)):
+        backend, e, session = recycle_plant(tmp_path / name, monkeypatch, k)
+        with e:
+            e.evaluate(e.base_request())
+            e.evaluate(plant.moved(e, origin="init", H101_Tout=630.0))
+            pid = backend.pid
+            backend.table.kill(pid, backend.table.processes[pid].started)
+            rows[name] = e.evaluate(e.check_request("verify", 2)).row
+        if k is not None:
+            recycled = (session.stand_in_recycled, session.opens_since_start)
+    assert recycled == ([], 1)
+    assert rows["planned"] == rows["today"]
+    crash, restart = rows["planned"]["g1_events"]
+    assert (crash["event"], crash["operation"]) == ("crash", "reopen")
+    assert (restart["trigger"], restart["outcome"]) == ("crash", "reopened")
+
+
+def test_the_ladders_reopen_never_has_a_planned_restart(tmp_path, monkeypatch):
+    """G2's ladder reopens through `_open`, not through `_prepare`: no planned restart in a
+    ladder, even with one due before every reopen."""
+    from . import test_evaluator as plant
+
+    seen = {}
+
+    def plan(context):
+        seen["before"] = (len(session.stand_in_recycled), session.opens_since_start)
+        context.reopen()
+        seen["after"] = (len(session.stand_in_recycled), session.opens_since_start)
+        return 0
+
+    backend, e, session = recycle_plant(
+        tmp_path, monkeypatch, 1, regions=(plant.region("column_cap"),),
+        ladder=plant.StubLadder(plan),
+    )  # fmt: skip
+    with e:
+        e.evaluate(e.base_request())
+    assert seen == {"before": (0, 1), "after": (0, 2)}
+
+
+def test_no_planned_restart_without_its_conditions(tmp_path, monkeypatch):
+    """A planned restart is due only before a reopen that comes anyway, on a session whose
+    application is there and that offers an int count of at least K and a callable
+    ``recycle``, each read once, and never before M2's first E1 point is admitted."""
+    from types import SimpleNamespace
+
+    from sketch2sim.optim import evaluator as ev
+
+    from . import test_evaluator as plant
+
+    backend, e, session = recycle_plant(tmp_path, monkeypatch, 1)
+    stand_in = type(session)  # its count is a property of the class
+    with e:
+        e.evaluate(e.base_request())
+        e.evaluate(plant.moved(e, origin="init", H101_Tout=630.0))
+        assert e._state == "warm" and session.opens_since_start == 1
+        assert e._planned_restart(False) is None  # a warm row: no reopen comes
+        assert e._planned_restart(True) == session.recycle  # a check row: one is due
+        for target, name, value in (
+            (ev, "RECYCLE_AFTER_OPENS", 2),  # the count below K
+            (stand_in, "opens_since_start", True),  # a bool is no count
+            (stand_in, "opens_since_start", 1.0),
+            (stand_in, "opens_since_start", None),
+            (session, "recycle", None),  # no method
+            (session, "recycle", 1),
+            (session, "app", None),  # no application: G1's branch, not a planned restart
+            (e, "_first_e1_point", object()),  # M2's first E1 point not admitted
+            (e, "session", SimpleNamespace(  # a session with neither name
+                app=session.app, case=session.case, case_path=session.case_path)),
+        ):  # fmt: skip
+            with monkeypatch.context() as patch:
+                patch.setattr(target, name, value)
+                assert e._planned_restart(True) is None, (name, value)
+        with monkeypatch.context() as patch:
+            patch.delattr(stand_in, "opens_since_start")  # a session without the count
+            assert e._planned_restart(True) is None
+        assert e._planned_restart(True) == session.recycle
+        assert session.stand_in_recycled == []
