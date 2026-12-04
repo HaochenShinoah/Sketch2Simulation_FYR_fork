@@ -2222,6 +2222,46 @@ def test_search_only_refuses_another_commit(tmp_path, capsys):
     assert "refused: --search-only: the attempt ran at another commit" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(("search_exit", "error_class"), [(2, "inputs_refused"), (6, "wall_deadline")])
+def test_a_search_only_command_whose_search_stopped_leaves_the_folder_unsearchable(tmp_path, capsys, search_exit, error_class):
+    """F4 and E3 (amendment 70, 70.6, item 3): a --search-only command whose search child
+    stops (exit 2, the launcher refused its inputs; exit 6, its wall deadline, which the
+    launcher itself could resume) ends with exit 4 and a stop record. A second --search-only
+    on the same folder is refused before any child, at its first test: the search's
+    command record is already written."""
+    setup = _attempt(tmp_path, {"search": {"exit": search_exit}})
+    assert _search_only(setup) == run_case.EXIT["stopped"]
+    assert setup.json("stop_record_public.json")["error_class"] == error_class
+    assert (setup.run / run_case.SEARCH_RECORD).is_file()
+    children = len(setup.children())
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    assert len(setup.children()) == children
+
+
+def test_a_search_only_command_stopped_by_a_marker_leaves_the_folder_unsearchable(tmp_path, capsys):
+    """F4 and E3 (amendment 70, 70.6, item 3): a marker in the marker's folder stops a
+    --search-only command with exit 5, before the search child and before any HYSYS. The
+    search's command record is already written, so a second --search-only is refused even
+    after the marker is gone."""
+    setup = _attempt(tmp_path)
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    other.write_text("in use", encoding="utf-8")
+    before = len(setup.children())
+    assert _search_only(setup) == run_case.EXIT["hysys_start"]
+    assert setup.json("stop_record_public.json")["error_class"] == "marker_present"
+    assert [c["child"] for c in setup.children()[before:]].count("search") == 0
+    assert (setup.run / run_case.SEARCH_RECORD).is_file()
+    other.unlink()
+    children = len(setup.children())
+    capsys.readouterr()
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    assert len(setup.children()) == children
+
+
 # ---------------------------------------------------------------- amendment 22, 22.6: the web block list
 
 GENERAL_PART = helpers.ROOT / "sketch2sim" / "optim" / "web_block_general.txt"
