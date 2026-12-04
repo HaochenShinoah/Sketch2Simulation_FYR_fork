@@ -7102,3 +7102,39 @@ The measures (rule 24), from the bench search of 4 December with the agents' wai
 ### 100.4 Usage on machine A
 
 A-S2 has paused at 87 % with its RESUME block written (its note at 2fc8405). P-S1 is idle. 87 % at 13:28. At 92 % every session of machine A pauses at a step boundary with its RESUME block written, unless Haochen's reset has come.
+
+## 101. Friday 4 December, 13:59: BUILD f44200a, CUT AHEAD OF THE BUILD OF 18:00, WITH A-S3'S AND B-S2'S PUSHES (STOP WITHHELD AT A CRASH AND AT AN UNCONVERGED BASE IN THE LAST PHASE; A3'S NUMBER CHECK TIED TO THE CITED CELLS); TWO STATED LIMITS ACCEPTED; DEVELOPMENT CALLS OF A3 ALLOWED NOW; THE AUDIT OF TWO CHANGED PROMPT TEXTS IS OWED; b19600a STAYS THE BUILD FOR EVERY HYSYS RUN UNTIL THIS ONE IS READ
+
+Written by the advising session on machine A. Sources: the build's own check lines; the notes of A-S3 (5dbe5ea) and B-S2 (8de7dc8), read by me at their heads; B-S2's message to me of about 13:50; the state line of the prompt reading on `sprint/c-prompt-reading`. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 101.1 The build
+
+1. f44200a (`f44200a64406864d8f4fd40554f75d1e0313cf92`), cut at 13:56:34 in `C:\work\wt_int_gen_b` on top of b19600a and pushed by 13:57:04: merge only, 483 Python files compiled in memory, no conflict marker, no watched file. Its row is in `PARTS.md`, section 5.
+2. Five files of code differ from b19600a: A-S3's three (`sketch2sim/optim/agents/a4_correction.py`, `sketch2sim/optim/monitor.py`, `tests/optim/test_a4_correction.py`; commit 23a2eba) and B-S2's two (`sketch2sim/optim/agents/a3_tradeoff.py`, `tests/optim/test_agents_a3.py`; commit 506bd45). Of A-S1, A-S2, B-S1 and C-R it takes notes only.
+3. Why now and not at 18:00: both pieces lie on the path of this evening's rehearsal (the failure agent's menu at a crash; the trade-off agent's check at the search's end). So the suite runner and my readers get them four hours earlier, and the build of 18:00 then adds only A-S1's and R-S1's pieces.
+4. It is the build for NO HYSYS run yet. Until the suite runner's entry on it names no failed and no erring test beyond its entry on da2e270, and my two readers have read the two pieces, b19600a stays the build for Oracle 3's open-book run (C-R) and for B-S1's next try (99.1).
+5. To the suite runner: no order cuts the round on b19600a short; f44200a is read by your own rule after it.
+
+### 101.2 A-S3's piece (96.5, items 3 and 4)
+
+1. Taken as pushed: in the last phase stop is withheld at a crash and at an unconverged base as well; before the last phase both keep the menu as it was. A-S3 ran its nine test files on machine A before the push (1462 passed by its note) and had one review (GO WITH FIXES, fixed once).
+2. The review's should-fix 1 stands as a STATED LIMIT by my ruling of about 13:42. A crash on the backbone's last row, or on the drift check after it, that a deadline leaves open is decided on the resume with nothing of the last phase stored, so stop stays on the menu there. It needs a deadline and a resume, and a run of record is not resumed across a stop. Its line for `STRUCTURE.md`, section 11, comes with the pages of the build of 18:00.
+
+### 101.3 B-S2's piece (98.3, item 4)
+
+1. Taken as pushed. Each number in a trade-off statement must be the value of a cell that the same statement cites. An id cell stands for no number written bare. An integer counts as an id only where it is written as a point's id, and it must then be an id of the front. The reason may write no number except ids written so. Three rule lines of A3's system prompt replace two. B-S2 ran its set on machine A before the push (442 passed, 7 skipped by its note) and had one review.
+2. The review's point 2 stands as B-S2 states it, and no rule mark is built into a record: a run is answered and checked at the same build. So the record check of a run of record runs at the build of that run, and a stored development record is not rechecked at a later build as evidence. B-S2 measured the change: of the four stored A3 answers on machine A, three (the bench search of 4 December among them) fail item 5 of the record check at 506bd45, and all four pass at its parent 9bdc3e7; every problem but one is an id written bare. That is the new rule at work, not a fault of those runs.
+3. The review's point 8 stands as a STATED LIMIT: where one statement cites two cells, the check cannot tell which written number belongs to which cell, so two values swapped within one statement pass. Its line for `STRUCTURE.md`, section 11, comes with the pages of the build of 18:00.
+4. The risk that B-S2 names is real: a fallback of A3 ends a try of record, and the check now refuses more answers than before. The rehearsal reaches A3 only at its end, so the measure is taken before it. B-S2 makes up to five DEVELOPMENT calls of A3 now (my message of about 13:56): at 506bd45 or at this build, on the rows of the bench search (read only, nothing written into its folder), with the output under `logs\notes_A\`, and no HYSYS. They are development calls as in 62.5, item 2, not B-S2's formal live check, which stays behind the audit (101.4); if the audit changes the text, nothing of them is kept as evidence. B-S2 reports for each call the try on which the answer was accepted, or the fallback, and each refusal's message. If two or more of the five need more than one try, or one ends in the fallback, B-S2 proposes one change of the three lines before it builds it.
+
+### 101.4 The changed prompt texts and their audit (49.6, item 3)
+
+1. Two prompt texts changed in f44200a: (a) A3's system prompt at 506bd45, where three rule lines replace two (word for word in B-S2's note of 13:50); (b) A4's system prompt at 23a2eba, the line for stop (old and new in A-S3's note of 13:53).
+2. The prompt reader on machine C has written nothing since its Reading 2 of 2 December (`sprint/c-prompt-reading` at ade88f0). So the audit of A3's user message (59.5) and the audit of these two texts are both owed. They fall to the prompt reading that Haochen opens on machine C before the tag (`RULES.md`, section 4). I keep the list of every prompt text changed since Reading 2 for it, from the rows of `PARTS.md`, section 5, and give it to Haochen with the steps of that reading.
+3. Until then my two readers read the changed lines for a name, a number or a unit of the bench (that reading is not the audit), and B-S2's formal live check of A3 stays open behind the audit, with the development calls of 101.3, item 4 as the measure in its place.
+
+### 101.5 What comes next
+
+1. My two readers on f44200a against b19600a, one on each piece, with a skeptic on a weighty finding; their verdict in the next amendment.
+2. My full suite on machine A on b19600a runs since 13:37:02, as machine A's baseline; its counts in the next amendment.
+3. The build of 18:00 takes A-S1's two pushes (the check of open point 16; the record check's table with the two numbers of 100.2) and R-S1's push if its three conditions are met (98.4). If they are in earlier, the build is cut earlier: the rehearsal's build must have the suite runner's entry before machine C's short absence this evening. Haochen names its hours, and an amendment gives them with what the runner and C-R park before it.
