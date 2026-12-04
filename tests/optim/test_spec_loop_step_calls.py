@@ -552,6 +552,7 @@ def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
         "sizing_met": None,
         "off_after_pass": False,
         "outside_band": None,  # the result gives no band (the review, should-fix 1)
+        "band": None,
     }
     for part in ("reaction", "reaction_closed"):
         ok, detail = sc.step_ok(part, _reaction_record(beds))
@@ -578,6 +579,7 @@ def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
             "sizing_met": None,
             "off_after_pass": True,
             "outside_band": None,
+            "band": None,
         },
         {**named, "bed": "RX-3"},
     ]
@@ -726,6 +728,401 @@ def test_a_call_of_reaction_ran_only_where_its_result_holds_the_beds():
     assert sc.reaction_ran({**kept, "step": "column", "result": column}) is False
     for other in (None, [], "reaction", {"step": "reaction"}):
         assert sc.reaction_ran(other) is False
+
+
+# -- the stage-only keys (X2 of the panel of 4 Dec) ----------------------------------------
+class TakingReaction(StandinReaction):
+    """A stand-in whose mode ``closed_loop`` takes three of the stage-only keys (made
+    up: R-S1's ``CLOSED_LOOP_KEYS`` once it names them; ``previous`` not yet), so that
+    its check refuses none of them."""
+
+    CLOSED_LOOP_KEYS = (
+        "trial_budget",
+        "volume_reference_m3",
+        "loop_guard",
+        "move_ceiling_doublings",
+    )
+
+
+def _stage_keys(seen: list[str]) -> Any:
+    """The stage's function of its own keys (made up), with a key that the step does not
+    take and one that is no stage-only key; each call is noted in ``seen``."""
+    own = {
+        "volume_reference_m3": {"RX-1": 2.0},
+        "loop_guard": True,
+        "move_ceiling_doublings": {"RX-1": 0.5},
+        "previous": {"RX-1": {"volume_m3": 2.0}},
+        "not_a_stage_key": 1,
+    }
+
+    def keys() -> dict[str, Any]:
+        seen.append("stage_keys")
+        return copy.deepcopy(own)
+
+    return keys
+
+
+def _keyed_steps(part, reaction, seen, guard=None):
+    opener = Opener()
+    steps = sc.make_steps(
+        opener,
+        D0,
+        REACTIONS,
+        LIMITS,
+        reaction=reaction,
+        recycle=StandinRecycle(),
+        part=part,
+        stage_keys=_stage_keys(seen),
+        guard=guard,
+    )
+    return steps, opener
+
+
+@pytest.mark.parametrize("part", ["reaction", "reaction_resize", "reaction_closed"])
+@pytest.mark.parametrize("key", sc.STAGE_ONLY_KEYS)
+def test_a_callers_stage_only_key_is_refused_in_every_part(part, key):
+    """X2: the stage alone gives these keys; a caller's parameters (a rule's, the fixed
+    menu's or the builder's) that hold one are refused, in each part's step and in its
+    check, before the stage reads anything and before any block opens."""
+    seen: list[str] = []
+    steps, opener = _keyed_steps(part, TakingReaction(), seen)
+    out, ok = steps["reaction"]({"trial_budget": 2, key: 2.0})
+    assert ok is False and opener.names == [] and seen == []
+    assert out["error"]["class"] == "refused" and "stage_keys" not in out["error"]
+    assert [p for p in out["error"]["problems"] if p.startswith(f"params.{key}:")]
+    checks = sc.make_checks(
+        D0, REACTIONS, reaction=TakingReaction(), recycle=StandinRecycle(), part=part
+    )
+    assert [p for p in checks["reaction"]({key: 2.0}) if p.startswith(f"params.{key}:")]
+    assert checks["reaction"]({"trial_budget": 2}) == []
+
+
+@pytest.mark.parametrize("part", ["reaction_resize", "reaction_closed"])
+def test_a_closed_loop_call_gets_the_stage_keys_that_its_step_takes(part):
+    """X2: in a part of mode ``closed_loop``, once the caller's parameters pass, the
+    stage's keys are made once, at the call's start; those that R-S1's step takes go in
+    beside the caller's, R-S1's check judges the whole, and the step runs on it. A key
+    the step does not take, and a key that is no stage-only key, stay out."""
+    seen: list[str] = []
+    reaction = TakingReaction(_reaction_record(sizings_met=True))
+    steps, opener = _keyed_steps(part, reaction, seen)
+    out, ok = steps["reaction"]({"trial_budget": 3})
+    assert ok is True and seen == ["stage_keys"] and opener.names == ["reaction"]
+    max_passes = sc.REACTION_PARTS[part][1]
+    [first, second, run] = reaction.calls
+    assert first == (
+        "check_params",
+        {
+            "params": {"trial_budget": 3},
+            "mode": "closed_loop",
+            "max_passes": max_passes,
+        },
+    )
+    given = {
+        "trial_budget": 3,
+        "volume_reference_m3": {"RX-1": 2.0},
+        "loop_guard": True,
+        "move_ceiling_doublings": {"RX-1": 0.5},
+    }
+    assert second == (
+        "check_params",
+        {"params": given, "mode": "closed_loop", "max_passes": max_passes},
+    )
+    assert run[0] == "run" and run[1]["params"] == given
+    assert run[1]["block"] is opener.blocks[0]
+
+
+def test_mode_build_and_a_step_that_takes_none_get_no_stage_key():
+    """X2: part ``reaction`` (mode ``build``) reads no stage key; a step whose mode
+    ``closed_loop`` takes none of them (no ``CLOSED_LOOP_KEYS``) runs on the caller's
+    parameters, checked once, as before X2, while the stage still makes its keys at the
+    call's start."""
+    seen: list[str] = []
+    reaction = TakingReaction(_reaction_record())
+    steps, _ = _keyed_steps("reaction", reaction, seen)
+    steps["reaction"]({"trial_budget": 3})
+    assert seen == [] and [c[0] for c in reaction.calls] == ["check_params", "run"]
+    assert reaction.calls[1][1]["params"] == {"trial_budget": 3}
+    reaction = StandinReaction(_reaction_record(sizings_met=True))
+    steps, opener = _keyed_steps("reaction_closed", reaction, seen)
+    out, ok = steps["reaction"]({"trial_budget": 3})
+    assert ok is True and seen == ["stage_keys"] and opener.names == ["reaction"]
+    assert [c[0] for c in reaction.calls] == ["check_params", "run"]
+    assert reaction.calls[1][1]["params"] == {"trial_budget": 3}
+
+
+class RefusingReference(TakingReaction):
+    """A stand-in whose check refuses the stage's reference (made up)."""
+
+    def check_params(
+        self,
+        params,
+        d0_record,
+        reactions,
+        *,
+        defaults=None,
+        mode="build",
+        max_passes=None,
+    ):
+        problems = super().check_params(
+            params,
+            d0_record,
+            reactions,
+            defaults=defaults,
+            mode=mode,
+            max_passes=max_passes,
+        )
+        if "volume_reference_m3" in params:
+            problems.append("volume_reference_m3.RX-1: not a number above 0")
+        return problems
+
+
+def test_stage_keys_that_the_step_refuses_give_its_refused_record_and_no_block():
+    """X2: where R-S1's check refuses the parameters with the stage's keys in them, the
+    call gives R-S1's refused record on those parameters, its error naming the stage's
+    keys that went in, and no block opens."""
+    seen: list[str] = []
+    reaction = RefusingReference()
+    steps, opener = _keyed_steps("reaction_closed", reaction, seen)
+    out, ok = steps["reaction"]({"trial_budget": 3})
+    assert ok is False and opener.names == [] and seen == ["stage_keys"]
+    assert [c[0] for c in reaction.calls] == ["check_params", "check_params"]
+    assert out["error"]["class"] == "refused" and out["error"]["fatal"] is False
+    assert out["error"]["problems"] == [
+        "volume_reference_m3.RX-1: not a number above 0"
+    ]
+    assert out["error"]["stage_keys"] == [
+        "loop_guard",
+        "move_ceiling_doublings",
+        "volume_reference_m3",
+    ]
+    assert out["params"]["volume_reference_m3"] == {"RX-1": 2.0}
+    assert out["result"] is None and out["ok"] is False
+
+
+# -- X4: the stage's rules around a call of reaction -----------------------------------
+@pytest.mark.parametrize(
+    "code",
+    [sc.REACTION_ON_FALLEN_LOOP, sc.REPEAT_OF_FALLEN_CALL, sc.LOOP_BOUND],
+)
+def test_the_stages_refusal_costs_no_release_and_keeps_the_callers_parameters(code):
+    """X4: in a part of mode ``closed_loop``, once the caller's parameters pass, the
+    stage's rules may refuse the call: R-S1's refused record with the stage's ``code``
+    and the caller's parameters, before the stage's keys are made and before any block
+    opens, so the refusal costs no release."""
+    seen: list[str] = []
+    asked: list[str] = []
+
+    def guard():
+        asked.append("guard")
+        return code, ["made up"]
+
+    reaction = TakingReaction(_reaction_record(sizings_met=True))
+    steps, opener = _keyed_steps("reaction_closed", reaction, seen, guard)
+    out, ok = steps["reaction"]({"trial_budget": 3})
+    assert ok is False and opener.names == [] and seen == [] and asked == ["guard"]
+    assert [c[0] for c in reaction.calls] == ["check_params"]
+    assert out["error"]["class"] == "refused" and out["error"]["code"] == code
+    assert out["error"]["problems"] == ["made up"]
+    assert out["error"]["fatal"] is False and out["error"]["case_changed"] is False
+    assert out["params"] == {"trial_budget": 3} and out["result"] is None
+
+
+def test_the_stages_rules_let_a_call_run_and_are_not_asked_in_mode_build():
+    """X4: where the stage's rules give None the call runs as before; a caller's
+    parameters that its check refuses never reach them; mode ``build`` asks none."""
+    seen: list[str] = []
+    asked: list[str] = []
+
+    def guard():
+        asked.append("guard")
+
+    reaction = TakingReaction(_reaction_record(sizings_met=True))
+    steps, opener = _keyed_steps("reaction_closed", reaction, seen, guard)
+    out, ok = steps["reaction"]({"trial_budget": 3})
+    assert ok is True and asked == ["guard"] and opener.names == ["reaction"]
+    out, ok = steps["reaction"]({"trial_budget": 3, "loop_guard": True})
+    assert ok is False and asked == ["guard"]
+    steps, opener = _keyed_steps("reaction", TakingReaction(), seen, guard)
+    steps["reaction"]({"trial_budget": 3})
+    assert asked == ["guard"] and opener.names == ["reaction"]
+
+
+def _guarded(beds, *, end="whole", members=None, passes_end=None, falls=0):
+    """A record of a call of reaction with R-S1's guard on (its names: R-S1's note at
+    3b6f90a5, "THE GUARD ON A WHOLE LOOP", item 6; made-up values)."""
+    record = _reaction_record(beds, met=all(b.get("met") is True for b in beds))
+    at_end = {
+        "label": "after_release",
+        "hold": 7,
+        "members": {"T-1": True, "RCY-1": True} if members is None else members,
+    }
+    record["result"]["loop"] = {
+        "guard": True,
+        "end": end,
+        "falls": falls,
+        "write_backs": falls,
+        "at_end": at_end,
+    }
+    if passes_end is not None:
+        record["result"]["passes_end"] = passes_end
+    return record
+
+
+def test_a_call_ends_on_a_whole_loop_only_where_its_last_read_is_whole():
+    """Amendment 118, 118.3, item 3: the end ``whole`` with a last read that holds no
+    ``error`` and no ``not_read``, holds ``members`` and every entry true; anything
+    else, a record without the guard's ``loop`` included, reads fallen."""
+    whole = _guarded([_bed("RX-1")])
+    assert sc.loop_whole_at_end(whole) is True
+    kept = {"step": "reaction", "n": 3, "round": 1, "result": whole, "error": None}
+    assert sc.loop_whole_at_end(kept) is True
+    assert sc.loop_whole_at_end(_guarded([_bed("RX-1")], end="loop_fell")) is False
+    for members in ({}, {"T-1": True, "RCY-1": None}, {"T-1": False}):
+        assert sc.loop_whole_at_end(_guarded([_bed("RX-1")], members=members)) is False
+    for extra in ({"error": "made up"}, {"not_read": "made up"}):
+        record = _guarded([_bed("RX-1")])
+        record["result"]["loop"]["at_end"].update(extra)
+        assert sc.loop_whole_at_end(record) is False
+    record = _guarded([_bed("RX-1")])
+    del record["result"]["loop"]["at_end"]["members"]
+    assert sc.loop_whole_at_end(record) is False
+    assert sc.loop_whole_at_end(_reaction_record()) is False
+    assert sc.loop_whole_at_end(None) is False
+
+
+def test_a_fall_and_a_fall_that_ended_the_passes_read_apart():
+    """X1 as amended (118.3, item 5): a bed bound with the loop restored is a fall but
+    no end ``loop_fell``; a write-back that did not restore ends the passes."""
+    fell_at = {"pass": 1, "trial": 2, "length_m": 3.0, "move_doublings": 0.125}
+    bound = _guarded(
+        [
+            _bed("RX-1", met=False, search_end="loop_bound", fell_at=fell_at),
+            _bed("RX-2"),
+        ],
+        falls=1,
+    )
+    assert sc.call_fell(bound) is True and sc.ended_loop_fell(bound) is False
+    assert sc.fallen_beds(bound) == ["RX-1"]
+    fell = _guarded(
+        [_bed("RX-1", met=False, search_end="loop_fell", fell_at=fell_at)],
+        end="loop_fell",
+        passes_end="loop_fell",
+        falls=1,
+    )
+    assert sc.call_fell(fell) is True and sc.ended_loop_fell(fell) is True
+    for other in (_guarded([_bed("RX-1")]), _reaction_record(), None):
+        assert sc.call_fell(other) is False and sc.ended_loop_fell(other) is False
+        assert sc.fallen_beds(other) == []
+    only_count = _guarded([_bed("RX-1")], falls=2)
+    assert sc.call_fell(only_count) is True and sc.fallen_beds(only_count) == []
+
+
+def test_the_ceiling_is_carried_per_bed_and_previous_takes_r_s1s_shape():
+    """X2 (118.3, item 6): each bed's ceiling from the last record that holds one for
+    that bed; ``previous`` gives each bed's volume, exit, conversion, reason and
+    ``met``, each key only where given (R-S1's note, point 2: the exit and the
+    conversion finite numbers, the conversion with no range; the review of X4 of 4 Dec,
+    should-fix 3: no None), a bed with no volume above 0 left out."""
+    first = _guarded(
+        [
+            _bed("RX-1", move_ceiling_doublings=0.5),
+            _bed("RX-2", move_ceiling_doublings=0.25),
+        ]
+    )
+    second = _guarded([_bed("RX-1", move_ceiling_doublings=0.125), _bed("RX-2")])
+    assert sc.move_ceilings([first, second]) == {"RX-1": 0.125, "RX-2": 0.25}
+    assert sc.move_ceilings([]) == {}
+    record = _guarded(
+        [
+            _bed("RX-1", short_of_band="made up", conversion=0.9),
+            _bed("RX-2", conversion=1.5, outlet_temperature_C=None),
+            _bed("RX-3", volume_m3=0.0),
+        ]
+    )
+    assert sc.previous_beds(record) == {
+        "RX-1": {
+            "volume_m3": 2.0,
+            "outlet_temperature_C": 300.0,
+            "conversion": 0.9,
+            "short_of_band": "made up",
+            "met": True,
+        },
+        "RX-2": {"volume_m3": 2.0, "conversion": 1.5, "met": True},
+    }
+
+
+def test_reaction_closed_passes_with_a_bound_bed_only_on_a_whole_loop():
+    """Amendment 115, 115.4, item 5: a bed that ends ``loop_bound`` leaves part
+    ``reaction_closed`` to pass on a whole loop, named off its band with that reason
+    and its band (117.5, item 3); on a fallen loop, or in another part, it does not."""
+    fell_at = {"pass": 1, "trial": 1, "length_m": 2.0, "move_doublings": 0.125}
+    beds = [
+        _bed("RX-1", met=False, search_end="loop_bound", fell_at=fell_at),
+        _bed("RX-2", outlet_temperature_C=398.0),  # in its band (made up)
+    ]
+    record = _guarded(beds, falls=1)
+    record["result"]["target"] = TARGET
+    record["result"]["band_K"] = 5.0
+    ok, detail = sc.step_ok("reaction_closed", record)
+    assert ok is True and detail["loop_bound"] == ["RX-1"]
+    assert detail["loop_whole_at_end"] is True
+    [named] = detail["beds_off_band"]
+    assert named["bed"] == "RX-1" and named["reason"] == "loop_bound"
+    assert named["band"] == {"limit_C": 400.0, "bound": "max", "width_K": 5.0}
+    fallen = _guarded(beds, falls=1, members={"T-1": True, "RCY-1": False})
+    assert sc.step_ok("reaction_closed", fallen)[0] is False
+    assert sc.step_ok("reaction", record)[0] is False
+    unsolved = _guarded([*beds[:1], _bed("RX-2", met=False)], falls=1)
+    assert sc.step_ok("reaction_closed", unsolved)[0] is False
+
+
+def test_the_volume_reference_is_each_beds_volume_on_the_passing_record():
+    """X2: ``volume_reference_m3`` is each bed's ``volume_m3`` on the record on which
+    part ``reaction`` passed, R-S1's own or under ``FreeRounds``' ``result``; a bed whose
+    volume is not a number above 0 is left out; a record of a call that did not run
+    gives none."""
+    beds = [
+        _bed("RX-1", volume_m3=2.5),
+        _bed("RX-2", volume_m3=None),
+        _bed("RX-3", volume_m3=0.0),
+        _bed("RX-4", volume_m3=-1.0),
+        _bed("RX-5", volume_m3=float("nan")),
+        _bed("RX-6", volume_m3=True),
+        _bed("RX-7", volume_m3=3),
+        {"volume_m3": 1.0},
+        "not a bed",
+    ]
+    ran = _reaction_record(beds)
+    assert sc.volume_reference(ran) == {"RX-1": 2.5, "RX-7": 3.0}
+    kept = {"step": "reaction", "n": 2, "round": 0, "result": ran, "error": None}
+    assert sc.volume_reference(kept) == {"RX-1": 2.5, "RX-7": 3.0}
+    refused = _reaction_record(error={"class": "refused", "problems": ["made up"]})
+    for other in (refused, {**kept, "result": refused}, None, {"step": "column"}):
+        assert sc.volume_reference(other) == {}
+
+
+@needs_steps
+def test_the_real_step_takes_the_stages_reference_and_refuses_the_callers():
+    """X2 on an integrated tree: every key that R-S1's mode ``closed_loop`` takes beside
+    ``trial_budget`` is a stage-only key, so that no caller gives one; a caller's flat
+    ``volume_reference_m3`` is refused by both checks, R-S1's as before X2; the stage's
+    reference in R-S1's form passes R-S1's own check."""
+    taken = set(REAL_REACTION.CLOSED_LOOP_KEYS) - {"trial_budget"}
+    assert taken <= set(sc.STAGE_ONLY_KEYS), taken
+    steps, opener, _, _ = _steps(
+        "reaction_closed", reaction=REAL_REACTION, recycle=REAL_RECYCLE
+    )
+    out, ok = steps["reaction"]({"volume_reference_m3": 2.0})
+    problems = out["error"]["problems"]
+    assert ok is False and opener.names == []
+    assert [p for p in problems if p.startswith("params.volume_reference_m3:")]
+    assert [p for p in problems if "not an object of bed name to volume" in p]
+    names = [b.name for group in REAL_REACTION.reactor_beds(D0).values() for b in group]
+    reference = {"volume_reference_m3": {name: 2.0 for name in names}}
+    assert names and (
+        REAL_REACTION.check_params(reference, D0, REACTIONS, mode="closed_loop") == []
+    )
 
 
 # -- the recycle parts ---------------------------------------------------------------------

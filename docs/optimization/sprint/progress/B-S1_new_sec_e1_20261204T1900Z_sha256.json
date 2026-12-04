@@ -1,0 +1,151 @@
+{
+ "run_folder": "runs\\new_sec_e1_20261204T1900Z",
+ "machine": "B",
+ "listed_utc": "2026-12-04T19:08Z",
+ "files": {
+  ".m2-manifest.lock": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "agents/A1_20261204T190544Z-d51432.json": {
+   "bytes": 31217,
+   "sha256": "9d9e34f3eaa3f4cf068d5da3a2309e6c5fbd7f6a1f33c0c36e35497aecd87b32"
+  },
+  "agents/a1_input.json": {
+   "bytes": 9278,
+   "sha256": "2a089443c59caf2f545c586750e59479a9bf2e565eb0a00f8c68c2e8997acf13"
+  },
+  "agents/a1_outcome.json": {
+   "bytes": 264,
+   "sha256": "54af3d1583f296fed606b69539e6c16b5ff0131d1bad5897038b0b35debcdaab"
+  },
+  "agents/llm_answers.jsonl": {
+   "bytes": 158,
+   "sha256": "704f7e9d288180a6337dfbd5b663cc149790a611e7e4982d9f2faa10ad6d8bce"
+  },
+  "agents/llm_calls.jsonl": {
+   "bytes": 1136,
+   "sha256": "7a0202a04c7602b0520d0f93d209d2bc87090f9e8756c6eb29f53b9e8f0fa158"
+  },
+  "agents/model_pin.json": {
+   "bytes": 506,
+   "sha256": "70be3b4b153d2141e6c8c733b94c92fae14b7b06e0d2c4ebe56aaee76b509404"
+  },
+  "agents/summary.json": {
+   "bytes": 1023,
+   "sha256": "63371d8d5f843f749f45983d333ddfcc60559175fe635c5f8b7711c7212b9908"
+  },
+  "audit/no_cs4_audit.json": {
+   "bytes": 168037,
+   "sha256": "794c07b9e5f72d565ed1034aeac6906212cc93c41c4b6016302eb322bac0aba3"
+  },
+  "hv_frame.json": {
+   "bytes": 706,
+   "sha256": "96f203f39b52c7fc60060a1a6e46628e1d77669969e0460112b006eae26332b0"
+  },
+  "optim_settings.xlsx": {
+   "bytes": 57312,
+   "sha256": "225cf3cc489983a19220da1d42fc414c1b6c4901a4094dfcaf48baebf96a068c"
+  },
+  "run_manifest.json": {
+   "bytes": 9394,
+   "sha256": "1d7467c07232fdf26e8c1034feb573de450323580e9e424d69f2698494c8a607"
+  },
+  "screening_basis.json": {
+   "bytes": 823,
+   "sha256": "01b2fd842ff057c468dc10c6297c1fcbe0eef9b3e42bd4d4fad29c90f052fab8"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/.pareto-delivery.lock": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/a4_summary.json": {
+   "bytes": 787,
+   "sha256": "5b1c520bdd44829ec4ad9cd25f301149fef49f8bb102cb531e835d1b6bca0063"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/basis_sheet.md": {
+   "bytes": 3250,
+   "sha256": "949b0546a514fbc2dec06456c45b373719db2205f0ae7c7d2fd51c4f05b30799"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/evaluations.jsonl": {
+   "bytes": 25879,
+   "sha256": "a5d3ed9912c7aca7b6e23f72708aa75ec6c27462f239914cf02cabdb8a90d417"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/evaluations.jsonl.lock": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/hv_curve.csv": {
+   "bytes": 55,
+   "sha256": "6cdba5c03c004110a959eeda81291c5e43c1d0e0c514edb202c643fff2ae5344"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/hv_history.csv": {
+   "bytes": 54,
+   "sha256": "feefb7a45de187458a406b62b65f2eeff5d931c48a8a320074a6ba2c4a07fa95"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/launcher_search.json": {
+   "bytes": 269,
+   "sha256": "5ccdddea4d77b3c4a7e2d8ad25d5f79f7b657c6b432cb4ad76e0c333621454e7"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/paper_ledger.jsonl": {
+   "bytes": 1250,
+   "sha256": "756a848f1e6f0f8c670aee1ee20cd11e19336623928fcb29178c139b3c6bdd41"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/paper_summary.json": {
+   "bytes": 7110,
+   "sha256": "3d397e4aeb4f097d84788fe9b51c4e5865123cd4b5f79d1fe88e9be8648e5364"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/pareto_front.json": {
+   "bytes": 2304,
+   "sha256": "b0f6cc1b16b6209dd688ce95ecb595e5725fbe364e8eb283455e36ffd636fcd0"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/plots/fronts.html": {
+   "bytes": 1205,
+   "sha256": "effe8b3ce9bce86fbcd351caa761371d729fcbf626ceb71d402332d230ef633f"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/report.md": {
+   "bytes": 11915,
+   "sha256": "2a9ab0f42afd238c43f871ce6504c518d609f15d8f096d488cde8b19614a1a57"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/search.json": {
+   "bytes": 542,
+   "sha256": "1f08f8274b802603eeaa9b90930f2710f6e981fcad5211361ed48efc22d36933"
+  },
+  "search/d8aea0697155b719a9a515e5b4c93b9a2e94cecaf8e976dcec19f3f88958835b/variables.json": {
+   "bytes": 6362,
+   "sha256": "51ae63eb15d1c1a5c1aef8283530d0eec5f5d8c4156d960e007fb5c9b1682dcb"
+  },
+  "settings/5e47987597713c1b1ab966dc80921575d88ba4b434d8bc9c007b805be6f8a4f5.json": {
+   "bytes": 114219,
+   "sha256": "df8c87e94efe98558106cbb0cb7598ab864a43f049a09f45f1dbbd771810f993"
+  },
+  "settings_resolved.json": {
+   "bytes": 114219,
+   "sha256": "0f1e3efafc5227a162f6bc477bd62a2df24f21dedd110cc7ee518c251284a213"
+  },
+  "variables.json": {
+   "bytes": 6362,
+   "sha256": "c2605d3332af6c7fc2e6995e8057f5450a9b745aebb8ef415b07ade37670f9ab"
+  },
+  "work/20261204T190631Z-6dff76/base.hsc": {
+   "bytes": 465197,
+   "sha256": "5abf9b0885a308911b5bf66062900ea3776962b1780d3a434abf4c5eaaa1d5aa"
+  },
+  "work/20261204T190654Z-dfb7c9/audit_output.txt": {
+   "bytes": 636,
+   "sha256": "135c3af3eecf2903445cd25da1c2be7a5c6e2bc6728895c7cc1f7c7145d5960f"
+  },
+  "work/20261204T190654Z-dfb7c9/base.hsc": {
+   "bytes": 465197,
+   "sha256": "5abf9b0885a308911b5bf66062900ea3776962b1780d3a434abf4c5eaaa1d5aa"
+  },
+  "work/20261204T190654Z-dfb7c9/session_log.jsonl": {
+   "bytes": 394,
+   "sha256": "3030bc445360609babc97347a3b3e03dc1c2420720b0c1197c0568056144a0af"
+  },
+  "work/20261204T190654Z-dfb7c9/watchdog.txt": {
+   "bytes": 225,
+   "sha256": "734fdd1cbd918ac93406238c76329c0a53af64f10da1fe15684f7be9d50373c9"
+  }
+ }
+}

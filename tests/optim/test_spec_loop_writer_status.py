@@ -1505,6 +1505,59 @@ def test_a_block_keeps_no_reads_after_a_release_that_raised_or_ended_it(tmp_path
     assert kept["who"] == "a made-up object" and kept["seconds"] >= 0
 
 
+def test_a_blocks_kept_reads_stand_through_a_wait_a_free_write_and_a_hold(tmp_path):
+    """Amendment 117, 117.4, item 8: the reads kept after a release stand as they were
+    through a wait (``wait_idle``), a write with the solver free and its wait, and a
+    hold with no release after it; the next release replaces them. A block run under a
+    write's hold, which makes no release of its own, keeps none."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+
+    def reads():
+        return {"column": {"converged": True}, "members": {"made up": True}}
+
+    with door.block("reaction", **opened, after_release=reads) as block:
+        block.hold()
+        block.release()
+        kept = block.loop_state()
+        block.wait_idle()
+        assert block.loop_state() == kept
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.5),
+            {"name": "Bed 1", "value": 2.5, "unit": "m", "ref": "a rule"},
+        )
+        block.wait_idle()
+        assert block.loop_state() == kept
+        block.hold()
+        assert block.loop_state() == kept
+        block.release()
+        assert block.loop_state()["hold"] == 2
+    assert kept["hold"] == 1 and kept["members"] == {"made up": True}
+    under = tmp_path / "under"
+    under.mkdir()
+    states, seen = [], []
+    session, door, seeded = _held_door(under, [])
+    seed = _seed_hook(seeded, seen)
+
+    def hook(block):
+        states.append(block.loop_state())
+        return seed(block)
+
+    door.write(
+        [_feed_items()[0]],
+        part="round0",
+        round_=0,
+        by="fallback",
+        under_hold=hook,
+        under_hold_label="seed",
+        under_hold_by="step:recycle",
+    )
+    assert states == [None] and seen == [("hold_no", 1, "held_now", True)]
+
+
 def test_a_held_block_that_ends_normally_reads_after_its_last_release(tmp_path):
     """The review of the reads, should-fix 1: a call of ``reaction`` that returns while
     it still holds the solver is released at the block's normal end, and that release

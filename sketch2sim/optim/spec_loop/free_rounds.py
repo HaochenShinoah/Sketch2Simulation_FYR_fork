@@ -227,12 +227,16 @@ class Part:
     and its pass test, which gets the last action's result and returns (passed, detail).
     ``raise_cap`` is the fixed menu's "raise the cap once" for this part (the column part:
     its step again with the cap at the top of its range); without it, the fixed menu
-    raises every column's cap, and the part's last result stays as it was."""
+    raises every column's cap, and the part's last result stays as it was. ``repair``,
+    where given, is the fixed menu's first action in place of "reset and run" (X4 of the
+    panel of 4 Dec, part ``reaction_closed``: no case reset), unless the last step said
+    ``case_changed``: then the reset and the part's action come as before."""
 
     name: str
     action: Callable[[], Any] | None
     passed: Callable[[Any], tuple[bool, dict[str, Any]]]
     raise_cap: Callable[[], Any] | None = None
+    repair: Callable[[], Any] | None = None
 
 
 StepFn = Callable[[Mapping[str, Any]], Sequence[Any]]
@@ -951,6 +955,7 @@ class FreeRounds:
         *,
         by: str,
         call_id: str | None,
+        fn: StepFn | None = None,
     ) -> dict[str, Any]:
         """Run a step of the part (:meth:`table`) and write its record
         ``steps/<n>_<step>.json`` (4.6). The step returns ``(result, ok)``, or ``(result,
@@ -958,14 +963,18 @@ class FreeRounds:
         result, no merge, and its ``error``). A session error (HYSYS gone, or a call past
         its deadline) is recorded and then raised: it ends the stage. So does a returned
         error that says ``fatal``; one that says ``case_changed`` sends the case back to
-        the part's checkpoint before another try (:meth:`note_step`)."""
+        the part's checkpoint before another try (:meth:`note_step`). ``fn``, where
+        given, runs in place of the part's step of that name: a rule's own call of a
+        step in a form that the part does not offer the builder (the stage's switch of
+        the column in part ``reaction_closed``), numbered and recorded as a call of
+        ``step``."""
         first = self.door.seq + 1
         began = self.clock()
         out: Sequence[Any] = ({}, False)
         fatal: BaseException | None = None
         self.calling = {"by": by, "call_id": call_id, "part": part}
         try:
-            out = self.table(part).steps[step](params)
+            out = (fn or self.table(part).steps[step])(params)
         except SessionError as exc:
             fatal = exc
             error = {"class": type(exc).__name__, "text": str(exc)[:300], "fatal": True}
@@ -1125,7 +1134,10 @@ class FreeRounds:
     # -- the fixed menu (6.5) -----------------------------------------------------------
     def fixed(self, part: Part, n: int) -> str:
         kind = self.fixed_order[min(n, len(self.fixed_order) - 1)]
-        if kind == "reset_and_run":
+        if kind == "reset_and_run" and part.repair is not None and self.changed is None:
+            # the part's own repair in place of the reset and run (X4: no case reset)
+            self.last = self.acted = part.repair()
+        elif kind == "reset_and_run":
             last = list(self.checkpoints)[-1]
             self.reset(last)
             if part.action is not None:
