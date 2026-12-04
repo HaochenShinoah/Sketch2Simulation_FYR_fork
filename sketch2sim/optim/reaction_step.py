@@ -2228,11 +2228,12 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         than the ceiling (way (a) of the advising session's word of 19:40 UTC on 4 Dec, item 3), the bed walks there in
         steps of the ceiling from where the search left it, the last landing on the kept length exactly: each step a
         trial (one release, guarded like any other, its row marked ``walk_step``) that judges nothing, as its lengths
-        lie between two that the search read. The steps before the last count in ``budget`` (the last, the write of the
-        kept length, lies outside it, as the row BED-TRIALS has it); where the budget ends first, the bed stands at the
-        last length walked, and is not met short of its band there, as that is not its kept length (the review of the
-        word of 19:40, medium 2). ``walked`` names the kept length, the steps made and whether the kept length was
-        reached. Else the one write, as built (also where a length is not known: the review's nit 1)."""
+        lie between two that the search read. The steps lie outside ``budget``, as the write of the kept length does.
+        Each counts in the bed's and the call's releases and toward U. The search moved the bed by at most the ceiling
+        per trial, so the walk makes at most as many steps as the search made trials. ``reached`` is false only where a
+        step fell (the ruling after the advising session's readers of build 7b4d6b8, h_r_walk-1 with h_r_end-1).
+        ``walked`` names the kept length, the steps made and whether the kept length was reached. Else the one write, as
+        built (also where a length is not known: the review's nit 1)."""
         nonlocal walked
         here = trials[-1]["length_m"]
         span = abs(math.log2(length / here)) if ceiling is not None and length and here else 0.0
@@ -2240,12 +2241,9 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
             trial(length)
             return
         steps = math.ceil(span / ceiling - READ_BACK_REL_TOL)
-        left = budget - (len(trials) - 1)  # the trials of the budget that the search left
         towards = 1.0 if length > here else -1.0
         walked = {"kept_length_m": length, "steps": 0, "reached": False}
         for n in range(1, steps + 1):
-            if n < steps and n > left:
-                return  # the budget ended: the bed stands at the last length walked
             walked["steps"] = n
             trial(length if n == steps else here * 2.0 ** (towards * n * ceiling), walk_step=n)
         walked["reached"] = True
@@ -2319,7 +2317,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     elif target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
         end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
-          and (walked is None or walked["reached"])  # medium 2: a walk that the budget cut left it off its kept length
+          and (walked is None or walked["reached"])  # medium 2: a walk not reached left it off its kept length
           and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
           and _short(inlets[-1], target, tol)):
         met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
