@@ -6369,3 +6369,59 @@ C-R says in its note what the chain passes to the launcher on a search line (the
 ### 81.5 The five variables that A1 held on Oracle 3 (C-R's summary; 77.7, item 8)
 
 Each hold has one form: a move one way costs duty or power, and nothing in the run's inputs rewards it. None names a constraint, and the run had none (79.5). So the method worked as designed. By the same reasons the other way would save, and a held variable stays at its base value, so the run tried none of those moves; whether a limit that is missing from the inputs forbids them (a purity for the reflux, a product temperature for the coolers) is not in the record. For Haochen, with the profile and the list of limits.
+
+## 82. Friday 4 December, 08:54: MY READERS ON THE BUILD cb9f1fd: NO BLOCKER, THE FOURTH TRY IS NOT HELD; A "SOLVED" OF ITS LOOP COUNTS ONLY WITH FOUR READINGS, BECAUSE TWO PATHS TO A FALSE PASS STAND IN THE PARTS AFTER `column_final`; THE FORECAST FOR THE FIRST READING; ORDERS FOR B-S1 (p1 TO p7) AND R-S1 (q1, q2); THE NEXT NIGHT BUILD IS CUT AT ABOUT 09:35
+
+Written by the advising session on machine A. Sources: three readers of mine on cb9f1fd (the column's halves at `column_final`; the stops, the clock and the seven parts that passed; the parts that have never run on the whole bench) and a skeptic on each reader's weighty findings; read only, the code as git objects, with the third try's committed log. No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 82.1 The verdicts
+
+1. No blocker. Each of the three readers says: go, with risks. The try starts as 81.1, item 4, says.
+2. The pieces do what their lines say. (a) turns the column's stops into a failed step record and never into a pass. (b) offers the start half between `column_start` and `column_final` and both halves from `column_final` on, in the door and in the text the builder sees. (d) is a check in seconds against the loop's own deadline and cannot fire early in a run of 25 to 60 minutes when the loop is started with 90 minutes, as in the third try. Item (3) names truly what the final half does not write. 74.6, item 1, can only turn solved into unsolved.
+3. Of the lines changed since da2e270, only the clock check and the check of a tee's product order run at the fixed actions of the seven parts that passed, and neither can change their outcome on the bench; their tests are unchanged.
+
+### 82.2 The forecast (an aid for the first reading; it holds nothing)
+
+1. `column_final`. The fixed action fails again, as in the third try: the ramp is not in this build. In the free rounds the one way to a converged final pair is a call with `half` both whose start goals differ from the rule's: both resets the column, runs the start pair and then makes the same one-run switch. Things that cost calls: a call that names no `half` runs final again, the half that has just failed; the builder does not see the column's numbers (the goals that are written, the purity at the converged start); the pair of purity with the distillate rate cannot converge while the distillate rate is the rule's (full recovery); the history shows the last twelve entries only, so the fixed action's start parameters leave the builder's view after eleven rounds. A good path needs 1 to 6 of the 38 calls left; the other end is a loop until the pool or the clock ends it.
+2. The closing of the Recycle whose loop holds the column. The fixed action is R-S1's close at its cap of 30 iterations, under one release deadline of 120 s; each iteration solves the column again, and a column run took 3 to 9 s in the third try. So the release likely runs past its deadline, and that stop ends the try under a true name with no free round after it. If it comes: B-S1 reads the seconds of every release of that part from the log and writes them for R-S1 (82.4, q1).
+3. `reaction_closed`. The fixed action runs the beds' sizing with every loop closed, up to twelve passes of trials, each trial a release; it is the likely place for the wall deadline. In the free rounds the part passes only right after a reaction call whose record reads met, with the column and every Recycle converged.
+4. After the loop: the acceptance check asks every Recycle converged and not ignored and the purity specification active; the export and `dry_run` are expected to pass. Their contracts with a case that holds Recycles look consistent in code, and no test has run them with one.
+
+### 82.3 A "solved" of the loop counts only with four readings
+
+Two paths to a false pass stand in cb9f1fd, each confirmed by a skeptic line by line. Neither is expected; both must be excluded before the word solved is written anywhere. They were there before this build; the new levers only make them easier to reach.
+
+- A reset in a free round may go to any earlier checkpoint. A reset in `column_final` to `column_start` or `open_loop` takes back the closed gas loops and the resized beds; the part's test reads only the column, so the part can pass on that case and save it as its checkpoint. The third try's builder made such a reset in its round 18.
+- The parts after `column_final` test only that the column converged, not that it stands on the final pair. After a reset to a checkpoint where the column stands on its start pair, a close of the last Recycle passes the part, `reaction_closed` passes too, and the loop's result says solved with no purity specification active. Only the acceptance check catches it later.
+- Beside them: the builder may write the slot of the final purity, and the part's test does not read the goal; so `column_final` can pass on a purity other than the sheet's.
+
+So B-S1 writes these four in the first lines of its reading whenever the loop ends solved, and I read gate NG5 with them from the files:
+
+1. every reset of a free round with its target; none goes behind the checkpoint of the last passed part;
+2. at the end the column's active pair is the final pair with the purity specification (`active_pair` of `loop_result.json` and the last column record);
+3. the purity goal that stands in the case is the sheet's; every write of the builder to that slot is listed;
+4. every Recycle reads converged and not ignored at the end, and the beds are those of the resize or of a later reaction record.
+
+### 82.4 Orders from the readers (each with stand-in tests and one review; no value of the bench)
+
+For B-S1, after the ramp. (p1) to (p3) close the false passes and come before any run whose result is shown:
+
+1. (p1) The tests of the parts after `column_final` take the column's whole test (the final pair active, the degrees of freedom, the products known) in place of converged alone, and the check at the save fails a built case whose column has no active purity specification where the sheet asks one.
+2. (p2) `column_final` passes only on the sheet's purity: the slot of the final purity belongs to the loop, not to the builder, and the part's test reads the goal that stands.
+3. (p3) A reset of a free round goes no further back than the checkpoint of the last passed part; or, if B-S1 keeps the free reset, every later part's test reads again that the Recycles closed before it are still closed and converged. One clause of `builder.md` says which parts a reset undoes.
+4. (p4) From `column_final` on, a call that names no `half` runs both.
+5. (p5) The column's result shows the goals that are written and the product's purity at the converged start state, and the help says that the final pair's other goal keeps the value of the start half. With the ramp this weighs less; B-S1 says what remains of it.
+6. (p6) The log's events name the half that ran and `not_written`; the first reading needs them.
+7. (p7) `reaction_closed`: either one clause of `builder.md` (the part passes on a reaction call's result, so that call comes last), or the test reads met again from the case when the last action was another step.
+8. Lower, as B-S1 finds room: a call with both whose start half fails says that its final half did not run; `loop_end` logs solved only after the check at the save; the fixed action's start parameters stay in the builder's view; a column stop that ends a run unsolved leaves its first stop's name in the result.
+
+For R-S1 (by message at about 09:00):
+
+1. (q1) THE RELEASE THAT CLOSES A RECYCLE. Its deadline grows with the Recycle's cap of iterations: a row of the defaults gives the seconds for one pass, and where the run has measured a pass of the units inside the loop (the last release of the column, of the beds), the deadline is at least three times that measure times the cap (rule 24). The same for every later release while the Recycle iterates (a higher cap, a column call with the Recycle active). The clock check of (d) counts it; R-S1 and B-S1 agree in their notes who changes which file. Whether a release that runs out should fail its part instead of ending the stage is R-S1's to propose, not to build yet.
+2. (q2) `reaction_closed`: its passes count in the clock (or a small cap of passes of its own), set after the fourth try has shown the seconds of a trial with every loop closed.
+
+### 82.5 The next night build
+
+1. I cut it at about 09:35, a few minutes before the suite runner's round on cb9f1fd ends, so that the runner takes it at once. I push it only when the runner's entry shows its round on cb9f1fd running; the entry on cb9f1fd is not touched by it.
+2. It takes every head pushed by 09:33: A-S1's proposal (A) (2de0a96, reviewed, pushed without a test run on machine A at 08:37), B-S2's points of 79.4, B-S1's ramp, R-S1's (q1), each only if it is pushed by then. A piece that is not reviewed is not pushed for it; it goes into the build after.
+3. It is the build for no HYSYS run until the runner's entry on it is in and an amendment names it.
