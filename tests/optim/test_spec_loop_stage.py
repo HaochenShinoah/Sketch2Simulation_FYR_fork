@@ -2446,3 +2446,35 @@ def test_a26_round_0_writes_each_value_once_and_the_column_step_none_again(chain
         x["seq"] for x in lines if x["part"] != "round0" and x.get("slot") in values
     ]
     assert again == []
+
+
+def test_a_tees_split_is_refused_when_the_open_case_lists_its_products_otherwise(chain):
+    """B-S1's read-back of a tee's product order (amendment 75, 75.3, item 3): the
+    stand-in opens D0's case with the tee's products in the other order than D0's record
+    lists them; the stage's door reads that order before the fill's split, refuses the
+    split naming both orders, and never writes it."""
+    ops = chain.record["structure_operations"]
+    (tee,) = [name for name, op in ops.items() if op["type"] == "teeop"]
+    seed = chain.fake.seed
+
+    def reversed_products(fake):
+        seed(fake)
+        fake.units[tee]["ports"]["Products"].reverse()
+
+    chain.fake.seed = reversed_products
+    command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    out = next((chain.folder / "loop").glob("*/proposals.jsonl")).parent
+    order = list(ops[tee]["products"])
+    assert len(order) == 2
+    offered = [
+        x for x in _jsonl(out / "proposals.jsonl") if x.get("slot") == f"{TEE}:splits"
+    ]
+    assert offered
+    for line in offered:
+        (problem,) = line["problems"]
+        assert str(order[::-1]) in problem and str(order) in problem
+    assert "SplitsValue" not in chain.fake.units[tee]["puts"]
+    written = [
+        x for x in _jsonl(out / "write_log.jsonl") if x.get("member") == "SplitsValue"
+    ]
+    assert written == []

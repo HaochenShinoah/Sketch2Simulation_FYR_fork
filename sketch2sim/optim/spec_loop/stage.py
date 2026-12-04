@@ -1013,6 +1013,17 @@ def basis_errors(case_basis: Any) -> tuple[type[BaseException], ...]:
     return (error,) if isinstance(error, type) and issubclass(error, Exception) else ()
 
 
+def tee_products(case: CaseObjects) -> dict[str, tuple[str, ...]]:
+    """Each tee's products in the order of D0's record (``UnitObjects.products``), the
+    order in which the fill and the builder are shown a tee's ``splits``: the door checks
+    a tee's ``SplitsValue`` write against the open case's order (``Door.tee_products``)."""
+    return {
+        unit.name: tuple(unit.products)
+        for unit in case.units
+        if unit.hysys_type == "teeop"
+    }
+
+
 def needs_conversion(case: CaseObjects, by_slot: Mapping[str, Any]) -> bool:
     """Whether a feed's answered flow is a mass flow or its composition is on a mass
     basis (:func:`molar_feeds` converts them)."""
@@ -2304,6 +2315,7 @@ def run_loop_stage(
             log=log,
             book=deps.book,
             release_deadline_s=release_s,
+            tee_products=tee_products(case),
         )
         written = door.written
         image_b64 = base64.b64encode(Path(deps.image).read_bytes()).decode("ascii")

@@ -403,10 +403,17 @@ class Door:
         read_back_s: float = READ_BACK_S,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        tee_products: Mapping[str, Sequence[str]] | None = None,
     ) -> None:
         if book not in ("closed", "open"):
             raise ValueError(f"book {book!r} is neither closed nor open")
         self.session, self.lookup, self.out_dir = session, lookup, Path(out_dir)
+        self.tee_products: dict[str, tuple[str, ...]] = {
+            tee: tuple(products) for tee, products in (tee_products or {}).items()
+        }
+        """Each tee's products in the order of D0's record, the order in which the fill
+        and the builder were shown a tee's ``splits`` (:meth:`_tee_order`); empty, no
+        tee's split is checked against the open case."""
         self.registry, self.defaults, self.log, self.book = (
             registry,
             defaults,
@@ -433,11 +440,16 @@ class Door:
             )
 
     # -- the checks -------------------------------------------------------------------
-    def problems(self, item: DoorItem, call_id: str | None = None) -> list[str]:
+    def problems(
+        self, item: DoorItem, call_id: str | None = None, *, read_case: bool = True
+    ) -> list[str]:
         """The problems of one item: ``check_proposal`` with the call id of the write
         (``call_id``), or the item's own when it names who gives it (``by``), so a value
         of source ``llm`` is written only under its call's id (amendment 26, 26.5, item
-        6 (a))."""
+        6 (a)). ``read_case`` False leaves out the checks that read the open case
+        (:meth:`_tee_order`): a check made inside an agent's call, whose harness takes
+        any error for a refused try, so that a session error of such a read could not
+        end the stage; :meth:`write` makes them."""
         from .proposals import SOURCES, check_proposal
 
         p = item.proposal
@@ -458,14 +470,80 @@ class Door:
                 problems.append(
                     f"{p.object_kind}.{p.member} ({p.access}) is not verified in the registry"
                 )
+        else:
+            problems += check_proposal(
+                p,
+                self.registry,
+                item.slot,
+                self.defaults,
+                call_id=item.call_id if item.by else call_id,
+            )
+        if problems or not read_case:
             return problems
-        return problems + check_proposal(
-            p,
-            self.registry,
-            item.slot,
-            self.defaults,
-            call_id=item.call_id if item.by else call_id,
+        return self._tee_order(p)
+
+    def _tee_order(self, p: Proposal) -> list[str]:
+        """A tee's ``SplitsValue`` takes its fractions in the order of the tee's products
+        (registry ``tee.SplitsValue.put``), and a value for it is given in the order of
+        D0's record (:attr:`tee_products`). Before such a write the door reads the tee's
+        ``AttachedProducts.Names`` in the open case (registry
+        ``unit_operation.AttachedProducts.Names.get``), logs both orders (event
+        ``tee_order``), and refuses the write, naming both orders, when they differ, or
+        when that order cannot be read: its fractions would land on products other than
+        the ones they were given for, and no order of the value can clear that. A session
+        error of the read, or a HYSYS that is gone, is raised. A tee that
+        :attr:`tee_products` does not name is not checked, nor is any tee of a door made
+        without them (``loop.py``'s)."""
+        if p.object_kind != "tee" or p.member != "SplitsValue":
+            return []
+        given = self.tee_products.get(p.object_name)
+        if given is None:
+            return []
+        member = "AttachedProducts.Names"
+        if not self.registry.is_verified("unit_operation", member, "get"):
+            return [
+                f"tee {p.object_name}: unit_operation.{member} (get) is not verified in the"
+                " registry, so the order of its products is not read before SplitsValue"
+            ]
+        try:
+            with self.session.deadline(self.read_back_s):
+                read = target(self.lookup, p).AttachedProducts.Names
+        except SessionError:  # a deadline or a session that is gone: not the tee's
+            raise
+        except Exception as error:  # noqa: BLE001 - the refusal names any error of the read
+            if _server_gone(error):
+                raise SessionError(
+                    f"tee {p.object_name}: HYSYS is gone at the read of its products"
+                    f" ({type(error).__name__}: {error})"
+                ) from error
+            return [
+                f"tee {p.object_name}: its products could not be read before SplitsValue"
+                f" ({type(error).__name__}: {error}), so the order of its fractions is"
+                " not known"
+            ]
+        if read is None:
+            names: tuple[str, ...] = ()
+        elif isinstance(read, str):
+            names = (read,)
+        else:
+            names = tuple(str(n) for n in read)
+        self.log(
+            "tee_order",
+            {
+                "tee": p.object_name,
+                "open_case": list(names),
+                "d0_record": list(given),
+                "same": names == given,
+            },
         )
+        if names != given:
+            return [
+                f"tee {p.object_name}: SplitsValue takes its fractions in the order of the"
+                f" tee's products in the open case, {list(names)}, and this value was given"
+                f" in the order of D0's record, {list(given)}; while the two orders differ"
+                " the door writes no split on this tee, whatever the order of the value"
+            ]
+        return []
 
     # -- the logs ---------------------------------------------------------------------
     def _append(self, name: str, record: Mapping[str, Any]) -> None:
