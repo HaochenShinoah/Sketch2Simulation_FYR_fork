@@ -2150,7 +2150,7 @@ def test_one_ctrl_c_in_a_hysys_stage_ends_its_child_and_its_new_hysys_records_th
     last = json.loads(captured.out.strip().splitlines()[-1])
     assert last["exit"] is None and last["interrupted"] == "loop" and last["run_folder"] == str(setup.run)
     assert "new --run-folder" in last["note"] and "exit_before" not in last and "hysys_left" not in last
-    assert "Ctrl+C: the chain ends its child loop" in captured.err and "do not close this window" in captured.err
+    assert "Ctrl+C: the chain ends what still runs of its child loop" in captured.err and "do not close this window" in captured.err
 
 
 def test_one_ctrl_c_whose_second_census_leaves_a_hysys_says_so_in_the_last_line(tmp_path, monkeypatch, capsys):
@@ -2310,7 +2310,7 @@ def test_one_ctrl_c_in_a_hysys_stages_second_census_counts_as_a_failed_census(tm
     assert setup.json("stop_record_public.json")["error_class"] == "interrupted"
     record = setup.json("stop_record.json")  # the re-review's point 1: no tree was ended
     assert "may be left" in record["note"] and "second census, after its child had exited on its own (exit 0)" in record["note"]
-    assert "its tree was ended" not in record["note"] and record["killed_tree"] is None
+    assert "ended what still ran of its tree" not in record["note"] and record["killed_tree"] is None
     last = _last_line(capsys)
     assert last["interrupted"] == "d0" and last["hysys_left"] is True and "ask Haochen" in last["note"]
 
@@ -2434,6 +2434,272 @@ def test_a_further_ctrl_c_in_a_stages_records_leaves_the_stop_the_stages(tmp_pat
     assert last["interrupted"] == "loop" and "new --run-folder" in last["note"]
 
 
+def test_a_further_ctrl_c_between_a_stages_end_and_its_records_is_the_same_request(tmp_path, monkeypatch, capsys):
+    """94.3, item 1: a further Ctrl+C after the stage's wait has ended and before its records
+    (here while the chain reads the stage's run ids) is the same request: it is logged, and
+    the stage's stop record and line follow as the stage's. The note says that on Windows the
+    child may have ended by itself (item 3)."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop")
+    real = run_case.Chain.run_ids
+    fired: list[bool] = []
+
+    def run_ids(self, stage):
+        if hit and stage == "loop" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, stage)
+
+    monkeypatch.setattr(run_case.Chain, "run_ids", run_ids)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["run_id"]
+    assert setup.json("stop_record_public.json") == {"stage": "loop", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    assert "may have ended by itself" in setup.json("stop_record.json")["note"]
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True
+    assert _last_line(capsys)["interrupted"] == "loop"
+
+
+def test_a_further_ctrl_c_while_the_chain_writes_its_own_stop_record_is_the_same_request(tmp_path, monkeypatch, capsys):
+    """94.3, item 1: one Ctrl+C outside a stage's child (in a child of the checks) and a further
+    one while the chain writes its own stop record: logged, the stop record written once
+    more, and the audit, the records and the last line still follow."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.Chain.note_interrupt
+    fired: list[bool] = []
+
+    def note_interrupt(self, error):
+        if not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, error)
+
+    monkeypatch.setattr(run_case.Chain, "note_interrupt", note_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["stop_record"]
+    assert setup.json("stop_record_public.json") == {"stage": "chain", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    assert any(e["event"] == "interrupted" for e in setup.log())
+    assert _last_line(capsys)["interrupted"] == "chain"
+    assert (setup.run / "level.json").is_file()
+
+
+def test_the_public_stop_record_is_written_first(tmp_path, monkeypatch):
+    """94.3, item 2: stop_record_public.json comes before stop_record.json, in a stage's stop
+    and in the chain's own after one Ctrl+C, so that a Ctrl+C between the two writes leaves
+    the public class (tools/paper/results_index.py reads it alone); either file counts as a
+    stop record."""
+    real = run_case.write_json
+    order: list[str] = []
+
+    def write_json(path, data):
+        if Path(path).name.startswith("stop_record"):
+            order.append(Path(path).name)
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    stage = Setup(tmp_path / "stage", {"loop": {"exit": 1}})
+    assert stage.main() == run_case.EXIT["stopped"]
+    assert order == ["stop_record_public.json", "stop_record.json"]
+    order.clear()
+    chain = Setup(tmp_path / "chain")
+    _one_ctrl_c(monkeypatch, "loader")
+    with pytest.raises(KeyboardInterrupt):
+        chain.main()
+    assert order == ["stop_record_public.json", "stop_record.json"]
+    (chain.run / "stop_record.json").unlink()
+    assert run_case.stop_recorded(chain.run)
+    (chain.run / "stop_record_public.json").unlink()
+    assert not run_case.stop_recorded(chain.run)
+    order.clear()
+    error = Setup(tmp_path / "error")
+
+    def after(child):
+        if child == "basis":
+            raise RuntimeError("a made-up error of the chain")
+
+    error.hooks.after_child = after
+    assert error.main() == run_case.EXIT["error"]
+    assert order == ["stop_record_public.json", "stop_record.json"]
+
+
+def test_a_further_ctrl_c_right_after_the_chains_stop_record_still_names_the_chain(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C raised right after the chain's full stop
+    record was written, before note_interrupt named the place. The record stands whole, so
+    it is not written again; the log line, the notice and the last line name the chain."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.write_json
+    fired: list[bool] = []
+
+    def write_json(path, data):
+        real(path, data)
+        if Path(path).name == "stop_record.json" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["stop_record"]
+    assert setup.json("stop_record.json")["stage"] == "chain"
+    assert [e["at"] for e in setup.log() if e["event"] == "interrupted"] == ["chain"]
+    captured = capsys.readouterr()
+    assert "interrupted at chain:" in captured.err
+    assert json.loads(captured.out.strip().splitlines()[-1])["interrupted"] == "chain"
+
+
+def test_a_further_ctrl_c_that_cuts_the_chains_stop_record_has_it_written_again(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C in the write of stop_record.json leaves it
+    cut. The second try writes it whole, because it asks whether the file parses, not only
+    whether it exists."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.write_json
+    fired: list[bool] = []
+
+    def write_json(path, data):
+        if Path(path).name == "stop_record.json" and not fired:
+            fired.append(True)
+            Path(path).write_text('{"stage": "ch', encoding="utf-8")
+            raise KeyboardInterrupt
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "chain" and record["error_class"] == "interrupted"
+    assert setup.json("stop_record_public.json")["stage"] == "chain"
+    assert _last_line(capsys)["interrupted"] == "chain"
+
+
+def test_a_further_ctrl_c_in_the_chains_log_line_is_the_same_request(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C while the chain logs its interrupt: it is
+    logged as record_interrupted, and the notice and the last line still follow."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.Chain.log
+    fired: list[bool] = []
+
+    def log(self, event, *args, **kwargs):
+        if event == "interrupted" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, event, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "log", log)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["log"]
+    captured = capsys.readouterr()
+    assert "interrupted at chain:" in captured.err
+    assert json.loads(captured.out.strip().splitlines()[-1])["interrupted"] == "chain"
+
+
+def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monkeypatch):
+    """94.3, item 1: a further Ctrl+C while the stage's stop record reads the folder for its
+    note: logged as record_interrupted ("note"), and a short note says that the attempt is
+    spent."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop")
+    real = run_case.Chain.folder_note
+    fired: list[bool] = []
+
+    def folder_note(self, *args, **kwargs):
+        if hit and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "folder_note", folder_note)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["note"]
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "loop"
+    assert "A stop record stands: this attempt is spent, and a new attempt needs a new --run-folder." in record["note"]
+
+
+@pytest.mark.parametrize("where", ["note", "line"])
+def test_the_last_line_keeps_a_hysys_left_through_a_further_ctrl_c(tmp_path, monkeypatch, capsys, where):
+    """94.3, item 1 (the review): a further Ctrl+C while the last line is made, in the
+    folder's note ("note") or anywhere in it ("line"), keeps what needs no file: the place,
+    that a HYSYS may be left, and the words to ask Haochen."""
+    setup = Setup(tmp_path)
+    setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "d0" else None
+    real_census = run_case.Chain.census
+
+    def census(self, when, stage):
+        if (when, stage) == ("after", "d0"):
+            raise KeyboardInterrupt
+        return real_census(self, when, stage)
+
+    monkeypatch.setattr(run_case.Chain, "census", census)
+    real_line, real_note = run_case.Chain.interrupt_line, run_case.Chain.folder_note
+    state = {"in_line": False, "fired": False}
+
+    def interrupt_line(self, code):
+        if where == "line" and not state["fired"]:
+            state["fired"] = True
+            raise KeyboardInterrupt
+        state["in_line"] = True
+        return real_line(self, code)
+
+    def folder_note(self, *args, **kwargs):
+        if where == "note" and state["in_line"] and not state["fired"]:
+            state["fired"] = True
+            raise KeyboardInterrupt
+        return real_note(self, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "interrupt_line", interrupt_line)
+    monkeypatch.setattr(run_case.Chain, "folder_note", folder_note)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert state["fired"]
+    last = _last_line(capsys)
+    assert last["interrupted"] == "d0" and last["hysys_left"] is True
+    assert last["note"].startswith("An AspenHysys.exe may be left: ask Haochen.")
+    if where == "note":
+        assert "this attempt is spent" in last["note"]
+        assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["last_line_note"]
+
+
+def test_a_further_ctrl_c_while_an_interrupted_childs_output_is_read_keeps_its_result(tmp_path, monkeypatch):
+    """94.3, item 1 (the review): a further Ctrl+C after the interrupted child's tree was
+    ended, while the chain reads the child's output: the same request. The child's result
+    is kept, without the output's tails, so the second census takes the child as started,
+    and the stage's line and stop record hold its exit code and what was ended."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop")
+    real = run_case._tail
+    fired: list[bool] = []
+
+    def tail(path, *args, **kwargs):
+        if hit and not fired and Path(path).name.startswith("stage_loop."):
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(run_case, "_tail", tail)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True and line["exit_code"] is not None
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "loop" and record["killed_tree"] is not None
+    assert "while the chain waited for the stage's child; the chain ended what still ran of its tree" in record["note"]
+
+
 def test_when_the_further_ctrl_c_run_out_the_childs_own_exit_code_is_still_read(monkeypatch, capsys):
     """The re-review's point 4: after INTERRUPT_REPEATS further presses the ending stops, and
     the exit code is read from the child itself, so that a refusal before HYSYS still counts."""
@@ -2453,7 +2719,7 @@ def test_when_the_further_ctrl_c_run_out_the_childs_own_exit_code_is_still_read(
     monkeypatch.setattr(run_case, "end_child_tree", end)
     assert run_case._end_interrupted(Exited(), "d0") == (None, 3)
     assert len(calls) == 1 + run_case.INTERRUPT_REPEATS
-    assert capsys.readouterr().err.count("Ctrl+C: the chain ends its child d0") == 1
+    assert capsys.readouterr().err.count("Ctrl+C: the chain ends what still runs of its child d0") == 1
 
 
 def test_a_test_run_with_a_hash_mismatch_never_starts_a_stage(tmp_path):

@@ -194,6 +194,52 @@ def test_run_shows_a_stage_that_one_ctrl_c_ended(status, repo, tmp_path, capsys)
     assert "accept   t1 -> t2  exit 0  deadline 1800.0 s  REVIEWER INTERRUPTED (Ctrl+C)" in out
 
 
+def test_run_shows_the_stop_record_and_an_exit_0_that_one_ctrl_c_met(status, repo, tmp_path, capsys, monkeypatch):
+    """Amendment 94, 94.3, item 3: a stage that one Ctrl+C met may show exit 0 (on Windows the
+    chain hears the interrupt only once its child has ended); the run view says that it
+    stopped, and shows the stage and class of stop_record_public.json. It never reads
+    stop_record.json, which a test's watcher may not read before Haochen's classification
+    (START_PROMPTS.md); it only names it."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    line = {"stage": "loop", "start": "t0", "end": "t1", "exit_code": 0, "deadline_s": 5400.0, "timed_out": False, "interrupted": True}
+    (run / "status.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    public = {"stage": "loop", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    (run / "stop_record_public.json").write_text(json.dumps(public), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "exit 0  deadline 5400.0 s  INTERRUPTED (Ctrl+C)  (exit 0 was the child's own as the interrupt came: the stage stopped, it did not pass)" in out
+    assert "  stop record: stage loop, class interrupted" in out.splitlines()
+    full = {"stage": "private_stage", "error_class": "private_class", "note": "private_note"}
+    (run / "stop_record.json").write_text(json.dumps(full), encoding="utf-8")
+    read: list[str] = []
+    real_read = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        read.append(self.name)
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "  stop record: stage loop, class interrupted" in out.splitlines()
+    assert "private_" not in out
+    (run / "stop_record_public.json").write_text("", encoding="utf-8")  # cut, or written right now
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "stop record: stop_record_public.json stands but cannot be read (written right now, or cut)" in out
+    assert "private_" not in out
+    (run / "stop_record_public.json").unlink()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "stop record: stop_record.json only, not read here (no stop_record_public.json)" in out
+    assert "private_" not in out
+    (run / "stop_record.json").unlink()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "stop record: none" in capsys.readouterr().out
+    assert "stop_record_public.json" in read and "stop_record.json" not in read
+
+
 def test_it_writes_nothing(status, repo, tmp_path, capsys):
     before = _tree(repo)
     run = tmp_path / "runs" / "c_made_up"

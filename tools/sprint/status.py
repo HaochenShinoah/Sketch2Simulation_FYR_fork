@@ -15,7 +15,9 @@ whether the folder is an attempt (amendment 96, 96.6, item 1): the key "attempt"
 end line after the last start line of its ``run_case_log.jsonl``, else the key "attempt"
 of its ``level.json``; when that start line has no end line after it, that the command
 still runs or ended without its records (an exit 1, or a process ended from outside),
-which counts once it has ended so.
+which counts once it has ended so. It also prints the stop record's stage and class, read
+from ``stop_record_public.json`` alone (``stop_record.json`` is only named), and after a
+stage line marked INTERRUPTED with exit 0 that the stage stopped (amendment 94, 94.3).
 
 It writes nothing in the working tree (git fetch updates the remote-tracking refs only),
 and it reads every note at its branch head only (RULES.md section 3, rule 15).
@@ -239,6 +241,28 @@ def attempt_line(folder: Path) -> str:
     return f"attempt: {verdict} ({attempt.get('why')}; from {source})"
 
 
+def stop_line(folder: Path) -> str:
+    """The stop record's stage and class, read from stop_record_public.json alone, which the
+    chain writes first; or that none stands (amendment 94, 94.3, item 3: a line that one
+    Ctrl+C met may say exit 0, and only the stop record says that it stopped).
+    stop_record.json is only named, never read: until Haochen has classified a test's stop,
+    its watcher reads only status.jsonl, level.json and stop_record_public.json
+    (START_PROMPTS.md)."""
+    folder = Path(folder)
+    public = folder / "stop_record_public.json"
+    try:
+        record = json.loads(public.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        record = None
+    if isinstance(record, dict):
+        return f"stop record: stage {record.get('stage')}, class {record.get('error_class')}"
+    if public.exists():
+        return "stop record: stop_record_public.json stands but cannot be read (written right now, or cut)"
+    if (folder / "stop_record.json").exists():
+        return "stop record: stop_record.json only, not read here (no stop_record_public.json)"
+    return "stop record: none"
+
+
 def run_lines(folder: Path) -> list[str]:
     rows = []
     for item in _json_lines(Path(folder) / "status.jsonl"):
@@ -247,9 +271,14 @@ def run_lines(folder: Path) -> list[str]:
             f"  exit {item.get('exit_code')}  deadline {item.get('deadline_s')} s"
             + ("  TIMED OUT" if item.get("timed_out") else "")
             + ("  INTERRUPTED (Ctrl+C)" if item.get("interrupted") else "")
+            + (
+                "  (exit 0 was the child's own as the interrupt came: the stage stopped, it did not pass)"
+                if item.get("interrupted") and item.get("exit_code") == 0
+                else ""
+            )
             + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
-    return [f"run folder {folder}:", *rows, f"  {attempt_line(folder)}"]
+    return [f"run folder {folder}:", *rows, f"  {stop_line(folder)}", f"  {attempt_line(folder)}"]
 
 
 def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:

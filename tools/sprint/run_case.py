@@ -221,11 +221,14 @@ the tree is ended is the same request. In a stage the chain then takes the secon
 before HYSYS; a Ctrl+C in the census itself counts as a failed census), writes a stop
 record of class interrupted (first, so that the attempt is spent whatever follows), keeps
 or removes the marker as at a deadline, and writes the stage's line (with "interrupted");
-a further Ctrl+C in these records is the same request. An interrupt in the stage outside
+a further Ctrl+C in these records, or between the stage's end and them, is the same
+request (amendment 94, 94.3, item 1). An interrupt in the stage outside
 the chain's wait for its child has no result, so nothing is ended as the stage's own and
 the marker stays. In the reviewer after the checker, a stop record of stage accept, the
 reviewer's use and accept's line (with "reviewer_interrupted"); elsewhere (a child of the
-checks, between children) the stop record is the chain's. An interrupt in the audit or
+checks, between children) the stop record is the chain's, and a further Ctrl+C while the
+chain writes it, its log line or its notice is the same request (94.3, item 1). An
+interrupt in the audit or
 the records writes no stop record, as an audit that does not end with 0 writes none. Then
 the audit and the records follow (a Ctrl+C there too is recorded), and a last line
 {"exit": null, "interrupted": ..., "run_folder": ..., "note": ...} says what the folder
@@ -297,7 +300,9 @@ Files written into the run folder:
                            or it ended without its records (an exit 1, or a process ended
                            from outside)
   stage_<child>.out.txt, stage_<child>.err.txt   each child's output
-  stop_record.json         on a stop: everything the chain knows about it
+  stop_record.json         on a stop: everything the chain knows about it; written right
+                           after stop_record_public.json, which comes first, so that a stop
+                           never lacks its public class (amendment 94, 94.3, item 2)
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
                            string of digits, or null); no message text and no number; a
                            named stop's error_class is named_stop:<code>, the code read
@@ -446,8 +451,8 @@ REFUSED_BEFORE_HYSYS = (2, 3)
 after such a stage is not its own. An interrupted child's own exit code counts too: on
 Windows the interrupt reaches the chain only after its child has exited."""
 INTERRUPT_NOTICE = (
-    "Ctrl+C: the chain ends its child {child} and that child's tree, then writes its records "
-    "and its last line; do not close this window"
+    "Ctrl+C: the chain ends what still runs of its child {child} and that child's tree, then "
+    "writes its records and its last line; do not close this window"
 )
 INTERRUPT_REPEATS = 3
 """How many further Ctrl+C the ending of an interrupted child takes as the same request."""
@@ -1376,35 +1381,49 @@ def run_child(name: str, command: list[str], *, folder: Path, deadline_s: float,
     out_path, err_path = folder / f"stage_{name}.out.txt", folder / f"stage_{name}.err.txt"
     started = utc()
     timed_out, interrupted, killed = False, False, None
-    with open(out_path, "wb") as out, open(err_path, "wb") as err:
-        try:
-            child = subprocess.Popen(command, cwd=REPO, stdout=out, stderr=err, env=dict(env))
-        except OSError as error:
-            raise ChainError(f"the child {name} could not start: {type(error).__name__}") from None
-        try:
-            code = child.wait(timeout=deadline_s)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            killed = end_child_tree(child)
-            code = _wait_ended(child)
-        except KeyboardInterrupt:  # one Ctrl+C (81.2, item 1): the tree is ended as at a deadline
-            interrupted = True
-            killed, code = _end_interrupted(child, name)
-    result = ChildResult(
-        child=name,
-        exit_code=code,
-        started=started,
-        ended=utc(),
-        deadline_s=deadline_s,
-        timed_out=timed_out,
-        stdout_tail=_tail(out_path),
-        stderr_tail=_tail(err_path),
-        command=command,
-        killed_tree=killed,
-    )
-    if interrupted:
-        raise ChildInterrupted(result)
-    return result
+    code: int | None = None
+    try:
+        with open(out_path, "wb") as out, open(err_path, "wb") as err:
+            try:
+                child = subprocess.Popen(command, cwd=REPO, stdout=out, stderr=err, env=dict(env))
+            except OSError as error:
+                raise ChainError(f"the child {name} could not start: {type(error).__name__}") from None
+            try:
+                code = child.wait(timeout=deadline_s)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                killed = end_child_tree(child)
+                code = _wait_ended(child)
+            except KeyboardInterrupt:  # one Ctrl+C (81.2, item 1): the tree is ended as at a deadline
+                interrupted = True
+                killed, code = _end_interrupted(child, name)
+    except KeyboardInterrupt:
+        if not interrupted:
+            raise
+        # a further Ctrl+C after the interrupted child's end, while its output files closed:
+        # the same request (94.3, item 1), so the child's result is kept
+
+    def child_result(tails: bool) -> ChildResult:
+        return ChildResult(
+            child=name,
+            exit_code=code,
+            started=started,
+            ended=utc(),
+            deadline_s=deadline_s,
+            timed_out=timed_out,
+            stdout_tail=_tail(out_path) if tails else "",
+            stderr_tail=_tail(err_path) if tails else "",
+            command=command,
+            killed_tree=killed,
+        )
+
+    if not interrupted:
+        return child_result(tails=True)
+    try:
+        result = child_result(tails=True)
+    except KeyboardInterrupt:  # a further Ctrl+C while the output is read: the result without its tails (94.3, item 1)
+        result = child_result(tails=False)
+    raise ChildInterrupted(result)
 
 
 def _wait_ended(child: subprocess.Popen) -> int | None:
@@ -1950,6 +1969,18 @@ def kept_search_commands(folder: Path) -> list[Path]:
     return [path for _, path in sorted(found)]
 
 
+def full_stop_record_stands(folder: Path) -> bool:
+    """Whether stop_record.json stands whole: a file that parses as an object. A further
+    Ctrl+C in its write may leave it empty or cut (amendment 94, 94.3, item 1)."""
+    return isinstance(_json(folder / "stop_record.json"), Mapping)
+
+
+def stop_recorded(folder: Path) -> bool:
+    """Whether a stop record stands: either of its two files (the public one is written
+    first; amendment 94, 94.3, item 2)."""
+    return (folder / "stop_record_public.json").exists() or (folder / "stop_record.json").exists()
+
+
 def search_retry_refusal(folder: Path) -> str | None:
     """Why the search command of a run folder may not be followed by a retry of its search,
     or None when it may (amendment 96, 96.6, item 2: a search that stopped before its child
@@ -2333,7 +2364,7 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
         return
     if any(line.get("stage") == "search" for line in lines):
         raise Refused("--search-only: the run folder already holds a search")
-    if (folder / "stop_record.json").exists() or (folder / "stop_record_public.json").exists():
+    if stop_recorded(folder):
         raise Refused("--search-only: the attempt holds a stop record")
 
 
@@ -2823,9 +2854,10 @@ class Chain:
         except ChainError as error:
             not_started = str(error)
         except ChildInterrupted as error:  # one Ctrl+C in the wait (81.2, item 1): the child's tree is ended
-            interrupt, result = error, error.result
+            # the stage is named at once, in one step with the result (94.3, item 1)
+            interrupt, result, self.interrupted_at = error, error.result, stage
         except KeyboardInterrupt as error:  # one Ctrl+C outside the wait: no result, so nothing is ended as the stage's own
-            interrupt = error
+            interrupt, self.interrupted_at = error, stage
         finally:
             if before is not None:
                 # the second census, right after the HYSYS child and before anything else. An
@@ -2835,16 +2867,23 @@ class Chain:
                 try:
                     left_code = self.end_new_hysys(stage, before, child_exit, result is not None)
                 except KeyboardInterrupt as error:  # in the census or its ending: taken as a failed census
-                    self.log("census_after_interrupted", {"stage": stage})
-                    left_code = EXIT["hysys_left"]
+                    # first what a further Ctrl+C must not lose: a HYSYS may be left, and the place (94.3, item 1)
+                    left_code, self.hysys_left, self.interrupted_at = EXIT["hysys_left"], True, stage
                     if interrupt is None:
                         interrupt = error
+                    self.log("census_after_interrupted", {"stage": stage})
                 if left_code is not None:
                     self.hysys_left = True
         if interrupt is not None:
-            made = sorted(self.run_ids(stage) - known)
-            run_id = search_run.name if search_run is not None else (made[-1] if made else None)
+            self.interrupted_at = stage  # named at once: a further Ctrl+C from here on is the same request (94.3, item 1)
             waited = isinstance(interrupt, ChildInterrupted)
+            run_id = search_run.name if search_run is not None else None
+            try:
+                if search_run is None:
+                    made = sorted(self.run_ids(stage) - known)
+                    run_id = made[-1] if made else None
+            except KeyboardInterrupt:
+                self.log("record_interrupted", {"stage": stage, "record": "run_id"})
             self.record_interrupt(stage, result, left_code, run_id, hysys=before is not None, waited=waited, deadline_s=deadline_s)
             raise interrupt
         if result is not None and result.timed_out and before is not None:
@@ -3085,6 +3124,16 @@ class Chain:
             )
         return "The run folder is not empty: the same line is refused there, and a new attempt needs a new --run-folder."
 
+    def spent_note(self, stage: str) -> str:
+        """folder_note(stopped=True) for a stop record after one Ctrl+C; a further Ctrl+C
+        while it reads the folder is the same request (94.3, item 1): logged, and a short
+        note that says the attempt is spent takes its place."""
+        try:
+            return self.folder_note(stopped=True)
+        except KeyboardInterrupt:
+            self.log("record_interrupted", {"stage": stage, "record": "note"})
+            return "A stop record stands: this attempt is spent, and a new attempt needs a new --run-folder."
+
     def record_interrupt(
         self,
         stage: str,
@@ -3106,7 +3155,12 @@ class Chain:
         caller raises the interrupt again."""
         self.interrupted_at = stage
         if waited:
-            how = "while the chain waited for the stage's child; its tree was ended."
+            how = (
+                "while the chain waited for the stage's child; the chain ended what still ran of its "
+                "tree as at a deadline (killed_tree says what). On Windows the interrupt reaches the "
+                "chain only once the child has exited, so the child may have ended by itself; its own "
+                "exit code is in the stage's line."
+            )
         elif result is not None:
             how = (
                 f"in the stage's second census, after its child had exited on its own (exit "
@@ -3114,7 +3168,7 @@ class Chain:
             )
         else:
             how = "in the stage, outside the chain's wait for its child, so the chain ended no process as the stage's own."
-        note = f"Interrupted (Ctrl+C) {how}{_left_note(left_code)} {self.folder_note(stopped=True)}"
+        note = f"Interrupted (Ctrl+C) {how}{_left_note(left_code)} {self.spent_note(stage)}"
         exited = result is not None and result.exit_code is not None
         writes: list[tuple[str, Callable[[], object]]] = [("stop_record", lambda: self.stop(stage, result, "interrupted", RUN_CASE, note))]
         if hysys:
@@ -3132,10 +3186,15 @@ class Chain:
         raises the interrupt again."""
         self.interrupted_at = "accept"
         reviewed = error.result if isinstance(error, ChildInterrupted) else None
-        how = "; its tree was ended." if reviewed is not None else "."
+        how = (
+            "; the chain ended what still ran of its tree (killed_tree says what; on Windows the "
+            "interrupt reaches the chain only once the reviewer has exited, so it may have ended by itself)."
+            if reviewed is not None
+            else "."
+        )
         note = (
             f"Interrupted (Ctrl+C) while the chain waited for the reviewer after the checker{how}"
-            f"{_left_note(left_code)} {self.folder_note(stopped=True)}"
+            f"{_left_note(left_code)} {self.spent_note('accept')}"
         )
         writes: list[tuple[str, Callable[[], object]]] = [("stop_record", lambda: self.stop("accept", reviewed, "interrupted", RUN_CASE, note))]
         if reviewed is not None:
@@ -3162,19 +3221,19 @@ class Chain:
         had named itself after one Ctrl+C but a further one came before its stop record
         stood, the stop record is written here, as that stage's."""
         stage = self.interrupted_at
-        if stage is not None and (self.folder / "stop_record.json").exists():
+        if stage is not None and full_stop_record_stands(self.folder):
             return
         public = public_record(stage or "chain", "interrupted", RUN_CASE)
         if stage is not None:
-            note = f"Interrupted (Ctrl+C) in stage {stage}; a further Ctrl+C came before its stop record was written. {self.folder_note(stopped=True)}"
+            note = f"Interrupted (Ctrl+C) in stage {stage}; a further Ctrl+C came before its stop record was written. {self.spent_note(stage)}"
         else:
             where = f"the child {error.result.child}" if isinstance(error, ChildInterrupted) else "no child"
-            note = f"Interrupted (Ctrl+C) while the chain waited for {where}, outside a stage's own child. {self.folder_note(stopped=True)}"
+            note = f"Interrupted (Ctrl+C) while the chain waited for {where}, outside a stage's own child. {self.spent_note('chain')}"
         record = {**public, "note": note}
         if isinstance(error, ChildInterrupted):
             record["killed_tree"] = error.result.killed_tree
+        write_json(self.folder / "stop_record_public.json", public)  # the public record first (94.3, item 2)
         write_json(self.folder / "stop_record.json", record)
-        write_json(self.folder / "stop_record_public.json", public)
         self.interrupted_at = stage or "chain"
 
     def interrupt_line(self, code: int) -> dict[str, Any]:
@@ -3182,13 +3241,22 @@ class Chain:
         when the interrupt came in the audit or the records, the exit code that the stages
         had reached (``exit_before``); and whether a HYSYS may be left (``hysys_left``),
         wherever the interrupt came."""
-        stopped = (self.folder / "stop_record.json").exists()
+        stopped = stop_recorded(self.folder)
         left = HYSYS_LEFT_NOTE if self.hysys_left else ""
+        try:
+            note = self.folder_note(stopped=stopped)
+        except KeyboardInterrupt:  # a further Ctrl+C while it reads the folder: the same request (94.3, item 1)
+            note = (
+                "A stop record stands: this attempt is spent, and a new attempt needs a new --run-folder."
+                if stopped
+                else "The folder's note could not be made; status.py --run shows the folder."
+            )
+            self.log("record_interrupted", {"stage": self.interrupted_at or "chain", "record": "last_line_note"})
         line: dict[str, Any] = {
             "exit": None,
-            "interrupted": self.interrupted_at,
+            "interrupted": self.interrupted_at or "chain",
             "run_folder": str(self.folder),
-            "note": left + self.folder_note(stopped=stopped),
+            "note": left + note,
         }
         if self.interrupted_at in ("audit", "records"):
             line["exit_before"] = code
@@ -3211,8 +3279,8 @@ class Chain:
             "stdout_tail": result.stdout_tail if result else "",
             "stderr_tail": result.stderr_tail if result else "",
         }
+        write_json(self.folder / "stop_record_public.json", public)  # the public record first (94.3, item 2)
         write_json(self.folder / "stop_record.json", full)
-        write_json(self.folder / "stop_record_public.json", public)
         return full
 
     def audit(self) -> int | None:
@@ -3422,18 +3490,31 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     except Exception as error:  # noqa: BLE001 - the chain's own error, recorded
         code = EXIT["error"]
         public = public_record("chain", type(error).__name__, chain_error_location(error))
+        write_json(folder / "stop_record_public.json", public)  # the public record first (94.3, item 2)
         write_json(folder / "stop_record.json", {**public, "message": str(error), "traceback": traceback.format_exc()})
-        write_json(folder / "stop_record_public.json", public)
     except KeyboardInterrupt as error:  # one Ctrl+C (81.2, item 1): recorded, then raised again
-        interrupt = error
-        chain.note_interrupt(error)
-        chain.log("interrupted", {"at": chain.interrupted_at})
+        interrupt = caught = error
         audit_min = STAGE_CAP_MIN["audit"] * (2 if args.book == "open" else 1)  # the open book's second audit
-        print(
-            f"interrupted at {chain.interrupted_at}: the chain now runs its audit (at most {audit_min:g} "
-            "minutes) and writes its records, then its last line; do not close this window",
-            file=sys.stderr,
-            flush=True,
+        # a further Ctrl+C in these is the same request (94.3, item 1); the stop record is
+        # tried twice, so that one further Ctrl+C does not leave the attempt without it (the
+        # second time unless stop_record.json stands whole); where no place was named yet,
+        # the place is the chain
+        chain.records_after_interrupt(
+            chain.interrupted_at or "chain",
+            [
+                ("stop_record", lambda: chain.note_interrupt(caught)),
+                ("stop_record", lambda: full_stop_record_stands(folder) or chain.note_interrupt(caught)),
+                ("log", lambda: chain.log("interrupted", {"at": chain.interrupted_at or "chain"})),
+                (
+                    "notice",
+                    lambda: print(
+                        f"interrupted at {chain.interrupted_at or 'chain'}: the chain now runs its audit (at most {audit_min:g} "
+                        "minutes) and writes its records, then its last line; do not close this window",
+                        file=sys.stderr,
+                        flush=True,
+                    ),
+                ),
+            ],
         )
     finally:
         try:
@@ -3494,7 +3575,21 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
     if interrupt is not None:
-        print(json.dumps(chain.interrupt_line(code)), flush=True)
+        try:
+            line = chain.interrupt_line(code)
+        except KeyboardInterrupt:  # a further Ctrl+C: the same request; the line without the folder's note (94.3, item 1)
+            line = {"exit": None, "interrupted": chain.interrupted_at or "chain", "run_folder": str(folder)}
+            if chain.interrupted_at in ("audit", "records"):
+                line["exit_before"] = code
+            if chain.hysys_left:
+                line["note"] = HYSYS_LEFT_NOTE.strip()
+                line["hysys_left"] = True
+        try:
+            text = json.dumps(line)
+        except KeyboardInterrupt:  # once more, as the same request
+            text = json.dumps(line)
+        # print writes in C: a further Ctrl+C during it is raised only once the line is out
+        print(text, flush=True)
         if type(interrupt) is KeyboardInterrupt:
             raise interrupt
         # exactly a KeyboardInterrupt: Python ends a process as an interrupted one only for that type
@@ -3502,7 +3597,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
     last: dict[str, Any] = {"exit": code, "run_folder": str(folder)}
     if args.search_only and code != EXIT["done"]:  # whether a retry may follow (96.6, item 2)
         left = HYSYS_LEFT_NOTE if chain.hysys_left else ""
-        last["note"] = left + chain.folder_note(stopped=(folder / "stop_record.json").exists())
+        last["note"] = left + chain.folder_note(stopped=stop_recorded(folder))
     print(json.dumps(last))
     return code
 
