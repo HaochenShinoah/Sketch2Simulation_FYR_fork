@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (02:42 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (03:15 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,7 +22,7 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (02:42 UTC, Fri 4 Dec)
+## RESUME (03:15 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
@@ -125,6 +125,10 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 68** (`dc5d59a3` of `sprint/dec7`, committed at 03:03:07 UTC). This session read it at 03:13 UTC on its timer of 03:12, after `git fetch`. The 5647 lines before it are the same as in this session's copy of the file at `d43df799`, and `RULES.md` is unchanged.
+  - 68.1: the build for machine B is `a34da17` (Fri 02:58), with B-S1's fix of the free rounds, the record of a part's earlier actions and R-S1's bed entry. It is a night build: no HYSYS run takes it before a suite reading (machine C's entry, or one full suite on machine A between the two runs of A-S1's check), so 67.3, item 1, is taken back. Then come the run for NG3 again and the second try, whose latest start stays Fri 06:20 UTC.
+  - 68.6: Haochen's words of the night, as the advising session reads them. Item 6 asks every session to keep its agents to what its rules ask for; the usage stood at 50 per cent at about 02:48.
+  - No item names this session. This session ran its seven test files on an export of `a34da17` (section "State"): 263 passed.
 - **Amendment 67** (`d43df799` of `sprint/dec7`, committed at 02:32:58 UTC), read with amendment 66 (below).
   - B-S1's request 9 is answered with its option 3. B-S1's fix of `set_cap` enters a build before the second try, together with the record of a part's earlier actions and R-S1's bed entry (67.2). In the free rounds `set_cap` on a column is now refused, and the action stays for a Recycle (67.2, item 2).
   - 67.3: the run for NG3 is made again from that build as soon as it is pushed and the lines are reviewed, without waiting for a suite reading. The second try follows once that run is complete and a full-suite reading of the build shows no new failure and no new error; its latest start stays Fri 06:20 UTC.
@@ -452,12 +456,13 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (02:42 UTC, Fri 4 Dec)
+## State (03:15 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
   - On a clean export of `edd73ed` (its tree without `docs`, plus the one case folder under `docs` that the stage tests' fixture reads), this session's seven test files gave 260 passed (20:26:20 to 20:28:07 UTC, no marker before, during or after): `test_spec_loop_bottom_start.py`, `test_spec_loop_stage.py`, `test_spec_loop_start_rule.py`, `test_spec_loop_general_case.py`, `test_spec_loop_r35_r39.py`, `test_spec_loop_named_stops.py` and `test_spec_loop_web_values.py`. A first run on the export without that case folder gave 38 setup errors, all from the missing folder (the fixture's case run exited 2), and none from the build.
   - On an export of the build `1552ec5` made the same way, the same seven files gave 260 passed (22:04:33 to 22:06:15 UTC, no marker before, during or after). In `sketch2sim`, `tools` and `tests`, `git diff --name-only edd73ed 1552ec5` names four files, all B-S1's: `stage.py` and its test file `test_spec_loop_pressure_record.py` (`df07552`, in `0e9d433`), and `column_step.py` and `test_spec_loop_column_step.py` (`35288a7`).
+  - On an export of the night build `a34da17` made the same way, the same seven files gave 263 passed (03:13:51 to 03:15:29 UTC, no marker and no HYSYS process before, during or after). This is no suite reading in the sense of amendment 68, 68.1, item 3: it covers this session's seven files only. In `sketch2sim`, `tools` and `tests`, `git diff --name-only 6da4cf3 a34da17` names eleven files, among them `stage.py` and `test_spec_loop_stage.py`.
   - The patch was sent at 08:00 UTC (`date -u` read just after the send: 08:00:26), and B-S1 confirmed it received and checked at 08:22.
   - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
   - The patch is made against `ff8e30c`; its base blobs are the same at `427be04`, the branch head at 07:56 UTC. It holds four files:
