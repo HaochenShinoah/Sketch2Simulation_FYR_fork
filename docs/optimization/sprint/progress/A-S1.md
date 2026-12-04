@@ -2773,7 +2773,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28 and 16:32; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32 and 16:38; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2801,6 +2801,12 @@ OWED:
     - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
     - (b) no test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`;
     - (c) the line's `run_id` names the invocation that verified, not the one that saved the case: one word in the line's `why`, or another name for the key.
+    - MADE from 16:36 in this worktree, NOT COMMITTED (the start word of 16:24, item 5: when there is room). `git status` shows the changes:
+      - (a) `record_check` item 7 lists each line of `verified_unclaimed.jsonl` as information (`_set_aside_lines`), with one new test in `test_record_check.py`;
+      - (b) two new tests in `test_pareto_verification.py`: a stop between the line and the move, and a junction in place of the folder;
+      - (c) the key `run_id` of both lines is now `verifying_run_id`, with one sentence in the docstring.
+      Ruff: no new finding; the seven findings of the two `record_check` files were there before.
+    - OWED: run the two test files on machine A after the marker falls, fix once, then one commit, a push and a BUILD REQUEST line. Never commit them before: a note's push would take them along untested.
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
