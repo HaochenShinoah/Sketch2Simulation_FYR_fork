@@ -28,7 +28,7 @@ from typing import Any
 import pytest
 
 from sketch2sim.optim.spec_loop import __main__ as command
-from sketch2sim.optim.spec_loop import column_step, stage, step_calls
+from sketch2sim.optim.spec_loop import column_step, free_rounds, stage, step_calls
 from sketch2sim.optim.spec_loop.free_rounds import checkpoint_stem
 
 from . import test_spec_loop_stage as stage_tests
@@ -534,24 +534,110 @@ def test_a_bed_met_short_of_its_band_is_stated_in_the_pass_test_and_loop_result(
     }
     code, out = _run(long_chain)
     assert code == command.EXIT["ok"], stage_tests._log(long_chain.folder)[-8:]
+    [call] = [s for s in _steps(out) if s["step"] == "reaction"][:1]
+    [bed] = call["result"]["result"]["beds"]
     named = {
         "bed": BED,
         "met": True,
         "search_end": "trial_budget",
         "reason": short,
         "conversion": 0.5,
+        "outlet_temperature_C": bed["outlet_temperature_C"],
+        "sizing_met": True,
         "off_after_pass": False,
+        "outside_band": None,  # mode build gives no band (99.3, item 2)
     }
     [first] = [e for e in stage_tests._passes(long_chain) if e["part"] == "reaction"][
         :1
     ]
     assert first["detail"]["beds_off_band"] == [named]
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    # the entry names the round and the step number of its call of reaction (99.3,
+    # item 3)
     assert result["beds_off_band"] == {
-        "reaction": [named],
+        "reaction": [{**named, "round": call["round"], "n": call["n"]}],
         "reaction_resize": [],
         "reaction_closed": [],
     }
+
+
+def test_a_reaction_parts_entry_comes_only_from_a_call_of_reaction_that_ran():
+    """Amendment 99, 99.3, item 3: a reaction part's entry of ``beds_off_band`` is made
+    from its pass test only where the part's last action is a call of reaction that ran,
+    each bed with that call's round and step number; after a call of another step, a
+    refused call of reaction, one that raised, or no record, the entry stands as it was
+    (None)."""
+    named = [{"bed": BED, "reason": "made up"}]
+    detail = {"beds_off_band": named}
+    inner = {"step": "reaction", "result": {"beds": []}, "error": None}
+    ran = {"step": "reaction", "n": 4, "round": 3, "result": inner, "error": None}
+    assert stage.kept_beds_off_band(ran, detail) == [{**named[0], "round": 3, "n": 4}]
+    assert stage.kept_beds_off_band(ran, {"beds_off_band": []}) == []
+    assert stage.kept_beds_off_band(ran, {"part": "reaction"}) is None
+    column = {"step": "column", "result": {"converged": True}, "error": None}
+    refused = {**inner, "result": None, "error": {"class": "refused"}}
+    for last in (
+        {**ran, "step": "column", "result": column},
+        {**ran, "result": refused},
+        {**ran, "result": {}, "error": {"class": "RuntimeError"}},
+        None,
+    ):
+        assert stage.kept_beds_off_band(last, {"beds_off_band": []}) is None
+
+
+def test_a_column_call_after_a_call_of_reaction_keeps_the_parts_entry(long_chain):
+    """Amendment 99, 99.3, item 3: at an unsolved end, part 9's entry of
+    ``beds_off_band`` is that of its last call of reaction that ran, with that call's
+    round and step number. Here each closed-loop run names its bed met short of its
+    band and leaves ``RCY-2`` ignored (both made up), so the part fails at its fixed
+    action; the builder then calls step ``reaction`` in free round 1 and step
+    ``column`` in free round 2, and stops. The column call's record holds no bed, and
+    the entry still names the bed, with the round and step number of the builder's call
+    of reaction, not those of the fixed action."""
+    short = "a made-up reason: met short of its band"
+    long_chain.reaction_steps.bed_extra["closed_loop"] = {
+        "short_of_band": short,
+        "search_end": "trial_budget",
+    }
+    _closed_loop_leaves_rcy2_ignored(long_chain)
+    calls: list[dict[str, Any]] = []
+
+    def call_reaction(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "call_step",
+            "reason": "the beds again on the closed loop",
+            "expect": "the beds met",
+            "step": "reaction",
+            "params": [],
+        }
+
+    harness = stage_tests.Harness(
+        free=[call_reaction, _column_answer(long_chain, calls, "both")]
+    )
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"], stage_tests._log(long_chain.folder)[-6:]
+    assert [c["part"] for c in calls] == ["reaction_closed", "reaction_closed"]
+    steps = _steps(out)
+    reactions = [s for s in steps if s["step"] == "reaction"]
+    fixed, builders = reactions[-2:]
+    assert (fixed["by"], builders["by"], builders["round"]) == ("rule", "builder", 1)
+    assert fixed["round"] != builders["round"]
+    assert (steps[-1]["step"], steps[-1]["round"]) == ("column", 2)
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_closed"
+    ]
+    assert verdicts[-1]["detail"]["beds_off_band"] == []  # the column call's record
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    [entry] = result["beds_off_band"]["reaction_closed"]
+    assert (entry["bed"], entry["reason"], entry["round"], entry["n"]) == (
+        BED,
+        short,
+        1,
+        builders["n"],
+    )
 
 
 def test_the_long_order_builds_every_part_in_its_order(long_chain):
@@ -681,10 +767,114 @@ def test_the_reaction_closed_part_needs_the_column_and_every_recycle_converged(
     long_chain,
 ):
     """Part 9 passes on its step's ``met`` and on what the stage reads: the column
-    converged and every Recycle converged. Here the closed-loop run leaves ``RCY-2``
-    ignored again (made up, through the block), so its record says met and the part
-    fails; the stand-in's builder then stops."""
-    steps = long_chain.reaction_steps
+    converged and every Recycle converged and not ignored (amendment 88, 88.3 (b)). Here
+    the closed-loop run leaves ``RCY-2`` ignored again (made up, through the block), so
+    its record says met and the part fails; the stand-in's builder then stops."""
+    _closed_loop_leaves_rcy2_ignored(long_chain)
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_closed"
+    ]
+    assert verdicts and verdicts[0]["passed"] is False
+    detail = verdicts[0]["detail"]
+    assert detail["met"] is True and detail["column_converged"] is True
+    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "ignored"}
+    assert detail["recycles_ignored"] == {"RCY-1": False, "RCY-2": True}
+    assert detail["last_action_is_reaction"] is True
+
+
+def test_reaction_closed_passes_only_where_its_last_action_is_a_call_of_reaction(
+    long_chain, monkeypatch
+):
+    """Amendment 88, 88.3 (b): the fixed menu's raise of the caps in part 9, which has
+    no raise of its own, writes the column's cap and keeps the part's last record (the
+    free rounds off: the fixed menu, ``STRUCTURE.md`` 6.5). Here
+    the closed-loop run leaves ``RCY-2`` ignored (made up), so the part fails at its
+    action and again after the reset; after the cap write ``RCY-2`` is put back behind
+    the part's back (made up): every Recycle then reads converged and not ignored, the
+    column converged, and the old record says met, but the part's last action was the
+    cap write, not a call of reaction, so the part fails on that alone and the build
+    ends unsolved."""
+    _closed_loop_leaves_rcy2_ignored(long_chain)
+    real = free_rounds.FreeRounds.fixed
+
+    def fixed(self, part, n):
+        kind = real(self, part, n)
+        if part.name == "reaction_closed" and kind == "raise_cap_once":
+            long_chain.fake.units["RCY-2"]["puts"]["IsIgnored"] = False  # made up
+        return kind
+
+    monkeypatch.setattr(free_rounds.FreeRounds, "fixed", fixed)
+    code = command.main(
+        [*long_chain.argv, "--stage", "loop", "--free-rounds", "off"],
+        hooks=long_chain.hooks,
+    )
+    assert code == command.EXIT["unsolved"], stage_tests._log(long_chain.folder)[-6:]
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_closed"
+    ]
+    assert [(v["action"], v["passed"]) for v in verdicts][:3] == [
+        ("fixed", False),
+        ("reset_and_run", False),
+        ("raise_cap_once", False),
+    ]
+    detail = verdicts[2]["detail"]
+    assert detail["met"] is True and detail["column_converged"] is True
+    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "converged"}
+    assert detail["recycles_ignored"] == {"RCY-1": False, "RCY-2": False}
+    assert detail["last_action_is_reaction"] is False
+    # the column's whole test holds there (amendment 82, 82.4, (p1)): the part fails on
+    # its last action alone (the review of 88.3, nit 1)
+    column = {
+        k.removeprefix("column_"): v
+        for k, v in detail.items()
+        if k.startswith("column_")
+    }
+    assert column["final_pair_active"] is True
+    assert free_rounds.pass_column(column)[0] is True
+    assert [v["detail"]["last_action_is_reaction"] for v in verdicts[:2]] == [
+        True,
+        True,
+    ]
+
+
+def test_the_closed_loop_needs_each_recycle_converged_and_not_ignored():
+    """88.3 (b): the read of the Recycles in part 9's test: each converged and not
+    ignored; an ignored Recycle fails it, and so does one whose ``IsIgnored`` was not
+    read (None), or whose state is not converged."""
+
+    def read(uid, state="converged", ignored=False):
+        return {
+            "recycle": uid,
+            "name": "made up",
+            "state": state,
+            "ignored": ignored,
+            "iterations": None,
+        }
+
+    ok, detail = stage.recycles_closed([read("RCY-1"), read("RCY-2")])
+    assert ok and detail == {
+        "recycles": {"RCY-1": "converged", "RCY-2": "converged"},
+        "recycles_ignored": {"RCY-1": False, "RCY-2": False},
+    }
+    for state, ignored in (
+        ("converged", True),
+        ("converged", None),
+        ("unconverged", False),
+        (None, False),
+    ):
+        assert (
+            stage.recycles_closed([read("RCY-1"), read("RCY-2", state, ignored)])[0]
+            is False
+        )
+    assert stage.recycles_closed([]) == (True, {"recycles": {}, "recycles_ignored": {}})
+
+
+def _closed_loop_leaves_rcy2_ignored(chain) -> None:
+    """The closed-loop run of the reaction step leaves ``RCY-2`` ignored again (made up,
+    through the block), each time it is called."""
+    steps = chain.reaction_steps
     run = steps.run
 
     def leaves_rcy2_ignored(block, d0_record, reactions, params, **kw):
@@ -713,15 +903,6 @@ def test_the_reaction_closed_part_needs_the_column_and_every_recycle_converged(
         return run(block, d0_record, reactions, params, **kw)
 
     steps.run = leaves_rcy2_ignored
-    code, _ = _run(long_chain)
-    assert code == command.EXIT["unsolved"]
-    verdicts = [
-        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_closed"
-    ]
-    assert verdicts and verdicts[0]["passed"] is False
-    detail = verdicts[0]["detail"]
-    assert detail["met"] is True and detail["column_converged"] is True
-    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "ignored"}
 
 
 def test_a_recycles_part_passes_on_its_state_after_a_set_cap(long_chain):
@@ -1491,8 +1672,10 @@ def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
 ):
     """Where a step of the ramp does not converge (here the stand-in's column converges
     on no purity goal but the one it reads, once the final half has read it), the step
-    stops as ``purity_ramp_stopped``, the column set back converged on the final pair at
-    that goal: part ``column_final`` fails on its purity goal, not the sheet's."""
+    is tried again at half its size, at a quarter and at an eighth (amendment 89, 89.3,
+    item 3), none of which converges, and then stops as ``purity_ramp_stopped``, the
+    column set back converged on the final pair at that goal: part ``column_final``
+    fails on its purity goal, not the sheet's."""
     reads = _purity_read(monkeypatch)
     fake = long_chain.fake
     feasible = fake._feasible
@@ -1518,10 +1701,17 @@ def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
     )
     assert first["ok"] is False
     assert first["error"]["code"] == column_step.RAMP_STOPPED
-    assert "converged, and 0 of 4 steps" in first["error"]["problems"][0]
+    [text] = first["error"]["problems"]
+    assert "converged, and 0 steps, to 0 of 4 planned steps" in text
+    assert "the step was halved 3 of 3 times" in text
     ramp = first["result"]["ramp"]
     assert (ramp["done"], ramp["left_on"], ramp["set_back"]) == (0, START, True)
-    assert ramp["failed_at"] == column_step.ramp_goals(START, ramp["target"], 4)[0]
+    assert [h["step"] for h in ramp["halved"]] == [0.5, 0.25, 0.125]
+    # the last try: an eighth of a planned step from the purity read, in the ramp's
+    # measure
+    to_x, to_p = column_step.ramp_measure(START, ramp["target"])
+    eighth = to_p(to_x(START) + 0.125 / 4 * (to_x(ramp["target"]) - to_x(START)))
+    assert ramp["failed_at"] == pytest.approx(eighth)
     assert fake.specs[_purity_spec(fake)]["goal"] == START
     # the column step's first named stop stays in the unsolved run's result (82.4,
     # item 8)
@@ -1816,10 +2006,22 @@ def test_column_finals_raise_takes_both_where_the_column_has_not_converged(
         return real(state, part, rule=rule)
 
     monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_raise)
+    ordered = []
+    called = column_step.run
+
+    def run(*args, **kwargs):
+        ordered.append((kwargs.get("by"), kwargs.get("in_order")))
+        return called(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
     code, out = _run(long_chain)
     log = stage_tests._log(long_chain.folder)
     assert code == command.EXIT["ok"], log[-8:]
     assert failed == ["column_final", "column_final"]
+    # the fixed menu's fallback is a rule's call: it takes the purity pairs in the
+    # brief's order (89.3, item 4; the review's nit 6)
+    assert ("fallback", True) in ordered
+    assert all(in_order for by, in_order in ordered if by in ("rule", "fallback"))
     start, *later = [s for s in _steps(out) if s["step"] == "column"]
     assert [(s["by"], s["params"].get("half")) for s in later] == [
         ("rule", "final"),
@@ -1975,3 +2177,105 @@ def test_a_builders_call_that_names_no_half_runs_both_on_an_unconverged_column(
     assert "not_written" not in mine["result"] and "final_half" not in mine["result"]
     halves = [e["half"] for e in log if e.get("event") == "column_step"]
     assert halves == ["start", "final", "both"]
+
+
+# -- the purity pairs in the brief's order (amendment 89, 89.3, item 4) --------------
+
+
+def test_the_rules_calls_of_the_column_take_the_purity_pairs_in_order(
+    long_chain, monkeypatch
+):
+    """89.3, item 4: the stage gives ``in_order`` to the column step's calls by the
+    rule (the parts' fixed actions, the fixed menu) and not to the builder's (here a
+    call of the start half in part ``recycle:RCY-1``), which keeps the pair it names."""
+    calls = []
+    harness = stage_tests.Harness(free=_start_in_rcy1(long_chain, calls))
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    real = column_step.run
+    seen = []
+
+    def run(*args, **kwargs):
+        seen.append((kwargs.get("source"), kwargs.get("in_order")))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert ("llm", False) in seen and ("rule", True) in seen
+    assert set(seen) == {("llm", False), ("rule", True)}
+
+
+# -- the reads after each release inside a call of reaction (107.2, item 5) ------------
+
+
+def test_a_call_of_reaction_reads_the_column_and_each_recycle_after_each_release(
+    long_chain,
+):
+    """Amendment 107, 107.2, item 5: after each release inside a call of reaction (made
+    up: the stand-in's step holds and releases the solver once in each call, as R-S1's
+    step does around each trial), the door's log holds the column's and each Recycle's
+    state as the pass tests read them, with the hold and the seconds the reads took; a
+    call of recycle, whose step releases too, reads nothing more."""
+    steps = long_chain.reaction_steps
+    plain = steps.run
+
+    def run(block, *args, **kwargs):
+        block.hold()
+        block.release()
+        return plain(block, *args, **kwargs)
+
+    steps.run = run
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    after = [e for e in log if e.get("event") == "block_after_release"]
+    runs = [c for c in steps.calls if c[0] == "run"]
+    assert runs and len(after) == len(runs)
+
+    def held(label):
+        return {
+            e["hold"]
+            for e in log
+            if e.get("event") == "block_release" and e["label"] == label
+        }
+
+    assert {e["label"] for e in after} == {"reaction"}
+    assert {e["hold"] for e in after} == held("reaction")
+    assert held("recycle") and not held("recycle") & {e["hold"] for e in after}
+    for e in after:
+        assert {"converged", "degrees_of_freedom", "active_pair"} <= set(e["column"])
+        assert sorted(r["recycle"] for r in e["recycles"]) == ["RCY-1", "RCY-2"]
+        assert {"state", "ignored", "iterations"} <= set(e["recycles"][0])
+        assert e["seconds"] >= 0
+
+
+def test_a_call_of_reaction_asks_its_block_for_the_reads_after_its_last_release(
+    long_chain,
+):
+    """Amendment 110, 110.2, items 2 and 3: a step of reaction asks its block for the
+    reads after its last release (``block.loop_state()``) and gets what the door logged
+    for that release, with the hold it follows, with no read of its own; at the call's
+    start, before any release, there is none (made up: the stand-in's step holds and
+    releases once in each call, then asks)."""
+    steps = long_chain.reaction_steps
+    plain = steps.run
+    seen = []
+
+    def run(block, *args, **kwargs):
+        before = block.loop_state()
+        block.hold()
+        block.release()
+        seen.append((before, block.loop_state()))
+        return plain(block, *args, **kwargs)
+
+    steps.run = run
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    after = [e for e in log if e.get("event") == "block_after_release"]
+    assert seen and len(seen) == len(after)
+    for (before, state), logged in zip(seen, after, strict=True):
+        assert before is None
+        assert {"hold", "column", "recycles", "seconds"} <= set(state)
+        assert {k: logged[k] for k in state} == state

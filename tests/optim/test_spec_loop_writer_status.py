@@ -8,6 +8,7 @@ deadline raises ``SessionTimeout`` with a logged event. Numbers are made up.
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
@@ -1323,6 +1324,212 @@ def test_a_held_blocks_values_are_read_back_after_its_release(tmp_path):
     assert (lines[1]["read_back"], lines[1]["read_back_ok"]) == (4.0, True)
     assert (lines[2]["read_back"], lines[2]["read_back_ok"]) == (40.0, True)
     assert session.releases == 1
+
+
+def test_a_block_reads_what_its_opener_asks_after_each_release(tmp_path):
+    """Amendment 107, 107.2, item 5: a block opened with ``after_release`` makes those
+    reads after each release, once the solve has settled and the lines are read back,
+    and logs them as ``block_after_release`` with the hold whose lines they follow and
+    the seconds they took. A read that raises is logged by its error and the block goes
+    on; nothing is read while a basis change of the block is open, nor after the
+    release of a block that ends by an error; a block opened without them reads
+    nothing more."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    asked: list[int] = []
+
+    def reads():
+        asked.append(len(asked) + 1)
+        if len(asked) == 2:
+            raise RuntimeError("a made-up E_FAIL")
+        return {"column": {"converged": True}, "recycles": [{"recycle": "RCY-1"}]}
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    with door.block("reaction", **opened, after_release=reads) as block:
+        for length in (2.0, 3.0):
+            block.hold()
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda v=length: setattr(bed, "TubeLengthValue", v),
+                {"name": "Bed 1", "value": length, "unit": "m"},
+            )
+            block.release()
+        block.hold()
+        block.basis_open = True  # made up: a basis change of the block stands open
+        block.release()
+        block.basis_open = False
+    with pytest.raises(RuntimeError, match="the step's own error"):
+        with door.block("reaction", **opened, held=True, after_release=reads):
+            raise RuntimeError("the step's own error")
+    with door.block("recycle", **opened, held=True):
+        pass
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [
+        (r["hold"], r.get("column"), r.get("error"), r.get("not_read")) for r in after
+    ] == [
+        (1, {"converged": True}, None, None),
+        (2, None, "RuntimeError: a made-up E_FAIL", None),
+        (3, None, None, "a basis change is open"),
+    ]
+    assert after[0]["recycles"] == [{"recycle": "RCY-1"}] and asked == [1, 2]
+    assert all(r["label"] == "reaction" and r["seconds"] >= 0 for r in after[:2])
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [(x["hold"], x["value"]) for x in lines] == [(1, 2.0), (2, 3.0)]
+    names = [e for e, _ in events]
+    assert names.index("block_release") < names.index("block_after_release")
+    assert session.releases == 5
+
+
+def test_a_block_keeps_the_reads_after_its_last_release_for_the_step(tmp_path):
+    """Amendment 110, 110.2, item 2: ``block.loop_state()`` gives the reads after the
+    block's last release as the door logged them, with the hold they follow, and reads
+    nothing itself; a read that raised and a release under an open basis change give
+    their record too. None before the first release, after a release whose settle
+    raised (no earlier state is left behind), and in a block opened without reads. A
+    copy: a step's change of it leaves the door's record as it was."""
+    events, session = [], _ReleasingSession()
+    door = _block_door(tmp_path, session, {}, events)
+    asked: list[int] = []
+
+    def reads():
+        asked.append(len(asked) + 1)
+        if len(asked) == 2:
+            raise RuntimeError("a made-up E_FAIL")
+        return {"column": {"converged": True}, "recycles": [{"recycle": "RCY-1"}]}
+
+    def lost():
+        raise RuntimeError("a made-up lost solve")
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    seen = []
+    with pytest.raises(RuntimeError, match="a made-up lost solve"):
+        with door.block("reaction", **opened, after_release=reads) as block:
+            seen.append(block.loop_state())
+            block.hold()
+            block.release()
+            changed = block.loop_state()
+            changed["column"]["converged"] = False  # the step's own copy
+            seen.append(block.loop_state())
+            block.hold()
+            block.release()
+            seen.append(block.loop_state())
+            block.hold()
+            block.basis_open = True  # made up: a basis change of the block stands open
+            block.release()
+            block.basis_open = False
+            seen.append(block.loop_state())
+            session.on_release.append(lost)
+            block.hold()
+            try:
+                block.release()
+            finally:
+                seen.append(block.loop_state())
+    session.on_release.clear()
+    with door.block("recycle", **opened) as plain:
+        plain.hold()
+        plain.release()
+        assert plain.loop_state() is None
+    first, read_error, not_read = seen[1:4]
+    assert seen[0] is None and seen[4] is None and asked == [1, 2]
+    assert first["hold"] == 1 and first["column"] == {"converged": True}
+    assert first["recycles"] == [{"recycle": "RCY-1"}] and first["seconds"] >= 0
+    assert (read_error["hold"], read_error["error"]) == (
+        2,
+        "RuntimeError: a made-up E_FAIL",
+    )
+    assert (not_read["hold"], not_read["not_read"]) == (3, "a basis change is open")
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [first, read_error, not_read] == after
+
+
+def test_a_block_keeps_no_reads_after_a_release_that_raised_or_ended_it(tmp_path):
+    """The review of ``block.loop_state()``, should-fix 1: after a release whose
+    read-back raised (here its deadline) and after the door's release at an error end,
+    the block gives None, with no earlier release's reads left behind. Nit 4: the reads
+    are kept as the log holds them, by the log's own dump (a tuple as a list, an object
+    by its text)."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    fired = []
+
+    @contextmanager
+    def deadline(seconds):
+        if seconds == wr.READ_BACK_S and fired == ["armed"]:  # the second read-back
+            fired.append(seconds)
+            raise TimeoutError("the stand-in's read-back deadline")
+        yield
+
+    session.deadline = deadline
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    door.release_deadline_s = wr.READ_BACK_S / 2  # the wait for the solver passes
+
+    class _Named:
+        def __str__(self):
+            return "a made-up object"
+
+    def reads():
+        return {"column": {"converged": True, "pair": ("s1", "s2")}, "who": _Named()}
+
+    def put(block, value):
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", value),
+            {"name": "Bed 1", "value": value},
+        )
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    with pytest.raises(TimeoutError, match="read-back deadline"):
+        with door.block("reaction", **opened, after_release=reads) as block:
+            block.hold()
+            put(block, 2.0)
+            block.release()
+            kept = block.loop_state()
+            block.hold()
+            put(block, 3.0)
+            fired.append("armed")
+            block.release()
+    assert fired == ["armed", wr.READ_BACK_S] and block.loop_state() is None
+    with pytest.raises(RuntimeError, match="the step's own error"):
+        with door.block("reaction", **opened, after_release=reads) as ended:
+            ended.hold()
+            ended.release()
+            assert ended.loop_state()["hold"] == 3
+            ended.hold()
+            raise RuntimeError("the step's own error")
+    assert ended.loop_state() is None and not session.held_now
+    logged = [r for e, r in events if e == "block_after_release"]
+    assert [r["hold"] for r in logged] == [1, 3]
+    assert kept == json.loads(json.dumps(logged[0], default=str))
+    assert kept["column"] == {"converged": True, "pair": ["s1", "s2"]}
+    assert kept["who"] == "a made-up object" and kept["seconds"] >= 0
+
+
+def test_a_held_block_that_ends_normally_reads_after_its_last_release(tmp_path):
+    """The review of the reads, should-fix 1: a call of ``reaction`` that returns while
+    it still holds the solver is released at the block's normal end, and that release
+    is read after too, once its lines are read back and before ``block_end``."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    asked: list[int] = []
+
+    def reads():
+        asked.append(1)
+        return {"column": {"converged": True}, "recycles": []}
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    with door.block("reaction", **opened, held=True, after_release=reads) as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0, "unit": "m"},
+        )
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [r["hold"] for r in after] == [1] and asked == [1]
+    names = [e for e, _ in events]
+    assert names.index("block_read_back") < names.index("block_after_release")
+    assert names.index("block_after_release") < names.index("block_end")
 
 
 def test_a_call_that_writes_no_value_keeps_a_null_read_back_and_goes_in_at_once(

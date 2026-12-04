@@ -1438,8 +1438,14 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     which changes no value, cannot repair it. Since amendment 85, 85.3, (r2), the
     switch takes the ramp's start (here the product stream's fraction); it does not
     converge, so each call stops as ``purity_ramp_stopped`` with the column set back
-    on its start pair, converged, and the run's result names that first stop."""
-    chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    on its start pair, converged, and the run's result names that first stop. Since
+    amendment 89, 89.3, item 4, a rule's call takes the next purity pair of the brief's
+    order where the ramp stops, so here purity with the distillate rate is out of reach
+    too: each call tries both pairs, and its result names each."""
+    chain.fake.out_of_reach = [
+        ("Benzene Purity", "Reflux Ratio"),
+        ("Benzene Purity", "Distillate Rate"),
+    ]
     del chain.hooks.loop["run_agent"]
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["unsolved"]
@@ -1460,8 +1466,20 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
         (out / "steps").glob("*_column.json"), key=lambda p: int(p.name.split("_")[0])
     )
     records = [json.loads(p.read_text("utf-8")) for p in steps]
-    # the start pair, the switch that does not converge and the set back: three runs
-    assert [r["result"]["runs"] for r in records] == [3, 3, 3]
+    # the start pair, then on each pair the switch that does not converge and the set
+    # back; the column stood converged on the start pair after the first set back, so
+    # no run more before the second switch (89.3, item 4): five runs
+    assert [r["result"]["runs"] for r in records] == [5, 5, 5]
+    assert all(
+        [t["pair"] for t in r["result"]["pairs_tried"]]
+        == [["purity", "reflux_ratio"], ["purity", "distillate_rate"]]
+        for r in records
+    )
+    assert all(
+        r["result"]["pairs_tried"][0]["start_set_back"]
+        == {"took": True, "converged": True, "run": False}
+        for r in records
+    )
     assert [r["error"]["code"] for r in records] == [column_step.RAMP_STOPPED] * 3
     assert all(r["result"]["ramp"]["set_back"] is True for r in records)
     assert all(r["result"]["converged"] for r in records)
@@ -1631,13 +1649,18 @@ def test_a_free_round_of_the_builder_writes_the_open_tee_and_the_build_solves(ch
     assert (out / "built.hsc").is_file()
 
 
-def test_the_builders_call_of_the_column_step_passes_the_column_part(chain):
+def test_the_builders_call_of_the_column_step_passes_the_column_part(
+    chain, monkeypatch
+):
     """Review T9-r, finding 1: a free round's params hold scalars only, and the column
     step takes its pairs and start goals in the flat form (``column_step.from_flat``).
     The rule's final pair is out of reach at the held reflux ratio; the builder keeps the
     rule's start goals, moves the final pair to purity with the distillate rate, and the
-    build solves."""
+    build solves. The order of amendment 89, 89.3, item 4 is cut here to the rule's
+    first pair (``column_step.next_pairs`` gives none), so that the builder's call is
+    the one that moves the final pair."""
     chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    monkeypatch.setattr(column_step, "next_pairs", lambda *args, **kwargs: [])
     shown = []
 
     def call(prompt):
@@ -1787,8 +1810,13 @@ def test_a_reset_opens_the_checkpoint_it_copies(chain):
     opens a file as the save that wrote it (review T9-r, finding 7) is read by
     :func:`test_the_stand_in_opens_a_file_as_the_save_that_wrote_it`: here round 0's
     checkpoint is also the working case's last save, so this test cannot tell the two
-    apart (the review of (p1) to (p3), finding 1)."""
-    chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
+    apart (the review of (p1) to (p3), finding 1). Both purity pairs are out of reach
+    here, so that the rule's order of amendment 89, 89.3, item 4 does not pass the part
+    before the builder's round."""
+    chain.fake.out_of_reach = [
+        ("Benzene Purity", "Reflux Ratio"),
+        ("Benzene Purity", "Distillate Rate"),
+    ]
     reset = {
         **STOP,
         "action": "reset",

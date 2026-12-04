@@ -548,7 +548,10 @@ def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
         "search_end": "trial_budget",
         "reason": short,
         "conversion": 0.4,
+        "outlet_temperature_C": 300.0,
+        "sizing_met": None,
         "off_after_pass": False,
+        "outside_band": None,  # the result gives no band (the review, should-fix 1)
     }
     for part in ("reaction", "reaction_closed"):
         ok, detail = sc.step_ok(part, _reaction_record(beds))
@@ -571,7 +574,10 @@ def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
             "search_end": "in_band",
             "reason": None,
             "conversion": 0.5,
+            "outlet_temperature_C": 300.0,
+            "sizing_met": None,
             "off_after_pass": True,
+            "outside_band": None,
         },
         {**named, "bed": "RX-3"},
     ]
@@ -584,6 +590,142 @@ def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
         record["result"]["passes"] = passes
         shown = sc.step_ok("reaction_resize", record)[1]["beds_off_band"]
         assert [b["bed"] for b in shown] == ["RX-3"]
+
+
+TARGET = {
+    "id": "a made-up limit",
+    "quantity": "temperature",
+    "unit_label": "R-1",
+    "bound": "max",
+    "value": 400.0,
+    "unit": "C",
+}
+"""A made-up temperature limit as R-S1's result gives it (``target``)."""
+
+
+def _band(beds, target=TARGET, band_k=4.0):
+    """The beds that part ``reaction_closed``'s test names off their band, as (bed,
+    reason, outside_band), on a result that gives ``target`` and ``band_K``."""
+    record = _reaction_record(beds, met=False)
+    if target is not None:
+        record["result"]["target"] = target
+    if band_k is not None:
+        record["result"]["band_K"] = band_k
+    shown = sc.step_ok("reaction_closed", record)[1]["beds_off_band"]
+    return [(b["bed"], b["reason"], b["outside_band"]) for b in shown]
+
+
+def test_a_met_bed_whose_exit_lies_outside_the_results_band_is_named():
+    """Amendment 99, 99.3, item 2: a met bed whose sizing named no reason (made up: the
+    end snapshot of mode ``closed_loop`` meets it as used up) is named where its exit
+    lies outside the band that R-S1's result gives (``target``, ``band_K``), as R-S1's
+    own test reads it: past the limit, more than ``band_K`` inside it, or not read. A
+    bed in the band is not named, nor one that is not met; a bed met short of its band
+    with a reason is named as before, with ``outside_band`` read too. Every number made
+    up."""
+    beds = [
+        _bed("RX-1", outlet_temperature_C=397.0),  # in the band
+        _bed("RX-2", outlet_temperature_C=390.0),  # more than band_K inside the limit
+        _bed("RX-3", outlet_temperature_C=401.0),  # past the limit
+        _bed("RX-4", outlet_temperature_C=None),  # not read
+        _bed("RX-5", met=False, outlet_temperature_C=390.0),  # not met: not named here
+        _bed("RX-6", short_of_band="made up", outlet_temperature_C=390.0),
+        _bed("RX-7", short_of_band="made up", outlet_temperature_C=398.0),
+    ]
+    assert _band(beds) == [
+        ("RX-2", None, True),
+        ("RX-3", None, True),
+        ("RX-4", None, True),
+        ("RX-6", "made up", True),
+        ("RX-7", "made up", False),
+    ]
+    # the band's edges: at the limit and at band_K inside it, the exit is in the band
+    edges = [
+        _bed("RX-1", outlet_temperature_C=400.0),
+        _bed("RX-2", outlet_temperature_C=396.0),
+    ]
+    assert _band(edges) == []
+    # a minimum: the band lies above the limit
+    low = {**TARGET, "bound": "min", "value": 300.0}
+    beds = [
+        _bed("RX-1", outlet_temperature_C=303.0),
+        _bed("RX-2", outlet_temperature_C=299.0),
+        _bed("RX-3", outlet_temperature_C=310.0),
+    ]
+    assert _band(beds, low) == [("RX-2", None, True), ("RX-3", None, True)]
+    edges = [
+        _bed("RX-1", outlet_temperature_C=300.0),
+        _bed("RX-2", outlet_temperature_C=304.0),
+    ]
+    assert _band(edges, low) == []
+
+
+def test_no_bed_is_named_outside_a_band_that_the_result_does_not_give():
+    """99.3, item 2: where R-S1's result gives no band (no limit; no ``band_K``, as in
+    mode ``build``; or a limit with no number), no bed is named for its exit alone."""
+    beds = [_bed("RX-1", outlet_temperature_C=390.0)]
+    assert _band(beds, target=None) == []
+    assert _band(beds, band_k=None) == []
+    for value in (None, "400", True, float("nan")):
+        assert _band(beds, {**TARGET, "value": value}) == []
+    for band_k in ("4", True, float("inf")):
+        assert _band(beds, band_k=band_k) == []
+    # a bed met short of its band is named as before, its band not read: None, never
+    # False, which would read as inside it (the review, should-fix 1)
+    short = [_bed("RX-1", short_of_band="made up", outlet_temperature_C=390.0)]
+    assert _band(short, target=None) == [("RX-1", "made up", None)]
+    assert _band(short, band_k=None) == [("RX-1", "made up", None)]
+
+
+@needs_steps
+def test_the_band_is_read_as_r_s1s_own_test_of_a_bed_in_its_band():
+    """Amendment 99, 99.3, item 2, on a tree with R-S1's step (the review's
+    should-fix 3): ``_outside_band`` on the limit as R-S1's result gives it and on its
+    ``band_K`` reads every exit as ``not _within`` does, at both bounds and both edges,
+    and an exit not read as outside; and mode ``closed_loop`` gives ``band_K`` as twice
+    the tolerance that ``_within`` takes. Every number made up."""
+    from dataclasses import asdict
+
+    tol = 2.0
+    for bound, value in (("max", 400.0), ("min", 300.0)):
+        limit = REAL_REACTION.Limit(
+            "a made-up limit", "temperature", "R-1", bound, value, "C"
+        )
+        side = -1.0 if bound == "max" else 1.0  # into the band from the limit
+        for exit_c in (
+            None,
+            value,
+            value - side * 1e-9,
+            value + side * 2 * tol,
+            value + side * (2 * tol + 1e-9),
+            value + side * tol,
+            value - side * tol,
+        ):
+            bed = {"outlet_temperature_C": exit_c}
+            assert sc._outside_band(bed, asdict(limit), 2 * tol) is (
+                not REAL_REACTION._within(exit_c, limit, tol)
+            ), (bound, exit_c)
+    source = inspect.getsource(REAL_REACTION._execute_closed_loop)
+    assert '"band_K": 2 * tol' in source
+
+
+def test_a_call_of_reaction_ran_only_where_its_result_holds_the_beds():
+    """Amendment 99, 99.3, item 3: a record is of a call of step reaction that ran where
+    R-S1's result holds the beds it read, R-S1's own record or under ``FreeRounds``'
+    ``result``; not a refusal of its parameters, a call that raised before R-S1's step
+    returned, a call of another step, or no record."""
+    ran = _reaction_record()
+    kept = {"step": "reaction", "n": 3, "round": 2, "result": ran, "error": None}
+    assert sc.reaction_ran(ran) is True and sc.reaction_ran(kept) is True
+    refused = _reaction_record(error={"class": "refused", "problems": ["made up"]})
+    assert sc.reaction_ran(refused) is False
+    assert sc.reaction_ran({**kept, "result": refused}) is False
+    raised = {"class": "RuntimeError", "text": "made up"}
+    assert sc.reaction_ran({**kept, "result": {}, "error": raised}) is False
+    column = {"step": "column", "result": {"converged": True}, "error": None}
+    assert sc.reaction_ran({**kept, "step": "column", "result": column}) is False
+    for other in (None, [], "reaction", {"step": "reaction"}):
+        assert sc.reaction_ran(other) is False
 
 
 # -- the recycle parts ---------------------------------------------------------------------

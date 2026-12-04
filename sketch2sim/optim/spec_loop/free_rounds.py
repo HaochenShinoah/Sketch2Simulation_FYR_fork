@@ -23,7 +23,8 @@ through :meth:`FreeRounds.note_step`. The builder sees the last action's result
 The limits (6.4): the wall deadline of the stage, less the end reserve; at most
 the run's call limit of model calls of ``reader`` and ``builder``, counted by the run's
 own call ids (:func:`call_limit`: the calls before the first round and
-``CALLS_PER_PART`` for each part of the run's order, never above :data:`CALL_LIMIT`). A
+``CALLS_PER_PART`` for each part of the run's order, never above :data:`CALL_LIMIT`;
+in a development try, the override that its own lines set, :data:`CALL_LIMIT_ENV`). A
 limit reached ends the stage unsolved, with its reason.
 
 The switch back to the fixed menu (6.5): with the agents off, with free rounds off, or
@@ -71,7 +72,18 @@ BUILDER = "builder"
 CALL_LIMIT = 40
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
 stage (amendment 10, item 9.1; ``RULES.md``, section 9): the cap of :func:`call_limit`
-until Haochen's word (amendment 31, 31.5)."""
+until Haochen's word (amendment 31, 31.5).
+
+It stays the default until a solved try gives the measure (amendment 96, 96.4, item 2);
+a development try of a whole case may set the run's limit higher by
+:data:`CALL_LIMIT_ENV` (96.4, item 1)."""
+CALL_LIMIT_ENV = "S2S_LOOP_CALL_LIMIT"
+"""The environment variable by which a development try's own lines set its run's call
+limit (amendment 96, 96.4, item 1): a whole number of at least 1. The stage takes it
+only where the run folder's ``run_case_command.json`` names the kind ``development``;
+for any other run, and for a test, the limit stays :func:`call_limit`'s and the record
+says that the override was refused (96.4, item 2). ``loop_result.json`` names it under
+``call_limit`` (``override``, ``override_from``)."""
 HISTORY_SHOWN = 12
 """The free-round prompt's ``history`` shows at most this many of the part's actions
 (request 8, answered by amendment 62, 62.11, item 2): the first and the latest
@@ -89,18 +101,41 @@ def shown_history(history: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return [dict(history[0]), *(dict(h) for h in history[-(HISTORY_SHOWN - 1) :])]
 
 
+def call_limit_override(environ: Mapping[str, str]) -> int | None:
+    """The call limit that :data:`CALL_LIMIT_ENV` sets in ``environ`` (amendment 96,
+    96.4), or None where it is unset or empty. A value that is not a whole number of at
+    least 1, written plainly, raises :class:`ValueError` (the stage ends before its
+    session)."""
+    raw = str(environ.get(CALL_LIMIT_ENV) or "").strip()
+    if not raw:
+        return None
+    if re.fullmatch("[1-9][0-9]*", raw) is None:
+        raise ValueError(
+            f"{CALL_LIMIT_ENV}={raw!r} is refused: the call limit must be a whole"
+            " number of at least 1"
+        )
+    return int(raw)
+
+
 def call_limit(
-    fill_calls: int, parts: int, calls_per_part: int, *, cap: int = CALL_LIMIT
-) -> dict[str, int]:
+    fill_calls: int,
+    parts: int,
+    calls_per_part: int,
+    *,
+    cap: int = CALL_LIMIT,
+    override: int | None = None,
+) -> dict[str, Any]:
     """The call limit of one run of stage ``loop`` (amendment 29, 29.3; capped by
     amendment 31, 31.5): the calls made before the first round (the fill's, and the web
     step's with ``--web``) plus ``calls_per_part`` (``templates.calls_per_part``) times
     the parts of the run's order; one pool for the run; never above ``cap``. Returns the
     limit with its terms, as ``loop_result.json`` gives them: ``limit``, ``form`` (the
     form's value before the cap), ``fill_calls``, ``parts``, ``calls_per_part`` and
-    ``cap``."""
+    ``cap``. ``override`` (a development try's, :func:`call_limit_override`) is the
+    limit instead, named beside the terms (``override``, ``override_from``; amendment
+    96, 96.4)."""
     form = fill_calls + calls_per_part * parts
-    return {
+    terms: dict[str, Any] = {
         "limit": min(form, cap),
         "form": form,
         "fill_calls": fill_calls,
@@ -108,6 +143,11 @@ def call_limit(
         "calls_per_part": calls_per_part,
         "cap": cap,
     }
+    if override is not None:
+        terms.update(
+            limit=int(override), override=int(override), override_from=CALL_LIMIT_ENV
+        )
+    return terms
 
 
 FIXED_ORDER = ("reset_and_run", "raise_cap_once", "stop")
@@ -449,6 +489,12 @@ class FreeRounds:
     ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
     ``builder`` unless the context's ``book`` is ``"open"``)."""
     last: Any = None
+    acted: Any = None
+    """What the part's last action gave: a step's record, a write's result, or None
+    after a reset. The fixed menu's raise of the caps in a part with no raise of its own
+    writes them and leaves :attr:`last` as it was, so the stage's test of part
+    ``reaction_closed`` passes only where its record is this last action (amendment 88,
+    88.3 (b))."""
     calling: dict[str, Any] = field(default_factory=dict)
     """Who calls the step that runs now (``by``, ``call_id``): a step gives its writes
     that origin (the rule's, or the builder's call)."""
@@ -583,6 +629,7 @@ class FreeRounds:
             self.session.open(self.work_case)
         self.resets += 1
         self.changed = None
+        self.acted = None  # the reset is the last action until another is taken
         self.log("reset", {"checkpoint": name, **({"why": why} if why else {})})
 
     def _undo_changed(self, fixed_rounds: int) -> bool:
@@ -1082,9 +1129,9 @@ class FreeRounds:
             last = list(self.checkpoints)[-1]
             self.reset(last)
             if part.action is not None:
-                self.last = part.action()
+                self.last = self.acted = part.action()
         elif kind == "raise_cap_once" and part.raise_cap is not None:
-            self.last = part.raise_cap()
+            self.last = self.acted = part.raise_cap()
         elif kind == "raise_cap_once":
             # a cap is no value of this part: its last result stays (a cap write must not
             # read as a passed round 0)
@@ -1109,7 +1156,8 @@ class FreeRounds:
                 for c in columns
             ]
             if items:
-                self.door.write(
+                # the part's last action, though its last result stays (88.3 (b))
+                self.acted = self.door.write(
                     items, part=part.name, round_=self.round_, by="fallback", held=False
                 )
         return kind
@@ -1142,6 +1190,7 @@ class FreeRounds:
                 if part.action is not None:
                     self._clock_before_fixed(part.name)
                 self.last = part.action() if part.action is not None else None
+                self.acted = self.last
                 ok, detail = part.passed(self.last)
                 self.history, self.kept = [], None  # the part's own record
                 by = self.last.get("by") if _is_step_record(self.last) else None
@@ -1231,7 +1280,7 @@ class FreeRounds:
                                 passed=False,
                                 detail=detail,
                             )
-                        self.last = self.apply(answer, part.name, call_id)
+                        self.last = self.acted = self.apply(answer, part.name, call_id)
                         ok, detail = part.passed(self.last)
                         self.remember(answer["action"], BUILDER, ok, answer)
                         self._round_line(

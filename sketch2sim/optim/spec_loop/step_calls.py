@@ -31,6 +31,7 @@ name is a Recycle's id in the D0 record (a key of ``recycle.recycles(d0_record)`
 from __future__ import annotations
 
 import copy
+import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -479,26 +480,74 @@ def _off_after_pass(passes: Any) -> set[str]:
     return {str(name) for name in off}
 
 
+def _number(value: Any) -> float | None:
+    """A finite number, else None (a bool is no number here)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if math.isfinite(value) else None
+
+
+def _outside_band(bed: Mapping[str, Any], target: Any, band_k: Any) -> bool | None:
+    """Whether a bed's exit lies outside the band that R-S1's result gives (amendment
+    99, 99.3, item 2): ``target``, the temperature limit (its ``value``, and its
+    ``bound``, ``max`` or else a minimum), and ``band_K``, how far inside the limit the
+    band reaches; as R-S1's own test of a bed in its band reads them, an exit past the
+    limit or more than ``band_K`` inside it lies outside, and so does an exit not read.
+    None where the result gives no band (no limit, or no width: mode ``build`` gives
+    none), so that a band not given never reads as a bed inside it."""
+    if not isinstance(target, Mapping):
+        return None
+    value, width = _number(target.get("value")), _number(band_k)
+    if value is None or width is None:
+        return None
+    exit_c = _number(bed.get("outlet_temperature_C"))
+    if exit_c is None:
+        return True
+    sign = 1.0 if target.get("bound") == "max" else -1.0
+    return not (sign * (exit_c - value) <= 0 and abs(exit_c - value) <= width)
+
+
 def beds_off_band(
-    part: str, beds: Sequence[Any], passes: Any = None
+    part: str,
+    beds: Sequence[Any],
+    passes: Any = None,
+    *,
+    target: Any = None,
+    band_k: Any = None,
 ) -> list[dict[str, Any]]:
     """The beds of a reaction step's result that are not in their band (amendment 85,
     85.3, (r4)), each with its search's end, the reason R-S1 names (``short_of_band``),
-    its conversion and whether R-S1's last pass names it off its band
-    (``off_after_pass``): in every reaction part a bed met by a rule other than "in its
-    band" (met with a reason, short of its band); in part ``reaction_resize`` also each
-    bed that the last pass leaves off its band (``passes``, R-S1's list of the result's
-    passes), met or not, whatever its sizing's search read. So no bed met short of its
-    band, or left off it after the pass, stays hidden in the step's own record."""
+    its conversion, its exit (``outlet_temperature_C``), whether its last sizing met it
+    (``sizing_met``, in mode ``closed_loop``), whether R-S1's last pass names it off its
+    band (``off_after_pass``) and whether its exit lies outside the band that the result
+    gives (``outside_band``, :func:`_outside_band` on ``target`` and ``band_k``, the
+    result's ``target`` and ``band_K``; None where the result gives no band): in every
+    reaction part a bed met by a rule
+    other than "in its band" (met with a reason, short of its band), and a met bed
+    whose exit lies outside that band, with a reason or not (one that the end snapshot
+    of mode ``closed_loop`` meets as used up, where its sizing named no reason:
+    amendment 99, 99.3, item 2); in part ``reaction_resize`` also each bed that the
+    last pass leaves off its band (``passes``, R-S1's list of the result's passes), met
+    or not, whatever its sizing's search read. So no bed met short of its band or
+    outside it, or left off it after the pass, stays hidden in the step's own record.
+    The list may name more than these: in mode ``closed_loop`` a bed whose sizing named
+    a reason is named though the end snapshot reads its exit in the band
+    (``outside_band`` False), so the list over-reports rather than hides."""
     off = _off_after_pass(passes)
     shown = []
     for bed in beds:
         if not isinstance(bed, Mapping):
             continue
         short = bed.get("short_of_band")
-        met_short = bed.get("met") is True and short not in (None, "", False)
+        met = bed.get("met") is True
+        met_short = met and short not in (None, "", False)
+        outside = _outside_band(bed, target, band_k)
         after = bed.get("name") is not None and str(bed.get("name")) in off
-        if met_short or (part == "reaction_resize" and after):
+        if (
+            met_short
+            or (met and outside is True)
+            or (part == "reaction_resize" and after)
+        ):
             shown.append(
                 {
                     "bed": bed.get("name"),
@@ -506,10 +555,28 @@ def beds_off_band(
                     "search_end": bed.get("search_end"),
                     "reason": short,
                     "conversion": bed.get("conversion"),
+                    "outlet_temperature_C": bed.get("outlet_temperature_C"),
+                    "sizing_met": bed.get("sizing_met"),
                     "off_after_pass": after,
+                    "outside_band": outside,
                 }
             )
     return shown
+
+
+def reaction_ran(record: Any) -> bool:
+    """Whether ``record`` is of a call of step ``reaction`` that ran: R-S1's result
+    holds the beds that the step read (R-S1's record itself, or ``FreeRounds``' with
+    R-S1's under ``result``). Not a refusal of its parameters, a call that raised
+    before R-S1's step returned, a call of another step, or no record. Only such a call
+    updates a reaction part's entry of the stage's ``beds_off_band`` (amendment 99,
+    99.3, item 3)."""
+    if not isinstance(record, Mapping) or record.get("step") != REACTION:
+        return False
+    inner = _step_record(record)
+    result = inner.get("result") if isinstance(inner, Mapping) else None
+    beds = result.get("beds") if isinstance(result, Mapping) else None
+    return isinstance(beds, Sequence) and not isinstance(beds, str | bytes)
 
 
 def _reaction_ok(
@@ -530,7 +597,13 @@ def _reaction_ok(
         "beds": len(beds),
         "unsolved": unsolved,
         "met": result.get("met"),
-        "beds_off_band": beds_off_band(part, beds, result.get("passes")),
+        "beds_off_band": beds_off_band(
+            part,
+            beds,
+            result.get("passes"),
+            target=result.get("target"),
+            band_k=result.get("band_K"),
+        ),
     }
     clean = error is None and bool(result)
     if part == "reaction_resize":
