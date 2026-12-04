@@ -1536,6 +1536,32 @@ def test_the_column_start_pass_test_reads_the_start_pair():
     assert not fr.pass_column_start(None, start)[0]
 
 
+def test_a_free_round_names_each_tees_products_in_the_order_of_its_split(tmp_path):
+    """The second try of the whole case (4 Dec): the free-round prompt names each tee's
+    products in the order of its split's fractions (``splits_values_order``), as round 0's
+    prompt does; with no tee among the slots it holds no such key, and the builder's
+    instructions name the key. The made-up products are out of sorted order."""
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    tee = UnitObjects("TEE-QZ1", "teeop", "TEE-QZ1", ("Mid QZ",), ("Fwd QZ", "Back QZ"))
+    by_id = {
+        i.id: i
+        for i in instances_for(
+            [*UNITS, tee], {"Cold A": "F-1"}, partial_condenser=False, spec_names={}
+        )
+    }
+    world.engine.slots = fr.Slots(by_id)
+    world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
+    assert harness.made[-1]["prompt"]["splits_values_order"] == {
+        "TEE-QZ1:splits": ["Fwd QZ", "Back QZ"]
+    }
+    no_tee = {k: v for k, v in by_id.items() if k != "TEE-QZ1:splits"}
+    world.engine.slots = fr.Slots(no_tee)
+    world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
+    assert "splits_values_order" not in harness.made[-1]["prompt"]
+    assert "`splits_values_order`" in fr.INSTRUCTIONS.read_text(encoding="utf-8")
+
+
 def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path):
     """The first try of the whole case (3 Dec): a composition's values carry no names.
     A free round's write takes round 0's check: a composition of the model's own for a

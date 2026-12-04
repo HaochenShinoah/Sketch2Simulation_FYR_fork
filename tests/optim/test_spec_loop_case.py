@@ -290,6 +290,30 @@ def test_the_fallback_fills_every_slot_but_those_the_loop_or_the_filler_owns(cro
     ]
 
 
+def test_a_tees_splits_slot_keeps_the_order_of_the_tees_products_in_d0s_record(crop):
+    """A tee's splits slot names the tee's products in the order of D0's record, which reads
+    them from HYSYS's ``AttachedProducts``, the order in which ``SplitsValue`` takes its
+    fractions; the case reorders nothing on the way, whichever the order (request 11,
+    point 3: the second try of the whole case, 4 Dec)."""
+    record, build, view, sheet = crop
+    for flip in (False, True):
+        given = copy.deepcopy(record)
+        operations = given["structure_operations"]
+        (tee,) = [n for n, op in operations.items() if op.get("type") == "teeop"]
+        if flip:
+            operations[tee]["products"] = operations[tee]["products"][::-1]
+        case = cs.case_from_d0(given, build, sheet, unit_view=view)
+        instances = instances_for(
+            case.units,
+            case.feeds,
+            partial_condenser=case.partial,
+            spec_names=case.spec_names,
+        )
+        (split,) = [i for i in instances if i.slot.name == "splits"]
+        assert split.unit == tee and len(split.products) == 2
+        assert split.products == tuple(operations[tee]["products"])
+
+
 def test_without_the_forks_overhead_fields_there_is_no_drum(crop):
     record, build, view, sheet = crop
     plain = copy.deepcopy(view)

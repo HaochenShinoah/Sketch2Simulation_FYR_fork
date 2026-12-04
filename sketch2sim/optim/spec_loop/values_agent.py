@@ -237,6 +237,9 @@ class SlotInstance:
     hysys_type: str
     object_kind: str
     object_name: str
+    # a tee's products in the order in which its ``splits`` take their fractions
+    # (``SplitsValue``: a tuple in product order); empty for any other slot
+    products: tuple[str, ...] = ()
 
     def proposal(self, value: Any, source: str, ref: str) -> Proposal:
         return Proposal(
@@ -277,7 +280,9 @@ def instances_for(
 
     A unit whose product goes straight into a vapour-liquid separator changes the
     phase of its stream: its slots take the row of that service where they have
-    one (an exchanger's pressure drop: ``templates.by_service``)."""
+    one (an exchanger's pressure drop: ``templates.by_service``). A tee's ``splits``
+    slot keeps the tee's products in their order (:attr:`SlotInstance.products`), the
+    order of its fractions."""
     out: list[SlotInstance] = []
     separator_feeds = {
         stream
@@ -338,6 +343,7 @@ def instances_for(
                     unit.hysys_type,
                     slot.object_kind,
                     name,
+                    tuple(unit.products) if slot.name == "splits" else (),
                 )
             )
     return out
@@ -476,8 +482,9 @@ FILLER_SYSTEM = (
     "drawing value id), 'DEFAULT' (cite the defaults row id), or 'llm' (your own engineering "
     "choice, with a reason). Of the slots of one group fill exactly one. A composition slot "
     "takes `values`: one fraction for each component, in the order of the slot's "
-    "`components`. Use only the numbers given to you or your own engineering judgement; never "
-    "invent a printed value."
+    "`components`. A tee's splits slot takes `values`: one fraction for each product, in the "
+    "order of the slot's `products`. Use only the numbers given to you or your own "
+    "engineering judgement; never invent a printed value."
 )
 
 FILLER_SCHEMA = {
@@ -527,7 +534,10 @@ def filler_prompt(
     """The filler's user prompt: only its inputs, as JSON (no image, no fork record). A
     composition slot names the case's component order (``components``), the order of its
     ``values``: a vector carries no names (the first try of the whole case, 3 Dec: the
-    model wrote two feeds' fractions in the answers' own order, which was not the case's)."""
+    model wrote two feeds' fractions in the answers' own order, which was not the case's).
+    So a tee's splits slot names the tee's products (``products``), the order of its
+    ``values`` (the second try of the whole case, 4 Dec: the model wrote a tee's split in
+    the order it assumed, and the tee's first product was the other one)."""
     slots: list[dict[str, Any]] = []
     for i in instances:
         shown: dict[str, Any] = {
@@ -541,6 +551,8 @@ def filler_prompt(
         }
         if i.slot.name == "composition" and composition_order:
             shown["components"] = list(composition_order)
+        if i.slot.name == "splits" and i.products:
+            shown["products"] = list(i.products)
         slots.append(shown)
     payload: dict[str, Any] = {
         "slots": slots,

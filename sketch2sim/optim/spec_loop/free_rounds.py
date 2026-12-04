@@ -736,6 +736,14 @@ class FreeRounds:
         if self.slots.composition_order:
             # the order of a composition's values, which carry no names (as in round 0)
             payload["composition_values_order"] = list(self.slots.composition_order)
+        splits = {
+            slot_id: list(inst.products)
+            for slot_id, inst in sorted(self.slots.by_id.items())
+            if getattr(inst, "products", ())
+        }
+        if splits:
+            # the order of each tee's split fractions: its products (as in round 0)
+            payload["splits_values_order"] = splits
         payload.update(
             {
                 "minutes_left": round(minutes, 1),

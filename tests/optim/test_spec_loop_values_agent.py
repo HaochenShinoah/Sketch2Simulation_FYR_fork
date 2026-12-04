@@ -684,6 +684,29 @@ def test_a_composition_slot_names_the_order_of_its_values(tmp_path, registry, de
     assert all("components" not in s for s in bare)
 
 
+def test_a_tees_splits_slot_names_the_tees_products_in_their_order(defaults):
+    """The second try of the whole case (4 Dec): a tee's split values carry no names, and
+    the prompt named the tee's products nowhere, so the model wrote a tee's split in the
+    order it assumed, and the tee's first product was the other one. A tee's splits slot
+    now names the tee's products in their order (``products``), the order in which
+    ``SplitsValue`` takes the fractions; no other slot does. The made-up products are
+    out of sorted order, so a sort on the way would fail it."""
+    tee = va.UnitObjects(
+        "TEE-QZ1", "teeop", "TEE-QZ1", ("Mid QZ",), ("Fwd QZ", "Back QZ")
+    )
+    instances = va.instances_for(
+        [*UNITS, tee], FEEDS, partial_condenser=False, spec_names={}
+    )
+    (split,) = [i for i in instances if i.slot.name == "splits"]
+    assert split.id == "TEE-QZ1:splits"
+    assert split.products == ("Fwd QZ", "Back QZ")
+    assert all(i.products == () for i in instances if i is not split)
+    slots = json.loads(va.filler_prompt(instances, [], [], defaults))["slots"]
+    named = {s["slot_id"]: s["products"] for s in slots if "products" in s}
+    assert named == {"TEE-QZ1:splits": ["Fwd QZ", "Back QZ"]}
+    assert "`products`" in va.FILLER_SYSTEM
+
+
 def test_a_refused_composition_names_the_order_of_its_values():
     """A composition that does not equal the answer it cites is refused with the order
     that its values follow; the refusal of any other slot is as before (the test above,
