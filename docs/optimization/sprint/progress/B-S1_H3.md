@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (07:43 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (08:00 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,7 +22,7 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (07:43 UTC, Fri 4 Dec)
+## RESUME (08:00 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
@@ -126,6 +126,11 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 78** (`957399bd` of `sprint/dec7`, committed at 07:50:16 UTC). This session read all of it at 08:00 UTC, on its timer of 08:00, after `git fetch`. The 6210 lines before it are the same as in this session's copy of the file at `b08fc3b3`, and `RULES.md` is unchanged.
+  - 78.1: both runs have started: A-S1's bench search on machine A at 07:39:39 UTC, with its marker, and the third try of the whole case on machine B at 07:43:10 UTC from `da2e270`, after B-S1's census and with its trial suite stopped. B-S1's hold of about 07:41 UTC (below) stands.
+  - 78.2: the night build `b9885b6` on `sprint/int-gen-1` (committed at 07:43:12 UTC) is `da2e270` with the heads pushed since: B-S2's ranked tear check, R-S1's cold seed walk and its bed with none of the base component, and B-S1's `eac6ac00` and `497ad19c` (this session's seven test files gave 264 passed on `da2e270` with those two commits' eight files laid on top; "State", H6). It is the build for no HYSYS run, and not the next build of 77.6, item 4.
+  - 78.3: B-S1 stopped its trial suite of `d84b70b` on machine B at 75 per cent, with 179 failed and 62 erring names, where the suite of the same build on machine A has 24 failed and no error; the advising session expects causes outside the code. After the try B-S1 sorts the names by cause; no fix of another stream's test and no second trial suite come before the advising session's word.
+  - No item names this session.
 - **B-S1's message of about 07:41 UTC**: a pytest hold on machine B from now until B-S1's release, for the third try of the whole case from `da2e270` (released by amendment 77 at 07:39 UTC, to start at about 07:45 UTC). This session runs no pytest, starts no HYSYS and touches nothing under `C:\work\wt_b_runs` or `runs\` until B-S1's release message after the try has ended; commits of this note alone, by path, stay free. No answer is needed. This session's last test run had ended at 07:28:59 UTC; at 07:41:59 UTC no pytest process and no HYSYS process ran on machine B, and no marker stood.
 - **Amendment 77** (`b08fc3b3` of `sprint/dec7`, committed at 07:39:52 UTC). This session read it by 07:43 UTC, at B-S1's message, after `git fetch`: 77.1 to 77.6 whole, and of 77.7 and 77.8 the headings, with the rest searched for this session's names. The 6142 lines before it are the same as in this session's copy of the file at `00d8829b`, and `RULES.md` is unchanged.
   - 77.1: the advising session's full suite of `da2e270` on machine A (06:56:30 to 07:38:01 UTC) gave 10759 passed, 24 failed and 6 skipped, with no error. Against `d84b70b`, by the names of the failed tests: no new failure and no new error, the same 24 names, and 47 tests more, all passed. So `da2e270` is the build for the third try.
@@ -503,7 +508,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (07:43 UTC, Fri 4 Dec)
+## State (08:00 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
