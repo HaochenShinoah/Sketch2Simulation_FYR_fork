@@ -671,6 +671,57 @@ def cards_on(ctx: AgentContext, agent: str) -> bool:
     return agent in ctx.cards
 
 
+class RetrievalShapeError(HarnessError):
+    """A retrieval that lacks an attribute of the contract, or holds one of another shape: a
+    failure of ``retrieve`` like any exception that it raises (the page, section 3, item 11)."""
+
+
+@dataclass(frozen=True)
+class FailedRetrieval:
+    """What a wired call site holds when the lazy import of the tool or ``retrieve`` raised, or
+    returned no retrieval of the contract's shape (the page, section 3, item 11): no card is
+    shown, so the call runs with no card block and no field ``cards``; its ``record``, the call
+    record's ``retrievals``, names the error's class and nothing else. A retrieval never fails a
+    run (the page, section 3, item 5)."""
+
+    error: str
+    by_query: tuple[tuple[str, ...], ...]
+    cards: tuple[Mapping[str, Any], ...] = ()
+    ids: tuple[str, ...] = ()
+    block: str = ""
+    mode: str | None = None
+    seqs: tuple[int, ...] = ()
+
+    @property
+    def record(self) -> dict[str, Any]:
+        return {"error": self.error}
+
+
+def _ids(value: Any) -> bool:
+    return isinstance(value, (tuple, list)) and all(isinstance(item, str) for item in value)
+
+
+def retrieval_problem(retrieval: Any, queries: int) -> str | None:
+    """Why ``retrieval`` is not of the contract's shape for a call of ``queries`` queries (the
+    page, section 3, item 11), or None: a string ``block``, a mapping ``record``, ``ids``, one
+    entry of ids in ``by_query`` per query, and mappings in ``cards``."""
+    missing = [name for name in ("cards", "ids", "by_query", "block", "record") if not hasattr(retrieval, name)]
+    if missing:
+        return f"the retrieval has no attribute {', '.join(missing)}"
+    if not isinstance(retrieval.block, str):
+        return "the retrieval's block is no string"
+    if not isinstance(retrieval.record, Mapping):
+        return "the retrieval's record is no mapping"
+    if not _ids(retrieval.ids):
+        return "the retrieval's ids are no sequence of ids"
+    by_query = retrieval.by_query
+    if not isinstance(by_query, (tuple, list)) or len(by_query) != queries or not all(_ids(e) for e in by_query):
+        return f"the retrieval's by_query does not hold one sequence of ids for each of the {queries} queries"
+    if not isinstance(retrieval.cards, (tuple, list)) or not all(isinstance(c, Mapping) for c in retrieval.cards):
+        return "the retrieval's cards are no sequence of mappings"
+    return None
+
+
 def retrieve_cards(
     ctx: AgentContext,
     agent: str,
@@ -683,15 +734,28 @@ def retrieve_cards(
     ``agents.handbook`` is imported here, inside the function, so that no wired module imports
     it at module level. The returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``,
     ``block``, ``mode``, ``seqs`` and ``record`` (the mapping for ``run_agent``'s
-    ``retrievals``)."""
+    ``retrievals``).
+
+    Every exception of the lazy import and of ``retrieve``, and a returned object that is not of
+    the contract's shape, gives a :class:`FailedRetrieval` instead (the page, section 3, item 11:
+    each wired call site, which calls this function, catches them): the call then runs with no
+    card block and no field ``cards``, and its record's ``retrievals`` names the error's class."""
     if not cards_on(ctx, agent):
         return None
-    retrieve = ctx.handbook
-    if retrieve is None:
-        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
+    queries = list(queries)
+    try:
+        retrieve = ctx.handbook
+        if retrieve is None:
+            from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
 
-        retrieve = handbook.retrieve
-    return retrieve(ctx, agent, list(queries))
+            retrieve = handbook.retrieve
+        retrieval = retrieve(ctx, agent, queries)
+        problem = retrieval_problem(retrieval, len(queries))
+        if problem is not None:
+            raise RetrievalShapeError(problem)
+    except Exception as error:  # noqa: BLE001 - every exception of a retrieval (the page, section 3, item 11)
+        return FailedRetrieval(type(error).__name__, tuple(() for _ in queries))
+    return retrieval
 
 
 # What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),

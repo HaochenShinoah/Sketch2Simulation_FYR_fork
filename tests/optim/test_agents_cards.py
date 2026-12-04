@@ -256,16 +256,69 @@ def test_the_retrieval_gets_the_context_the_agent_and_the_queries_as_a_list(tmp_
 
 def test_without_a_callable_the_tool_is_imported_inside_the_call_and_only_when_on(tmp_path, monkeypatch):
     name = "sketch2sim.optim.agents.handbook"
-    seen = []
+    stand_in = StandIn()
     made_up = types.ModuleType(name)
-    made_up.retrieve = lambda ctx, agent, queries: seen.append((agent, queries)) or "retrieved"
+    made_up.retrieve = stand_in
     monkeypatch.setitem(sys.modules, name, made_up)
     monkeypatch.setattr(agents_package, "handbook", made_up, raising=False)
     assert h.retrieve_cards(AgentContext(tmp_path), "reviewer", [("column", None, "review")]) is None
-    assert seen == []
+    assert stand_in.calls == []
     on = AgentContext(tmp_path, cards=frozenset({"reviewer"}))
-    assert h.retrieve_cards(on, "reviewer", [("column", None, "review")]) == "retrieved"
-    assert seen == [("reviewer", [("column", None, "review")])]
+    got = h.retrieve_cards(on, "reviewer", [("column", None, "review")])
+    assert got.mode == "exact_only" and got.by_query == ((),)
+    assert [(agent, queries) for _, agent, queries in stand_in.calls] == [("reviewer", [("column", None, "review")])]
+
+
+class Boom(RuntimeError):
+    """A made-up failure of a retrieval."""
+
+
+def _raises(error):
+    def retrieve(ctx, agent, queries):
+        raise error
+
+    return retrieve
+
+
+def _returns(value):
+    return lambda ctx, agent, queries: value
+
+
+@pytest.mark.parametrize(
+    "tool, error",
+    [
+        (_raises(Boom("the service is down")), "Boom"),
+        (_raises(TimeoutError()), "TimeoutError"),
+        (_raises(PinMismatch("another embedding model")), "PinMismatch"),
+        (_returns("retrieved"), "RetrievalShapeError"),
+        (_returns(types.SimpleNamespace(cards=(), ids=(), by_query=(), block="", record={})), "RetrievalShapeError"),
+        (_returns(types.SimpleNamespace(cards=(), ids=(), by_query=((), ()), block=None, record={})), "RetrievalShapeError"),
+    ],
+)
+def test_every_exception_of_a_retrieval_gives_a_retrieval_with_no_card_that_names_its_class(tmp_path, tool, error):
+    """Section 3, item 11: each wired call site catches every exception of the lazy import and of
+    retrieve; the call then runs with no card block and no field cards."""
+    ctx = AgentContext(tmp_path, cards=frozenset({"basis"}), handbook=tool)
+    got = h.retrieve_cards(ctx, "basis", [("any", None, "property_package"), ("column", None, "feed_stage")])
+    assert isinstance(got, h.FailedRetrieval)
+    assert (got.cards, got.ids, got.by_query, got.block, got.seqs) == ((), (), ((), ()), "", ())
+    assert got.record == {"error": error}
+    assert h.card_ids(got) == () and h.cards_field(h.card_ids(got)) is None
+    assert h.card_inputs(got) == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
+
+
+def test_a_failed_lazy_import_of_the_tool_gives_a_retrieval_with_no_card(tmp_path, monkeypatch):
+    monkeypatch.delattr(agents_package, "handbook", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)  # the import fails
+    got = h.retrieve_cards(AgentContext(tmp_path, cards=frozenset({"a1"})), "a1", [("column", "distillation", "reflux_ratio")])
+    assert isinstance(got, h.FailedRetrieval) and got.record["error"] in ("ModuleNotFoundError", "ImportError")
+    assert got.by_query == ((),) and got.block == ""
+
+
+def test_an_interrupt_is_no_failure_of_a_retrieval(tmp_path):
+    ctx = AgentContext(tmp_path, cards=frozenset({"basis"}), handbook=_raises(KeyboardInterrupt()))
+    with pytest.raises(KeyboardInterrupt):
+        h.retrieve_cards(ctx, "basis", [("any", None, "property_package")])
 
 
 WIRED_MODULES = ("_harness.py", "basis_agent.py", "reviewer.py", "a1_variables.py", "a1_slots.py", "live_check.py")
@@ -655,6 +708,20 @@ def test_the_basis_agent_is_off_while_the_switch_names_only_other_agents(tmp_pat
     assert tool.calls == []
     rec = _record_of(folder / "agents", "basis")
     assert rec["inputs_sha256"] == OFF_PINS["basis"] and "cards" not in rec and "retrievals" not in rec
+
+
+def test_a_failed_retrieval_runs_the_basis_call_with_no_card_and_its_record_names_the_error(tmp_path):
+    folder, fake, result, _ = run_basis_on(tmp_path, tb.GOOD, handbook=_raises(Boom("the service is down")))
+    assert result.exit_code == 0, result
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]  # no card block
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]  # no field cards
+    assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True)  # the agent is on
+    rec = _record_of(folder / "agents", "basis")
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == {"error": "Boom"}
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert {k: block["inputs"][k] for k in h.CARD_INPUT_KEYS} == dict.fromkeys(h.CARD_INPUT_KEYS)
+    assert all("cards" not in c for c in block["choices"])
 
 
 def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
