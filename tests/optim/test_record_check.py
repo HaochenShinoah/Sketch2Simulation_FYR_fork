@@ -103,6 +103,7 @@ def seams(**changes):
         summarize=summarize,
         configured_model=lambda: MODEL,
         pins=PINS,
+        a1_table_ids=frozenset,  # a stand-in table with no row
     )
     values.update(changes)
     return rc.Seams(**values)
@@ -618,6 +619,105 @@ def test_item_8_counts_the_on_calls_without_a_retrieval_and_the_shown_ids_in_a_j
     result = record.check()
     assert statuses(result)[8] == "pass", details(result, 8)
     assert f"{shown}: 0 of 1" in details(result, 8), details(result, 8)
+
+
+def test_item_8_leaves_the_tables_rows_out_of_the_shown_ids_and_says_where_it_cannot_read_it(
+    tmp_path,
+):
+    """Amendment 134, 134.4, item 1: the note line counts as B-S2's in_justification of
+    live_check does, with the ids of the table's rows left out (they are cards too, with the
+    same ids). Where the table cannot be read, the line says so and gives no figure, and item 8
+    still passes. Failing first: at 022f29f4 the line counts TW-01 too (2 of 3)."""
+    record = Record(tmp_path)
+    shown = "card ids shown to A1 that a justification of variables.json names"
+
+    def justified(data):
+        data["variables"][0]["justification"] = "TW-01 and hb-0002 give the bed's limit"
+
+    record.edit(
+        "agents/A1_a1-call.json",
+        lambda d: d.update(
+            cards=["a1"],
+            retrievals={"mode": "embedding", "seqs": [1], "ids": ["hb-0001", "TW-01", "hb-0002"]},
+        ),
+    )
+    record.edit("variables.json", justified)
+    record.edit("agents/A1_a1-call.json", lambda d: justified(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check(seams=seams(a1_table_ids=lambda: frozenset({"TW-01", "VL-01"})))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert (
+        f"{shown}: 1 of 2 (hb-0002); the table's rows left out: 1 of the 3 shown"
+        in details(result, 8)
+    ), details(result, 8)
+
+    def unreadable():
+        raise FileNotFoundError("no handbook_heuristics.csv on this tree")
+
+    result = record.check(seams=seams(a1_table_ids=unreadable))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    text = details(result, 8)
+    assert (
+        f"{shown}: no figure, as the table of A1's rows cannot be read (FileNotFoundError: no "
+        "handbook_heuristics.csv on this tree; 134.4, item 1)"
+    ) in text, text
+    assert f"{shown}: 1 of" not in text
+
+
+WHOLE_ID_CASES = [
+    ("as MU-S1 gives it", True),
+    ("(MU-S1), as given", True),
+    ("as given by MU-S1.", True),
+    ("as MU-S10 gives it", False),
+    ("as MU-S1-b gives it", False),
+    ("as XMU-S1 gives it", False),
+    ("as x-MU-S1 gives it", False),
+    ("as MU-S1a gives it", False),
+    ("as MU-S1_x gives it", False),
+]
+
+
+@pytest.mark.parametrize(("text", "named"), WHOLE_ID_CASES)
+def test_a_whole_id_has_neither_a_word_character_nor_a_hyphen_beside_it(text, named):
+    """134.4, item 1: one meaning of "names a card id" in record_check and in live_check's
+    in_justification (whole ids, the judge's j_launch-5). Failing first: at 022f29f4 MU-S1-b,
+    x-MU-S1, MU-S1a and MU-S1_x were taken as naming MU-S1."""
+    assert rc.names_whole_id(text, "MU-S1") is named
+
+
+def test_the_whole_id_rule_is_live_checks_where_its_module_is_on_the_tree():
+    """The same cases through B-S2's in_justification, where the build holds it."""
+    live_check = pytest.importorskip("sketch2sim.optim.agents.live_check")
+    for text, named in WHOLE_ID_CASES:
+        written = {"variables": [{"justification": text}]}
+        assert live_check.in_justification(["MU-S1"], written) == int(named), text
+
+
+def test_the_tables_row_ids_are_read_through_a1s_loader_from_the_table_the_build_ships(
+    tmp_path, monkeypatch
+):
+    """134.4, item 1: "the rows read from the table that the build ships", as B-S2's
+    live_check reads them (a1_variables.load_handbook). A missing file raises, so the note
+    line gives no figure, never a count with the rows in it."""
+    a1_variables = pytest.importorskip("sketch2sim.optim.agents.a1_variables")
+    ids = rc.shipped_a1_table_ids()
+    assert ids and ids == frozenset(row.row_id for row in a1_variables.load_handbook())
+    assert rc.default_seams().a1_table_ids is rc.shipped_a1_table_ids
+    monkeypatch.setattr(a1_variables, "HANDBOOK_CSV", tmp_path / "missing.csv")
+    with pytest.raises(FileNotFoundError, match="no missing.csv on this tree"):
+        rc.shipped_a1_table_ids()
+
+
+def test_without_a1s_module_the_table_cannot_be_read(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.a1_variables", None)
+    with pytest.raises(ImportError):
+        rc.shipped_a1_table_ids()
 
 
 def test_the_search_rows_and_the_session_log(tmp_path):
