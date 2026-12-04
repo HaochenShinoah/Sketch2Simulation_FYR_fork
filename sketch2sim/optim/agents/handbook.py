@@ -364,6 +364,9 @@ RELATED_HEADING = (
 )
 """The first line of A1's block of related cards: the tool's cards that are not among the
 handbook rows already shown (section 5, step 2)."""
+BLOCK_END = "End of the handbook cards."
+"""The last line of every card block, under either heading (amendment 121, 121.4, item 5):
+C-R's prompt audit finds a block by its first and its last line."""
 
 
 # -- the query, the card and the retrieval ---------------------------------------------------
@@ -489,8 +492,9 @@ def exact_matches(cards: Iterable[Card], unit_kind: str, topic: str | None) -> l
 
 
 def render_block(cards: Sequence[Mapping[str, Any]], heading: str = BLOCK_HEADING) -> str:
-    """The card block of a user prompt: the heading and one JSON object per card with only
-    what the model may see (:data:`PROMPT_FIELDS`); empty when ``cards`` is empty."""
+    """The card block of a user prompt: the heading, one JSON object per card with only
+    what the model may see (:data:`PROMPT_FIELDS`), and the last line :data:`BLOCK_END`;
+    empty when ``cards`` is empty."""
     if not cards:
         return ""
     lines = [heading]
@@ -498,6 +502,7 @@ def render_block(cards: Sequence[Mapping[str, Any]], heading: str = BLOCK_HEADIN
         json.dumps({name: card.get(name) for name in PROMPT_FIELDS}, ensure_ascii=False)
         for card in cards
     ]
+    lines.append(BLOCK_END)
     return "\n".join(lines)
 
 
@@ -1148,8 +1153,12 @@ LOG_FIELDS = (
     "problem",
     "returned",
     "cut",
+    "k",
+    "max_cards_per_decision",
+    "max_cards_per_call",
     "mode",
     "embedding_model",
+    "deadline_s",
     "latency_s",
     "error",
     "embedded_texts",
@@ -1161,9 +1170,10 @@ LOG_FIELDS = (
 query's index in its agent call and the number of queries of the call; the query's three
 fields (a field that is not an identifier is written as null); the unit kind and the
 topic it looked under; the problem that kept it from any card; the cards returned and
-shown, each ``card_id``, ``stage`` and ``score``; the ids cut by a cap; ``mode``; the
-embedding model; the embedding call's latency in seconds (null when no call was needed)
-and its error (or why no call ran); the number of texts the call embedded; the card file's
+shown, each ``card_id``, ``stage`` and ``score``; the ids cut by a cap; the settings
+``k`` and the two caps (amendment 121, 121.4, item 5); ``mode``; the embedding model; the
+embedding call's deadline and latency in seconds (null when no call was made) and its
+error (or why no call ran); the number of texts the call embedded; the card file's
 SHA-256; the card file's error; the number of cards the loader refused."""
 
 _FILE_LOCK = threading.Lock()
@@ -1271,12 +1281,13 @@ def _logged_fields(query: Any) -> dict[str, str | None]:
 
 @dataclass(frozen=True)
 class StageTwo:
-    """What stage 2 gave for one agent call: ``mode``, the model, the call's latency and its
-    error (or why no call ran), the number of texts embedded, and the nearest cards with
-    their scores per query index."""
+    """What stage 2 gave for one agent call: ``mode``, the model, the call's deadline, its
+    latency and its error (or why no call ran), the number of texts embedded, and the
+    nearest cards with their scores per query index."""
 
     mode: str = EXACT_ONLY
     model: str | None = None
+    deadline_s: float | None = None
     latency_s: float | None = None
     error: str | None = None
     embedded: int = 0
@@ -1410,13 +1421,13 @@ class HandbookTool:
         need_cards = [card for card in loaded.cards if card.card_id not in card_vectors]
         need_queries = [text for text in dict.fromkeys(texts_of.values()) if text not in query_vectors]
         texts = [card_embed_text(card) for card in need_cards] + need_queries
-        latency = None
+        latency = deadline = None
         if texts:
             deadline = deadline_for(len(texts))
             started = self.clock()
             status, value = _run_with_deadline(lambda: embedder(list(texts), model), deadline)
             latency = round(self.clock() - started, 3)
-            failed = StageTwo(model=model, latency_s=latency, embedded=len(texts))
+            failed = StageTwo(model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts))
             if status == "deadline":
                 return replace(failed, error=f"deadline: no vectors within {deadline:g} s")
             if status == "error":
@@ -1448,8 +1459,12 @@ class HandbookTool:
                 for index in wanted
             }
         except ValueError as error:
-            return StageTwo(model=model, latency_s=latency, embedded=len(texts), error=_short(str(error)))
-        return StageTwo(mode=EMBEDDING, model=model, latency_s=latency, embedded=len(texts), nearest=nearest)
+            return StageTwo(
+                model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts), error=_short(str(error))
+            )
+        return StageTwo(
+            mode=EMBEDDING, model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts), nearest=nearest
+        )
 
     def _log(
         self,
@@ -1485,8 +1500,12 @@ class HandbookTool:
                         if card.card_id not in gone
                     ],
                     "cut": list(cut[index]),
+                    "k": K_NEAREST,
+                    "max_cards_per_decision": MAX_CARDS_PER_DECISION,
+                    "max_cards_per_call": MAX_CARDS_PER_CALL,
                     "mode": two.mode,
                     "embedding_model": two.model,
+                    "deadline_s": two.deadline_s,
                     "latency_s": two.latency_s,
                     "error": two.error,
                     "embedded_texts": two.embedded,
@@ -1742,6 +1761,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 __all__ = [
     "AGENTS",
     "ANY",
+    "BLOCK_END",
     "BLOCK_HEADING",
     "CARDS_CSV",
     "CARD_COLUMNS",

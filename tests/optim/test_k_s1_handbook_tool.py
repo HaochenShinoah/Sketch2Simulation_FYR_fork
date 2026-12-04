@@ -263,6 +263,7 @@ def test_the_cache_is_read_by_a_later_call(files, ctx):
     assert other.calls == [] and third.mode == "embedding" and third.seqs == (4, 5)
     assert [line["embedded_texts"] for line in log_lines(ctx)] == [10, 1, 1, 0, 0]
     assert [line["latency_s"] is None for line in log_lines(ctx)] == [False, False, False, True, True]
+    assert [line["deadline_s"] for line in log_lines(ctx)] == [60.0, 60.0, 60.0, None, None]
 
 
 def test_the_vector_cache_holds_no_card_text_and_no_forbidden_key(files, ctx):
@@ -317,6 +318,8 @@ def test_the_log_line(files, ctx):
         {"card_id": "SI-01", "stage": "nearest", "score": 0.0},
     ]
     assert first["cut"] == [] and first["mode"] == "embedding" and first["embedding_model"] == MODEL
+    assert (first["k"], first["max_cards_per_decision"], first["max_cards_per_call"]) == (3, 300, 900)
+    assert first["deadline_s"] == 60.0
     assert isinstance(first["latency_s"], float) and first["latency_s"] >= 0 and first["error"] is None
     assert first["embedded_texts"] == 11
     assert first["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
@@ -383,6 +386,7 @@ def test_the_deadline_ends_the_call_exact_only(files, ctx, monkeypatch):
     assert got.mode == "exact_only" and got.ids == ("SI-05", "SI-06")
     (line,) = log_lines(ctx)
     assert line["error"].startswith("deadline: no vectors within 0.05 s")
+    assert line["deadline_s"] == 0.05
     assert line["latency_s"] < 1.5 and line["embedded_texts"] == 10
 
 

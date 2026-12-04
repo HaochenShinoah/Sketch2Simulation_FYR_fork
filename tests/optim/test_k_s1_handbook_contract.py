@@ -157,7 +157,8 @@ def test_the_block_shows_only_what_the_model_may_see():
     got = hb.stand_in()(None, "reviewer", hb.reviewer_queries(["distillation"]))
     lines = got.block.splitlines()
     assert lines[0] == hb.BLOCK_HEADING and "DEFAULT" in lines[0]
-    shown = [json.loads(line) for line in lines[1:]]
+    assert lines[-1] == hb.BLOCK_END
+    shown = [json.loads(line) for line in lines[1:-1]]
     assert [s["card_id"] for s in shown] == list(got.ids)
     for item in shown:
         assert tuple(item) == hb.PROMPT_FIELDS
@@ -190,7 +191,8 @@ def test_a1s_related_block_leaves_out_the_rows_shown():
     got = hb.stand_in()(None, "a1", [("heater", "heaterop", "outlet_temperature")])
     block, ids = hb.block_without(got, ["SI-05"])
     assert ids == ("SI-06",)
-    assert block.splitlines()[0] == hb.RELATED_HEADING
+    assert block.splitlines()[0] == hb.RELATED_HEADING and block.splitlines()[-1] == hb.BLOCK_END
+    assert len(block.splitlines()) == 3
     assert hb.block_without(got, ["SI-05", "SI-06"]) == ("", ())
 
 
