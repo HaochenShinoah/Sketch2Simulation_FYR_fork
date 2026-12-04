@@ -1,5 +1,80 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The resume of the bench search has ENDED: EXIT 0 AT ABOUT 12:33:27, BY ITS BUDGET (220 of 220); F1 VERIFIED 85 POINTS, F2 AND A3 RAN; THE END IS CLEAN; HYSYS SLOT FREE (Fri 4 Dec, written from 12:41 by the clock; read only from the run's records and A-S1's census; nothing started on HYSYS since)
+
+**THE END CHECKS: ALL AS EXPECTED.**
+- Exit 0, "done: engine search, stop solve_budget". Run id `20261204T100115Z-e26406`; the launcher, PID 54548, was seen ended at 12:33:28. The invocation took 152.2 min (`wall_s` 9131.4).
+- The marker: removed by the launcher. No marker stood in `logs\notes_*` at 12:33:35.
+- HYSYS: the run's last process, 44052, quit at 12:32:27 with `killed` false. Only 16716 and 24848 are left, untouched (listed as `ended_listed` at each start).
+- The protected files are unchanged: probe11 e53fc107..., probe16 9d5ee289... (the launcher's own lines).
+- The audit is of d84b70b8acf0ee6affe590f4413967a0064512de, with no "+dirty". It has 9 hits: the three bench inputs in each of the three invocations, as expected.
+- The folder as it ended before the resume stays in `runs\cs4_agents_220_1_logs\before_resume`.
+- `record_check` was not run, since it fails this folder by design: the dry run's deadline of 1645, the overrides, and the invocation that ended "stop: A4". By its code at A-S1's tip, item 1 would also name `a4_max_calls` (30 against 4), which is the point of 8db6ec80.
+
+**THE RESUME DID WHAT THE SECTION BELOW PREDICTED.**
+- A4 made no call. Five cluster triggers came, each logged `not_asked` with the reason "call cap" ("4 calls made, the cap is 4"). The stop of 09:10:30 got its outcome line after 10 rows.
+  - `a4_summary.json`: calls 4; triggers crash 1 and cluster 8; decisions continue 3 and stop 1; `not_asked` cluster 5; `a4_wall_s` 47.9.
+- The search went on to its budget: 62 densify rows (evals 220 to 284, with 3 drift checks among them), 27 converged and 35 failed (`column_unconverged`).
+  - The search's own front has 51 points, with HV 0.2509 (0.2505 at A4's stop). Feasible: 160 of 220 (73 %).
+- HYSYS in the search part: one cold start (67.9 s); two planned recycles, at 10:48:19 and 11:32:34, each `opens` 25, quit true, `killed` false; the exit at 11:59:51, quit true, `killed` false. No restart.
+
+**T TO THE BUDGET STOP: 206.2 MIN, MEASURED.**
+- 90.0 min to 158 budget rows in the first invocation, plus 116.2 min in the resume to the 220th budget row (eval 284, at about 11:57:26).
+- It holds the resume's own start (the cold start of 67.9 s; the first new row came at 145.2 s), so it is about 1 to 2 min more than one unbroken run.
+- It holds the agents' waits as measured: A2 15.2 s, and A4 47.9 s in four calls.
+- The densify rows slowed as the model grew:
+  - a failed row's median gap was 134.0 s (116 s in the first invocation);
+  - a converged row's was 70.2 s (38 s);
+  - the acquisition took 32 s at the resume's first row and 54 s at its last.
+- The extrapolation of 09:15 (215 min) was 9 min high.
+
+**F, MEASURED BY F1: 32.6 MIN FOR 86 RE-SOLVES, 22.7 S A POINT.**
+- From the search's HYSYS exit at 11:59:51 to F1's at 12:32:27.
+- 86 candidates were re-solved cold, and 85 verified. The front is `verified_front`, finished.
+- One point is left out: the re-solve of eval 248 (eval 354) hit the 60 s timeout twice, at 12:25:48 and 12:27:16.
+  - Each time, the session killed its own HYSYS by design (pids 32752 and 42732), and G1 restarted it (counts 1 and 2, then the wait of 30 s). F1 went on.
+  - No other process was touched.
+- F's time holds the cold start of 66.8 s, the two planned recycles, the two timeouts with their restarts, and 279.8 s of solves (median 2.3 s). The rest is the reopens.
+- The estimate of about 23 s a point (from C-R's reopen times) holds: 220 points would take about 83 min.
+
+**F1'S `recycle` RECORDS, THE FIRST EVER, SO THE REVIEW'S FINDING 4 IS CLOSED:** two, at 12:09:36 and 12:18:20, each `opens` 25, quit true, `killed` false. The next starts took 18.6 s and 17.9 s.
+
+**F2 AND A3.**
+- F2 wrote the report, the basis sheet, the plots, `pareto_front.json` (85 points), `recommended.hsc` and each point's case, from 12:32:13 to 12:32:20.
+- A3 answered from the model on try 1 in 49.0 s, with no fallback. Its call is `20261204T123228Z-aefb86` (`agents\A3_20261204T123228Z-aefb86.json`); `a3_tradeoff.json` and `a3_tradeoff.md` are in the search folder.
+  - It recommends eval 180, the selection's own choice, and it finds the four objectives agree pairwise.
+  - Its record pins the SHA-256 of F2's tables, of `pareto_front.json` and of `hv_history.csv`. Its rank correlations are on the screening and initial rows, not on the front.
+- The audit ran next, and the launcher ended at about 12:33:27. F2, A3 and the audit took 1.0 min in all.
+
+**THE DEADLINE NUMBERS, PROPOSED AGAIN FROM THE MEASURES (open point 15; 62.10's forms, each three times the higher need; A3 at its 30 minutes and the reserve of 15 once, 81.3, item 5). NOTHING CHANGES BEFORE HAOCHEN'S WORD.**
+- T: cs4 measured 206.2 min.
+  - With the agents' waits at their caps (A2 15 min, A4 22.7 min), as the Oracle-3 upper end and this line's deadline count them: 206.2 - 1.1 + 37.7 = about 243.
+  - Oracle 3: 174, and 212 with the caps, an estimate.
+  - The higher case: cs4 with the caps, 243.
+- F: 85, the bound at 220 front points, now on a measured 22.7 s a point (83 min).
+- A: 31, A3's three tries of 600 s. F2 and the audit, measured, took well under 1 min.
+- A test's search line, `--deadline-min`: at least 3 (243 + 85 + 31) + 15 = 1092, so 1095.
+- `STAGE_CAP_MIN['search']`: at least 3 (243 + 85 + 31) = 1077, so 1080.
+- `WATCH_F1_MIN`: at least 3 x 85 = 255, so 255.
+- `RECORD_DEADLINE_MIN`: at least 3 x 243 = 729, so 730.
+- Without the agents' caps (the form of 09:15's 1010, 995, 255 and 645, which took cs4's 215 without them): cs4's 206.2 lies below Oracle 3's 212, so the numbers would be 1000, 985, 255 and 640.
+- A1's call (86.3 s, in the dry run) is in neither T. A run of record that calls A1 in its own invocation spends that call inside its own deadline.
+- The numbers are Haochen's. `run_search.py` and `record_check.py` are A-S1's files; `run_case.py` is C-R's.
+
+**THE OWED TESTS OF 8db6ec80 AND 68282106: GREEN, 253 PASSED, AND EACH NEW TEST FAILS FIRST ON THE OLD CODE** (12:39:19 to 12:42:50, after the marker fell). They ran on an export of the night build 5da19c8a, which holds both commits with A-S1's four files byte for byte (equal blobs). The details are in the two blocks under "Pushed without a test run on machine A".
+
+## Amendment 89, 89.5: does the search take for granted that a built column holds purity with reflux ratio? NO (the advising session's question of about 11:47; Fri 4 Dec, answered between 11:48 and 12:33 by the clock, one line sent; read only: A-S1's tip, and B-S2's `a1_slots.py` and `a1_variables.py` at d84b70b8 in `C:\work\wt_a_runs`)
+
+- No cost term or constraint reads a column specification.
+  - The column's duties come from its energy streams (`metrics_engine.py`), and the purity from the product stream's mole fraction (`evaluator.py` 1842 to 1848).
+  - The raw group `reflux_ratio` feeds no cost term (`evaluator.py` 229).
+  - A-S1's acceptance, B4, asks only that the purity spec be active (`acceptance.py` 1003 to 1006).
+- The one contact is a variable's write. E1 writes a column spec as `Specifications.Item(<name>).GoalValue` (`evaluator.py` 1322 to 1328, 2998 to 3000 and 3027 to 3028), with no check that the spec is active. The launcher checks only that the spec's column is the plan's (`run_search._handle_problems`, 1785 to 1786).
+- Which spec gets a variable is A1's slot path (B-S2's `a1_slots.py`, 115 to 133 and 388 to 440): a spec of recovery or reflux type whose goal the hand-over note holds, and whose last IsActive write there is not false. A draw rate gets no slot.
+- So with purity and distillate rate, the column's only searched variable is its top pressure, and its separation stays at the base's distillate rate. The one hole: a reflux goal in the note without its IsActive-false write would be a dead variable, written but never held.
+- Needed: neither a fixed pair nor a change in A-S1's files. If the hole can occur, A1's slot path, B-S2's file, should take its spec slots from `active_pair`.
+- A-S1's only pair rule is the audit of D1.2's `spec_pair_swap` edits in `pareto_run.py` (178 to 215) and `chain_report.py` (207 to 244): purity and tunable recovery pinned, an active reflux ratio refused. It judges recorded D1.2 edits only.
+
 ## The resume of the bench search with `--a4-max-calls 4`: PREPARED, THEN STARTED AT 10:01:14 ON THE ADVISING SESSION'S WORD (the advising session's message read before 09:33, items 1 to 5; Fri 4 Dec, written from 09:38 by the clock; read only: `run_search.py` and `monitor.py` at d84b70b8, the code that ran, `record_check.py` at A-S1's tip, and the run's records; one resume script and one waiter written outside the repository; NOTHING STARTED ON HYSYS: the start waits for the advising session's word, after its suite ends at about 09:58)
 
 **STARTED AT 10:01:14 UTC on the advising session's start word (read before 09:50; amendment 84, 84.4, items 3 to 5; "Decisions received").**
@@ -2461,6 +2536,9 @@ OWED:
 - WHY: a resume of a run of record with A4's call cap lowered silences A4, as A4's observer rebuilds the calls made from `a4_events.jsonl`. Before this commit, item 1 passed such a resume (found while preparing the bench resume; the section at the top).
 - THE TEST: four resumes, each changing one key against an invocation that gave all four (A4's call cap 30 to 4, its wall cap 1000 to 600, the restart limit 12 to 6, the wait step 30 to the code's default). Each fails item 1 with "invocation 2 is not the same command: <key> differ". The same caps give no such line.
 - OWED ON MACHINE A, after the resume's marker falls: `tests/optim/test_record_check.py` at A-S1's tip, and the failing-first check, which is the new test on an export without this commit and must fail on its first changed key. Both files were only parsed before the push.
+- RUN ON MACHINE A after the marker fell, on an export of the night build 5da19c8a, which holds this commit and 68282106 with A-S1's four files byte for byte (12:39:19 to 12:42:50 by the clock):
+  - `test_record_check.py` and `test_run_search.py`: 253 passed. The first round gave 252 passed and 1 failed in 170.7 s. The one failure was the export's own: it held no `docs`, and the test reads the hashes of `RULES.md` section 5. With the build's `RULES.md` added, that test passed.
+  - THE FAILING-FIRST CHECK: with `record_check.py` as before this commit (blob 6411354805, at 6b4d7a36), the new test fails on its first changed key, `a4_max_calls`: item 1 reads "tag pending", not "fail". The file was then put back (blob ab3a698a5e).
 
 **Pushed on Fri 4 Dec at 10:08:32 (the clock read just after the push; the advising session's order read after 10:02, after A-S3's 01df8e9; the resume's marker stands, so no pytest ran on machine A, A-S1's own included):**
 
@@ -2478,12 +2556,20 @@ OWED:
   - the three tests above, with the rest of the two files at A-S1's tip;
   - the failing-first check: the launcher's new test, on an export without 68282106, must fail at `new["withheld"]`.
   - The `record_check` test passes on the old code by design: it checks acceptance, not a change.
+- RUN ON MACHINE A after the marker fell, in the same round as 8db6ec80's (its block above):
+  - the three tests passed among the 253;
+  - THE FAILING-FIRST CHECK: with `run_search.py` as before this commit (blob 9011f78183, at f64c1538), the launcher's new test fails at `new["withheld"]` with a KeyError. The file was then put back (blob b8047c413f).
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01 and 10:09; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09 and 12:41; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 10:01:14 ON FRI 4 DEC: HYSYS IN USE BY A-S1. THE RESUME OF THE BENCH SEARCH RUNS (launcher PID 54548, run id `20261204T100115Z-e26406`; the section at the top). WHILE IT RUNS: no pytest on machine A, A-S1's own included; never stop it by hand; a HYSYS left behind, no progress for 30 min, or a run past its deadline: stop and ask Haochen. AT ITS END: the end report as the section at the top lists it, then one line. Then the tests owed for 8db6ec80 and 68282106 (the blocks under "Pushed without a test run on machine A"); 68282106 (A4's withheld actions carried into `paper_summary.json`, the advising session's order read after 10:02) was pushed at 10:08:32 while the marker stands.
+- SINCE 12:33:27 ON FRI 4 DEC: THE RESUME HAS ENDED, EXIT 0, BY ITS BUDGET. F1 VERIFIED 85 POINTS, F2 AND A3 RAN, AND THE END IS CLEAN. HYSYS SLOT FREE. Nothing starts on HYSYS on machine A without the advising session's word.
+  - The section at the top has the end checks, T 206.2 min, F 32.6 min for 86 re-solves, F1's first `recycle` records and A3's call.
+  - It also proposes the deadline numbers again: 1095, 1080, 255 and 730 with the agents' caps, or 1000, 985, 255 and 640 without them. One line goes to the advising session after the push.
+  - The owed tests of 8db6ec80 and 68282106: GREEN (253 passed) on an export of the night build 5da19c8a, 12:39:19 to 12:42:50, and each new test fails first on the old code (their blocks under "Pushed without a test run on machine A").
+  - Amendment 89, 89.5 (a built column's specification pair): ANSWERED, read only (the section second from the top). Until Haochen answers on the accounts: one review agent for a piece and no more (usage 79 % at 11:43).
+- FROM 10:01:14 TO 12:33:27 ON FRI 4 DEC: HYSYS WAS IN USE BY A-S1. THE RESUME OF THE BENCH SEARCH RAN (launcher PID 54548, run id `20261204T100115Z-e26406`; its section, third from the top). WHILE IT RAN: no pytest on machine A, A-S1's own included; never stop it by hand; a HYSYS left behind, no progress for 30 min, or a run past its deadline: stop and ask Haochen. AT ITS END: the end report as the section at the top lists it, then one line. Then the tests owed for 8db6ec80 and 68282106 (the blocks under "Pushed without a test run on machine A"); 68282106 (A4's withheld actions carried into `paper_summary.json`, the advising session's order read after 10:02) was pushed at 10:08:32 while the marker stands.
 - SINCE ITS MESSAGE READ BEFORE 09:33 ON FRI 4 DEC: A RESUME OF THE BENCH SEARCH WITH `--a4-max-calls 4` WAS PREPARED, AND STARTED ON THE WORD (the section at the top: the flag accepted in code, the record, the exact line, about 2.5 hours).
   - THE START WORD CAME, read before 09:50 (amendment 84, 84.4, items 3 to 5; "Decisions received"). The resume starts as soon as its census finds no pytest on machine A. Its conditions: the review is in and its fixes are made once (the section at the top); the copy is checked file by file; Haochen has not said no. If he says no, the advising session says so, and A-S1 stops at the next safe point.
   - ORDERED by the same word (84.4, item 5): close the gap in `record_check`'s item 1 (A4's caps and the restart limits compared between invocations), with a test, pushed under "Pushed without a test run on machine A" while the marker stands.
@@ -2994,6 +3080,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read after 11:47 (Fri 4 Dec; amendment 89, 89.5): one question on a built column's specification pair; one review agent at most.**
+- The question: does the search take for granted that a built column holds purity with reflux ratio? If a write of the search or a cost term may touch a specification that is inactive in such a case, does the search need the pair from the build's record, or the build stage always ending on one fixed pair? To be answered in one or two lines from A-S1's code, with no run. ANSWERED (the section second from the top).
+- Usage was at 79 % of the week at 11:43. Until Haochen has answered on the accounts, A-S1 starts one review agent for a piece and no more.
+- The end report of the resume is awaited: T, F by F1, A3's call, and the deadline numbers for open point 15.
 
 **The advising session's order read after 10:02 (Fri 4 Dec): carry A4's withheld actions into paper_summary.json; check that the record check accepts the new event and key.**
 - A-S3's piece, 01df8e9 on its branch, withholds stop from A4's menu at a cluster in the engine's last phase. It writes:
