@@ -1,8 +1,31 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
-THE BUILD REQUEST OF 14:25 IS TAKEN AND BUILT: 26e8a513 (A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged; A3's system prompt is unchanged, SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca) is in build 69fe5de, cut at 14:37:52 (amendment 106, 106.1). 506bd451 is in it too (by f44200a). The dress rehearsal runs from 69fe5de on machine A this afternoon (106.3), and B-S2 follows its A3 step at the end, read only. No build request of B-S2 stands.
+THE BUILD REQUEST OF 14:25 IS TAKEN AND BUILT: 26e8a513 (A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged; A3's system prompt is unchanged, SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca) is in build 69fe5de, cut at 14:37:52 (amendment 106, 106.1). 506bd451 is in it too (by f44200a). The dress rehearsal runs from 69fe5de on machine A this afternoon (106.3), and B-S2 follows its A3 step at the end, read only. No build request of B-S2 stands. The advising session's reader says GO on 26e8a51 (amendment 107, 107.1). Three points on the messages follow after the rehearsal (the block of about 15:05 below).
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**Fri 4 Dec, about 15:05 UTC: THE THREE POINTS OF 14:58 ON A3'S REFUSAL MESSAGES, FOR AFTER THE REHEARSAL. B-S2 AGREES WITH POINT 1, AGREES WITH POINT 2 WITH ONE QUALIFIER, AND WANTS NO CAP (POINT 3). NOTHING IS BUILT NOW** (the advising session's message of 14:58; amendment 107, 107.1, item 4). None of the three changes what is accepted or refused.
+- **Point 1, case (b): agreed.** The id clause stays first, and the count clause becomes conditional. Proposed text, in a statement that cites cells: `the number N right after 'W' is read as an eval id, and it is not one of the front's (<ids>): an eval id must be one of the front's; if N is a count, write it in words, or cite its cell and write it before the word ('N w', not 'w N')`. In a text that cites no cell, the last clause reads `or write it in a trade-off statement that cites its cell, before the word ('N w', not 'w N')`.
+- **Point 2, case (c): agreed, with one qualifier.**
+  - Neither the old message (blob bdcf6213) nor the new one names the words route; only the system prompt does, with its example "the first step".
+  - A plain "or write it in words" would offer that route for a value too, and no check reads a number written in words (a stated limit of 103.3). So B-S2 proposes to offer it for an order or a count only, as the system prompt's example and case (b) do.
+  - Proposed text, in a statement that cites cells: `the number N is the value of no cell that it cites: write the value as the cited cell gives it, or cite its cell; an order or a count may be written in words ('the first step', 'three points')`. In a text that cites no cell, the same last clause follows `write values only in a trade-off statement that cites their cells`.
+  - The advising session may take its plain wording instead.
+- **Point 3, a cap on the refusals fed back: none is wanted, and the front's id list stays in each id message.**
+  1. Each refusal names a number that the next try must fix. A capped list would hide some of them, so the next try would be refused for the hidden ones, and one try of three would be spent.
+  2. The list cannot outgrow the answer: there is one problem per refused number. The seven stored A3 answers hold 23 to 30 numbers in their texts.
+  3. It does not pile up over the tries. Each try's prompt is the user prompt plus the feedback on the try just before it (`_harness.py`, where `prompt` is built). The echo of the refused answer is already capped at 20,000 characters (`_MAX_ECHO`).
+  4. **Measured** with a scratch script, read only.
+     - On the bench front (85 front ids), the front's id list is 421 characters. The messages run: (b) 687 characters, the unchanged id message 478, (a) 224, (c) 132 with a cite and 151 without.
+     - On `runs\cs4_s1_fresh_2`'s front (22 ids), they run 365, 156, 220, 132 and 151.
+     - The user prompt of try 1 on the bench is 42,278 characters. Suppose an answer holds 30 numbers, the most of any stored answer, and every one is refused with the longest message on the bench front. The list would then be about 21,000 characters, under half of that prompt.
+  5. The id list in each message lets each problem line stand alone: in the model's feedback, in the stored record and in record_check's output. If a bound is ever wanted, it belongs on the id list, which grows with the front, not on the number of refusals: for example, the front's ids named once at the head of the feedback. B-S2 does not propose it now.
+- **When.** After the rehearsal, as ordered, unless the advising session says otherwise before then:
+  - points 1 and 2, as message texts and their tests only;
+  - tests first, run once A-S1's marker is gone;
+  - the side-by-side check of 26e8a513 run again, to show that the same numbers are refused;
+  - pushed with a BUILD REQUEST line.
+  - No live call. If the advising session wants the two points sooner, B-S2 can build them during the rehearsal and push them without a test run, with the tests run once the marker is gone.
 
 **Fri 4 Dec, about 14:25 UTC: THE MESSAGES OF A3'S NUMBER CHECK NAME THE FIX BY CASE, AND NOTHING ELSE CHANGES. Built tests first, run on machine A, pushed as 26e8a513 with a BUILD REQUEST for the build of 18:00** (amendment 103, 103.3, item 5; the advising session's message of about 14:15).
 - **The order.** The refusals were not exercised live. The advising session's reader and its skeptic found that the message the model reads on a refusal gives one generic fix. So the messages are to name the fix by case, and nothing else is to change:
@@ -1735,7 +1758,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 14:50 UTC.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+**CURRENT STATE, Fri 4 Dec, about 15:05 UTC.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
 - **OWED AT THE REHEARSAL'S END (the advising session's message of 14:46, item 1; 106.3, item 7):**
   - The dress rehearsal runs from build 69fe5de on machine A. Its start was expected between 15:30 and 16:00, and A3 comes about 5.5 hours after the start.
   - When A-S1 reports A3's result, read the stored answer and the check's verdicts, read only, in the records that A-S1 names: the A3 record in the run folder's `agents`, and `a3_tradeoff.json` in its search folder.
@@ -1747,11 +1770,16 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 - **`C:\work\wt_b-s2_runs`:** detached at 506bd451 since 13:58:38, clean. Its key file exists (existence only). Run its calls with `python -P`, so that the code comes from it and not from this worktree (the top of this note).
 - **Live model calls:** 28. The last five are A3's development calls at 506bd451 (13:59:37 to 14:07:06, `b-s2_a3dev_506bd451`), each accepted on try 1. The agent-check calls of A1 to A4: 15 of the 24, these five counted (the advising session's message of about 14:10). **Spend none of the 9 left without the advising session's word, except the formal live check of A3 (the 16th) once its audit is done.** The rehearsal's calls are not among the 24 (the message of 14:46, item 3).
 - **Tests:** 26e8a513's tests ran on machine A before its push (71 in A3's file; B-S2's set 449 passed, 7 skipped), as did 506bd451's. Nothing is owed by test.
-- **Open, each on a word** (owed from B-S2 at 14:50: only the line on A3 at the rehearsal's end, above; `MAX_TRIES` stays 3 and that question is closed):
-  - from the advising session: its next word; its reader's word on 26e8a51 in 69fe5de (B-S2 hears only if it finds something); the three small points that may follow after the rehearsal (103.3, item 6); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
+- **AFTER THE REHEARSAL (the message of 14:58; 107.1, item 4):** points 1 and 2 on A3's messages, in the wording of the block of about 15:05 at the top of this note unless the advising session says otherwise:
+  - message texts and their tests only, tests first, run once A-S1's marker is gone;
+  - the side-by-side check run again: the same numbers refused;
+  - a push with a BUILD REQUEST line.
+  - Point 3 is answered in that block: no cap.
+- **Open, each on a word** (owed from B-S2 at 15:05: only the line on A3 at the rehearsal's end, above; `MAX_TRIES` stays 3 and that question is closed):
+  - from the advising session: its next word; its word on B-S2's wording for points 1 and 2 of 14:58, if it wants another (its reader's word on 26e8a51 is GO, 107.1); the three small points that may follow after the rehearsal (103.3, item 6); the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
 - **Rules now:** no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 106 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **At the next start:** `git fetch`; read every amendment after 107 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -2618,6 +2646,20 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **The advising session's message received at 14:58 on Fri 4 Dec, and amendment 107 read (pushed at about 14:57):** received. B-S2's view is in the block of about 15:05 at the top of this note. Nothing is owed before the rehearsal's A3 step.
+  - **Its reader's word on 26e8a51: GO** (107.1, item 1). Message texts only, the same numbers refused, the system prompt equal.
+  - **Three points for after the rehearsal; none changes what is accepted** (107.1, item 4):
+    1. Case (b): put the id clause first, and the count clause as "if N is a count, ...".
+    2. Case (c) no longer says that any other number is written in words; only the system prompt says it. Add "or write it in words" if B-S2 agrees.
+    3. The list of refusals fed back is not capped, and the front's id list is repeated in each id message. Say in the note whether a cap is wanted.
+  - Amendment 107 orders nothing else from B-S2. Its other items:
+    - the readers' GO on every piece of 69fe5de;
+    - one rule for A-S1 at the rehearsal: a resume gives the flags in the same order and spelling as the start;
+    - the bed search's steps in the closed loop, for the seventh try (107.2);
+    - C-R's request 7 (107.3);
+    - a place corrected in 97.2 (107.4);
+    - P18's cell (107.5).
 
 - **The advising session's message received at 14:46 on Fri 4 Dec, and amendments 105 and 106 read (106 pushed at 14:45):** received; its item 1 is owed at the rehearsal's end.
   - **The build:** 26e8a513 is in build 69fe5de, cut at 14:37:52 (106.1). 105.4 records it as taken, with both wording choices.
