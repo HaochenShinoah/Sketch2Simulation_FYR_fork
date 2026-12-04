@@ -698,7 +698,10 @@ class FailedRetrieval:
     retrieval with no card, so that the call runs with no card block and no field ``cards``. Its
     ``record``, the call record's ``retrievals``, has the keys of a retrieval's record, the mode
     ``exact_only`` and the error's class (``error_class``, as :func:`record_agent_error` names
-    it), never its text. A retrieval never fails a run (the page, section 3, item 5)."""
+    it), never its text. Its ``seqs`` are those of a retrieval that had returned before the
+    exception at the call site, so that the tool's log lines and the call's record can be tied
+    (the readers' e_a1cards-3, amendment 128), and none otherwise. A retrieval never fails a run
+    (the page, section 3, item 5)."""
 
     error_class: str
     by_query: tuple[tuple[str, ...], ...]
@@ -711,7 +714,7 @@ class FailedRetrieval:
     @property
     def record(self) -> dict[str, Any]:
         return {
-            "seqs": [],
+            "seqs": list(self.seqs),
             "ids": [],
             "mode": self.mode,
             "card_file_sha256": None,
@@ -720,12 +723,28 @@ class FailedRetrieval:
         }
 
 
-def failed_retrieval(error: BaseException | str, n_queries: int) -> FailedRetrieval:
+def _returned_seqs(returned: Any) -> tuple[int, ...]:
+    """The ``seqs`` of a retrieval that had returned, or () when there was none or when they are
+    not a list or tuple of ints. It never raises: it runs in a call site's except branch."""
+    if returned is None:
+        return ()
+    try:
+        seqs = returned.seqs
+        if isinstance(seqs, (list, tuple)) and all(type(seq) is int for seq in seqs):
+            return tuple(seqs)
+    except Exception:  # noqa: BLE001 - a retrieval of another shape keeps no seqs
+        pass
+    return ()
+
+
+def failed_retrieval(error: BaseException | str, n_queries: int, returned: Any = None) -> FailedRetrieval:
     """The shape of a failed retrieval for a call of ``n_queries`` queries (amendment 123, 123.3,
     item (a)): it lives here, not in the tool, because the import of the tool may be the very
-    thing that failed. ``error`` is the exception, or its class's name."""
+    thing that failed. ``error`` is the exception, or its class's name. ``returned`` is the
+    retrieval that had returned before the exception at the call site, if any: the failed record
+    keeps its ``seqs`` (the readers' e_a1cards-3, amendment 128)."""
     name = error if isinstance(error, str) else type(error).__name__
-    return FailedRetrieval(name, tuple(() for _ in range(max(0, int(n_queries)))))
+    return FailedRetrieval(name, tuple(() for _ in range(max(0, int(n_queries)))), seqs=_returned_seqs(returned))
 
 
 def retrieve_cards(
@@ -777,9 +796,14 @@ def card_ids(retrieval: Any, indexes: Sequence[int] | None = None) -> tuple[str,
 def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
     """The strict schema fragment of an answer's field ``cards``: an array whose items are an
     enum of ``ids``, each once. None when ``ids`` is empty: the field is then left out (an enum
-    is never empty), so a schema with no card shown is the off schema."""
+    is never empty), so a schema with no card shown is the off schema. An id that is not a text
+    raises TypeError, inside the call site's try, so that the call runs as for a failed retrieval
+    and the provider never sees a schema that it would refuse on every try (the readers'
+    e_a1cards-2)."""
     if not ids:
         return None
+    if not all(isinstance(card_id, str) for card_id in ids):
+        raise TypeError("card ids must be texts")
     return {"type": "array", "items": {"type": "string", "enum": list(dict.fromkeys(ids))}}
 
 
@@ -795,12 +819,18 @@ def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
 
 def card_inputs(retrieval: Any) -> dict[str, Any]:
     """The keys :data:`CARD_INPUT_KEYS` for the ``inputs`` of an output whose agent is on: the
-    card file's SHA-256 and the embedding model, from the retrieval's ``record``."""
+    card file's SHA-256 and the embedding model, from the retrieval's ``record``. Each is a text
+    or None; any other value raises TypeError, inside the call site's try, so that the call runs
+    as for a failed retrieval and nothing that JSON cannot write reaches the agent's output (the
+    readers' e_a1cards-2)."""
     record = retrieval.record
-    return {
+    out = {
         CARD_INPUT_KEYS[0]: record.get("card_file_sha256"),
         CARD_INPUT_KEYS[1]: record.get("embedding_model"),
     }
+    if not all(value is None or isinstance(value, str) for value in out.values()):
+        raise TypeError("the card file's SHA-256 and the embedding model must be texts or None")
+    return out
 
 
 def with_card_lines(system_prompt: str, path: Path) -> str:

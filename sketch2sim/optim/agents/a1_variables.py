@@ -57,12 +57,14 @@ closed menu (amendment 6, decision 11).
   come after them in the user prompt, under their own heading, for context only, and
   ``instructions/a1_cards.md`` follows the instructions in the system prompt. Where a card
   is shown, each variable of a per-call schema carries the required field ``cards``, an enum
-  of the retrieval's ids (``retrieval.ids``). A1's cards stay in its answer (the call
-  record), never in ``variables.json``: ``handbook_row``, the checks and the fallback do not
-  change. ``a1_input.json`` gets ``handbook_cards_sha256`` and ``handbook_embedding_model``,
-  only when on. A failed retrieval, or an exception of what follows it, gives the call with
-  no card block and no field ``cards``, and its record names the error's class. With the
-  switch left out, the prompts, the schema and ``a1_input.json`` are as before.
+  of the retrieval's ids (``retrieval.ids``) that the model is shown, in the related block or
+  as a handbook row shown. A1's cards stay in its answer (the call record), never in
+  ``variables.json``: ``handbook_row``, the checks and the fallback do not change.
+  ``a1_input.json`` gets ``handbook_cards_sha256`` and ``handbook_embedding_model``, only
+  when on. A failed retrieval, or an exception of what follows it, gives the call with no card
+  block and no field ``cards``, and its record names the error's class (with the ``seqs`` of
+  a retrieval that had returned). With the switch left out, the prompts, the schema and
+  ``a1_input.json`` are as before.
 
 Code writes ``id``, ``equipment``, ``kind``, ``unit``, ``hysys_handle`` (unchanged from
 the skeleton), ``initial`` (the base value) and ``provenance`` (``default:<row_id>``
@@ -1199,14 +1201,18 @@ def card_call(
 ) -> A1Call:
     """The call of A1 with its cards on (the page, section 5, step 2, with the words of amendment
     123): one query per pair of unit kind and slot, with the HYSYS type of the slot's equipment;
-    the tool's other cards as the related block; the enum of a variable's cards is the retrieval's
-    ids (``retrieval.ids``).
+    the tool's other cards as the related block; the enum of a variable's cards is the
+    retrieval's ids (``retrieval.ids``) that the model is shown: those of the related block and
+    those that stand as a handbook row shown, so that no enum names a card that the model was not
+    shown (the readers' e_a1cards-1, as the basis agent's site since c9d74ab5).
 
     K-S1's tool is imported here, only when on. Everything after the card lines is in this
     function's own try (amendment 123, 123.3, item (b)): on any exception the call runs with no
-    card block and no field ``cards``, and its record is the failed retrieval's. The card lines
-    are read first, because a build may hold the file out (the page, section 6, item 6)."""
+    card block and no field ``cards``, and its record is the failed retrieval's, with the
+    ``seqs`` of a retrieval that had returned (the readers' e_a1cards-3). The card lines are read
+    first, because a build may hold the file out (the page, section 6, item 6; 127.8, item 1)."""
     queries: list[Any] = []
+    retrieval = None
     try:
         system = with_card_lines(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
         from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - only when on (the page, section 3, item 11)
@@ -1217,11 +1223,14 @@ def card_call(
             )
         )
         retrieval = retrieve_cards(ctx, CARD_SWITCH, queries)
-        related, _ = handbook.block_without(retrieval, {row.row_id for s in slots for row in _rows_for(s, rows)})
-        return _on_call(data, slots, retrieval, related, tuple(retrieval.ids), system)
+        rows_shown = {row.row_id for s in slots for row in _rows_for(s, rows)}
+        related, related_ids = handbook.block_without(retrieval, rows_shown)
+        shown = rows_shown | (set(related_ids) if related else set())
+        ids = tuple(card_id for card_id in retrieval.ids if card_id in shown)
+        return _on_call(data, slots, retrieval, related, ids, system)
     except Exception as error:  # noqa: BLE001 - a retrieval never fails a run (the page, section 3, item 5)
         system = with_card_lines_where_read(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
-        return _on_call(data, slots, failed_retrieval(error, len(queries)), "", (), system)
+        return _on_call(data, slots, failed_retrieval(error, len(queries), retrieval), "", (), system)
 
 
 @dataclass(frozen=True)

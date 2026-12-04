@@ -377,6 +377,7 @@ def card_call(ctx: AgentContext, run_folder: Path, inputs: ReviewInputs) -> Revi
     try)."""
     types, read = case_unit_types(Path(run_folder), inputs.acceptance)
     queries: list[Any] = []
+    retrieval = None
     try:
         system = system_prompt(cards=True)  # a build may hold the card lines' file out (section 6, item 6)
         from . import handbook  # noqa: PLC0415 - K-S1's tool, imported only when the reviewer is on
@@ -386,7 +387,8 @@ def card_call(ctx: AgentContext, run_folder: Path, inputs: ReviewInputs) -> Revi
         return _card_call(inputs, read, retrieval, handbook.PROMPT_FIELDS, system)
     except Exception as error:  # noqa: BLE001 - a retrieval never fails a run
         system = with_card_lines_where_read(INSTRUCTIONS.read_text(encoding="utf-8"), CARD_INSTRUCTIONS)
-        return _card_call(inputs, read, failed_retrieval(error, len(queries)), (), system)
+        # the failed record keeps a returned retrieval's seqs (the readers' e_a1cards-3)
+        return _card_call(inputs, read, failed_retrieval(error, len(queries), retrieval), (), system)
 
 
 # -- what may be written ---------------------------------------------------------------------
