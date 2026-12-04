@@ -151,9 +151,10 @@ GUARD_KEY = "loop_guard"
 CEILING_KEY = "move_ceiling_doublings"
 """The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the move ceiling that an earlier call
 of its part left (X2): no step of the bed's search moves its length by more than this many doublings, and where the
-write of the kept length after the search would, the bed walks there in steps of at most the ceiling (way (a) of the
-advising session's word of 19:40 UTC on 4 Dec, item 3; :func:`_size`); a number from 2**-H to 1, H the row
-BED-LOOP-HALVINGS-MAX (:data:`HALVINGS_ROW`), or None. It acts with or without the guard (:data:`GUARD_KEY`)."""
+write of the kept length after the search would, the bed walks there in equal steps of at most the ceiling (way (a) of
+the advising session's word of 19:40 UTC on 4 Dec, item 3, and amendment 132, 132.2, item 2 (f); :func:`_size`); a
+number from 2**-H to 1, H the row BED-LOOP-HALVINGS-MAX (:data:`HALVINGS_ROW`), or None. It acts with or without the
+guard (:data:`GUARD_KEY`)."""
 PREVIOUS_KEY = "previous"
 """The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the bed as the last call of its part
 on a whole loop left it (X3): its ``volume_m3``, ``outlet_temperature_C``, ``conversion``, ``short_of_band`` and
@@ -2264,15 +2265,20 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
 
     def keep(length: float) -> None:
         """The write of the kept length after the search. Under a given ``ceiling``, where it would move the bed by more
-        than the ceiling (way (a) of the advising session's word of 19:40 UTC on 4 Dec, item 3), the bed walks there in
-        steps of the ceiling from where the search left it, the last landing on the kept length exactly: each step a
-        trial (one release, guarded like any other, its row marked ``walk_step``) that judges nothing, as its lengths
-        lie between two that the search read. The steps lie outside ``budget``, as the write of the kept length does.
-        Each counts in the bed's and the call's releases and toward U. The search moved the bed by at most the ceiling
-        per trial, so the walk makes at most as many steps as the search made trials. ``reached`` is false only where a
-        step fell (the ruling after the advising session's readers of build 7b4d6b8, h_r_walk-1 with h_r_end-1).
-        ``walked`` names the kept length, the steps made and whether the kept length was reached. Else the one write, as
-        built (also where a length is not known: the review's nit 1)."""
+        than the ceiling (way (a) of the advising session's word of 19:40 UTC on 4 Dec, item 3), the bed walks there
+        from where the search left it in as few equal steps as the ceiling allows, the last landing on the kept length
+        exactly: each moves the bed by the span over the count of steps, at most the ceiling and more than half of it,
+        so no step is a small leftover (amendment 132, 132.2, item 2 (f), taken). Each step is a trial (one release,
+        guarded like any other, its row marked ``walk_step``) that judges nothing, as its lengths lie between two that
+        the search read. The steps lie outside ``budget``, as the write of the kept length does. Each counts in the
+        bed's and the call's releases and toward U. Before a bracket the search moved the bed by at most the ceiling per
+        trial, and a bracket's trials lie between two trials at most the ceiling apart, so the walk makes at most as
+        many steps as the search made trials up to the one that opened its bracket (all of them where none did): where
+        the trial halfway back after an unknown read inside the bracket passes the budget by one, the walk makes at most
+        the budget less one (132.2, item 2 (a)). ``reached`` is false only where a step fell (the ruling after the
+        advising session's readers of build 7b4d6b8, h_r_walk-1 with h_r_end-1). ``walked`` names the kept length, the
+        steps made and whether the kept length was reached. Else the one write, as built (also where a length is not
+        known: the review's nit 1)."""
         nonlocal walked
         here = trials[-1]["length_m"]
         span = abs(math.log2(length / here)) if ceiling is not None and length and here else 0.0
@@ -2280,11 +2286,12 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
             trial(length)
             return
         steps = math.ceil(span / ceiling - READ_BACK_REL_TOL)
+        move = span / steps  # equal steps (132.2, item 2 (f)): at most the ceiling, more than half of it
         towards = 1.0 if length > here else -1.0
         walked = {"kept_length_m": length, "steps": 0, "reached": False}
         for n in range(1, steps + 1):
             walked["steps"] = n
-            trial(length if n == steps else here * 2.0 ** (towards * n * ceiling), walk_step=n)
+            trial(length if n == steps else here * 2.0 ** (towards * n * move), walk_step=n)
         walked["reached"] = True
 
     f0 = trial(None)
@@ -2356,7 +2363,9 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     elif target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
         end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
-          and (walked is None or walked["reached"])  # medium 2, kept as ruled: a walk not reached (only after a fall)
+          # medium 2, kept as ruled (amendment 132, 132.2, item 2 (c)): it can no longer decide a result, as a
+          # walk not reached means a fall, whose end (LOOP_BOUND or LOOP_FELL) the first branch above takes
+          and (walked is None or walked["reached"])
           and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
           and _short(inlets[-1], target, tol)):
         met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
