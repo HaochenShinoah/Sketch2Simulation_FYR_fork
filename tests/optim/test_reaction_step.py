@@ -2839,29 +2839,65 @@ def test_a_closed_loop_bed_flat_within_its_noise_ends_after_two_doublings_whatev
 
 
 def test_a_closed_loop_search_writes_nothing_at_or_beyond_a_length_that_the_call_read_past_the_limit() -> None:
-    """(a) and N2 of the advising session's word of 15:23 UTC on 4 Dec: the search (``rs._search``), given the lengths
-    3.0 and 1.5 read past the limit earlier in the call (U = 1.5), its target at 1.78 (the reading rises by 12 at each
-    doubling from -10 at 1.0, its band 1 on each side), steps to 2**0.125 and 2**0.375; each later step would reach U,
-    so it goes to the geometric middle of the longest short length and U, and no length is written at or beyond U
-    before the budget of six trials ends. A length read past at the start (U = 1.0) leaves no length below U above
-    the start: the search ends ``past_limit_bound`` at once, with nothing written. Mode build (no ``first_step``)
-    reads no such length and doubles as before."""
+    """(a) and N2 of the advising session's word of 15:23 UTC on 4 Dec, with item 4 of its word of 16:31: the search
+    (``rs._search``) on a reading that rises by 12 at each doubling from -10 at 1.0 (its band 1 on each side: its safe
+    edge at 2**0.75, its target at 2**0.833). Given the lengths 3.0 and 2**0.8 read past the limit earlier in the call
+    (U = 2**0.8), it steps to 2**0.125 and 2**0.375; each later step would reach U, and the secant puts the band's safe
+    edge below U, so it goes to the geometric middle of the longest short length and U, four times, and reaches its
+    band at 2**0.7734, with no length written at or beyond U. Under U = 1.5 the secant through its first two trials
+    puts the band's safe edge beyond U while the gain per doubling holds at 12, so the search ends
+    ``past_limit_bound`` after them, with no middle (before item 4 it went on by middles until its budget of six
+    ended). A length read past at the start (U = 1.0) leaves no length below U above the start: the search ends
+    ``past_limit_bound`` at once, with nothing written. Mode build (no ``first_step``) reads no such length and
+    doubles as before."""
     written = []
 
     def trial(length):
         written.append(length)
         return 12.0 * math.log2(length) - 10.0
 
-    end = rs._search(trial, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 1.5])
+    end = rs._search(trial, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 2.0**0.8])
     middles = [2**0.375]
     for _ in range(4):
-        middles.append(math.sqrt(middles[-1] * 1.5))
-    assert end == "trial_budget_used" and written == pytest.approx([2**0.125] + middles, rel=1e-12)
-    assert all(x < 1.5 for x in written)
+        middles.append(math.sqrt(middles[-1] * 2.0**0.8))
+    assert end == "in_band" and written == pytest.approx([2**0.125] + middles, rel=1e-12)
+    assert all(x < 2.0**0.8 for x in written) and math.log2(written[-1]) == pytest.approx(0.7734375)
+    written.clear()
+    assert rs._search(trial, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 1.5]) == rs.PAST_LIMIT_BOUND
+    assert written == pytest.approx([2**0.125, 2**0.375], rel=1e-12)
     written.clear()
     assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[1.0]) == rs.PAST_LIMIT_BOUND
     assert written == []
     assert rs._search(trial, 1.0, -10.0, 1.0, 45, past=[1.5]) == "in_band" and written[0] == 2.0
+
+
+def test_the_middles_below_u_go_on_where_the_response_speeds_up_and_end_where_the_budget_runs_out_there() -> None:
+    """Item 4 of the advising session's word of 16:31 UTC on 4 Dec: under U = 1.5, a reading that speeds up (-10 at
+    1.0, then 12 per doubling plus 8 times the square of the doublings: its gain per doubling grows, 13 on the first
+    step and 16 on the second) goes on towards U by geometric middles, although the secant through its first two
+    trials puts the band's safe edge beyond U, and reaches its band at 2**0.5587, below U (its safe edge lies at
+    2**0.549). A reading that rises by 12 at each doubling ends ``past_limit_bound`` where its budget of two trials
+    runs out at a step that the rule ends: a larger budget would try no length below U, as at the volume cap."""
+    written = []
+
+    def speeding(length):
+        written.append(length)
+        k = math.log2(length)
+        return -10.0 + 12.0 * k + 8.0 * k * k
+
+    assert rs._search(speeding, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[3.0, 1.5]) == "in_band"
+    middles = [2**0.375]
+    for _ in range(3):
+        middles.append(math.sqrt(middles[-1] * 1.5))
+    assert written == pytest.approx([2**0.125] + middles, rel=1e-12) and all(x < 1.5 for x in written)
+    written.clear()
+
+    def linear(length):
+        written.append(length)
+        return 12.0 * math.log2(length) - 10.0
+
+    assert rs._search(linear, 1.0, -10.0, 1.0, 2, first_step=0.125, past=[3.0, 1.5]) == rs.PAST_LIMIT_BOUND
+    assert written == pytest.approx([2**0.125, 2**0.375], rel=1e-12)
 
 
 @pytest.mark.parametrize("value", ["0", "1.5", "nan"])
@@ -3005,17 +3041,24 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
     times its start, so no pass meets it (a budget of four trials), and nothing else moves in this one-bed loop.
     Each later pass starts where the one before left the bed and reads it as before, within BED-SIZE-TOL-K, so the
     length that the first pass read past the limit stays a bound: the later passes write lengths below it (a step
-    that would reach it goes to the geometric middle), none at or beyond it, and no pass records a lapse. By R-S1's
-    walk in arithmetic (the marker stands), the ninth pass finds the bed within 1e-9 of that bound, so its search ends
-    ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since amendment
-    121, item 2 (a pass with no release in it ends the passes, on any block), the passes end ``no_bed_moved`` after
-    the ninth pass on a block whose reads show the loop whole after the step's last release, on one that gives no
+    that would reach it goes to the geometric middle, or, since item 4 of the advising session's word of 16:31 UTC on
+    4 Dec, ends ``past_limit_bound`` where the secant puts the band's safe edge beyond it and the response does not
+    speed up), none at or beyond it, and no pass records a lapse. The sixth to eighth passes end so after fewer
+    middles, and the tenth pass finds the bed within 1e-9 of that bound (the ninth before item 4), so its search ends
+    ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since
+    amendment 121, item 2 (a pass with no release in it ends the passes, on any block), the passes end
+    ``no_bed_moved`` after the tenth pass on a block whose reads show the loop whole after the step's last release,
+    on one that gives no
     reads of the loop (the helpers' stand-in block) and on one whose reads leave a member unknown: a later pass with
-    no release ends them on a block that never reads whole (before item 2 those two went on to the cap of twelve)."""
+    no release ends them on a block that never reads whole (before item 2 those two went on to the cap of twelve).
+    The first green run (machine A, after the marker fell) pins ten passes and 35 releases on each of the three
+    blocks (118.2, item 4 (f)): item 4 makes the sixth to eighth passes three, three and two releases (four, four and
+    five before it) and adds a ninth of five, so the call's releases stay 35."""
     for block_class in (_LoopBlock, None, _UnknownLoop):
-        _built, record, _releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
+        _built, record, releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
         result = record["result"]
-        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 9, block_class
+        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 10, block_class
+        assert releases == 35, block_class  # the first green run's count (118.2, item 4 (f)); 35 before item 4 too
         counts = [p["beds"][0]["trial_count"] for p in result["passes"]]
         assert counts[-1] == 1 and all(n > 1 for n in counts[:-1]), counts  # the last: its start read alone
         assert result["passes"][-1]["beds"][0]["search_end"] == rs.PAST_LIMIT_BOUND
@@ -3089,11 +3132,13 @@ class _UnsolvedSecond(_UsedUp):
             self.step_case.Flowsheet.MaterialStreams.items[outlet].clear()
 
 
-def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None):
+def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, params=None):
     """Two beds of ``fake_class`` built under a limit of 340 C, then found at ``volumes`` (m3) with half their base
     component left unconverted (``left`` 0.5: each bed's conversion is flat at 0.5 from 2 m3 on), the feed holding
     ``base_in_feed`` kmol/s of it and, with ``side_feed``, the second bed's link taking in that flow of it; called in
-    mode closed_loop on ``block_class`` (or the helpers' stand-in block): the result and the call's releases."""
+    mode closed_loop with no parameters (or ``params``) on ``block_class`` (or the helpers' stand-in block; a block
+    with ``armed`` is armed before the call's start release, as in ``_closed_from``): the result and the call's
+    releases."""
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
                        feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = (block_class or h.FakeBlock)(hysys)
@@ -3105,10 +3150,13 @@ def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None):
     for (name, _inlet, _outlet), volume in zip(TWO_BEDS, volumes):
         op = hysys.step_case.Flowsheet.Operations.items[name]
         op.TubeLengthValue *= volume / op.volume
+    if hasattr(block, "armed"):
+        block.armed = True  # a stand-in loop may fall from here on: in the call under test only
     block.hold()
     block.release()
     releases = hysys.step_releases
-    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], params or {}, limits=(limit(340.0),),
+                    mode="closed_loop")
     assert record["error"] is None, record["error"]
     return record["result"], hysys.step_releases - releases
 
@@ -3472,6 +3520,42 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 6, "two_steps_no_closer")
     assert fell["move_doublings"] == pytest.approx(2.875) and bed["move_ceiling_doublings"] == 1.0
     assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
+
+
+class _FallsFrom(_LoopBlock):
+    """The loop falls after the armed release numbered ``fall_on`` (the call's start release is the first) and stays
+    fallen after every later one. Stand-in reads, not HYSYS results."""
+
+    fall_on = 8
+
+    def __init__(self, hysys) -> None:
+        super().__init__(hysys)
+        self.armed_releases = 0
+
+    def release(self):
+        out = super().release()
+        if self.armed:
+            self.armed_releases += 1
+            if self.armed_releases >= self.fall_on:
+                self.last["members"] = {"Rec-A": False}
+        return out
+
+
+def test_once_the_loop_fell_no_bed_carries_a_short_of_band_and_a_bed_sized_before_keeps_its_end() -> None:
+    """The review of 5deffe2, nit 1 (fixed in 764855c): two beds under 340 C, the guard on. The first, from 4 m3 on a
+    flat exit at 310 C, searches (five trials, two doublings no closer) and its kept length, its start, is written
+    back: in its sizing it is met short of its band (``conversion_levelling_off``). The second bed's first trial (the
+    eighth armed release; the call's start release is the first) fells the loop, which stays fallen after the
+    write-back of the second bed's start: ``loop_fell``, eight releases. Every bed is then reported not met and none
+    carries a ``short_of_band``; the first keeps its own ``search_end``."""
+    result, releases = _beside(_UsedUp, _FallsFrom, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
+    first, second = result["beds"]
+    assert first["search_end"] == "two_steps_no_closer" and second["search_end"] == rs.LOOP_FELL
+    assert first["short_of_band"] is None and second["short_of_band"] is None
+    assert not first["met"] and not second["met"] and not result["met"]
+    assert result["passes"][0]["beds"][0]["short_of_band"] == "conversion_levelling_off"
+    assert releases == 8 and len(result["passes"]) == 1 and result["passes_end"] == rs.LOOP_FELL
+    assert result["loop"]["falls"] == 1 and result["loop"]["end"] == rs.LOOP_FELL
 
 
 def test_a_guarded_call_on_a_block_that_gives_no_reads_of_the_loop_stops_before_any_write() -> None:

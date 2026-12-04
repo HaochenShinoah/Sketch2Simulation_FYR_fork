@@ -231,9 +231,11 @@ PAST_LIMIT_BOUND = "past_limit_bound"
 """The search end, in mode ``closed_loop`` only, where no length below the bound U and above the bed's longest short
 length is left ((a) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32): U, the shortest length that the call read past the limit, bounds every trial of
 the bed in the call, and a step that would reach it goes to the geometric middle of the longest short length and U.
-The end comes only where that middle would not lie below U: the bed's length already within 1e-9 of U, or at or
-above it. The bed is then met only as any search's end meets it (in its band, or short of it where the rule of a
-levelled exit gives a reason). Where the loop moved away since U was read, the bound may lapse at the pass's start
+The end comes where that middle would not lie below U: the bed's length already within 1e-9 of U, or at or above
+it. It also comes before a middle, where the secant through the last two known trials on the start's side puts the
+band's safe edge at or beyond U and the last step's gain per doubling is no larger than the one before (item 4 of the
+advising session's word of 16:31 UTC on 4 Dec): a response that still speeds up goes on towards U. The bed is then met
+only as any search's end meets it (in its band, or short of it where the rule of a levelled exit gives a reason). Where the loop moved away since U was read, the bound may lapse at the pass's start
 (:func:`_bound_lapse`)."""
 CONVERTED_AT_START = "converted_at_start"
 """The search end, in mode ``closed_loop`` only, where the bed's start read shows every reaction's base component
@@ -2251,8 +2253,13 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
       recovers reaches its band).
     - Going up, nothing is written at or beyond U, the shortest of ``past`` (the lengths that earlier passes of the
       call read past the limit): a step that would reach U goes to the geometric middle of the longest short length
-      and U, and where that middle would not lie below U, the search ends :data:`PAST_LIMIT_BOUND`. A length that
-      read unknown bounds the next step as before.
+      and U, and where that middle would not lie below U, the search ends :data:`PAST_LIMIT_BOUND`. It ends so
+      before a middle too, where the secant through the last two known trials on the start's side puts the band's
+      safe edge at or beyond U and the last step's gain per doubling is no larger than the one before, give or take
+      :data:`STEP_TIE_REL` times ``tol``: a response that still speeds up goes on towards U, as does a search with
+      fewer than three known trials on the start's side (item 4 of the advising session's word of 16:31 UTC on 4
+      Dec). Where the budget runs out at such a step, the end is that one too: a larger budget would try no length
+      below U. A length that read unknown bounds the next step as before.
     - With ``ceiling`` (the bed's move ceiling, :data:`CEILING_KEY`), no step before a bracket moves the length by more
       than ``ceiling`` doublings from the trial it starts from: the reach, the secant step and the geometric middle
       are clipped to it (a bracket's steps lie between two trials that are already at most that far apart). Where the
@@ -2269,6 +2276,7 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
     away = 0
     bound = min(past) if first_step is not None and up and past else None  # U: nothing at or beyond it
     reach, prev, f_best = first_step, None, f_lo  # mode closed_loop: the reach in doublings, the trial before lo, the best
+    prev2 = None  # item 4: the known trial before ``prev`` on the start's side
     by_travel = ceiling is not None and ceiling < 1.0 - READ_BACK_REL_TOL  # N6 counts the doublings moved, not steps
     travel, f_mark = 0.0, f_lo  # with ``by_travel``: the doublings moved since the last count of N6, and the best then
 
@@ -2288,12 +2296,32 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             size = min(size, ceiling)
         return lo * 2.0 ** (size if up else -size)
 
+    def beyond_u() -> bool:
+        """Item 4 of the advising session's word of 16:31 UTC on 4 Dec: whether the middles below U end here. They end
+        where the secant through the last two known trials on the start's side (``prev`` and ``lo``) puts the band's
+        safe edge (``f`` = -``tol``) at or beyond U, and the last step's gain per doubling is no larger than the one
+        before (from ``prev2`` to ``prev``), give or take :data:`STEP_TIE_REL` times ``tol``, a numerical tie. A
+        response that still speeds up goes on towards U, as does a search with fewer than three known trials."""
+        if prev is None or prev2 is None:
+            return False
+        span, span_before = math.log2(lo / prev[0]), math.log2(prev[0] / prev2[0])
+        if not (span > 0.0 and span_before > 0.0):
+            return False
+        last, before = (f_lo - prev[1]) / span, (prev[1] - prev2[1]) / span_before
+        if last > before + STEP_TIE_REL * tol:
+            return False  # a response that still speeds up goes on towards U
+        if last <= 0.0:
+            return True  # the secant never reaches the band
+        return (-tol - f_lo) / last >= math.log2(bound * (1.0 - READ_BACK_REL_TOL) / lo)
+
     def bounded(x: float) -> float | None:
         """``x`` after a length that read unknown, after U and within the ceiling; None where no length below U lies
         above lo."""
         if cap is not None and (x >= cap if up else x <= cap):
             x = (lo + cap) / 2.0
         if bound is not None and x >= bound * (1.0 - READ_BACK_REL_TOL):
+            if beyond_u():  # item 4: the band's safe edge at or beyond U on the secant, and the response slows
+                return None
             x = math.sqrt(lo * bound)  # the geometric middle of the longest short length and U
             if x >= bound * (1.0 - READ_BACK_REL_TOL):
                 return None
@@ -2330,7 +2358,7 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
                 f_best = max(f_best, f) if up else min(f_best, f)
                 if by_travel and doubling:
                     travel, f_mark = 0.0, f_best
-                prev, reach = (lo, f_lo), min(2.0 * reach, 1.0)
+                prev2, prev, reach = prev, (lo, f_lo), min(2.0 * reach, 1.0)
             lo, f_lo = x, f
             if levelled is not None and up and levelled(away == 0 and (doubling or first_step is None)):
                 return EXIT_LEVELLED  # mode closed_loop: the exit had levelled where the call found the bed
