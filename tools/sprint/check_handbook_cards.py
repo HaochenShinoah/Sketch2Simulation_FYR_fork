@@ -34,7 +34,7 @@ What it checks:
   card (one rule may give several cards), ``left_out`` the number of its rules left out.
 
 It holds no list of species, processes or products (``RULES.md`` rule 19): that a card names
-none is checked by K-S2's second reader, card by card, and by P-S1's no-cs4 audit.
+none is checked by K-S2's second reader, card by card, and by P-S1's audit of the bench names.
 
 The closed lists and the longest sentence are arguments of :func:`check_files`. The command
 imports them from ``sketch2sim/optim/agents/handbook.py`` (K-S1's ``UNIT_KINDS``,
