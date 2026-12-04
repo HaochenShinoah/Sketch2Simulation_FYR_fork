@@ -383,10 +383,14 @@ def test_reset_makes_the_working_case_a_copy_of_the_checkpoint(tmp_path):
     assert order.index("close") < order.index("open")
 
 
-def test_set_cap_out_of_range_costs_a_try_and_in_range_is_written(tmp_path):
+def test_set_cap_on_a_column_is_written_in_a_part_without_the_column_step(tmp_path):
+    """Where the part offers no step ``column`` (a Recycle's part, say), ``set_cap`` on
+    a column is written as before: the cap takes effect when the column next solves.
+    A cap out of its range still costs a try."""
     too_high = _answer("set_cap", object="C-1 Column", value=99999)
     fine = _answer("set_cap", object="C-1 Column", value=5000)
     world = _make(tmp_path, agent=Harness([[too_high, fine]]))
+    world.engine.part_steps = {"cap": fr.StepTable({"recycle": lambda p: ({}, True)})}
     part = fr.Part(
         "cap",
         None,
@@ -398,6 +402,33 @@ def test_set_cap_out_of_range_costs_a_try_and_in_range_is_written(tmp_path):
     assert rounds[1]["action"] == "set_cap" and any(
         "99999" in x for x in rounds[1]["refused"]
     )
+
+
+def test_set_cap_on_a_column_costs_a_try_and_names_the_column_steps_cap(tmp_path):
+    """B-S1's request 9: in a part that offers the step ``column``, ``set_cap`` on a
+    column would write its cap and run nothing, so the column's state could not change.
+    The check refuses it (a try, not a round), in range or not, and its problem names
+    the column step's own ``iteration_cap``;
+    nothing is written. A Recycle's cap stays on the menu
+    (``test_spec_loop_long_order``)."""
+    too_high = _answer("set_cap", object="C-1 Column", value=99999)
+    in_range = _answer("set_cap", object="C-1 Column", value=5000)
+    world = _make(tmp_path, agent=Harness([[too_high, in_range, _answer("stop")]]))
+    part = fr.Part(
+        "cap",
+        None,
+        lambda result: (world.objects["C-1 Column"].MaximumIterations == 5000, {}),
+    )
+    result = world.engine.run([part])
+    assert not result.solved and result.calls_used == 1
+    assert world.objects["C-1 Column"].MaximumIterations == 1000
+    rounds = _rounds(world)
+    assert rounds[1]["action"] == "stop"
+    refused = rounds[1]["refused"]
+    assert len(refused) == 2, refused
+    assert all(
+        "iteration_cap" in x and "which runs the column" in x for x in refused
+    ), refused
 
 
 def test_stop_ends_the_build_unsolved(tmp_path):
