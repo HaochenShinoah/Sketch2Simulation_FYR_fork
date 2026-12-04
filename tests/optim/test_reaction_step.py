@@ -3791,12 +3791,13 @@ class _FallsOnce(_LoopBlock):
 
 def test_a_fall_in_the_bracket_writes_back_the_last_whole_length_inside_the_limit() -> None:
     """The advising session's word of 19:40 UTC on 4 Dec, item 1 (its readers' r_guard-1; R-S1's point 7): the light-off
-    exit under 400 C reads 390.25 C at 2**0.125 times its start, 395.25 C at 2**0.375 and 406.875 C at 2**0.5625,
-    which opens the bracket, and the first Illinois trial (the stand-in's fifth armed release) fells the loop. The last
-    whole trial lies past the limit, so the write-back goes to the last whole length inside it, 2**0.375 times the
-    start, not to 2**0.5625: the loop reads whole again and the bed ends ``loop_bound`` there, not met, its
-    ``last_whole_length_m`` that length. The next pass reads it and writes nothing (``no_bed_moved``): five releases,
-    the fallen trial's move measured from the trial before it (its readers' r_guard-5 (c))."""
+    exit under 400 C reads 390.25 C at 2**0.125 times its start, 395.25 C at 2**0.375 and 406.875 C at 2**0.5625, which
+    opens the bracket, and the first Illinois trial (the stand-in's fifth armed release) fells the loop. The last whole
+    trial lies past the limit, so the write-back goes to the last whole length inside it, 2**0.375 times the start, not
+    to 2**0.5625: the loop reads whole again and the bed ends ``loop_bound`` there, not met, its ``last_whole_length_m``
+    that length. The next pass reads it and writes nothing (``no_bed_moved``): five releases, the fallen trial's move
+    measured from the trial before it (its readers' r_guard-5 (c)), and the ceiling that the fall leaves, half that move
+    (the readers' h_r_fall-3 (d) on build 7b4d6b8)."""
     falls = type("_FallsOnTheIllinoisTrial", (_FallsOnce,), {"fall_on": 5})
     _built, record, releases = _closed_from(_LightOff, V0, params={rs.GUARD_KEY: True}, block_class=falls)
     result = record["result"]
@@ -3812,6 +3813,7 @@ def test_a_fall_in_the_bracket_writes_back_the_last_whole_length_inside_the_limi
     fell = bed["fell_at"]
     assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 4, None)
     assert fell["move_doublings"] == pytest.approx(abs(math.log2(first[4]["length_m"] / first[3]["length_m"])))
+    assert bed["move_ceiling_doublings"] == pytest.approx(max(2.0**-6, fell["move_doublings"] / 2.0))
     assert result["passes_end"] == "no_bed_moved" and releases == 5 and len(result["passes"]) == 2
 
 
@@ -3821,6 +3823,12 @@ class _GuardClimb(_Shaped):
 
     def shape(self, V):
         return 0.5, 90.0 + 4.0 * _k(V)
+
+
+def test_the_keys_of_a_previous_bed_that_mode_closed_loop_reads_are_exported_as_a_tuple() -> None:
+    """Amendment 133, 133.7, item 2 (b): the keys of each bed's object in ``previous`` that mode closed_loop reads,
+    exported as a tuple that a caller's test can pin against (B-S1's, 133.6, item 5)."""
+    assert rs.PREVIOUS_FIELDS == ("volume_m3", "outlet_temperature_C", "conversion", "short_of_band", "met")
 
 
 def test_the_caller_keys_are_the_keys_of_mode_closed_loop_that_the_builder_never_gives() -> None:
