@@ -517,6 +517,75 @@ def test_the_closed_loop_part_reads_the_end_snapshot():
     assert sc.step_ok("reaction_closed", record)[0] is False
 
 
+def test_the_closed_loop_part_needs_a_bed_and_no_bed_unsolved():
+    """Amendment 85, 85.3, (r5): part ``reaction_closed`` passes only with at least one
+    bed (it stands in the order only where D0's record names a reactor's bed) and none
+    unsolved, besides ``met``."""
+    assert sc.step_ok("reaction_closed", _reaction_record([]))[0] is False
+    beds = [_bed("RX-1"), _bed("RX-2", solved=False)]
+    ok, detail = sc.step_ok("reaction_closed", _reaction_record(beds))
+    assert ok is False and detail["unsolved"] == ["RX-2"]
+    two = [_bed("RX-1"), _bed("RX-2")]
+    assert sc.step_ok("reaction_closed", _reaction_record(two))[0] is True
+
+
+def test_a_bed_met_short_of_its_band_is_named_in_the_parts_test():
+    """Amendment 85, 85.3, (r4): the detail of each reaction part's test names every
+    bed met by a rule other than "in its band" (R-S1's ``short_of_band``), with its
+    search's end, its reason, its conversion and whether R-S1's last pass names it off
+    its band; at ``reaction_resize`` also each bed that the last pass leaves off its
+    band (``passes[-1]["off"]``), met or not, whatever its sizing's search read (the
+    review of (r1) to (r5), must-fix 1). A bed in its band, or with neither, is not
+    named."""
+    short = "a made-up reason: met short of its band"
+    beds = [
+        _bed("RX-1", search_end="in_band"),
+        _bed("RX-2", short_of_band=short, search_end="trial_budget", conversion=0.4),
+    ]
+    named = {
+        "bed": "RX-2",
+        "met": True,
+        "search_end": "trial_budget",
+        "reason": short,
+        "conversion": 0.4,
+        "off_after_pass": False,
+    }
+    for part in ("reaction", "reaction_closed"):
+        ok, detail = sc.step_ok(part, _reaction_record(beds))
+        assert ok is True and detail["beds_off_band"] == [named]
+    # RX-1's search ended in its band, but the last pass leaves it off its band; RX-2's
+    # search ended out of its band, and the pass names it not; RX-3 is met short
+    beds = [
+        _bed("RX-1", met=False, search_end="in_band"),
+        _bed("RX-2", met=False, search_end="no_limit"),
+        _bed("RX-3", short_of_band=short, search_end="trial_budget", conversion=0.4),
+    ]
+    record = _reaction_record(beds, met=False, sizings_met=True)
+    record["result"]["passes"] = [{"pass": 1, "off": ["RX-1"]}]
+    ok, detail = sc.step_ok("reaction_resize", record)
+    assert ok is True
+    assert detail["beds_off_band"] == [
+        {
+            "bed": "RX-1",
+            "met": False,
+            "search_end": "in_band",
+            "reason": None,
+            "conversion": 0.5,
+            "off_after_pass": True,
+        },
+        {**named, "bed": "RX-3"},
+    ]
+    # in another part, only the bed met short of its band
+    ok, detail = sc.step_ok("reaction", _reaction_record(beds, met=False))
+    assert ok is False and [b["bed"] for b in detail["beds_off_band"]] == ["RX-3"]
+    assert sc.step_ok("reaction", _reaction_record())[1]["beds_off_band"] == []
+    # passes that name no bed, or that are not R-S1's list, name none off after a pass
+    for passes in ([], [{"pass": 1, "off": []}], "RX-1", [{"pass": 1, "off": "RX-1"}]):
+        record["result"]["passes"] = passes
+        shown = sc.step_ok("reaction_resize", record)[1]["beds_off_band"]
+        assert [b["bed"] for b in shown] == ["RX-3"]
+
+
 # -- the recycle parts ---------------------------------------------------------------------
 def test_a_recycle_part_closes_its_own_recycle():
     steps, opener, reaction, recycle = _steps("recycle:RCY-2", closed=["RCY-1"])

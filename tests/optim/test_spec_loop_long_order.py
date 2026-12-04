@@ -384,6 +384,8 @@ class ReactionSteps:
 
     def __init__(self):
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        # keys added to the bed of a run, by mode (amendment 85, 85.3, (r4))
+        self.bed_extra: dict[str, dict[str, Any]] = {}
 
     def read_reactions(self, path):
         self.calls.append(("read_reactions", {"path": str(path)}))
@@ -444,6 +446,7 @@ class ReactionSteps:
             "solved": True,
             "met": True,
             "sizing_met": True,
+            **self.bed_extra.get(mode, {}),
         }
         result = {"beds": [bed], "met": True, "mode": mode}
         if mode == "closed_loop":
@@ -517,6 +520,40 @@ def test_the_order_of_the_parts_is_the_short_one_without_a_recycle():
     ]
 
 
+def test_a_bed_met_short_of_its_band_is_stated_in_the_pass_test_and_loop_result(
+    long_chain,
+):
+    """Amendment 85, 85.3, (r4): a bed met by a rule other than "in its band" (made up:
+    R-S1's reason in ``short_of_band``, in part ``reaction``'s build) is named in that
+    part's pass test line and listed by part in ``loop_result.json``, so that the
+    report states it."""
+    short = "a made-up reason: met short of its band"
+    long_chain.reaction_steps.bed_extra["build"] = {
+        "short_of_band": short,
+        "search_end": "trial_budget",
+    }
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"], stage_tests._log(long_chain.folder)[-8:]
+    named = {
+        "bed": BED,
+        "met": True,
+        "search_end": "trial_budget",
+        "reason": short,
+        "conversion": 0.5,
+        "off_after_pass": False,
+    }
+    [first] = [e for e in stage_tests._passes(long_chain) if e["part"] == "reaction"][
+        :1
+    ]
+    assert first["detail"]["beds_off_band"] == [named]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["beds_off_band"] == {
+        "reaction": [named],
+        "reaction_resize": [],
+        "reaction_closed": [],
+    }
+
+
 def test_the_long_order_builds_every_part_in_its_order(long_chain):
     code, out = _run(long_chain)
     log = stage_tests._log(long_chain.folder)
@@ -524,6 +561,12 @@ def test_the_long_order_builds_every_part_in_its_order(long_chain):
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
     assert result["rounds"] == 0  # no part needed a free round
+    # each reaction part's beds off their band, none here (amendment 85, 85.3, (r4))
+    assert result["beds_off_band"] == {
+        "reaction": [],
+        "reaction_resize": [],
+        "reaction_closed": [],
+    }
     # each part's first verdict, in the order of STRUCTURE.md 6.1, each passed
     firsts: dict[str, bool] = {}
     for event in stage_tests._passes(long_chain):
@@ -1031,7 +1074,8 @@ def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
         "open_loop": 0.0,
         "recycle:RCY-1": w,
         "reaction_resize": w,
-        "column_final": final,
+        # its action runs both where the column has not converged (89.3, item 1)
+        "column_final": both,
         "recycle:RCY-2": w,
         "reaction_closed": w,
     }
@@ -1207,13 +1251,16 @@ def _column_answer(
     return answer
 
 
-def test_a_builders_call_that_names_no_half_runs_both_from_column_final_on(long_chain):
-    """Amendment 82, 82.4, (p4), and the review of (p4) to (p7), should-fix 5: in part
-    ``recycle:RCY-2`` (after ``column_final``) a builder's call of step ``column`` that
-    names no half runs ``both``: the start half on the call's start pair and goals, then
-    the final half, so that the column ends converged on the final pair and the result
-    names nothing that was not written. The fixed actions name their halves, so that
-    call is the run's one column step of half ``both``."""
+def test_a_builders_call_that_names_no_half_runs_the_half_the_columns_state_gives(
+    long_chain,
+):
+    """Amendment 88, 88.3 (before it 82.4, (p4), and the review of (p4) to (p7),
+    should-fix 5): in part ``recycle:RCY-2`` (after ``column_final``) a builder's call
+    of step ``column`` that names no half, on a column that reads converged on the final
+    pair, runs the final half alone, so that a converged final column is not thrown
+    away; its result names that half as ``half_by_default`` and the start goals of the
+    call as not written, and the column ends converged on the final pair. The fixed
+    actions name their halves, so the run makes no column step of half ``both``."""
     long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
     calls = []
 
@@ -1238,11 +1285,12 @@ def test_a_builders_call_that_names_no_half_runs_both_from_column_final_on(long_
     assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
     (mine,) = [s for s in _steps(out) if s["by"] == "builder" and s["step"] == "column"]
     assert "half" not in mine["params"] and mine["ok"] is True
+    assert mine["result"]["half_by_default"] == "final"
     assert mine["result"]["final_pair_active"] is True
-    assert "not_written" not in mine["result"] and "final_half" not in mine["result"]
+    assert mine["result"]["not_written"]["names"] and "final_half" not in mine["result"]
     halves = [e["half"] for e in log if e.get("event") == "column_step"]
-    assert halves.count("both") == 1 and halves[0] == "start"
-    assert "final" in halves[1 : halves.index("both")]
+    assert "both" not in halves and halves[0] == "start"
+    assert halves.count("final") == 2  # column_final's action and the builder's call
 
 
 def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chain):
@@ -1291,7 +1339,7 @@ def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chai
     assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
     assert calls[0]["step_params"]["column"]["half"] == {
         "one of": ["both", "final"],
-        "when left out": "both",
+        "when left out": stage.HALF_LEFT_OUT,
         "final": stage.HALF_HELP["final"],
         "both": stage.HALF_HELP["both"],
     }
@@ -1366,6 +1414,12 @@ def test_the_builders_instructions_name_the_half_of_the_column_step():
     text = free_rounds.INSTRUCTIONS.read_text(encoding="utf-8")
     assert "Where the step `column` takes `half`, `start` puts the column" in text
     assert "and `both` makes the start half and then" in text
+    # the half of a call that names none (amendment 88, 88.3)
+    assert (
+        "From part `column_final` on, a call that names no `half` runs `final` where"
+        " the column reads converged on a pair that holds the purity, and `both`"
+        " otherwise; its result's `half_by_default` names the half that ran." in text
+    )
 
 
 # -- the ramp of the purity goal (amendment 80, 80.3, item 3) ------------------------------
@@ -1375,7 +1429,8 @@ START = 0.5  # made up: the purity that the converged column reads before the sw
 
 def _purity_read(monkeypatch) -> list:
     """The column reads :data:`START` on its purity specification (the stand-in's
-    column has no ``CurrentValue``, so the ramp is skipped there); each read is listed."""
+    column has no ``CurrentValue``), and the product stream's fraction agrees with it,
+    so the ramp starts from the read (amendment 85, 85.3, (r2)); each read is listed."""
     reads: list = []
 
     def read(lookup, case):
@@ -1383,6 +1438,7 @@ def _purity_read(monkeypatch) -> list:
         return START, None
 
     monkeypatch.setattr(column_step, "read_purity", read)
+    monkeypatch.setattr(column_step, "stream_fraction", lambda fraction: (START, None))
     return reads
 
 
@@ -1472,6 +1528,49 @@ def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     stop = result["unsolved"]["first_column_stop"]
     assert (stop["code"], stop["part"]) == (column_step.RAMP_STOPPED, "column_final")
+
+
+def test_a_refusal_of_the_final_half_is_the_parts_first_column_stop(
+    long_chain, monkeypatch
+):
+    """The review of (r1) to (r5), should-fix 4: a refusal by name counts as a column
+    stop. Here the column reads unconverged inside each call of the final half (made up:
+    the stand-in's column itself stays converged on its start pair), so the final half
+    of ``column_final``'s fixed action and of the fixed menu's calls is refused as
+    ``final_half_on_unconverged_column`` before any write; the run ends unsolved at
+    that part, and its result names that refusal as the part's first column stop."""
+    run, reads = column_step.run, column_step.column_state
+    halves: list = []
+
+    def call(*args, **kwargs):
+        halves.append(kwargs.get("half"))
+        try:
+            return run(*args, **kwargs)
+        finally:
+            halves.pop()
+
+    def state(lookup, case, **kwargs):
+        out = reads(lookup, case, **kwargs)
+        return {**out, "converged": False} if halves[-1:] == ["final"] else out
+
+    monkeypatch.setattr(column_step, "run", call)
+    monkeypatch.setattr(column_step, "column_state", state)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    refused = [
+        s
+        for s in _steps(out)
+        if s["step"] == "column"
+        and (s["error"] or {}).get("code") == column_step.FINAL_ON_UNCONVERGED
+    ]
+    assert refused and all(s["error"]["class"] == "refused" for s in refused)
+    assert all(s["write_seq"] is None for s in refused)
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (
+        column_step.FINAL_ON_UNCONVERGED,
+        "column_final",
+    )
 
 
 def test_a_part_after_column_final_takes_the_columns_whole_test(
@@ -1569,3 +1668,310 @@ def test_a_part_after_column_final_fails_where_the_purity_goal_is_not_the_sheets
     [rcy1] = [e for e in passes if e["part"] == "recycle:RCY-1"][:1]
     assert rcy1["passed"] is True and rcy1["detail"]["column_converged"] is True
     assert "column_purity_goal_is_sheet" not in rcy1["detail"]
+
+
+# -- the half by the column's state (amendment 88, 88.3; amendment 89, 89.3, item 1) --
+
+
+def test_the_half_that_the_columns_state_gives():
+    """Amendment 88, 88.3, and amendment 89, 89.3, item 1 (Question A of request 15):
+    from ``column_final`` on, a call that names no half, and the rule's own call, run
+    the final half alone where the column reads converged on a pair that holds the
+    purity and both halves otherwise; the rule's own call in ``column_final``, which
+    moves a converged column on from its start pair, takes the final half wherever the
+    column reads converged."""
+    unconverged = (
+        {"converged": False, "final_pair_active": True},
+        {"converged": None, "final_pair_active": False},
+        {},
+    )
+    later = ("column_final", "recycle:RCY-2", "reaction_closed")
+    for state in unconverged:
+        for part in later:
+            for rule in (False, True):
+                assert stage.half_by_state(state, part, rule=rule) == "both"
+    on_final = {"converged": True, "final_pair_active": True}
+    on_start = {"converged": True, "final_pair_active": False}
+    for part in later:
+        assert stage.half_by_state(on_final, part) == "final"
+        assert stage.half_by_state(on_final, part, rule=True) == "final"
+        assert stage.half_by_state(on_start, part) == "both"
+    assert stage.half_by_state(on_start, "column_final", rule=True) == "final"
+    assert stage.half_by_state(on_start, "recycle:RCY-2", rule=True) == "both"
+
+
+def test_column_finals_action_takes_both_where_the_column_has_not_converged(
+    long_chain, monkeypatch
+):
+    """Amendment 89, 89.3, item 1 (Question A of request 15): where the column reads
+    unconverged at the fixed action of ``column_final``, the action takes ``both`` on
+    the start half's last parameters, so that the column ends converged on the final
+    pair and the part passes at its action. The column's state reads unconverged at
+    the action's own read only (made up: the stand-in's column converges at each run);
+    the fixed action is the run's first call that the column's state decides."""
+    real = stage.half_by_state
+    asked: list[tuple[str, bool, str]] = []
+
+    def unconverged_at_the_action(state, part, *, rule=False):
+        if rule and part == "column_final" and not asked:
+            state = {**state, "converged": False}
+        half = real(state, part, rule=rule)
+        asked.append((part, rule, half))
+        return half
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_action)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert asked[0] == ("column_final", True, "both")
+    steps = _steps(out)
+    start, final = steps[2], steps[5]
+    assert final["by"] == "rule" and final["ok"] is True
+    assert final["params"] == {**start["params"], "half": "both"}
+    assert final["result"]["final_pair_active"] is True
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "both"]
+
+
+# -- the start half's call that the rule takes (the review of the 88.3/89.3 piece) --
+
+
+def _final_fails(monkeypatch, times):
+    """Made up: the first ``times`` calls of the column step's final half stop by a
+    name without a write (the column stays as it stood), so that part ``column_final``
+    does not pass on them. Their parts go into the list returned."""
+    real = column_step.run
+    failed: list[str] = []
+
+    def run(*args, **kwargs):
+        if kwargs.get("half") == "final" and len(failed) < times:
+            failed.append(str(kwargs.get("part")))
+            return {
+                "result": {},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the final half stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    return failed
+
+
+def _set_cap(calls, uid):
+    """A builder's answer that raises the cap of Recycle ``uid``."""
+
+    def answer(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": uid,
+            "value": 150,
+        }
+
+    return answer
+
+
+def _own_goals(chain):
+    """Made up: the builder's start goals, a reflux ratio a quarter above the rule's."""
+    start = json.loads(
+        next((chain.folder / "loop").glob("*/start_pair.json")).read_text("utf-8")
+    )
+    return (start["reflux_ratio"] * 1.25, start["distillate_kgmole_h"])
+
+
+def _start_in_rcy1(chain, calls, goals=None):
+    """The builder's answers in part ``recycle:RCY-1`` (made up: it needs more than the
+    default cap): a call of the column's start half, then the cap raised."""
+    chain.fake.recycle_needs["RCY-1"] = 100
+    return [
+        _column_answer(chain, calls, "start", goals=goals),
+        _set_cap(calls, "RCY-1"),
+    ]
+
+
+def test_column_finals_raise_takes_both_where_the_column_has_not_converged(
+    long_chain, monkeypatch
+):
+    """Amendment 89, 89.3, item 1; the review of the 88.3/89.3 piece, should-fix 3:
+    where part ``column_final``'s action and the fixed menu's reset and run have not
+    passed (made up: their final half stops without a write), the menu's raise reads
+    the column's state; where it reads unconverged (made up: at that read only), the
+    raise runs ``both`` at COLUMN-CAP-FINAL on the start half's call that the column
+    stands on after the reset, here the rule's own in ``column_start``, so that the
+    column ends converged on the final pair and the part passes."""
+    failed = _final_fails(monkeypatch, 2)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]  # the fixed menu
+    real = stage.half_by_state
+
+    def unconverged_at_the_raise(state, part, *, rule=False):
+        if rule and part == "column_final" and len(failed) == 2:
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_raise)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert failed == ["column_final", "column_final"]
+    start, *later = [s for s in _steps(out) if s["step"] == "column"]
+    assert [(s["by"], s["params"].get("half")) for s in later] == [
+        ("rule", "final"),
+        ("rule", "final"),
+        ("fallback", "both"),
+    ]
+    on_start = {**start["params"], "half": "final"}
+    assert later[0]["params"] == later[1]["params"] == on_start
+    raised = dict(later[2]["params"])
+    assert raised.pop("half") == "both"
+    assert raised.pop("iteration_cap") > start["params"]["iteration_cap"]
+    assert raised == {k: v for k, v in start["params"].items() if k != "iteration_cap"}
+    assert later[2]["ok"] is True and later[2]["result"]["final_pair_active"] is True
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "both"]
+
+
+def test_the_rules_both_runs_on_its_own_parameters_after_a_builders_start_half(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, must-fix 1: where the start half's last call
+    was the builder's (here in part ``recycle:RCY-1``, on start goals of its own), part
+    ``column_final``'s action on a column that reads unconverged (made up: at the
+    action's read only) runs ``both`` on the rule's own parameters, so that the start
+    goals that it writes under the rule's name are the rule's."""
+    calls = []
+    harness = stage_tests.Harness(free=_start_in_rcy1(long_chain, calls, _own_goals))
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    real = stage.half_by_state
+    asked = []
+
+    def unconverged_at_the_action(state, part, *, rule=False):
+        if rule and part == "column_final" and not asked:
+            asked.append(part)
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_action)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert asked == ["column_final"]
+    rule_start, mine, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert (mine["by"], mine["ok"], final["by"]) == ("builder", True, "rule")
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    assert own["start_goals"] != rule_start["params"]["start_goals"]
+    assert final["params"] == {**rule_start["params"], "half": "both"}
+    assert final["ok"] is True and final["result"]["final_pair_active"] is True
+
+
+def test_after_a_reset_column_finals_action_takes_the_call_its_checkpoint_saved(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, should-fix 2: the builder's call of the start
+    half in part ``recycle:RCY-1`` is saved in that part's checkpoint and in the next
+    one's; where part ``column_final``'s action has not passed (made up: its final half
+    stops without a write) and the builder's answer is refused, the fixed menu resets
+    the case to the last checkpoint and runs the action again, on the builder's call,
+    which the column stands on, as before the reset."""
+    failed = _final_fails(monkeypatch, 1)
+    calls = []
+    refused = {**stage_tests.STOP, "action": "made_up_action"}
+    free = [*_start_in_rcy1(long_chain, calls, _own_goals), refused]
+    long_chain.hooks.loop = {
+        **long_chain.hooks.loop,
+        "run_agent": stage_tests.Harness(free=free),
+    }
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert failed == ["column_final"]
+    assert [e["checkpoint"] for e in log if e.get("event") == "reset"] == [
+        "reaction_resize"
+    ]
+    columns = [s for s in _steps(out) if s["step"] == "column"]
+    (mine,) = [s for s in columns if s["by"] == "builder"]
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    finals = [s for s in columns if s["by"] == "rule"][1:]
+    assert [s["params"] for s in finals] == [{**own, "half": "final"}] * 2
+    assert finals[-1]["ok"] is True
+
+
+def test_a_builders_start_call_that_did_not_converge_drives_no_rules_call(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, should-fix 2: a builder's call of the start
+    half that did not converge (made up: it stops without a write, so the column stays
+    converged on the rule's start pair, the pair that the call names) drives nothing:
+    part ``column_final``'s action runs the final half on the rule's parameters."""
+    real = column_step.run
+    stopped = []
+
+    def run(*args, **kwargs):
+        if kwargs.get("half") == "start" and kwargs.get("by") == "builder":
+            stopped.append(kwargs.get("part"))
+            return {
+                "result": {"converged": False},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the start half stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    calls = []
+    harness = stage_tests.Harness(free=_start_in_rcy1(long_chain, calls, _own_goals))
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert stopped == ["recycle:RCY-1"]
+    rule_start, mine, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert (mine["by"], mine["ok"]) == ("builder", False)
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    assert final["params"] == {**rule_start["params"], "half": "final"}
+    assert final["params"] != {**own, "half": "final"} and final["ok"] is True
+
+
+def test_a_builders_call_that_names_no_half_runs_both_on_an_unconverged_column(
+    long_chain, monkeypatch
+):
+    """Amendment 88, 88.3; the review of the 88.3/89.3 piece, should-fix 3: in part
+    ``recycle:RCY-2`` (after ``column_final``) a builder's call of step ``column`` that
+    names no half, on a column that reads unconverged (made up: at the call's own read),
+    runs both halves; its result names ``both`` as ``half_by_default`` and nothing as
+    not written, and the column ends converged on the final pair."""
+    long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
+    calls = []
+    free = [_column_answer(long_chain, calls, None), _set_cap(calls, "RCY-2")]
+    long_chain.hooks.loop = {
+        **long_chain.hooks.loop,
+        "run_agent": stage_tests.Harness(free=free),
+    }
+    real = stage.half_by_state
+
+    def unconverged_for_the_builder(state, part, *, rule=False):
+        if not rule:
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_for_the_builder)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
+    (mine,) = [s for s in _steps(out) if s["by"] == "builder" and s["step"] == "column"]
+    assert "half" not in mine["params"] and mine["ok"] is True
+    assert mine["result"]["half_by_default"] == "both"
+    assert mine["result"]["final_pair_active"] is True
+    assert "not_written" not in mine["result"] and "final_half" not in mine["result"]
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "final", "both"]

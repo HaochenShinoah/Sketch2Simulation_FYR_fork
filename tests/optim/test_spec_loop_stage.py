@@ -25,6 +25,7 @@ import pytest
 from sketch2sim.optim.gate import GateInputs
 from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import __main__ as command
+from sketch2sim.optim.spec_loop import column_step
 from sketch2sim.optim.spec_loop import stage as stg
 from sketch2sim.optim.spec_loop.case import CaseObjects
 from sketch2sim.optim.spec_loop.status import CasePlan
@@ -309,7 +310,9 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "inputs",
         "answers_unused",  # amendment 26, 26.4, item 7
         "call_limit",  # amendment 29, 29.3, capped at 40 by amendment 31, 31.5
+        "beds_off_band",  # amendment 85, 85.3, (r4); its source: 89.3, item 2
     }
+    assert result["beds_off_band"] == {}  # the short order: no reaction part
     # the reader's call and the builder's (review 4, item 7)
     assert result["call_ids"] == ["reader-1", "A1-2"] and result["calls_used"] == 2
     assert result["seconds"] >= 0
@@ -343,7 +346,11 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
     # the column part's fixed action: the column step on the rule's parameters (4.6)
     (step,) = [json.loads(p.read_text("utf-8")) for p in (out / "steps").iterdir()]
     assert step["step"] == "column" and step["by"] == "rule" and step["ok"]
-    assert step["result"]["final_pair_active"] and step["result"]["runs"] == 2
+    # the ramp starts from the product stream's fraction and makes its four steps
+    # (amendment 85, 85.3, (r2)): six runs with the start pair's and the switch's
+    ramp = step["result"]["ramp"]
+    assert (ramp["from_source"], ramp["steps"], ramp["done"]) == ("stream", 4, 4)
+    assert step["result"]["final_pair_active"] and step["result"]["runs"] == 6
     assert step["result"]["active_pair"] == ["purity", "reflux_ratio"]
     assert step["params"]["start_pair"] == ["reflux_ratio", "distillate_rate"]
     start = json.loads((out / "start_pair.json").read_text(encoding="utf-8"))
@@ -1397,6 +1404,8 @@ def test_a_deadline_ends_the_stage_unsolved(
     assert result["inputs"]["d0"]["sha256"]
     # amendment 26, 26.4, item 7: the answers that the run does not use, here too
     assert [u["id"] for u in result["answers_unused"]] == ["a17", "a20", "a22"]
+    # no reaction part ran, so no bed is listed off its band (85.3, (r4))
+    assert result["beds_off_band"] == {}
 
 
 def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
@@ -1426,14 +1435,17 @@ def test_without_case_basis_round_0_is_written_and_read_back_then_it_stops(
 def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
     """P8's failure class (try 2 on HYSYS): the start pair converges, the final pair
     (purity with the start's reflux ratio held) cannot be met, and the fixed menu,
-    which changes no value, cannot repair it."""
+    which changes no value, cannot repair it. Since amendment 85, 85.3, (r2), the
+    switch takes the ramp's start (here the product stream's fraction); it does not
+    converge, so each call stops as ``purity_ramp_stopped`` with the column set back
+    on its start pair, converged, and the run's result names that first stop."""
     chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
     del chain.hooks.loop["run_agent"]
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
     assert code == command.EXIT["unsolved"]
     out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
-    assert result["active_pair"] == ["purity", "reflux_ratio"]
+    assert result["active_pair"] == ["reflux_ratio", "distillate_rate"]
     assert _loop_end(chain)["last_part"] == "column"
     rounds = _jsonl(out / "rounds.jsonl")
     assert [r["action"] for r in rounds if r["part"] == "column"] == [
@@ -1442,17 +1454,22 @@ def test_a_final_pair_out_of_reach_at_a_held_reflux_ratio_ends_unsolved(chain):
         "raise_cap_once",
         "stop",
     ]
-    assert _passes(chain)[-1]["detail"]["final_pair_active"] is True
-    assert _passes(chain)[-1]["detail"]["converged"] is False
+    assert _passes(chain)[-1]["detail"]["final_pair_active"] is False
+    assert _passes(chain)[-1]["detail"]["converged"] is True
     steps = sorted(
         (out / "steps").glob("*_column.json"), key=lambda p: int(p.name.split("_")[0])
     )
     records = [json.loads(p.read_text("utf-8")) for p in steps]
-    # the final pair is switched only once the start pair has solved: two runs
-    assert [r["result"]["runs"] for r in records] == [2, 2, 2]
-    assert not any(r["result"]["converged"] for r in records)
+    # the start pair, the switch that does not converge and the set back: three runs
+    assert [r["result"]["runs"] for r in records] == [3, 3, 3]
+    assert [r["error"]["code"] for r in records] == [column_step.RAMP_STOPPED] * 3
+    assert all(r["result"]["ramp"]["set_back"] is True for r in records)
+    assert all(r["result"]["converged"] for r in records)
+    assert not any(r["result"]["final_pair_active"] for r in records)
     assert [r["by"] for r in records] == ["rule", "rule", "fallback"]
     assert [r["params"]["iteration_cap"] for r in records] == [1000, 1000, 10000]
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (column_step.RAMP_STOPPED, "column")
 
 
 # -- R-S1's request 13 (a), 2 December: the utility of a heater or cooler after the solve ---

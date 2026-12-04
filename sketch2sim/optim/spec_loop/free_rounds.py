@@ -206,7 +206,8 @@ class StepTable:
     what the prompt shows of them. A step of the same name is another call in another
     part: step ``reaction`` takes the part's mode, step ``recycle`` in part
     ``recycle:<id>`` closes that Recycle (``step_calls.make_steps``), and step ``column``
-    runs its start half in part ``column_start`` and its final half in ``column_final``."""
+    runs its start half in part ``column_start`` and, from ``column_final`` on, the half
+    that the call names or the column's state gives (``stage.half_by_state``)."""
 
     steps: Mapping[str, StepFn]
     checks: Mapping[str, Callable[[Mapping[str, Any]], list[str]]] = field(
@@ -1046,7 +1047,11 @@ class FreeRounds:
                 step_ok=bool(last.get("ok")),
                 error_class=error.get("class") if isinstance(error, Mapping) else None,
             )
-            if view.get("result"):  # the step ran and reported something
+            # the step ran and reported something; a refusal ran nothing, so the last
+            # step that did stays kept (the review of (r1) to (r5), note 10)
+            if view.get("result") and not (
+                isinstance(error, Mapping) and error.get("class") == "refused"
+            ):
                 self.kept = last
         elif action in ("write", "set_cap") and answer is not None:
             if action == "write":
@@ -1414,10 +1419,11 @@ def pass_reaction(
     """The pass test of a part of R-S1's step ``reaction`` (``STRUCTURE.md`` 6.1: part 2
     ``reaction``, part 6 ``reaction_resize``, part 9 ``reaction_closed``) on its step's
     record, R-S1's own or :meth:`FreeRounds.call_step`'s with R-S1's whole under
-    ``result``. It is ``step_calls.step_ok``, which reads R-S1's words: every bed
-    ``solved`` and the result's ``met`` true (``sizings_met`` in part 6; ``met`` alone in
-    part 9), never after an error. (It read a bed's ``outlet_known`` before, a word no
-    record of R-S1 holds; the advising session's word of 2 Dec, about 21:30.)"""
+    ``result``. It is ``step_calls.step_ok``, which reads R-S1's words: at least one
+    bed, every bed ``solved`` and the result's ``met`` true (``sizings_met`` in part 6;
+    part 9 as part 2 since amendment 85, 85.3, (r5)), never after an error. (It read a
+    bed's ``outlet_known`` before, a word no record of R-S1 holds; the advising
+    session's word of 2 Dec, about 21:30.)"""
     if part not in REACTION_PARTS:
         raise StepCallError(f"part {part!r} is not a part of step reaction")
     if not isinstance(record, Mapping):
@@ -1464,10 +1470,13 @@ BED_VIEW = (
     "outlet_temperature_C",
     "conversion",
     "search_end",
+    "short_of_band",
+    "trial_budget",
 )
 """The keys of each bed of a reaction step's result that the builder sees
 (``search_end``: why the bed's sizing search ended, R-S1's entry; amendment 62, 62.11,
-item 3)."""
+item 3; ``short_of_band``: why a bed is met short of its band, amendment 79, (j); and
+``trial_budget``, the budget its search had: amendment 85, 85.3, (r4))."""
 RECYCLE_VIEW = (
     "recycle",
     "state",
