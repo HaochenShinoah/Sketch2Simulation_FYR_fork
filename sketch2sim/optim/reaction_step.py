@@ -2275,10 +2275,13 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         trial, and a bracket's trials lie between two trials at most the ceiling apart, so the walk makes at most as
         many steps as the search made trials up to the one that opened its bracket (all of them where none did): where
         the trial halfway back after an unknown read inside the bracket passes the budget by one, the walk makes at most
-        the budget less one (132.2, item 2 (a)). ``reached`` is false only where a step fell (the ruling after the
-        advising session's readers of build 7b4d6b8, h_r_walk-1 with h_r_end-1). ``walked`` names the kept length, the
-        steps made and whether the kept length was reached. Else the one write, as built (also where a length is not
-        known: the review's nit 1)."""
+        the budget less one (R-S1's count after amendment 132, 132.2, item 2 (a), a point for the advising session's
+        word). The count takes each length as read back as written, as the stand-ins do: where HYSYS reads a length back
+        off within ``READ_BACK_REL_TOL``, the walk may make one step more (one at most while H is at most 22; the review
+        of the piece after the try, low 1, a stated limit). ``reached`` is false only where a step fell (the ruling
+        after the advising session's readers of build 7b4d6b8, h_r_walk-1 with h_r_end-1). ``walked`` names the kept
+        length, the steps made and whether the kept length was reached. Else the one write, as built (also where a
+        length is not known: the review's nit 1)."""
         nonlocal walked
         here = trials[-1]["length_m"]
         span = abs(math.log2(length / here)) if ceiling is not None and length and here else 0.0

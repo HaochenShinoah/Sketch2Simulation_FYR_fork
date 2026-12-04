@@ -3968,7 +3968,7 @@ _QUARTER = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}
 _WALK_LADDER = [0.0] + [0.125 + 0.25 * n for n in range(9)] + [2.125 * (9 - n) / 9 for n in range(1, 10)]  # 132.2 (f)
 
 
-def test_under_a_ceiling_the_bed_walks_to_its_kept_length_in_steps_of_the_ceiling() -> None:
+def test_under_a_ceiling_the_bed_walks_to_its_kept_length_in_equal_steps_of_at_most_the_ceiling() -> None:
     """Way (a) of the advising session's word of 19:40 UTC on 4 Dec, item 3 (R-S1's point 6): the falling exit under a
     move ceiling of a quarter of a doubling, the guard on a loop that stays whole. The search steps by quarters from an
     eighth and ends two steps no closer at 2**2.125 times its start (nine releases); its kept length is its start, 2.125
@@ -4111,10 +4111,11 @@ class _FallsThenJumps(_Shaped):
 
 
 def test_a_step_of_the_walk_that_reads_unknown_with_the_loop_whole_lets_the_walk_go_on() -> None:
-    """Amendment 132, 132.2, item 2 (d) (the readers' i_walk-3 on build b11c722): as the walk under a quarter above,
-    but the bed reads unknown after the walk's second step (the stand-in's twelfth armed release) while the loop reads
+    """Amendment 132, 132.2, item 2 (d) (the readers' i_walk-3 on build b11c722): as the walk under a quarter above, but
+    the bed reads unknown after the walk's second step (the stand-in's twelfth armed release) while the loop reads
     whole. That step is no fall: the walk goes on, makes its nine steps and reaches the kept length, and the bed stands
-    at its start as without the unknown read (18 releases, one pass, ``no_bed_moved``)."""
+    at its start as without the unknown read (18 releases, one pass, ``no_bed_moved``). Stand-in numbers, not HYSYS
+    results."""
     unknown = type("_ReadsUnknownOnTheWalksSecondStep", (_ReadsUnknownOn,), {"unknown_on": 12})
     _built, record, releases = _closed_from(_Falling, V0, params=_QUARTER, block_class=unknown)
     result = record["result"]
@@ -4131,12 +4132,13 @@ def test_a_step_of_the_walk_that_reads_unknown_with_the_loop_whole_lets_the_walk
 def test_with_the_guard_a_pass_makes_at_most_the_trial_budget_plus_three_releases_per_bed() -> None:
     """Amendment 132, 132.2, item 2 (a), the older clause of the row BED-PASSES-MAX (R-S1's point 4 of the section of
     ruling 1): with the guard on and no ceiling a bed makes at most its trial budget plus three releases in a pass. The
-    exit that falls from 395 C and jumps past the limit at 2**0.55 times its start, with a budget of four: the trials
-    at 2**0.125, 2**0.375 and 2**0.875 open the bracket, the Illinois trial (the fourth, the stand-in's fifth armed
-    release) reads unknown, and the trial halfway back towards the known end passes the budget by one. The kept length
-    is the start; its write (the seventh armed release) fells the loop, and the write-back goes to the trial halfway
-    back, the last whole length inside the limit other than the start. Seven releases in the pass: the budget plus
-    three, one past the older clause's two. Stand-in numbers, not HYSYS results."""
+    exit that falls from 395 C and jumps past the limit at 2**0.55 times its start, with a budget of four: the trials at
+    2**0.125 and 2**0.375 read inside the limit, the third, at 2**0.875, reads past it and opens the bracket, the
+    Illinois trial (the fourth, the stand-in's fifth armed release) reads unknown, and the trial halfway back towards
+    the known end passes the budget by one. The kept length is the start; its write (the seventh armed release) fells
+    the loop, and the write-back goes to the trial halfway back, the last whole length inside the limit other than the
+    start. Seven releases in the pass: the budget plus three, one past the older clause's two. Stand-in numbers, not
+    HYSYS results."""
     block = type("_UnknownThenFallsOnTheKeptWrite", (_ReadsUnknownOn,), {"unknown_on": 5, "fall_on": 7})
     params = {rs.GUARD_KEY: True, "trial_budget": 4}
     _built, record, releases = _closed_from(_FallsThenJumps, V0, params=params, block_class=block)
