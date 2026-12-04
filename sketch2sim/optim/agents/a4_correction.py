@@ -87,13 +87,16 @@ LAST_PHASE = "trust-region BO"
 origin ``densify``)."""
 
 STOP_WITHHELD = (
-    "stop is not offered at a cluster once the search is in its last phase "
-    f"({LAST_PHASE}): that phase runs to the search's own end, so that the points found "
-    "are still checked and reported"
+    "stop is not offered at a cluster once a row of the search's last phase "
+    f"({LAST_PHASE}) is stored or is the next to be evaluated, also when the phase shown "
+    "is an earlier one: a stop there would stop the search before the engine's own stop "
+    "rule, and until that rule ends the search the points found are not checked"
 )
-"""Why ``stop`` is withheld at a cluster once the search is in its last phase
+"""Why ``stop`` is withheld at a cluster once the search has reached its last phase
 (``withheld_actions``): fed back by the check, and written in the event
-``action_withheld``."""
+``action_withheld``. It says only what holds in every case: the run's deadline or another
+end can still come before the points found are checked (the advising session's message of
+4 December, about 10:30, item 2)."""
 
 WITHHELD_EVENT = "action_withheld"
 """The event of a menu action withheld at a trigger, written before A4 is called."""
@@ -270,6 +273,10 @@ class A4State:
     # the phase the search is in now: it differs from ``phase`` (the trigger's last row)
     # when that row ended a phase; None when it is not known
     phase_now: str | None = None
+    # whether the ledger holds a row of the last phase (``LAST_PHASE``) when A4 is asked
+    # (the advising session's message of 4 December, about 10:30, item 1): a cluster
+    # carried over to a resume is decided at a replayed request of an early phase
+    last_phase_stored: bool = False
 
 
 @dataclass(frozen=True)
@@ -331,14 +338,21 @@ def _shrinkable(view: VariableView) -> bool:
 
 def withheld_actions(trigger: Trigger, state: A4State) -> dict[str, str]:
     """The actions of the menu withheld at this trigger, each with why (the advising
-    session's order of 4 December). At a cluster once the search is in its last phase
-    (``LAST_PHASE``: the cluster's last row lies in that phase, or the request at which
-    A4 is asked does, as for a cluster that the backbone's last row completes; review of
-    4 December) ``stop`` is withheld: an A4Stop there ends the search with no stop rule
-    of the engine, so neither the front's checks nor the report run on the rows found;
-    without it the phase runs to the engine's own end. A stop at a crash or at an
-    unconverged base, and a cluster's stop in an earlier phase, stay on the menu."""
-    if trigger.kind == "cluster" and LAST_PHASE in (state.phase, state.phase_now):
+    session's order of 4 December). At a cluster once the search has reached its last
+    phase (``LAST_PHASE``) ``stop`` is withheld: the cluster's last row lies in that
+    phase; or the request at which A4 is asked does, as for a cluster that the backbone's
+    last row completes (review of 4 December); or the ledger holds a row of it (the
+    advising session's message of about 10:30, item 1). The last covers a cluster carried
+    over to a resume and decided at a replayed request only when a row of the last phase is
+    stored: a deadline reached just before the first densify request stores none, so that
+    cluster keeps its stop on the resume (a known limit, A-S3's note). An A4Stop there ends
+    the search with no stop rule of the engine, so neither the front's checks nor the
+    report run on the rows found; without it the phase goes on until the engine's own
+    stop rule, the run's deadline or another end. A stop at a crash or at an unconverged
+    base, and a cluster's stop in an earlier phase, stay on the menu."""
+    if trigger.kind == "cluster" and (
+        LAST_PHASE in (state.phase, state.phase_now) or state.last_phase_stored
+    ):
         return {"stop": STOP_WITHHELD}
     return {}
 
@@ -452,9 +466,11 @@ What the actions do:
 - restart: end the simulator process, start a new one and reopen the base case. Offered
   only while a restart is in reserve.
 - stop: stop the search now; it can be resumed later by the same command. Choose it only
-  when the run cannot make progress. It is not offered at a cluster once the search is
-  in its last phase, {LAST_PHASE}, which then runs to the search's own end so that the
-  points found are still checked and reported.
+  when the run cannot make progress. It is not offered at a cluster once a row of the
+  search's last phase, {LAST_PHASE}, is stored or is the next to be evaluated, even when
+  the phase shown is an earlier one, because a stop there would stop the search before
+  the engine's own stop rule, and until that rule ends the search the points found are
+  not checked.
 - shrink_bound: narrow one searched variable's interval for the rest of the search, from
   the next phase on: new_lower_u and new_upper_u are the new ends as fractions of the
   current interval; the base point stays strictly inside, at least half of the width
@@ -1308,6 +1324,9 @@ def stored_state(
         ),
         max_restarts_without_solve=max_restarts_without_solve,
         phase_now=monitor.PHASES.get(now, now) if now is not None else None,
+        last_phase_stored=any(
+            monitor.PHASES.get(str(r.get("origin"))) == LAST_PHASE for r in upto
+        ),
     )
 
 

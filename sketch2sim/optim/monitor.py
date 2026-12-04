@@ -1050,6 +1050,7 @@ class A4Observer:
                     reason=why,
                     phase=state.phase,
                     phase_now=state.phase_now,
+                    last_phase_stored=state.last_phase_stored,
                 )
             called = True
             started = self.clock()
@@ -1152,6 +1153,12 @@ class A4Observer:
             budget = getattr(self.evaluator, "_solve_budget", None)
         at = rows.get(trigger.at_eval_id, {})
         now = getattr(request, "origin", None)
+        # whether the ledger holds a row of the last phase (the advising session's message
+        # of 4 December, about 10:30, item 1): a cluster carried over to a resume is decided
+        # at a replayed request, whose phase is an early one
+        stored_last = any(
+            PHASES.get(str(r.get("origin"))) == a4.LAST_PHASE for r in rows.values()
+        )
         # tier 1 reads no record of the search folder (delta review, nit 4): only the
         # bound shrink of tier 2 needs spec_edits.jsonl and search.json
         tier2 = self.menu_tier >= 2
@@ -1172,6 +1179,7 @@ class A4Observer:
             tier=self.menu_tier,
             before_boundary=self._before_boundary(rows.values()) if tier2 else False,
             phase_now=PHASES.get(str(now), str(now)) if now is not None else None,
+            last_phase_stored=stored_last,
         )
 
     def _before_boundary(self, rows: Any = None) -> bool:
