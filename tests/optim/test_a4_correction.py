@@ -734,8 +734,8 @@ def _next_request(evaluator):
 
 def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_path):
     script = [
-        row(2),
-        _fail(3),
+        row(2, "screening"),
+        _fail(3, "screening"),
         _fail(4, "eps_pair"),  # a check row: left out
         _fail(5, "verify"),  # a check row: left out
         _fail(6, "init"),
@@ -3877,7 +3877,8 @@ def test_a_cluster_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(t
     assert line["phase_now"] == state.phase_now == LAST
     assert line["trigger_id"] == trigger.trigger_id
     assert line["reason"] == a4.STOP_WITHHELD
-    assert "last phase" in line["reason"] and "checked and reported" in line["reason"]
+    assert "last phase" in line["reason"] and "are not checked" in line["reason"]
+    assert line["last_phase_stored"] is True  # the cluster's own rows are of it
     assert len(evaluator.calls) == len(script)  # the run went on
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["withheld"] == {"cluster: stop": 1}
@@ -3921,9 +3922,11 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert list(json.loads(user.split(ACTIONS_NOW)[1]))[-1] == "stop"
     # the system prompt says so in one sentence, with the phase as A4 is shown it
     sentence = (
-        f"It is not offered at a cluster once the search is in its last phase, {LAST}, "
-        "which then runs to the search's own end so that the points found are still "
-        "checked and reported."
+        "It is not offered at a cluster once a row of the search's last phase, "
+        f"{LAST}, is stored or is the next to be evaluated, even when the phase shown is "
+        "an earlier one, because a stop there would stop the search before the engine's "
+        "own stop rule, and until that rule ends the search the points found are not "
+        "checked."
     )
     assert sentence in " ".join(a4.SYSTEM_PROMPT.split())
     # the check refuses it with why, and keeps it where it is offered
@@ -3943,6 +3946,9 @@ def test_the_prompt_and_the_check_hold_the_withheld_stop():
     assert "Phase of the search: COBYQA backbone." in user  # the row's phase, as before
     made, problems = a4.validate(answer("stop"), CLUSTER, boundary)
     assert made is None and problems[0].startswith(a4.STOP_WITHHELD)
+    # a cluster of the backbone asked on a resume once the ledger holds a last-phase row
+    stored = _state(CLUSTER, phase="COBYQA backbone", last_phase_stored=True)
+    assert "stop" not in a4.available_actions(CLUSTER, stored)
     # through the decider: the refusal is fed back once and the next try is accepted
     harness = FakeHarness(answer("stop"), answer("continue"))
     made = _decider(harness)(CLUSTER, state)
@@ -4003,6 +4009,50 @@ def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(t
     alone = a4.stored_state(trigger, evaluator.ledger.rows[:4], VARIABLES, 40)
     assert alone.phase_now is None
     assert list(a4.available_actions(trigger, alone))[-1] == "stop"
+
+
+def test_a_resumed_cluster_has_no_stop_once_a_last_phase_row_is_stored(tmp_path):
+    """The advising session's message of about 10:30 on 4 December, item 1: a cluster
+    that an earlier invocation left open is decided at the resume's first request, a
+    replayed one of an early phase. Once the ledger holds a row of the last phase, its
+    stop is withheld too. With no such row stored it keeps its stop: the limit of a
+    deadline reached just before the first densify request (the launcher checks the
+    deadline before the observer's pre-hook, so no densify row is stored then)."""
+    stored = [
+        row(1, "base"),
+        _fail(2, "backbone"),
+        _fail(3, "backbone"),
+        _fail(4, "backbone"),  # the cluster, left open: no closing line
+    ]
+    for tail, offered in (([row(5, "densify")], False), ([], True)):
+        folder = tmp_path / ("with_densify" if tail else "without_densify")
+        folder.mkdir()
+        decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+        evaluator = FakeEvaluator([*stored, *tail], script=[1])  # the base row, served
+        observer = _observer(folder, evaluator, decide=decider)
+        evaluate = observer.wrap(evaluator.evaluate)
+        if offered:
+            with pytest.raises(monitor.A4Stop, match="stop chosen at the cluster trigger"):
+                evaluate(request("base"))
+        else:
+            evaluate(request("base"))  # no A4Stop: the stop is refused
+        trigger, state = decider.asked[0]
+        assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
+        assert (state.phase, state.phase_now) == ("COBYQA backbone", "base row")
+        assert state.last_phase_stored is not offered
+        assert ("stop" in a4.available_actions(trigger, state)) is offered
+        kinds = _kinds(folder)
+        if offered:
+            assert kinds == ["trigger", "decision", "applied"]
+        else:
+            assert kinds[:3] == ["trigger", WITHHELD, "a4_error"]
+            assert "applied" not in kinds
+            line = _events(folder)[1]
+            assert (line["phase"], line["phase_now"], line["last_phase_stored"]) == (
+                "COBYQA backbone",
+                "base row",
+                True,
+            )
 
 
 def test_the_summary_counts_a_withheld_action_once_per_trigger():
