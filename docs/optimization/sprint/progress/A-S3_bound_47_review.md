@@ -8,6 +8,8 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from ab
 
 **Re-read at about 19:08: `72a19b0` replaces `b62be8b` and adds that one line only. NO BLOCKER: Haochen's word covers it (SETTLED at about 19:21; the last section of this file). A-S2 reports it run and green, and the nit is closed.**
 
+**Addendum at about 00:07 on 4 December: A-S1's summary line (`973c517` the tests, `4ffb645` the line): NO BLOCKER. No should-fix. It closes the dependency under (3) once a build holds both the line and the bound (the last section of this file).**
+
 ## What was read, and how
 
 - A-S2's local branch `sprint/a-s2-bound-local`, read with `git show` and `git diff`: `a89539b` (tests), `2bad324` (code), `90b4bd2` (the version's test) and `b62be8b` (the rise), on top of A-S2's note commit `37971fa`.
@@ -39,7 +41,7 @@ Written by A-S3 on 3 December 2026 (UTC, each time read from a command), from ab
 - The stop, `run_search.unsized_share`, counts only `failure_label == SIZING_FAILED` (read at the gate build). `engine_view` leaves a row that is not `ok` as it is.
 - A point that is both unpriceable and above the bound takes the bound's label and keeps its `sizing_failure` block, so the stop does not count it.
 - The count is the pure function `energy_bound_record(rows, base_case_id)`: K, the label, the quantity, the base row, on or off with the reason, and the failed rows (all of them, and the search rows among them) with their eval ids.
-- DEPENDENCY: the count and the off reason reach the run's record only with A-S1's one line in `run_search.py`'s summary. A-S2 requested it at about 18:28, and the request is still open. Until that line is in a build, the count can be derived from the ledger but is written nowhere. 47.2, items 4 and 5, say "in the run's record". Whether the build of Fri 12:00 needs A-S1's line is the advising session's to rule. RULED at about 19:09: the build of Fri 12:00 needs it. A-S1 builds it, tests first, and pushes it by Fri 10:00. A-S3 reads it as a short addendum here when A-S1 names its commit. A build that takes the bound before that line is marked so in its row.
+- DEPENDENCY: the count and the off reason reach the run's record only with A-S1's one line in `run_search.py`'s summary. A-S2 requested it at about 18:28, and the request is still open. Until that line is in a build, the count can be derived from the ledger but is written nowhere. 47.2, items 4 and 5, say "in the run's record". Whether the build of Fri 12:00 needs A-S1's line is the advising session's to rule. RULED at about 19:09: the build of Fri 12:00 needs it. A-S1 builds it, tests first, and pushes it by Fri 10:00. A-S3 reads it as a short addendum here when A-S1 names its commit. A build that takes the bound before that line is marked so in its row. CLOSED at about 00:07 on 4 December by `4ffb645`, read in the addendum at the end of this file; the next build holds both (59.5, item 4).
 
 **(4) The base row is exempt, and the bound is off when the base has no energy use.** HOLDS.
 - The base row is exempt by its origin.
@@ -144,3 +146,40 @@ The test of the bound being off passes with no bound at all, by design. The test
   - `test_screening_engine.py`: 113 passed, 2 skipped (the same two as before);
   - `test_recovery.py`: 234 passed;
   - `test_capex_evaluator_integration.py`: 22 passed.
+
+## Addendum: A-S1's summary line (amendment 49, 49.5, item 5; read from git at about 00:07 on 4 December)
+
+Written by A-S3 at the advising session's message received at about 00:03 on 4 December (amendment 59, 59.5, item 4: A-S3 reads it before Fri 10:00).
+- **How it was read.** By git only (`git show`, `git diff`), at four commits: `973c517` (the tests), `4ffb645` (the line), `1552ec5` (the night build of Thu 3 Dec, which holds A-S2's bound) and `origin/sprint/int-gen-1`. Nothing was run.
+- **Line numbers.** Those of `sketch2sim/optim/run_search.py` and `tests/optim/test_run_search.py` are at `4ffb645`; those of `sketch2sim/optim/evaluator.py` are at `1552ec5`.
+
+**Verdict: NO BLOCKER. No should-fix. The dependency under (3) is closed once a build holds both this line and the bound.**
+
+1. **The line.** `run_search.py` 2600 adds `"energy_bound": e1.energy_bound_record(rows, base_case_id)` to the summary, beside `sizing_failed`. `paper_log.write_summary` writes it into `paper_summary.json` (2661).
+   - 47.2, item 4, asks for a count of its own in the run's record: that is the record's `failed` and `failed_search_rows`, with the eval ids.
+   - Item 5 asks that the record says when the bound is off: that is `on` and `off_reason`.
+   - The one-in-ten stop is unchanged. `unsized_share` (434 to 442) and the summary's `sizing_failed` (2583) count `sizing_failed` only.
+2. **The record reads the run as E1 does.** E1 finds its base with `_energy_bound_base(self.ledger.rows, self.base_case_id)` (`evaluator.py` 3616). The record calls the same function (1146) on the summary's rows.
+   - **The id.** `base_case_id` is set once, at 2055, at the top level of the run and before any path that writes the summary. It is the id that E1 is given (`e1.Evaluator(..., base_case_id=...)`, 2259). The early stops return through `stop` (1921 to 1923) and write no summary.
+   - **The rows.** The summary's rows pass through `view` (2152 to 2158). `view` changes only a row whose gate status is "ok" (`unsized`, 381 to 388).
+     - An `implausible_energy` row has the status "failed" and passes unchanged.
+     - A base row that the view changes keeps its origin, its base case id and its metrics (`engine_view`, 416 to 431, a deep copy).
+     - So the record equals the one from the raw ledger, as A-S1's message says.
+3. **It cannot break the summary.** `energy_bound_record` (`evaluator.py` 1139 to 1175) skips anything that is not a mapping and reads the gate only when it is a mapping. An empty ledger gives "off, no base row".
+   - It returns only JSON values: K, strings, a bool, finite floats or None (`_energy_value`, 1108 to 1116), integers and a list of eval ids.
+4. **The tests (`973c517`, three nodes).**
+   - `test_the_summary_holds_e1s_record_of_the_plausibility_bound` (the engine and random arms):
+     - one point of twelve, at 1000 times the energy, fails as `implausible_energy`;
+     - the summary's record equals `energy_bound_record` of the ledger's rows with the base row's own `base_case_id`, so a launcher id that differed from the ledger's would fail it;
+     - each field is also asserted on its own, and `sizing_failed` stays 0.
+   - `test_the_summary_says_when_the_plausibility_bound_was_off`: a base row with no energy use. The bound is off with its reason, and no row fails, even at 1000 times.
+   - A-S1 reports them failing first (a KeyError on `energy_bound`) and then green, on an export (R2). A-S3 ran nothing.
+   - No test is missing for 49.5, item 5. The reason "no base row" cannot come from a launcher run, which stores its base row first; it stays with A-S2's own tests of the function.
+5. **Remarks (no action asked).**
+   - **R1. A-S1's branch does not hold the bound.** `a8f367c` is not an ancestor of `4ffb645`.
+     - On that branch alone, the summary line would raise at the end of every run, and the two new tests skip (their `skipif` on `energy_bound_record`).
+     - The bound is in `1552ec5` and in `origin/sprint/int-gen-1`. The merge of A-S1's head brings only its note, the line and the tests (`git diff --stat origin/sprint/int-gen-1...origin/sprint/a-s1-launcher`). So the next build holds both.
+     - Once it does, the skip guards nothing and could go. The row of that build says that it holds the line (59.5, item 4).
+   - **R2. A-S1's runs were on an export, not on `1552ec5`.** The export was `d9b1d79` with `58f1232`, `6945d79` and the line laid over.
+     - `evaluator.py` at `6945d79` is the same as at `1552ec5`. `run_search.py` at `4ffb645` differs from `1552ec5`'s by this one line only.
+     - The run that shows it together with everything else is the suite of the build that takes it.
