@@ -1,0 +1,13 @@
+{
+ "format": "r-s1-run-folder-sha256-1",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_r-s1_p7_20261202T092336Z",
+ "files": {
+  "case_copy.hsc": "64ee90bdeffc6d738a4575bed23e613f614a94f8131878c06eccb84f7e042408",
+  "events.jsonl": "58121e59ea3b6eb5de365b7810095cae21f411acd257136e0db1a3447a6cc90a",
+  "files_sha256.json": "44e4476f962ebd37adaef567fd03f4a32198a99843fc078b583da22306da782c",
+  "p7_case.hsc": "95ee4d486391a7817ca07d197df88d2903740735f4634e78444d79337806c605",
+  "probe23c_driver.py": "de390ecd6766ed5245a975f19bf221406d5292c90beff5dfa3c9424ffe205a2b",
+  "probe23c_record.json": "8105b71955a4439b9b873f5a2539e23d84a76d7af2263468b627e1d89f5985eb",
+  "steps/1_reaction.json": "c640c1ca0f436ebd8f34ff061d7b09e038b2a85e348fc0345eb8d4a930297669"
+ }
+}

@@ -1,0 +1,1770 @@
+"""The reaction step of the build stage (STRUCTURE.md, section 8).
+
+Mode ``build``: one reaction set is built from the user's kinetics inside one basis
+change, under a new name made from the reactor's unit id. It is attached to every
+plug-flow bed of that reactor. Each bed's volume is written through its tube length.
+After the release the beds are read, and each bed is sized by trial towards the bed-exit
+temperature limit of the user sheet: one trial is hold, write the length, release, read.
+Each bed's result says why its search ended (``search_end``, one of ``SEARCH_ENDS``), and the
+trial budget its search had (``trial_budget``: the one given, else the row BED-TRIALS, raised
+to the row BED-TRIALS-MIN where it is lower).
+A temperature limit is one that no bed's exit passes; it is also the bed's sizing target
+only where the exit can reach its band. A bed whose every known trial lies inside its limit
+but short of its band, and whose exit cannot come closer at its present feed, is met short
+of its band, and its result names why (``short_of_band``, one of ``SHORT_OF_BAND``): a trial
+converted at least the row BED-CONV-FULL of the base component; its search ended
+``two_steps_no_closer``; or the trial budget ended it while the exit still crept towards its
+band, by no more at its last doubling than at the one before, over at least a fourfold
+volume (in mode closed_loop also where the exit had already levelled where the call found
+the bed: ``exit_levelled``, below). None counts unless the exit has levelled off: at least
+two trials are longer than the shortest one whose exit lies within BED-SIZE-TOL-K of the
+exit nearest the band, and every such trial lies within BED-SIZE-TOL-K of that exit too;
+and, but where the base component is used up, the exit came closer at least once. Where it
+never did, the bed is met short of its band only where, at its three longest trials, the
+base component reacts measurably and each exit lies no further from the band than its inlet,
+and either the conversion reached a plateau over at least a fourfold volume, its last step
+no larger than the one before (both signed, give or take a tenth of 1 - BED-CONV-FULL) and
+at most 1 - BED-CONV-FULL in size, up or down (``conversion_levelling_off``), or each exit
+rose towards the band and the three exits, extrapolated to a full conversion of the base
+component, agree and lie short of the band (``short_at_full_conversion``). So an exit that
+fell back by more than BED-SIZE-TOL-K after rising (a response that is not monotonic may
+peak between two trials), that moved away from the band as the bed grew (a reaction of the
+opposite heat may lead), that only held or dipped with neither reason (a light-off may come
+later), that still came closer by more than BED-SIZE-TOL-K at its last trials, or whose rise
+grew at its last doubling is not met so; nor is a bed whose inlet, the exit at no volume,
+lies in or past its band (the band then lies at a smaller volume than the trials). Such a
+bed keeps the smallest volume tried whose exit lies within BED-SIZE-TOL-K of the exit
+nearest the band, when its trial there reads within BED-SIZE-TOL-K of that exit again. These
+are tests on the trials: the exit comes no closer within the volumes tried, which a peak
+narrower than the gap between two trials, or a change beyond the longest trial, can escape.
+
+A bed whose inlet holds at most a trace of every reaction's base component (each one's mole
+fraction at most the row BED-BASE-TRACE) runs no search: no volume moves its exit. Where an
+earlier bed of the same reactor reacted in the same pass (it converted at least 1 -
+BED-CONV-FULL of the first reaction's base component), such a bed is met with no sizing target
+when it solves and its exit does not pass its limit, and keeps its volume
+(``used_up_by_an_earlier_bed``). Where none did, it is not met
+(``no_base_component_reaches_the_reactor``): a reactor that no base component reaches is never
+met, in either mode. The step reads a bed's conversion on the first reaction's base component,
+and only where that lies above the trace; a bed where it does not, while another reaction's
+base component does, runs no search and is not met either (``first_base_component_absent``).
+
+Mode ``closed_loop`` ("size on the closed loop") builds nothing: on the set and the beds
+that mode ``build`` made, it repeats the bed-by-bed sizing in passes until no bed is off
+its band, at most ``max_passes`` passes (the row BED-PASSES-MAX of step_defaults.csv
+unless the caller sets fewer). Sizing a later bed can move an earlier bed's outlet: that
+is why the passes repeat. Each trial is a release with every loop closed, so the passes
+count in the caller's clock: where the caller's door gives the seconds left (``time_left``),
+a further pass starts only where they hold the row BED-PASS-TIME-MARGIN (rule 24) times the
+longest pass so far; the result's ``passes_end`` says how the passes ended. A bed met
+short of its band at its sizing is off its band at the
+snapshot when its exit has since moved by more than BED-SIZE-TOL-K, when it no longer lies
+short of its band inside its limit, or when its base component's conversion has fallen by
+more than 1 - BED-CONV-FULL (a richer feed may let more volume bring the exit closer). A bed
+met as used up by an earlier bed is judged again at the snapshot, by the rule above on what the
+snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_reactor`` or
+``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. The
+result is read
+from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
+or met short of it; each bed also carries its own ``met``
+from its last sizing (``sizing_met``), which a caller with one pass reads, and that
+sizing's ``search_end`` and ``short_of_band``.
+
+The step holds no write of its own: every COM call goes through the door's block,
+``block.call(label, fn, record)``, with the registry id of the member as its label, and
+the solver is held and released only through ``block.hold()`` and ``block.release()``.
+It reads only what the caller passes: the D0 record, the reactions and limits of
+``reactions.json`` (:func:`read_reactions`) and the parameters (:func:`check_params`).
+A value the step cannot convert by a named rule is a named stop with a question.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import math
+import re
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from .design_basis import Reaction
+
+SESSION_ERRORS = ("SessionError", "SessionTimeout", "StartRefused", "RestartLimit")
+"""The session's errors (``sketch2sim.optim.hysys``), told by name so that the step
+imports nothing of the session: after one of them the case is gone (``fatal``)."""
+
+FORMAT = "s2s-reactions-1"
+STEP = "reaction"
+R_GAS = 8.314462618
+"""The molar gas constant in kJ/(kmol K), which is also kPa m3/(kmol K) (CODATA 2018)."""
+SENTINEL = -32767.0
+PFR_TYPE = "pfreactorop"
+DEFAULTS_PATH = Path(__file__).with_name("step_defaults.csv")
+FIRST_VOLUME_RULE = "first_volume_inlet_rate"
+BASIS_CODES: Mapping[str, int] = {"concentration": 3, "partial_pressure": 2}
+BASIS_UNITS: Mapping[str, tuple[str, str]] = {
+    "concentration": ("kgmole/m3", "kgmole/m3-s"),
+    "partial_pressure": ("kPa", "kgmole/m3-s"),
+}
+VAPOUR_PHASE = 0
+GAS_REGIMES = ("homogeneous_gas", "heterogeneous_catalytic")
+RATE_VOLUMES = ("bed_volume", "reactor_volume")
+BED_KEYS = ("volume_m3", "diameter_m", "pressure_drop_kPa", "segments")
+PARAM_KEYS = ("beds", "trial_budget")
+MODES = ("build", "closed_loop")
+REFERENCE_KEY = "volume_reference_m3"
+"""The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the volume that the row
+BED-VOLUME-MAX-RATIO multiplies for the bed's volume cap (:data:`VOLUME_RATIO_ROW`): the volume as mode build left
+the bed, the same in every call, so that no call that starts where an earlier one grew a bed compounds the cap
+(the review of the cap, finding 2). A bed that it does not name is capped at the row times its volume at the start
+of the step."""
+CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY)
+"""Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget; the caller
+gives :data:`REFERENCE_KEY`."""
+PASSES_ROW = "BED-PASSES-MAX"
+PASS_TIME_ROW = "BED-PASS-TIME-MARGIN"
+"""The row of step_defaults.csv that gives how many times its longest pass so far the time left must hold before mode
+``closed_loop`` starts a further pass: at least :data:`PASS_TIME_MIN` (rule 24)."""
+PASS_TIME_MIN = 3.0
+"""Rule 24: every budget, cap and deadline is a safety net of at least three times the measured need."""
+VOLUME_RATIO_ROW = "BED-VOLUME-MAX-RATIO"
+"""The row of step_defaults.csv that gives how many times its first volume a bed's sizing may try at most: in mode
+``build`` the volume its sizing starts from; in mode ``closed_loop`` the volume that the caller gives for the bed
+(:data:`REFERENCE_KEY`), else its volume at the start of the step (the passes of one call do not compound the cap;
+a later call does, unless the caller gives the reference); a number above 1. The search tries doublings only and
+ends ``volume_cap`` before the first doubling above the cap, so that its longest trials lie a doubling apart, as
+the tests of a levelled exit read them: a search from the first volume reaches the largest power of two not above
+the row, and a search from below the cap more than half of it."""
+PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left")
+"""How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
+pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
+passes reached with a bed off; or the time left (the caller's door's ``time_left``) did not hold a further pass."""
+CONV_ROW = "BED-CONV-FULL"
+TRACE_ROW = "BED-BASE-TRACE"
+BUDGET_MIN_ROW = "BED-TRIALS-MIN"
+USED_UP = "used_up_by_an_earlier_bed"
+NO_BASE = "no_base_component_reaches_the_reactor"
+FIRST_BASE_ABSENT = "first_base_component_absent"
+NO_BED = "no_plug_flow_bed"
+"""The named stop where the D0 record holds no plug-flow bed of a reactor: ``met`` is never true for an empty list
+of beds (amendment 85, 85.4, item 5), so the step refuses or stops by this name instead of judging no bed."""
+VOLUME_CAP = "volume_cap"
+"""The search end where a bed's sizing reached its volume cap (the row BED-VOLUME-MAX-RATIO times its first volume) with
+its exit still short of its band (amendment 85, 85.4, item 5): its next doubling would pass the cap, and no trial is
+longer, so no bed is met in its band at an absurd volume. Also where the trial budget runs out at that point: a
+larger budget would try no longer bed."""
+EXIT_LEVELLED = "exit_levelled"
+"""The search end, in mode ``closed_loop`` only, where a bed's exit had already levelled where the call found it
+(amendment 98, 98.4): after a doubling that came closer, the rule of a levelled exit holds on the trials so far as
+where a budget ends a search (:func:`_why_short`), the shortest trial within BED-SIZE-TOL-K of the best is the reading
+at the start, the last three steps towards the band shrink, the shrink not slowing, and the start lies within
+BED-SIZE-TOL-K of the level they point to (:func:`_levelled_at_start`). The bed is then met as where a budget ends a
+search (``exit_levelling_off``), at its start. Equal steps, a steady climb, never end a search so, nor do steps that
+shrink too slowly or whose shrink slows; an exit that speeds up again only after its last three steps is not seen."""
+NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
+"""The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
+PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
+"""The ``ref`` of a later bed's volume in mode build where the builder agent gives none and no first volume follows
+from a rate at the bed's inlet (it holds at most a trace of every base component): the volume that the step first
+wrote for the bed before it (its step 3), which a later rewrite of that bed's volume does not change."""
+SHORT_OF_BAND = ("base_component_converted", "exit_no_closer", "exit_levelling_off", USED_UP, "conversion_levelling_off",
+                 "short_at_full_conversion")
+"""Why a bed met short of its band cannot come closer at its present feed (each bed's ``short_of_band``, None for every
+other bed), its exit having levelled off: a trial inside its limit converted at least the row BED-CONV-FULL of the
+base component; its search ended ``two_steps_no_closer``; or the trial budget (or, in mode ``closed_loop``, an
+exit that had already levelled at its start: :data:`EXIT_LEVELLED`) ended its search while the exit still crept closer,
+by no more at its last doubling than at the one before. The first that holds is named. A bed whose
+inlet holds at most a trace of every base component, after an earlier bed of its reactor reacted in the same pass, is
+met with no sizing target (``used_up_by_an_earlier_bed``); its ``short_of_band`` names it where its exit lies short of
+the band. A bed whose exit never came closer (its first trial lies nearest the band, every longer one within
+BED-SIZE-TOL-K of it) and whose base component no trial converted so is met so only where the base component reacts
+measurably at its three longest trials (at least 1 - BED-CONV-FULL of it at each) and their exits lie no further from
+the band than their inlets, and then names one of two reasons: ``conversion_levelling_off`` where the conversion
+reached a plateau over those trials, which span at least a fourfold volume: its last step no larger than the one
+before (both signed, give or take a tenth of 1 - BED-CONV-FULL) and at most 1 - BED-CONV-FULL in size, up or down,
+the least conversion read as a reaction (an equilibrium reached by the first volume; a conversion that still grows,
+or falls, by a measurable step at each doubling has not levelled off); or
+``short_at_full_conversion`` where each of their exits rose towards the band and, extrapolated to a full conversion
+of the base component (the inlet plus the rise over the conversion), the three agree within BED-SIZE-TOL-K and lie
+short of the band (a feed that holds little of the base component)."""
+SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
+               USED_UP, NO_BASE, FIRST_BASE_ABSENT, VOLUME_CAP, EXIT_LEVELLED)
+"""Each bed's ``search_end``, why its sizing by trial ended: a trial's exit lay inside the band next to the limit (the
+search stopped on that trial, or the bed ends at it); the trial budget was used first; two trials in a row that read
+known brought the exit no closer to its target; a trial inside the bracket and the trial halfway back towards its
+known end both read unknown; and, with no search run, an outlet unknown at the start volume, or no limit. Also with
+no search run, as no reaction can be read in the bed: its inlet holds at most a trace (the row BED-BASE-TRACE, a mole
+fraction) of every reaction's base component, after an earlier bed of its reactor reacted in the same pass
+(``used_up_by_an_earlier_bed``: met with no sizing target where it solves and its exit does not pass its limit) or
+with no earlier bed that reacted (``no_base_component_reaches_the_reactor``: not met); or the first reaction's base
+component, on which the step reads the conversion, lies at or below the trace while another reaction's base component
+lies above it (``first_base_component_absent``: not met; which reaction a bed is judged by is a question of R-S1's
+note). Each of these names holds whatever the bed's exit reads. The state
+the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met`` in mode ``closed_loop``. Last,
+``volume_cap``: the search reached the bed's volume cap (:data:`VOLUME_RATIO_ROW`) with its exit still short of its
+band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search (its trials
+are doublings, so the same tests read them). In mode ``closed_loop`` only, ``exit_levelled``: the bed's exit had
+already levelled where the call found it, and three doublings or more showed it (:data:`EXIT_LEVELLED`)."""
+LAW_MEMBERS = (
+    "ReactantStoichCoefValue",
+    "ComponentForwardOrderValue",
+    "ComponentReverseOrderValue",
+    "Basis",
+    "ForwardFrequencyFactor",
+    "ForwardActivationEnergy",
+    "ForwardTemperatureExponent",
+    "ReverseFrequencyFactor",
+    "ReverseActivationEnergy",
+    "ReverseTemperatureExponent",
+    "ReactionPhase",
+)
+READ_BACK_REL_TOL = 1e-9
+STEP_TIE_REL = 1e-9
+"""The slack, as a share of BED-SIZE-TOL-K, with which the test of a slowing step (:func:`_why_short`, where the trial
+budget, the volume cap or an exit already levelled at its start ended a search) reads a bed's last step towards its band
+as no larger than the one before: a numerical tolerance on a comparison of two differences of floating-point readings,
+which holds no process value (the review of amendment 98, 98.4, low 1; the advising session's yes, amendment 102).
+Its measure: the steps between exits of some hundreds of degrees carry a rounding of about 1e-13 K (343.1, 343.4 and
+343.7 C read steps of 0.29999999999995 and 0.30000000000001 K, so equal steps were met or not by the rounding); a
+billionth of the tolerance (1e-9 K at the rows' 1 K) is some ten thousand times that. So a last step larger than the
+one before by no more than that reads as no larger: a growth of at most STEP_TIE_REL times the tolerance per doubling
+reads as none. The slack covers the rounding at such readings for any tolerance above about 1e-4 K."""
+
+
+class ReactionStepError(ValueError):
+    """A named stop of the step: each problem says what is missing or cannot be
+    converted, as a question for the user or the agent."""
+
+    def __init__(self, problems: str | Sequence[str]) -> None:
+        self.problems = (problems,) if isinstance(problems, str) else tuple(problems)
+        super().__init__("; ".join(self.problems))
+
+
+# -- the user sheet: reactions.json ---------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Limit:
+    id: str
+    quantity: str
+    unit_label: str
+    bound: str
+    value: float
+    unit: str
+
+
+def read_reactions(path: str | Path) -> tuple[tuple[Reaction, ...], tuple[Limit, ...]]:
+    """Read ``reactions.json`` (format ``s2s-reactions-1``, USER_SHEET.md 2.2): each entry
+    of ``reactions`` checked with ``design_basis.Reaction``; the ``limits``."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    problems: list[str] = []
+    if not isinstance(data, Mapping) or data.get("format") != FORMAT:
+        raise ReactionStepError(f"{path}: not a reactions file of format {FORMAT!r}")
+    reactions = []
+    for i, entry in enumerate(data.get("reactions") or ()):
+        try:
+            reactions.append(Reaction.model_validate(entry))
+        except ValidationError as error:
+            problems.append(f"reactions[{i}]: {error.errors()[0].get('msg')}")
+    if not reactions:
+        problems.append("reactions: none")
+    limits = []
+    for i, entry in enumerate(data.get("limits") or ()):
+        where = f"limits[{i}]"
+        try:
+            location = entry["location"]
+            limit = Limit(
+                str(entry["id"]),
+                str(entry["quantity"]),
+                str(location["label"]),
+                str(entry["bound"]),
+                float(entry["value"]),
+                str(entry["unit"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            problems.append(f"{where}: {type(error).__name__}: {error}")
+            continue
+        if location.get("kind") != "unit":
+            problems.append(f"{where}: a limit is placed at a unit")
+        if limit.quantity not in ("temperature", "pressure"):
+            problems.append(f"{where}: quantity {limit.quantity!r}")
+        if limit.bound not in ("max", "min"):
+            problems.append(f"{where}: bound {limit.bound!r}")
+        limits.append(limit)
+    if problems:
+        raise ReactionStepError(problems)
+    return tuple(reactions), tuple(limits)
+
+
+# -- named unit rules -------------------------------------------------------------------------
+
+_AMOUNT = {"kmol": 1.0, "kgmole": 1.0, "kgmol": 1.0, "mol": 1e-3, "gmol": 1e-3, "lbmol": 0.45359237}
+_LENGTH = {"m": 1.0, "dm": 0.1, "cm": 0.01, "mm": 1e-3, "ft": 0.3048}
+_LITRE = {"L": 1e-3, "l": 1e-3}
+_TIME = {"s": 1.0, "min": 60.0, "h": 3600.0, "hr": 3600.0}
+_PRESSURE = {"kPa": 1.0, "Pa": 1e-3, "MPa": 1e3, "bar": 100.0, "atm": 101.325}
+_ENERGY_PER_AMOUNT = {
+    "kJ/kmol": 1.0,
+    "kJ/kgmole": 1.0,
+    "J/mol": 1.0,
+    "kJ/mol": 1e3,
+    "cal/mol": 4.184,
+    "kcal/mol": 4184.0,
+    "kcal/kmol": 4.184,
+}
+"""Activation energy to kJ/kmol: the thermochemical calorie is 4.184 J exactly."""
+_TOKEN = re.compile(r"^([A-Za-z]+)(?:\^|\*\*)?(-?\d+(?:\.\d+)?)?$")
+
+
+def _dimensions(unit: str) -> tuple[tuple[float, float, float, float], float]:
+    """A unit text as exponents of (amount, length, time, pressure) and the factor to
+    (kmol, m, s, kPa). Raises ReactionStepError for a part no rule knows."""
+    text = unit.replace("**", "^").replace("·", " ").replace("*", " ").replace("(", " ").replace(")", " ")
+    text = text.replace(" ^", "^").replace("^ ", "^")
+    num, _, den = text.partition("/")
+    dims = [0.0, 0.0, 0.0, 0.0]
+    factor = 1.0
+    for part, sign in ((num, 1.0), (den, -1.0)):
+        for token in part.split():
+            if token == "1":
+                continue
+            match = _TOKEN.match(token)
+            if not match:
+                raise ReactionStepError(f"the unit {unit!r}: no rule reads {token!r}")
+            name, power = match.group(1), float(match.group(2) or 1.0)
+            if name in _LENGTH and match.group(2) is None and token[-1].isdigit():
+                power = float(token[-1])
+            power *= sign
+            if name in _AMOUNT:
+                dims[0] += power
+                factor *= _AMOUNT[name] ** power
+            elif name in _LITRE:
+                dims[1] += 3 * power
+                factor *= _LITRE[name] ** power
+            elif name in _LENGTH:
+                dims[1] += power
+                factor *= _LENGTH[name] ** power
+            elif name in _TIME:
+                dims[2] += power
+                factor *= _TIME[name] ** power
+            elif name in _PRESSURE:
+                dims[3] += power
+                factor *= _PRESSURE[name] ** power
+            else:
+                raise ReactionStepError(f"the unit {unit!r}: no rule reads {name!r}")
+    return (dims[0], dims[1], dims[2], dims[3]), factor
+
+
+def frequency_factor(value: float, unit: str, order_sum: float) -> tuple[str, float]:
+    """The basis that the unit of k0 implies and A in HYSYS's units: rate in kmol per m3
+    per s; on the concentration basis concentrations in kmol/m3, on the partial-pressure
+    basis pressures in kPa. A unit that fits neither basis is a named stop."""
+    dims, factor = _dimensions(unit)
+    n = order_sum
+    wanted = {
+        "concentration": (1.0 - n, 3.0 * n - 3.0, -1.0, 0.0),
+        "partial_pressure": (1.0, -3.0, -1.0, -n),
+    }
+    for basis, target in wanted.items():
+        if all(abs(a - b) < 1e-9 for a, b in zip(dims, target)):
+            return basis, float(value) * factor
+    raise ReactionStepError(
+        f"k0's unit {unit!r} fits neither the concentration nor the partial-pressure "
+        f"basis for an order sum of {n:g}: which basis and unit does the source give?"
+    )
+
+
+def activation_energy(value: float, unit: str) -> float:
+    """E in kJ/kmol: from E/R in K (times R), or from an energy per amount."""
+    if unit.strip() == "K":
+        return float(value) * R_GAS
+    key = unit.replace(" ", "")
+    if key in _ENERGY_PER_AMOUNT:
+        return float(value) * _ENERGY_PER_AMOUNT[key]
+    raise ReactionStepError(f"the activation term's unit {unit!r}: no rule converts it")
+
+
+# -- the law in HYSYS's values ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Law:
+    reaction: str
+    base: str
+    reactants: tuple[str, ...]
+    stoichiometry: tuple[float, ...]
+    forward_orders: tuple[float, ...]
+    reverse_orders: tuple[float, ...]
+    order_sum: float
+    basis: str
+    basis_code: int
+    basis_units: str
+    rate_units: str
+    A: float
+    E: float
+    beta: float
+    A_reverse: float
+    E_reverse: float
+    beta_reverse: float
+    phase: int
+
+    def arrhenius(self) -> tuple[tuple[str, float], ...]:
+        return (
+            ("ForwardFrequencyFactor", self.A),
+            ("ForwardActivationEnergy", self.E),
+            ("ForwardTemperatureExponent", self.beta),
+            ("ReverseFrequencyFactor", self.A_reverse),
+            ("ReverseActivationEnergy", self.E_reverse),
+            ("ReverseTemperatureExponent", self.beta_reverse),
+        )
+
+    def written(self) -> dict[str, Any]:
+        values = {
+            "ReactantStoichCoefValue": self.stoichiometry,
+            "ComponentForwardOrderValue": self.forward_orders,
+            "ComponentReverseOrderValue": self.reverse_orders,
+            "Basis": self.basis_code,
+            "ReactionPhase": self.phase,
+            **dict(self.arrhenius()),
+        }
+        return {member: values[member] for member in LAW_MEMBERS}
+
+    def rate(self, T_K: float, P_kPa: float, fractions: Mapping[str, float], density: float | None) -> float:
+        """The forward rate at a state, kmol per m3 per s (the law as HYSYS takes it)."""
+        if self.basis == "concentration":
+            if density is None:
+                raise ReactionStepError("the concentration basis needs the molar density")
+            scale = density
+        else:
+            scale = P_kPa
+        r = self.A * math.exp(-self.E / (R_GAS * T_K)) * (T_K**self.beta if self.beta else 1.0)
+        for name, order in zip(self.reactants, self.forward_orders):
+            if order:
+                r *= (max(fractions.get(name, 0.0), 0.0) * scale) ** order
+        return r
+
+
+def build_law(reaction: Reaction) -> Law:
+    """The user's kinetic reaction as HYSYS's values, on the basis its k0 unit gives."""
+    problems: list[str] = []
+    kin = reaction.kinetics
+    if reaction.type != "kinetic" or kin is None:
+        raise ReactionStepError(f"{reaction.name}: the step builds kinetic reactions only")
+    if kin.regime not in GAS_REGIMES:
+        problems.append(f"{reaction.name}: regime {kin.regime!r}: is the reaction in the gas phase?")
+    if kin.rate_basis not in RATE_VOLUMES:
+        problems.append(
+            f"{reaction.name}: rate per {kin.rate_basis!r}: no rule yet (the step takes a "
+            "law per bed or reactor volume)"
+        )
+    sets = {p.id: p for p in kin.parameter_sets}
+    nominal = sets.get(kin.nominal)
+    if nominal is None:
+        raise ReactionStepError(problems + [f"{reaction.name}: no parameter set {kin.nominal!r}"])
+    orders = {str(k): float(v) for k, v in kin.orders.items()}
+    order_sum = math.fsum(orders.values())
+    activation = [k for k, c in nominal.constants.items() if c.unit.strip() == "K" or c.unit.replace(" ", "") in _ENERGY_PER_AMOUNT]
+    exponent = [k for k, c in nominal.constants.items() if k == "beta" and c.unit.strip() in ("", "1")]
+    others = [k for k in nominal.constants if k not in activation and k not in exponent]
+    if len(activation) != 1 or len(others) != 1:
+        problems.append(
+            f"{reaction.name}: the set {nominal.id!r} must hold one frequency factor and one "
+            f"activation term in K or an energy per amount (found {sorted((k, c.unit) for k, c in nominal.constants.items())}): which constant is which, in which unit?"
+        )
+    if any(name not in reaction.stoichiometry for name in orders):
+        problems.append(f"{reaction.name}: an order names a species outside the reaction")
+    if problems:
+        raise ReactionStepError(problems)
+    k0 = nominal.constants[others[0]]
+    basis, a = frequency_factor(k0.value, k0.unit, order_sum)
+    act = nominal.constants[activation[0]]
+    energy = activation_energy(act.value, act.unit)
+    beta = float(nominal.constants[exponent[0]].value) if exponent else 0.0
+    base = reaction.base_component
+    reactants = (base, *(n for n in reaction.stoichiometry if n != base))
+    units = BASIS_UNITS[basis]
+    return Law(
+        reaction=reaction.name,
+        base=base,
+        reactants=reactants,
+        stoichiometry=tuple(float(reaction.stoichiometry[n]) for n in reactants),
+        forward_orders=tuple(orders.get(n, 0.0) for n in reactants),
+        reverse_orders=tuple(0.0 for _ in reactants),
+        order_sum=order_sum,
+        basis=basis,
+        basis_code=BASIS_CODES[basis],
+        basis_units=units[0],
+        rate_units=units[1],
+        A=a,
+        E=energy,
+        beta=beta,
+        A_reverse=0.0,
+        E_reverse=energy,
+        beta_reverse=0.0,
+        phase=VAPOUR_PHASE,
+    )
+
+
+# -- the D0 record: the reactors and their beds ---------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Bed:
+    name: str
+    unit_id: str
+    inlet: str
+    outlet: str
+
+
+def reactor_beds(d0_record: Mapping[str, Any]) -> dict[str, tuple[Bed, ...]]:
+    """Per reactor unit id, its plug-flow beds in flow order (the order of the objects of
+    D0's substitution, which D0 builds from the feed to the product)."""
+    out: dict[str, tuple[Bed, ...]] = {}
+    for sub in (d0_record.get("completion") or {}).get("substitute_units") or ():
+        beds = [
+            Bed(o["hysys_name"], str(sub["unit_id"]), (o.get("feeds") or [""])[0], (o.get("products") or [""])[0])
+            for o in sub.get("objects") or ()
+            if o.get("type") == PFR_TYPE
+        ]
+        if beds:
+            out[str(sub["unit_id"])] = tuple(beds)
+    return out
+
+
+def _one_reactor(d0_record: Mapping[str, Any]) -> tuple[str, tuple[Bed, ...]]:
+    """The one reactor the step takes, with its beds in flow order. A named stop where the D0 record holds more than
+    one reactor, or no plug-flow bed (:data:`NO_BED`: ``met`` is never true for an empty list of beds)."""
+    groups = reactor_beds(d0_record)
+    if len(groups) > 1:
+        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
+    if not groups or not any(groups.values()):
+        raise ReactionStepError(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true "
+                                "for an empty list of beds)")
+    [(unit_id, beds)] = groups.items()
+    return unit_id, beds
+
+
+def load_defaults(path: str | Path = DEFAULTS_PATH) -> dict[str, dict[str, str]]:
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = {row["id"]: row for row in csv.DictReader(handle)}
+    for row_id, row in rows.items():
+        if row.get("label") != "DEFAULT" or not (row.get("source") or "").strip():
+            raise ValueError(f"step_defaults.csv row {row_id!r} is not labelled DEFAULT with a source")
+    return rows
+
+
+def _number(rows: Mapping[str, Mapping[str, str]], row_id: str) -> float:
+    return float(rows[row_id]["value"])
+
+
+def _budget_min(rows: Mapping[str, Mapping[str, str]]) -> int:
+    """The row BED-TRIALS-MIN: a whole number from 1 to the row BED-TRIALS-MAX; a named stop where it holds none."""
+    try:
+        least, most = (float(rows[row]["value"]) for row in (BUDGET_MIN_ROW, "BED-TRIALS-MAX"))
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {BUDGET_MIN_ROW}: no number, or no row BED-TRIALS-MAX "
+                                f"({type(error).__name__})") from error
+    if not (math.isfinite(least) and least == int(least) and 1 <= least <= most):
+        raise ReactionStepError(f"step_defaults.csv row {BUDGET_MIN_ROW}: {least!r} is not a whole number from 1 to "
+                                f"the row BED-TRIALS-MAX ({most:g})")
+    return int(least)
+
+
+def _budget(params: Mapping[str, Any], rows: Mapping[str, Mapping[str, str]]) -> int:
+    """The trial budget of each bed's search: the ``trial_budget`` given, else the row BED-TRIALS, raised to the row
+    BED-TRIALS-MIN where it is lower. With fewer trials the rule that meets a bed short of its band cannot hold where
+    the exit first comes closer by more than BED-SIZE-TOL-K: it needs one trial that brings the exit closer so, and
+    two more that show it levelled (:func:`_why_short`). Each bed's result names the budget its search had
+    (``trial_budget``)."""
+    return max(int(params.get("trial_budget") or _number(rows, "BED-TRIALS")), _budget_min(rows))
+
+
+def _passes_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
+    try:
+        cap = float(rows[PASSES_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {PASSES_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(cap) and cap == int(cap) and cap >= 1):
+        raise ReactionStepError(f"step_defaults.csv row {PASSES_ROW}: {cap!r} is not a whole number of at least 1")
+    return int(cap)
+
+
+def _pass_time_margin(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-PASS-TIME-MARGIN: a number of at least :data:`PASS_TIME_MIN` (rule 24); a named stop where it
+    holds none."""
+    try:
+        margin = float(rows[PASS_TIME_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {PASS_TIME_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(margin) and margin >= PASS_TIME_MIN):
+        raise ReactionStepError(f"step_defaults.csv row {PASS_TIME_ROW}: {margin!r} is not a number of at least "
+                                f"{PASS_TIME_MIN:g} (rule 24)")
+    return margin
+
+
+def _volume_ratio(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-VOLUME-MAX-RATIO: a number above 1, how many times its first volume a bed's sizing may try at
+    most; a named stop where it holds none."""
+    try:
+        ratio = float(rows[VOLUME_RATIO_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {VOLUME_RATIO_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(ratio) and ratio > 1.0):
+        raise ReactionStepError(f"step_defaults.csv row {VOLUME_RATIO_ROW}: {ratio!r} is not a number above 1")
+    return ratio
+
+
+def _time_left(io: Any) -> Callable[[], Any] | None:
+    """The caller's clock for mode ``closed_loop``: the door's ``time_left`` (a function that gives the seconds left
+    before the caller's deadline), where the caller's door holds one; else None (no pass is held back for time)."""
+    fn = getattr(getattr(io.block, "door", None), "time_left", None)
+    return fn if callable(fn) else None
+
+
+def _seconds_left(time_left: Callable[[], Any]) -> float | None:
+    """The seconds left that the door's ``time_left`` gives: any number, a negative one or -inf past the deadline;
+    None where it gives no number (or nan), and then no pass is held back for time. An error of ``time_left`` itself
+    is the caller's and ends the step as any error does."""
+    value = time_left()
+    try:
+        left = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(left) else left
+
+
+def _trace(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-BASE-TRACE: a mole fraction from 0 up to 1, 1 not included; a named stop where it holds none."""
+    try:
+        value = float(rows[TRACE_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {TRACE_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(value) and 0.0 <= value < 1.0):
+        raise ReactionStepError(f"step_defaults.csv row {TRACE_ROW}: {value!r} is not a mole fraction from 0 up to 1")
+    return value
+
+
+def check_params(
+    params: Mapping[str, Any], d0_record: Mapping[str, Any], reactions: Sequence[Reaction],
+    *, defaults: Mapping[str, Mapping[str, str]] | None = None, mode: str = "build",
+    max_passes: int | None = None,
+) -> list[str]:
+    """The problems of a parameter set (empty: valid). Mode ``build``: ``params`` holds
+    ``beds`` (bed name to ``volume_m3``, ``diameter_m``, ``pressure_drop_kPa``,
+    ``segments``, each optional) and ``trial_budget``; a value left out keeps HYSYS's own
+    or takes the first-volume rule. Mode ``closed_loop``: ``params`` holds only
+    ``trial_budget`` (each bed keeps its geometry) and, from the caller, ``volume_reference_m3``
+    (bed name to a number above 0, :data:`REFERENCE_KEY`); ``max_passes``, set by the caller's
+    part, is a whole number from 1 to the row BED-PASSES-MAX; the row BED-PASS-TIME-MARGIN
+    must hold a number of at least 3 (rule 24). In both modes the row BED-VOLUME-MAX-RATIO must hold a number
+    above 1. A ``trial_budget`` from 1 to
+    the row BED-TRIALS-MAX is valid; one below the row BED-TRIALS-MIN is raised to it when
+    the step runs (:func:`_budget`)."""
+    rows = load_defaults() if defaults is None else defaults
+    problems: list[str] = []
+    if mode not in MODES:
+        return [f"mode {mode!r} is not one of {MODES}"]
+    if not isinstance(params, Mapping):
+        return ["params: not an object"]
+    keys = PARAM_KEYS if mode == "build" else CLOSED_LOOP_KEYS
+    problems += [f"params: unknown key {k!r}" + (" (mode closed_loop keeps each bed's geometry; beds are given in mode build)"
+                                                 if k == "beds" else "") for k in params if k not in keys]
+    if mode == "build" and max_passes is not None:
+        problems.append("max_passes: only mode closed_loop sizes in passes")
+    if mode == "closed_loop":
+        try:
+            cap = _passes_cap(rows)
+            if max_passes is not None and (isinstance(max_passes, bool) or not isinstance(max_passes, int)
+                                           or not 1 <= max_passes <= cap):
+                problems.append(f"max_passes: {max_passes!r} is not a whole number from 1 to {cap} (row {PASSES_ROW})")
+        except ReactionStepError as error:
+            problems += list(error.problems)
+        try:
+            _pass_time_margin(rows)
+        except ReactionStepError as error:
+            problems += list(error.problems)
+    for row_reader in (_trace, _budget_min, _volume_ratio):
+        try:
+            row_reader(rows)
+        except ReactionStepError as error:
+            problems += list(error.problems)
+    beds = {b.name for group in reactor_beds(d0_record).values() for b in group}
+    if not beds:
+        problems.append(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true for an "
+                        "empty list of beds)")
+    given = params.get(REFERENCE_KEY) if mode == "closed_loop" else None
+    if given is not None and not isinstance(given, Mapping):
+        problems.append(f"{REFERENCE_KEY}: not an object of bed name to volume")
+    for name, value in (given.items() if isinstance(given, Mapping) else ()):
+        where = f"{REFERENCE_KEY}.{name}"
+        if name not in beds:
+            problems.append(f"{where}: not a plug-flow bed of the D0 record")
+        elif value is not None and (isinstance(value, bool) or not isinstance(value, int | float)
+                                    or not math.isfinite(value) or not value > 0):
+            problems.append(f"{where}: not a number above 0")
+    for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
+        if name not in beds:
+            problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
+            continue
+        if not isinstance(values, Mapping):
+            problems.append(f"beds.{name}: not an object")
+            continue
+        for key, value in values.items():
+            where = f"beds.{name}.{key}"
+            if key not in BED_KEYS:
+                problems.append(f"{where}: unknown key")
+            elif value is None:
+                continue
+            elif isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+                problems.append(f"{where}: not a number")
+            elif key == "segments" and (value != int(value) or not 1 <= value <= _number(rows, "PFR-SEGMENTS-MAX")):
+                problems.append(f"{where}: a whole number from 1 to {rows['PFR-SEGMENTS-MAX']['value']}")
+            elif key == "pressure_drop_kPa" and value < 0:
+                problems.append(f"{where}: below 0")
+            elif key in ("volume_m3", "diameter_m") and value <= 0:
+                problems.append(f"{where}: not above 0")
+    budget = params.get("trial_budget")
+    if budget is not None and (
+        isinstance(budget, bool) or not isinstance(budget, int) or not 1 <= budget <= _number(rows, "BED-TRIALS-MAX")
+    ):
+        problems.append(f"trial_budget: a whole number from 1 to {rows['BED-TRIALS-MAX']['value']}")
+    order = list(d0_record.get("component_order") or ())
+    for reaction in reactions:
+        try:
+            build_law(reaction)
+        except ReactionStepError as error:
+            problems += list(error.problems)
+        missing = [n for n in reaction.stoichiometry if n not in order]
+        if missing:
+            problems.append(f"{reaction.name}: species {missing} are not in the D0 record's components")
+    return problems
+
+
+# -- the first-volume rule ---------------------------------------------------------------------
+
+
+def first_volume(laws: Sequence[Law], inlet: Mapping[str, Any]) -> float:
+    """Rule ``first_volume_inlet_rate``: the smallest F / r over the reactions, F the base
+    component's molar flow into the bed (kmol/s) and r the law's rate at the inlet state
+    (kmol per m3 per s): the volume in which the inlet rate would use up the base fed."""
+    flows = inlet["flows"]
+    total = sum(flows.values())
+    if not total > 0:
+        raise ReactionStepError("the bed's inlet has no flow")
+    fractions = {k: v / total for k, v in flows.items()}
+    volumes = []
+    for law in laws:
+        fed = flows.get(law.base, 0.0)
+        r = law.rate(inlet["T_C"] + 273.15, inlet["P_kPa"], fractions, inlet.get("molar_density"))
+        if fed > 0 and r > 0:
+            volumes.append(fed / r)
+    if not volumes:
+        raise ReactionStepError("no reaction runs at the bed's inlet: which first volume?")
+    return min(volumes)
+
+
+def _no_reaction(inlet: Mapping[str, Any], laws: Sequence[Law], trace: float) -> str | None:
+    """Whether a reaction can be read in a bed from what its inlet holds (reads nothing). ``none``: every reaction's
+    base component lies at or below the trace (its mole fraction at most ``trace``, the row BED-BASE-TRACE): each
+    reaction uses up its base component, one of its reactants, so none can run, and the bed's exit stays where it is at
+    every volume. ``first_absent``: the first reaction's base component, on which the step reads the conversion, lies at
+    or below it while another reaction's lies above it. None otherwise, and where the inlet's flows are not known or it
+    has no flow."""
+    flows = inlet.get("flows")
+    total = sum(flows.values()) if flows else 0.0
+    if not total > 0:
+        return None
+    above = {c: (flows.get(c) or 0.0) > trace * total for c in dict.fromkeys(law.base for law in laws)}
+    if not any(above.values()):
+        return "none"
+    return None if above[laws[0].base] else "first_absent"
+
+
+def _conversion(read: Mapping[str, Any], laws: Sequence[Law], trace: float) -> float | None:
+    """The bed's conversion of the first reaction's base component, where the bed reads known and its inlet holds more
+    than a trace of it (a mole fraction above ``trace``); None otherwise."""
+    if not read["known"]:
+        return None
+    base, flows = laws[0].base, read["inlet"]["flows"]
+    fed = flows.get(base) or 0.0
+    if not fed > trace * sum(flows.values()):
+        return None
+    return 1.0 - read["outlet"]["flows"][base] / fed
+
+
+def _reacted(conversion: float | None, full: float) -> bool:
+    """A bed reacted when it converted at least 1 - BED-CONV-FULL of the first reaction's base component."""
+    return conversion is not None and conversion >= 1.0 - full
+
+
+# -- the COM part, through the door's block -------------------------------------------------------
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, list | tuple) and isinstance(b, list | tuple):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    try:
+        a, b = float(a), float(b)
+    except (TypeError, ValueError):
+        return a == b
+    return abs(a - b) <= READ_BACK_REL_TOL * max(1.0, abs(b))
+
+
+def _names(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return [str(v) for v in value]
+
+
+def _known(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if number == SENTINEL or not math.isfinite(number) else number
+
+
+_SERVER_GONE = frozenset({-2147023170, -2147023174, -2147417848})
+"""RPC_S_CALL_FAILED, RPC_S_SERVER_UNAVAILABLE, RPC_E_DISCONNECTED: the server is gone."""
+
+
+def _server_gone(error: BaseException) -> bool:
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return getattr(error, "hresult", None) in _SERVER_GONE or scode in _SERVER_GONE
+
+
+_DISP_E_EXCEPTION, _E_FAIL = -2147352567, -2147467259
+
+
+def _unset(error: BaseException) -> bool:
+    """HYSYS's answer to the get of a value it does not hold yet: DISP_E_EXCEPTION carrying E_FAIL. Seen on HYSYS V11
+    for the diameter of a new plug-flow bed (R-S1's try P7-3), where a written value reads back."""
+    info = getattr(error, "excepinfo", None)
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return getattr(error, "hresult", None) == _DISP_E_EXCEPTION and scode == _E_FAIL
+
+
+def _read_or_unset(io: _Steps, label: str, fn: Callable[[], Any], name: str) -> Any:
+    """A bed value HYSYS may not hold yet: the error of an unset value reads as None (the builder agent's value or the
+    default row then applies); every other error passes through."""
+    try:
+        return io.call(label, fn, name=name)
+    except Exception as error:  # noqa: BLE001 - only the unset answer is taken; the rest is raised again
+        if _unset(error):
+            return None
+        raise
+
+
+class _Steps:
+    """The step's calls, each through ``block.call`` with its registry id; the solver held and released only through
+    the block; the state that an error must undo (an open basis change, a held solver) is tracked here."""
+
+    def __init__(self, block: Any) -> None:
+        self.block = block
+        self.case = block.case
+        self.held = False
+        self.in_change = False
+        self.bm: Any = None
+        self.writes = 0
+
+    def call(self, label: str, fn: Callable[[], Any], **record: Any) -> Any:
+        return self.block.call(label, fn, {"step": STEP, **record})
+
+    def put(self, obj: Any, kind: str, member: str, value: Any, *, source: str, ref: str, unit: str = "",
+            label: str | None = None, **record: Any) -> Any:
+        self.writes += 1
+        self.call(label or f"{kind}.{member}.put", lambda: setattr(obj, member, value), object_kind=kind,
+                  member=member, access="put", value=value, unit=unit, source=source, ref=ref, **record)
+        back = self.call(f"{kind}.{member}.get", lambda: getattr(obj, member), **record)
+        back = tuple(back) if isinstance(back, list | tuple) else back
+        if not _same(back, value):
+            raise ReactionStepError(f"{record.get('name', kind)}.{member}: read back {back!r} after {value!r}")
+        return back
+
+    def hold(self) -> None:
+        self.block.hold()
+        self.held = True
+
+    def release(self) -> Any:
+        # marked first, as in the recycle step: the door gives up its hold before the solve, so a release that
+        # raises (its deadline, a COM error) is not started a second time by undo
+        self.held = False
+        return self.block.release()
+
+    def managers(self) -> tuple[Any, Any, Any]:
+        """Fresh handles: the basis manager, the reaction package manager, the fluid package."""
+        bm = self.call("simulation_case.BasisManager.get", lambda: self.case.BasisManager)
+        rpm = self.call("simulation_case.BasisManager.ReactionPackageManager.get", lambda: bm.ReactionPackageManager)
+        package = self.call("basis_manager.FluidPackages.Item.get", lambda: bm.FluidPackages.Item(0))
+        self.bm = bm
+        return bm, rpm, package
+
+    def start_change(self, bm: Any) -> None:
+        self.call("basis_manager.StartBasisChange.call", lambda: bm.StartBasisChange())
+        self.in_change = True
+
+    def end_change(self, bm: Any) -> None:
+        self.call("basis_manager.EndBasisChange.call", lambda: bm.EndBasisChange())
+        self.in_change = False
+
+    def undo(self) -> dict[str, Any]:
+        """After an error: end an open basis change and release a held solver; says what happened."""
+        done: dict[str, Any] = {}
+        if self.in_change and self.bm is not None:
+            try:
+                self.end_change(self.bm)
+                done["basis_change_ended"] = True
+            except Exception as error:  # noqa: BLE001
+                done["basis_change_ended"] = f"{type(error).__name__}: {error}"
+        if self.held:
+            try:
+                self.release()
+                done["released"] = True
+            except Exception as error:  # noqa: BLE001
+                done["released"] = f"{type(error).__name__}: {error}"
+        return done
+
+    def operation(self, name: str) -> Any:
+        fs = self.call("simulation_case.Flowsheet.get", lambda: self.case.Flowsheet)
+        return self.call("flowsheet.Operations.Item.get", lambda: fs.Operations.Item(name), name=name)
+
+    def stream(self, name: str) -> Any:
+        fs = self.call("simulation_case.Flowsheet.get", lambda: self.case.Flowsheet)
+        return self.call("collection.Item.get", lambda: fs.MaterialStreams.Item(name), name=name, collection="flowsheet.MaterialStreams")
+
+    def state(self, name: str, order: Sequence[str], density: bool) -> dict[str, Any]:
+        s = self.stream(name)
+        out: dict[str, Any] = {
+            "T_C": _known(self.call("material_stream.Temperature.GetValue.call", lambda: s.Temperature.GetValue("C"), name=name)),
+            "P_kPa": _known(self.call("material_stream.Pressure.GetValue.call", lambda: s.Pressure.GetValue("kPa"), name=name)),
+        }
+        flows = self.call("material_stream.ComponentMolarFlowValue.get", lambda: s.ComponentMolarFlowValue, name=name)
+        values = [_known(v) for v in (flows or ())]
+        out["flows"] = dict(zip(order, values)) if len(values) == len(order) and None not in values else None
+        if density:
+            out["molar_density"] = _known(self.call("material_stream.MolarDensity.GetValue.call", lambda: s.MolarDensity.GetValue("kgmole/m3"), name=name))
+        out["known"] = None not in (out["T_C"], out["P_kPa"]) and out["flows"] is not None and (not density or out["molar_density"] is not None)
+        return out
+
+
+def _set_name(unit_id: str) -> str:
+    return f"{unit_id} kinetic set"
+
+
+def run(
+    block: Any,
+    d0_record: Mapping[str, Any],
+    reactions: Sequence[Reaction],
+    params: Mapping[str, Any],
+    *,
+    limits: Sequence[Limit] = (),
+    defaults: Mapping[str, Mapping[str, str]] | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    mode: str = "build",
+    max_passes: int | None = None,
+) -> dict[str, Any]:
+    """The step (STRUCTURE.md section 8). Returns the record of STRUCTURE.md 4.6 (``step``, ``params``, ``result``,
+    ``ok``, ``seconds``, ``error``); the caller writes it. ``mode`` (fixed by the caller's part): ``build`` builds
+    the set and sizes the beds; ``closed_loop`` sizes the existing beds in passes, at most ``max_passes`` (default:
+    the row BED-PASSES-MAX), a further pass only where the seconds left that the caller's door gives (``time_left``)
+    hold the row BED-PASS-TIME-MARGIN times the longest pass so far (``clock``). ``ok`` is the result's ``met``.
+    After an error the step ends an open basis change and
+    releases a held solver; ``error.case_changed`` says that the case may hold writes of the step (a value put, or
+    the reaction set that mode build added and the reactions after it; counted before the call, since a call that
+    raises may still have acted: reset it to the checkpoint), and ``error.fatal`` that the case cannot be used
+    (HYSYS gone, or the undo failed)."""
+    begun = clock()
+    record: dict[str, Any] = {"step": STEP, "params": dict(params) if isinstance(params, Mapping) else params,
+                              "result": None, "ok": False, "seconds": 0.0, "error": None}
+    rows = load_defaults() if defaults is None else defaults
+    problems = check_params(params, d0_record, reactions, defaults=rows, mode=mode, max_passes=max_passes)
+    called = {"mode": mode, "max_passes": max_passes}  # a record with no result still says how the part called it
+    if problems:
+        record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False, **called}
+        record["seconds"] = round(clock() - begun, 6)
+        return record
+    io = _Steps(block)
+    progress: dict[str, list[dict[str, Any]]] = {"passes": [], "trials": []}  # kept when an error ends the step
+    try:
+        if mode == "closed_loop":
+            cap = _passes_cap(rows) if max_passes is None else int(max_passes)
+            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap, progress,
+                                                    clock=clock)
+        else:
+            record["result"] = _execute(io, d0_record, reactions, params, limits, rows, progress)
+        record["ok"] = bool(record["result"]["met"])
+    except Exception as error:  # noqa: BLE001 - recorded; the caller decides
+        gone = _server_gone(error) or any(c.__name__ in SESSION_ERRORS for c in type(error).__mro__)
+        undo = {} if gone else io.undo()
+        if isinstance(error, ReactionStepError):
+            record["error"] = {"class": "stop", "problems": list(error.problems)}
+        else:
+            record["error"] = {"class": type(error).__name__, "text": str(error)}
+        record["error"].update(fatal=gone or any(v is not True for v in undo.values()), undo=undo, case_changed=io.writes > 0,
+                               progress=progress, **called)
+    record["seconds"] = round(clock() - begun, 6)
+    return record
+
+
+def _execute(
+    io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
+    limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], progress: dict[str, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    unit_id, beds = _one_reactor(d0_record)
+    laws = [build_law(r) for r in reactions]
+    order = list(d0_record["component_order"])
+    set_name = _set_name(unit_id)
+    bed_params = params.get("beds") or {}
+    budget = _budget(params, rows)
+    ratio = _volume_ratio(rows)
+    tol = _number(rows, "BED-SIZE-TOL-K")
+    full = _number(rows, CONV_ROW)
+    trace = _trace(rows)
+    target = _target(limits, unit_id)
+    density = any(law.basis == "concentration" for law in laws)
+    # 1. the start reads, solver free
+    bm, rpm, package = io.managers()
+    components = _names(io.call("fluid_package.Components.Names.get", lambda: package.Components.Names))
+    if components != order:
+        raise ReactionStepError(f"the package lists the components {components}, not the D0 record's order {order}")
+    if set_name in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
+        # amendment 59, 59.2: refused, not resized (sizing an existing set is mode closed_loop's); the text says what
+        # a reset takes back, and orders none (the advising session's finding of Fri 4 Dec: a refusal leaves the case
+        # as it was), and what a given volume does (``_size``: a search runs only with a limit and a known start)
+        raise ReactionStepError(
+            f"the case already holds a reaction set named {set_name!r}: mode build makes its set once per case, so "
+            "this call changed nothing, and the beds keep what the earlier build gave them. A reset to the part's "
+            "last checkpoint takes the case back to that checkpoint: where it came before the earlier build, the "
+            "set is gone after it, and one call of mode build, after any write the new build needs, builds it again "
+            "with every bed value it gives. When a bed has a limit and solves at its given volume_m3, a search by "
+            "trial starts there and, unless its exit already lies in the band next to the limit, tries other "
+            "volumes (a larger trial_budget lets it try more); the bed ends at the trial whose exit comes nearest "
+            "the limit without passing it (where its exit levels off short of the band, at the smallest volume "
+            "tried whose exit lies within the tolerance of that one), or at the last trial when no trial stays "
+            "within it. Without a limit, or when the bed does not solve at that volume, the bed keeps it."
+        )
+    present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
+    clash = [law.reaction for law in laws if law.reaction in present]
+    if clash:
+        raise ReactionStepError(f"the case already holds reactions named {clash}")
+    held, ops = {}, {}
+    for bed in beds:
+        op = ops[bed.name] = io.operation(bed.name)
+        held[bed.name] = {
+            "tubes": io.call("pfr.NumberOfTubes.get", lambda op=op: op.NumberOfTubes, name=bed.name),
+            "void_fraction": io.call("pfr.VoidFraction.get", lambda op=op: op.VoidFraction, name=bed.name),
+            "segments": io.call("pfr.NumberOfSegments.get", lambda op=op: op.NumberOfSegments, name=bed.name),
+            "diameter_m": _read_or_unset(io, "pfr.TubeDiameterValue.get", lambda op=op: op.TubeDiameterValue, bed.name),
+            "pressure_drop_kPa": _read_or_unset(io, "pfr.PressureDropValue.get", lambda op=op: op.PressureDropValue,
+                                                bed.name),
+        }
+        if _known(held[bed.name]["void_fraction"]) != 1.0:
+            raise ReactionStepError(f"{bed.name}: the void fraction reads {held[bed.name]['void_fraction']!r}, not 1: the law's volume is not the bed's")
+    # the first volumes before any write, so that a reactor whose first bed holds no base component stops with the
+    # case as it was (the review of (b), its finding 2)
+    first, given_beds, previous_beds = _first_volumes(io, laws, beds, bed_params, order, density, trace)
+    for bed in beds:
+        wanted = (bed_params.get(bed.name) or {}).get("segments")
+        if wanted is not None and not _same(held[bed.name]["segments"], wanted):
+            io.put(ops[bed.name], "pfr", "NumberOfSegments", int(wanted), source="llm", ref=f"params.beds.{bed.name}.segments",
+                   name=bed.name)
+            io.block.wait_idle()
+    # 2. the reaction set, one basis change under the hold
+    io.hold()
+    io.start_change(bm)
+    io.writes += 1  # the set and the reactions added stay in the case after the undo, as the values put do
+    rset = io.call("reaction_package_manager.ReactionSets.Add.call", lambda: rpm.ReactionSets.Add(set_name), name=set_name)
+    for law in laws:
+        sheet = f"reactions.json:{law.reaction}"
+        rxn = io.call("reaction_package_manager.Reactions.Add.call", lambda law=law: rpm.Reactions.Add(law.reaction, "kineticrxn"), name=law.reaction)
+        for species in law.reactants:
+            io.call("kinetic_reaction.Reactants.Add.call", lambda s=species: rxn.Reactants.Add(s), name=species)
+        for member in LAW_MEMBERS[:3]:
+            io.put(rxn, "kinetic_reaction", member, law.written()[member], source="answer", ref=sheet, name=law.reaction)
+        io.call("reaction_set.ActiveReactions.Add.call", lambda law=law: rset.ActiveReactions.Add(law.reaction), name=law.reaction)
+        if law.reaction not in _names(io.call("reaction_set.ActiveReactions.Names.get", lambda: rset.ActiveReactions.Names)):
+            raise ReactionStepError(f"{law.reaction}: not active after ActiveReactions.Add")
+        for member in LAW_MEMBERS[1:3]:
+            again = io.call(f"kinetic_reaction.{member}.get", lambda m=member: getattr(rxn, m), name=law.reaction)
+            if not _same(tuple(again or ()), law.written()[member]):
+                io.put(rxn, "kinetic_reaction", member, law.written()[member], source="answer", ref=sheet, name=law.reaction)
+        io.put(rxn, "kinetic_reaction", "Basis", law.basis_code, source="rule", ref="basis_from_the_unit_of_k0",
+               label="kinetic_reaction.Basis.put" if law.basis_code == 2 else "kinetic_reaction.Basis.put.2", name=law.reaction)
+        units = (
+            str(io.call("kinetic_reaction.BasisUnits.get", lambda: rxn.BasisUnits, name=law.reaction)),
+            str(io.call("kinetic_reaction.RateUnits.get", lambda: rxn.RateUnits, name=law.reaction)),
+        )
+        if units != (law.basis_units, law.rate_units):
+            raise ReactionStepError(f"{law.reaction}: BasisUnits and RateUnits read {units}, not {(law.basis_units, law.rate_units)}")
+        for member, value in law.arrhenius():
+            io.put(rxn, "kinetic_reaction", member, value, source="answer", ref=sheet, name=law.reaction)
+        io.put(rxn, "kinetic_reaction", "ReactionPhase", law.phase, source="rule", ref="gas_phase_from_the_regime", name=law.reaction)
+    io.call("reaction_set.AssociateFluidPackage.call", lambda: rset.AssociateFluidPackage(package), name=set_name)
+    io.end_change(bm)
+    bm, rpm, package = io.managers()  # fresh handles after EndBasisChange
+    for label, fn in (
+        ("fluid_package.ReactionPackage.ReactionSets.Names.get", lambda: package.ReactionPackage.ReactionSets.Names),
+        ("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names),
+    ):
+        if set_name not in _names(io.call(label, fn)):
+            raise ReactionStepError(f"after EndBasisChange the set {set_name!r} is not listed ({label})")
+    # 3. every bed, still held: its geometry, then the set through the Add handle (D1's order)
+    geometry = {}
+    for bed in beds:
+        op = io.operation(bed.name)
+        given = (bed_params.get(bed.name) or {}).get("volume_m3") is not None
+        rule = PREVIOUS_VOLUME_RULE if bed.name in previous_beds else FIRST_VOLUME_RULE
+        geometry[bed.name] = _geometry(io, op, bed, bed_params.get(bed.name) or {}, held[bed.name], first[bed.name], given, rows,
+                                       rule)
+        io.writes += 1
+        io.call("pfr.ReactionSet.put", lambda op=op: setattr(op, "ReactionSet", rset), object_kind="pfr", member="ReactionSet",
+                access="put", value=set_name, unit="", source="repair", ref="reaction_set_attach", name=bed.name)
+        ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
+        if str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name)) != set_name:
+            raise ReactionStepError(f"{bed.name}: the reaction set does not read back")
+    timing = io.release()
+    # 4. after the first release, through fresh handles: the law, its reactants, base component and units, each bed's set
+    bm, rpm, package = io.managers()
+    after = {}
+    for law in laws:
+        fresh = io.call("reaction_package_manager.Reactions.Item.get", lambda law=law: rpm.Reactions.Item(law.reaction), name=law.reaction)
+        seen = {m: io.call(f"kinetic_reaction.{m}.get", lambda m=m: getattr(fresh, m), name=law.reaction) for m in LAW_MEMBERS}
+        wrong = [m for m, v in seen.items() if not _same(tuple(v) if isinstance(v, list | tuple) else v, law.written()[m])]
+        reactants = _names(io.call("kinetic_reaction.Reactants.Names.get", lambda: fresh.Reactants.Names, name=law.reaction))
+        base = str(io.call("kinetic_reaction.BaseComponent.get", lambda: fresh.BaseComponent, name=law.reaction))
+        units = (str(io.call("kinetic_reaction.BasisUnits.get", lambda: fresh.BasisUnits, name=law.reaction)),
+                 str(io.call("kinetic_reaction.RateUnits.get", lambda: fresh.RateUnits, name=law.reaction)))
+        if reactants != list(law.reactants):
+            wrong.append(f"Reactants {reactants}")
+        if base != law.base:
+            wrong.append(f"BaseComponent {base!r}")
+        if units != (law.basis_units, law.rate_units):
+            wrong.append(f"units {units}")
+        if wrong:
+            raise ReactionStepError(f"{law.reaction}: after the release {wrong} do not read as written")
+        after[law.reaction] = {**{m: (list(v) if isinstance(v, list | tuple) else v) for m, v in seen.items()},
+                               "Reactants": reactants, "BaseComponent": base}
+    for bed in beds:
+        op = io.operation(bed.name)
+        ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
+        if str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name)) != set_name:
+            raise ReactionStepError(f"{bed.name}: after the release its reaction set does not read {set_name!r}")
+    # 5. each bed sized by trial in flow order; a later bed whose inlet holds at most a trace of every base component
+    # keeps the first volume of the bed before it, written in 3 (no first volume follows from a rate there)
+    results = []
+    reacted = False
+    for i, bed in enumerate(beds):
+        if i and bed.name not in given_beds:
+            inlet = io.state(bed.inlet, order, density)
+            if inlet["known"] and _no_reaction(inlet, laws, trace) != "none":
+                first[bed.name] = first_volume(laws, inlet)
+                geometry[bed.name] = _rewrite_volume(io, bed, geometry[bed.name], first[bed.name])
+        results.append(_size(io, bed, laws, order, density, geometry[bed.name], target, tol, budget, held[bed.name],
+                             full=full, sink=None if progress is None else progress["trials"], trace=trace,
+                             reacted_before=reacted, most_length=ratio * geometry[bed.name]["length_m"]))
+        reacted = reacted or _reacted(results[-1]["conversion"], full)
+    return {
+        "mode": "build",
+        "set_name": set_name,
+        "reactions": [asdict(law) for law in laws],
+        "law_after_release": after,
+        "first_release": timing,
+        "target": None if target is None else asdict(target),
+        "beds": results,
+        "met": bool(results) and all(r["met"] for r in results),
+    }
+
+
+def _execute_closed_loop(
+    io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
+    limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], cap: int,
+    progress: dict[str, list[dict[str, Any]]] | None = None, *, clock: Callable[[], float] = time.monotonic,
+) -> dict[str, Any]:
+    """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
+    the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
+    budget as mode ``build`` (save that a bed whose exit had already levelled where the pass found it ends its search
+    there, :data:`EXIT_LEVELLED`), its volume cap the row BED-VOLUME-MAX-RATIO times the volume that the caller gives
+    for it (:data:`REFERENCE_KEY`), else times its volume at the start of the step; after each pass every bed is read
+    again (the snapshot); another pass while a bed is off
+    its band, at most ``cap`` passes, and none after a pass in which every bed ended
+    ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
+    reads otherwise; its beds stay off). The passes count in the caller's clock: where the caller's door gives the
+    seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
+    BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
+    closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
+    ``time_stop`` names the seconds left and needed where the time left ended them; no other reading of the clock
+    goes into the result, so the same calls give the same result through any door. Each finished pass, and each
+    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step."""
+    progress = {"passes": [], "trials": []} if progress is None else progress
+    margin = _pass_time_margin(rows)
+    time_left = _time_left(io)
+    unit_id, beds = _one_reactor(d0_record)
+    laws = [build_law(r) for r in reactions]
+    order = list(d0_record["component_order"])
+    set_name = _set_name(unit_id)
+    budget = _budget(params, rows)
+    ratio = _volume_ratio(rows)
+    reference = params.get(REFERENCE_KEY) or {}
+    tol = _number(rows, "BED-SIZE-TOL-K")
+    full = _number(rows, CONV_ROW)
+    trace = _trace(rows)
+    target = _target(limits, unit_id)
+    density = any(law.basis == "concentration" for law in laws)
+    # 1. the start reads, solver free: the set and its reactions, each bed's set
+    bm, rpm, package = io.managers()
+    if set_name not in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
+        raise ReactionStepError(f"the case holds no reaction set named {set_name!r}: mode closed_loop sizes the beds "
+                                "that mode build made")
+    present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
+    missing = [law.reaction for law in laws if law.reaction not in present]
+    if missing:
+        raise ReactionStepError(f"the case holds no reactions named {missing}: mode closed_loop sizes the beds that "
+                                "mode build made")
+    for bed in beds:
+        op = io.operation(bed.name)
+        ref = io.call("pfr.ReactionSet.get", lambda op=op: op.ReactionSet, name=bed.name)
+        held_name = None if ref is None else str(io.call("reaction_set.name.get", lambda: ref.name, name=bed.name))
+        if held_name != set_name:
+            raise ReactionStepError(f"{bed.name}: its reaction set reads {held_name!r}, not {set_name!r}")
+    # 2. the passes
+    passes: list[dict[str, Any]] = []
+    last: dict[str, dict[str, Any]] = {}
+    trials: dict[str, list[dict[str, Any]]] = {bed.name: [] for bed in beds}
+    start: dict[str, Any] = {}
+    snapshot: list[dict[str, Any]] = []
+    passes_end, time_stop, longest = "max_passes", None, 0.0
+    for k in range(1, cap + 1):
+        if k > 1 and time_left is not None:  # the passes count in the caller's clock
+            left = _seconds_left(time_left)
+            if left is not None and left < margin * longest:
+                passes_end = "time_left"
+                time_stop = {"before_pass": k, "time_left_s": left, "longest_pass_s": longest, "margin": margin,
+                             "needed_s": margin * longest}
+                break
+        began = clock()
+        sized = []
+        reacted = False
+        for bed in beds:
+            op = io.operation(bed.name)
+            held = {
+                "tubes": io.call("pfr.NumberOfTubes.get", lambda op=op: op.NumberOfTubes, name=bed.name),
+                "diameter_m": io.call("pfr.TubeDiameterValue.get", lambda op=op: op.TubeDiameterValue, name=bed.name),
+                "length_m": io.call("pfr.TubeLengthValue.get", lambda op=op: op.TubeLengthValue, name=bed.name),
+                "void_fraction": io.call("pfr.VoidFraction.get", lambda op=op: op.VoidFraction, name=bed.name),
+            }
+            D, N, L = _known(held["diameter_m"]), _known(held["tubes"]), _known(held["length_m"])
+            if D is None or not D > 0 or N is None or N < 1 or N != int(N) or L is None or not L > 0:
+                raise ReactionStepError(f"{bed.name}: diameter {held['diameter_m']!r}, tube count {held['tubes']!r} or "
+                                        f"length {held['length_m']!r} does not allow a sizing")
+            geom = {"diameter_m": D, "tubes": int(N), "area_m2": math.pi / 4.0 * D**2 * N, "length_m": L}
+            start.setdefault(bed.name, L * geom["area_m2"])
+            base = reference.get(bed.name)
+            base = start[bed.name] if base is None else float(base)  # the caller's reference, else this call's start
+            one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, full=full,
+                        sink=progress["trials"], tag={"pass": k}, trace=trace, reacted_before=reacted,
+                        most_length=ratio * base / geom["area_m2"], levelled_end=True)
+            reacted = reacted or _reacted(one["conversion"], full)
+            trials[bed.name] += [{**t, "pass": k} for t in one["trials"]]
+            last[bed.name] = one
+            sized.append({**{key: v for key, v in one.items() if key != "trials"}, "trial_count": len(one["trials"])})
+        snapshot, reacted = [], False
+        for bed in beds:  # a bed with none of the base components judged again by what the snapshot reads
+            snapshot.append(_bed_now(io, bed, laws, order, target, tol, trace, reacted))
+            reacted = reacted or _reacted(snapshot[-1]["conversion"], full)
+        for b in snapshot:  # met short of its band at its sizing, and its exit still where that sizing left it
+            one = last[b["name"]]
+            if (target is not None and not b["met"] and one["short_of_band"] not in (None, USED_UP) and b["solved"]
+                    and (b["conversion"] or 0.0) > 0.0 and _short(b["outlet_temperature_C"], target, tol)
+                    and abs(b["outlet_temperature_C"] - one["outlet_temperature_C"]) <= tol
+                    and (b["conversion"] or 0.0) >= (one["conversion"] or 0.0) - (1.0 - full)):
+                b["met"] = True
+        off = [b["name"] for b in snapshot if target is not None and not (b["met"] or (  # in its band, and reacting
+            b["solved"] and _within(b["outlet_temperature_C"], target, tol) and b["conversion"] is not None))]
+        passes.append({
+            "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized), "off": off,
+            "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
+        })
+        progress["passes"].append(passes[-1])
+        longest = max(longest, clock() - began)
+        if not off:
+            passes_end = "settled"
+            break
+        if all(s["search_end"] in (NO_BASE, FIRST_BASE_ABSENT) for s in sized):
+            passes_end = "no_base_component"
+            break  # no bed could be read reacting, and this pass wrote nothing: none after it reads otherwise
+    out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]],
+            "search_end": last[b["name"]]["search_end"], "trial_budget": last[b["name"]]["trial_budget"],
+            "short_of_band": last[b["name"]]["short_of_band"], "volume_cap_m3": last[b["name"]]["volume_cap_m3"]}
+           for b in snapshot]
+    return {
+        "mode": "closed_loop",
+        "set_name": set_name,
+        "target": None if target is None else asdict(target),
+        "band_K": 2 * tol,
+        "max_passes": cap,
+        "passes": passes,
+        "passes_end": passes_end,
+        "time_stop": time_stop,
+        "settled": not passes[-1]["off"],
+        "beds": out,
+        "sizings_met": bool(out) and all(b["sizing_met"] for b in out),
+        "met": bool(out) and all(b["met"] for b in out),
+    }
+
+
+def _target(limits: Sequence[Limit], unit_id: str) -> Limit | None:
+    found = [x for x in limits if x.quantity == "temperature" and x.unit_label == unit_id]
+    if len(found) > 1:
+        raise ReactionStepError(f"{unit_id}: more than one temperature limit: which one sizes the beds?")
+    if found and found[0].unit != "C":
+        raise ReactionStepError(f"{found[0].id}: a temperature limit in {found[0].unit!r}; the step reads C")
+    return found[0] if found else None
+
+
+def _first_volumes(io: _Steps, laws, beds, bed_params, order, density,
+                   trace: float) -> tuple[dict[str, float], set[str], set[str]]:
+    """Each bed's first volume, by bed name, with the beds whose volume is given and those that take the first volume
+    of the bed before them: the volume given; else, for the first bed, the first-volume rule at its inlet; else the
+    first volume of the bed before (mode build replaces it by the rule at the bed's own inlet where a reaction can run
+    there). Reads only. Where the first bed has no volume given and its inlet holds at most a trace of every
+    reaction's base component, a named stop before any write: no reaction can run in that bed, and the step meets no
+    reactor whose first bed holds none of it, also where the base component enters at a later bed. With a volume given,
+    such a first bed ends ``no_base_component_reaches_the_reactor`` and is not met."""
+    out: dict[str, float] = {}
+    given_beds: set[str] = set()
+    previous_beds: set[str] = set()
+    previous = None
+    for i, bed in enumerate(beds):
+        given = (bed_params.get(bed.name) or {}).get("volume_m3")
+        if given is not None:
+            out[bed.name] = float(given)
+            given_beds.add(bed.name)
+        elif i == 0:
+            inlet = io.state(bed.inlet, order, density)
+            if not inlet["known"]:
+                raise ReactionStepError(f"{bed.name}: its inlet {bed.inlet!r} is not known after the open-loop release")
+            if _no_reaction(inlet, laws, trace) == "none":
+                total = sum(inlet["flows"].values())
+                fractions = {c: (inlet["flows"].get(c) or 0.0) / total for c in dict.fromkeys(law.base for law in laws)}
+                raise ReactionStepError(
+                    f"{NO_BASE}: the inlet {bed.inlet!r} of the reactor's first bed {bed.name} holds at most a trace of "
+                    f"each reaction's base component (mole fractions {fractions}; a trace is at most {trace}, the row "
+                    f"{TRACE_ROW} of step_defaults.csv), so no reaction can run in that bed, and the step meets no "
+                    "reactor whose first bed holds none of it: the step wrote nothing, made no reaction set and sized "
+                    "no bed. Which stream brings the base component to the reactor?")
+            out[bed.name] = first_volume(laws, inlet)
+        else:
+            out[bed.name] = previous
+            previous_beds.add(bed.name)
+        previous = out[bed.name]
+    return out, given_beds, previous_beds
+
+
+def _geometry(io: _Steps, op: Any, bed: Bed, values: Mapping[str, Any], held: Mapping[str, Any], volume: float,
+              given: bool, rows: Mapping[str, Mapping[str, str]] | None = None,
+              rule: str = FIRST_VOLUME_RULE) -> dict[str, Any]:
+    """The pressure drop and the diameter: the builder agent's value, else HYSYS's own value when it reads one, else the
+    row of step_defaults.csv (origin DEFAULT); then the length that carries the volume."""
+    chosen: dict[str, float | None] = {}
+    for key, member, unit, row in (("pressure_drop_kPa", "PressureDropValue", "kPa", "PFR-PRESSURE-DROP"),
+                                   ("diameter_m", "TubeDiameterValue", "m", "PFR-DIAMETER")):
+        if values.get(key) is not None:
+            chosen[key] = float(values[key])
+            io.put(op, "pfr", member, chosen[key], source="llm", ref=f"params.beds.{bed.name}.{key}", unit=unit, name=bed.name)
+        elif _known(held[key]) is not None:
+            chosen[key] = _known(held[key])
+        elif rows is not None and (rows.get(row) or {}).get("value", "") != "":
+            chosen[key] = float(rows[row]["value"])
+            io.put(op, "pfr", member, chosen[key], source="DEFAULT", ref=f"step_defaults.csv:{row}", unit=unit, name=bed.name)
+        else:
+            chosen[key] = None
+    diameter = chosen["diameter_m"]
+    tubes = _known(held["tubes"])
+    if diameter is None or not diameter > 0 or tubes is None or tubes < 1 or tubes != int(tubes):
+        raise ReactionStepError(f"{bed.name}: diameter {held['diameter_m']!r} or tube count {held['tubes']!r} does not allow a length")
+    area = math.pi / 4.0 * diameter**2 * tubes
+    source, ref = ("llm", f"params.beds.{bed.name}.volume_m3") if given else ("rule", rule)
+    io.put(op, "pfr", "TubeLengthValue", volume / area, source=source, ref=ref, unit="m", name=bed.name)
+    return {"diameter_m": diameter, "tubes": int(tubes), "area_m2": area, "length_m": volume / area}
+
+
+def _rewrite_volume(io: _Steps, bed: Bed, geom: dict[str, Any], volume: float) -> dict[str, Any]:
+    op = io.operation(bed.name)
+    io.hold()
+    io.put(op, "pfr", "TubeLengthValue", volume / geom["area_m2"], source="rule", ref=FIRST_VOLUME_RULE, unit="m", name=bed.name)
+    io.release()
+    return {**geom, "length_m": volume / geom["area_m2"]}
+
+
+def _read_bed(io: _Steps, bed: Bed, order) -> dict[str, Any]:
+    inlet = io.state(bed.inlet, order, False)
+    outlet = io.state(bed.outlet, order, False)
+    s = io.stream(bed.outlet)
+    known = bool(io.call("real_variable.IsKnown.get", lambda: s.MolarFlow.IsKnown, name=bed.outlet, variable="MolarFlow"))
+    return {"inlet": inlet, "outlet": outlet, "known": known and outlet["known"] and inlet["known"]}
+
+
+def _within(T: float | None, target: Limit | None, tol: float) -> bool:
+    """A bed's exit inside its band: never past the limit and at most 2 x tol inside it (with no limit: always)."""
+    if target is None:
+        return True
+    if T is None:
+        return False
+    sign = 1.0 if target.bound == "max" else -1.0
+    return sign * (T - target.value) <= 0 and abs(T - target.value) <= 2 * tol
+
+
+def _short(T: float | None, target: Limit, tol: float) -> bool:
+    """A bed's exit inside its limit but short of its band: on the safe side, more than 2 x tol away from the limit."""
+    sign = 1.0 if target.bound == "max" else -1.0
+    return T is not None and sign * (T - target.value) < -2 * tol
+
+
+def _why_short(inside: Sequence[Mapping[str, Any]], best: Mapping[str, Any], end: str, sign: float, tol: float,
+               full: float, target: Limit, inlet_of: Mapping[int, float | None]) -> str | None:
+    """Why a bed whose every known trial lies inside its limit but short of its band comes no closer within the volumes
+    tried at its present feed (one of ``SHORT_OF_BAND``), or None. Only where its exit has levelled off: at least two
+    trials are longer than the shortest one whose exit lies within ``tol`` of the exit nearest the band (``best``),
+    and every such trial lies within ``tol`` of it too. So None where the exit fell back by more than ``tol`` after
+    rising (a response that is not monotonic may peak between two trials, inside the band), moved away from the band
+    by more than ``tol`` as the bed grew (a reaction of the opposite heat may lead), or still came closer by more than
+    ``tol`` at its last trials (the base component used up, and another reaction still heating). Unless the base
+    component is used up, the exit must also have come closer at least once (``best`` is not the shortest trial);
+    where it never did, the tests of :func:`_why_flat` decide instead (an exit that only held or dipped may wait for
+    a light-off). Where it came closer and the trial budget, the volume cap or an exit already levelled at its start
+    (:data:`EXIT_LEVELLED`) ended the search, it must have slowed: its three longest
+    trials span at least a fourfold volume (two doublings, as in the search's own stop), and its last step towards
+    the band is no larger than the one before (give or take :data:`STEP_TIE_REL` times ``tol``, a numerical tolerance
+    that covers the rounding of the readings). A rise that still grows with the volume by more than that at each
+    doubling, as before a light-off, gives None."""
+    def gap(t: Mapping[str, Any]) -> float:
+        return sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"])
+
+    placed = sorted((t for t in inside if t["length_m"] is not None), key=lambda t: t["length_m"])
+    near = [t for t in placed if gap(t) <= tol]
+    if not near:
+        return None
+    first = near[0]["length_m"]
+    after = [t for t in placed if t["length_m"] > first]
+    if len(after) < 2 or any(gap(t) > tol for t in after):
+        return None
+    if any((t.get("conversion") or 0.0) >= full for t in inside):
+        return "base_component_converted"
+    if best is placed[0]:
+        return _why_flat(placed, sign, tol, full, target, inlet_of)
+    if end == "two_steps_no_closer":
+        return "exit_no_closer"
+    if end in ("trial_budget_used", VOLUME_CAP, EXIT_LEVELLED):
+        a, b, c = placed[-3:]
+        last = sign * (c["outlet_temperature_C"] - b["outlet_temperature_C"])
+        before = sign * (b["outlet_temperature_C"] - a["outlet_temperature_C"])
+        slowed = last <= before + STEP_TIE_REL * tol  # a numerical tolerance on the comparison, no process value
+        if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and slowed:
+            return "exit_levelling_off"
+    return None
+
+
+def _why_flat(placed: Sequence[Mapping[str, Any]], sign: float, tol: float, full: float, target: Limit,
+              inlet_of: Mapping[int, float | None]) -> str | None:
+    """Why a bed whose exit never came closer (its shortest trial lies nearest the band, every longer one within
+    ``tol`` of it) cannot come closer at its present feed, or None. Only where the base component reacts measurably at
+    the three longest trials (at least 1 - ``full`` of it at each: below that a trial shows no reaction to read, as
+    before a light-off) and their exits lie no further from the band than their inlets (``inlet_of``, by the trial's
+    ``id``). Then ``conversion_levelling_off`` where the conversion reached a plateau: the three span at least a
+    fourfold volume, its last step is no larger than the one before (both signed), give or take a tenth of 1 - ``full``
+    (the noise of a read conversion at a plateau), and that step is at most 1 - ``full`` itself in size, up or down,
+    the least conversion read as a reaction (amendment 85, 85.4, item 5, and its review): an equilibrium reached by
+    the first volume. A conversion that still grows as fast as the volume, as before a light-off, has not levelled
+    off, nor has one that still grows or falls by a measurable step at each doubling, however steadily (it slowed
+    against the volume but did not stop). Else ``short_at_full_conversion`` where each
+    exit rose towards the band and, extrapolated to a full conversion of the base component (its inlet plus its rise
+    over its conversion: with one reaction in an adiabatic bed, the exit at full conversion), the three agree within
+    ``tol`` and lie short of the band (a feed that holds little of the base component). Where they disagree, the rise
+    is not in proportion to the conversion (another reaction, or noise), and the bed is not met so."""
+    if len(placed) < 3:
+        return None
+    three = placed[-3:]
+    conversions = [t.get("conversion") for t in three]
+    inlets = [inlet_of.get(id(t)) for t in three]
+    if any(x is None or x < 1.0 - full for x in conversions) or any(t_in is None for t_in in inlets):
+        return None
+    rises = [sign * (t["outlet_temperature_C"] - t_in) for t, t_in in zip(three, inlets)]
+    if min(rises) < 0.0:
+        return None
+    a, b, c = three
+    x_a, x_b, x_c = conversions
+    noise = (1.0 - full) / 10.0  # a tenth of the least conversion read as a reaction: the noise of a read conversion
+    slowed = x_c - x_b <= x_b - x_a + noise
+    plateau = abs(x_c - x_b) <= 1.0 - full  # no step, up or down, that the rule reads as a reaction (85.4, item 5)
+    if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and slowed and plateau:
+        return "conversion_levelling_off"
+    if min(rises) > 0.0:
+        at_full = [t_in + (t["outlet_temperature_C"] - t_in) / x for t, t_in, x in zip(three, inlets, conversions)]
+        if max(at_full) - min(at_full) <= tol and all(_short(e, target, tol) for e in at_full):
+            return "short_at_full_conversion"
+    return None
+
+
+def _met(solved: bool, conversion: float | None, T: float | None, target: Limit | None, tol: float) -> bool:
+    """A bed is met when its outlet is known, the base component reacts, and its exit is inside its band. (A bed short
+    of its band is met by its sizing's own rule, in :func:`_size`.)"""
+    return bool(solved) and (conversion or 0.0) > 0.0 and _within(T, target, tol)
+
+
+def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | None, tol: float,
+             trace: float | None = None, reacted_before: bool = False) -> dict[str, Any]:
+    """One bed as HYSYS holds it now: its outlet, its volume from the read-back geometry, and ``met``. A bed whose inlet
+    holds at most a trace of every base component is met only where ``reacted_before`` (an earlier bed of the reactor
+    reacted, as this snapshot reads it), it solves and its exit does not pass its limit; one whose first reaction's base
+    component alone lies at or below the trace is not met. ``trace`` is the row BED-BASE-TRACE, read from the rows when
+    not given."""
+    if trace is None:
+        trace = _trace(load_defaults())
+    op = io.operation(bed.name)
+    read = _read_bed(io, bed, order)
+    tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
+    diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
+    length = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
+    void = _known(io.call("pfr.VoidFraction.get", lambda: op.VoidFraction, name=bed.name))
+    volume = None if None in (tubes, diameter, length) else math.pi / 4.0 * diameter**2 * length * tubes
+    conversion = _conversion(read, laws, trace)
+    solved = bool(read["known"])
+    T = read["outlet"]["T_C"]
+    kind = _no_reaction(read["inlet"], laws, trace)
+    if kind == "none":
+        sign = 1.0 if target is None or target.bound == "max" else -1.0
+        met = reacted_before and solved and (target is None or (T is not None and sign * (T - target.value) <= 0))
+    else:
+        met = kind is None and _met(solved, conversion, T, target, tol)
+    return {"name": bed.name, "inlet": bed.inlet, "outlet": bed.outlet, "solved": solved,
+            "met": met, "volume_m3": volume, "diameter_m": diameter,
+            "tubes": tubes, "void_fraction": void, "outlet_temperature_C": T, "conversion": conversion}
+
+
+def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign: float, tol: float, full: float,
+                       inlets: Sequence[float | None]) -> bool:
+    """Mode ``closed_loop`` (amendment 98, 98.4): whether a bed's search may end now (:data:`EXIT_LEVELLED`), its exit
+    already levelled where the call found it. Every trial so far reads known, with a length, inside its limit and
+    short of its band; the rule of a levelled exit holds on them as where a budget ends a search (:func:`_why_short`
+    names ``exit_levelling_off``); the shortest trial within ``tol`` of the best is the reading at the start
+    (``trials[0]``), so a bed that still climbs from its start searches on; and the last three steps towards the band
+    shrink, each by a ratio no larger than the one before (``0 < s3 < s2 < s1`` and ``s3 * s1 <= s2 * s2``), with the
+    start within ``tol`` of the level they point to, read as a geometric series: the best plus ``s3 * r / (1 - r)``,
+    where ``r = s3 / s2``. So equal steps (a steady climb, which the tests of a budget's end accept), steps that shrink
+    too slowly, and steps whose shrink slows (a steady climb under a transient or a noisy reading, a slow reaction
+    taking over from a fast one) end no search here: the search carries such a bed further up, as before. The guard
+    reads three steps: an exit that speeds up again only further up (a light-off) is not seen."""
+    if len(trials) < 4 or any(not t["known"] or t["length_m"] is None for t in trials):
+        return False
+    if not all(_short(t["outlet_temperature_C"], target, tol) for t in trials):
+        return False
+    best = max(trials, key=lambda t: sign * t["outlet_temperature_C"])
+    inlet_of = {id(t): t_in for t, t_in in zip(trials, inlets)}
+    if _why_short(trials, best, EXIT_LEVELLED, sign, tol, full, target, inlet_of) != "exit_levelling_off":
+        return False
+
+    def gap(t: Mapping[str, Any]) -> float:
+        return sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"])
+
+    placed = sorted(trials, key=lambda t: t["length_m"])
+    if [t for t in placed if gap(t) <= tol][0] is not trials[0]:
+        return False
+    s1, s2, s3 = (sign * (y["outlet_temperature_C"] - x["outlet_temperature_C"])
+                  for x, y in zip(placed[-4:-1], placed[-3:]))
+    if not (0.0 < s3 < s2 < s1 and s3 * s1 <= s2 * s2):  # three steps that shrink, the shrink not slowing
+        return False
+    r = s3 / s2
+    return gap(trials[0]) + s3 * r / (1.0 - r) <= tol
+
+
+def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
+          held: Mapping[str, Any], *, full: float | None = None, sink: list[dict[str, Any]] | None = None,
+          tag: Mapping[str, Any] | None = None, trace: float | None = None, reacted_before: bool = False,
+          most_length: float | None = None, levelled_end: bool = False) -> dict[str, Any]:
+    """One bed sized by trial. Each trial also goes to ``sink`` (with the bed's name and ``tag``) as it is made, so
+    that a record ended by an error keeps it. The bed ends at the trial inside its limit whose exit lies nearest its
+    band. Where every known trial is short of the band and the exit cannot come closer at this feed
+    (:func:`_why_short`), the bed is met short of its band, says why in ``short_of_band``, and ends at the smallest
+    length tried whose exit lies within ``tol`` of that exit, when its trial there reads within ``tol`` of that exit
+    again and its inlet, the exit at no volume, also lies short of its band. Where no reaction can be read in the bed
+    at its start (its inlet holds at most a trace of every base component, or of the first reaction's while another's
+    lies above it), no search runs: one of ``NO_SEARCH`` is its ``search_end``, and it is met only as
+    ``used_up_by_an_earlier_bed`` (``reacted_before``: an earlier bed of its reactor reacted in this pass), where it
+    solves and its exit does not pass its limit. ``full`` and ``trace`` are the rows BED-CONV-FULL and BED-BASE-TRACE,
+    read from the rows when not given. ``most_length``, the bed's volume cap as a length (:data:`VOLUME_RATIO_ROW`),
+    bounds every trial. With ``levelled_end`` (mode ``closed_loop``), the search also ends :data:`EXIT_LEVELLED` after
+    a doubling that came closer, where :func:`_levelled_at_start` holds on the trials so far."""
+    if full is None:
+        full = _number(load_defaults(), CONV_ROW)
+    if trace is None:
+        trace = _trace(load_defaults())
+    op = io.operation(bed.name)
+    trials: list[dict[str, Any]] = []
+    inlets: list[float | None] = []
+    held_in: list[Mapping[str, Any]] = []  # the inlet each trial read
+    sign = 1.0 if target is None or target.bound == "max" else -1.0
+
+    def trial(length: float | None) -> float | None:
+        if length is not None:
+            io.hold()
+            io.put(op, "pfr", "TubeLengthValue", length, source="rule", ref="bed_sizing_by_trial", unit="m", name=bed.name)
+            io.release()
+        read = _read_bed(io, bed, order)
+        current = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
+        row = {"length_m": current, "volume_m3": None if current is None else current * geom["area_m2"],
+               "outlet_temperature_C": read["outlet"]["T_C"], "known": read["known"]}
+        conversion = _conversion(read, laws, trace)
+        if conversion is not None:
+            row["conversion"] = conversion
+        trials.append(row)
+        inlets.append(read["inlet"]["T_C"])
+        held_in.append(read["inlet"])
+        if sink is not None:
+            sink.append({"bed": bed.name, **(tag or {}), **row})
+        if not read["known"] or target is None:
+            return None
+        return sign * (read["outlet"]["T_C"] - (target.value - sign * tol))
+
+    f0 = trial(None)
+    kind = _no_reaction(held_in[0], laws, trace)
+    if kind == "none":
+        end = USED_UP if reacted_before else NO_BASE
+    elif kind == "first_absent":
+        end = FIRST_BASE_ABSENT
+    elif target is None:
+        end = "no_limit"
+    elif f0 is None:
+        end = "unknown_at_start"
+    else:
+        def levelled_now() -> bool:
+            return _levelled_at_start(trials, target, sign, tol, full, inlets)
+
+        end = _search(trial, geom["length_m"], f0, tol, budget, most=most_length,
+                      levelled=levelled_now if levelled_end else None)
+    usable = [t for t in trials if t["known"]]
+    why, levelled = None, None
+    if end not in NO_SEARCH and target is not None and usable:
+        inside = [t for t in usable if sign * (t["outlet_temperature_C"] - target.value) <= 0]
+        best = max(inside, key=lambda t: sign * t["outlet_temperature_C"]) if inside else None
+        if best is not None and all(_short(t["outlet_temperature_C"], target, tol) for t in usable):
+            inlet_of = {id(t): t_in for t, t_in in zip(trials, inlets)}
+            why = _why_short(inside, best, end, sign, tol, full, target, inlet_of)
+            if why is not None:  # no closer: the smallest length whose exit lies within tol of the best's
+                levelled = best["outlet_temperature_C"]
+                near = [t for t in inside if t["length_m"] is not None
+                        and sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"]) <= tol]
+                best = min(near, key=lambda t: t["length_m"]) if near else best
+        if best is not None and best is not trials[-1]:
+            trial(best["length_m"])
+    last = trials[-1]
+    solved = bool(last["known"])
+    met = _met(solved, last.get("conversion"), last["outlet_temperature_C"], target, tol)
+    short_of_band = None
+    if end in NO_SEARCH:  # no reaction to read: met with no sizing target only where an earlier bed used it up
+        T = last["outlet_temperature_C"]
+        met = end == USED_UP and solved and (target is None or (T is not None and sign * (T - target.value) <= 0))
+        short_of_band = USED_UP if met and target is not None and _short(T, target, tol) else None
+    elif target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
+        end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
+    elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
+          and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
+          and _short(inlets[-1], target, tol)):
+        met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
+    tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
+    diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
+    length = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
+    void = _known(io.call("pfr.VoidFraction.get", lambda: op.VoidFraction, name=bed.name))
+    volume = None if None in (tubes, diameter, length) else math.pi / 4.0 * diameter**2 * length * tubes
+    return {
+        "name": bed.name, "inlet": bed.inlet, "outlet": bed.outlet, "solved": solved, "met": met,
+        "volume_m3": volume, "diameter_m": diameter, "tubes": tubes, "void_fraction": void,
+        "outlet_temperature_C": last["outlet_temperature_C"], "conversion": last.get("conversion"),
+        "first_volume_m3": geom["length_m"] * geom["area_m2"], "trials": trials,
+        "volume_cap_m3": None if most_length is None else most_length * geom["area_m2"],
+        "hysys_read_at_start": {k: (v if isinstance(v, int | float | str) or v is None else str(v)) for k, v in held.items()},
+        "search_end": end,
+        "short_of_band": short_of_band,
+        "trial_budget": budget,
+    }
+
+
+def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int,
+            *, most: float | None = None, levelled: Callable[[], bool] | None = None) -> str:
+    """f < 0: the exit is short of its target, and a longer bed moves it closer. Bracket from the start length by
+    doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
+    from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
+    true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end.
+    With ``most`` (the bed's volume cap as a length), the doubling tries no length above it, and none at it between
+    two doublings: where the next step would pass it with the exit still short of its target, :data:`VOLUME_CAP`,
+    also where the trial budget runs out there (a larger budget would try no longer bed). So the longest trials stay
+    a doubling apart, as the tests of a levelled exit read them. With ``levelled`` (mode ``closed_loop``:
+    :func:`_levelled_at_start` on the trials so far), a doubling that came closer ends the search
+    :data:`EXIT_LEVELLED` where it holds. Returns why it ended: ``in_band``, ``two_steps_no_closer``,
+    ``unknown_twice``, ``trial_budget_used``, ``volume_cap`` or ``exit_levelled``."""
+    lo, f_lo, used = start, f_start, 0
+    hi, f_hi = None, None
+    step = 2.0 if f_lo < 0 else 0.5
+    cap = None
+    away = 0
+    while used < budget and abs(f_lo) > tol:
+        x = lo * step
+        if cap is not None and (x >= cap if step > 1 else x <= cap):
+            x = (lo + cap) / 2.0
+        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+            return VOLUME_CAP  # the volume cap: no trial above it, and none at it between two doublings
+        f = trial(x)
+        used += 1
+        if f is None:
+            cap = x
+            continue
+        if (f < 0) == (f_lo < 0):
+            away = away + 1 if abs(f) >= abs(f_lo) else 0
+            lo, f_lo = x, f
+            if away >= 2:
+                return "two_steps_no_closer"
+            if levelled is not None and step > 1 and away == 0 and levelled():
+                return EXIT_LEVELLED  # mode closed_loop: the exit had levelled where the call found the bed
+            continue
+        hi, f_hi = x, f
+        break
+    if hi is None:  # no bracket: the stop test met (at the start or after a step), the budget used, or the cap
+        if abs(f_lo) <= tol:
+            return "in_band"
+        x = lo * step
+        if cap is not None and (x >= cap if step > 1 else x <= cap):
+            x = (lo + cap) / 2.0
+        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+            return VOLUME_CAP  # the budget ran out where the next step would pass the cap: no budget helps
+        return "trial_budget_used"
+    g_lo, g_hi, side = f_lo, f_hi, 0
+    while used < budget:
+        x = (lo * g_hi - hi * g_lo) / (g_hi - g_lo)
+        f = trial(x)
+        used += 1
+        if f is None:
+            x = (lo + x) / 2.0
+            f = trial(x)
+            used += 1
+            if f is None:
+                return "unknown_twice"
+        if abs(f) <= tol:
+            return "in_band"
+        if (f < 0) == (g_hi < 0):
+            hi, g_hi = x, f
+            if side == 1:
+                g_lo /= 2.0
+            side = 1
+        else:
+            lo, g_lo = x, f
+            if side == -1:
+                g_hi /= 2.0
+            side = -1
+    return "trial_budget_used"

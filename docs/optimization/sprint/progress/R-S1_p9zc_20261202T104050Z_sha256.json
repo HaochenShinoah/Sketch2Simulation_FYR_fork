@@ -1,0 +1,22 @@
+{
+ "format": "r-s1-run-folder-sha256-1",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_r-s1_p9zc_20261202T104050Z",
+ "files": {
+  "case_copy.hsc": "27128a14fccba88a7a4c7c2cd21c63f355add4b0a09ed8d0bb7e1e681f93bf65",
+  "events.jsonl": "dee07a9edb8ffccd2e715236e608689b7e71f19c6b2094c89a555e1662c87df3",
+  "files_sha256.json": "3100b921f45e4691ff096065c028b24fc7669189447b1cc6595758c6b7e36408",
+  "p9zc_case.hsc": "92c5059a0f66151fc6d0ad18bebda8eef2da6eb3559744cd0288c1390470eee5",
+  "probe30c_driver.py": "5e9d98641d1b3f7b5321871b4ab7461ab2301a6051dcb840e16ffaca7ff8a10e",
+  "probe30c_record.json": "cd2b61e8560e236b79045ff5f57d1a0c6b9d0b13b27460bdf324bbb365d75d95",
+  "steps/10_resize_pass4.json": "e7728412854637f4ecc91fb97bcee934a6fe71d76ebec34a50c44449632ee659",
+  "steps/1_recycle.json": "f922da60ab425a88e630fc6f8c526c6d35ba2a03518d879646ce5fae0f16bffd",
+  "steps/2_reaction.json": "aa102105a6708fc7264e45603262b3a554db206099d410562ba9f2cbef36ecd6",
+  "steps/3_recycle.json": "8ac152d61aa4837cd3eaf6978bf2fb80e32bbaae8438ae9f2142a2a9a3488917",
+  "steps/4_recycle.json": "d505d4e06dbe9ecfc767792ae623629aa4140a11daa2778a6877229b3ccae06c",
+  "steps/5_resize.json": "53664798a646bc818a76603605fc67d2b73743af0cae90a85188046a49e97429",
+  "steps/6_recycle.json": "1b42c2a7f7d7719caa9ae88fb5dc7535e3685158f27ac4018c9806c010056275",
+  "steps/7_resize_pass1.json": "5483eca98104bd1f928e0cf5809a1fb22509e8bf0b8ce7ceb717a27c3543de1f",
+  "steps/8_resize_pass2.json": "0b463e4d2b6cb31de2b478401f94f7a429ab05fb5cfe2ea0a1b318d18b51598b",
+  "steps/9_resize_pass3.json": "d5c08d5b1aefdd018c4d2664df1e9d4bd35ed3d150cdb178297300f25e37b0c8"
+ }
+}
