@@ -542,6 +542,18 @@ def _record_of(agents_dir: Path, agent: str) -> dict:
     return rec
 
 
+TOOL_LOG = "handbook_log.jsonl"
+"""K-S1's ``LOG_FILE``: only the tool writes it, in ``ctx.log_dir``."""
+
+
+def _assert_no_trace_of_the_tool(agents_dir: Path) -> None:
+    """The readers' b2_step3-7: an off call leaves the pin as it was before the hook (``format``
+    and ``agents``, no key ``embedding``) and no log of the tool."""
+    pin = json.loads((agents_dir / h.PIN_FILE).read_text(encoding="utf-8"))
+    assert list(pin) == ["format", "agents"]
+    assert not (agents_dir / TOOL_LOG).exists()
+
+
 def test_off_pin_of_the_basis_agent(tmp_path):
     folder, _, result = tb.run(tmp_path, tb.GOOD)
     assert result.exit_code == 0
@@ -831,6 +843,7 @@ def test_the_basis_agent_is_off_while_the_switch_names_only_other_agents(tmp_pat
     assert tool.calls == []
     rec = _record_of(folder / "agents", "basis")
     assert rec["inputs_sha256"] == OFF_PINS["basis"] and "cards" not in rec and "retrievals" not in rec
+    _assert_no_trace_of_the_tool(folder / "agents")
 
 
 def test_a_failed_retrieval_runs_the_basis_call_with_no_card_and_its_record_names_the_error(tmp_path):
@@ -1307,6 +1320,7 @@ def test_the_reviewer_is_off_while_the_switch_names_only_other_agents(tmp_path):
     assert rec["inputs_sha256"] == OFF_PINS["reviewer"] and "cards" not in rec and "retrievals" not in rec
     assert list(json.loads(result.path.read_text(encoding="utf-8"))["inputs"]) == TODAY_REVIEW_INPUTS
     assert fake.calls[0]["json_schema"] == rv.SCHEMA
+    _assert_no_trace_of_the_tool(run / "agents")
 
 
 @pytest.mark.usefixtures("tool_module")
@@ -1687,6 +1701,7 @@ def test_a1_is_off_while_the_switch_names_only_other_agents(tmp_path):
     assert rec["inputs_sha256"] == OFF_PINS["A1"] and "cards" not in rec and "retrievals" not in rec
     assert fake.calls[0]["system_prompt"] == a1.SYSTEM_PROMPT
     assert not set(h.CARD_INPUT_KEYS) & set(a1_input_of(tmp_path))
+    _assert_no_trace_of_the_tool(tmp_path / "run" / "agents")
 
 
 @pytest.mark.usefixtures("tool_module")
