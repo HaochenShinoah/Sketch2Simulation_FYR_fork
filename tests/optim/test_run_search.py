@@ -3158,3 +3158,208 @@ def test_a4s_withheld_actions_reach_paper_summary_and_an_older_summary_reads_zer
     assert old["not_decided"] is None  # a count not named in A4_COUNTS_ABSENT reads as before
     old["withheld"]["cluster: stop"] = 1  # each summary gets its own zero
     assert counts("older", {"format": "a-s3-a4-summary-1"})["withheld"] == {}
+
+
+# -- open point 16 of STRUCTURE.md: one upper_limit entry per outlet that D0 added -----------------
+# (Haochen's word of 4 Dec, through the advising session's start word of 13:01; A-S1's proposal
+# of 3 Dec, 06:01.) The item is the one D0's own code writes (completion.AddedOutlet), on the
+# fake's streams: an added outlet "S16" beside a drawn outlet "Column Bottoms". Its tau comes from
+# check B3's record in the chain base's acceptance.json, never from a read of the launcher's own.
+
+OUTLET_ID = "outlet_V-9_vapour"
+
+
+def outlet_item():
+    from sketch2sim.optim import completion
+
+    return completion.AddedOutlet(
+        unit_id="V-9", unit_name="V-9 Drum", port="VapourProduct", outlet="vapour",
+        hysys_name="S16", drawn="Column Bottoms",
+    ).record()
+
+
+def b3_line(drawn_flow):
+    factor = outlet_item()["invariant"][1]["tolerance"]["factor"]
+    return {
+        "id": "B3",
+        "passed": True,
+        "read": {
+            "units": 1,
+            "operations": 1,
+            "removed_by_d0": [],
+            "outlets": [
+                {
+                    "term": "V-9:VapourProduct:no_flow", "outlet": "S16", "flow": 0.0,
+                    "drawn": "Column Bottoms", "drawn_flow": drawn_flow, "factor": factor,
+                    "tau": factor * drawn_flow, "unit": "kgmole/h", "passed": True,
+                }
+            ],
+        },
+        "detail": "every unit of the fork record is present; every outlet that D0 added flows within tau",
+    }
+
+
+def outlet_base(tmp_path, *, drawn_flow, b3=True, name="chain_base"):
+    """A chain base whose D0 record adds one outlet; B3's record (``b3``) gives the drawn
+    outlet's flow."""
+    d0 = {**h.D0_RECORD, "completion": {"add_outlets": [outlet_item()]}}
+    base = h.write_base(tmp_path, name, stage="spec_loop", d0_record=d0)
+    acceptance = h.read(base, "acceptance.json")
+    acceptance["blocking"] = [b3_line(drawn_flow)] if b3 else []
+    h.rewrite(base, "acceptance.json", acceptance)
+    return base
+
+
+def a1_answer():
+    data = h.variables_json(held=HELD)
+    for v in data["variables"]:
+        v["provenance"] = "derived:A1 stand-in (the fake's test box)"
+    return data
+
+
+def test_a_chain_base_gets_one_outlet_entry_per_added_outlet_after_a1(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Failing first: the launcher wrote A1's answer as it came, so no point of a chain run's
+    search was judged on the flow of an outlet that D0 added."""
+    case = Case(tmp_path, budget=12)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)  # tau 1000 kgmole/h: every point within
+    agents = StubAgents()
+    code = case.run(arm="engine", **agents_on(agents))
+    assert code == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    data = json.loads((run / "variables.json").read_text(encoding="utf-8"))
+    tau = outlet_item()["invariant"][1]["tolerance"]["factor"] * 1e9
+    [entry] = [c for c in data["constraints"] if c["id"].startswith("outlet_")]
+    assert entry["id"] == OUTLET_ID and entry["type"] == "upper_limit" and entry["kind"] == "outcome"
+    assert entry["read"] == {"object": "stream", "name": "S16", "member": "MolarFlow", "unit": "kgmole/h"}
+    assert entry["limit"]["value"] == entry["slack_scale"]["value"] == tau
+    # variables.json is A1's answer with the one entry at the end of its constraints
+    answer = a1_answer()
+    answer["constraints"] = [*answer["constraints"], entry]
+    assert data == answer and agents.calls["A1"] == 1
+    record = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+    assert record[rs.OUTLET_ENTRIES_KEY] == [entry]
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert launcher["outlet_check"] == {"items": 1, "entries": [OUTLET_ID], "tau": {OUTLET_ID: tau}}
+    assert launcher["agent_outcomes"]["A1"][rs.OUTLET_ENTRIES_KEY] == [entry]
+    assert f"outlets that D0 added: 1 upper_limit entries, tau from check B3's record: {OUTLET_ID} {tau!r} kgmole/h" in case.output
+    ok = [r for r in case.rows() if r["gate"].get("status") == "ok"]
+    assert ok and all(r["gate"]["slacks"][OUTLET_ID] >= 0 for r in ok)
+    # a resume reuses the file, A1 is not asked again, and the check holds it again
+    assert case.run(arm="random", seed=2, **agents_on(agents)) == 0, case.output
+    assert agents.calls["A1"] == 1 and json.loads((run / "variables.json").read_text(encoding="utf-8")) == data
+    assert case.manifest()["invocations"][-1]["launcher"]["outlet_check"]["entries"] == [OUTLET_ID]
+
+
+def test_a_point_above_tau_is_not_feasible(tmp_path, chooser_hook, observer_hook):
+    from sketch2sim.optim.evaluator import is_feasible
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e-3)  # tau 1e-9 kgmole/h; the fake's S16 flows
+    case.run(arm="random", **agents_on(StubAgents()))
+    ok = [r for r in case.rows() if r["gate"].get("status") == "ok"]
+    assert ok, case.output
+    for row in ok:
+        assert row["gate"]["slacks"][OUTLET_ID] < 0 and not is_feasible(row), row["eval_id"]
+
+
+def test_no_outlet_entry_without_an_added_outlet_or_on_a_bench_base(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=10)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop")  # no add_outlets item
+    assert case.run(arm="random", **agents_on(StubAgents())) == 0, case.output
+    run = case.runs / "cs4_s1_test"
+    data = json.loads((run / "variables.json").read_text(encoding="utf-8"))
+    assert data == a1_answer()
+    record = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
+    assert record[rs.OUTLET_ENTRIES_KEY] == []
+    assert case.manifest()["invocations"][-1]["launcher"]["outlet_check"] is None
+    # a bench base (no acceptance.json): its D0 record's outlets give no entry, as before
+    bench = Case(tmp_path / "bench", budget=10)
+    d0 = {**h.D0_RECORD, "completion": {"add_outlets": [outlet_item()]}}
+    bench.base = h.write_base(tmp_path / "bench", "outlet_bench_base", d0_record=d0)
+    assert bench.run(arm="random", **agents_on(StubAgents())) == 0, bench.output
+    run = bench.runs / "cs4_s1_test"
+    assert json.loads((run / "variables.json").read_text(encoding="utf-8")) == a1_answer()
+    assert bench.manifest()["invocations"][-1]["launcher"]["outlet_check"] is None
+
+
+def test_an_added_outlet_whose_tau_b3_did_not_record_is_refused_before_hysys(
+    tmp_path, chooser_hook, observer_hook
+):
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=10.0, b3=False)  # an older record: no outlets
+    standin = h.StandIn()
+    agents = StubAgents()
+    code = case.run(arm="random", standin=standin, **agents_on(agents))
+    assert code == rs.EXIT_BASE == 7, case.output
+    assert any("the outlets that D0 added" in o and "reads nothing at the base case" in o for o in case.output)
+    assert standin.sessions == []
+    # before A1 is asked and before the run folder is written, so that the folder can be
+    # used once the base is accepted again (A-S1's review of 4 Dec, the launcher, point 1)
+    assert agents.calls["A1"] == 0 and not (case.runs / "cs4_s1_test").exists()
+
+
+def test_a_skeleton_whose_outlet_entry_is_not_b3s_is_refused_before_a1(
+    tmp_path, chooser_hook, observer_hook
+):
+    """Failing first (A-S1's review of 4 Dec, the launcher, point 2): A1 keeps the skeleton's
+    constraints, so the launcher adds no entry of an id that the skeleton holds; an entry at
+    another tau (a file of an earlier run on another base) is refused before A1 is asked.
+    The entry that B3's record gives is taken."""
+    from sketch2sim.optim import variables
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)
+    agents = StubAgents()
+    for name, drawn_flow in (("other_tau", 5.0), ("b3_tau", 1e9)):
+        data = h.variables_json(held=HELD)
+        data["constraints"].append(variables.outlet_entry(outlet_item(), lambda read: drawn_flow))
+        skeleton = tmp_path / f"skeleton_{name}.json"
+        skeleton.write_text(json.dumps(data), encoding="utf-8")
+        standin = h.StandIn()
+        on = {**agents_on(agents), "variables": skeleton}  # A1's skeleton (agents_on gives none)
+        code = case.run(f"cs4_s1_{name}", arm="random", standin=standin, **on)
+        if name == "other_tau":
+            assert code == rs.EXIT_SETTINGS == 2, case.output
+            assert any(
+                f"holds {OUTLET_ID!r}, which is not the entry that check B3's record gives" in o
+                for o in case.output
+            )
+            assert agents.calls["A1"] == 0 and standin.sessions == []
+            assert not (case.runs / "cs4_s1_other_tau").exists()
+        else:
+            assert code == 0, case.output
+            assert agents.calls["A1"] == 1
+            check = case.manifest(f"cs4_s1_{name}")["invocations"][-1]["launcher"]["outlet_check"]
+            assert check["entries"] == [OUTLET_ID]
+
+
+def test_a_given_file_is_held_to_the_outlets_that_d0_added(tmp_path):
+    """The agents off: the file as given. With no outlet entry it runs as before, and the
+    launcher says and records so (``record_check``'s item 3 then fails a run of record); an
+    entry at another tau than B3's is refused before HYSYS."""
+    from sketch2sim.optim import variables
+
+    case = Case(tmp_path, budget=10)
+    case.base = outlet_base(tmp_path, drawn_flow=1e9)
+    assert case.run(arm="random") == 0, case.output
+    check = case.manifest()["invocations"][-1]["launcher"]["outlet_check"]
+    assert check["items"] == 1 and check["entries"] == []
+    assert any("no point is judged on the flow of an outlet that D0 added" in o for o in case.output)
+    data = h.variables_json(held=HELD)
+    data["constraints"].append(variables.outlet_entry(outlet_item(), lambda read: 5.0))
+    case.variables = tmp_path / "other_tau.json"
+    case.variables.write_text(json.dumps(data), encoding="utf-8")
+    standin = h.StandIn()
+    assert case.run("cs4_s1_other", arm="random", standin=standin) == 2
+    assert any("the outlets that D0 added" in o and "is not the writer's" in o for o in case.output)
+    assert standin.sessions == []
+
+
+def test_f1s_watch_limit_is_three_times_the_measured_verification():
+    """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
+    times the verification's 85 min on cs4's bench search of 4 Dec."""
+    assert rs.WATCH_F1_MIN == 255.0 == 3 * 85

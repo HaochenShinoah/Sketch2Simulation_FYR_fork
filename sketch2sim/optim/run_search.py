@@ -102,9 +102,12 @@ from sketch2sim.optim.settings import (
     load_settings,
 )
 from sketch2sim.optim.variables import (
+    OUTLET_PREFIX,
     VariablesError,
     check_bounds,
+    check_outlets,
     check_ready_for_search,
+    outlet_entries,
     parse_variables,
 )
 
@@ -227,6 +230,10 @@ A1_RECORD_FILE = "a1_outcome.json"
 """A1's outcome (source, call id, fallback reason, tries) with the SHA-256 of the
 ``variables.json`` it wrote, in the run folder's ``agents`` folder: a resume reuses that
 file only with this record, and judges it by the switch for tries of record."""
+OUTLET_ENTRIES_KEY = "outlet_entries"
+"""The key of A1's record that holds the entries the launcher added to A1's answer, one per
+outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
+with these at the end of ``constraints`` (``record_check``, item 3)."""
 AUDIT_TOOL = Path("tools") / "paper" / "audit_no_cs4.py"
 """The no-cs4 audit (P-S1's; RULES.md rule 21), run by its path from the launcher's own tree."""
 AUDIT_FILE = Path("audit") / "no_cs4_audit.json"
@@ -240,12 +247,14 @@ WATCH_TAIL_MIN = 120.0
 """The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
 F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
-WATCH_F1_MIN = 240.0
+WATCH_F1_MIN = 255.0
 """F1's cold verification, counted from its start: each of its re-solves is one
 evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
 session takes the run's restart limit and wait, so F1 is armed at this limit plus one
 evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
-point 2), and it only ends a hang that neither bounds (review of the launcher, S2)."""
+point 2), and it only ends a hang that neither bounds (review of the launcher, S2).
+255 min is three times the verification's 85 min, measured on the bench search of 4 Dec
+with the agents' waits at their caps (Haochen's word of 4 Dec, amendment 100; rule 24)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
@@ -1577,6 +1586,156 @@ def default_agent_hooks() -> AgentHooks:
     )
 
 
+OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
+"""(object, member, unit) of the drawn outlet's flow that B3 records (``acceptance.OUTLET_FLOW``)."""
+
+
+def outlet_items(base: Any) -> list[Any]:
+    """The ``completion.add_outlets`` items of the base folder's D0 record (none when it
+    has none)."""
+    completion = base.d0_record.get("completion")
+    items = completion.get("add_outlets") if isinstance(completion, Mapping) else None
+    return list(items) if isinstance(items, list) else []
+
+
+def b3_outlet_reader(acceptance: Mapping[str, Any] | None) -> Callable[[Read], Any] | None:
+    """The base-case reader that the outlet entries take tau from (open point 16 of
+    ``STRUCTURE.md``): the flow of each drawn outlet as B3 recorded it in the base folder's
+    ``acceptance.json`` (B3's ``read.outlets``, ``drawn`` and ``drawn_flow``). Any other read,
+    and a drawn outlet that B3 did not record, read None: ``variables.outlet_entry`` then
+    writes no tau. None for a bench base, which has no ``acceptance.json``."""
+    if acceptance is None:
+        return None
+    blocking = acceptance.get("blocking") if isinstance(acceptance, Mapping) else None
+    b3 = next(
+        (b for b in blocking or () if isinstance(b, Mapping) and b.get("id") == "B3"), None
+    )
+    read = b3.get("read") if isinstance(b3, Mapping) else None
+    outlets = read.get("outlets") if isinstance(read, Mapping) else None
+    flows = {
+        o["drawn"]: o.get("drawn_flow")
+        for o in (outlets if isinstance(outlets, list) else ())
+        if isinstance(o, Mapping) and isinstance(o.get("drawn"), str)
+    }
+
+    def reader(read: Read) -> Any:
+        if (read.object, read.member, read.unit) != OUTLET_FLOW or read.components:
+            return None
+        return flows.get(read.name)
+
+    return reader
+
+
+def outlet_entries_due(base: Any, skeleton: Path | None) -> list[dict[str, Any]]:
+    """The entries of the outlets that D0 added, formed before A1 is asked and before the
+    run folder is written (open point 16 of ``STRUCTURE.md``; A-S1's review of 4 Dec, the
+    launcher, points 1 and 2): one ``upper_limit`` per item, written by
+    ``variables.outlet_entries`` with tau from B3's record (:func:`b3_outlet_reader`). None
+    on a bench base or when the D0 record adds no outlet. Refused before A1: an outlet whose
+    tau B3's record cannot give (exit 7); an entry on a stream that the base's lookup does
+    not serve, and an ``outlet_`` entry of the skeleton (which A1 keeps, so it is not added
+    again) that is not the entry written here (exit 2)."""
+    items = outlet_items(base)
+    reader = b3_outlet_reader(base.acceptance)
+    if not items or reader is None:
+        return []
+    try:
+        entries = outlet_entries(items, reader)
+    except VariablesError as error:
+        raise _Refused(
+            EXIT_BASE,
+            f"the outlets that D0 added: {error} (tau comes from check B3's record in "
+            f"{Path(base.folder) / 'acceptance.json'})",
+        ) from None
+    served = base.lookup_plan().lookup_names.get("stream", frozenset())
+    problems = [
+        f"{e['id']}: the plain base's lookup does not serve the stream {e['read'].get('name')!r}"
+        for e in entries
+        if e["read"].get("name") not in served
+    ]
+    try:
+        given = json.loads(Path(skeleton).read_text(encoding="utf-8")) if skeleton else {}
+    except (OSError, ValueError):
+        given = {}  # A1 refuses a skeleton it cannot read, before any call
+    held = given.get("constraints") if isinstance(given, Mapping) else None
+    written = {e["id"]: json.loads(json.dumps(e)) for e in entries}
+    problems += [
+        f"the skeleton {skeleton} holds {c.get('id')!r}, which is not the entry that check "
+        "B3's record gives at this base"
+        for c in (held if isinstance(held, list) else ())
+        if isinstance(c, Mapping)
+        and str(c.get("id", "")).startswith(OUTLET_PREFIX)
+        and written.get(c.get("id")) != c
+    ]
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS, "variables: the outlets that D0 added: " + "; ".join(problems)
+        )
+    return entries
+
+
+def with_outlet_entries(
+    proposed: Mapping[str, Any], entries: Sequence[Mapping[str, Any]]
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A1's answer and the entries of the outlets that D0 added (:func:`outlet_entries_due`),
+    outside A1's answer (open point 16 of ``STRUCTURE.md``), at the end of ``constraints``;
+    an entry whose id A1's answer already holds is not added (:func:`outlet_check` then
+    judges it). Returns the file to write and the entries added."""
+    data = dict(proposed)
+    if not entries:
+        return data, []
+    constraints = data.get("constraints")
+    held = list(constraints) if isinstance(constraints, list) else []
+    present = {c.get("id") for c in held if isinstance(c, Mapping)}
+    added = [e for e in entries if e["id"] not in present]
+    if added:
+        data["constraints"] = [*held, *added]
+    return data, added
+
+
+def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
+    """The outlets that D0 added, against the file the search uses, before HYSYS starts
+    (open point 16 of ``STRUCTURE.md``): on a chain base whose D0 record adds outlets, a file
+    that holds ``outlet_`` entries must hold exactly one per item, each with B3's tau
+    (:func:`check_outlets` with :func:`b3_outlet_reader`), on a stream that the base's
+    lookup serves; otherwise the run is refused (exit 2). A file that holds none (the agents
+    off, or a run folder written before this check) is run as before, and the record says
+    so. None on a bench base or when the D0 record adds no outlet."""
+    items = outlet_items(base)
+    reader = b3_outlet_reader(base.acceptance)
+    if not items or reader is None:
+        return None
+    entries = [e for e in parsed.outcome_entries() if e.id.startswith(OUTLET_PREFIX)]
+    if not entries:
+        return {
+            "items": len(items),
+            "entries": [],
+            "note": "the file holds no outlet entry: no point is judged on the flow of an "
+            "outlet that D0 added",
+        }
+    try:
+        problems = list(check_outlets(parsed, items, reader))
+    except VariablesError as error:
+        problems = list(error.problems)
+    if not problems:  # each entry is then an upper_limit on its outlet's flow
+        served = base.lookup_plan().lookup_names.get("stream", frozenset())
+        problems = [
+            f"{e.id}: the plain base's lookup does not serve the stream "
+            f"{e.constraint.read.name!r}"
+            for e in entries
+            if e.constraint.read.name not in served
+        ]
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS, "variables: the outlets that D0 added: " + "; ".join(problems)
+        )
+    return {
+        "items": len(items),
+        "entries": [e.id for e in entries],
+        "tau": {e.id: e.constraint.limit.value for e in entries},
+    }
+
+
 def _outcome_record(outcome: Any) -> dict[str, Any]:
     return {
         "source": getattr(outcome, "source", None),
@@ -1984,11 +2143,15 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"({kept.get('fallback_reason')}); the run is a step",
                 )
         else:
+            # the outlets that D0 added: one entry each, outside A1's answer (open point
+            # 16), formed before A1, so that a refusal costs no model call
+            due = outlet_entries_due(base, a["variables"])
             (run_folder / AGENTS_DIR).mkdir(parents=True, exist_ok=True)
             try:
                 proposed, outcome = hooks.propose_variables(base.folder, a["variables"], ctx)
             except ValueError as error:  # A1's own refusal of its inputs, before any call
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
+            proposed, added = with_outlet_entries(proposed, due)
             write_json_atomic(written, proposed)
             skeleton = a["variables"]
             a1_record = {
@@ -1996,6 +2159,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "skeleton": None if skeleton is None else str(skeleton),
                 "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
                 "variables_sha256": _sha256(written),
+                OUTLET_ENTRIES_KEY: added,
             }
             write_json_atomic(a1_file, a1_record)
             state["agents"] = {"A1": a1_record}
@@ -2032,6 +2196,16 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "variables whose handle the plain base's lookup does not serve: "
             + ", ".join(unserved),
         )
+    outlets = outlet_check(parsed, base)
+    if outlets is not None:
+        if outlets["entries"]:
+            echo(
+                f"outlets that D0 added: {len(outlets['entries'])} upper_limit entries, tau "
+                "from check B3's record: "
+                + ", ".join(f"{k} {v!r} kgmole/h" for k, v in outlets["tau"].items())
+            )
+        else:
+            echo(f"outlets that D0 added: {outlets['items']}; {outlets['note']}")
 
     # the initial design rule (amendment 77): a function of the number of searched
     # variables only, now that it is known and before C0 freezes the settings; the value
@@ -2137,6 +2311,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
             "agent_outcomes": state.get("agents"),
+            "outlet_check": outlets,
             "a4_observer": a4 is not None,
             "crash_drill": drill_plan,
             # amendment 22, 22.3, items 9 to 11: as given (None: the code's own default)

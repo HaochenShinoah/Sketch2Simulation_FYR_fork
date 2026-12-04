@@ -22,8 +22,9 @@ by :func:`default_seams` when the command runs, so that the tests use stand-ins.
 The run of record's command (item 1) is fixed by the definition of done, as amendment
 10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
 seed 1, the search profile that the run's own workbook gives (no override but the run
-folder and the seed, and no setting whose provenance is the launcher's), a wall deadline
-of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``. The one setting
+folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
+no other setting whose provenance is the launcher's), a wall deadline of
+:data:`RECORD_DEADLINE_MIN` (amendment 100); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
 (:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
 the run's count of searched variables and the workbook's value, and no other. A resume is
@@ -103,10 +104,31 @@ FREEZE_TAG = "sprint-freeze"
 # the run of record (amendment 6, "The definition of done", item 1)
 RECORD_ARM = "engine"
 RECORD_SEED = 1
-RECORD_DEADLINE_MIN = 240.0
+RECORD_DEADLINE_MIN = 730.0
+"""The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
+rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
+agents' waits at their caps."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
-with the profile of its own workbook as it stands (but the initial design rule's, below)."""
+with the profile of its own workbook as it stands (but the initial design rule's, below, and
+the profile's fixed flags at their values, :data:`PROFILE_FLAGS`)."""
+PROFILE_FLAGS: dict[str, tuple[str, int]] = {
+    "optimizer.solve_budget": ("launcher:--solve-budget", 220),
+    "optimizer.morris_r": ("launcher:--optimizer morris_r", 4),
+    "optimizer.backbone_evals_per_run": ("launcher:--optimizer backbone_evals_per_run", 24),
+    "optimizer.stopping.hv_window": ("launcher:--optimizer stopping.hv_window", 1000),
+    # one evaluation's time limit, given as --optimizer eval_timeout_s=120 (amendment 100;
+    # rule 24): about 3.6 times the slowest solve, 33.2 s, measured on the bench search of
+    # 4 Dec (a recovery solve), in place of the workbook's placeholder of 60 s
+    "optimizer.eval_timeout_s": ("launcher:--optimizer eval_timeout_s", 120),
+}
+"""The profile's fixed flags of the run of record (the advising session's message of 4 Dec,
+13:22, item 1; amendments 98 and 100; the profile of amendment 96): each setting's path, the
+launcher's provenance of its flag, and the one value that the flag may give. A flag of this
+table at its value is no override beyond the profile, in the launcher's record and in
+``settings_resolved.json``; any other flag, and a flag of this table at any other value or on
+any other path, fails item 1 as before. The table does not require the flags: a run without
+one runs its workbook's value."""
 
 # the launcher's initial design rule (proposal (A) of A-S1's note; amendment 77). Defined here,
 # beside the run of record's other definitions, so that the launcher and this check use one
@@ -181,6 +203,14 @@ PIN_FILE = "model_pin.json"
 PIN_FORMAT = "b-s2-pin-1"
 RECORD_FORMAT = "b-s2-agent-record-1"
 A1_INPUT = "a1_input.json"
+A1_OUTCOME = "a1_outcome.json"
+"""The launcher's record of A1 (``run_search.A1_RECORD_FILE``): under :data:`OUTLET_ENTRIES`
+it holds the entries that the launcher added to A1's answer, one per outlet that D0 added
+(open point 16 of ``STRUCTURE.md``)."""
+OUTLET_ENTRIES = "outlet_entries"
+"""``run_search.OUTLET_ENTRIES_KEY``."""
+OUTLET_PREFIX = "outlet_"
+"""``variables.OUTLET_PREFIX``: the id of an outlet's entry begins with it."""
 AGENT_SUMMARY = "summary.json"
 A3_FILE = "a3_tradeoff.json"
 FRONT_FILE = "pareto_front.json"
@@ -438,11 +468,12 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
         extra = [
-            o.get("provenance")
+            _override_shown(o)
             for o in record.get("overrides") or []
             if isinstance(o, Mapping)
             and o.get("provenance") not in OWN_OVERRIDES
             and (o.get("provenance"), o.get("path")) != (INIT_RULE_PROVENANCE, INIT_RULE_PATH)
+            and not _profile_flag(o.get("provenance"), o.get("path"), o.get("launcher"))
         ]
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
@@ -568,17 +599,43 @@ def _initial_design_problems(f: Folder) -> list[str]:
     return problems
 
 
+def _profile_flag(provenance: Any, path: Any, value: Any) -> bool:
+    """Whether a setting that the launcher set is one of the profile's fixed flags at its
+    value (:data:`PROFILE_FLAGS`): the flag's provenance, on its path, with its number."""
+    flag = PROFILE_FLAGS.get(path) if isinstance(path, str) else None
+    return (
+        flag is not None
+        and provenance == flag[0]
+        and isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and value == flag[1]
+    )
+
+
+def _override_shown(override: Mapping[str, Any]) -> Any:
+    """An override as item 1 names it: its provenance, with the value beside the profile's
+    where the flag is one of :data:`PROFILE_FLAGS` at another value."""
+    provenance = override.get("provenance")
+    flag = PROFILE_FLAGS.get(override.get("path")) if isinstance(override.get("path"), str) else None
+    if flag is not None and provenance == flag[0]:
+        return f"{provenance} {override.get('launcher')!r} (the profile's value is {flag[1]!r})"
+    return provenance
+
+
 def _launcher_settings(node: Any, where: str = "") -> list[tuple[str, str]]:
     """Every resolved setting whose provenance is the launcher's, but the run folder's
-    name and the seed: the search profile then is not the one its workbook gives. The
-    initial design rule's ``sobol_factor`` is judged by :func:`_initial_design_problems`."""
+    name, the seed and the profile's fixed flags at their values (:data:`PROFILE_FLAGS`):
+    the search profile then is not the one its workbook gives. The initial design rule's
+    ``sobol_factor`` is judged by :func:`_initial_design_problems`."""
     found: list[tuple[str, str]] = []
     if isinstance(node, Mapping):
         provenance = node.get("provenance")
         if isinstance(provenance, str) and provenance.startswith("launcher:"):
             path = where.rstrip(".")
-            if provenance not in OWN_OVERRIDES and (provenance, path) != (
-                INIT_RULE_PROVENANCE, INIT_RULE_PATH,
+            if (
+                provenance not in OWN_OVERRIDES
+                and (provenance, path) != (INIT_RULE_PROVENANCE, INIT_RULE_PATH)
+                and not _profile_flag(provenance, path, node.get("value"))
             ):
                 found.append((path, provenance))
             return found
@@ -663,18 +720,79 @@ def _item2(f: Folder, seams: Seams, git: Any) -> Result:
     return (FAIL, problems) if problems else (PASS, [f"{len(_named_calls(f))} call ids linked"])
 
 
+def _outlet_entries(f: Folder, problems: list[str]) -> list[Any]:
+    """The entries that the launcher added to A1's answer (:data:`OUTLET_ENTRIES` of
+    :data:`A1_OUTCOME`; none in a folder written before open point 16's check), each an
+    object whose id begins with :data:`OUTLET_PREFIX`."""
+    outcome = _json_or(f.agents / A1_OUTCOME, {})
+    added = outcome.get(OUTLET_ENTRIES) if isinstance(outcome, Mapping) else None
+    if added is None:
+        return []
+    wrong = not isinstance(added, list) or not all(
+        isinstance(e, Mapping) and str(e.get("id", "")).startswith(OUTLET_PREFIX) for e in added
+    )
+    if wrong:
+        problems.append(f"{A1_OUTCOME}: {OUTLET_ENTRIES} is not a list of outlet entries")
+        return []
+    return added
+
+
 def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     problems: list[str] = []
     path = f.run / "variables.json"
     data = _json(path)
+    added = _outlet_entries(f, problems)
     a1 = f.records_of("A1")
     if len(a1) != 1:
         problems.append(f"{len(a1)} A1 records, not one: A1 is called once per folder")
     else:
         if a1[0].get("source") != "llm":
             problems.append(f"the A1 record's source is {a1[0].get('source')!r}, not llm")
-        if a1[0].get("value") != data:
-            problems.append("variables.json is not the output of the A1 record")
+        # A1's answer, with the launcher's outlet entries at the end of its constraints
+        # (open point 16): exactly those, and nothing else, beyond A1's answer
+        expected = a1[0].get("value")
+        if added and isinstance(expected, Mapping):
+            held = expected.get("constraints")
+            expected = {**expected, "constraints": [*(held if isinstance(held, list) else []), *added]}
+        if expected != data:
+            problems.append(
+                "variables.json is not the output of the A1 record"
+                + (f" with the {len(added)} outlet entries of {A1_OUTCOME}" if added else "")
+            )
+    # the file's outlet entries are those that every launcher's outlet_check judged against
+    # the outlets that D0 added and B3's tau, each with its tau (A-S1's review of 4 Dec, point 3)
+    constraints = data.get("constraints")
+    in_file = {
+        str(c.get("id")): c
+        for c in (constraints if isinstance(constraints, list) else ())
+        if isinstance(c, Mapping) and str(c.get("id", "")).startswith(OUTLET_PREFIX)
+    }
+    limits = {
+        i: c["limit"].get("value") if isinstance(c.get("limit"), Mapping) else None
+        for i, c in in_file.items()
+    }
+    for launcher in f.launchers:
+        check = launcher.get("outlet_check")
+        if not isinstance(check, Mapping):
+            continue
+        entries = check.get("entries")
+        if check.get("items") and not entries:
+            problems.append(
+                f"the search ran with no outlet entry for the {check.get('items')} outlets "
+                "that D0 added (the launcher's outlet_check)"
+            )
+        elif entries:
+            tau = check.get("tau")
+            if (
+                not isinstance(entries, list)
+                or set(map(str, entries)) != set(in_file)
+                or not isinstance(tau, Mapping)
+                or any(tau.get(i) != value for i, value in limits.items())
+            ):
+                problems.append(
+                    "the launcher's outlet_check does not hold variables.json's outlet "
+                    f"entries with their tau: {entries!r}, {tau!r}"
+                )
     digest = _sha256(path)
     papers = {line.get("variables_sha256") for line in _lines(f.search / paper_log.PAPER_LEDGER)}
     if papers != {digest}:
@@ -695,7 +813,10 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     }
     if not held <= still:
         problems.append(f"held in the skeleton but not held now: {sorted(held - still)}")
-    return (FAIL, problems) if problems else (PASS, [f"{len(held)} held variables still held"])
+    passed = [f"{len(held)} held variables still held"]
+    if added:
+        passed.append(f"{len(added)} outlet entries added by the launcher: {[e.get('id') for e in added]}")
+    return (FAIL, problems) if problems else (PASS, passed)
 
 
 def _item4(f: Folder, seams: Seams, git: Any) -> Result:

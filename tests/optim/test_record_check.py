@@ -125,7 +125,7 @@ class Record:
             "agents": True,
             "live_llm": True,
             "try_of_record": True,
-            "deadline_min": 240.0,
+            "deadline_min": 730.0,  # RECORD_DEADLINE_MIN (amendment 100)
             "costing": "screening",
             "verify_front": True,
             "plain_base_sha256": "p" * 64,
@@ -1699,3 +1699,188 @@ def test_link_3_takes_the_forks_attempt_cases_and_an_earlier_d0_attempts_fold_fo
     line = fold_link(run)
     assert line["status"] == rc.FAIL and "fold: 1 return(s) folded" in line["details"], line
     assert any(d.startswith("unrecorded files in fork/outputs: fold_20261201T000000Z-0a0a0a") for d in line["details"])
+
+
+# -- open point 16 of STRUCTURE.md: item 3 takes A1's answer plus the launcher's outlet entries -----
+# (Haochen's word of 4 Dec, through the advising session's start word of 13:01.) The launcher adds
+# one upper_limit entry per outlet that D0 added at the end of A1's constraints and lists them in
+# agents/a1_outcome.json; variables.json must be A1's answer plus exactly those.
+
+OUTLET_ENTRY = {
+    "id": "outlet_V-9_vapour",
+    "kind": "outcome",
+    "type": "upper_limit",
+    "class": "measurable",
+    "read": {"object": "stream", "name": "S16", "member": "MolarFlow", "unit": "kgmole/h"},
+    "limit": {"value": 1e-4, "unit": "kgmole/h", "note": "a stand-in tau"},
+    "source": "a stand-in item",
+    "slack_scale": {"value": 1e-4, "unit": "kgmole/h", "from": "a stand-in"},
+}
+
+
+def outlet_record(tmp_path, *, listed, in_file):
+    """The run of record with ``listed`` as the launcher's entries in a1_outcome.json and
+    ``in_file`` at the end of variables.json's constraints; the paper ledger follows the
+    file's hash, so that only the outlet rule can fail item 3."""
+    record = Record(tmp_path)
+    # the names as the launcher writes them (the last test below holds them to its constants)
+    write_json(record.agents / "a1_outcome.json", {"source": "llm", "call_id": "a1-call", "outlet_entries": listed})
+    record.edit("variables.json", lambda d: d.update(constraints=[*d.get("constraints", []), *in_file]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    return record
+
+
+def test_item_3_takes_a1s_answer_with_exactly_the_launchers_outlet_entries(tmp_path):
+    """Failing first: item 3 required variables.json to equal A1's answer, so a run whose
+    launcher added the entry of an outlet that D0 added failed."""
+    result = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY]).check()
+    assert statuses(result)[3] == "pass", result["items"][2]
+    assert "1 outlet entries added by the launcher: ['outlet_V-9_vapour']" in details(result, 3)
+
+
+@pytest.mark.parametrize(
+    ("listed", "in_file", "words"),
+    [
+        ([], [OUTLET_ENTRY], "variables.json is not the output of the A1 record"),
+        ([OUTLET_ENTRY], [], "with the 1 outlet entries of a1_outcome.json"),
+        (
+            [OUTLET_ENTRY],
+            [{**OUTLET_ENTRY, "limit": {**OUTLET_ENTRY["limit"], "value": 1.0}}],
+            "with the 1 outlet entries of a1_outcome.json",
+        ),
+        ([{**OUTLET_ENTRY, "id": "x9"}], [], "outlet_entries is not a list of outlet entries"),
+    ],
+)
+def test_item_3_fails_any_other_difference_from_a1s_answer(tmp_path, listed, in_file, words):
+    result = outlet_record(tmp_path / "r", listed=listed, in_file=in_file).check()
+    assert statuses(result)[3] == "fail" and words in details(result, 3), details(result, 3)
+
+
+def test_item_3_fails_a_search_that_ran_with_no_outlet_entry_for_d0s_outlets(tmp_path):
+    """Failing first: item 3 did not read the launcher's ``outlet_check``, so a run of record
+    whose file held no entry for the outlets that D0 added passed."""
+    record = Record(tmp_path)
+    check = {"items": 1, "entries": [], "note": "the file holds no outlet entry"}
+    record.edit(
+        "run_manifest.json",
+        lambda d: d["invocations"][-1]["launcher"].update(outlet_check=check),
+    )
+    result = record.check()
+    assert statuses(result)[3] == "fail"
+    assert "the search ran with no outlet entry for the 1 outlets that D0 added" in details(result, 3)
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(outlet_check=None))
+    assert statuses(record.check())[3] == "pass"  # a bench base, or no outlet that D0 added
+
+
+def test_item_3_holds_the_outlet_entries_to_the_launchers_check(tmp_path):
+    """Failing first (A-S1's review of 4 Dec, the launcher, point 3): item 3 held the listed
+    entries only to their prefix, so an entry that the launcher's check never judged against
+    the outlets that D0 added and B3's tau passed. Now variables.json's outlet entries are
+    those of every launcher's ``outlet_check``, each with its tau."""
+    outlet, tau = OUTLET_ENTRY["id"], OUTLET_ENTRY["limit"]["value"]
+    record = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY])
+    for check, status in (
+        ({"items": 1, "entries": [outlet], "tau": {outlet: tau}}, "pass"),
+        ({"items": 1, "entries": ["outlet_V-9_other"], "tau": {"outlet_V-9_other": tau}}, "fail"),
+        ({"items": 1, "entries": [outlet], "tau": {outlet: 2 * tau}}, "fail"),
+    ):
+        record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(outlet_check=check))
+        result = record.check()
+        assert statuses(result)[3] == status, details(result, 3)
+        if status == "fail":
+            assert "the launcher's outlet_check does not hold variables.json's outlet entries" in details(result, 3)
+
+
+def test_item_3_names_the_launchers_files_and_keys():
+    from sketch2sim.optim import variables
+
+    from . import a_s1_helpers as h
+
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
+    assert rc.A1_OUTCOME == rs.A1_RECORD_FILE and rc.OUTLET_ENTRIES == rs.OUTLET_ENTRIES_KEY
+    assert rc.OUTLET_PREFIX == variables.OUTLET_PREFIX
+
+
+# -- the profile's fixed flags of the run of record ------------------------------------------------
+# (The advising session's message of 4 Dec, 13:22, item 1; amendment 98; the profile of amendment 96.)
+# Each flag as the launcher records it: in each invocation's overrides and in settings_resolved.json.
+
+PROFILE = [
+    {"path": "optimizer.solve_budget", "workbook": 150, "launcher": 220,
+     "provenance": "launcher:--solve-budget"},
+    {"path": "optimizer.morris_r", "workbook": 4, "launcher": 4,
+     "provenance": "launcher:--optimizer morris_r"},
+    {"path": "optimizer.backbone_evals_per_run", "workbook": 15, "launcher": 24,
+     "provenance": "launcher:--optimizer backbone_evals_per_run"},
+    {"path": "optimizer.stopping.hv_window", "workbook": 30, "launcher": 1000,
+     "provenance": "launcher:--optimizer stopping.hv_window"},
+    {"path": "optimizer.eval_timeout_s", "workbook": 60.0, "launcher": 120.0,
+     "provenance": "launcher:--optimizer eval_timeout_s"},  # the fifth pair (amendment 100)
+]
+
+
+def profile_record(tmp_path, flags):
+    """The run of record whose launcher gave ``flags`` in every invocation."""
+    record = Record(tmp_path)
+    record.edit(
+        "run_manifest.json",
+        lambda d: [e["launcher"]["overrides"].extend(dict(f) for f in flags) for e in d["invocations"]],
+    )
+
+    def settings(data):
+        for flag in flags:
+            *parents, key = flag["path"].split(".")
+            node = data
+            for part in parents:
+                node = node.setdefault(part, {})
+            node[key] = {"value": flag["launcher"], "provenance": flag["provenance"]}
+
+    record.edit("settings_resolved.json", settings)
+    return record
+
+
+def test_item_1_takes_the_profiles_fixed_flags_at_their_values(tmp_path):
+    """Failing first: item 1 failed every override but the run folder's and the seed's (and
+    the initial design rule's), so the run of record could not run with the profile's flags.
+    One table holds them, each at exactly the profile's value."""
+    assert rc.PROFILE_FLAGS == {f["path"]: (f["provenance"], f["launcher"]) for f in PROFILE}
+    result = profile_record(tmp_path, PROFILE).check()
+    assert statuses(result)[1] == "tag pending", details(result, 1)
+
+
+@pytest.mark.parametrize(
+    ("flag", "words"),
+    [
+        ({**PROFILE[0], "launcher": 150}, "launcher:--solve-budget 150 (the profile's value is 220)"),
+        ({**PROFILE[3], "launcher": 30}, "launcher:--optimizer stopping.hv_window 30 (the profile's value is 1000)"),
+        ({**PROFILE[1], "launcher": True}, "launcher:--optimizer morris_r True (the profile's value is 4)"),
+        ({**PROFILE[4], "launcher": 60.0}, "launcher:--optimizer eval_timeout_s 60.0 (the profile's value is 120)"),
+        ({"path": "optimizer.max_restarts_without_solve", "workbook": 2, "launcher": 3,
+          "provenance": "launcher:--optimizer max_restarts_without_solve"},
+         "['launcher:--optimizer max_restarts_without_solve']"),
+        ({**PROFILE[2], "provenance": "launcher:--optimizer morris_r", "launcher": 4},
+         "['launcher:--optimizer morris_r']"),
+        ({**PROFILE[2], "provenance": "launcher:--optimizer solve_budget", "path": "optimizer.solve_budget",
+          "launcher": 220}, "['launcher:--optimizer solve_budget']"),
+    ],
+    ids=["another_budget", "another_window", "a_bool", "another_limit", "another_flag", "a_table_flag_on_another_path", "another_flag_for_a_path"],
+)
+def test_item_1_fails_any_other_flag_or_value(tmp_path, flag, words):
+    """Any other flag, and a flag of the table at any other value, fails item 1 as before:
+    in the launcher's overrides and in settings_resolved.json."""
+    flags = [f for f in PROFILE if f["path"] != flag["path"]] + [flag]
+    result = profile_record(tmp_path, flags).check()
+    text = details(result, 1)
+    assert statuses(result)[1] == "fail" and "overrides beyond the run folder and the seed" in text, text
+    assert words in text, text
+    assert f"settings: {flag['path']} was set by the launcher ({flag['provenance']})" in text, text
+
+
+def test_the_run_of_records_deadline_is_three_times_the_measured_search():
+    """Pins RECORD_DEADLINE_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 730 min,
+    three times the search's 243 min on cs4's bench search of 4 Dec; item 1 fails another."""
+    assert rc.RECORD_DEADLINE_MIN == 730.0 >= 3 * 243

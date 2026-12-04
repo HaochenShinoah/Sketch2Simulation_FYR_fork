@@ -1774,3 +1774,223 @@ def test_d0_reads_holds_the_bench_paths_invariant_reads_on_the_same_records():
         for item in bare["completion"][block]:
             item["invariant"] = []
     assert ac.d0_reads(bare) == () == bench(bare)
+
+
+# -- open point 16 of STRUCTURE.md: B3 judges each outlet that D0 added ----------------------------
+# (Haochen's word of 4 Dec, through the advising session's start word of 13:01; A-S1's proposal
+# of 3 Dec, 06:01.) The item is the one that D0's own code writes (completion.AddedOutlet), on the
+# made-up flowsheet: the vessel "Bed" gets the outlet "Bed Vent" beside its drawn outlet "Out".
+
+OUTLET_TERM = "R-1:VapourProduct:no_flow"
+OUT_FLOW = 10.0
+
+
+def outlet_item():
+    from sketch2sim.optim import completion
+
+    return completion.AddedOutlet(
+        unit_id="R-1", unit_name="Bed", port="VapourProduct", outlet="vapour",
+        hysys_name="Bed Vent", drawn="Out",
+    ).record()
+
+
+FACTOR = outlet_item()["invariant"][1]["tolerance"]["factor"]
+TAU = FACTOR * OUT_FLOW
+
+
+def d0_with_outlet(item=None):
+    d0 = copy.deepcopy(D0)
+    d0["structure_operations"]["Bed"]["products"] = ["Out", "Bed Vent"]
+    d0["completion"] = {"add_outlets": [item if item is not None else outlet_item()]}
+    return d0
+
+
+def outlet_places():
+    return ac.places_from(d0_with_outlet(), VIEW, ANSWERS)
+
+
+def outlet_reading(vent, out=OUT_FLOW):
+    """The good reading with the drawn outlet's flow ``out`` and the added outlet's ``vent``
+    (None: not known)."""
+    reading = good_reading()
+    reading.streams["Out"] = stream(150.0, 200.0, out)
+    reading.streams["Bed Vent"] = stream(150.0, 200.0, vent)
+    return reading
+
+
+def test_the_places_hold_each_outlet_that_d0_added_with_its_term():
+    p = outlet_places()
+    assert p.outlets == (ac.OutletPlace(OUTLET_TERM, "R-1", "Bed Vent", "Out", FACTOR),)
+    assert p.problems["B3"] == () and FACTOR == 1e-6
+    assert places().outlets == ()  # no add_outlets item: no outlet, B3 as before
+
+
+def test_b3_fails_an_added_outlet_above_tau_and_passes_one_within_it():
+    """Failing first: B3 judged only the units, so a vent at twice tau was accepted."""
+    above = verdict(before=outlet_reading(2 * TAU), places_=outlet_places())
+    b3 = line(above, "B3")
+    assert above["accepted"] is False and above["exit"] == ac.EXIT_NOT_ACCEPTED == 13
+    assert b3["passed"] is False and b3["detail"].startswith(f"{OUTLET_TERM}: 'Bed Vent' flows")
+    assert f"above tau = {TAU!r} kgmole/h" in b3["detail"]
+    assert all(line(above, other)["passed"] for other in ("B1", "B2", "B4"))
+    assert b3["read"]["outlets"] == [
+        {
+            "term": OUTLET_TERM, "outlet": "Bed Vent", "flow": 2 * TAU, "drawn": "Out",
+            "drawn_flow": OUT_FLOW, "factor": FACTOR, "tau": TAU, "unit": "kgmole/h",
+            "passed": False,
+        }
+    ]
+    for vent in (TAU / 2, 0.0, TAU):
+        within = verdict(before=outlet_reading(vent), places_=outlet_places())
+        assert within["accepted"] is True and within["exit"] == 0, vent
+        b3 = line(within, "B3")
+        assert b3["read"]["outlets"][0]["passed"] is True and b3["read"]["outlets"][0]["flow"] == vent
+        assert b3["detail"] == (
+            "every unit of the fork record is present; every outlet that D0 added flows within tau"
+        )
+    # a case whose D0 record adds no outlet: B3's read and words as before
+    assert "outlets" not in line(verdict(), "B3")["read"]
+    assert line(verdict(), "B3")["detail"] == "every unit of the fork record is present"
+
+
+@pytest.mark.parametrize(
+    ("vent", "out", "words"),
+    [
+        (None, OUT_FLOW, "the flow of 'Bed Vent' is not known"),
+        (-32767.0, OUT_FLOW, "the flow of 'Bed Vent' is not known"),
+        (0.0, None, "the drawn outlet 'Out' has no known flow, so tau is not formed"),
+        (0.0, -32767.0, "the drawn outlet 'Out' has no known flow, so tau is not formed"),
+        (0.0, 0.0, "tau = 1e-06 x |0.0| kgmole/h is not above 0: the drawn outlet 'Out' does not flow"),
+    ],
+)
+def test_b3_fails_an_unknown_flow_and_a_drawn_outlet_that_does_not_flow(vent, out, words):
+    """Failing first, as above: B3 read neither flow. An unknown read (not known, or HYSYS's
+    empty value -32767) fails the term, and so does a drawn outlet with no flow, as tau is
+    then not above 0 (``variables.outlet_tolerance`` refuses such a tau for the search)."""
+    result = verdict(before=outlet_reading(vent, out), places_=outlet_places())
+    b3 = line(result, "B3")
+    assert result["exit"] == ac.EXIT_NOT_ACCEPTED and b3["passed"] is False
+    assert f"{OUTLET_TERM}: {words}" in b3["detail"], b3["detail"]
+    assert b3["read"]["outlets"][0]["passed"] is False
+
+
+def test_b5_judges_the_added_outlet_again_after_the_reopen():
+    result = verdict(
+        before=outlet_reading(TAU / 2), after=outlet_reading(2 * TAU), places_=outlet_places()
+    )
+    assert line(result, "B3")["passed"] is True
+    b5 = line(result, "B5")
+    assert b5["passed"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
+    assert f"after the reopen B3: {OUTLET_TERM}: 'Bed Vent' flows" in b5["detail"]
+
+
+def test_an_added_outlet_whose_term_b3_cannot_judge_fails_b3():
+    def changed(change):
+        item = outlet_item()
+        change(item)
+        return ac.places_from(d0_with_outlet(item), VIEW, ANSWERS)
+
+    no_term = changed(lambda i: i.update(invariant=[t for t in i["invariant"] if t["kind"] != "read"]))
+    assert no_term.outlets == ()
+    assert no_term.problems["B3"] == (
+        "add_outlets.0 (R-1:VapourProduct): 0 no-flow terms (kind read, form zero, when every_point), not one",
+    )
+    absolute = changed(lambda i: i["invariant"][1].update(tolerance={"rule": "absolute", "value": 1e-6}))
+    assert "its tolerance is not relative" in absolute.problems["B3"][0]
+    no_factor = changed(lambda i: i["invariant"][1]["tolerance"].update(factor=0))
+    assert "its factor 0 is not a finite number above 0" in no_factor.problems["B3"][0]
+    other = changed(lambda i: i["invariant"][1]["read"].update(member="MassFlow"))
+    assert "its read is not the added outlet's MolarFlow in kgmole/h" in other.problems["B3"][0]
+    for p in (no_term, absolute, no_factor, other):
+        result = verdict(before=outlet_reading(0.0), places_=p)
+        assert line(result, "B3")["passed"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
+
+
+@pytest.mark.parametrize(
+    "change, words",
+    [
+        (lambda t: t.update(when=["base_case"]), "0 no-flow terms (kind read, form zero, when every_point), not one"),
+        (lambda t: t["read"].update(components=[]), "its read is not the added outlet's MolarFlow in kgmole/h"),
+        (lambda t: t["tolerance"]["of"].update(components=[]), "its tolerance is not relative to a stream's MolarFlow"),
+        (lambda t: t.pop("id"), "it has no id"),
+        (lambda t: t["tolerance"].update(factor=10**400), "is not a finite number above 0"),
+    ],
+    ids=["no_every_point", "read_components", "of_components", "no_id", "factor_too_large"],
+)
+def test_b3_holds_the_term_as_the_writer_of_the_search_entry_does(change, words):
+    """Failing first (A-S1's review of 4 Dec, B3, points 1 and 2): B3 takes the term that
+    ``variables.outlet_entry`` writes the search's entry from (``when`` holds every_point, no
+    ``components``, an id), so a case that B3 accepts gives the search its entries; a factor
+    too large for a float fails B3 instead of ending the check with no verdict."""
+    item = outlet_item()
+    change(item["invariant"][1])
+    p = ac.places_from(d0_with_outlet(item), VIEW, ANSWERS)
+    assert p.outlets == () and len(p.problems["B3"]) == 1 and words in p.problems["B3"][0]
+    result = verdict(before=outlet_reading(0.0), places_=p)
+    assert line(result, "B3")["passed"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
+
+
+def test_the_cs4_sample_gives_one_added_outlet_on_streams_of_the_places():
+    """A guard of present code, not a failing-first test (A-S1's review of 4 Dec, B3, point
+    8): cs4's tracked D0 sample gives one added outlet, the vent of V-101 drawn beside its
+    liquid, and both streams are among the places' streams, the only names that the live
+    reader's lookup serves. A PART TEST ON BENCH INPUT (RULES.md rule 21)."""
+    path = Path(__file__).parent / "fixtures" / "cs4" / "d0_record_sample.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    found, problems = ac.outlet_places(record)
+    assert problems == ()
+    assert found == (ac.OutletPlace("V-101:VapourProduct:no_flow", "V-101", "V-101 Vent", "Drum Liquid", 1e-06),)
+    assert {"V-101 Vent", "Drum Liquid"} <= set(ac.places_from(record, VIEW, ANSWERS).stream_names)
+
+
+def test_the_record_of_b3_holds_both_flows_and_tau(tmp_path):
+    """The search's tau comes from this record (``run_search.b3_outlet_reader``)."""
+    run, answers = chain_folder(tmp_path)
+    record = ac.acceptance_record(
+        run_id="20261202T040000Z-f", code_commit="c" * 40, inputs=ac.find_inputs(run, answers),
+        built_sha256="b" * 64, accepted_path=None,
+        verdict=verdict(before=outlet_reading(0.0), places_=outlet_places()),
+        inputs_check="ok", weights_source="a verified member",
+    )
+    b3 = next(b for b in record["blocking"] if b["id"] == "B3")
+    assert b3["read"]["outlets"] == [{
+        "term": OUTLET_TERM, "outlet": "Bed Vent", "flow": 0.0, "drawn": "Out",
+        "drawn_flow": OUT_FLOW, "factor": FACTOR, "tau": TAU, "unit": "kgmole/h", "passed": True,
+    }]
+    assert record["checker_version"] == ac.CHECKER_VERSION == "a-s1-acceptance-3"
+
+
+def test_the_live_reader_reads_both_flows_of_an_added_outlet(monkeypatch):
+    """Failing first: the drawn outlet "Out" (a reactor's product that feeds the column) was
+    among no stream the reader read, so B3 could not form tau."""
+    import types
+
+    from sketch2sim.optim import completion_exec
+
+    p = outlet_places()
+    held = {name: op["type"] for name, op in OPERATIONS.items() if name not in ("Column", "RCY")}
+    case_reading = types.SimpleNamespace(
+        operations={name: types.SimpleNamespace(type=kind) for name, kind in held.items()},
+        material_streams=("Feed", "Pumped", "Hot", "Mixed", "Out", "Bed Vent"),
+        energy_streams=(),
+        components=("Comp-A", "Comp-B"),
+        property_package="Pkg",
+    )
+    monkeypatch.setattr(completion_exec, "read_case", lambda session, **kwargs: case_reading)
+    session = FakeWeightSession(dict(WEIGHTS))
+    session.case.Solver = types.SimpleNamespace(IsSolving=False)
+    stand_in_registry(monkeypatch, ac.MOLECULAR_WEIGHT_PATH)
+    reader = ac.LiveReader(session, p, ac.lookup_plan_for(p, []))
+    asked = []
+
+    def lookup(kind, name):
+        asked.append((kind, name))
+        flow = {"Out": OUT_FLOW, "Bed Vent": 0.0}.get(name, 1.0)
+        variable = types.SimpleNamespace(IsKnown=True, GetValue=lambda unit, v=flow: v)
+        return types.SimpleNamespace(Temperature=variable, Pressure=variable, MolarFlow=variable)
+
+    reader.lookup = lookup
+    reading = reader.read(p, benchmark_reads=False)
+    assert ("stream", "Out") in asked and ("stream", "Bed Vent") in asked
+    assert reading.streams["Out"]["MolarFlow"] == {"known": True, "value": OUT_FLOW}
+    assert ac.outlet_flows(reading, p)[1] == []  # B3's outlet part passes on these reads
