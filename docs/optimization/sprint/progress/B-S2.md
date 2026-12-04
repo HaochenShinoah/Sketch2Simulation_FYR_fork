@@ -2,6 +2,33 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 09:12 UTC: THE FIVE POINTS OF THE READER AND POINT (6) ARE PUSHED AS acbaa5f6, WITHOUT A TEST RUN ON MACHINE A. One review, its points fixed once. A unit with no side given keeps the joined node, with the "may cross" wording** (the advising session's three messages delivered at 08:45; section "The five points of the reader on the ranked check, and point (6)").
+- **What is in it:**
+  - the ranking in the prompt per cycle (R3);
+  - a capped walk refuses nothing and only records (R4);
+  - the named stop `cycle_without_tear` before the call (N1);
+  - the tee rule (R1);
+  - the split by side from the build's connect roles (R2). A unit with no side given stays one node, and the lines say that a path or a fresh feed's reach through it may cross;
+  - the page's sentence on the feeds that take a tear (6);
+  - the test that tells keys 2 and 3 apart.
+- **The prompt changed** (points 1 and 6). The lines are listed in that section, under "For the prompt reading". The one live check of the basis agent runs on the build that holds acbaa5f6, on the advising session's word.
+- **The limit for section 11** is written there in one sentence, for the advising session to copy on Haochen's word.
+- **The review** (one agent, read only) gave 8 points:
+  - 6 are fixed;
+  - 1 is kept, with its reason: a unit with one inlet, one outlet and no side given;
+  - 1 changed with the joined node.
+  - Its proposal to rank no cycle through a unit with no side given is not built. It goes to the advising session as an option.
+- **Checks** (no pytest; the marker file stood at 09:06):
+  - ruff check and py_compile;
+  - scripts that print every value the assertions use (25 of 25);
+  - the review's probe on 16 graph variants;
+  - the bench replay of cs4's stored input on the bed d84b70b: the same lists as before, try 1 refused on S8 and try 2 accepted.
+- **Owed when the marker file is gone** (block "Pushed without a test run on machine A"):
+  - B-S2's pytest set;
+  - the bed with the three files laid over;
+  - the failing-first check against 73f41aa5.
+- **Live model calls:** 22 (none in this step).
+
 **Fri 4 Dec, about 07:58 UTC: THE LIVE CHECK OF THE RANKING AT b9885b6 WAS ACCEPTED ON TRY 1. The gas tear lies after the recycle compressor, and `tear_cuts_feed` records TEE_FROM_C-101A/B** (the advising session's message received at about 07:50; 77.4, item 6; 78.2, item 4; line sent at about 07:55).
 - **The build:** b9885b6 on `sprint/int-gen-1`, pushed at 07:49, a night build. It is da2e270 with 8bdf6f2c, R-S1's seed walk and bed, and B-S1's two changes.
   - It holds 8bdf6f2c (`git merge-base --is-ancestor`). Its `basis_agent.py` and `basis.md` equal 8bdf6f2c's (blobs 7cf9fe30 and 19925ee8).
@@ -295,6 +322,168 @@ Section "Questions for Haochen".
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
 
+## The five points of the reader on the ranked check, and point (6) (the advising session's message of about 08:00, Fri 4 Dec, and amendment 79.4, item 2; built under A-S1's marker, one review, pushed as acbaa5f6 without a test run on machine A)
+
+**The task.** The advising session's reader and its skeptic read the ranked check at b9885b6 (read only) and found "GO WITH RISKS, NO BLOCKER".
+- Five points, in the advising session's order of value. Build them on a local branch under the marker, with no pytest until it falls; one review; say for each what B-S2 takes.
+- Also: a mutant that swaps keys 2 and 3 survived every test, so one test that tells them apart is welcome.
+- Amendment 79.4, item 2, lists a sixth point that the message did not hold: "`basis.md` says a tear may enter the feeds of a separator, and code refuses a three-phase separator: the page says what code accepts."
+- The three messages delivered at 08:45 settle the rest: the split by side is built now with the others, a unit with no role record keeps the joined node with the "may cross" wording, and B-S2 may push under the block "Pushed without a test run on machine A" when its one review is in.
+
+**What B-S2 takes: all six, as built below.**
+
+1. **R3: the ranking goes into the prompt before the call. Taken.**
+   - Under each cycle, the user prompt lists the streams that code ranks first, as in "   ranks first: G9". The header reads "Cycles of the graph (the streams of each, in order), each with the streams that code ranks first as its tear:".
+   - The tears line reads "each tear must be one of the streams that rank first on one of its cycles."
+   - The ranking needs only the record and the units that a substitution replaces. Before the call these are the units of `asks.substitutions`, with no member chosen yet. The check after the answer ranks with the same units (`planned`: every unit asked for a member, also where its entry is refused), and `tear_problems` refuses a tear into such a unit whatever the member. So the ranking never refuses a stream from the prompt's list.
+   - `basis.md` gains two sentences after the ranking: "In these paths and counts each side of an exchanger or of a fired heater is a unit of its own where code knows the side of each of its streams; where it does not, a path through the unit may cross from one side to the other. The user prompt lists under each cycle the streams that rank first; where it says that a cycle is not ranked, any of its streams that can be a tear by these rules may be its tear."
+   - The ranking sentence gains "and a tee that the tear alone feeds counts in neither", and the last sentence "other than a tee that the tear alone feeds" (the review's point 4). The advising session's own sentences are otherwise unchanged.
+   - The prompt changed. So the prompt reading must read the build that holds it, and one more live check waits for the advising session's word. The changed lines are listed below, in "For the prompt reading".
+2. **R4: when the walk is capped, the ranking refuses nothing and only records. Taken.**
+   - `allowed` is then every stream of the cycle that can take a Recycle.
+   - `tear_check.once_through` ("not completed", source code) gives the reason "... stopped at its cap of N steps; the cycles are not ranked, and no tear that can take a Recycle is refused".
+   - A tear that cuts units off is recorded by `tear_cuts_feed.<stream>`. Its reason is "the cycles are not ranked (the walk stopped at its cap); this tear cuts these units off from every fresh feed, and they see no fresh feed while the Recycles are open".
+   - Under each cycle the prompt says "not ranked (the walk that finds the paths from a fresh feed to a product stopped at its cap); can take a Recycle: ...". The tears line then asks only for "a stream of one of its cycles that can take a Recycle".
+   - `FEED_RULE_CAPPED` is gone, because no line is refused when capped. Layout (a) shows why: without the first key, the links would refuse the true recycle.
+3. **N1: a cycle on which no stream can take a Recycle. Taken, as the named stop `cycle_without_tear` before the paid call.**
+   - Where: in `run_basis`, after the stop `reactor_form` and before the column's checks. The replaced units are those of `SUBSTITUTED_FROM`, the same set as in the prompt.
+   - The message gives each such cycle and, from `tear_problems` with the noun "stream", why each of its streams cannot be a tear. The stand-in's message: "no stream of the cycle 1 ['BOT', 'HOT'] can take a Recycle: the stream 'BOT' enters 'FH', which a member of the closed list replaces; a tear must enter a unit that stays; the stream 'HOT' enters 'CO' (distillation) through ['Feeds']: a Recycle's product goes onto a single inlet, or onto the feeds of a flashtank or mixerop or tankop". Several cycles are joined by " | ".
+   - Each such cycle gets one question:
+     - id `basis.tears.cycle_<k>`;
+     - about: the cycle's streams;
+     - asked: "a flowsheet in which a stream of this cycle can take a Recycle (one that enters a unit that stays, through a single inlet or through the feeds of a flashtank or mixerop or tankop): a new reading of the drawing or a changed case". No stream of the cycle can be its tear, so the question asks for a changed flowsheet, as `column_count`'s does (the review's point 5);
+     - no candidates.
+   - The stop exits with 6 and makes no model call. Its name matches `STOP_CODE`. `run_case.py` reads stops from `questions.json` under any such name, so no other code lists them.
+   - On cs4 every cycle has a stream that can take a Recycle, so the bench does not stop.
+4. **R1: a tee that the torn stream alone feeds. Taken.**
+   - `idle_tee` finds a `teeop` whose only inlet is the torn stream. That tee is in neither `cut_off` nor `lost`. A tee that another stream also feeds still counts, and so does every unit after the tee.
+   - Layout (c) keeps its answer: B is allowed and A refused, with or without the sides (point 5).
+   - The bench keeps the answer of the live check at b9885b6: 'P-101A/B return to V-101', S11 and 'S_TEE_FROM_C-101A/B'.
+     - It is now accepted with no `tear_cuts_feed`, because the tee after the compressor no longer counts.
+     - Cycle 3 now allows 'S_TEE_FROM_C-101A/B' and S5, a tie at (False, 0, 0).
+     - S8 is still refused at (False, 2, 4): it cuts off C-101A/B and the tee after it, which S8 does not feed alone.
+   - The stand-in test, the point's layout: the compressed recycle splits at a tee and returns to a mixer before the preheater and to one after it.
+     - One tear L, into the tee, cuts both cycles and ranks first on both, beside the two returns.
+     - Without the rule, L would cut the tee off and rank after the returns, and the answer would need both of them.
+   - **The case against it (asked).** None of these refuses a true recycle or allows a stream that carries a fresh feed forward: the rule changes only keys 2 and 3, and only for a stream into a tee. The review found no case of its own.
+     - (a) A tee whose split is set by a flow on one outlet, not by fractions, does compute. On the first pass, a seed smaller than that flow may leave it unsolved, yet the rule ranks a tear into it as if it cost nothing.
+     - (b) No record says any more that the tee starts from the Recycle's seed. Before, `tear_cuts_feed` named TEE_FROM_C-101A/B.
+     - (c) Only the tee itself is left out. A tee that only the idle tee feeds still counts as cut off. Such a chain is rare in a drawing.
+5. **R2: a unit with two sides. Taken: built, reviewed, and pushed with the others.**
+   - **The word.** Amendment 80.5, item 2, was written before B-S2's line of 08:22 and gave the split the word "for after the marker has fallen". The first two of the three messages delivered at 08:45 give it now ("THE SPLIT BY SIDE HAS MY WORD NOW"; "fine, build the split by side now with the others"), and the third lets B-S2 push.
+   - **Does the unit view give the sides? No.** In `step7_unit_view.json`, a stream entry gives only `connect_point` (overhead, side, bottom or unknown) and `integrated_via`, with no port or side. B-S2 said so first, in its line of 08:10. Its line of 08:22 added that the split is built now, after all.
+   - The build script does give them. Each `connect` call names a role from `hysys_template_base.PORTS` (`tube_in`, `shell_out`, `fired_in`, `flue_gas_out`, ...). The seam keeps the roles in `ForkBuild.connections`, and `ForkRecord.build` is the folded build, so its stream ids are the graph's.
+   - On the bench, 45 of the graph's 49 stream ends have a connect record, under the graph's own stream ids. The other 4 are the column's, from the column's own calls.
+   - `TWO_SIDES` maps the roles to sides:
+     - `heatexop`: tube and shell;
+     - `dynamicfiredheaterop`: process (`fired_in`, `fired_out`) and fuel (`fuel_in`, `flue_gas_out`). So the fired heater's fuel and flue gas stay apart from its process side, as the first message asks.
+   - **The split** (`sides_of`). Where the build gives the side of every end of every stream of such a unit, the unit becomes one node per side, named "<unit> (<side> side)". The walk (`once_through`) and the reach (`fed_units`) run on these nodes, and so do `cut_off`, `lost` and the units in the problem line.
+     - The roles are read by direction: a role that ends in `_in` gives the side of the end that enters the unit, any other role the side of the end that leaves it. So a stream from one side straight into the other side has a side at each end.
+     - B-S2 found this itself, after the review had started. Keyed by unit and stream alone, such a stream got the entering side at both ends, and the walk lost its path. A stand-in test now pins it.
+   - **No side given** (the first of the three messages delivered at 08:45: "A unit with no role record keeps today's joined node and the 'may cross' wording"). Where the build gives no side for some stream of such a unit, and the unit has more than one inlet or outlet, the unit stays one node in the walk and in the reach, as the IR joins it.
+     - `tear_check.sides` (source code, value the units) records it: "these units have two sides, and the build does not give the side of every one of their streams; each is one node in the paths and the counts, so a path from a fresh feed to a product, or a fresh feed's reach, through one may cross from one side to the other".
+     - Where a waiver's path or a problem line's path enters such a unit, the line adds "(the build does not give the side of every stream of [...], so this path may cross from one side to the other there)".
+     - Where a fresh feed reaches such a unit, a problem line's counts and a `tear_cuts_feed` reason add "(the build does not give the side of every stream of [...], so a fresh feed's reach in these counts may cross from one side to the other there)" (the review's point 1).
+     - B-S2's first build kept the walk out of such a unit instead (the 08:00 message's "leave key 1 out"). The review read that build; the joined node replaces it.
+     - A unit with two sides, one inlet, one outlet and no side given is one node and is not recorded. A path through it can cross only where its two streams sit on different sides, and then nothing flows through the unit (the review's point 7, kept as it is; a test pins it).
+   - **On cs4,** H-101 splits into its process side and its fuel side, and no unit is left without sides.
+     - The walk completes in 52 steps, against 54 before: the false path from the fuel side into the process side is gone.
+     - The allowed streams per cycle are those under point 4.
+   - **On the stand-in,** the roles in the test's seam (`FIRED_ROLES`) split the fired heater FH1. The good answer's tears G9 and L8 no longer take a waiver, because the false path through the stack is gone, and the good block has no `tear_waiver`. Without the roles, FH1 is one node: S2 is refused with "may cross" on its path and its counts, and G9 and L8 take a waiver whose path may cross.
+   - **The waiver's reason** and `FEED_RULE` now say "(each side of an exchanger or a fired heater counts as a unit of its own where the build gives the side of each of its streams)". So both are true with the sides given or not (the review's point 2).
+   - **Layout (c).** With the sides given:
+     - the path F, A, B, P runs through the tube side, the converter and the shell side;
+     - B is allowed with a `tear_waiver` and `tear_cuts_feed` ['HX (shell side)'];
+     - A is refused, because it cuts off the converter and the shell side.
+     - Without them, the exchanger is one node: B is accepted with `tear_check.sides` ['HX'], and A is refused because it cuts the converter off, with the counts' "may cross" note.
+   - **The point's layout:** the recycle gas runs through one side of an exchanger, and another feed through the other.
+     - With the sides, the return into the mixer (R) ranks first, and the gas into the exchanger (GAS) is refused.
+     - Without them, the exchanger is one node. Both loop streams then lie on a path that may cross: R on one from the other feed G to the liquid product, GAS on one from F to the other product Q. The other feed seems to reach the loop, so GAS ranks first by the links lost.
+     - R is refused, with "may cross" on its path and its counts. GAS is accepted with a `tear_waiver` whose path may cross, and `tear_check.sides` records EX. This is the limit below.
+6. **(6), 79.4, item 2: the page says what code accepts. Taken.**
+   - `basis.md` now reads: "It must enter that unit through a single inlet, or through the feeds of a mixer, a two-phase separator or a tank (the types mixerop, flashtank and tankop); a column feed, a reactor feed, the feed of a three-phase separator or a feed into another collection of inlets cannot be a tear."
+   - Code is unchanged. `completion_exec.FEED_COLLECTION_TYPES` is {mixerop, flashtank, tankop}, and `tear_problems` refuses the `Feeds` of any other type, `sep3op` included. The instructions test pins the sentence and the set.
+
+**Keys 2 and 3.** A new stand-in in which every candidate lies on a once-through path. X cuts one unit off and loses two links; RT cuts none and loses three. RT ranks first, and with the keys swapped X would. The test pins the keys, the allowed streams and the problem line.
+
+**On the bench** (cs4's stored input `b-s2_basis_5`, through the bed's seam, with no model call; ids and keys only).
+- Before the call, the replaced units are H-101 and R-101. The split nodes are 'H-101 (fuel side)' and 'H-101 (process side)', and no unit is left without sides.
+- The walk is complete in 52 steps. The prompt's lines read:
+  - cycle 1: "ranks first: P-101A/B return to V-101";
+  - cycle 2: "ranks first: S11";
+  - cycle 3: "ranks first: S_TEE_FROM_C-101A/B, S5";
+  - cycle 4: "ranks first: S_TEE_FROM_C-101A/B".
+- A scripted model replayed this morning's answer (with S8) as try 1 and the live check's answer at b9885b6 as try 2. Try 1 was refused with this line: "tears: the tear 'S8' cuts the fresh feed off from the units ['C-101A/B', 'TEE_FROM_C-101A/B']; " followed by `FEED_RULE` and "Of the cycle 3 [...] tear one of ['S_TEE_FROM_C-101A/B', 'S5']; of the cycle 4 [...] tear one of ['S_TEE_FROM_C-101A/B']". Try 2 was accepted with no tear choice recorded.
+- Re-run at about 09:00 on the files of acbaa5f6, laid over the bed d84b70b: the same lists, keys and replay. The problem line differs only by `FEED_RULE`'s new words "where the build gives the side of each of its streams".
+
+**Tests** (stand-in graphs only; `tests/optim/test_agents_basis.py`).
+- New:
+  - the tee split (point 4);
+  - keys 2 and 3;
+  - the bare cycle through the stage (point 3), with the message and the question;
+  - layout (c) with and without the sides;
+  - the point's interchange layout with and without the sides;
+  - the blend into the heater with the sides given;
+  - a stream from one side of an exchanger straight into its other side (the roles read by direction);
+  - three roles of four, and an exchanger with one inlet, one outlet and no role (the review's points 6 and 7);
+  - a refused substitution whose unit the tear check still counts as replaced, through the stage (the review's point 3).
+- Changed:
+  - the prompt test: the "ranks first" lines and the tears line;
+  - the cap alone (no problem; `tear_cuts_feed` recorded) and at stage level (the prompt's "not ranked" lines);
+  - the train with cap 0 (nothing refused);
+  - the replaced tank (the tee no longer counts, and `tear_problems` with no member chosen yet);
+  - the blend without the sides (one node; "may cross" on the path and the counts);
+  - the good block (no waiver);
+  - the instructions (the tee twice, the sides, the prompt's lists, the separator sentence).
+- **The test of point 3 (`planned`).** The review proposed a converter in place of the tank. That cannot tell the two versions apart, because a converter's `Feeds` take no Recycle whether it is replaced or not. The test uses a fired heater instead, whose burner feed takes a Recycle when the heater stays. A script showed that with the replaced units alone the hint reads ['RET'], so the test fails on the older code.
+
+**Checks** (no pytest: A-S1's marker file stands).
+- `ruff check` passes on both Python files; `py_compile` passes.
+- Scripts outside the repository printed every value that the new and changed assertions use, against the files of acbaa5f6. They import the modules and the tests' definitions and helpers, call no test function and make no model call (the stage runs use the tests' scripted model). All 25 checks of the last script passed.
+- The review's probe over 16 graph variants, re-run on the joined node: every stream that the prompt lists is accepted alone, and every other candidate is refused once with the prompt's lists as its hints.
+- The bench replay above.
+- **Owed when the marker file is gone:**
+  - B-S2's pytest set on this folder;
+  - the bed d84b70b with the three files laid over;
+  - the failing-first check against the code of 73f41aa5.
+
+**The review:** one agent, read only, no pytest, from about 08:38 UTC. It read B-S2's first build, in which the walk did not enter a unit with no side. Its points, and what B-S2 did with each:
+1. **The fallback for a unit with no side still refused on keys 2 and 3.** Its case GW: a second fresh feed is warmed in the exchanger's other side and joins the loop's mixer; with no roles, GAS alone was refused.
+   - Changed by the joined node: GAS alone is now accepted, as with the roles.
+   - Its proposal, to rank no cycle that passes such a unit, is not taken, since the advising session's word keeps the joined node. It goes to the advising session as an option.
+   - Its other part holds, and is fixed: a count could name a reach that crosses sides (the interchange's R: "cuts the fresh feed 'G' off from the units ['MX', 'RX', 'FL']"). So the counts now carry their own "may cross" note.
+2. **"Each side is a unit of its own" was false without the sides.** Fixed: `FEED_RULE`, `rank_tears`'s docstring and the waiver now say "where the build gives the side of each of its streams", the page says "where code knows the side of each of its streams", and the lines name the units taken whole.
+3. **No test pinned `planned` in the check after the answer.** Fixed by the stage test above.
+4. **`basis.md`'s last sentence was false for a tee that the tear alone feeds.** Fixed: "... leaves a unit without fresh feed, other than a tee that the tear alone feeds."
+5. **`cycle_without_tear` asked for a stream that cannot exist, and its message called each stream "the tear".** Fixed: the question asks for a changed flowsheet, and the message says "the stream" (`tear_problems` takes the noun).
+6. **"the build gives no side for their streams" was false where some roles are given.** Fixed: "does not give the side of every one of their streams", with a test of three roles of four.
+7. **A unit with two sides, one inlet, one outlet and no roles is a plain node with no record.** Kept, for the reason under point 5; a test pins it.
+8. **Wording:** the module docstring said that the prompt lists the streams that rank first even when the walk is capped, and the test file had a stray format. Both are fixed.
+- Found clean:
+  - the prompt's lists equal what the check accepts, on all 16 graph variants;
+  - the capped walk;
+  - no crash path;
+  - the mutants that swap keys 2 and 3 and that remove the tee rule are killed.
+
+**For the prompt reading** (points 1 and 6; 79.4, item 3). Lines that change what the model reads, at acbaa5f6 against 73f41aa5:
+- `instructions/basis.md`, the paragraph **Tears.** (one line of the file):
+  - The separator sentence (point 6) was "It must enter that unit through a single inlet, or through the feeds of a mixer, a separator or a tank; a column feed, a reactor feed or a feed into another collection of inlets cannot be a tear." It is now "It must enter that unit through a single inlet, or through the feeds of a mixer, a two-phase separator or a tank (the types mixerop, flashtank and tankop); a column feed, a reactor feed, the feed of a three-phase separator or a feed into another collection of inlets cannot be a tear."
+  - In the ranking sentence, "(a unit that loses two fresh feeds counts twice)" is now "(a unit that loses two fresh feeds counts twice, and a tee that the tear alone feeds counts in neither)".
+  - Two new sentences, after "... and this comes before the fewest tears.": "In these paths and counts each side of an exchanger or of a fired heater is a unit of its own where code knows the side of each of its streams; where it does not, a path through the unit may cross from one side to the other. The user prompt lists under each cycle the streams that rank first; where it says that a cycle is not ranked, any of its streams that can be a tear by these rules may be its tear."
+  - The last sentence was "Code records such a tear, and a tear that ranks first but leaves a unit without fresh feed." It is now "Code records such a tear, and a tear that ranks first but leaves a unit without fresh feed, other than a tee that the tear alone feeds."
+- The user prompt (`user_prompt` in `basis_agent.py`):
+  - The header was "Cycles of the graph (the streams of each, in order):". It is now "Cycles of the graph (the streams of each, in order), each with the streams that code ranks first as its tear:".
+  - Under each cycle, a new line: "   ranks first: <streams>". When the walk stopped at its cap, it is "   not ranked (the walk that finds the paths from a fresh feed to a product stopped at its cap); can take a Recycle: <streams>".
+  - The tears line was "- tears: the streams that together cut every cycle above, each with a reason." It is now "- tears: the streams that together cut every cycle above, each with a reason; each tear must be one of the streams that rank first on one of its cycles." When capped, it ends "each tear must be a stream of one of its cycles that can take a Recycle."
+- The problem lines after a refused try:
+  - `FEED_RULE` gains "where the build gives the side of each of its streams" and "and a tee that the tear alone feeds counts in neither".
+  - The "may cross" notes appear only where a unit has no side given. cs4 has none.
+
+**Limits that remain.**
+- **The limit for section 11** (the first of the three messages delivered at 08:45, point 5; for the advising session to copy on Haochen's word): "Where the build gives no side for a stream of an exchanger or a fired heater, the tear check takes that unit as one node, as the IR joins it, so a path or a fresh feed's reach through it may cross from one side to the other: a true recycle stream may then be refused, or a stream that carries a fresh feed forward accepted with a waiver, and `tear_check.sides`, the waiver and the problem line say that it may cross."
+- The joint effect of several tears is not checked (as before).
+- The case against the tee rule (point 4).
+
 ## A1 and a variable that only a constraint opposes (the advising session's message of about 07:40, item 4; 77.7, item 7; read only; a proposal for Haochen, nothing changed)
 
 **The question.** A-S1's analysis of C-R's timing search (its note at 13e3014, read at the tip f975b297 of `sprint/a-s1-launcher`) names two limits around A1:
@@ -353,8 +542,8 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
 - **An allowed tear that is still a compromise** is recorded. Both choices have source `code` (`call_id` null):
   - a tear on a once-through path, because its cycle has no stream off every such path: `tear_waiver.<stream>` (value: one such path);
   - a tear that still cuts units off: `tear_cuts_feed.<stream>` (value: those units).
-- **The cap:** when the walk stops at `WALK_CAP`, the once-through key is left out for the graph. `tear_check.once_through` ("not completed", source code) records it.
-- **A cycle on which no stream can take a Recycle at all** (as before): D0's rule and `check_tears` refuse every answer. The stage stops by the name `agent_fallback` after the third try.
+- **The cap:** when the walk stops at `WALK_CAP`, the once-through key is left out for the graph. `tear_check.once_through` ("not completed", source code) records it. **Changed by the five points (section above):** the cycles are then not ranked, and no tear is refused.
+- **A cycle on which no stream can take a Recycle at all** (as before): D0's rule and `check_tears` refuse every answer. The stage stops by the name `agent_fallback` after the third try. **Changed by the five points:** the named stop `cycle_without_tear` comes before the paid call.
 - `fresh_feeds` and `fed_units` (a reach from the fresh feeds without the streams cut) are back from the first wording's code.
 - The joint effect of several tears is not checked: a unit that two allowed tears together cut off stands only on recycle lines.
 
@@ -378,7 +567,7 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
 **Layout (c) under the present tear rules** (the message of about 07:05, item 3). Which streams of the loop take a Recycle at all (`completion.PORTS`, D0's rule):
 - **A tear into one inlet of a two-sided exchanger takes one.** A `heatexop` has two single inlets, TubeSideFeed and ShellSideFeed, and no member of the closed list replaces it.
 - **A tear into a heater between the exchanger and the reactor takes one** (`heaterop`: FeedStream, a single inlet).
-- **A tear into a reactor that beds replace takes none:** it enters a unit that a substitution replaces. Nor does a tear into a kept plug-flow, Gibbs or equilibrium reactor, because their inlet is the collection Feeds, which D0 takes only on a mixer, a separator or a tank.
+- **A tear into a reactor that beds replace takes none:** it enters a unit that a substitution replaces. Nor does a tear into a kept plug-flow, Gibbs or equilibrium reactor, because their inlet is the collection Feeds, which D0 takes only on a mixer, a two-phase separator or a tank (`mixerop`, `flashtank`, `tankop`; a three-phase separator, `sep3op`, is refused: point (6) of amendment 79.4, item 2).
 - **So in layout (c) as drawn, the return into the exchanger always takes a Recycle and cuts no unit off.** The ranking allows it and refuses the stream into the reactor's side (the stand-in test (c)).
 - **The limit.** If only the feed-side stream takes a Recycle, the ranking forces the starving tear there. Under today's rules a return into a `heatexop` always takes one, so this case needs another two-sided type. A type that `PORTS` does not list (an LNG exchanger, an air cooler) stops D0's reading of the case before any tear is judged.
   - If it does happen, the check answers: **accepted, not refused.** That stream is the cycle's only candidate, so it ranks first.
@@ -443,7 +632,7 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
 - **Should fix 2:** the test of layout (a) did not pin the count of links. Added: with the first key left out (cap 0), REC (0, 6) is refused, and FWD (0, 3) is the allowed stream.
 - **Remark 3:** the docstring of `NO_STACK_STREAMS` named the wrong key. Corrected.
 - **Remark 4:** a refused tear's line showed the links lost only when the tear cut no unit off, and joined them with "; ". It now also shows the links lost to units that another fresh feed still reaches, joined with ", and".
-- **Remark 5:** when the walk stopped at its cap, the line still stated the once-through key that was left out. It now states `FEED_RULE_CAPPED`.
+- **Remark 5:** when the walk stopped at its cap, the line still stated the once-through key that was left out. It now states `FEED_RULE_CAPPED`. (Gone since the five points: nothing is refused when capped.)
 - **Remark 6, basis.md:**
   - the third key is worded as links ("a unit that loses two fresh feeds counts twice");
   - "each tear must rank first on one of its cycles, and this comes before the fewest tears";
@@ -475,7 +664,7 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
   - A tear on a cycle with no stream that is unmarked and takes a Recycle stands.
   - A choice `tear_waiver.<stream>` of source `code` (`call_id` null) records it. Its value is one once-through path through the tear, as stream ids from the feed to the product, and its reason is given.
   - So no case stops on this rule.
-- **A cycle on which no stream can take a Recycle at all** (before this change as now). D0's rule refuses every tear on it, and `check_tears` names it uncut. After the third refused try the stage stops by the name `agent_fallback` and writes `questions.json` with the last try's problems. A named stop before the paid call for such a cycle is not built; it is only a proposal.
+- **A cycle on which no stream can take a Recycle at all** (before this change as now). D0's rule refuses every tear on it, and `check_tears` names it uncut. After the third refused try the stage stops by the name `agent_fallback` and writes `questions.json` with the last try's problems. A named stop before the paid call for such a cycle is not built; it is only a proposal. **Built since:** `cycle_without_tear` (the five points).
 - **The cap.** A walk that reaches it refuses nothing. A choice `tear_check.once_through` of source `code`, value "not completed", records it.
 - **The other tear rules stay:** every cycle cut, every tear on a cycle, D0's ports. "As few tears as cut all cycles" stays prompt text only.
 
@@ -548,7 +737,8 @@ What does A1's prompt say today, and would a general wording make a wrong hold l
 **Limits.**
 - The IR joins every inlet of a unit to every outlet. A unit with two sides, such as a fired heater's fuel and stack or an exchanger's two sides, can give the walk a path that the plant does not have.
   - That marks more streams than it should: a recycle stream can be refused, or its cycle can take the waiver (the stand-in's case).
-  - It never leaves a once-through stream unmarked.
+  - **Corrected on Fri 4 Dec, about 09:00 UTC.** This line used to say "It never leaves a once-through stream unmarked", which is false. The IR can also hide a path that the plant has. In layout (c) the feed runs through the exchanger's tube side, the converter and the exchanger's shell side to the product. On the IR that path passes the exchanger twice, so it is not once-through, and its streams stay unmarked.
+  - Since the five points (section above; acbaa5f6), the walk splits such a unit by side where the build gives the side of each of its streams. Where it does not, the unit stays one node, as the IR joins it, and `tear_check.sides` and the lines say that a path or a fresh feed's reach through it may cross.
 - On a cycle that takes the waiver, any tear that the other rules allow stands, even one that carries a fresh feed forward. The choice names the path it lies on.
 - Code does not check the fewest tears (as before).
 - In general, deciding whether a stream lies on such a path takes a search over paths; the cap guards it. On cs4 the walk takes 54 steps.
@@ -1201,7 +1391,13 @@ Written on Thu 3 Dec at about 08:20 UTC. A-S1's brief (`BRIEF_A-S1_intake.md`, t
 
 ## Pushed without a test run on machine A
 
-**All the owed checks of this block ran in the test window of Thu 3 Dec, 08:23 to 08:28, and each gave what its row expects** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). Machine C's runs remain their test runs on the builds.
+**Fri 4 Dec: acbaa5f6 is pushed without a test run, under A-S1's marker** (the third of the advising session's three messages delivered at 08:45: "B-S2 MAY PUSH ... when your one review is in; your own test set runs when A-S1's marker has fallen"). The marker file `logs\notes_A\HYSYS_IN_USE_A-S1.md` still stood at 09:06. ruff check is clean, and the checks by script are listed in section "The five points of the reader on the ranked check, and point (6)". Its owed checks are in its row. They run when the marker file is gone, read from the file itself and never from the clock.
+
+| Commit (pushed at about 09:12 on Fri 4 Dec, UTC, with the note that adds this row) | What | Test files owed | Also owed on machine A, when no marker stands |
+|---|---|---|---|
+| acbaa5f6 | The five points of the reader on the ranked check (the advising session's message of about 08:00) and point (6) of 79.4, item 2, as the three messages delivered at 08:45 settle them. The ranking goes into the prompt per cycle, and a capped walk refuses nothing. `cycle_without_tear` stops before the call, and the tee rule applies. Units are split by side from the build's connect roles, with the joined node and "may cross" where a side is missing. The page names the feeds that take a tear. One review, its points fixed once. | `tests/optim/test_agents_basis.py`, all of it. New: `test_a_recycle_that_splits_at_a_tee_takes_one_tear_before_the_tee`, `test_the_units_cut_off_rank_before_the_links_lost`, `test_a_cycle_on_which_no_stream_can_take_a_recycle_is_a_named_stop_before_any_call`, `test_layout_c_keeps_the_return_into_the_exchanger_with_its_sides_given_or_not` (for `test_the_two_sides_of_an_exchanger_are_told_apart_by_the_units_cut_off`), `test_an_exchanger_between_a_recycle_line_and_another_feed_is_split_by_its_sides`, `test_a_stream_from_one_side_of_an_exchanger_into_its_other_side_has_a_side_at_each_end`, `test_a_unit_with_two_sides_is_split_only_where_the_build_gives_the_side_of_every_stream`, `test_with_no_side_given_the_heater_stays_one_node_and_every_such_path_may_cross` (for `test_with_no_unit_replaced_the_links_alone_refuse_the_blend_into_the_heater`), `test_with_the_sides_given_the_blend_into_the_heater_lies_on_a_once_through_path`, `test_a_walk_that_reaches_its_cap_refuses_no_tear_and_records_what_each_cuts_off` (for `test_a_walk_that_reaches_its_cap_ranks_without_the_first_key_and_is_recorded`) and `test_the_tear_check_counts_a_unit_replaced_though_its_substitution_is_refused`. Changed: the prompt test, the stage cap test, the train with cap 0, the replaced tank, the good block and the instructions. | B-S2's set (`test_agents_*.py` with `tests/test_config_env.py` and `tests/test_llm_layer.py`) on this folder. The bed d84b70b with the three files laid over: only its 26 known docs-path failures and errors may show. The failing-first check against the code of 73f41aa5 (bed `ff_acbaa5f6`): the new tests and the changed ones should fail there, and the guards pass. |
+
+**All the owed checks of the rows below ran in the test window of Thu 3 Dec, 08:23 to 08:28, and each gave what its row expects** (section "The test window of Thu 3 Dec, 08:22 to 08:55 UTC"). Machine C's runs remain their test runs on the builds.
 
 The advising session ruled at 23:37 on Wed 2 Dec: while D1-2's marker stands, local commits are pushed with no test run on machine A. That ruling adds to amendment 22, 22.7, item 1. A run by machine C's suite runner on a night build of `sprint/int-gen-1` counts as the test run for every test it runs. A test that machine C skips stays owed on machine A, to run when no marker stands. Each commit below is complete as written: ruff is clean and no pytest has run.
 
@@ -1470,6 +1666,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS20 | The once-through tear check (amendment 75, 75.2): a tear is a recycle stream, with the walk and its cap, the waiver and basis.md's three sentences. Then its live check at da2e270 (call 20261204T065753Z-fd9bdd into `b-s2_basis_4`): PASSED | B-S2's set 396 passed, 7 skipped; failing first 7 failed; the bed: the 26 known limits; one review, its points fixed once; one live call, accepted on try 1 | ad1ecf2d; this note 7006e84e and 3d5de79b |
 | RS21 | The ranked tear check (the messages of about 06:46, item 3, and 07:05): the three keys, `tear_cuts_feed`, the rule text under the cap, basis.md's ranking sentences, and the stand-in layouts (a), (b) and (c); the answers to the reader's three points | B-S2's set 400 passed, 7 skipped; failing first 9 failed (ad1ecf2d's code) and 4 failed (the fixes, on fe4acbb's code); the bed: the same 26 known docs-path failures and errors, nothing new (965 passed); one review, its points fixed once | 8bdf6f2c; this note: the commit that adds this row |
 | RS22 | The live check of the ranking at b9885b6 (77.4, item 6; 78.2, item 4): `C:\work\wt_b-s2_runs` moved to b9885b6; one call into `b-s2_basis_5` on byte copies of the stored input, accepted on try 1 with the gas tear after the compressor and `tear_cuts_feed` ['TEE_FROM_C-101A/B']; the refusal path replayed with a scripted model; the answer on a chain run's constraints (none) | one live call, accepted on try 1; the replay, with no model call: try 1 refused on S8, try 2 accepted | this note and `progress/B-S2_b-s2_basis_5_sha256.json`: the commit that adds this row |
+| RS23 | The five points of the reader on the ranked check and point (6) (the message of about 08:00; 79.4, item 2; the three messages delivered at 08:45): the ranking in the prompt, a capped walk that refuses nothing, `cycle_without_tear`, the tee rule, the split by side with the joined node and "may cross" where a side is missing, the page's sentence on the feeds that take a tear, and the test of keys 2 and 3; the limit's sentence for section 11; the changed prompt lines | no pytest (A-S1's marker file stood); ruff check; py_compile; scripts that print every value the assertions use (25 of 25); the review's probe on 16 graph variants; the bench replay on the bed d84b70b: the same lists, try 1 refused on S8, try 2 accepted; one review (read only), its points fixed once. Owed when the marker file is gone: B-S2's set, the bed, the failing-first check | acbaa5f6, pushed without a test run on machine A; this note: the commit that adds this row |
 
 ## Next step
 
@@ -2148,6 +2345,42 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's three messages, delivered together at 08:45 on Fri 4 Dec** (queued while B-S2 worked): received.
+  - **First** (an answer to B-S2's line of 08:10):
+    - The order stands: 2, 4, 3, 1 and the test that tells keys 2 and 3 apart, on a local branch under the marker, one review, pushed under the block.
+    - Point 5 goes into the limits list, with the corrected waiver text and refusal line: "(crosses sides by the build's roles, or may cross where no role is known)". B-S2 writes the limit in one sentence in its note, and the advising session copies it into the list for section 11 on Haochen's word.
+    - "THE SPLIT BY SIDE HAS MY WORD NOW, for after the marker has fallen": built from the build's connect roles, with the stand-ins and stage tests changed and run, one review, then pushed for a later build. **"A unit with no role record keeps today's joined node and the 'may cross' wording."** The fired heater's flue gas and fuel sides are kept apart from its process side by the same roles.
+    - The first four go into the next build when pushed; the prompt change of point 1 gets one live check on its word.
+  - **Second** (an answer to B-S2's line of 08:22): "fine, build the split by side now with the others." One hold: no push of points 1 to 5 before its word, because the build for the fourth try takes every pushed head. Script checks on the stand-ins are fine while the marker stands, as long as they stay light and import nothing that can open HYSYS.
+  - **Third: "B-S2 MAY PUSH."** The build for the fourth try is cut and pushed: cb9f1fd on `sprint/int-gen-1` (08:36). It holds B-S2's branch at 73f41aa5, so its basis agent runs with 8bdf6f2c.
+    - Points 1 to 5 go into the build after it. Push them under the block "Pushed without a test run on machine A" when the one review is in. B-S2's own test set runs when A-S1's marker has fallen.
+    - The marker may fall well before 11:15: look at the marker file before a pytest run, never at the clock.
+    - Points (1) and (6) change prompt text. The note says which lines changed, for the prompt reading. The one live check of the basis agent runs on the build that holds them, on the advising session's word.
+  - **What B-S2 takes.** All of it. A unit with no side given now keeps the joined node with the "may cross" wording, as the first message asks. The build had left such a unit out of the walk (the 08:00 message's "leave key 1 out"; B-S2's line of 08:22); that is replaced.
+  - **Done:** the one review is in and its points are fixed once. The six points are pushed as acbaa5f6 under the block "Pushed without a test run on machine A". The limit's sentence and the changed prompt lines are in section "The five points of the reader on the ranked check, and point (6)". The live check of the basis agent waits for the advising session's word on the build that holds acbaa5f6.
+
+- **The advising session's message received at 08:00 on Fri 4 Dec** (its reader and the reader's skeptic, read only, on the ranked check at b9885b6): received.
+  - "GO WITH RISKS, NO BLOCKER." The keys are computed as the rule states; one allowed stream per cycle is always a complete answer; a stream from the problem line's lists cannot be refused by the ranking.
+  - Five points, in its order of value. Build them on a local branch under the marker, with no pytest until it falls. One review; say for each what B-S2 takes.
+    1. R3: the agent sees the ranking only after a refusal, so it goes into the prompt per cycle. The prompt reading reads the build that holds it, and the advising session gives the word for one more live check then.
+    2. R4: when the walk hits its cap, the ranking refuses nothing and only records.
+    3. N1: a cycle on which no stream can take a Recycle stops before the call, by a true name that gives the cycle and why each of its streams cannot be a tear.
+    4. R1: a tee that the torn stream alone feeds counts neither as a unit cut off nor in the links lost. Check the bench's answer and layout (c), add the point's layout as a stand-in test, and say whether there is a case against it.
+    5. R2: split a two-sided exchanger by side in the walk and in `fed_units` where the unit view gives the ports; where it does not, leave key 1 out for a path through it and record that. Say first whether the view gives the sides. If it cannot be reviewed by 10:30, it goes into the limits list instead, and the false waiver text is corrected.
+  - Noted, no action asked: a mutant that swaps keys 2 and 3 survives every test, so one test that tells them apart is welcome.
+  - All five are taken and built, with the test of keys 2 and 3. They are in section "The five points of the reader on the ranked check". On point 5, B-S2's lines of 08:10 and 08:22 said that the view gives no side, that the build does, and that the split is built.
+- **Amendments 79 and 80** (`sprint/dec7` at 8a8de7a9, 08:18; read at about 08:55): received.
+  - 79.1, item 1: the ranked check (8bdf6f2c) is a go, with risks and no blocker. On the bench D0 can place the gas Recycle onto the tee, and nothing in the spec loop assumes the gas tear before the compressor.
+  - 79.4, item 1: the live check at b9885b6 is recorded as accepted at the first try.
+  - 79.4, item 2, lists the reader's points as six. **Point (6) was not in the message that B-S2 received:** "`basis.md` says a tear may enter the feeds of a separator, and code refuses a three-phase separator: the page says what code accepts." B-S2 takes it. Code takes a tear onto the feeds of `mixerop`, `flashtank` and `tankop` only (`completion_exec.FEED_COLLECTION_TYPES`). `sep3op` has `Feeds` too and is refused. The page is corrected in the same build as the other points.
+  - 79.4, item 3: points (1) and (6) change prompt text. The prompt reading reads the build that holds them, and one more live check follows on the advising session's word.
+  - 79.6: b9885b6 stays the build for no HYSYS run. The next build takes what B-S2 has pushed by then.
+  - 80.4: the build for the fourth try is cut at B-S1's push of 80.3. It takes 8bdf6f2c and "what B-S2 has pushed of its points by then". The gas tear moves in that build.
+  - 80.5, item 2, written before B-S2's line of 08:22: "The split of a two-sided unit by side has my word for after the marker has fallen; until then it is a stated limit and the waiver's text is corrected. B-S2 builds its points (2), (4), (3) and (1) first."
+    - B-S2's line of 08:22 said that the split is built now and goes into the same one review by 10:30.
+    - Nothing of the five points is pushed before the marker falls and pytest has run. **Changed by the third of the three messages delivered at 08:45 ("B-S2 MAY PUSH"):** they are pushed under the block "Pushed without a test run on machine A" once the one review is in, and B-S2's set runs when the marker file is gone. Pushed as acbaa5f6.
+    - A version of the ranking without the split is kept outside the repository, in case the advising session wants point 5 held back. Not needed: the split has the advising session's word (the first two of those three messages).
+
 - **The advising session's message received at about 07:50 on Fri 4 Dec, and amendment 78** (`sprint/dec7` at 957399bd): received.
   - "THE NIGHT BUILD FOR YOUR ONE LIVE CHECK OF THE RANKING IS b9885b6" (pushed at 07:49; amendment 78 names it).
   - Item 1: the build is da2e270 with 8bdf6f2c, R-S1's seed walk and its bed with none of the base component, and B-S1's two changes at the door. It is merge only, compiled in memory: the build for no HYSYS run. The check may run now.
@@ -2572,6 +2805,15 @@ Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/spr
 ## Requests to other streams
 
 Fri 4 Dec, from 00:30 UTC (newest first):
+
+- **The advising session, `STRUCTURE.md` 4.3, when Haochen's word on 74.3, item 4, comes: stage basis after the five points and point (6)** (acbaa5f6; section "The five points of the reader on the ranked check, and point (6)"). Today 4.3 names the stop `column_count` and says nothing of the tear ranking or of a cycle with no tear. What the code does after acbaa5f6:
+  - the user prompt gives the ranking per cycle before the call;
+  - a capped walk refuses no tear;
+  - a cycle on which no stream can take a Recycle is the named stop `cycle_without_tear` before the call, with one question per such cycle, which asks for a changed flowsheet;
+  - a tee that the torn stream alone feeds counts in no key;
+  - a unit with two sides is one node per side where the build's connect roles give the side of each of its streams. Where they do not, it stays one node, as the IR joins it; a path or a fresh feed's reach through it may cross from one side to the other, and `tear_check.sides` and the lines say so (the limit for section 11 is in that section);
+  - the page names the feeds that take a tear: those of `mixerop`, `flashtank` and `tankop`, so not a three-phase separator's.
+  - B-S2 edits no page of the advising session's.
 
 - **P-S1 (57.5, item 8; A-S3's R4; the advising session's message of Fri 00:27, item 2): the limits of the two new fields, for the paper.** Since 202a9a3, each live try of an agent writes one line to `agents/llm_answers.jsonl` (`call_id`, `try`, `answered_model`, `response_id`). B-S2 states the limits in section "The answered model and the response id: built and held", block "Stated limits".
   - `answered_model` is the name that the server returned. A gateway may return a name of its own.
