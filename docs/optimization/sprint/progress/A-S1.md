@@ -1,6 +1,6 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6). The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
+BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
 ## 98.3, item 2 (an unclaimed case after a kill): BUILT AND PUSHED as 9a5c281c, tests GREEN on machine A (the verification records an unclaimed case, moves it aside and solves its point again; Fri 4 Dec, built from 14:38 by the clock, pushed by 15:13:34; nothing started on HYSYS)
 
@@ -2724,7 +2724,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43 and 15:47; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47 and 15:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 15:10 ON FRI 4 DEC: THE DRESS REHEARSAL IS PREPARED, NOT STARTED (amendment 106, 106.3; the section second from the top). It starts on the advising session's start word only: the census, the dry run, the start; then the reports of 106.3, item 4. `C:\work\wt_a_runs` has been at 69fe5dea since 14:55:04. HYSYS slot free.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
@@ -2739,6 +2739,10 @@ OWED:
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
   - AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
   - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
+  - AFTER THE REHEARSAL, may follow, none holds anything (amendment 113, 113.3, 15:59; the reader found `9a5c281c` sound):
+    - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
+    - (b) no test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`;
+    - (c) the line's `run_id` names the invocation that verified, not the one that saved the case: one word in the line's `why`, or another name for the key.
 - SINCE 14:36:52 ON FRI 4 DEC: OPEN POINT 16'S CHECK (`9fd65823`) AND 98.3 ITEM 1 WITH AMENDMENT 100'S NUMBERS (`d59a44e0`) ARE PUSHED, with the BUILD REQUEST line at the top of this note. Nothing started on HYSYS; HYSYS slot free.
   - Next: stay available for the advising session's readers on the two commits and for the rehearsal. Its line is in the section of item 1 at the top; the advising session gives it by amendment and says who starts it.
   - Item 2 of 98.3 (an unclaimed case after a kill) starts after this push: the account was reset at about 14:20 (the advising session's message of about 14:21). Its place: `pareto_verification.py`, `_read_new_verify`, the refusal of an unclaimed case.
@@ -3260,6 +3264,12 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 15:59 (Fri 4 Dec): amendment 113, 113.3 (`9a5c281c`: GO).**
+- The reader finds `9a5c281c` sound: GO, no blocker, nothing high or medium. It goes into the build of the seventh try as it is.
+- Three low points may follow after the rehearsal; none holds anything (RESUME).
+- The start word is unchanged: R-S1's line that its runs on the corrections are done (about 16:25), or 16:30 at the latest. On it: the dry run and, if it passes with A1 from the model, the start at once.
+- Still owed after the start: the reading of row B3 and entry 9 of ACCEPTANCE.md (112).
 
 **The advising session's message of 15:47 (Fri 4 Dec): amendment 112 (row B3 and entry 9 of ACCEPTANCE.md).**
 - Row B3 and a new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` are on `origin/sprint/dec7` since 15:46 (commit 8a13d121). A-S1 reads them against its code after the rehearsal has started, not before.
