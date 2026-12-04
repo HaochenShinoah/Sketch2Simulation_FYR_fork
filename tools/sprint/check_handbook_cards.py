@@ -9,7 +9,8 @@ It reads ``sketch2sim/optim/agents/handbook_cards.csv`` (the cards),
 ``handbook_left_out.csv`` (the rules of a listed table or list that hold no card, with their
 reasons); by default the three files of the tree it stands in. It prints one line per problem
 and a last line with the counts, and exits 0 when it finds no problem, 1 when it finds one
-(a missing file is a problem), and 2 when K-S1's module cannot be imported.
+(a missing file is a problem), and 2 when K-S1's module cannot be imported or the command line
+is wrong (argparse).
 
 What it checks:
 
@@ -380,6 +381,8 @@ def check_files(
     prefixes = {entry.prefix for entry in entries}
 
     cards_name = Path(cards_csv).name
+    if not card_rows:  # K-S1's loader refuses such a file as a whole: no card is shown
+        report.problems.append(f"{cards_name}: no card in the file, and K-S1's loader would refuse it as a whole")
     if max_cards is not None and len(card_rows) > max_cards:
         report.problems.append(
             f"{cards_name}: {len(card_rows)} cards, more than the {max_cards} that K-S1's loader takes in one file"
