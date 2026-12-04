@@ -6458,3 +6458,44 @@ The no-cs4 audit's mark follows the launcher's own rule (changes of tracked file
 ### 83.5 Usage
 
 70 % of the week at 09:10 (66 % at 08:37, 62 % at 07:48). The guard of `TIMELINE.md`, section 3, point 6, stands as written: from 88 % C-R, P-S1 and A-S2 pause at a step boundary; from 92 % every session pauses with its RESUME block written. At the present rate that comes at about noon. Every session keeps its RESUME block current from now on. Haochen decides on the accounts when he is back.
+
+## 84. Friday 4 December, 09:45: THE SUITE RUNNER'S ENTRY ON cb9f1fd IS CLEAN AND NO AMENDMENT HOLDS THE FOURTH TRY OF WHOLE cs4; THE NIGHT BUILD 9824c1c (e72795e WITH B-S1'S RAMP OF THE PURITY GOAL, R-S1'S SIX COMMITS UP TO 19b5047 AND P-S1'S AUDIT CHANGE) IS PUSHED FOR THE SUITE RUNNER; THE BENCH SEARCH WITH THE AGENTS ON ENDED AT A4'S STOP WITH NO VERIFIED FRONT: THE CAUSE, THE CURE ORDERED FROM A-S3, AND A RESUME AS A DEVELOPMENT RUN
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/c-suites` at ec32b7e5 (the entry on cb9f1fd); B-S1's line BUILD REQUEST of 09:28; R-S1's six commits and their messages; A-S1's notes at c3b0885, 21c29a9 and 6b4d7a36; P-S1's line of 09:25; a reader of mine with a skeptic on the search's stop (read only, the code at d84b70b8 and the run's folder). No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 84.1 The fourth try of whole cs4 is not held
+
+1. The suite runner's entry on cb9f1fd is complete (08:50:53 to 09:39:35 on machine C): 10703 passed, 123 failed, 6 skipped, 6 errors. Against da2e270 it names no new failure, no new error, none gone and none changed: the 129 are the same tests with the same status. Condition (i) of 81.1, item 4, holds.
+2. No amendment holds the try: not 82, not 83, not this one. B-S1 starts it from cb9f1fd on its next look, as 81.1, item 4, says, and writes the entry's counts line beside the start time.
+3. Its "solved" counts only with the four readings of 82.3. The forecast of 82.2 stands (the fixed action of `column_final` fails without the ramp; the close of the Recycle through the column may run past its release deadline and end the try).
+
+### 84.2 The night build 9824c1c
+
+1. Made in `C:\work\wt_int_gen` on e72795e, committed at 09:37:39 and pushed at 09:38:01, while the runner's round on cb9f1fd still ran: the runner takes it next. So e72795e gets no round on machine C; my full suite of e72795e runs on machine A until about 09:58, and the next amendment gives its reading.
+2. It holds, beyond e72795e:
+   - B-S1's 932f1d92: the ramp of the purity goal (80.3, item 3), reviewed.
+   - R-S1's six commits, 12121a82 to 19b5047, each piece with its own review and one fix: the corrected rule for a bed with none of the reaction's base component (the order of amendment 79), with a new defaults row for what counts as none; the seed walk's step upstream to the fresh feed (the order of amendment 79); two items of my reader on the bed search (a trial budget of at least three; a bed whose exit never comes closer is met short of its band only under two named conditions). R-S1's set at 19b5047: 293 passed, 4 skipped, on machine A with no marker standing.
+   - P-S1's 9aa2a81 (83.4), tested on machine A.
+   - Notes of A-S1, A-S2 and C-R.
+3. 483 Python files compiled in memory, no conflict marker, no watched file; 17 files under `sketch2sim`, `tools` and `tests` differ from e72795e.
+4. It is the build for no HYSYS run until the runner's entry on it is in, my readers have read it and an amendment names it. My readers read it now (the ramp; R-S1's rules that meet a bed short of its band, with the question who catches a wrong "met" later).
+5. Not in it: (q1) and (q2) of 82.4, (p1) to (p7) of 82.4, C-R's two changes of the chain, A-S3's piece of 84.4. A fifth try waits for the fourth try's first reading: if the fourth try ends at the release deadline of 82.2, the build for the fifth try must hold (q1).
+
+### 84.3 The bench search ended at A4's stop (machine A, 07:39 to 09:10, d84b70b8)
+
+1. It ended with exit 10 at 158 of 220 budget rows. A4, from the model, chose continue at the crash drill and at two clusters of failures, and stop at the third. F1, F2 and A3 did not run: no front is verified. The marker is gone; the folder is not resumed.
+2. The cause, confirmed line by line by the skeptic. In its last phase the engine centres its trust region on the feasible row with the largest share of the hypervolume. Here that row lies on the edge of a region where the column does not converge. Failed rows reach only a classifier, never the objective models, so the proposals stay beside that row (21 of the phase's 24 rows failed, the last 14 in a row), and the phase has no end but the budget. A4's stop leaves the engine without a stop rule, and F1 refuses a search without one. It is a property of the engine for any case, so a run of record and a test's search can end the same way.
+3. What does not work: the launcher going on to F1 after the stop (no stop rule); a budget stop written by another hand (a false record); narrower bounds (not general).
+
+### 84.4 The cure, the resume, and what waits for Haochen
+
+1. Ordered from A-S3 (by message, for a build): in the engine's last phase the menu of a cluster trigger offers no stop. The phase then ends at the engine's own budget stop, and F1, F2 and A3 run on the rows found. The withheld action is logged; the prompt says it in one sentence; stand-in tests and one review; one revert takes it out. The page of A4's menu and any run of record wait for Haochen's word.
+2. Haochen's alone: one line in the frozen `engine/trust_region.py`, so that the engine's existing collapse stop ends the phase early; and A-S1's alternative in its note (the launcher ends the search at A4's stop and still verifies, with the failed region named in the report; it needs a new terminal kind for F1 and a change of `RULES.md`, 2.1). Nothing of either is built.
+3. The resume of this run, a development run (A-S1's note at 6b4d7a36): the run's own line with A4's calls capped at the four already made, so that A4 is not asked again, the phase ends at the budget stop, and F1, F2 and A3 run. No code changes; the folder as it ended is copied first; `record_check` fails the folder by design, and it proves nothing of record. It gives the measured times that open point 15 needs today.
+4. I give A-S1 the start word when my suite on machine A has ended, unless Haochen says no before. From the start the launcher's marker stands for about 2.5 hours (A-S1's measure: a failed row takes about two minutes, about 62 rows are left; then F1, F2, A3 and the audit). In that time no pytest runs on machine A: the streams on machine A push under the rule of the night builds (`RULES.md`, section 6), and the suite runner on machine C reads. A-S1 stops and asks Haochen when the run shows no progress for 30 minutes.
+5. A-S1 found a gap in its own check: item 1 of `record_check` does not compare A4's caps and the restart limits between the invocations of one run, so a run of record resumed with A4's cap lowered would pass. A-S1 builds the fix with a test (its own file), for the next build.
+6. A-S1's deadline numbers from this run are an estimate (a test's line 1010 minutes, the stage's cap 995, the watch of F1 255, the record's deadline 645). Haochen's, with the profile, after the resume's measures.
+
+### 84.5 Usage
+
+72 per cent of the week at 09:37 (70 at 09:10). The guard of `TIMELINE.md`, section 3, point 6, stands as written: from 88 per cent C-R, P-S1 and A-S2 pause at a step boundary; from 92 per cent every session pauses with its RESUME block written. At the present rate 88 per cent comes at about noon. Every session keeps its RESUME block current.
