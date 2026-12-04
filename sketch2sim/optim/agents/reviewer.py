@@ -49,6 +49,7 @@ from ._harness import (
     AgentContext,
     AgentOutcome,
     LiveCallRefused,
+    card_switch,
     record_agent_error,
     run_agent,
 )
@@ -544,8 +545,25 @@ def main(
         action="store_true",
         help="call the model (the harness also needs S2S_OPTIM_LIVE_LLM=1)",
     )
+    parser.add_argument(
+        "--cards",
+        type=lambda text: card_switch(text, (AGENT,)),
+        default=frozenset(),
+        metavar="AGENTS",
+        help=(
+            "the agents whose handbook cards are on, comma-separated; this command takes only"
+            f" '{AGENT}' (briefs/HANDBOOK_RAG_2026-12-04.md, section 4); left out: none"
+        ),
+    )
     args = parser.parse_args(argv)
-    ctx = AgentContext(log_dir=args.run_folder / "agents", live=args.live_llm, call=call)
+    if args.cards:  # the page's step 3 wires the cards; until then the switch is refused, never ignored
+        print(
+            f"reviewer: refused input: --cards {AGENT}: the reviewer's handbook cards are not wired"
+            " in this build (step 3 of briefs/HANDBOOK_RAG_2026-12-04.md)",
+            file=sys.stderr,
+        )
+        return EXIT["refused"]
+    ctx = AgentContext(log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards)
     try:
         result = run_review(args.run_folder, ctx=ctx, run_id=args.run_id)
     except ReviewInputError as error:
