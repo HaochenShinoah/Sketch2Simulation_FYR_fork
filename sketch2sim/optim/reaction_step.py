@@ -10,22 +10,33 @@ A temperature limit is one that no bed's exit passes; it is also the bed's sizin
 only where the exit can reach its band. A bed whose every known trial lies inside its limit
 but short of its band, and whose exit cannot come closer at its present feed, is met short
 of its band, and its result names why (``short_of_band``, one of ``SHORT_OF_BAND``): a trial
-converted at least the row BED-CONV-FULL of the base component, or its search ended
-``two_steps_no_closer``. Neither counts unless the exit has levelled off: some trial is
-longer than the shortest one whose exit lies within BED-SIZE-TOL-K of the exit nearest the
-band, and every such trial lies within BED-SIZE-TOL-K of that exit too. So an exit that fell
-back after rising (a response that is not monotonic may peak between two trials), that moved
-away from the band as the bed grew (a reaction of the opposite heat may lead), or that still
-came closer by more than BED-SIZE-TOL-K at its last trial is not met so. Such a bed keeps the
-smallest volume tried whose exit lies within BED-SIZE-TOL-K of the exit nearest the band.
+converted at least the row BED-CONV-FULL of the base component; its search ended
+``two_steps_no_closer``; or the trial budget ended it while the exit still crept towards its
+band, by no more at its last doubling than at the one before, over at least a fourfold
+volume. None counts unless the exit has levelled off: at least two trials are longer than the
+shortest one whose exit lies within BED-SIZE-TOL-K of the exit nearest the band, and every
+such trial lies within BED-SIZE-TOL-K of that exit too; and, but where the base component is
+used up, the exit came closer at least once. So an exit that fell back by more than
+BED-SIZE-TOL-K after rising (a response that is not monotonic may peak between two trials),
+that moved away from the band as the bed grew (a reaction of the opposite heat may lead),
+that only held or dipped (a light-off may come later), that still came closer by more than
+BED-SIZE-TOL-K at its last trials, or whose rise grew at its last doubling is not met so;
+nor is a bed whose inlet, the exit at no volume, lies in or past its band (the band then lies
+at a smaller volume than the trials). Such a bed keeps the smallest volume tried whose exit
+lies within BED-SIZE-TOL-K of the exit nearest the band, when its trial there reads within
+BED-SIZE-TOL-K of that exit again. These are tests on the trials: the exit comes no closer
+within the volumes tried, which a peak narrower than the gap between two trials, or a change
+beyond the longest trial, can escape.
 
 Mode ``closed_loop`` ("size on the closed loop") builds nothing: on the set and the beds
 that mode ``build`` made, it repeats the bed-by-bed sizing in passes until no bed is off
 its band, at most ``max_passes`` passes (the row BED-PASSES-MAX of step_defaults.csv
 unless the caller sets fewer). Sizing a later bed can move an earlier bed's outlet: that
 is why the passes repeat. A bed met short of its band at its sizing is off its band at the
-snapshot when its exit has since moved by more than BED-SIZE-TOL-K, or no longer lies short
-of its band inside its limit. The result is read
+snapshot when its exit has since moved by more than BED-SIZE-TOL-K, when it no longer lies
+short of its band inside its limit, or when its base component's conversion has fallen by
+more than 1 - BED-CONV-FULL (a richer feed may let more volume bring the exit closer). The
+result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
 from its last sizing (``sizing_met``), which a caller with one pass reads, and that
@@ -82,10 +93,11 @@ CLOSED_LOOP_KEYS = ("trial_budget",)
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget."""
 PASSES_ROW = "BED-PASSES-MAX"
 CONV_ROW = "BED-CONV-FULL"
-SHORT_OF_BAND = ("base_component_converted", "exit_no_closer")
+SHORT_OF_BAND = ("base_component_converted", "exit_no_closer", "exit_levelling_off")
 """Why a bed met short of its band cannot come closer at its present feed (each bed's ``short_of_band``, None for every
-other bed): a trial inside its limit converted at least the row BED-CONV-FULL of the base component; or its
-search ended ``two_steps_no_closer``. The first is named where both hold."""
+other bed), its exit having levelled off: a trial inside its limit converted at least the row BED-CONV-FULL of the
+base component; its search ended ``two_steps_no_closer``; or the trial budget ended its search while the exit still
+crept closer, by no more at its last doubling than at the one before. The first that holds is named."""
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit")
 """Each bed's ``search_end``, why its sizing by trial ended: a trial's exit lay inside the band next to the limit (the
 search stopped on that trial, or the bed ends at it); the trial budget was used first; two trials in a row that read
@@ -757,17 +769,20 @@ def _execute(
     if components != order:
         raise ReactionStepError(f"the package lists the components {components}, not the D0 record's order {order}")
     if set_name in _names(io.call("reaction_package_manager.ReactionSets.Names.get", lambda: rpm.ReactionSets.Names)):
-        # amendment 59, 59.2: refused, not resized (sizing an existing set is mode closed_loop's); the text names the
-        # next step and what a given volume does (``_size``: a search runs only with a limit and a known start)
+        # amendment 59, 59.2: refused, not resized (sizing an existing set is mode closed_loop's); the text says what
+        # a reset takes back, and orders none (the advising session's finding of Fri 4 Dec: a refusal leaves the case
+        # as it was), and what a given volume does (``_size``: a search runs only with a limit and a known start)
         raise ReactionStepError(
             f"the case already holds a reaction set named {set_name!r}: mode build makes its set once per case, so "
-            "this call changed nothing. To build again with other values, reset to the part's last checkpoint first; "
-            "then make any write the new build needs, and call the step once with every bed value you want. When a "
-            "bed has a limit and solves at its given volume_m3, a search by trial starts there and, unless its exit "
-            "already lies in the band next to the limit, tries other volumes (a larger trial_budget lets it try "
-            "more); the bed ends at the trial whose exit comes nearest the limit without passing it, or at the last "
-            "trial when no trial stays within it. Without a limit, or when the bed does not solve at that volume, "
-            "the bed keeps it."
+            "this call changed nothing, and the beds keep what the earlier build gave them. A reset to the part's "
+            "last checkpoint takes the case back to that checkpoint: where it came before the earlier build, the "
+            "set is gone after it, and one call of mode build, after any write the new build needs, builds it again "
+            "with every bed value it gives. When a bed has a limit and solves at its given volume_m3, a search by "
+            "trial starts there and, unless its exit already lies in the band next to the limit, tries other "
+            "volumes (a larger trial_budget lets it try more); the bed ends at the trial whose exit comes nearest "
+            "the limit without passing it (where its exit levels off short of the band, at the smallest volume "
+            "tried whose exit lies within the tolerance of that one), or at the last trial when no trial stays "
+            "within it. Without a limit, or when the bed does not solve at that volume, the bed keeps it."
         )
     present = _names(io.call("reaction_package_manager.Reactions.Names.get", lambda: rpm.Reactions.Names))
     clash = [law.reaction for law in laws if law.reaction in present]
@@ -962,7 +977,8 @@ def _execute_closed_loop(
             one = last[b["name"]]
             if (target is not None and not b["met"] and one["short_of_band"] is not None and b["solved"]
                     and (b["conversion"] or 0.0) > 0.0 and _short(b["outlet_temperature_C"], target, tol)
-                    and abs(b["outlet_temperature_C"] - one["outlet_temperature_C"]) <= tol):
+                    and abs(b["outlet_temperature_C"] - one["outlet_temperature_C"]) <= tol
+                    and (b["conversion"] or 0.0) >= (one["conversion"] or 0.0) - (1.0 - full)):
                 b["met"] = True
         off = [b["name"] for b in snapshot if target is not None and not (b["solved"] and (
             _within(b["outlet_temperature_C"], target, tol) or b["met"]))]
@@ -1079,27 +1095,42 @@ def _short(T: float | None, target: Limit, tol: float) -> bool:
 
 def _why_short(inside: Sequence[Mapping[str, Any]], best: Mapping[str, Any], end: str, sign: float, tol: float,
                full: float) -> str | None:
-    """Why a bed whose every known trial lies inside its limit but short of its band cannot come closer at its present
-    feed (one of ``SHORT_OF_BAND``), or None. Only where its exit has levelled off: some trial is longer than the
-    shortest one whose exit lies within ``tol`` of the exit nearest the band (``best``), and every such trial lies
-    within ``tol`` of it too. None where the exit fell back after rising (a response that is not monotonic may peak
-    between two trials, inside the band), moved away from the band as the bed grew (a reaction of the opposite heat
-    may lead, and one that brings the exit closer follow), or still came closer by more than ``tol`` at its last
-    trial (the base component used up, and another reaction still heating)."""
+    """Why a bed whose every known trial lies inside its limit but short of its band comes no closer within the volumes
+    tried at its present feed (one of ``SHORT_OF_BAND``), or None. Only where its exit has levelled off: at least two
+    trials are longer than the shortest one whose exit lies within ``tol`` of the exit nearest the band (``best``),
+    and every such trial lies within ``tol`` of it too. So None where the exit fell back by more than ``tol`` after
+    rising (a response that is not monotonic may peak between two trials, inside the band), moved away from the band
+    by more than ``tol`` as the bed grew (a reaction of the opposite heat may lead), or still came closer by more than
+    ``tol`` at its last trials (the base component used up, and another reaction still heating). But where the base
+    component is used up, the exit must also have come closer at least once (``best`` is not the shortest trial: an
+    exit that only held or dipped may wait for a light-off); and where the trial budget ended the search it must have
+    slowed: its three longest trials span at least a fourfold volume (two doublings, as in the search's own stop),
+    and its last step towards the band is no larger than the one before. A rise that still grows with the volume, as
+    before a light-off, gives None."""
     def gap(t: Mapping[str, Any]) -> float:
         return sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"])
 
-    placed = [t for t in inside if t["length_m"] is not None]
+    placed = sorted((t for t in inside if t["length_m"] is not None), key=lambda t: t["length_m"])
     near = [t for t in placed if gap(t) <= tol]
     if not near:
         return None
-    first = min(t["length_m"] for t in near)
+    first = near[0]["length_m"]
     after = [t for t in placed if t["length_m"] > first]
-    if not after or any(gap(t) > tol for t in after):
+    if len(after) < 2 or any(gap(t) > tol for t in after):
         return None
     if any((t.get("conversion") or 0.0) >= full for t in inside):
         return "base_component_converted"
-    return "exit_no_closer" if end == "two_steps_no_closer" else None
+    if best is placed[0]:
+        return None
+    if end == "two_steps_no_closer":
+        return "exit_no_closer"
+    if end == "trial_budget_used":
+        a, b, c = placed[-3:]
+        last = sign * (c["outlet_temperature_C"] - b["outlet_temperature_C"])
+        before = sign * (b["outlet_temperature_C"] - a["outlet_temperature_C"])
+        if c["length_m"] >= 4.0 * a["length_m"] * (1.0 - READ_BACK_REL_TOL) and last <= before:
+            return "exit_levelling_off"
+    return None
 
 
 def _met(solved: bool, conversion: float | None, T: float | None, target: Limit | None, tol: float) -> bool:
@@ -1129,15 +1160,20 @@ def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | N
 
 
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
-          held: Mapping[str, Any], *, full: float, sink: list[dict[str, Any]] | None = None,
+          held: Mapping[str, Any], *, full: float | None = None, sink: list[dict[str, Any]] | None = None,
           tag: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """One bed sized by trial. Each trial also goes to ``sink`` (with the bed's name and ``tag``) as it is made, so
     that a record ended by an error keeps it. The bed ends at the trial inside its limit whose exit lies nearest its
     band. Where every known trial is short of the band and the exit cannot come closer at this feed
     (:func:`_why_short`), the bed is met short of its band, says why in ``short_of_band``, and ends at the smallest
-    length tried whose exit lies within ``tol`` of that exit."""
+    length tried whose exit lies within ``tol`` of that exit, when its trial there reads within ``tol`` of that exit
+    again and its inlet, the exit at no volume, also lies short of its band. ``full`` is the row BED-CONV-FULL, read
+    from the rows when not given."""
+    if full is None:
+        full = _number(load_defaults(), CONV_ROW)
     op = io.operation(bed.name)
     trials: list[dict[str, Any]] = []
+    inlets: list[float | None] = []
     sign = 1.0 if target is None or target.bound == "max" else -1.0
 
     def trial(length: float | None) -> float | None:
@@ -1153,6 +1189,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         if read["known"] and read["inlet"]["flows"].get(base):
             row["conversion"] = 1.0 - read["outlet"]["flows"][base] / read["inlet"]["flows"][base]
         trials.append(row)
+        inlets.append(read["inlet"]["T_C"])
         if sink is not None:
             sink.append({"bed": bed.name, **(tag or {}), **row})
         if not read["known"] or target is None:
@@ -1167,13 +1204,14 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     else:
         end = _search(trial, geom["length_m"], f0, tol, budget)
     usable = [t for t in trials if t["known"]]
-    why = None
+    why, levelled = None, None
     if target is not None and usable:
         inside = [t for t in usable if sign * (t["outlet_temperature_C"] - target.value) <= 0]
         best = max(inside, key=lambda t: sign * t["outlet_temperature_C"]) if inside else None
         if best is not None and all(_short(t["outlet_temperature_C"], target, tol) for t in usable):
             why = _why_short(inside, best, end, sign, tol, full)
             if why is not None:  # no closer: the smallest length whose exit lies within tol of the best's
+                levelled = best["outlet_temperature_C"]
                 near = [t for t in inside if t["length_m"] is not None
                         and sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"]) <= tol]
                 best = min(near, key=lambda t: t["length_m"]) if near else best
@@ -1186,7 +1224,8 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     if target is not None and solved and _within(last["outlet_temperature_C"], target, tol):
         end = "in_band"  # also where a trial in the band came before the budget or two unknown readings ended it
     elif (why is not None and solved and (last.get("conversion") or 0.0) > 0.0
-          and _short(last["outlet_temperature_C"], target, tol)):
+          and _short(last["outlet_temperature_C"], target, tol) and abs(last["outlet_temperature_C"] - levelled) <= tol
+          and _short(inlets[-1], target, tol)):
         met, short_of_band = True, why  # no closer at this feed: the limit holds, and is no sizing target here
     tubes = _known(io.call("pfr.NumberOfTubes.get", lambda: op.NumberOfTubes, name=bed.name))
     diameter = _known(io.call("pfr.TubeDiameterValue.get", lambda: op.TubeDiameterValue, name=bed.name))
