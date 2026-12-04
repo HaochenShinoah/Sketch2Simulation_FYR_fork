@@ -142,8 +142,10 @@ __all__ = [
     "with_sheet_entries",
 ]
 
-LAUNCHER_VERSION = "a-s1-3"
-"""Bumped by hand when a change can change a ledger row or a paper line."""
+LAUNCHER_VERSION = "a-s1-4"
+"""Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
+launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
+A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126)."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
 """A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
@@ -248,6 +250,15 @@ names none (left out) or these; the chain's other names (``basis``, ``reviewer``
 CARDS_KEY = "cards"
 """The key of each invocation's launcher record that holds the switch: the names given, or
 None when the flag is left out (section 4, item 2); never written into ``handover.json``."""
+A1_SHEET_KEY = "sheet_sha256"
+"""The key of A1's record with the user sheet's SHA-256 that its answer was written with (None
+where no sheet was read), so that a resume with another sheet, or one that gains or drops the
+sheet, is refused at launch (amendment 126, item 4)."""
+A1_CARDS_SWITCH_KEY = "cards_switch"
+"""The key of A1's record with the switch ``--cards`` that its answer was written with (the
+names, or None where the flag was left out), so that a resume with another switch is refused
+at launch (amendment 126, item 4). Not ``cards``: that key is kept for A1's cards per variable
+(amendment 126, item 3)."""
 OUTLET_ENTRIES_KEY = "outlet_entries"
 """The key of A1's record that holds the entries the launcher added to A1's answer, one per
 outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
@@ -1342,6 +1353,10 @@ class AgentHooks:
     a3_input_error: type[BaseException] = ValueError
     """A3's own refusal of its inputs (B-S2's ``A3InputError``): recorded as not run; any
     other error of A3 is recorded as an error, which a try of record does not pass."""
+    wired_card_agents: tuple[str, ...] | None = None
+    """The agents whose cards are wired in this commit: the harness's ``WIRED_CARD_AGENTS``
+    (B-S2), None where the harness names none. ``--cards`` naming an agent outside it is
+    refused (exit 2; amendment 126, item 2)."""
 
 
 @dataclass(frozen=True)
@@ -1601,6 +1616,32 @@ def default_agent_hooks() -> AgentHooks:
         llm_timeout_s=float(config.LLM_TIMEOUT),
         pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
         a3_input_error=getattr(a3_tradeoff, "A3InputError", ValueError),
+        wired_card_agents=wired_agents(getattr(_harness, "WIRED_CARD_AGENTS", None)),
+    )
+
+
+def wired_agents(value: Any) -> tuple[str, ...] | None:
+    """The harness's ``WIRED_CARD_AGENTS`` as a tuple of names; None where it is missing or is
+    not a collection of names (then no agent counts as wired)."""
+    if isinstance(value, (tuple, list, set, frozenset)) and all(isinstance(n, str) for n in value):
+        return tuple(value)
+    return None
+
+
+def unwired_cards(cards: tuple[str, ...], wired: tuple[str, ...] | None) -> str | None:
+    """The refusal of a switch ``--cards`` that names an agent whose cards this commit does not
+    wire (amendment 126, item 2), or None where each named agent is wired."""
+    missing = [n for n in cards if wired is None or n not in wired]
+    if not missing:
+        return None
+    reason = (
+        "the harness has no WIRED_CARD_AGENTS"
+        if wired is None
+        else f"the harness's WIRED_CARD_AGENTS names {', '.join(wired) or 'none'}"
+    )
+    return (
+        f"--cards {','.join(cards)}: the cards of {', '.join(missing)} are not wired in this "
+        f"commit ({reason}); leave --cards out, or use a build that wires them"
     )
 
 
@@ -1645,6 +1686,56 @@ def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
             f"--cards: the agents' context on this tree takes no cards ({type(error).__name__}: "
             f"{error}); B-S2's hook in agents/_harness.py gives AgentContext the field",
         ) from None
+
+
+def stored_switches(
+    kept: Mapping[str, Any], run_folder: Path
+) -> tuple[str | None, list[str] | None]:
+    """The user sheet's SHA-256 and the switch ``--cards`` that A1's stored answer was written
+    with (amendment 126, item 4): from A1's record (:data:`A1_SHEET_KEY`,
+    :data:`A1_CARDS_SWITCH_KEY`). A record written before it held them reads the first launcher
+    record of the run folder that holds ``sheet_limits`` (its SHA-256) or ``cards``, so that a
+    folder started by an earlier build with a sheet is resumed with it; None where no record
+    holds them (a folder older than both)."""
+    sheet_sha256, switch = kept.get(A1_SHEET_KEY), kept.get(A1_CARDS_SWITCH_KEY)
+    if A1_SHEET_KEY in kept and A1_CARDS_SWITCH_KEY in kept:
+        return sheet_sha256, switch
+    try:
+        manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    launchers = [
+        e["launcher"]
+        for e in manifest.get("invocations") or []
+        if isinstance(e, Mapping) and isinstance(e.get("launcher"), Mapping)
+    ]
+    if A1_SHEET_KEY not in kept:
+        first = next((r for r in launchers if SHEET_LIMITS_KEY in r), {})
+        record = first.get(SHEET_LIMITS_KEY)
+        sheet_sha256 = record.get("sha256") if isinstance(record, Mapping) else None
+    if A1_CARDS_SWITCH_KEY not in kept:
+        switch = next((r for r in launchers if CARDS_KEY in r), {}).get(CARDS_KEY)
+    return sheet_sha256, switch
+
+
+def sheet_ids_in(path: Path | None) -> list[str]:
+    """The ids with the reserved prefix (:data:`SHEET_PREFIX`) in a ``--variables`` file
+    (amendment 126, item 4); none where no file is given or it cannot be read as JSON (the
+    parse of the variables refuses such a file later)."""
+    if path is None:
+        return []
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    constraints = data.get("constraints") if isinstance(data, Mapping) else None
+    if not isinstance(constraints, list):
+        return []
+    return [
+        str(c["id"])
+        for c in constraints
+        if isinstance(c, Mapping) and str(c.get("id") or "").startswith(SHEET_PREFIX)
+    ]
 
 
 OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
@@ -2651,7 +2742,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"longer than the pin's longest deadline ({longest:g} s): set "
                     f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
                 )
-        if cards is not None:  # a context without the field: refused before anything is written
+        if cards is not None:  # refused before anything is written
+            refusal = unwired_cards(cards, hooks.wired_card_agents)  # amendment 126, item 2
+            if refusal is not None:
+                raise _Refused(EXIT_SETTINGS, refusal)
+            # a context without the field
             with_cards(hooks.context(Path(a["run_folder"]) / AGENTS_DIR, bool(a["live_llm"])), cards)
         if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
             raise _Refused(
@@ -2785,6 +2880,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121),
     # read and checked before A1, so that a refused sheet costs no model call
     sheet = sheet_limits_due(base, a["reactions"], a["variables"], data)
+    if sheet is None or sheet.file is None:  # amendment 126, item 4
+        held = sheet_ids_in(a["variables"])
+        if held:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"{a['variables']} holds entries of the user sheet ({', '.join(held)}) but no "
+                "sheet is given: give --reactions",
+            )
 
     # A1, once per run folder, before the variables are parsed: the --variables file is
     # its skeleton; the written <run folder>/variables.json is what the search uses, and
@@ -2806,6 +2909,25 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     EXIT_SETTINGS,
                     f"{written} has no record of A1 that matches it ({a1_file}): it was not "
                     "written by A1 through this launcher; start a new run folder",
+                )
+            # the sheet and the switch that A1's answer was written with (amendment 126,
+            # item 4): a resume that gains, drops or changes either is refused at launch
+            stored_sheet, stored_switch = stored_switches(kept, run_folder)
+            given_sheet = None if sheet is None else sheet.sha256
+            if stored_sheet != given_sheet:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"this run folder's A1 answer was written with user sheet {stored_sheet}, "
+                    f"and this resume gives {given_sheet}: give --reactions as at the start, "
+                    "or start a new run folder",
+                )
+            given_switch = list(cards) if cards is not None else None
+            if stored_switch != given_switch:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"this run folder's A1 answer was written with --cards {stored_switch}, and "
+                    f"this resume gives {given_switch}: give --cards as at the start, or start a "
+                    "new run folder",
                 )
             state["agents"] = {"A1": {**kept, "reused": True, "file": str(written)}}
             if a["try_of_record"] and kept.get("source") != "llm":
@@ -2834,6 +2956,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "variables_sha256": _sha256(written),
                 OUTLET_ENTRIES_KEY: added,
                 **({SHEET_ENTRIES_KEY: sheet_added} if sheet is not None else {}),
+                A1_SHEET_KEY: None if sheet is None else sheet.sha256,
+                A1_CARDS_SWITCH_KEY: list(cards) if cards is not None else None,
             }
             write_json_atomic(a1_file, a1_record)
             state["agents"] = {"A1": a1_record}

@@ -1752,6 +1752,15 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
             problems.append(f"{name}: basis_block.json's inputs.{name}_sha256 names another file")
         if f"{name}_sha256" in taken and taken.get(f"{name}_sha256") != recorded:
             problems.append(f"{name}: acceptance.json names another file")
+    # the search was given the sheet that the hand-over note names, or none where it names
+    # none (amendment 126, item 1): never a constant of the profile in item 1's want
+    named = sheet.get("reactions_sha256")
+    for n, record in enumerate(f.launchers, 1):
+        if _sheet_sha256(record) != named:
+            problems.append(
+                f"invocation {n}: the search's user sheet (run_manifest.json sheet_limits.sha256 "
+                f"{_sheet_sha256(record)}) is not handover.json's chain.user_sheet.reactions_sha256 {named}"
+            )
     out.append(_link(2, "the user sheet", problems))
 
     # links 3 to 6 and 12, in the chain run folder

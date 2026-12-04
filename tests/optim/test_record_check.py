@@ -2034,6 +2034,51 @@ def test_item_7_prints_the_sheets_limits_and_those_not_applied_without_failing(t
     ) in details(result, 7)
 
 
+def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
+    """Amendment 126, item 1 (a1_limits-2): link 2 compares each launcher's
+    sheet_limits.sha256 with handover.json's chain.user_sheet.reactions_sha256, never with a
+    constant of the profile. A note that names no reactions sheet passes with sheet_limits null;
+    a note that names one fails where the search ran without it, and passes where it ran with
+    that sheet."""
+    from .test_plain_base import _w
+
+    record = Record(tmp_path / "none")
+    chain = chain_for(record, tmp_path / "none")  # the stand-in chain names no reactions sheet
+    result = record.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "pass", link_text(result, 2)
+
+    named = Record(tmp_path / "named")
+
+    def with_reactions(chain):
+        reactions = _w(chain.root / "sheet" / "reactions.json", {"format": "s2s-reactions-1", "limits": []})
+        chain.reactions_sha256 = _sha(reactions)
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        command["inputs"]["reactions"] = {"path": str(reactions), "sha256": chain.reactions_sha256}
+        _w(chain.run / "run_case_command.json", command)
+        block = json.loads(chain.basis.read_text(encoding="utf-8"))
+        block["inputs"]["reactions_sha256"] = chain.reactions_sha256
+        _w(chain.basis, block)
+        acceptance = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+        acceptance["inputs"]["basis_block_sha256"] = _sha(chain.basis)
+        _w(chain.acceptance, acceptance)
+        export = chain.export
+        chain.export = lambda **changes: export(reactions=reactions, **changes)
+
+    chain = chain_for(named, tmp_path / "named", before_export=with_reactions)
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "fail"
+    assert link_text(result, 2) == (
+        "invocation 1: the search's user sheet (run_manifest.json sheet_limits.sha256 None) is not "
+        f"handover.json's chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+    )
+    named.edit(
+        "run_manifest.json",
+        lambda d: d["invocations"][0]["launcher"].update(sheet_limits={"sha256": chain.reactions_sha256}),
+    )
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "pass", link_text(result, 2)
+
+
 def test_the_sheets_names_are_the_launchers():
     from . import a_s1_helpers as h
 

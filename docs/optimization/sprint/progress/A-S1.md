@@ -1,6 +1,8 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `53ff7b67` on `sprint/a-s1-launcher`, which holds `1b816c12` and `04e70245`. `1b816c12`: amendment 121, push 1 of 119.5: `--reactions PATH` on the search command; the user sheet's temperature limits as one outcome entry per bed outlet, added after A1's answer before HYSYS starts; the launcher record's `sheet_limits`; `record_check` with the sheet in items 1, 3 and 7. `53ff7b67`: the low points of 113.3 (a) to (c) and 107.1, item 3 (c) to (e). Pushed by 18:58:58 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, after A-S1's marker fell at the rehearsal's end: first run 688 passed and 5 failed of 693 tests in seven files; after the one fix round, `test_run_search.py` and `test_record_check.py` again: 310 passed, 0 failed; the one failure left, `test_acceptance_bench.py`'s light-gate test, fails on any export without `.git`, not on this branch. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_pareto_verification.py`, `tests/optim/test_acceptance.py`. The advising session's readers read push 1 before a bench search runs with it (amendment 121). Push 2, the refusal of a missing flag (exit 7), waits for the build that holds C-R's forwarding.
+BUILD REQUEST: `b98582d3` on `sprint/a-s1-launcher`: amendment 126, items 1, 2 and 4 (the readers' changes to push 1). `record_check`'s link 2 holds each launcher's `sheet_limits.sha256` to `handover.json`'s `chain.user_sheet.reactions_sha256`. `--cards` is refused (exit 2) for an agent outside the harness's `WIRED_CARD_AGENTS`, a missing tuple included. A1's record stores the sheet's SHA-256 and the cards switch, and a resume that differs in either is refused (exit 2). A `--variables` file holding the sheet's entries without a sheet is refused (exit 2). `LAUNCHER_VERSION` is `a-s1-4`. Pushed by 19:57:44 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, with no marker standing: 506 passed, 0 failed, in seven files. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. The prepared bench search does not need it: it runs from c1e710a as prepared. Item 3 (the key `cards` of A1's record) is owed after a build holds B-S2's step 2.
+
+BUILD REQUEST (earlier, kept; in the build c1e710a): `53ff7b67` on `sprint/a-s1-launcher`, which holds `1b816c12` and `04e70245`. `1b816c12`: amendment 121, push 1 of 119.5: `--reactions PATH` on the search command; the user sheet's temperature limits as one outcome entry per bed outlet, added after A1's answer before HYSYS starts; the launcher record's `sheet_limits`; `record_check` with the sheet in items 1, 3 and 7. `53ff7b67`: the low points of 113.3 (a) to (c) and 107.1, item 3 (c) to (e). Pushed by 18:58:58 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, after A-S1's marker fell at the rehearsal's end: first run 688 passed and 5 failed of 693 tests in seven files; after the one fix round, `test_run_search.py` and `test_record_check.py` again: 310 passed, 0 failed; the one failure left, `test_acceptance_bench.py`'s light-gate test, fails on any export without `.git`, not on this branch. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_pareto_verification.py`, `tests/optim/test_acceptance.py`. The advising session's readers read push 1 before a bench search runs with it (amendment 121). Push 2, the refusal of a missing flag (exit 7), waits for the build that holds C-R's forwarding.
 
 BUILD REQUEST (earlier, kept; its tests have now run, the block under "Pushed without a test run on machine A"): `04e70245` on `sprint/a-s1-launcher`: amendment 119, A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` on the search command (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the retrievals' note lines of `record_check`, and the key `handbook` of `paper_summary.json`. Pushed by 18:13:23 UTC (Fri 4 Dec) WITHOUT A TEST RUN ON MACHINE A: A-S1's marker stands for the dress rehearsal (RULES.md section 6, night builds; the block under "Pushed without a test run on machine A"). QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. It goes into a build before C-R's forwarding of `--cards` (119.3, the order of the pushes). It holds nothing of the low points of 113.3 and 107.1, which stay uncommitted until their tests run.
 
@@ -67,6 +69,41 @@ Everything else is as the bench profile has it (the rehearsal's line). That incl
 **WAITS FOR:** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
 
 Before the readers' GO, it waited for: the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
+
+## Amendment 126, items 1, 2 and 4 (the readers' changes to push 1): BUILT AND PUSHED as `b98582d3`, with a test run on machine A (Fri 4 Dec, built after the advising session's message of 19:40, pushed by 19:57:44; nothing started on HYSYS; the prepared bench search above is untouched: it runs from c1e710a, which holds none of this)
+
+**THE TEST RUN (19:49:51 to 19:56:36 by the clock, with no marker standing; machine A; an export of the build c1e710a with this branch's four files laid over it, the build holding the same four files as this branch before the change): 506 passed, 0 failed.**
+- `test_record_check.py`: 136 passed (19:49:51 to 19:50:21).
+- `test_run_search.py`, `test_run_search_strict.py` and `test_run_search_recycle.py`: 195 passed (19:50:31 to 19:53:50).
+- `test_chain_report.py` and `test_acceptance.py`, which run or import the launcher: 175 passed (19:56:24 to 19:56:36).
+- Ruff on the four files: nothing new (the findings left were there before).
+
+**WHAT IT DOES (`run_search.py`, `record_check.py` and their tests; nothing else):**
+- ITEM 1, `record_check`, LINK 2 OF THE CHAIN: each launcher record's `sheet_limits.sha256` (null where the search read no sheet) must equal `handover.json`'s `chain.user_sheet.reactions_sha256` (null where the note names none). Otherwise link 2 fails, naming the invocation and both values. No sheet constant enters item 1's want: item 1 still compares the invocations only with one another.
+- ITEM 2, `--cards`: the launcher reads the harness's `WIRED_CARD_AGENTS` (`AgentHooks.wired_card_agents`). A `--cards` that names an agent outside it is refused with exit 2, before anything is written and before A1 is asked. So is any `--cards` while the tuple is missing or is not a collection of names. The message names the agents that are not wired and what the harness names. This replaces the wait for the advising session's word on `--cards a1`.
+- ITEM 4, THE STORED KEYS: at a new run, A1's record (`a1_outcome.json`) stores `sheet_sha256` (the sheet's SHA-256, null without a sheet) and `cards_switch` (the names given, null without the flag). A resume whose sheet or switch differs from them is refused with exit 2 at launch, before HYSYS and before any model call. That covers a resume that gains, drops or changes either.
+- ITEM 4, THE FILE WITHOUT THE SHEET: a `--variables` file that holds entries with the reserved prefix `sheet_limit_` while no sheet is read is refused with exit 2 ("give --reactions"). Push 1 checked the prefix only when a sheet was given, so such a file went through as ordinary entries.
+- `LAUNCHER_VERSION` is `a-s1-4` (flags-8): the launcher record's `cards` and `sheet_limits`, the sheet's entries in the gate's slacks, and A1's two new keys.
+
+**FOUR CHOICES, FOR THE READERS:**
+1. THE KEY `cards_switch`, NOT `cards`: item 3 keeps `cards` of A1's record for A1's cards per variable, so the switch has its own key.
+2. A RECORD WITHOUT THE KEYS (written by a build before `a-s1-4`, such as c1e710a): the resume reads the sheet's SHA-256 and the switch from the run folder's first launcher record that holds `sheet_limits` or `cards`. So `cs4_limits_1`, if a later build ever resumes it, must be given the same `--reactions` and no `--cards`. A folder older than both keys reads null for both: a resume there with a sheet or with `--cards` is refused.
+3. THE FILE CHECK WITH THE AGENTS ON TOO: amendment 126 names the agents off. With the agents on, the `--variables` file is A1's skeleton, whose constraints A1 keeps, so without the check the sheet's entries in a skeleton would go through without a sheet as well. A choice beyond the ruling; the advising session may narrow it to the agents off.
+4. THE MISSING FLAG on a chain base whose note names a sheet (push 1's `not_applied`, limit null): the sheet's SHA-256 is null there, so the file check applies, and a resume stores and compares null.
+
+**THE TESTS (stand-ins, no HYSYS):**
+- `test_run_search.py`, seven new:
+  - `--cards a1` refused (exit 2; no context, no HYSYS session, no run folder) while the harness's tuple is missing, empty or names another agent; without `--cards` the same harness runs;
+  - the tuple read as names or null;
+  - the default hooks take the harness's tuple, with and without it;
+  - a resume with another `--cards` refused;
+  - a resume that gains, drops or changes the sheet refused;
+  - an A1 record without the keys read from the first launcher record;
+  - a `--variables` file with the sheet's entries and no sheet refused, with the agents off and on.
+  - The cards' earlier stand-in now wires a1.
+- `test_record_check.py`, one new, for link 2: no sheet on either side passes; a hand-over note that names a sheet with a search that read none fails with the exact message; the same SHA-256 on both sides passes.
+
+**STILL OWED:** item 3, the key `cards` of A1's record through the harness's `find_record`, in the first push after a build holds B-S2's step 2, with a test that an off call writes today's bytes. Item 7, the readers' low points (a1_limits-4 to -9, flags-4 to -8), each taken or left with a reason here: flags-8 is done with `a-s1-4`, and flags-4 is met by item 4's stored switch; the rest wait. Push 2 (exit 7 for a missing flag) waits for the build with C-R's forwarding.
 
 ## Amendment 121, push 1 of 119.5: BUILT AND PUSHED as `1b816c12`, with a test run on machine A (the user sheet's temperature limits judged in the search; Fri 4 Dec, built after the advising session's yes of 18:14, pushed by 18:58:58; nothing started on HYSYS)
 
@@ -2982,7 +3019,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26 and 19:40; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40 and 19:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 19:15 (amendment 122.4; the advising session's message 125.5, item 3): THE FIRST BENCH SEARCH WITH `--reactions` IS PREPARED AND NOT STARTED (the section at the top: the exact line, the three changes from the rehearsal's line for the advising session's ruling, the expected time, and what the run folder must show).
   - `C:\work\wt_a_runs` has been at c1e710a since 19:15:05.
@@ -2991,7 +3028,7 @@ OWED:
   - Then: the watch and the marker's copies, the stations as for the rehearsal, and `A-S1_limits_show.py` after the end.
   - THE READERS' GO ON PUSH 1 CAME AT 19:40 (amendment 126; "Decisions received"). The start word follows the end of the advising session's full suite (until about 20:00). The line and the marker stay as they are; until the word: no dry run, no marker.
   - 122.4, item 2, reads from 19:40 as amendment 126 gives it. The front's check allows a point past the limit by no more than F1's measured width, in `at_limit`. The report lists each such point with its entry id, its slack and the width in K. `A-S1_limits_show.py` follows it.
-  - TO BUILD (amendment 126), while the run holds HYSYS. They are pushed without a test run on machine A if A-S1's marker still stands, and their tests run after it falls:
+  - BUILT AND PUSHED (amendment 126, items 1, 2 and 4) as `b98582d3` by 19:57:44, WITH A TEST RUN ON MACHINE A before the start word: 506 passed, 0 failed (the section below the prepared search's). What they are:
     - item 1: `record_check`, link 2 of the chain: each launcher's `sheet_limits.sha256` against `handover.json`'s `chain.user_sheet.reactions_sha256`, with two stand-in tests;
     - item 2: `--cards a1` refused (exit 2) while the harness's `WIRED_CARD_AGENTS` does not hold a1, a missing tuple included;
     - item 4: the sheet's SHA-256 and the cards switch stored in A1's record at a new run, and a resume refused (exit 2) where either differs; with the agents off, a `--variables` file holding the sheet's entries refused without a sheet.
