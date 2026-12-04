@@ -28,8 +28,9 @@ reviewer``): code finds the D0 record as it finds the basis block, the newest
 ``d0/*/d0_record.json`` whose SHA-256 is ``acceptance.json``'s ``inputs.d0_record_sha256``,
 reads the HYSYS types of its ``structure_operations`` (A1's ``operations_of``) and asks the
 harness's retrieval once, with the queries of K-S1's ``reviewer_queries`` (one per unit kind,
-the decision ``review``: every topic of the kind). A record that is missing, unnamed or does
-not hash, or that does not read, gives no query and no card, never a refused input.
+the decision ``review``: every topic of the kind that a wired agent decides; amendment 125,
+125.6). A record that is missing, unnamed or does not hash, or that does not read, gives no
+query and no card, never a refused input.
 ``ReviewInputs.cards`` then holds the cards shown (their prompt fields only), so their numbers
 and number words count as those of the inputs through ``shown()``; the card block, the one
 place where the cards are printed, comes into the user prompt after the last status report,

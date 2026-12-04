@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import ast
 import dataclasses
+import hashlib
 import importlib
 import itertools
 import json
@@ -541,6 +542,18 @@ def _record_of(agents_dir: Path, agent: str) -> dict:
     return rec
 
 
+TOOL_LOG = "handbook_log.jsonl"
+"""K-S1's ``LOG_FILE``: only the tool writes it, in ``ctx.log_dir``."""
+
+
+def _assert_no_trace_of_the_tool(agents_dir: Path) -> None:
+    """The readers' b2_step3-7: an off call leaves the pin as it was before the hook (``format``
+    and ``agents``, no key ``embedding``) and no log of the tool."""
+    pin = json.loads((agents_dir / h.PIN_FILE).read_text(encoding="utf-8"))
+    assert list(pin) == ["format", "agents"]
+    assert not (agents_dir / TOOL_LOG).exists()
+
+
 def test_off_pin_of_the_basis_agent(tmp_path):
     folder, _, result = tb.run(tmp_path, tb.GOOD)
     assert result.exit_code == 0
@@ -830,6 +843,7 @@ def test_the_basis_agent_is_off_while_the_switch_names_only_other_agents(tmp_pat
     assert tool.calls == []
     rec = _record_of(folder / "agents", "basis")
     assert rec["inputs_sha256"] == OFF_PINS["basis"] and "cards" not in rec and "retrievals" not in rec
+    _assert_no_trace_of_the_tool(folder / "agents")
 
 
 def test_a_failed_retrieval_runs_the_basis_call_with_no_card_and_its_record_names_the_error(tmp_path):
@@ -903,6 +917,102 @@ def test_an_id_that_is_in_no_block_shown_is_in_no_enum_of_the_basis_call(tmp_pat
     assert result.exit_code == 0, result
     column = fake.calls[0]["json_schema"]["properties"]["column"]
     assert column["properties"]["cards"]["items"]["enum"] == ["MU-S1", "MU-F1"]  # MU-C1 is in by_query alone
+
+
+def test_nothing_asked_retrieves_with_no_query(tmp_path):
+    """The readers' b_step1-7 (a): a sheet that gives every part (the package and the whole column)
+    asks the retrieval with no query. The card lines and the two inputs keys stand, the record has
+    seqs [], and the user prompt and the schema are the off call's."""
+    sheet = tb.answers(property_package=tb.entry("a20", "property_package", "package-y"), columns=[COLUMN_GIVEN])
+    answer = {k: v for k, v in tb.with_(tb.GOOD).items() if k not in ("package", "column")}
+    folder, fake, result, tool = run_basis_on(tmp_path, answer, sheet=sheet)
+    assert result.exit_code == 0, result
+    assert tool.calls == [("basis", [])]
+    assert fake.calls[0]["system_prompt"] == ba.system_prompt(cards=True)
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert list(inputs)[-2:] == list(h.CARD_INPUT_KEYS)
+    assert (inputs["handbook_cards_sha256"], inputs["handbook_embedding_model"]) == (MADE_UP_DIGEST, None)
+    rec = _record_of(folder / "agents", "basis")
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == tool.returned[0].record
+    assert (rec["retrievals"]["seqs"], rec["retrievals"]["ids"]) == ([], [])
+    _, off, _ = tb.run(tmp_path / "off", answer, sheet=sheet)
+    assert [fake.calls[0][k] for k in ("user_prompt", "json_schema")] == [off.calls[0][k] for k in ("user_prompt", "json_schema")]
+
+
+def test_a_disabled_on_call_records_its_retrieval(tmp_path, monkeypatch):
+    """The readers' b_step1-7 (b): an on call in the disabled mode (no fake call, not live) retrieves
+    once, writes ``cards`` and ``retrievals`` into its record of the disabled call and ends in the
+    named stop, whose inputs name the card file."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)  # as outside pytest: the disabled mode
+    folder = tb.make_folder(tmp_path)
+    a, r = tb.write_sheet(tmp_path)
+    tool = CardStandIn()
+    ctx = AgentContext(log_dir=folder / "agents", cards=frozenset({"basis"}), handbook=tool)
+    result = ba.run_basis(folder, a, r, ctx=ctx, seam=tb.standin_seam()[0])
+    assert (result.exit_code, result.stop) == (ba.EXIT["named_stop"], ba.STOP_AGENT) == (6, "agent_fallback")
+    assert [agent for agent, _ in tool.calls] == ["basis"]
+    rec = _record_of(folder / "agents", "basis")
+    assert (rec["mode"], rec["source"], rec["fallback_reason"], rec["tries"]) == ("disabled", "fallback", h.LLM_DISABLED, 0)
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == tool.returned[0].record
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    questions = json.loads(result.path.read_text(encoding="utf-8"))
+    assert questions["inputs"]["handbook_cards_sha256"] == MADE_UP_DIGEST
+
+
+def test_check_answer_drops_ids_not_shown_for_that_field(tmp_path, monkeypatch):
+    """The readers' b_step1-7 (d): check_answer itself keeps, in each field, only the ids shown for
+    that field: a column card named under ``package``, the package's card named under ``column`` and
+    an id shown for no field are left out, and nothing is refused. The plan is a run's; the answer
+    goes to check_answer directly, since a schema check refuses an id that its enum does not list."""
+    plans = []
+    real = ba.check_answer
+    monkeypatch.setattr(ba, "check_answer", lambda answer, plan: (plans.append(plan), real(answer, plan))[1])
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer())
+    assert result.exit_code == 0, result
+    (plan,) = plans
+    assert (plan.cards.package, plan.cards.column) == (("MU-P1",), ("MU-S1", "MU-C1", "MU-F1"))
+    answer = on_answer(package=("MU-S1", "MU-P1", "MU-X9"), column=("MU-X9", "MU-F1", "MU-P1", "MU-F1"))
+    draft, problems = real(answer, plan)
+    assert problems == [] and isinstance(draft, dict)
+    by_what = {c["what"]: c for c in draft["choices"]}
+    assert by_what["package"]["cards"] == ["MU-P1"]
+    assert [by_what[f"column.CO1.{key}"]["cards"] for key in ("stages", "feed_stage", "stages_basis")] == [["MU-F1"]] * 3
+
+
+def _fits_the_schema(fake):
+    """``test_agents_basis.GOOD`` with an empty field ``cards`` wherever the schema of this try has one:
+    the ids of the commit's card file are not known to these tests."""
+    properties = fake.calls[-1]["json_schema"]["properties"]
+    answer = tb.with_(tb.GOOD)
+    for part in ("package", "column"):
+        if "cards" in properties.get(part, {}).get("properties", {}):
+            answer[part]["cards"] = []
+    return answer
+
+
+def test_the_commits_tool_runs_exact_only_without_a_stand_in(tmp_path):
+    """The readers' b_step1-7 (e): the fresh clone's path. With ``ctx.handbook`` None the harness
+    imports the commit's tool inside the call, and the tool reads the commit's card file; a call that
+    is not live is exact_only. Skipped where the tool or its card file is not in the tree (B-S2's
+    branch alone, or K-S1's tool without the card file)."""
+    tool = pytest.importorskip(TOOL_NAME)
+    cards_csv = Path(tool.CARDS_CSV)
+    if not cards_csv.is_file():
+        pytest.skip(f"no {cards_csv.name} beside the tool in this tree")
+    folder = tb.make_folder(tmp_path)
+    a, r = tb.write_sheet(tmp_path)
+    fake = ScriptedModel(_fits_the_schema)
+    ctx = AgentContext(log_dir=folder / "agents", call=fake, cards=frozenset({"basis"}))
+    result = ba.run_basis(folder, a, r, ctx=ctx, seam=tb.standin_seam()[0])
+    assert result.exit_code == 0, result
+    digest = hashlib.sha256(cards_csv.read_bytes()).hexdigest()
+    rec = _record_of(folder / "agents", "basis")
+    assert rec["cards"] == ["basis"]
+    retrievals = rec["retrievals"]
+    assert (retrievals["mode"], retrievals["card_file_sha256"], retrievals["embedding_model"]) == ("exact_only", digest, None)
+    inputs = json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+    assert (inputs["handbook_cards_sha256"], inputs["handbook_embedding_model"]) == (digest, None)
 
 
 def _no_file_in(folder: Path) -> bool:
@@ -1210,6 +1320,7 @@ def test_the_reviewer_is_off_while_the_switch_names_only_other_agents(tmp_path):
     assert rec["inputs_sha256"] == OFF_PINS["reviewer"] and "cards" not in rec and "retrievals" not in rec
     assert list(json.loads(result.path.read_text(encoding="utf-8"))["inputs"]) == TODAY_REVIEW_INPUTS
     assert fake.calls[0]["json_schema"] == rv.SCHEMA
+    _assert_no_trace_of_the_tool(run / "agents")
 
 
 @pytest.mark.usefixtures("tool_module")
@@ -1295,6 +1406,43 @@ def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, 
     assert code == 0, capsys.readouterr()
     assert [agent for agent, _ in tool.calls] == ["reviewer"]
     assert _record_of(run / "agents", "reviewer")["cards"] == ["reviewer"]
+
+
+def _seen_through(monkeypatch, module, name, seen):
+    """``module.name`` as it was, keeping each context that it is called with."""
+    real = getattr(module, name)
+
+    def keep(*args, ctx, **kwargs):
+        seen.append(ctx)
+        return real(*args, ctx=ctx, **kwargs)
+
+    monkeypatch.setattr(module, name, keep)
+
+
+@pytest.mark.parametrize("agent", ["basis", "reviewer"])
+def test_a_command_without_the_switch_builds_the_context_of_before_the_hook(tmp_path, monkeypatch, capsys, agent):
+    """The readers' flags-7, B-S2's part: ``main`` with ``--cards`` left out builds the context of
+    before the hook (``cards`` frozenset(), ``handbook`` None), and its call is the off call (the off
+    pin, no key ``cards`` or ``retrievals``)."""
+    seen = []
+    if agent == "basis":
+        _seen_through(monkeypatch, ba, "run_basis", seen)
+        folder = tb.make_folder(tmp_path)
+        a, r = tb.write_sheet(tmp_path)
+        fake = ScriptedModel(tb.GOOD)
+        argv = ["--run-folder", str(folder), "--answers", str(a), "--reactions", str(r)]
+        code = ba.main(argv, seam=tb.standin_seam()[0], call=fake)
+    else:
+        _seen_through(monkeypatch, rv, "run_review", seen)
+        folder = tr.make_run(tmp_path)
+        fake = ScriptedModel(tr.GOOD)
+        code = rv.main(["--run-folder", str(folder)], call=fake)
+    assert code == 0, capsys.readouterr()
+    (ctx,) = seen
+    assert ctx == AgentContext(log_dir=folder / "agents", live=False, call=fake)
+    assert ctx.cards == frozenset() and ctx.handbook is None
+    rec = _record_of(folder / "agents", agent)
+    assert rec["inputs_sha256"] == OFF_PINS[agent] and "cards" not in rec and "retrievals" not in rec
 
 
 @pytest.mark.usefixtures("tool_module")
@@ -1553,6 +1701,7 @@ def test_a1_is_off_while_the_switch_names_only_other_agents(tmp_path):
     assert rec["inputs_sha256"] == OFF_PINS["A1"] and "cards" not in rec and "retrievals" not in rec
     assert fake.calls[0]["system_prompt"] == a1.SYSTEM_PROMPT
     assert not set(h.CARD_INPUT_KEYS) & set(a1_input_of(tmp_path))
+    _assert_no_trace_of_the_tool(tmp_path / "run" / "agents")
 
 
 @pytest.mark.usefixtures("tool_module")
