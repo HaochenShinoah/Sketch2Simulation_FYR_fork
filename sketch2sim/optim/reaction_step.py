@@ -181,12 +181,15 @@ loop reads whole after the step's last release (``block.loop_state()``, :func:`_
 off at the snapshot ran without a search in the pass, or where the pass before stood too, with such a bed, and
 every bed ended its search as there (amendment 121, item 3: a third pass would repeat the second). A bed ran no
 search in a pass where its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of
-``NO_SEARCH``, ``unknown_at_start``, ``no_limit``, ``converted_at_start``, ``held_short``, a bed held after a fall,
-and an end reached before any trial); a bed whose outlet reads unknown at the snapshot is off (item 4 of the
+``NO_SEARCH``, ``unknown_at_start``, ``no_limit`` (which never counts: with no limit no bed is off; the review of
+f6db8a8, nit 3), ``converted_at_start``, ``held_short``, a bed held after a fall, and an end reached before any
+trial); a bed whose outlet reads unknown at the snapshot is off (item 4 of the
 advising session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31, its word of 16:58 on finding 7, and
 amendment 121). Or, with the guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`, after which nothing
 more is written. A block that gives no reads of the loop, as the helpers' stand-in block, never reads it whole, nor
-do reads that name no member: there the passes go on until a pass makes no release, or to the cap."""
+do reads that name no member: there the passes go on until another end (``settled``, ``no_base_component``, the time
+left), a pass that makes no release, or the cap (the review of f6db8a8, nit 2). With the guard on, such a block
+reads the loop not whole after the first trial: the bed falls there (amendment 121, item 1; the review's low 1)."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"

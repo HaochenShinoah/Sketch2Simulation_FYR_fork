@@ -3438,6 +3438,22 @@ def test_a_guarded_bed_whose_write_back_leaves_the_loop_fallen_ends_the_call_wit
     assert result["passes"][0]["off"] == ["Bed-A"] and not result["settled"] and record["error"] is None
 
 
+def test_a_guard_on_a_block_whose_reads_name_no_member_fells_the_loop_at_the_first_trial() -> None:
+    """Amendment 121, item 1, with the guard on (the review of f6db8a8, low 1): a block whose reads name no member
+    (``_EmptyLoop``) reads the loop unknown, so not whole, after every release. The first trial (an eighth of a
+    doubling) reads it not whole and enters no test; the write-back of the bed's start reads it not whole too, so the
+    search and the passes end ``loop_fell`` after two releases: nothing more is written, no bed is met and the error
+    is None. Before amendment 121 such a block read the loop whole after every trial."""
+    _built, record, releases = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_EmptyLoop)
+    result = record["result"]
+    [bed] = result["beds"]
+    assert bed["search_end"] == rs.LOOP_FELL and bed["restored"] is False and not bed["met"] and releases == 2
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.0], abs=1e-9)
+    assert [t.get("loop_whole") for t in bed["trials"]] == [None, False, False]
+    assert result["passes_end"] == rs.LOOP_FELL and len(result["passes"]) == 1 and record["error"] is None
+    assert result["loop"]["falls"] == 1 and result["loop"]["at_end"]["members"] == {} and not result["met"]
+
+
 def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_and_bound() -> None:
     """X1 as amended: the write of the kept length after a search is guarded like any trial. The falling exit's search
     ends two steps no closer at 2**2.875 times its start, and the write of its kept length, its start, fells the loop
