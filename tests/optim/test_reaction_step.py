@@ -706,8 +706,8 @@ def test_the_general_rows_hold_the_numbers_of_amendment_22() -> None:
 def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_budget() -> None:
     """BED-TRIALS: a start 2**15.5 times below the volume that puts the exit inside its band takes sixteen doublings
     to bracket it and two steps of the Illinois rule, more than the old ten trials; the agent gives no trial_budget.
-    The volume cap is raised for it (a million times its first volume): the row's own cap ends such a start
-    ``volume_cap`` (85.4, item 5)."""
+    The volume cap is raised for it (a million times its first volume), so that the test reads the budget whatever
+    the row BED-VOLUME-MAX-RATIO holds (85.4, item 5; amendment 88, 88.3)."""
     hysys = h.fake(ONE_BED)
     needed = -hysys.V_SCALE * math.log(1 - (339.0 - 300.0) / hysys.DT_AD)
     record = rs.run(h.FakeBlock(hysys), h.d0_record(ONE_BED), [h.reaction()],
@@ -997,8 +997,8 @@ def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: st
     (252.116223106) before. Since the reader's item 2 (a budget below the row BED-TRIALS-MIN is raised to it), "a
     budget of one, raised to three" and "closed loop that cannot settle" make more trials (their pins recomputed),
     and "the bracket on the budget's last trial, in the band" is new. Since 85.4, item 5, "a start far below" runs
-    with the volume cap raised (a million times its first volume), so that it keeps its sixteen doublings: with the
-    row's own cap it ends ``volume_cap`` (its own test)."""
+    with the volume cap raised (a million times its first volume), so that it keeps its sixteen doublings whatever
+    the row holds (the cap's own tests read the row)."""
     block, _record = CASES[case]()
     entries, beds, lengths = TRIALS_PUT[case]
     puts = [e for e in block.log if e.get("event") == "begin" and e["label"] == "pfr.TubeLengthValue.put"]
@@ -2171,12 +2171,13 @@ def test_the_search_tries_no_length_above_the_volume_cap_and_names_it(f, tol, mo
 
 
 def test_a_bed_that_needs_more_than_its_volume_cap_ends_by_name_short_of_its_band_and_is_not_met() -> None:
-    """A start 2**15.5 times below the volume that puts the exit in its band (it met its band at 2**16 times its first
-    volume before the cap): with the row at 8, and with the row's own value, the search stops at that many times the
-    bed's first volume, ``volume_cap``, far short of its band, and the bed is not met."""
+    """A start the cap times 2**3.5 below the volume that puts the exit in its band, so that no doubling up to the cap
+    reaches the band: with the row at 8, and with the row's own value, the search stops at that many times the bed's
+    first volume, ``volume_cap``, far short of its band, and the bed is not met. The start follows the cap since the
+    row lets a search make 17 doublings (amendment 88, 88.3): a start 2**15.5 below, as before, now meets its band."""
     rows = rs.load_defaults()
     for ratio, defaults in ((8.0, _volume_cap(8.0)), (float(rows[rs.VOLUME_RATIO_ROW]["value"]), None)):
-        _hysys, _block, record = _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5), defaults=defaults)
+        _hysys, _block, record = _run(ONE_BED, 340.0, _given(_volume_for() / (ratio * 2**3.5)), defaults=defaults)
         assert record["error"] is None, record["error"]
         bed = record["result"]["beds"][0]
         assert bed["search_end"] == "volume_cap" and not bed["met"] and not record["ok"], ratio
@@ -2225,6 +2226,23 @@ def test_the_volume_cap_row_is_checked_in_both_modes() -> None:
             assert any(rs.VOLUME_RATIO_ROW in p for p in problems), (mode, value)
         missing = {k: v for k, v in rows.items() if k != rs.VOLUME_RATIO_ROW}
         assert any(rs.VOLUME_RATIO_ROW in p for p in rs.check_params({}, d0, rxn, defaults=missing, mode=mode)), mode
+
+
+def test_the_volume_cap_row_lets_a_search_make_seventeen_doublings_and_names_its_measure() -> None:
+    """Amendment 88, 88.3: the row lets a search make at least 17 doublings from the volume the cap is counted from,
+    three times the most that one bed's search has made in a measured run (15 doublings, 2**15 times its start) and
+    rounded up to a power of two, which the doublings reach; its reasoning names that measure. So a start 2**15.5
+    below the volume that puts the exit in its band, which brackets the band at its sixteenth doubling, meets its
+    band under the row's own cap."""
+    row = rs.load_defaults()[rs.VOLUME_RATIO_ROW]
+    ratio = float(row["value"])
+    assert ratio >= max(3 * 2**15, 2**17) and math.log2(ratio).is_integer(), ratio
+    assert "15 doublings" in row["source"] and "three times that" in row["source"], row["source"]
+    _hysys, _block, record = _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5))
+    assert record["error"] is None, record["error"]
+    bed = record["result"]["beds"][0]
+    assert bed["search_end"] == "in_band" and bed["met"] and record["ok"]
+    assert math.isclose(bed["volume_cap_m3"], ratio * bed["first_volume_m3"], rel_tol=1e-9)
 
 
 @pytest.mark.parametrize(("budget", "end", "met"), [(30, "volume_cap", True), (10, "volume_cap", True),

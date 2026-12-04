@@ -8,10 +8,10 @@ an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (
 call's or else the row RECYCLE-CAP-DEFAULT of step_defaults.csv; the six sensitivities only when given, else HYSYS's
 own, read and logged), ``IsIgnored`` false, one release, the wait until the solver is idle, a test of every column
 (one more run of a column that is not converged), then the readings. HYSYS may make as many passes of the loop's units
-as the cap inside that one release, so the release and every wait before the readings (after a column's run too) have
-a deadline that grows with the cap (:func:`recycle_release_deadline`, set on the door by
-:func:`raised_release_deadline`). A closure that ends unconverged or at its cap is a result, not an error: the chain
-decides.
+as the cap inside that one release, so the release, every wait before the readings (after a column's run too) and a
+column's own run have a deadline that grows with the cap (:func:`recycle_release_deadline`, set on the door by
+:func:`raised_release_deadline`; the run through the session's own deadline, amendment 87, 87.3). A closure that
+ends unconverged or at its cap is a result, not an error: the chain decides.
 
 The loop test (:func:`loop_through_column`, :func:`closing_order`) tells from the D0 record's connections whether a
 Recycle's loop passes through a column, so that the builder closes the loops without a column before the column's
@@ -70,7 +70,8 @@ STREAM_WRITES = (
 COLD_SEED = "cold_seed"
 """The builder agent's answer for a tear that it gives no estimate for: the step derives one by :func:`cold_seed`."""
 COLD_SEED_RULE = "recycle_step.cold_seed"
-"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function."""
+"""The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function; where a walk upstream chose a
+fresh feed, the first part of the ref (:func:`_cold_seed_ref`), so that a match on this prefix finds every cold seed."""
 FOUND_BY = ("loop_unit_inlet", "fresh_feed_upstream")
 """How :func:`cold_seed` found its source stream (a seed's ``found_by``): an inlet of a unit of the loop that HYSYS reads
 as known, or a fresh feed stream upstream of such an inlet that reads unknown, through units outside the loop."""
@@ -456,10 +457,11 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
     may take: the row RECYCLE-PASS-S, or, where the run has measured a pass of the units inside the loop (``pass_s``:
     the seconds of the last release that solved them, the column and the beds), RECYCLE-PASS-MARGIN times that measure
     where that is longer (rule 24). Mode ``close`` makes up to ``waits`` = 2 + ``columns`` waits under it (the release,
-    the wait after it, and one wait after each column's run, for ``columns`` columns of the D0 record), so a clock
-    check before a close counts ``close_s`` = ``waits`` times ``seconds``, and before any other single release
-    ``seconds``. Reads nothing of HYSYS; a named stop (:class:`RecycleStepError`) where a cap or a measure is not a
-    number above 0, or ``columns`` not a whole number of at least 0. Returns ``seconds``, ``close_s``, ``waits``,
+    the wait after it, and one wait after each column's run, for ``columns`` columns of the D0 record) and up to
+    ``runs`` = ``columns`` runs of a column under it (amendment 87, 87.3), so a clock check before a close counts
+    ``close_s`` = (``waits`` + ``runs``) times ``seconds``, and before any other single release ``seconds``. Reads
+    nothing of HYSYS; a named stop (:class:`RecycleStepError`) where a cap or a measure is not a number above 0, or
+    ``columns`` not a whole number of at least 0. Returns ``seconds``, ``close_s``, ``waits``, ``runs``,
     ``per_pass_s``, ``cap``, ``pass_s``, ``columns`` and ``rule``."""
     rows = load_defaults() if defaults is None else defaults
     per_pass, margin = _pass_rows(rows)
@@ -477,8 +479,8 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
     if pass_s is not None:
         per_pass = max(per_pass, margin * float(pass_s))
     seconds = float(cap) * per_pass
-    return {"seconds": seconds, "close_s": (2 + columns) * seconds, "waits": 2 + columns, "per_pass_s": per_pass,
-            "cap": float(cap), "pass_s": pass_s, "columns": columns, "rule": DEADLINE_RULE}
+    return {"seconds": seconds, "close_s": (2 + 2 * columns) * seconds, "waits": 2 + columns, "runs": columns,
+            "per_pass_s": per_pass, "cap": float(cap), "pass_s": pass_s, "columns": columns, "rule": DEADLINE_RULE}
 
 
 @contextmanager
@@ -502,6 +504,28 @@ def raised_release_deadline(door: Any, seconds: float) -> Iterator[dict[str, Any
         yield {"door_s": before, "in_effect_s": door.release_deadline_s, "applied": True}
     finally:
         door.release_deadline_s = before
+
+
+def _under_session_deadline(block: Any, fn: Callable[[], Any]) -> Callable[[], Any]:
+    """``fn`` run under the deadline in effect, through the session's own deadline (``door.session.deadline``: past
+    it the session ends its own HYSYS, and the call ends in ``SessionTimeout``): the door's release deadline as it
+    stands when the call starts (``door.release_deadline_s``, which mode ``close`` has raised by
+    :func:`raised_release_deadline`). For a call that HYSYS may answer only once the Recycle's passes have run, a
+    column's own run inside the close (amendment 87, 87.3): bounded as a release is, not by the wall alone. Where the
+    door has no session deadline, or no finite deadline above 0 (a stand-in), ``fn`` runs as it is."""
+    door = getattr(block, "door", None)
+    deadline = getattr(getattr(door, "session", None), "deadline", None)
+    if not callable(deadline):
+        return fn
+
+    def bounded() -> Any:
+        seconds = getattr(door, "release_deadline_s", None)
+        if not (_finite(seconds) and seconds > 0):
+            return fn()
+        with deadline(float(seconds)):
+            return fn()
+
+    return bounded
 
 
 def _downstream_of_estimates(ops: Mapping[str, Mapping[str, Any]], places: Mapping[str, Mapping[str, str]]) -> set[str]:
@@ -650,9 +674,21 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                       "the Recycle keeps HYSYS's own estimate"}
 
 
+def _cold_seed_ref(seed: Mapping[str, Any]) -> str:
+    """The ``ref`` of the write-log lines of a cold seed: the rule's name, :data:`COLD_SEED_RULE`; where a walk
+    upstream chose a fresh feed (``found_by`` ``fresh_feed_upstream``), the rule's name, that word and the fresh feed's
+    name, ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``, so that the write log names the stream whose
+    temperature, pressure and composition the seed copies (amendment 85, 85.4, item 5). A seed copied from an inlet of
+    a unit of the loop keeps the rule's name alone; the step's record names that inlet (``source_stream``)."""
+    if seed.get("found_by") == FOUND_BY[1]:
+        return f"{COLD_SEED_RULE}:{FOUND_BY[1]}:{seed['source_stream']}"
+    return COLD_SEED_RULE
+
+
 def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
               defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
-    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``), reads only. The walk
+    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``, and where a walk
+    upstream chose a fresh feed ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``), reads only. The walk
     goes downstream breadth first from the unit that the Recycle's estimate stream enters: every product of a unit, to
     every unit that takes it, each unit at most once, by distance from the estimate stream and by name among the units
     at one distance (a unit's feeds and products by name too), so that the result does not depend on the order in
@@ -709,14 +745,15 @@ def _fail(record: dict[str, Any], io: _Calls, error: Exception) -> None:
 def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
          defaults: Mapping[str, Mapping[str, str]] | None = None, held_by_caller: bool = False,
          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
-    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives
-    the seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``) or
-    derived (origin ``rule``), under one hold and reads it back; reads and logs the estimate stream of a Recycle with no
-    estimate, or with a cold seed that found no inlet (HYSYS's own values are kept). No release: when it wrote, the step
-    returns with the solver held (``result.held``), and the caller's writes and release follow. ``held_by_caller``:
-    the caller holds the solver already (round 0 of the long order writes the seeds under its own hold); the step then
-    takes no hold of its own and leaves the release to the caller. After an error the step releases only a hold it
-    took itself."""
+    """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives the
+    seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``, ``ref`` its
+    parameter) or derived (origin ``rule``, ``ref`` the rule's name, and where a walk upstream chose a fresh feed the
+    rule's name, ``fresh_feed_upstream`` and that feed's name: :func:`_cold_seed_ref`), under one hold and reads it
+    back; reads and logs the estimate stream of a Recycle with no estimate, or with a cold seed that found no inlet
+    (HYSYS's own values are kept). No release: when it wrote, the step returns with the solver held (``result.held``),
+    and the caller's writes and release follow. ``held_by_caller``: the caller holds the solver already (round 0 of the
+    long order writes the seeds under its own hold); the step then takes no hold of its own and leaves the release to
+    the caller. After an error the step releases only a hold it took itself."""
     begun = clock()
     record = _record("seed", params)
     rows = load_defaults() if defaults is None else defaults
@@ -737,22 +774,23 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
             op = io.operation(place["hysys_name"])
             entry = {"estimate_stream": place["estimate"], **io.recycle_state(op, place["hysys_name"])}
             stream = io.stream(place["estimate"])
-            given, source = estimates.get(uid), "llm"
+            given, source, rule_ref = estimates.get(uid), "llm", COLD_SEED_RULE
             if given == COLD_SEED:
                 entry["cold_seed"] = derived[uid]
                 given, source = (derived[uid]["values"] if derived[uid]["found"] else None), "rule"
+                rule_ref = _cold_seed_ref(derived[uid])
             if given:
                 if not (io.held or held_by_caller):
                     io.hold()
                 written: dict[str, Any] = {}
                 for key, member, unit, label, read in STREAM_WRITES:
                     if key in given:
-                        ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.{key}"
+                        ref = rule_ref if source == "rule" else f"params.estimates.{uid}.{key}"
                         written[key] = io.set_stream(stream, member, float(given[key]), unit, label, read, source=source,
                                                      ref=ref, name=place["estimate"])
                 if "composition" in given:
                     x = [float(given["composition"].get(c, 0.0)) for c in order]
-                    ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.composition"
+                    ref = rule_ref if source == "rule" else f"params.estimates.{uid}.composition"
                     written["composition"] = dict(zip(order, io.set_fractions(
                         stream, x, source=source, ref=ref, name=place["estimate"])))
                 entry["written"] = written
@@ -784,8 +822,10 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
     already iterate) runs under the deadline of :func:`recycle_release_deadline` for the cap to be written and the
     columns of the D0 record (the row RECYCLE-PASS-S for each pass), set on the door by
     :func:`raised_release_deadline`, never under less than the door's own: a caller that has measured a pass raises
-    the door's deadline around the call, and the longer one holds. A column's run itself is a call under no deadline
-    of the step's. The record's ``release_deadline`` says which deadline was in effect, also after an error."""
+    the door's deadline around the call, and the longer one holds. A column's own run stands under the same deadline,
+    through the session's (:func:`_under_session_deadline`, amendment 87, 87.3): HYSYS may answer it only once the
+    Recycle's passes have run, and past the deadline the session ends its own HYSYS (a fatal ``SessionTimeout``). The
+    record's ``release_deadline`` says which deadline was in effect, also after an error."""
     begun = clock()
     record = _record("close", params)
     rows = load_defaults() if defaults is None else defaults
@@ -854,8 +894,9 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
             converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
             runs = 0
             idle_after_run = None
-            if not converged:  # the run may start the Recycle's passes again: its wait under the same deadline
-                io.call("column_flowsheet.Run.call.2", lambda f=cf: f.Run(), name=column)
+            if not converged:  # the run may start the Recycle's passes again: it and its wait under the same deadline
+                run = _under_session_deadline(block, lambda f=cf: f.Run())  # amendment 87, 87.3
+                io.call("column_flowsheet.Run.call.2", run, name=column)
                 runs = 1
                 idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged,
