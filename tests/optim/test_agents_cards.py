@@ -5,6 +5,7 @@ imports the tool of ``agents.handbook`` (one puts a made-up module in its place)
 
 from __future__ import annotations
 
+import argparse
 import ast
 import dataclasses
 import json
@@ -17,6 +18,8 @@ import pytest
 import sketch2sim.optim.agents as agents_package
 from sketch2sim.optim.agents import _harness as h
 from sketch2sim.optim.agents import a1_variables as a1
+from sketch2sim.optim.agents import basis_agent as ba
+from sketch2sim.optim.agents import reviewer as rv
 from sketch2sim.optim.agents._harness import (
     AgentContext,
     HarnessError,
@@ -287,6 +290,63 @@ def test_no_wired_module_imports_the_tool_at_module_level():
             elif isinstance(node, ast.ImportFrom):
                 assert (node.module or "").split(".")[-1] != "handbook", (name, node.lineno)
                 assert not any(a.name == "handbook" for a in node.names), (name, node.lineno)
+
+
+# -- the flag --cards on the two commands of B-S2 (the page, section 4, item 1) -------------------
+
+
+@pytest.mark.parametrize(
+    "text, accepted, expected",
+    [
+        ("basis", ("basis",), frozenset({"basis"})),
+        ("reviewer", ("reviewer",), frozenset({"reviewer"})),
+        ("basis,a1", h.CARD_AGENTS, frozenset({"basis", "a1"})),
+        (" a1 , basis ", ("basis", "a1"), frozenset({"basis", "a1"})),
+    ],
+)
+def test_the_switch_is_a_comma_separated_list_of_the_commands_own_agents(text, accepted, expected):
+    assert h.card_switch(text, accepted) == expected
+
+
+@pytest.mark.parametrize("text", ["", ",", "basis,", "a1", "Basis", "basis,basis", "reviewer", "basis;a1"])
+def test_a_switch_outside_the_commands_own_agents_is_refused(text):
+    with pytest.raises(argparse.ArgumentTypeError):
+        h.card_switch(text, ("basis",))
+
+
+def test_a_command_accepts_only_wired_agents():
+    with pytest.raises(HarnessError):
+        h.card_switch("a2", ("a2",))
+
+
+def _argv(main, folder: Path) -> list[str]:
+    if main is ba.main:
+        return ["--run-folder", str(folder), "--answers", str(folder / "answers.json")]
+    return ["--run-folder", str(folder)]
+
+
+COMMANDS = [(ba.main, "basis", "reviewer"), (rv.main, "reviewer", "basis")]
+
+
+@pytest.mark.parametrize("main, own, other", COMMANDS)
+def test_each_command_lists_the_flag_and_its_parser_refuses_another_agent(main, own, other, tmp_path, capsys):
+    with pytest.raises(SystemExit) as shown:
+        main(["--help"])
+    assert shown.value.code == 0
+    assert "--cards" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as refused:
+        main([*_argv(main, tmp_path), "--cards", other])
+    assert refused.value.code == 2
+    assert "--cards" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("main, own, other", COMMANDS)
+def test_until_its_step_is_wired_a_command_refuses_its_own_switch_before_reading_anything(
+    main, own, other, tmp_path, capsys
+):
+    assert main([*_argv(main, tmp_path), "--cards", own]) == 2
+    assert "not wired" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []  # nothing read, nothing written
 
 
 # -- the off pins (the page, section 4, item 3) -----------------------------------------------------

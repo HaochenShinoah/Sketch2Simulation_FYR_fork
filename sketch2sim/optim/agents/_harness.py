@@ -79,6 +79,7 @@ prompt, record and pin file is what it was before the hook.
 
 from __future__ import annotations
 
+import argparse
 import functools
 import hashlib
 import json
@@ -636,6 +637,25 @@ def keep_embedding_pin(log_dir: Path, model: str) -> dict[str, Any]:
 
 
 # -- the handbook hook (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11) -------------
+
+
+def card_switch(text: str, accepted: Sequence[str]) -> frozenset[str]:
+    """The value of a command's ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4,
+    item 1): a comma-separated list of the agents whose cards are on, each one of ``accepted``
+    (the command's own agents, names of ``CARD_AGENTS``), each once, none empty. Anything else
+    is an ``argparse.ArgumentTypeError``, so the command's parser refuses it. The flag left out
+    means no agent; a command gives ``frozenset()`` as its default."""
+    if not set(accepted) <= set(CARD_AGENTS):
+        raise HarnessError(f"accepted names no wired agent: {sorted(set(accepted) - set(CARD_AGENTS))}")
+    names = [part.strip() for part in str(text).split(",")]
+    if any(not name for name in names):
+        raise argparse.ArgumentTypeError(f"{text!r} holds an empty name; give a comma-separated list of {list(accepted)}")
+    unknown = [name for name in names if name not in accepted]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"this command takes only {list(accepted)}, not {unknown}")
+    if len(set(names)) != len(names):
+        raise argparse.ArgumentTypeError(f"{text!r} names an agent twice")
+    return frozenset(names)
 
 
 def cards_on(ctx: AgentContext, agent: str) -> bool:
