@@ -66,8 +66,8 @@ snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_
 ``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. So is
 any other pass that made no release (``no_bed_moved``: the next pass would read the same), and a pass with a
 release after which no bed stands at another length, where the loop reads whole after the step's last release and
-either no bed off at the snapshot ran without a search in the pass (it made no release of its own), or the pass
-before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
+either no bed off at the snapshot ran without a search in the pass (it made no release of its own, or its exit
+moved since its sizing in the pass: 118.2, item 3), or the pass before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
 result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
@@ -181,8 +181,9 @@ loop reads whole after the step's last release (``block.loop_state()``, :func:`_
 off at the snapshot ran without a search in the pass, or where the pass before stood too, with such a bed, and
 every bed ended its search as there (amendment 121, item 3: a third pass would repeat the second). A bed that ran a
 search counts as one that ran none where its exit at the snapshot lies further than BED-SIZE-TOL-K from the exit
-that its own sizing last read at the length it kept, or either read is unknown (:func:`_moved_since`; 118.2, item 3:
-another bed's trials and write-back moved the loop's state after its search). A bed ran no
+that its own sizing last read at the length it kept, or from the one that its search read there before the write of
+that length, or a read is unknown or not solved (:func:`_moved_since`; 118.2, item 3: another bed's trials and
+write-back, or the bed's own write, moved the loop's state after its search). A bed ran no
 search in a pass where its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of
 ``NO_SEARCH``, ``unknown_at_start``, ``no_limit`` (which never counts: with no limit no bed is off; the review of
 f6db8a8, nit 3), ``converted_at_start``, ``held_short``, a bed held after a fall, and an end reached before any
@@ -1541,8 +1542,8 @@ def _execute_closed_loop(
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
     reads otherwise; its beds stay off), nor after any other pass that made no release, nor after a pass after
     which no bed stands at another length, where the loop reads whole after the step's last release and either no
-    bed off at the snapshot ran without a search in it (made no release of its own), or the pass before stood too,
-    with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4;
+    bed off at the snapshot ran without a search in it (made no release of its own, or its exit moved since its
+    sizing in it: 118.2, item 3, :func:`_moved_since`), or the pass before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4;
     :data:`PASSES_ENDS`). The passes count in the caller's clock: where the caller's
     door gives the seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
     BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
@@ -1755,8 +1756,8 @@ def limits_not_applied(limits: Sequence[Limit], unit_id: str) -> list[dict[str, 
     limit of another kind, or on another unit, has no effect in the step (nor, by 119.5, item 1, anywhere else in the
     base's build). The result of both modes names them (``limits_not_applied``), in the sheet's order; the stage keeps
     the step's whole record (``steps/<n>_<step>.json``, STRUCTURE.md 4.6), so the base's record names them there. A
-    call sizes the beds of one unit: where the sheet gives a temperature limit on another reactor unit, this call
-    names it, and the call that sizes that unit applies it (its ``target``)."""
+    call sizes the beds of the D0 record's one reactor (:func:`_one_reactor`), so a temperature limit on another
+    unit is named as not applied by this call."""
     out = []
     for x in limits:
         if x.quantity == "temperature" and x.unit_label == unit_id:
@@ -1958,12 +1959,23 @@ def _met(solved: bool, conversion: float | None, T: float | None, target: Limit 
 
 
 def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float) -> bool:
-    """Mode ``closed_loop`` (118.2, item 3, of the advising session's amendments of 4 Dec): whether a bed's exit at the
-    snapshot (``now``, :func:`_bed_now`) lies further than ``tol`` (BED-SIZE-TOL-K) from the exit that its own sizing
-    in the pass last read at the length it kept (``sized``), as where another bed's trials and write-back moved the
-    loop's state after its search. Either read unknown counts as moved: nothing shows that the exit stayed."""
-    a, b = now.get("outlet_temperature_C"), sized.get("outlet_temperature_C")
-    return a is None or b is None or abs(a - b) > tol
+    """Mode ``closed_loop`` (118.2, item 3, of the advising session's amendments of 4 Dec): whether a bed's read at the
+    snapshot (``now``, :func:`_bed_now`) shows that its exit moved since its own sizing in the pass (``sized``, the
+    sizing's result with its trials): it lies further than ``tol`` (BED-SIZE-TOL-K) from the exit that the sizing last
+    read at the length it kept, or from the last known read of that length before it (where the write of the kept
+    length followed the search, the exit that its own search last read at the kept length, as the word has it: the
+    loop's state may move at the bed's own write too; the review of the low points, medium 1), as where another bed's
+    trials and write-back moved the loop's state after its search. A read that is unknown or not solved, at the
+    snapshot or at the sizing's end, counts as moved (the review's low 2): nothing shows that the exit stayed."""
+    if not now.get("solved") or not sized.get("solved"):
+        return True
+    rows = sized.get("trials") or []
+    length = rows[-1]["length_m"] if rows else None
+    before = [t for t in rows[:-1] if length is not None and t["known"] and t.get("loop_whole") is not False
+              and t["length_m"] is not None and abs(t["length_m"] - length) <= READ_BACK_REL_TOL * length]
+    a = now.get("outlet_temperature_C")
+    reads = [sized.get("outlet_temperature_C")] + [t["outlet_temperature_C"] for t in before[-1:]]
+    return a is None or any(b is None or abs(a - b) > tol for b in reads)
 
 
 def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | None, tol: float,
