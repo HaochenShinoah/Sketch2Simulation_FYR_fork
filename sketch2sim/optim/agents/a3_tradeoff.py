@@ -599,6 +599,12 @@ def _numbers_and_ids(text: str) -> list[tuple[str, bool, str | None]]:
     return [(token.group(), flag, word) for token, flag, word in zip(tokens, as_id, plural, strict=True)]
 
 
+WORDS_ROUTE = "; an order or a count may be written in words ('the first step', 'three points')"
+"""The last clause of a case (c) message (111.6, point 2, with B-S2's qualifier): the words route
+is offered for an order or a count only, never for a value, which no check reads when it is
+written in words (a stated limit of amendment 103, 103.3)."""
+
+
 def text_problems(
     text: str, tables: A3Tables, where: str, cites: Sequence[Mapping[str, Any]] = ()
 ) -> list[str]:
@@ -609,9 +615,13 @@ def text_problems(
 
     Each refusal's message names its fix by case (amendment 103, 103.3, item 5): (a) a bare
     integer that is an eval id of the front is written "point N"; (b) an integer right after a
-    plural id word that is no eval id of the front is either an id of the front or a count,
-    written in words or cited; (c) any other number is written as the cited cell gives it, or
-    its cell is cited. The messages alone differ by case: what is refused does not."""
+    plural id word that is no eval id of the front is either an id of the front or, if it is a
+    count, written in words or cited and written before the word (111.6, point 1: the id
+    clause first, the count clause conditional); (c) any other number is written as the cited
+    cell gives it, or its cell is cited, and an order or a count may be written in words
+    (111.6, point 2: :data:`WORDS_ROUTE`). The messages alone differ by case: what is refused
+    does not. Every refusal is fed back, with the front's ids in each id message (111.6,
+    point 3: no cap)."""
     values = [
         cell.value
         for cite in cites
@@ -630,11 +640,16 @@ def text_problems(
                 problems.append(f"{where}: point {written} is not a verified point of the front ({front})")
             else:  # (b)
                 word = plural.lower()
+                order = f"('{written} {word}', not '{word} {written}')"
+                route = (
+                    f"cite its cell and write it before the word {order}"
+                    if cites
+                    else f"write it in a trade-off statement that cites its cell, before the word {order}"
+                )
                 problems.append(
                     f"{where}: the number {written} right after '{plural}' is read as an eval id, and it is "
-                    f"not one of the front's ({front}): an eval id must be one of the front's; a count is "
-                    f"written in words, or {'cited' if cites else 'cited in a trade-off statement'} and "
-                    f"written before the word ('{written} {word}', not '{word} {written}')"
+                    f"not one of the front's ({front}): an eval id must be one of the front's; if {written} "
+                    f"is a count, write it in words, or {route}"
                 )
         elif any(matches(written, value) for value in values):
             continue
@@ -657,6 +672,7 @@ def text_problems(
                     if cites
                     else ", and it cites none: write values only in a trade-off statement that cites their cells"
                 )
+                + WORDS_ROUTE
             )
     return problems
 

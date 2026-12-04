@@ -170,17 +170,20 @@ def _with(change):
     [
         (lambda a: a["tradeoffs"][0].update(text="CapEx falls by 37 percent along the front."),
          "trade-off 1: the number 37 is the value of no cell that it cites: write the value as the "
-         "cited cell gives it, or cite its cell"),
+         "cited cell gives it, or cite its cell; an order or a count may be written in words ('the "
+         "first step', 'three points')"),
         (lambda a: a.update(reason="Point 12 costs 17 MUSD."),
          "reason: the number 17 is the value of no cell that it cites, and it cites none: write values "
-         "only in a trade-off statement that cites their cells"),
+         "only in a trade-off statement that cites their cells; an order or a count may be written in "
+         "words ('the first step', 'three points')"),
         # the fix named by case (amendment 103, 103.3, item 5): (a) a bare id; (b) a count read as an id
         (lambda a: a.update(reason="Point 12 is cheaper than 11."),
          "reason: the number 11 is written bare, and 11 is an eval id of the front: write an eval id "
          "as 'point 11', with the word right before it"),
         (lambda a: a["tradeoffs"][0].update(text="Of the front points 3 are strict."),
          "trade-off 1: the number 3 right after 'points' is read as an eval id, and it is not one of the "
-         "front's (11, 12, 13, 14): an eval id must be one of the front's; a count is written in words"),
+         "front's (11, 12, 13, 14): an eval id must be one of the front's; if 3 is a count, write it in "
+         "words, or cite its cell and write it before the word ('3 points', not 'points 3')"),
         (lambda a: a["relations"].__setitem__(
             0, {"a": "capex_MUSD", "b": "opex_MUSD_y", "direction": "agree"}),
          "makes them conflict, not agree"),
@@ -575,7 +578,8 @@ def test_a_switch_price_or_a_strict_span_passes_the_number_check_and_a_made_up_p
     made_up = "Above 777 USD/tCO2e the cheapest design moves from point 34 to point 36."
     assert a3.text_problems(made_up, t, "x", price) == [
         "x: the number 777 is the value of no cell that it cites: write the value as the cited cell "
-        "gives it, or cite its cell"]
+        "gives it, or cite its cell; an order or a count may be written in words ('the first step', "
+        "'three points')"]
     answer = {"tradeoffs": [{"text": made_up, "cites": [
         {"table": "carbon_steps", "key": "1.switch_price_USD_tCO2e", "value": 777.0}]}],
         "relations": [], "recommended_eval_id": 36, "reason": "Point 36 has the least CO2e."}
@@ -625,13 +629,19 @@ def test_the_format_2_prompt_holds_the_new_flags_line_and_the_two_lines_word_for
 
 # -- each written number tied to a cell that the same statement cites (amendment 98, 98.3, item 4) --
 
-NOT_CITED = "is the value of no cell that it cites: write the value as the cited cell gives it, or cite its cell"
+WORDS_ROUTE = "; an order or a count may be written in words ('the first step', 'three points')"
+"""Point 2 of 111.6 (B-S2's qualifier): the words route is offered for an order or a count only,
+never for a value, which no check reads when it is written in words (a stated limit of 103.3)."""
+NOT_CITED = (
+    "is the value of no cell that it cites: write the value as the cited cell gives it, or cite its cell"
+    + WORDS_ROUTE
+)
 NONE_CITED = (
     "is the value of no cell that it cites, and it cites none: write values only in a trade-off "
-    "statement that cites their cells"
+    "statement that cites their cells" + WORDS_ROUTE
 )
-"""Case (c) of amendment 103, 103.3, item 5: any other number, in a text that cites cells or
-in one that cites none (the reason)."""
+"""Case (c) of amendment 103, 103.3, item 5, with point 2 of 111.6: any other number, in a text
+that cites cells or in one that cites none (the reason)."""
 
 
 def bare_id(where: str, written: str, cited: bool = False) -> str:
@@ -645,14 +655,16 @@ def bare_id(where: str, written: str, cited: bool = False) -> str:
 
 
 def count_as_id(where: str, written: str, word: str, front: str, cited: bool = False) -> str:
-    """Case (b) of amendment 103, 103.3, item 5: an integer right after a plural id word that is
-    no eval id of the front."""
-    cite = "cited" if cited else "cited in a trade-off statement"
+    """Case (b) of amendment 103, 103.3, item 5, with point 1 of 111.6: an integer right after a
+    plural id word that is no eval id of the front. The id clause comes first; the count clause
+    is conditional."""
     lower = word.lower()
+    order = f"('{written} {lower}', not '{lower} {written}')"
+    route = (f"cite its cell and write it before the word {order}" if cited
+             else f"write it in a trade-off statement that cites its cell, before the word {order}")
     return (f"{where}: the number {written} right after '{word}' is read as an eval id, and it is not "
-            f"one of the front's ({front}): an eval id must be one of the front's; a count is written "
-            f"in words, or {cite} and written before the word ('{written} {lower}', not "
-            f"'{lower} {written}')")
+            f"one of the front's ({front}): an eval id must be one of the front's; if {written} is a "
+            f"count, write it in words, or {route}")
 RULE_LINES = (
     "- Each trade-off statement cites the cells it rests on: table, key and the value as the table "
     "gives it. Every number you write in a statement, counts included, must be the value of a cell "
