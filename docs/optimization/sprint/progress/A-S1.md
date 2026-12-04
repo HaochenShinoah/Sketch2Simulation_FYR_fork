@@ -70,6 +70,8 @@ Everything else is as the bench profile has it (the rehearsal's line). That incl
    - exit 0, with an end "done: engine search, stop ...";
    - `pareto_front.json`, `verified/`, `report.md`, `pareto/`, `recommended.hsc` and `a3_tradeoff.json` are in the search folder.
 
+**HELD SINCE ABOUT 21:11 (the advising session's message; "Decisions received"):** THE BENCH SEARCH WAITS FOR THE ADVISING SESSION'S RELEASE MESSAGE. Haochen said yes to tonight's NG3 merge, so the advising session's full suite on the merged tree runs on machine A with no marker standing (about 50 minutes, then the push). Neither R-S1's message nor 22:30 UTC starts the search now. No `HYSYS_IN_USE_*` marker on machine A and no HYSYS until the release. A-S1's waiter for 22:30 was stopped at 21:12. The release is expected at about 22:15 UTC; on it, the start as prepared (the hand-over block in RESUME).
+
 **THE START WORD CAME AT 20:05, WITH ITS CONDITION (amendment 127; "Decisions received"; the hand-over block in RESUME):** the search starts at the first of two events: R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest, or 22:30 UTC by the clock. Then the dry run, the start, the watch and the marker's copies as prepared.
 
 **WAITED FOR (until 20:05):** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
@@ -3091,9 +3093,10 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57 and 21:04; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04 and 21:12; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09.
+- **HOLD SINCE ABOUT 21:11 (the advising session's message; "Decisions received"):** THE BENCH SEARCH WAITS FOR THE ADVISING SESSION'S RELEASE MESSAGE. Haochen said yes to tonight's NG3 merge, so the advising session's full suite on the merged tree runs on machine A with no marker standing (about 50 minutes, then the push). Neither R-S1's message nor 22:30 UTC starts the search now. No `HYSYS_IN_USE_*` marker on machine A and no HYSYS until the release. A-S1's waiter for 22:30 was stopped at 21:12. The release is expected at about 22:15 UTC; on it, the start as prepared (the hand-over block in RESUME).
+- SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09. HELD since about 21:11 (the bullet above).
   - IT STARTS AT THE FIRST OF TWO EVENTS: (i) R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; (ii) 22:30 UTC by the clock. Haochen's own word wins over both.
   - 126.7 (the readers' low points) IS BUILT AND PUSHED as `371eeb49` by 20:18:44, with a test run on machine A: 515 passed, 0 failed. Each point is taken or left with its reason (the section "126.7").
   - THE READERS' RULINGS ON 4334c2c (the message of 20:36) ARE BUILT AND PUSHED as `b3ad1c88` by 20:57:28, with a test run on machine A: 526 passed, 0 failed, in six files, and the two tests added last passed alone after them. Each point is taken or left with its reason (the section "The readers' rulings on the build 4334c2c").
@@ -3106,7 +3109,7 @@ OWED:
   - THE MARKER: `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md`, the launcher's own (`--marker`). The launcher writes it at its start and removes it itself after F1, when its HYSYS work is over (the line "marker removed: ..." in `run.out.txt`). While it stands, nobody starts a pytest on machine A.
   - THE PROCESS: the start script starts the launcher with `Start-Process`, as a process of its own. When the script ends, no shell lives above it, so the launcher does not depend on A-S1's turn: the rehearsal's launcher ran on the same way across A-S1's turns. The Windows job of A-S1's shell does not kill its processes when it closes (no kill-on-close, read at 20:06). The watch and the marker's copies only report; the run needs neither.
   - THE SCRIPTS, in the shared notes folder (read only): `A-S1_limits_dry.ps1` (SHA-256 76daebc5...), `A-S1_limits_start.ps1` (0a7bc34b...), `A-S1_limits_watch.ps1` (aaef0953...) and `A-S1_limits_show.py` (884e7888...). The PowerShell ones run as `powershell -NoProfile -ExecutionPolicy Bypass -File <script> ...`. The Python one runs as `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -I -B <script> C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`.
-  - IF NOT YET STARTED (no `started_by.txt`), on the first of the two events:
+  - IF NOT YET STARTED (no `started_by.txt`): while the hold of about 21:11 stands, only on the advising session's release message; without a hold, on the first of the two events:
     1. the dry script with `-Build c1e710a -Code C:\work\wt_a_runs` (about 2 min; it must end with the dry run's exit 0);
     2. the start script with the same arguments and `-StartNow` (it returns within 5 min, once the marker names the run);
     3. in the background: the start script with `-Build c1e710a -Code C:\work\wt_a_runs -Copies`, and the watch with no argument.
@@ -3709,6 +3712,13 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 21:11 (Fri 4 Dec): HOLD THE BENCH SEARCH UNTIL ITS WORD.**
+- Haochen said yes to tonight's NG3 merge. The advising session's full suite on the merged tree runs on machine A now, and no marker may stand while it runs (about 50 minutes, then the push).
+- Neither R-S1's message nor 22:30 UTC starts the search before a message of the advising session releases it. The timer is stopped or re-pointed, and the hold goes into RESUME.
+- No `HYSYS_IN_USE` marker on machine A meanwhile, and no HYSYS.
+- A-S1's own stand-in tests may run beside the suite where needed, kept light.
+- The release comes by message as soon as the merge is pushed, expected at about 22:15 UTC.
 
 **The advising session's message of 21:04 (Fri 4 Dec): A-S1's push of the 20:36 rulings is received; one possible hold of the bench search's start.**
 - The push enters the next build, cut at about 21:40 UTC, and the readers read it there by its diff. The calls with A1's cards on will run from a build that holds e_launch-1, never from an older one.
