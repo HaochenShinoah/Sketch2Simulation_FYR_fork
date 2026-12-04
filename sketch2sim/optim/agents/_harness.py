@@ -201,6 +201,12 @@ EMBEDDING_KEY = "embedding"
 """The top-level key of ``model_pin.json`` that holds the folder's embedding model
 (``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
 
+CARD_INPUT_KEYS = ("handbook_cards_sha256", "handbook_embedding_model")
+"""The two keys that the ``inputs`` of a wired agent's output get when the agent is on (the
+page, section 3, item 8): the card file's SHA-256 and the embedding model, None when no
+embedding was used. K-S1's ``inputs_of`` names them so; :func:`card_inputs` reads them from the
+retrieval's ``record`` (its keys ``card_file_sha256`` and ``embedding_model``)."""
+
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
 _MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
 _MAX_ERROR = 500  # characters of an error text kept in the log
@@ -665,6 +671,57 @@ def cards_on(ctx: AgentContext, agent: str) -> bool:
     return agent in ctx.cards
 
 
+class RetrievalShapeError(HarnessError):
+    """A retrieval that lacks an attribute of the contract, or holds one of another shape: a
+    failure of ``retrieve`` like any exception that it raises (the page, section 3, item 11)."""
+
+
+@dataclass(frozen=True)
+class FailedRetrieval:
+    """What a wired call site holds when the lazy import of the tool or ``retrieve`` raised, or
+    returned no retrieval of the contract's shape (the page, section 3, item 11): no card is
+    shown, so the call runs with no card block and no field ``cards``; its ``record``, the call
+    record's ``retrievals``, names the error's class and nothing else. A retrieval never fails a
+    run (the page, section 3, item 5)."""
+
+    error: str
+    by_query: tuple[tuple[str, ...], ...]
+    cards: tuple[Mapping[str, Any], ...] = ()
+    ids: tuple[str, ...] = ()
+    block: str = ""
+    mode: str | None = None
+    seqs: tuple[int, ...] = ()
+
+    @property
+    def record(self) -> dict[str, Any]:
+        return {"error": self.error}
+
+
+def _ids(value: Any) -> bool:
+    return isinstance(value, (tuple, list)) and all(isinstance(item, str) for item in value)
+
+
+def retrieval_problem(retrieval: Any, queries: int) -> str | None:
+    """Why ``retrieval`` is not of the contract's shape for a call of ``queries`` queries (the
+    page, section 3, item 11), or None: a string ``block``, a mapping ``record``, ``ids``, one
+    entry of ids in ``by_query`` per query, and mappings in ``cards``."""
+    missing = [name for name in ("cards", "ids", "by_query", "block", "record") if not hasattr(retrieval, name)]
+    if missing:
+        return f"the retrieval has no attribute {', '.join(missing)}"
+    if not isinstance(retrieval.block, str):
+        return "the retrieval's block is no string"
+    if not isinstance(retrieval.record, Mapping):
+        return "the retrieval's record is no mapping"
+    if not _ids(retrieval.ids):
+        return "the retrieval's ids are no sequence of ids"
+    by_query = retrieval.by_query
+    if not isinstance(by_query, (tuple, list)) or len(by_query) != queries or not all(_ids(e) for e in by_query):
+        return f"the retrieval's by_query does not hold one sequence of ids for each of the {queries} queries"
+    if not isinstance(retrieval.cards, (tuple, list)) or not all(isinstance(c, Mapping) for c in retrieval.cards):
+        return "the retrieval's cards are no sequence of mappings"
+    return None
+
+
 def retrieve_cards(
     ctx: AgentContext,
     agent: str,
@@ -677,15 +734,78 @@ def retrieve_cards(
     ``agents.handbook`` is imported here, inside the function, so that no wired module imports
     it at module level. The returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``,
     ``block``, ``mode``, ``seqs`` and ``record`` (the mapping for ``run_agent``'s
-    ``retrievals``)."""
+    ``retrievals``).
+
+    Every exception of the lazy import and of ``retrieve``, and a returned object that is not of
+    the contract's shape, gives a :class:`FailedRetrieval` instead (the page, section 3, item 11:
+    each wired call site, which calls this function, catches them): the call then runs with no
+    card block and no field ``cards``, and its record's ``retrievals`` names the error's class."""
     if not cards_on(ctx, agent):
         return None
-    retrieve = ctx.handbook
-    if retrieve is None:
-        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
+    queries = list(queries)
+    try:
+        retrieve = ctx.handbook
+        if retrieve is None:
+            from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
 
-        retrieve = handbook.retrieve
-    return retrieve(ctx, agent, list(queries))
+            retrieve = handbook.retrieve
+        retrieval = retrieve(ctx, agent, queries)
+        problem = retrieval_problem(retrieval, len(queries))
+        if problem is not None:
+            raise RetrievalShapeError(problem)
+    except Exception as error:  # noqa: BLE001 - every exception of a retrieval (the page, section 3, item 11)
+        return FailedRetrieval(type(error).__name__, tuple(() for _ in queries))
+    return retrieval
+
+
+# What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),
+# so that a stand-in of the tests drives an agent as the tool does. K-S1's module holds helpers of
+# the same meaning (``ids_for``, ``cards_schema``, ``inputs_of``); B-S2's tests pin these against
+# them wherever that module is in the tree.
+
+
+def card_ids(retrieval: Any, indexes: Sequence[int] | None = None) -> tuple[str, ...]:
+    """The ids shown for the queries ``indexes`` (every query when None), in query order, each
+    once, from the retrieval's ``by_query``."""
+    by_query = retrieval.by_query
+    picked = range(len(by_query)) if indexes is None else indexes
+    return tuple(dict.fromkeys(card_id for index in picked for card_id in by_query[index]))
+
+
+def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
+    """The strict schema fragment of an answer's field ``cards``: an array whose items are an
+    enum of ``ids``, each once. None when ``ids`` is empty: the field is then left out (an enum
+    is never empty), so a schema with no card shown is the off schema."""
+    if not ids:
+        return None
+    return {"type": "array", "items": {"type": "string", "enum": list(dict.fromkeys(ids))}}
+
+
+def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
+    """The card ids that an answer names in a field ``cards``: those of ``shown``, each once, in
+    the answer's order. Nothing is refused because of cards (the page, section 5): another value
+    is left out, as the strict schema's enum already leaves it out of a live answer."""
+    if not isinstance(given, list):
+        return []
+    allowed = set(shown)
+    return list(dict.fromkeys(item for item in given if isinstance(item, str) and item in allowed))
+
+
+def card_inputs(retrieval: Any) -> dict[str, Any]:
+    """The keys :data:`CARD_INPUT_KEYS` for the ``inputs`` of an output whose agent is on: the
+    card file's SHA-256 and the embedding model, from the retrieval's ``record``."""
+    record = retrieval.record
+    return {
+        CARD_INPUT_KEYS[0]: record.get("card_file_sha256"),
+        CARD_INPUT_KEYS[1]: record.get("embedding_model"),
+    }
+
+
+def with_card_lines(system_prompt: str, path: Path) -> str:
+    """The system prompt of an agent whose cards are on: its instruction text, a blank line, then
+    the card lines of its own file (the page, section 4, item 3). An agent that is off gets its
+    instruction text alone, byte for byte as before."""
+    return system_prompt.rstrip("\n") + "\n\n" + Path(path).read_text(encoding="utf-8")
 
 
 # -- the answered model and the response id (amendment 57, 57.5) ----------------------

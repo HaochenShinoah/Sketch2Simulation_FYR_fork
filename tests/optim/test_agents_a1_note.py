@@ -414,7 +414,9 @@ module of STRUCTURE.md section 10); a package import must name an allowed member
 ALLOWED_MEMBERS = {
     "sketch2sim": {"config", "llm"},
     "sketch2sim.optim": {"completion", "case_basis"},
-    "sketch2sim.optim.agents": {"a1_variables", "a1_slots"},
+    # handbook: K-S1's retrieval tool, which the harness imports inside retrieve_cards and only
+    # when the switch names the agent (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11)
+    "sketch2sim.optim.agents": {"a1_variables", "a1_slots", "handbook"},
     "sketch2sim.optim.spec_loop": {"d0_driver", "templates"},
 }
 CHAIN_MODULES = ("_harness", "a1_slots", "a1_variables", "a2_strategy", "a3_tradeoff", "basis_agent", "reviewer")
