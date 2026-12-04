@@ -63,9 +63,11 @@ short of its band inside its limit, or when its base component's conversion has 
 more than 1 - BED-CONV-FULL (a richer feed may let more volume bring the exit closer). A bed
 met as used up by an earlier bed is judged again at the snapshot, by the rule above on what the
 snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_reactor`` or
-``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. So is a
-pass after which no bed stands at another length, where no bed off at the snapshot ran without a search and the
-loop reads whole after the step's last release, or the call has made none (``no_bed_moved``). The
+``first_base_component_absent`` is the last: it wrote nothing, so no later pass reads otherwise. So is
+any other pass that made no release (``no_bed_moved``: the next pass would read the same), and a pass with a
+release after which no bed stands at another length, where the loop reads whole after the step's last release and
+either no bed off at the snapshot ran without a search in the pass (it made no release of its own), or the pass
+before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
 result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
@@ -172,14 +174,19 @@ the row, and a search from below the cap more than half of it."""
 PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left", "no_bed_moved", "loop_fell")
 """How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
 pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
-passes reached with a bed off; the time left (the caller's door's ``time_left``) did not hold a further pass; a pass
-after which no bed stands at another length, no bed that is off at the snapshot ran without a search (``NO_SEARCH``,
-``converted_at_start``, ``held_short``), and the loop reads whole after the step's last release
-(``block.loop_state()``, :func:`_loop_whole`), or the call has made no release at all (item 4 of the advising
-session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31 and its word of 16:58 on finding 7); or, with the
-guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`, after which nothing more is written. A block
-that gives no reads of the loop, as the helpers' stand-in block, never reads it whole: there the passes go on, as
-before item 4."""
+passes reached with a bed off; the time left (the caller's door's ``time_left``) did not hold a further pass;
+``no_bed_moved``: any other pass that made no release, on any block (amendment 121, item 2: nothing was written or
+released in it, so the next pass would read the same), or a pass after which no bed stands at another length and the
+loop reads whole after the step's last release (``block.loop_state()``, :func:`_loop_whole`), where no bed that is
+off at the snapshot ran without a search in the pass, or where the pass before stood too, with such a bed, and
+every bed ended its search as there (amendment 121, item 3: a third pass would repeat the second). A bed ran no
+search in a pass where its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of
+``NO_SEARCH``, ``unknown_at_start``, ``no_limit``, ``converted_at_start``, ``held_short``, a bed held after a fall,
+and an end reached before any trial); a bed whose outlet reads unknown at the snapshot is off (item 4 of the
+advising session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31, its word of 16:58 on finding 7, and
+amendment 121). Or, with the guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`, after which nothing
+more is written. A block that gives no reads of the loop, as the helpers' stand-in block, never reads it whole, nor
+do reads that name no member: there the passes go on until a pass makes no release, or to the cap."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
@@ -839,15 +846,15 @@ def _loop_whole(state: Any, hold: Any) -> bool:
     hold numbered ``hold`` (their ``hold``), hold no ``error`` and no ``not_read``, and every entry of their
     ``members`` (B-S1's one definition of converged: one entry per column of the loop and per Recycle, by the object's
     name, true, false or null) reads true. Anything else is not whole: no reads (None), no hold's number to match
-    (``hold`` None), another release's reads, a read that raised or was not made, no ``members``, or an entry that
-    reads false or null. An empty ``members`` (no
-    column and no Recycle in the loop) reads whole, as every entry, none, reads true. The step never judges the
+    (``hold`` None), another release's reads, a read that raised or was not made, no ``members``, an empty one, or an
+    entry that reads false or null. An empty ``members`` reads unknown: a closed loop has at least one Recycle, so a
+    read that names no member did not see the loop it is in (amendment 121, item 1). The step never judges the
     column's or the Recycles' own reads."""
     if (hold is None or not isinstance(state, Mapping) or "error" in state or "not_read" in state
             or state.get("hold") != hold):
         return False
     members = state.get("members")
-    return isinstance(members, Mapping) and all(value is True for value in members.values())
+    return isinstance(members, Mapping) and bool(members) and all(value is True for value in members.values())
 
 
 def _read_past(trials: Sequence[Mapping[str, Any]], target: Limit | None) -> list[float]:
@@ -1513,9 +1520,11 @@ def _execute_closed_loop(
     again (the snapshot); another pass while a bed is off
     its band, at most ``cap`` passes, and none after a pass in which every bed ended
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
-    reads otherwise; its beds stay off), nor after a pass after which no bed stands at another length, where no bed
-    off at the snapshot ran without a search and the loop reads whole after the step's last release, or the call has
-    made none (``no_bed_moved``; :data:`PASSES_ENDS`). The passes count in the caller's clock: where the caller's
+    reads otherwise; its beds stay off), nor after any other pass that made no release, nor after a pass after
+    which no bed stands at another length, where the loop reads whole after the step's last release and either no
+    bed off at the snapshot ran without a search in it (made no release of its own), or the pass before stood too,
+    with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4;
+    :data:`PASSES_ENDS`). The passes count in the caller's clock: where the caller's
     door gives the seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
     BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
     closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
@@ -1585,6 +1594,7 @@ def _execute_closed_loop(
     passes_end, time_stop, longest = "max_passes", None, 0.0
     bound: dict[str, dict[str, Any]] = {}  # X1: each bed whose search a fall ended, with its GUARD_FIELDS
     fell, falls = False, 0  # X1: a write-back that did not make the loop whole again; the falls of the call
+    ends_before = None  # 121, item 3: each bed's end in the pass before, where it stood with an unsearched bed off
     for k in range(1, cap + 1):
         if k > 1 and time_left is not None:  # the passes count in the caller's clock
             left = _seconds_left(time_left)
@@ -1596,6 +1606,7 @@ def _execute_closed_loop(
         began = clock()
         sized = []
         reacted = False
+        released, quiet = io.releases, set()  # amendment 121: the releases before the pass; the beds that made none
         for bed in beds:
             op = io.operation(bed.name)
             held = {
@@ -1613,6 +1624,7 @@ def _execute_closed_loop(
             base = reference.get(bed.name)
             base = start[bed.name] if base is None else float(base)  # the caller's reference, else this call's start
             hold_as = LOOP_BOUND if bed.name in bound else LOOP_FELL if fell else None  # X1: held, with no write
+            at = io.releases
             one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, full=full,
                         sink=progress["trials"], tag={"pass": k}, trace=trace, reacted_before=reacted,
                         most_length=ratio * base / geom["area_m2"], levelled_end=True, first_step=first_step,
@@ -1620,6 +1632,8 @@ def _execute_closed_loop(
                         since=min(remembered[bed.name])[1] if remembered[bed.name] else None,  # the pass that read U
                         guard=guard, ceiling=ceilings.get(bed.name), floor=floor, previous=previous.get(bed.name),
                         no_write=hold_as)
+            if io.releases == at:  # amendment 121, item 4: no release of its own, so no search ran in the pass
+                quiet.add(bed.name)
             if bed.name in bound:  # the fields of its fall, earlier in the call
                 one.update(bound[bed.name])
             elif hold_as is None and one["search_end"] in (LOOP_BOUND, LOOP_FELL):  # a fall in this search
@@ -1664,14 +1678,18 @@ def _execute_closed_loop(
         if all(s["search_end"] in (NO_BASE, FIRST_BASE_ABSENT) for s in sized):
             passes_end = "no_base_component"
             break  # no bed could be read reacting, and this pass wrote nothing: none after it reads otherwise
+        if io.releases == released:  # amendment 121, item 2: no release in the pass, so the next would read the same
+            passes_end = "no_bed_moved"
+            break
         stood = all(s["volume_m3"] is not None and s["first_volume_m3"]
                     and abs(s["volume_m3"] - s["first_volume_m3"]) <= READ_BACK_REL_TOL * s["first_volume_m3"]
                     for s in sized)
-        unsearched = [s["name"] for s in sized  # the word of 16:58 on finding 7: off, and no search ran in it
-                      if s["name"] in off and s["search_end"] in (*NO_SEARCH, CONVERTED_AT_START, HELD_SHORT)]
-        if stood and not unsearched and (io.releases == 0 or io.loop_whole()):
-            passes_end = "no_bed_moved"  # items 4 and 6 of the advising session's words of 16:26 and 16:31 on 4 Dec
-            break  # no bed stands at another length, none off ran without a search, and the loop reads whole
+        unsearched = [s["name"] for s in sized if s["name"] in off and s["name"] in quiet]  # 121, item 4: by kind
+        ends = [s["search_end"] for s in sized]
+        if stood and (not unsearched or ends == ends_before) and io.loop_whole():
+            passes_end = "no_bed_moved"  # items 4 and 6 of the words of 16:26 and 16:31 on 4 Dec; amendment 121, item 3
+            break  # no bed stands at another length, none off ran without a search or the pass repeats the one before
+        ends_before = ends if stood and unsearched else None
     out = [{**b, "sizing_met": last[b["name"]]["met"] and not fell, "start_volume_m3": start[b["name"]],
             "trials": trials[b["name"]], "search_end": last[b["name"]]["search_end"],
             "trial_budget": last[b["name"]]["trial_budget"],

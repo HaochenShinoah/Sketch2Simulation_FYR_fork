@@ -1987,8 +1987,9 @@ def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapsho
     inlet holds more than a trace, and its exit lies within the tolerance of its sizing's. It is not met on its
     sizing's word, as no search ran there: it is off, and the next pass sizes it by a search. Every bed ends the first
     pass at its start, but a bed that is off at the snapshot ran without a search in it (``used_up_by_an_earlier_bed``),
-    so the passes go on (the advising session's word of 16:58 UTC on 4 Dec on finding 7 of R-S1's note), on a block
-    whose reads show the loop whole after the step's last release as on one that gives no reads of the loop."""
+    so the passes go on (the advising session's word of 16:58 UTC on 4 Dec on finding 7 of R-S1's note, its ends named
+    by their kind in amendment 121, item 4), on a block whose reads show the loop whole after the step's last release
+    as on one that gives no reads of the loop."""
     for block_class in (None, _LoopBlock):
         hysys, block, built = _used_up(THREE_BEDS, 0.02, _given(9.0), left=1e-4, side_feed=(2, 0.02),
                                        block_class=block_class)
@@ -2461,6 +2462,16 @@ class _RaisingLoop(_LoopBlock):
         raise RuntimeError("the reads of the loop raised")
 
 
+class _EmptyLoop(_LoopBlock):
+    """As ``_LoopBlock``, but its reads name no member: unknown (amendment 121, item 1), so the loop never reads
+    whole."""
+
+    def release(self):
+        out = super().release()
+        self.last = {**self.last, "members": {}}
+        return out
+
+
 class _Cooling(_Shaped):
     """The mirror of ``_Approaching``: the conversion approaches 0.55 slowly and the bed takes up heat, so its exit
     falls towards 256 C, by about half as much at every doubling as at the one before. Fixture numbers, not HYSYS
@@ -2744,11 +2755,14 @@ def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_doubl
     reason, and the bed is not met; it ends at its start after one trial again there: six releases a pass. The bed
     stands at its start after the pass. On a block whose reads show the loop whole after the step's last release the
     passes end ``no_bed_moved`` after one pass (items 4 and 6 of the words of 16:26 and 16:31); on a block that gives
-    no reads of the loop (the helpers' stand-in block), whose reads leave a member unknown, or whose reads raise,
-    they go on as before item 4, each pass repeating the first, to the cap of twelve passes: 72 releases, with no
-    error. The build (a budget of three trials, doublings) does not meet it either."""
+    no reads of the loop (the helpers' stand-in block), whose reads leave a member unknown, whose reads raise, or
+    whose reads name no member (amendment 121, item 1: unknown), they go on as before item 4, each pass repeating the
+    first with its six releases (so no pass ends them for want of a release, amendment 121, item 2), to the cap of
+    twelve passes: 72 releases, with no error. The build (a budget of three trials, doublings) does not meet it
+    either."""
     for block_class, passes, end in ((_LoopBlock, 1, "no_bed_moved"), (None, 12, "max_passes"),
-                                     (_UnknownLoop, 12, "max_passes"), (_RaisingLoop, 12, "max_passes")):
+                                     (_UnknownLoop, 12, "max_passes"), (_RaisingLoop, 12, "max_passes"),
+                                     (_EmptyLoop, 12, "max_passes")):
         built, record, releases = _closed_from(_Falling, V0, block_class=block_class)
         assert not built["result"]["beds"][0]["met"]
         result = record["result"]
@@ -2991,17 +3005,20 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
     times its start, so no pass meets it (a budget of four trials), and nothing else moves in this one-bed loop.
     Each later pass starts where the one before left the bed and reads it as before, within BED-SIZE-TOL-K, so the
     length that the first pass read past the limit stays a bound: the later passes write lengths below it (a step
-    that would reach it goes to the geometric middle), none at or beyond it, and no pass records a lapse. Once the
-    bed stands still, the passes end ``no_bed_moved`` on a block whose reads show the loop whole after the step's
-    last release (items 4 and 6 of the advising session's words of 16:26 and 16:31 UTC on 4 Dec); on a block that
-    gives no reads of the loop (the helpers' stand-in block) they go on to the cap of twelve passes."""
-    for block_class in (_LoopBlock, None):
+    that would reach it goes to the geometric middle), none at or beyond it, and no pass records a lapse. By R-S1's
+    walk in arithmetic (the marker stands), the ninth pass finds the bed within 1e-9 of that bound, so its search ends
+    ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since amendment
+    121, item 2 (a pass with no release in it ends the passes, on any block), the passes end ``no_bed_moved`` after
+    the ninth pass on a block whose reads show the loop whole after the step's last release, on one that gives no
+    reads of the loop (the helpers' stand-in block) and on one whose reads leave a member unknown: a later pass with
+    no release ends them on a block that never reads whole (before item 2 those two went on to the cap of twelve)."""
+    for block_class in (_LoopBlock, None, _UnknownLoop):
         _built, record, _releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
         result = record["result"]
-        if block_class is None:  # no reads of the loop: the passes go on, as before item 4
-            assert result["passes_end"] == "max_passes" and len(result["passes"]) == 12
-        else:  # the loop reads whole: the passes end once the bed stands still
-            assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) > 1
+        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 9, block_class
+        counts = [p["beds"][0]["trial_count"] for p in result["passes"]]
+        assert counts[-1] == 1 and all(n > 1 for n in counts[:-1]), counts  # the last: its start read alone
+        assert result["passes"][-1]["beds"][0]["search_end"] == rs.PAST_LIMIT_BOUND
         assert not result["settled"]
         writes, past = _later_writes(record)
         assert writes and all(t["volume_m3"] < past for t in writes)
@@ -3048,12 +3065,12 @@ def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_on
 
 
 def test_a_closed_loop_call_that_makes_no_release_ends_its_passes_where_no_bed_moved() -> None:
-    """The advising session's word of 16:58 UTC on 4 Dec on finding 6: the loop's state at a pass's end is the record
-    of the step's own last release, and a pass in a call that has made no release at all has written nothing, so it
-    ends the passes where no bed moved, on a block that gives no reads of the loop too. The stand-in's outlet reads
-    unknown above 8 m3: called at 9 m3, the bed's start reads unknown and nothing is written (``unknown_at_start``,
-    not one of the ends of a bed in which no reaction can be read, nor ``converted_at_start``): one pass, no
-    release."""
+    """Amendment 121, item 2 (the advising session's word of 18:08 UTC on 4 Dec: finding 6 stated by its reason): a
+    pass with no release in it ends the passes (``no_bed_moved``) whatever the ends of its beds, on any block, as
+    nothing was written or released in it and the next pass would read the same; so does a call with no release at
+    all. The stand-in's outlet reads unknown above 8 m3: called at 9 m3, the bed's start reads unknown and nothing is
+    written (``unknown_at_start``, an end with no search, the bed off): one pass, no release, on the helpers' stand-in
+    block, which gives no reads of the loop."""
     _built, record, releases = _closed_from(_UnsolvedAbove, 9.0)
     result = record["result"]
     [bed] = result["beds"]
@@ -3061,9 +3078,81 @@ def test_a_closed_loop_call_that_makes_no_release_ends_its_passes_where_no_bed_m
     assert len(result["passes"]) == 1 and result["passes_end"] == "no_bed_moved" and not result["settled"]
 
 
+class _UnsolvedSecond(_UsedUp):
+    """As ``_UsedUp``, but the second bed's outlet reads unknown above 8 m3 (an outlet that does not solve there).
+    Fixture numbers, not HYSYS results."""
+
+    def step_solve(self) -> None:
+        super().step_solve()
+        name, _inlet, outlet = self.step_beds[1]
+        if self.step_case.Flowsheet.Operations.items[name].volume > 8.0:
+            self.step_case.Flowsheet.MaterialStreams.items[outlet].clear()
+
+
+def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None):
+    """Two beds of ``fake_class`` built under a limit of 340 C, then found at ``volumes`` (m3) with half their base
+    component left unconverted (``left`` 0.5: each bed's conversion is flat at 0.5 from 2 m3 on), the feed holding
+    ``base_in_feed`` kmol/s of it and, with ``side_feed``, the second bed's link taking in that flow of it; called in
+    mode closed_loop on ``block_class`` (or the helpers' stand-in block): the result and the call's releases."""
+    hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
+                       feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = (block_class or h.FakeBlock)(hysys)
+    built = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], _given(9.0), limits=(limit(340.0),))
+    assert built["error"] is None, built["error"]
+    hysys.left, hysys.side_feed = 0.5, side_feed
+    feed = {"Comp-A": base_in_feed, "Comp-B": 0.05}
+    hysys.step_case.Flowsheet.MaterialStreams.items["Feed-1"].set(300.0, 900.0, feed)
+    for (name, _inlet, _outlet), volume in zip(TWO_BEDS, volumes):
+        op = hysys.step_case.Flowsheet.Operations.items[name]
+        op.TubeLengthValue *= volume / op.volume
+    block.hold()
+    block.release()
+    releases = hysys.step_releases
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    return record["result"], hysys.step_releases - releases
+
+
+def test_a_bed_no_base_component_reaches_beside_one_that_repeats_its_search_ends_the_passes_after_the_second() -> None:
+    """Amendment 121, items 3 and 4 (the advising session's word of 18:08 UTC on 4 Dec), R-S1's own example: the feed
+    brings none of the base component, so the first bed runs no search (``no_base_component_reaches_the_reactor``)
+    and is off; the second bed's link takes in 0.02 kmol/s of it, half of which reacts from 2 m3 on, so its exit lies
+    flat at 280 C, far short of its band under 340 C. From 4 m3 its search makes the same six releases in each pass
+    (an eighth, a quarter and a half of a doubling, two doublings no closer, and the write back to 4 m3), and it is
+    met short of its band (``conversion_levelling_off``). Each pass leaves both beds at their lengths and the first
+    bed off with no search in it, so the first pass is followed by a second (finding 7's fix), which ends every bed as
+    the first did: on a block whose reads show the loop whole after the step's last release the passes end
+    ``no_bed_moved`` after it, twelve releases (before amendment 121 they went on to the cap). On a block that gives
+    no reads of the loop they go on to the cap of twelve passes: 72 releases."""
+    for block_class, passes, end in ((_LoopBlock, 2, "no_bed_moved"), (None, 12, "max_passes")):
+        result, releases = _beside(_UsedUp, block_class, (4.0, 4.0), 0.0, side_feed=(1, 0.02))
+        assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+            [rs.NO_BASE, "two_steps_no_closer"]] * passes, block_class
+        assert [p["off"] for p in result["passes"]] == [["Bed-A"]] * passes
+        assert [p["beds"][1]["trial_count"] for p in result["passes"]] == [7] * passes
+        assert result["passes_end"] == end and releases == 6 * passes and not result["settled"]
+        assert result["beds"][1]["met"] and result["beds"][1]["short_of_band"] == "conversion_levelling_off"
+
+
+def test_a_bed_unknown_at_its_start_beside_a_bed_that_searches_gets_a_second_pass() -> None:
+    """Amendment 121, items 3 and 4: the second bed's outlet reads unknown at 9 m3, so it runs no search
+    (``unknown_at_start``, one of finding 7's ends by their kind) and is off at the snapshot (an outlet that reads
+    unknown counts as off). The first bed, from 4 m3 on a flat exit at 310 C, makes the same six releases in each pass
+    and stands at 4 m3, met short of its band. Before amendment 121 the first pass ended the passes
+    (``unknown_at_start`` was not in finding 7's list); now a second pass runs, and it ends every bed as the first did,
+    so on a block whose reads show the loop whole after the step's last release the passes end ``no_bed_moved`` after
+    it: twelve releases."""
+    result, releases = _beside(_UnsolvedSecond, _LoopBlock, (4.0, 9.0), 0.02)
+    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+        ["two_steps_no_closer", "unknown_at_start"]] * 2
+    assert [p["off"] for p in result["passes"]] == [["Bed-B"]] * 2
+    assert result["passes_end"] == "no_bed_moved" and releases == 12 and not result["settled"]
+    assert result["beds"][0]["met"] and not result["beds"][1]["solved"]
+
+
 @pytest.mark.parametrize(("state", "whole"), [
     ({"label": "fake", "hold": 3, "members": {"Rec-A": True, "Col-1": True}}, True),
-    ({"label": "fake", "hold": 3, "members": {}}, True),  # no column and no Recycle: every entry (none) reads true
+    ({"label": "fake", "hold": 3, "members": {}}, False),  # no member named: unknown (amendment 121, item 1)
     ({"label": "fake", "hold": 2, "members": {"Rec-A": True}}, False),  # another release's reads
     ({"label": "fake", "hold": None, "members": {"Rec-A": True}}, False),
     ({"label": "fake", "hold": 3, "members": {"Rec-A": True, "Col-1": None}}, False),  # a member unknown
@@ -3079,7 +3168,8 @@ def test_the_loop_reads_whole_only_after_the_steps_own_hold_and_where_every_memb
     """Amendment 117, 117.4, items 1 and 2, as the advising session's word of 16:58 UTC on 4 Dec keeps them: the reads
     must follow the release of the step's own hold (their ``hold`` is the number that ``block.hold()`` returned, 3
     here), and whole is every entry of ``members`` (B-S1's one definition of converged) reading true; anything else is
-    unknown, and unknown counts as not whole. The step never judges ``column`` or ``recycles`` itself."""
+    unknown, and unknown counts as not whole. An empty ``members`` names no member, so the reads did not see the loop:
+    unknown (amendment 121, item 1). The step never judges ``column`` or ``recycles`` itself."""
     assert rs._loop_whole(state, 3) is whole
 
 
