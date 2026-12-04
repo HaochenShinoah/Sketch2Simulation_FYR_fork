@@ -162,6 +162,9 @@ CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY, GUARD_KEY, CEILING_KEY, PREVI
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget; the caller
 gives :data:`REFERENCE_KEY`, :data:`GUARD_KEY`, :data:`CEILING_KEY` and :data:`PREVIOUS_KEY`. Mode ``build`` takes
 none of the caller's keys (:data:`PARAM_KEYS`)."""
+CALLER_KEYS = (REFERENCE_KEY, GUARD_KEY, CEILING_KEY, PREVIOUS_KEY)
+"""The keys of mode ``closed_loop`` that the stage gives and the builder never gives (the advising session's word of
+19:40 UTC on 4 Dec, item 5; its readers' r_guard-3): the stage refuses them in a builder's parameters."""
 PASSES_ROW = "BED-PASSES-MAX"
 PASS_TIME_ROW = "BED-PASS-TIME-MARGIN"
 """The row of step_defaults.csv that gives how many times its longest pass so far the time left must hold before mode
