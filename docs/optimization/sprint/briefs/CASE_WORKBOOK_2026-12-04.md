@@ -162,7 +162,7 @@ The cell rules:
 - A label, id, source_ref, component, constant name or form cell must be a text cell. A number, boolean or formula there stops the run, naming the cell.
 - A value cell must be a number cell. Number text there stops the run.
 - catalyst comes from the dropdown true/false/unknown and is written as true, false or "unknown".
-roundtrip compares numbers by value (1 equals 1.0) and keeps the other types apart: a bool is not a number, an absent key is not null, text is compared exactly. It also compares key and list order.
+roundtrip compares numbers by value (1 equals 1.0) and keeps the other types apart: a bool is not a number, an absent key is not null, text is compared exactly. It also compares list order. A difference of key order alone in an object is listed apart (a line `key_order` with the place) and does not fail the commands, where a stand-in test shows that the file's loader gives the same result for shuffled keys; where a loader reads the order of an object's keys, the refusal stays for that object (amendment 128). Two absences that one cell cannot hold are listed apart in the same way and on the same condition (a line `absent_key` with the place): a reactions file without `limits`, read as an empty list, and a DEFAULT entry with no `value` key, read as null.
 
 ### A.10
 

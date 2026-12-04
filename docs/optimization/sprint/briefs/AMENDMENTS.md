@@ -8338,3 +8338,225 @@ Written by the advising session on machine A. Sources: the notes of A-S1 (a84ef8
 
 1. Machine A's weekly usage stood at 49 % at 20:03 and rises by about 13 points an hour. Nobody pauses for it (Haochen's word of 13:33); I tell him to switch the account.
 2. Every session on machine A keeps its RESUME block current at every push, so that a new account can take its work up from its note alone. A search that runs under a marker must not depend on its session's turn, and its note says how to tell that it has ended.
+
+## 128. Friday 4 December, 20:44: HAOCHEN'S RULINGS OF ABOUT 20:40 (K-S2'S CARD FILE STAYS AS IT IS AND ITS HEAD ENTERS THE BUILDS AGAIN); BUILD 29cd860 WITH 265 CARDS; MY READERS ON BUILD 4334c2c (GO ON B-S2'S STEP 2, ONE MEDIUM FOR A-S1, THREE LOW RULINGS FOR K-S1); THE OFF AND ON CALLS RUN FROM 29cd860; RULINGS FOR K-S2, R-S1, W-S1 AND B-S1; THE PAPER SESSION'S TWO QUESTIONS
+
+Written by the advising session on machine A. Sources: Haochen's typed message of about 20:40; my reader workflow on build 4334c2c against 7f2b498 (20:13 to 20:26; three readers and a judge); the notes of A-S1 (14c70f83), B-S1 (ec568631 and 2185d3fd), B-S2 (58db0351), C-R (8eacf201), K-S1 (aae009db), K-S2 (49f70c8e), P-S1 (02bea504), R-S1 (fa3c40fa), W-S1 (9be2cc9e) and the suite runner (4bbf3125); the messages of these sessions and of the paper session up to 20:40; my look of 20:26. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 128.1 HAOCHEN'S RULINGS OF ABOUT 20:40
+
+1. THE POINT PUT TO HIM ALONE ABOUT K-S2'S CARD FILE (126.2): THE CARD FILE STAYS AS IT IS. 126.2 ends: K-S2's head enters the builds again, from build 29cd860 on. Nobody asks what the point was, looks for it, or changes a card because of it. I go on reading each new head of K-S2 with my audit before a build takes it (the page's section 6, item 6), and anything new there is held and goes to Haochen as before.
+2. THE NG3 MERGE. A second point that I had put to him about the merged tree is ruled too: the stream files that the merge brings into `sprint/dec7` stay as they are. One question on the rehearsal's record check is still with him (126.9, item 3); the merge is made on his answer.
+3. MACHINE A'S ACCOUNT: he has it in hand. Nobody pauses, and 127.10, item 2, stands (every session keeps its RESUME block current at every push).
+4. C-R's request that someone who may read the frozen test workbooks checks their row `optimizer.eval_timeout_s`: he takes it to the custodians himself.
+5. THE WORKBOOK'S LAYOUT: he answered W-S1 directly at about 19:52 (128.8, item 1).
+
+### 128.2 BUILD 29cd860 (a night build; cut 20:41:49, pushed 20:43:04 to `sprint/int-gen-1`)
+
+1. On top of 4334c2c it holds: K-S2's head of 20:38 (49f70c8e: 265 cards, the fixed list with 49 entries and 583 rules, 18 left-out rows, the checker and its test); A-S1's 371eeb49 (the low points of 126.7); B-S2's bae56edb (tests) and 6d66aa76 (the reviewer's docstring and the off tests); K-S1's 0afc4556 (the points of my readers on 7f2b498); notes of B-S1, P-S1 and C-R. NOT IN, ON PURPOSE: R-S1's branch (127.4, item 5). Not in: c-prompt-reading, w-s1-case-sheet. Its row stands in `PARTS.md`, section 5.
+2. IT IS NOT THE BUILD OF THE SEVENTH TRY (127.5). The rule of 126.3, item 1, holds for it. No HYSYS run and no call with cards on starts from it before my word.
+3. READ ON THE BUILD BY ME: K-S1's loader loads all 265 cards and refuses none; no left-out row has the source and locator of a card, so a rule with a left-out part keeps its cards; the tool's self-check returns 0. This answers the point that all my readers missed on 4334c2c (128.3, item 5), and K-S1 and K-S2 owe no answer to my question of 20:36 on it.
+4. The one known failure of 126.11, item 3 (`tests/optim/test_k_s2_cards.py::test_the_command_refuses_without_k_s1s_module`) should be gone in this build: K-S2's 5630985b is in it.
+
+### 128.3 MY READERS ON BUILD 4334c2c
+
+Three readers read what 4334c2c holds beyond 7f2b498, and a judge ruled on the findings of medium weight and above. The files for the three streams stand in the shared notes folder of machine A (`logs\notes_A\ADV_readers_2026-12-04_4334c2c_A-S1.md`, `..._B-S2.md`, `..._K-S1.md`); I sent each stream its part at 20:36.
+
+1. B-S2'S STEP 2 (A1's cards behind the switch `a1`; 528d8485, fc5a8968, c9d74ab5): GO. With the switch off, every changed line of `a1_variables.py` leaves the outputs as they were. With it on, the queries use closed fields only, the one try holds every failure that K-S1's retrieval can give, the card lines are read first at all three call sites, and `_harness.WIRED_CARD_AGENTS` is (basis, a1, reviewer). Five low points and three notes, none judged; B-S2 takes them in one push:
+   - A1's enum names only ids that stand in the related block or as a handbook row shown, as the basis site guards it (e_a1cards-1).
+   - Two escapes of a wrong-shaped retrieval are checked inside the try: a record value that is not JSON-safe, and an id that is not a string (e_a1cards-2).
+   - Where an exception comes at the call site after the retrieval had returned, the failed record keeps that retrieval's `seqs`, at all three sites (e_a1cards-3; the page, 128.5). This also answers the first of P-S1's two points of its row T18.
+   - `live_check` counts the shown ids found in a variable's justification of `variables.json` (`in_justification`); A-S1's `record_check` prints the count as a note line, never as a failure (e_a1cards-4).
+   - The tests that the file lists (e_a1cards-5).
+2. WITH IT MY READERS' GO STANDS ON STEPS 1 TO 3 of the page's section 5 (the basis agent, A1, the reviewer), as build 4334c2c holds them.
+3. K-S1'S b47b7f65: GO WITH CHANGES, three rulings, all low, each once, in one push.
+   - e_ktool1: `cards_refused_lines` holds only the file name and the line number of each refused card or line of the fixed list; a problem line writes a card's id only where it has the id shape; `cards_refused` stays the count. No value of a refused row reaches the log.
+   - e_ktool2: `widest_queries` adds one unit of no listed kind per agent (a stream slot for A1, a HYSYS type outside the tables for the reviewer), with its pin; the figures of K-S1's note are restated.
+   - e_ktool3: K-S1's note says 600 s per try for the reviewer; the code pins 300 s (`_harness.AGENT_PIN`), with the wall budget 780 s (`reviewer.REVIEW_BUDGET_S`), from which the retrieval's own time is taken. The note is corrected. NO REVIEWER CALL WITH A CARD BLOCK HAS BEEN MEASURED: the on calls measure it, and I hold the reviewer's deadline against rule 24 then.
+4. A-S1'S b98582d3: GO WITH CHANGES, one medium.
+   - e_launch-1: with `--cards` left out, a new A1 record gets `"cards_switch": null`, against the page's section 7 (with `a1` off the record is byte for byte today's). THE KEY IS WRITTEN ONLY WHEN THE SWITCH IS GIVEN. `stored_switches` reads a record that holds `sheet_sha256` and no `cards_switch` as written with the switch left out. The test that asserts the null changes, and one test is added (a new run without `--cards`; then a resume with `--cards a1` refused with the exit of settings, and a resume without it passing with no new A1 call). This must be in a build before any call with A1's cards on and before the tag.
+   - THE KEYS ARE NAMED HERE (e_launch-3; owed to `STRUCTURE.md` on Haochen's word): A1's record `agents/a1_outcome.json` holds `sheet_sha256` (the SHA-256 of the user sheet that A1's answer was written with, null without one) and `cards_switch` (the names given to `--cards`, written only when the flag is given). The key `cards` of that record stays reserved for A1's cards per variable (126.7, item 3).
+   - A-S1's four choices: (1) the name `cards_switch` stands; (2) for an A1 record without the keys, the sheet and the switch are read from the launcher record of the invocation that asked A1, not from the first record that holds them, and a folder with no such record is refused with the exit of settings (e_launch-2); (3) the check of a `--variables` file runs with the agents on too, as built; (4) the null on a chain base without the flag stays, and push 2 makes the missing flag an exit 7.
+   - 126.7, ITEM 3, IS FREE TO BUILD: the builds from 4334c2c on hold B-S2's step 2. With it A-S1 takes the two `record_check` lines of B-S2's reader: the count of item 1, fourth point, and, per agent, the on calls whose record has `retrievals.seqs` [] and an `error_class`, beside the log's counts (e_a1cards-7).
+5. WHAT ALL MISSED: the page lets a part of a rule be left out while the rest is carded (section 2, item 11), K-S1's loader refuses a card whose source and locator equal a left-out row's as whole strings, and K-S2 now writes such part rows. Checked on build 29cd860 (128.2, item 3): the part rows carry locators of their own and no card is refused.
+
+### 128.4 THE OFF AND ON CALLS (125.5, item 1): FROM BUILD 29cd860 OR A LATER ONE, NOT FROM 4334c2c
+
+1. THE REASON: 4334c2c holds the 57 cards of c1e710a, and the runs will use the card file that 29cd860 holds (265 cards today). The length of the card block and the time of a call with it are what the on calls must show (128.3, item 3, third point).
+2. THE THREE CONDITIONS, for the build that the calls start from: (a) my readers' GO on what that build adds to the card call path beyond 4334c2c (K-S1's 0afc4556, B-S2's 6d66aa76) and on K-S2's cards and checker in it; my readers start on 29cd860 now; (b) P-S1's audit of the build: its agent texts and its three card files (P-S1's part holds for 4334c2c by its note at 02bea504, with 0 hits; it counts 29cd860 next); (c) the suite runner's quick line on the build with no new failure.
+3. My word then goes by message to B-S2 and to C-R, and the next amendment records it. Nothing with cards on starts before it.
+
+### 128.5 THE HANDBOOK PAGE (`briefs/HANDBOOK_RAG_2026-12-04.md`)
+
+1. Section 2, item 2: four of the 27 rows keep the table's numbers though their imperial twin disagrees (128.6, item 1).
+2. Section 3, item 11: where the retrieval had returned before an exception at the call site, the failed record keeps the retrieval's `seqs`.
+3. Section 5, step 2: the enum of a variable's cards names those of `retrieval.ids` that stand in the related block or as a handbook row shown; A1's record ids and its enum so include returned cards that stand as handbook rows shown, and P-S1's table counts them as shown and says so (e_a1cards-6).
+
+### 128.6 FOR K-S2
+
+1. YOUR POINT 2 OF 20:25: CP-01, HX-08, UT-04 AND UT-06 STAY, with the numbers of `agents/handbook_heuristics.csv` (sent by message at 20:36; your 49f70c8e holds it). Your audit at the book found that the imperial figure printed beside one metric figure of each does not agree with it within the rounding of the printed digits. The page binds the 27 rows to that table, and the table stays as it is, because A1's check and its code fallback read it: a card that left while its row stays would make the card file and the table disagree, and the figure would still be in use. The metric figure is printed at the locator, so each card states a printed figure.
+   - Each of the four cards says in its locator's remark that the imperial figure printed beside it does not agree with it within the rounding of the printed digits. No converted and no corrected figure.
+   - Your point 6 of "The cards" gains the exception: the 27 rows state the metric figure as printed, by the page.
+   - TW-18, TW-30, UT-11 and UT-12 stay parts of their rules. The stricter check holds for every card beyond the 27.
+   - A STATED LIMIT FOR THE PAPER: four of the handbook table's 27 rows state a metric figure whose printed imperial twin disagrees with it; the system reads the metric figure as printed.
+2. HX-29 AND THE PART ROWS: taken as you built them. A part row stands only beside a card of its rule; the rule stays among the carded in the fixed list's counts; the checker's summary counts the part on its own.
+3. Your point 1 (the kPa figures of five rows) was taken in 127.7. Your fixed list holds the ruling of 127.7 since 0feb6bfe: I read its 49 entries (the four lists that join are in it, the two that go are out, Douglas's Table 7.3-6 counts 22).
+4. YOUR HEAD ENTERS THE BUILDS AGAIN (128.1, item 1). Go on carding table by table; the stop time stays Sunday 6 December 01:00 UTC.
+
+### 128.7 FOR R-S1 (mode `closed_loop` only; sent by message at 20:36)
+
+1. Your points of 20:08. Point 1 (a read that is unknown or not solved counts as moved): taken, with its cost of two more passes where both reads stay unknown. Point 2 (the rule reads every searched bed that is off at the snapshot): taken. Point 4 (a refused or failed call names no limit): left as it is.
+2. POINT 3 (the rule reads the exit only): it stays so in the push for the seventh try, as a stated limit in the docstring and the note. AFTER that push, with 126.5, items 5 to 9: "moved" takes the snapshot's three tests (the exit, still short inside its limit, the conversion), with the review's case as a pin (a bed whose conversion fell while its exit stayed gets its next pass).
+3. The order of 127.4 stands. When the tests of the push for the seventh try have ended and R-S1 runs no pytest, it sends one message to A-S1 and to me (127.6).
+4. W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`): after the tag.
+
+### 128.8 FOR W-S1, AND THE BRIEF `briefs/CASE_WORKBOOK_2026-12-04.md`
+
+1. W-S1 reports that Haochen wrote to it at about 19:52: "Thank you I like the workbook layout, you can proceed". Haochen confirmed to me at about 20:40 that he had answered. The layout of the early look stands.
+2. A.9 CHANGES (W-S1's request 2). A difference of key order alone in an object, never in a list, is listed apart (a line `key_order` with the place), and `from-json`, `to-json` and `roundtrip` go on to exit 0, as for `number_type`. The condition: a stand-in test shows, for each of the two files, that its loader gives the same result for shuffled keys. Where a loader reads the order of an object's keys, the refusal stays for that object. The brief's sentence is changed.
+3. W-S1's REQUEST 3. Two refusals become listed differences in the same way and on the same condition (a line `absent_key`): a reactions file without `limits`, read as an empty list, and a DEFAULT entry with no `value` key, read as null. The other seven refusals stay, each with a message that names the place and the format's rule. The reason: a file that the chain accepts and that differs from the format only where one cell cannot hold the difference gets its twin; a file that is off the format is corrected by its owner.
+4. W-S1's BUILD REQUEST (cd30bc79; quick files `tests/optim/test_case_sheet.py` and `tests/optim/test_case_sheet_edges.py`) waits for the tag (123.1).
+
+### 128.9 FOR B-S1
+
+1. YOUR NOTE OF 20:14, ITEM 4: yes. 87.3 (`b-s1-r87`) and 126.6, item 1 (`b-s1-k126`) land on your branch only after the build of the seventh try is cut, with a BUILD REQUEST for the build after it.
+2. WHAT THE SEVENTH TRY NEEDS FROM YOU is 127.3, items 1 to 6, and nothing of this amendment. Build 29cd860 is not its build.
+3. THE ELEVEN LOW POINTS AND NOTES of my readers on your ec9c3433 in build 7f2b498 (127.3, item 11) stand under 128.12, as the readers wrote them and not judged. None is needed for the seventh try. Take each in a later push where you find it right, and say in your note which you leave and why.
+
+### 128.10 FOR THE SUITE RUNNER AND C-R
+
+1. After C-R's window (a) of 126.11, item 4, the runner takes 29cd860 IN PLACE OF 4334c2c (it holds all of it): the quick line first, then a full round, the first with 265 cards. No round on 4334c2c is needed.
+2. QUICK FILES of 29cd860: `tests/optim/test_k_s2_cards.py`; K-S1's three (`tests/optim/test_k_s1_handbook_contract.py`, `tests/optim/test_k_s1_handbook_tool.py`, `tests/optim/test_k_s1_handbook_agents.py`); B-S2's `tests/optim/test_agents_cards.py` and `tests/optim/test_agents_reviewer.py`; A-S1's `tests/optim/test_run_search.py` and `tests/optim/test_record_check.py`; and the quick files of 127.9, item 3.
+3. The known failure of 126.11, item 3, should be gone (128.2, item 4): if it still fails, the entry says so and it counts as new.
+4. C-R's window (b) stays: 96.7 starts at 22:00 UTC, or after the runner's quick line on the build of the seventh try if I announce one before.
+
+### 128.11 THE PAPER SESSION'S TWO QUESTIONS, AND THE LOOK OF 20:26
+
+1. The paper session asked (a) what the chain does with a drawing whose column stands before its reactor, and (b), with Haochen's leave to pass it on, why a chain search on whole cs4 holds no hydrogen ratio, though the hand-written bench list holds one. Neither was decided before. `USER_SHEET.md` gives a limit the quantities temperature and pressure only. My readers read build 4334c2c for both since 20:33. NO SESSION BUILDS ANYTHING FOR EITHER BEFORE MY RULING. A ratio limit on the user's sheet would change `USER_SHEET.md` and so needs Haochen's word, and either feature would get a row of the rule 19 list.
+2. Machine A's account stood at 53 % at 20:26 (49 % at 20:03).
+3. No marker stands on machine A. The bench search starts as 127.6 says.
+4. The suite runner's quick line on 7f2b498 ran clean (1298 passed; `tests/optim -k spec_loop` 1178 passed, 1 skipped), and its full round on c1e710a shows one failure new against de072c6, the known one.
+
+### 128.12 B-S1's ELEVEN LOW POINTS AND NOTES (my readers on build 7f2b498; not judged)
+
+1. [b_x2-4] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/step_calls.py, make_steps: reaction_step (the refusal of the stage's own keys); stage.py guard()
+
+   WHAT TO DO: In make_steps, when the merged check refuses, pass the builder one problem instead: `["the stage's own keys of this call were refused by the step's check (see the step file)"]`, and keep R-S1's problems under `error["stage_key_problems"]`, which is outside ERROR_VIEW. After that refusal, log one line `reaction_start_refused` with the part and the code `stage_keys_refused`.
+
+   WHY: When R-S1's check refuses the merged parameters, the refused record's problems name the stage-only keys (for example 'move_ceiling_doublings.{bed}: ...'). free_rounds.last_result shows those problems to the builder through ERROR_VIEW, although X2 says the builder neither sees nor gives these keys. In the same case, the reaction_start line has already been logged with refused null, so the log reads as if the call ran.
+
+2. [b_x4-6] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/step_calls.py, fallen_beds (used by stage.floored for X4's stop loop_bound)
+
+   WHAT TO DO: step_calls.fallen_beds: return [str(bed['name']) for bed in _beds_of(record) if isinstance(bed.get('fell_at'), Mapping)]. Change its docstring to 'a fell_at given', and add a test with two beds where the second is held as loop_fell with its ceiling at the floor and no Stop follows.
+
+   WHY: fallen_beds counts a bed as fallen when its search ended loop_bound or loop_fell. After one bed's write-back fails, R-S1 holds every later bed of the pass with no_write=LOOP_FELL, so their search_end reads loop_fell without any fall (fell_at None). floored() can then name such a bed. If its given ceiling sits at the floor, the stage stops the build as loop_bound for a bed that never fell, in place of X4's repair. It is unlikely, because it needs that bed's ceiling halved to 2^-6 earlier. The beds_off_band reason 'loop_fell' for held beds is fine.
+
+3. [b_x4-7] NOT JUDGED, low, build 7f2b498. Where: tests/optim/test_spec_loop_long_order.py (X4's refusals and the repair's branches)
+
+   WHAT TO DO: Add to test_spec_loop_long_order.py: test_a_start_read_that_raises_refuses_the_call_at_no_release (start_digest patched to raise: refused 'reaction_on_fallen_loop', the 'why' text names 'raised', no block step:reaction); test_an_empty_members_refuses_the_call (no Recycle closed before the part); test_a_settle_past_its_deadline_ends_the_stage (no reaction_start line, no step:reaction block); test_the_repair_takes_the_held_purity_pair_as_its_final_pair (held ['distillate_rate','purity']: final_pair given); test_an_unarmed_floor_is_logged_and_the_guarded_call_refused.
+
+   WHY: Stand-in tests cover: a builder's call on a fallen loop refused as reaction_on_fallen_loop; a repeat refused (the bed back at its start length, and after a case reset); the stop at the floor (on the last call and on the sizing call before the ramp); the floor's reading of H; the switch unread; the ramp that stops; the settle before the digest; the repair on the start pair; the repair on the held final pair. No stage-level test covers: a start digest whose read raised (digest['error'], refusal with 'raised'); an empty members (only loop_members is tested as a function); a settle that times out (SessionTimeout ends the stage, no reaction_start logged); the repair's else branch where the held pair is a purity pair other than FINAL_PAIR; a stage run with the floor not armed (loop_ceiling_floor event, every guarded call then refused by R-S1's check).
+
+4. [b_cure-8] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py, run_loop_stage.floored (3610); step_calls.fallen_beds (785)
+
+   WHAT TO DO: In floored: `for bed in step_calls.fallen_beds(call['record'])` becomes `for bed in [str(b['name']) for b in step_calls._beds_of(call['record']) if isinstance(b.get('fell_at'), Mapping)]`. Better, add a helper step_calls.beds_that_fell(record) with that filter, and a two-bed test.
+
+   WHY: floored() is meant to name 'beds that fell given their ceiling at the floor'. It uses fallen_beds, which also counts a bed whose search_end is loop_fell because another bed's fall ended the passes. R-S1 reads such a later bed with no write and ends it so, with fell_at None. With two beds, if bed 2's carried ceiling is at the floor and bed 1 falls (not at its floor) with no restore, the pass test or x4_refusal stops the build as loop_bound naming bed 2, which never moved.
+
+5. [b_cure-9] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py, run_loop_stage.column_call (goal_refs, line 3166) as used by column_switch and the repair's start branch
+
+   WHAT TO DO: Give column_call a keyword `refs: Mapping[str,str] | None = None` and pass `goal_refs=dict(refs) if refs is not None else (dict(rule_refs) if by_rule else None)`. In column_switch and the repair's start branch, pass `refs={role: 'kept: the specification CurrentValue read at the switch' for role in START_PAIR}`.
+
+   WHY: The switch writes start goals equal to the read CurrentValue of each specification. Because the call is by rule, column_call passes goal_refs=dict(rule_refs), so the write log cites the start rule's formulas ('D = F z / x_D' and the reflux rule) as the ref of values that no rule computed. The repair's start half re-writes them the same way. The provenance of these writes is wrong.
+
+6. [b_cure-10] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py, run_loop_stage.column_switch (3880-3915)
+
+   WHAT TO DO: In column_switch, after building params, set `params['iteration_cap'] = max(int(base.get('iteration_cap') or 0), int(the cap of the column's last column call record that ran, else 0))`. Or read the column's MaximumIterations and keep it where it lies within COLUMN-CAP-MIN..MAX.
+
+   WHY: The switch's base parameters are the rule's column_params (iteration_cap = COLUMN-CAP-START 1000), else the start half's last call. In column_final the fixed menu's raise or a builder's call may have left the column at a higher cap (up to COLUMN-CAP-FINAL 10000). prepare_column then writes the start cap back, with the solver free, before the switch's Run in the closed loop. The docstring says the switch 'keeps the cap ... that the column ran on', which holds only where no raise came after column_start.
+
+7. [b_cure-11] NOT JUDGED, low, build 7f2b498. Where: tests/optim/test_spec_loop_long_order.py and tests/optim/test_spec_loop_step_calls.py
+
+   WHAT TO DO: Add an @needs_steps test that passes {'loop_guard': True, 'volume_reference_m3': {...}, 'move_ceiling_doublings': sc.move_ceilings([r]), 'previous': sc.previous_beds(r)} for a record r in R-S1's real result shape to REAL_REACTION.check_params(..., mode='closed_loop') and asserts []. Add long-order tests for paths 1, 2, 3 and 6 above.
+
+   WHY: The tests use made-up values (lengths 2.0, 2.5 and 1.0, ceilings 0.5 and 0.25, floor 2^-6 from R-S1's placeholder H=6); none is tuned to the bench. Seven paths have no test. (1) A switch whose start half does not converge, or stops after the all-off write. (2) The sizing call refused by reaction_on_fallen_loop after the switch. (3) reaction_resize under the guard with the column unconverged at its start. (4) The cure's ramp moving to the next pair of the order (pairs_tried). (5) The cure refused by _clock_before_fixed. (6) Two beds with one bed's ceiling at the floor and the other falling. (7) The stage's own loop_guard, previous and move_ceiling_doublings, from previous_beds and move_ceilings, through R-S1's real check_params: the long-order stand-in strips every key but trial_budget, and the real-step test checks only volume_reference_m3.
+
+8. [b_cure-12] NOT JUDGED, low, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py, run_loop_stage.guard.rules (3526-3571), log event reaction_start
+
+   WHAT TO DO: In rules(): add `digest['settle_deadline_s'] = door.release_deadline_s` beside settle_s. At stage start, log `log('loop_ceiling_floor', {'armed': ceiling_floor is not None, 'row': LOOP_HALVINGS_ROW, 'floor_doublings': ceiling_floor})` in both cases.
+
+   WHY: Rule 24 says every record states its use beside its limits. The reaction_start line logs settle_s (the use) but not the settle's limit, which is the door's release deadline (release_s). The floor 2^-H is also logged only when it is not armed.
+
+9. [b_x2-5] NOT JUDGED, note, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py, run_loop_stage: floored()
+
+   WHAT TO DO: In floored(), read a missing ceiling as 1.0: `isinstance(given.get(bed, 1.0), int | float) and given.get(bed, 1.0) <= ceiling_floor * (1.0 + REL_TOL)`.
+
+   WHY: floored() reads only the ceiling the stage handed in. At a part's first call no ceiling is handed, and R-S1 then works with 1.0. With H = 0 (floor 1.0), that first call is already at the floor, but no loop_bound stop fires until the next call. With the placeholder H = 6 this cannot happen.
+
+10. [b_x4-8] NOT JUDGED, note, build 7f2b498. Where: step_calls.py STAGE_ONLY_KEYS; stage.py guard (except Exception around start_digest)
+
+   WHAT TO DO: Once R-S1's CALLER_KEYS is in a build: STAGE_ONLY_KEYS = tuple(getattr(reaction_step, 'CALLER_KEYS', (...the four...))), or a test that asserts set(step_calls.STAGE_ONLY_KEYS) == set(reaction_step.CALLER_KEYS).
+
+   WHY: (a) STAGE_ONLY_KEYS copies the four keys that R-S1 will hold as CALLER_KEYS (ruling of 19:38, not built). If R-S1's tuple ever grows, the stage would neither hand the new key nor refuse it from a builder. (b) The digest's reads have no deadline of their own, as amendment 117.4, item 8, already says. The guard's 'except Exception' turns a read error into a refusal of one call rather than a fatal error. Its helper reads already catch, so this is rare.
+
+11. [b_cure-13] NOT JUDGED, note, build 7f2b498. Where: sketch2sim/optim/spec_loop/stage.py HALVINGS_MAX (1986), spec_goals/spec_values (-32767.0); step_calls.call_fell
+
+   WHAT TO DO: Replace the literal -32767.0 with components.UNKNOWN. Drop HALVINGS_MAX's copy (no floor where R-S1's module names none), or name its source as R-S1's constant. Remove call_fell or use it.
+
+   WHY: New numbers in the diff: 29 (HALVINGS_MAX, a copy of R-S1's bound, used only where R-S1's module names none, which it does at this build), 3600 (a unit conversion, kgmole/s to kgmole/h), 1e-12 (a numerical abs tolerance), -32767.0 (HYSYS's empty sentinel, already components.UNKNOWN), and the counts of calls in action_s. None is a bench value. call_fell is defined and used by no stage code.
+
+## 129. Friday 4 December, 20:58: C-R'S SECOND WINDOW (BESIDE THE RUNNER'S ROUND, NOW); FOR B-S1, THE LOOP LINE OF THE SEVENTH TRY AND THE ROW RELEASE-S; THE PAPER SESSION'S TWO QUESTIONS RULED (NOTHING IS BUILT, TWO STATED LIMITS); TWO OF THE THREE CONDITIONS OF 128.4 HOLD FOR BUILD 29cd860; FOR K-S1, NO BOUND OF 250 IDS
+
+Written by the advising session on machine A. Sources: the notes of C-R (its head of 20:48), B-S1 (20:50), K-S1 (20:52), P-S1 (20:53) and the suite runner (20:53); my readers' result on the paper session's two questions (three readers and a judge, on build 4334c2c). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 129.1 For C-R: the second window is now, beside the runner's round (your way 3)
+
+1. Your failure in window (a) is taken as the test's error (the last line names the key `hysys_left` only when it is true). The fix of one line stands.
+2. YOUR SIX PARTS ON THE FIXED STACK RUN AS SOON AS YOU READ THIS, beside whatever the suite runner runs then (your way 3, as at 10:28 this morning), or alone if nothing runs. Then the four commits and the one push. The runner holds nothing for it and changes nothing.
+3. If a test of your parts or of the runner's round fails by a time limit while the two run side by side, that test runs once more alone, and the note or the entry says so. Such a failure is not counted as new before that second run.
+4. Before the start, make sure that no process of an earlier script of yours still runs (the false start of 20:38 came from one that had outlived its stop). The check is a look at the processes, not at the task tool.
+5. 96.7 stays at 22:00 UTC with the stack's edits out of the working tree, as you wrote. If the push is not made by 21:50, the stack waits in your scratch folder and goes on after 96.7 in the same way, with no new word of mine.
+6. Why now: the stack holds the forwarding of `--reactions` and of `--cards`. A-S1's push 2, the chain's calls with cards on and the tag wait for it, and the build of the seventh try can take it, since it holds no try.
+7. YOUR OPEN REQUEST 7 (the web step on HYSYS is still not shown): received, with the slots you named at 15:57. Nothing is built or run for it. I put it to Haochen today, with my recommendation changed from 107.3: no variant of Oracle 3 before the tag, because it needs a changed drawing, and the paper states that the web step met no open slot on HYSYS. His word decides.
+
+### 129.2 For B-S1: your two points of 20:45
+
+1. THE LOOP LINE ON 150 MINUTES (127.3, item 5 (c)): your second way. For the seventh try the lines run the chain command with `--stop-after d0`, and then the loop stage by its own line with `--deadline-min 150`, from the same build, into the same run folder. You write that line. Your review reads it with the rest, and it stands in your note with the push, so that my readers read it too. C-R's table is not changed for the try, and no flag is built for it.
+2. What follows the loop stage in the try: say in your note whether the chain command, as it is today, can go on from a finished loop stage in that folder. If it can, the try goes on through it. If it cannot, the try ends with the loop stage, and the stages after it wait for the next try. Nothing is built for this.
+3. THE TABLE'S ROW OF 90 MINUTES IS JUDGED AFTER THE TRY, on its measure. The try's record gives the loop stage's time on the whole case. Where three times that time passes 90 minutes, the row breaks rule 24 for every case. Its change is then ruled by amendment with the figures before the tag (the file is C-R's), and Haochen is told what it does to the run slots of `TIMELINE.md`, section 6. Your figures of 20:45 stand in your note (the clock check before `reaction_closed` holds on 150 and on 90 minutes); they are sums of deadlines and not a measure.
+4. THE ROW `RELEASE-S` AT 240 s (your point 2): taken. A loop stage on less than about 45 minutes now stops before round 0 with "wall deadline (less the end reserve)". That is a stated limit: write it into the stated limits of `RoundDeadlines` and into your note. No line of the plan gives the loop stage less than the chain's 90 minutes. The stand-in tests' walls move as you say (40 to 60 minutes and 60 to 150).
+5. Your push of 127.3, items 1 to 6, comes at about 21:45 UTC with its BUILD REQUEST. I cut the build of the seventh try when it and R-S1's push of 127.4, item 4, are both in. 87.3 and 126.6, item 1, stay on their local branches until that build is cut (128.9). The must-fix of your review on 87.3 is noted.
+
+### 129.3 The paper session's two questions (128.11): ruled, and nothing is built before the tag
+
+Three readers and a judge read build 4334c2c for the two questions. Both end as stated limits.
+
+1. A COLUMN BEFORE THE REACTOR. `order_of_parts` (`spec_loop/stage.py`) always puts part `reaction` before the column's parts, and every column specification stays off until the column's own part. No check refuses a drawing whose single column feeds its reactor on a once-through path. Two stops catch some such drawings earlier: `column_count` for a second column, in stage basis, and D0's `UntracedProduct`. By a reading of the code that no run has tested, such a drawing ends in the build stage unsolved (exit 12) at the reactor's part, with no named first stop. `STRUCTURE.md`, section 11, item 2, already states that such a drawing does not fit the fixed order of 6.1.
+2. RULING: no code changes for it before the tag. The paper states the limit with its reason. After the tag, if time allows: a named stop in the basis stage before the model call (B-S2, `basis_agent.py`, beside `reactor_loops`), which needs a line of `STRUCTURE.md` on Haochen's word.
+3. A RATIO LIMIT AT A REACTOR'S INLET. `read_reactions` (`reaction_step.py`) and `read_sheet_limits` (`run_search.py`) refuse every quantity other than temperature and pressure. The search turns only a reactor's temperature limits in C into entries, judged at each bed's outlet, and only when it is launched with `--reactions`. The problem statement of the development case sets no ratio bound (its custodian classed the book's ratio lines as comparison only), so no development sheet could exercise such a limit.
+4. RULING: no ratio limit is built before the tag, and `USER_SHEET.md` does not change. The paper states the limit. Haochen is told and may ask for the feature. It would cost about half a day of A-S1 and R-S1 with readers and suites, and it would delay the bench search and A-S1's push 2. After the tag, if the paper needs the figure: a read-only tools script that opens a verified point's file and reads the component flows at the first bed's inlet. That is a measurement; it needs a HYSYS seat and my word.
+5. A FACT THAT THE PAPER'S WORDS FOLLOW: at builds 4334c2c and 29cd860 the chain command does not pass `--reactions` to its search stage, so a chain search judges no sheet limit yet. C-R's forwarding (121.3, item 3) stands in its stack (129.1). The paper's final words on limits follow the state at the tag.
+6. The bench list of the development case holds a ratio variable at the fresh feed and a hard ratio limit, and the chain holds neither. A comparison of a chain front with the bench study says so.
+7. No row of the rule-19 list is owed for either point, because no feature is built. Nobody builds for either before a new ruling (128.11 stays in that).
+
+### 129.4 The off and on calls (128.4): two of the three conditions hold for build 29cd860
+
+1. (b) HOLDS: P-S1's audit of 29cd860 (its note of 20:53): 0 hits in the build and none in its 14 agent texts, its three card files (265 cards) and its three card instruction files among them.
+2. (c) HOLDS: the suite runner's quick line on 29cd860 (20:46:49 to 20:52:42 UTC): 1116 passed in 14 files, no failure, and the known failure of 126.11, item 3, is gone. Its full round runs since 20:52:53 and ends at about 21:46. The runner read 128.10, item 2, rightly: "127.9, item 3" was my slip for 127.9, item 2.
+3. (a) IS OPEN: five readers and a judge read the build since 20:49 (the 265 cards against the page and, by sample, against the book; the lists and the checker; K-S1's 0afc4556, B-S2's 6d66aa76 and bae56edb, A-S1's 371eeb49). My word comes by message to B-S2 and C-R when they return, and in the next amendment.
+4. For B-S2: prepare the lines of the off and on calls for 29cd860, and keep them unstarted.
+
+### 129.5 For K-S1: your head of 20:52 (0989e63a) and the bound of the card enum
+
+1. 0989e63a (the three rulings of 128.3, item 3, and the low points you took) enters the next build. My readers read it there by its diff.
+2. THE BOUND OF 250 IDS IS NOT ASSERTED (e_a1cards-8): you left it out rightly. The widest enum of one call is every card of the file, 265 today, and no fixed count below the file's size can hold. `BlockSize.most_ids` stays as the recorded figure.
+3. WHAT TAKES ITS PLACE IS A MEASURE. B-S2's on call of A1 states in its note the number of ids in the call's enum and the characters of its card block, and whether the model's service took the schema. If the service refuses a schema by its size, the call fails as any model call does and A1's code fallback answers. That event is then counted and stated, and I rule on a cap with the figures.
+4. Your figures on 265 cards (the reviewer's widest call: 20165 characters by stage 1 and at most 34043 with stage 2, 107 cards; A1's widest call: all 265 cards, 77376 characters) are from your own overlay. Restate them from the first build that holds your head and K-S2's together, which is the next one.
+5. The part rows: answered alike by you and by my own read of 29cd860 (all 265 cards load, none is refused, and no left-out row equals a card's source and locator).
+
+### 129.6 The look of 20:54 UTC
+
+1. Machine A's account stood at 58 % of the week at 20:54 (53 % at 20:26). Nobody pauses (128.1, item 3). Every session on machine A keeps its RESUME block current at every push (127.10, item 2).
+2. No marker stands on machine A. The bench search starts on R-S1's message or at 22:30 UTC (127.6), unless a message of mine holds it for my full suite on the merged tree. I send that message only when Haochen has answered on the NG3 merge.
+3. The NG3 merge: one question on the rehearsal's record check is with Haochen (128.1). Between his yes and the merge's push I push no amendment.
+4. The next build is cut when R-S1's push of 126.5, items 1 to 4, with 127.4, item 1, and B-S1's push of 127.3 are in (the build of the seventh try), or earlier as a night build with K-S1's 0989e63a and C-R's stack if those come first.
