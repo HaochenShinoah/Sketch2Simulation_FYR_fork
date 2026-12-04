@@ -3091,12 +3091,13 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20 and 20:57; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57 and 21:04; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09.
   - IT STARTS AT THE FIRST OF TWO EVENTS: (i) R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; (ii) 22:30 UTC by the clock. Haochen's own word wins over both.
   - 126.7 (the readers' low points) IS BUILT AND PUSHED as `371eeb49` by 20:18:44, with a test run on machine A: 515 passed, 0 failed. Each point is taken or left with its reason (the section "126.7").
   - THE READERS' RULINGS ON 4334c2c (the message of 20:36) ARE BUILT AND PUSHED as `b3ad1c88` by 20:57:28, with a test run on machine A: 526 passed, 0 failed, in six files, and the two tests added last passed alone after them. Each point is taken or left with its reason (the section "The readers' rulings on the build 4334c2c").
+  - ONE POSSIBLE HOLD (the advising session's message of 21:04): if Haochen says yes to tonight's NG3 merge, the advising session runs its full suite on the merged tree with no marker standing (about 47 min), and it messages A-S1 at once to hold the start until its word. Until such a message, nothing changes: the start comes at the first of the two events.
   - At the start, before anything: no `HYSYS_IN_USE_*` marker anywhere, and no pytest of A-S1. It is no run of record. The start time goes into this note, pushed.
 - **HAND-OVER FOR A NEW ACCOUNT (amendment 127, item 4): what a successor needs to take up this search from this note alone.** Machine A's account may be used up at about midnight UTC, perhaps before the search ends.
   - THE RUN FOLDER: `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`. Its logs are in `runs\cs4_limits_1_logs`: `line.json` (the stored line), `checks.txt`, `started_by.txt` (the start time and the launcher's PID, written only at the start), `run.out.txt` and `run.err.txt` (the launcher's output), `watch_state.json` and `marker_copy.txt`.
@@ -3708,6 +3709,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 21:04 (Fri 4 Dec): A-S1's push of the 20:36 rulings is received; one possible hold of the bench search's start.**
+- The push enters the next build, cut at about 21:40 UTC, and the readers read it there by its diff. The calls with A1's cards on will run from a build that holds e_launch-1, never from an older one.
+- The bench search is unchanged: on R-S1's message or at 22:30 UTC. If Haochen says yes to tonight's NG3 merge, the advising session must run its full suite on the merged tree with no marker standing (about 47 minutes); it then messages A-S1 at once to hold the start until its word. Until such a message, nothing changes.
+- e_launch-3 stays the advising session's (amendment 128). No answer is owed.
 
 **The advising session's message of 20:36 (Fri 4 Dec): GO WITH CHANGES on the push of amendment 126, items 1, 2 and 4, from its readers' file on the build 4334c2c.**
 - One medium point to build now (e_launch-1): A1's record writes the cards switch's key only where the switch is given, with the old test's assertion changed and one new test. It must be in a build before any call with A1's cards on and before the tag.
