@@ -2248,3 +2248,34 @@ def test_a_call_of_reaction_reads_the_column_and_each_recycle_after_each_release
         assert sorted(r["recycle"] for r in e["recycles"]) == ["RCY-1", "RCY-2"]
         assert {"state", "ignored", "iterations"} <= set(e["recycles"][0])
         assert e["seconds"] >= 0
+
+
+def test_a_call_of_reaction_asks_its_block_for_the_reads_after_its_last_release(
+    long_chain,
+):
+    """Amendment 110, 110.2, items 2 and 3: a step of reaction asks its block for the
+    reads after its last release (``block.loop_state()``) and gets what the door logged
+    for that release, with the hold it follows, with no read of its own; at the call's
+    start, before any release, there is none (made up: the stand-in's step holds and
+    releases once in each call, then asks)."""
+    steps = long_chain.reaction_steps
+    plain = steps.run
+    seen = []
+
+    def run(block, *args, **kwargs):
+        before = block.loop_state()
+        block.hold()
+        block.release()
+        seen.append((before, block.loop_state()))
+        return plain(block, *args, **kwargs)
+
+    steps.run = run
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    after = [e for e in log if e.get("event") == "block_after_release"]
+    assert seen and len(seen) == len(after)
+    for (before, state), logged in zip(seen, after, strict=True):
+        assert before is None
+        assert {"hold", "column", "recycles", "seconds"} <= set(state)
+        assert {k: logged[k] for k in state} == state

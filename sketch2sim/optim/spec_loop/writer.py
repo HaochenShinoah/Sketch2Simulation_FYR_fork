@@ -1174,6 +1174,11 @@ class LoggedBlock:
         self.call_id, self.hold_no, self.calls = call_id, hold, 0
         self.after_release = after_release
         """The reads made after each release (:meth:`release`); None: none."""
+        self._last_loop: dict[str, Any] | None = None
+        """What the door logged as ``block_after_release`` for the block's last release,
+        as the log holds it (:meth:`loop_state`); None before the first release, after
+        a release that raised (its settle, its read-back or its reads) and after the
+        door's release at an error end, none of which logs reads."""
         self.pending: list[dict[str, Any]] = []
         """The block's write-log lines not yet in the log, in seq order: each with the
         ``proposal`` to read back (None when the line needs none) and its ``obj`` and
@@ -1218,6 +1223,7 @@ class LoggedBlock:
         if not self.hold_no:
             raise SessionError(f"block {self.label!r} holds no solver to release")
         hold, self.hold_no = self.hold_no, 0
+        self._last_loop = None  # a release that raises leaves no earlier state behind
         timing = self._settle_and_flush(
             release=True, event="block_release", hold=hold, read=read
         )
@@ -1238,17 +1244,31 @@ class LoggedBlock:
         door = self.door
         record: dict[str, Any] = {"label": self.label, "hold": hold}
         if self.basis_open:
-            door.log(
-                "block_after_release", {**record, "not_read": "a basis change is open"}
-            )
-            return
-        begun = door.clock()
-        try:
-            record.update(reads())
-        except Exception as error:  # noqa: BLE001 - reads only: logged, never raised
-            record["error"] = f"{type(error).__name__}: {error}"
-        record["seconds"] = round(door.clock() - begun, 3)
+            record["not_read"] = "a basis change is open"
+        else:
+            begun = door.clock()
+            try:
+                record.update(reads())
+            except Exception as error:  # noqa: BLE001 - reads only, logged
+                record["error"] = f"{type(error).__name__}: {error}"
+            record["seconds"] = round(door.clock() - begun, 3)
         door.log("block_after_release", record)
+        self._last_loop = json.loads(json.dumps(record, default=str))
+
+    def loop_state(self) -> dict[str, Any] | None:
+        """The reads after the block's last release (amendment 110, 110.2, item 2), as
+        the door logged them in ``block_after_release``: the hold whose release they
+        follow (``hold``), the column's state (``column``), each Recycle's
+        (``recycles``) and the seconds of the reads (``seconds``); a read that raised
+        gives ``error`` in their place, a release under an open basis change
+        ``not_read``. None where the block's opener asked for no reads, before the
+        block's first release, after a release that raised (its settle, its read-back
+        or its reads), and after the door's release at an error end. A later hold, a
+        wait or a solve with the solver free leaves it as it is: ``hold`` says which
+        release it follows. It reads nothing in HYSYS, and it gives a copy: a step's
+        change of it leaves the door's record as it was."""
+        kept = self._last_loop
+        return None if kept is None else json.loads(json.dumps(kept))
 
     def wait_idle(self) -> dict[str, Any]:
         """Wait, under the door's release deadline, until a solve that a write with the
