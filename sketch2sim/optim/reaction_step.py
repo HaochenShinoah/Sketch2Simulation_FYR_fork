@@ -188,7 +188,9 @@ HALVINGS_ROW = "BED-LOOP-HALVINGS-MAX"
 """The row of step_defaults.csv that gives H, so that a bed's move ceiling in mode ``closed_loop`` (:data:`CEILING_KEY`,
 and the ceiling that a fall leaves, :data:`LOOP_BOUND`) is never below 2**-H doublings of its length: a whole number
 from 0 to :data:`HALVINGS_MAX` (X2 of the panel's page of 4 Dec), a placeholder set from no measurement (the advising
-session's word of 16:58 UTC on 4 Dec, item 4). It is read only where the guard is on or a move ceiling is given."""
+session's word of 16:58 UTC on 4 Dec, item 4). ``check_params`` refuses a bad row only where the guard is on or a move
+ceiling is given (:func:`_reads_halvings`; a good row also bounds a given ceiling from below); a call reads it only
+with the guard on, for the ceiling that a fall leaves (the review of 5deffe2, nit 2)."""
 HALVINGS_MAX = 29
 """The largest H that the row BED-LOOP-HALVINGS-MAX may hold: a move of 2**-29 of a doubling changes a length by about
 1.3e-9 of it, more than :data:`READ_BACK_REL_TOL`; one of 2**-30 by about 6.5e-10, which a read-back cannot tell from
@@ -300,8 +302,9 @@ read past the limit bounds the search, and no length is left below it (:data:`PA
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
 (:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
 not whole, and the write of the bed's last whole length made it whole again or did not (:data:`LOOP_BOUND`,
-:data:`LOOP_FELL`); and, with the caller's ``previous``, ``held_short``: the bed reads as the last call left it, met
-short of its band, and nothing is written (:data:`HELD_SHORT`)."""
+:data:`LOOP_FELL`), also for a bed read with no write after such an end earlier in the call (its own search's, or
+the fall of the loop); and, with the caller's ``previous``, ``held_short``: the bed reads as the last call left it,
+met short of its band, and nothing is written (:data:`HELD_SHORT`)."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -768,8 +771,9 @@ def _halvings(rows: Mapping[str, Mapping[str, str]]) -> int:
 
 
 def _reads_halvings(params: Mapping[str, Any]) -> bool:
-    """Mode ``closed_loop``: whether the call reads the row BED-LOOP-HALVINGS-MAX, as it does where the guard is on
-    (:data:`GUARD_KEY`) or a move ceiling is given for a bed (:data:`CEILING_KEY`)."""
+    """Mode ``closed_loop``: whether ``check_params`` refuses a bad row BED-LOOP-HALVINGS-MAX, as it does where the
+    guard is on (:data:`GUARD_KEY`) or a move ceiling is given for a bed (:data:`CEILING_KEY`). A call reads the row
+    only with the guard on (the review of 5deffe2, nit 2)."""
     ceilings = params.get(CEILING_KEY)
     return params.get(GUARD_KEY) is True or (isinstance(ceilings, Mapping)
                                              and any(value is not None for value in ceilings.values()))
@@ -1525,7 +1529,8 @@ def _execute_closed_loop(
     search ended :data:`LOOP_BOUND` writes nothing more in the call: later passes read it and hold it there, so it makes
     at most two releases beyond its search (the trial that fell and its write-back). Where a bed's search ends
     :data:`LOOP_FELL`, nothing more is written for any bed: the later beds of the pass are read with no write, the
-    snapshot is read, every bed is reported not met, and the passes end ``loop_fell``, with the error None. Each bed's
+    snapshot is read, every bed is reported not met, none with a ``short_of_band`` (a bed sized earlier in that pass
+    keeps its own ``search_end``), and the passes end ``loop_fell``, with the error None. Each bed's
     result then carries :data:`GUARD_FIELDS`, and the result ``loop``: the guard, how the call ended (``whole`` or
     ``loop_fell``), the falls, the write-backs and the loop's reads after the step's last release (``at_end``, None
     where the call made none). The caller's :data:`CEILING_KEY` and :data:`PREVIOUS_KEY` go to each bed's sizing, with
@@ -1669,7 +1674,8 @@ def _execute_closed_loop(
             break  # no bed stands at another length, none off ran without a search, and the loop reads whole
     out = [{**b, "sizing_met": last[b["name"]]["met"] and not fell, "start_volume_m3": start[b["name"]],
             "trials": trials[b["name"]], "search_end": last[b["name"]]["search_end"],
-            "trial_budget": last[b["name"]]["trial_budget"], "short_of_band": last[b["name"]]["short_of_band"],
+            "trial_budget": last[b["name"]]["trial_budget"],
+            "short_of_band": None if fell else last[b["name"]]["short_of_band"],  # the review of 5deffe2, nit 1
             "volume_cap_m3": last[b["name"]]["volume_cap_m3"],
             **({key: last[b["name"]][key] for key in GUARD_FIELDS} if guard else {})}
            for b in snapshot]

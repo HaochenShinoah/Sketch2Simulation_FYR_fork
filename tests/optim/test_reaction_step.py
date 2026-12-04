@@ -3408,8 +3408,9 @@ def test_a_move_ceiling_given_for_a_bed_clips_each_step_of_its_search_with_or_wi
 
 def test_the_move_ceiling_clips_the_reach_and_the_secant_step_of_the_search() -> None:
     """X2: on an exit that climbs 4 K per doubling from 9 K short of the band's centre, the search with a ceiling of a
-    quarter of a doubling steps an eighth, then a quarter at every step (the reach and the secant step asked for more),
-    and its budget of six ends it; without the ceiling it reaches the band in five steps."""
+    quarter of a doubling steps an eighth, then a quarter at every step (the second asked for a quarter, the reach; from
+    the third on, the reach and the secant step asked for more), and its budget of six ends it; without the ceiling it
+    reaches the band in five steps."""
     tried = []
 
     def trial(x):
