@@ -9,6 +9,7 @@ import json
 import math
 import tokenize
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -1053,8 +1054,8 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
                                     "beds", "met"}
     assert all(set(b) == BUILD_BED_KEYS | added for b in built["result"]["beds"])
     result = loop["result"]
-    assert set(result) == {"mode", "set_name", "target", "band_K", "max_passes", "passes", "settled", "beds",
-                           "sizings_met", "met"}
+    assert set(result) == {"mode", "set_name", "target", "band_K", "max_passes", "passes", "passes_end", "time_stop",
+                           "settled", "beds", "sizings_met", "met"}
     assert all(set(b) == LOOP_BED_KEYS | added for b in result["beds"])
     for p in result["passes"]:
         assert set(p) == {"pass", "beds", "trials", "off", "after"}
@@ -1904,6 +1905,7 @@ def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_closed_lo
             result = record["result"]
             assert not result["met"] and not result["settled"] and not result["sizings_met"]
             assert len(result["passes"]) == 1 and len(result["beds"]) == len(beds)
+            assert result["passes_end"] == "no_base_component" and result["time_stop"] is None
             for bed in result["beds"]:
                 assert not bed["met"] and not bed["sizing_met"] and bed["search_end"] == rs.NO_BASE
                 assert len(bed["trials"]) == 1, (beds, T, bed["name"])
@@ -1987,3 +1989,103 @@ def test_a_plateau_read_with_noise_still_levels_off() -> None:
     x = [t["conversion"] for t in bed["trials"] if t["known"]][:3]
     assert x[2] - x[1] > x[1] - x[0] and x[2] - x[1] < (1.0 - _full()) / 10.0
     assert record["ok"] and bed["met"] and bed["short_of_band"] == "conversion_levelling_off"
+
+
+# -- (q2) of amendment 82, 82.4: the passes of mode closed_loop count in the caller's clock ---------------------------
+
+
+@pytest.mark.parametrize("left", [1.0, -1.0, float("-inf"), -32767.0])
+def test_a_closed_loop_whose_time_left_does_not_hold_a_further_pass_stops_before_it(left: float) -> None:
+    """Each trial is a release with every loop closed, so each pass counts in the caller's clock. With a clock that
+    moves 10 s at each reading and a door that gives 1 s left, the first pass runs (no pass is measured before it) and
+    the second does not start: the result is read from the first pass's snapshot, and it says why the passes ended.
+    A reading past the deadline (below 0, -inf, or the value HYSYS uses for empty) stops it the same way."""
+    _hysys, block = _built_loop()
+    block.door = SimpleNamespace(time_left=lambda: left)
+    ticks = iter(range(0, 10_000, 10))
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),), mode="closed_loop",
+                    clock=lambda: float(next(ticks)))
+    assert record["error"] is None, record["error"]
+    result = record["result"]
+    margin = float(rs.load_defaults()[rs.PASS_TIME_ROW]["value"])
+    assert len(result["passes"]) == 1 and result["passes"][0]["off"] == ["Bed-A"]
+    assert result["passes_end"] == "time_left" and not result["settled"] and not record["ok"]
+    stop = result["time_stop"]
+    assert (stop["before_pass"], stop["time_left_s"], stop["margin"]) == (2, left, margin)
+    assert stop["longest_pass_s"] == 10.0 and stop["needed_s"] == margin * 10.0 and "longest_pass_s" not in result
+
+
+def test_a_closed_loop_with_time_enough_or_no_clock_on_the_door_runs_its_passes_and_names_how_they_ended() -> None:
+    """A door with no ``time_left``, one whose ``time_left`` is not a function, one whose ``time_left`` gives no number
+    (None, nan), and one with time enough: the same
+    passes, settled, and the same result (it holds no reading of the clock). A cap of one pass that leaves a bed off
+    ends by the cap."""
+    first = None
+    for door in (None, SimpleNamespace(time_left=None), SimpleNamespace(time_left=lambda: None),
+                 SimpleNamespace(time_left=lambda: float("nan")), SimpleNamespace(time_left=lambda: 1e9)):
+        _hysys, block = _built_loop()
+        if door is not None:
+            block.door = door
+        record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(LOOP_LIMIT),), mode="closed_loop")
+        result = record["result"]
+        assert record["ok"] and result["passes_end"] == "settled" and result["time_stop"] is None, door
+        assert len(result["passes"]) >= 2 and (first is None or result == first), door
+        first = result
+    _hysys, block = _built_loop()
+    one = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {"trial_budget": 12}, limits=(limit(LOOP_LIMIT),),
+                 mode="closed_loop", max_passes=1)
+    assert one["result"]["passes_end"] == "max_passes" and not one["result"]["settled"]
+
+
+def test_the_pass_time_row_is_checked_in_mode_closed_loop_only() -> None:
+    rows = rs.load_defaults()
+    d0, rxn = h.d0_record(TWO_BEDS), [h.reaction()]
+    assert rs.check_params({}, d0, rxn, defaults=rows, mode="closed_loop") == []
+    assert float(rows[rs.PASS_TIME_ROW]["value"]) >= rs.PASS_TIME_MIN == 3.0
+    for value in ("2.9", "0", "", "nan", "three"):
+        bad = {**rows, rs.PASS_TIME_ROW: {**rows[rs.PASS_TIME_ROW], "value": value}}
+        assert any(rs.PASS_TIME_ROW in p for p in rs.check_params({}, d0, rxn, defaults=bad, mode="closed_loop")), value
+        assert not any(rs.PASS_TIME_ROW in p for p in rs.check_params({}, d0, rxn, defaults=bad)), value
+    missing = {k: v for k, v in rows.items() if k != rs.PASS_TIME_ROW}
+    assert any(rs.PASS_TIME_ROW in p for p in rs.check_params({}, d0, rxn, defaults=missing, mode="closed_loop"))
+    record = rs.run(h.FakeBlock(LoopFake(TWO_BEDS)), d0, rxn, {}, defaults=missing, mode="closed_loop")
+    assert record["error"]["class"] == "refused" and record["result"] is None
+
+
+# -- amendment 85, 85.4, item 5: met is never true for an empty list of beds ----------------------------------------
+
+
+@pytest.mark.parametrize("mode", rs.MODES)
+def test_a_d0_record_with_no_plug_flow_bed_is_refused_by_name_before_any_call_and_is_never_met(mode) -> None:
+    """A D0 record whose reactor holds no plug-flow bed: ``check_params`` names the stop ``no_plug_flow_bed``, and
+    ``run`` refuses by it before any call, in both modes, with no result, so nothing reads ``met`` on an empty list."""
+    d0 = h.d0_record([])
+    assert rs.reactor_beds(d0) == {}
+    problems = rs.check_params({}, d0, [h.reaction()], mode=mode)
+    assert any(p.startswith(rs.NO_BED + ":") for p in problems), problems
+    block = h.FakeBlock(h.fake(ONE_BED))
+    record = rs.run(block, d0, [h.reaction()], {}, mode=mode)
+    assert record["error"]["class"] == "refused" and record["error"]["case_changed"] is False
+    assert any(p.startswith(rs.NO_BED + ":") for p in record["error"]["problems"])
+    assert record["result"] is None and record["ok"] is False and block.log == []
+
+
+def test_a_reactor_with_an_empty_list_of_beds_stops_by_name_and_more_than_one_reactor_still_stops() -> None:
+    """The step's own guard, behind ``check_params``: a reactor that would come with an empty list of beds stops by
+    ``no_plug_flow_bed``; two reactors stop as before; one reactor with its beds passes."""
+    assert rs._one_reactor(h.d0_record(TWO_BEDS)) == ("RX-9", tuple(rs.reactor_beds(h.d0_record(TWO_BEDS))["RX-9"]))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rs, "reactor_beds", lambda d0_record: {"RX-9": ()})
+        with pytest.raises(rs.ReactionStepError) as stop:
+            rs._one_reactor(h.d0_record(ONE_BED))
+        assert stop.value.problems[0].startswith(rs.NO_BED + ":")
+        patch.setattr(rs, "reactor_beds", lambda d0_record: {})
+        with pytest.raises(rs.ReactionStepError) as stop:
+            rs._one_reactor(h.d0_record(ONE_BED))
+        assert stop.value.problems[0].startswith(rs.NO_BED + ":")
+    two = h.d0_record(ONE_BED)
+    two["completion"]["substitute_units"].append({**h.d0_record([("Bed-Q", "Feed-Q", "Out-Q")], unit_id="RX-8")[
+        "completion"]["substitute_units"][0]})
+    with pytest.raises(rs.ReactionStepError, match="one reactor at a time"):
+        rs._one_reactor(two)
+

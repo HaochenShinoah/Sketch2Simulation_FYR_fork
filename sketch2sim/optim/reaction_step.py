@@ -50,7 +50,11 @@ Mode ``closed_loop`` ("size on the closed loop") builds nothing: on the set and 
 that mode ``build`` made, it repeats the bed-by-bed sizing in passes until no bed is off
 its band, at most ``max_passes`` passes (the row BED-PASSES-MAX of step_defaults.csv
 unless the caller sets fewer). Sizing a later bed can move an earlier bed's outlet: that
-is why the passes repeat. A bed met short of its band at its sizing is off its band at the
+is why the passes repeat. Each trial is a release with every loop closed, so the passes
+count in the caller's clock: where the caller's door gives the seconds left (``time_left``),
+a further pass starts only where they hold the row BED-PASS-TIME-MARGIN (rule 24) times the
+longest pass so far; the result's ``passes_end`` says how the passes ended. A bed met
+short of its band at its sizing is off its band at the
 snapshot when its exit has since moved by more than BED-SIZE-TOL-K, when it no longer lies
 short of its band inside its limit, or when its base component's conversion has fallen by
 more than 1 - BED-CONV-FULL (a richer feed may let more volume bring the exit closer). A bed
@@ -113,12 +117,24 @@ MODES = ("build", "closed_loop")
 CLOSED_LOOP_KEYS = ("trial_budget",)
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget."""
 PASSES_ROW = "BED-PASSES-MAX"
+PASS_TIME_ROW = "BED-PASS-TIME-MARGIN"
+"""The row of step_defaults.csv that gives how many times its longest pass so far the time left must hold before mode
+``closed_loop`` starts a further pass: at least :data:`PASS_TIME_MIN` (rule 24)."""
+PASS_TIME_MIN = 3.0
+"""Rule 24: every budget, cap and deadline is a safety net of at least three times the measured need."""
+PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left")
+"""How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
+pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
+passes reached with a bed off; or the time left (the caller's door's ``time_left``) did not hold a further pass."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
 USED_UP = "used_up_by_an_earlier_bed"
 NO_BASE = "no_base_component_reaches_the_reactor"
 FIRST_BASE_ABSENT = "first_base_component_absent"
+NO_BED = "no_plug_flow_bed"
+"""The named stop where the D0 record holds no plug-flow bed of a reactor: ``met`` is never true for an empty list
+of beds (amendment 85, 85.4, item 5), so the step refuses or stops by this name instead of judging no bed."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
@@ -471,6 +487,19 @@ def reactor_beds(d0_record: Mapping[str, Any]) -> dict[str, tuple[Bed, ...]]:
     return out
 
 
+def _one_reactor(d0_record: Mapping[str, Any]) -> tuple[str, tuple[Bed, ...]]:
+    """The one reactor the step takes, with its beds in flow order. A named stop where the D0 record holds more than
+    one reactor, or no plug-flow bed (:data:`NO_BED`: ``met`` is never true for an empty list of beds)."""
+    groups = reactor_beds(d0_record)
+    if len(groups) > 1:
+        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
+    if not groups or not any(groups.values()):
+        raise ReactionStepError(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true "
+                                "for an empty list of beds)")
+    [(unit_id, beds)] = groups.items()
+    return unit_id, beds
+
+
 def load_defaults(path: str | Path = DEFAULTS_PATH) -> dict[str, dict[str, str]]:
     with open(path, newline="", encoding="utf-8") as handle:
         rows = {row["id"]: row for row in csv.DictReader(handle)}
@@ -516,6 +545,38 @@ def _passes_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
     return int(cap)
 
 
+def _pass_time_margin(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-PASS-TIME-MARGIN: a number of at least :data:`PASS_TIME_MIN` (rule 24); a named stop where it
+    holds none."""
+    try:
+        margin = float(rows[PASS_TIME_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {PASS_TIME_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(margin) and margin >= PASS_TIME_MIN):
+        raise ReactionStepError(f"step_defaults.csv row {PASS_TIME_ROW}: {margin!r} is not a number of at least "
+                                f"{PASS_TIME_MIN:g} (rule 24)")
+    return margin
+
+
+def _time_left(io: Any) -> Callable[[], Any] | None:
+    """The caller's clock for mode ``closed_loop``: the door's ``time_left`` (a function that gives the seconds left
+    before the caller's deadline), where the caller's door holds one; else None (no pass is held back for time)."""
+    fn = getattr(getattr(io.block, "door", None), "time_left", None)
+    return fn if callable(fn) else None
+
+
+def _seconds_left(time_left: Callable[[], Any]) -> float | None:
+    """The seconds left that the door's ``time_left`` gives: any number, a negative one or -inf past the deadline;
+    None where it gives no number (or nan), and then no pass is held back for time. An error of ``time_left`` itself
+    is the caller's and ends the step as any error does."""
+    value = time_left()
+    try:
+        left = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(left) else left
+
+
 def _trace(rows: Mapping[str, Mapping[str, str]]) -> float:
     """The row BED-BASE-TRACE: a mole fraction from 0 up to 1, 1 not included; a named stop where it holds none."""
     try:
@@ -537,7 +598,8 @@ def check_params(
     ``segments``, each optional) and ``trial_budget``; a value left out keeps HYSYS's own
     or takes the first-volume rule. Mode ``closed_loop``: ``params`` holds only
     ``trial_budget`` (each bed keeps its geometry); ``max_passes``, set by the caller's
-    part, is a whole number from 1 to the row BED-PASSES-MAX. A ``trial_budget`` from 1 to
+    part, is a whole number from 1 to the row BED-PASSES-MAX; the row BED-PASS-TIME-MARGIN
+    must hold a number of at least 3 (rule 24). A ``trial_budget`` from 1 to
     the row BED-TRIALS-MAX is valid; one below the row BED-TRIALS-MIN is raised to it when
     the step runs (:func:`_budget`)."""
     rows = load_defaults() if defaults is None else defaults
@@ -559,6 +621,10 @@ def check_params(
                 problems.append(f"max_passes: {max_passes!r} is not a whole number from 1 to {cap} (row {PASSES_ROW})")
         except ReactionStepError as error:
             problems += list(error.problems)
+        try:
+            _pass_time_margin(rows)
+        except ReactionStepError as error:
+            problems += list(error.problems)
     for row_reader in (_trace, _budget_min):
         try:
             row_reader(rows)
@@ -566,7 +632,8 @@ def check_params(
             problems += list(error.problems)
     beds = {b.name for group in reactor_beds(d0_record).values() for b in group}
     if not beds:
-        problems.append("the D0 record holds no plug-flow bed")
+        problems.append(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true for an "
+                        "empty list of beds)")
     for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
         if name not in beds:
             problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
@@ -834,7 +901,9 @@ def run(
     """The step (STRUCTURE.md section 8). Returns the record of STRUCTURE.md 4.6 (``step``, ``params``, ``result``,
     ``ok``, ``seconds``, ``error``); the caller writes it. ``mode`` (fixed by the caller's part): ``build`` builds
     the set and sizes the beds; ``closed_loop`` sizes the existing beds in passes, at most ``max_passes`` (default:
-    the row BED-PASSES-MAX). ``ok`` is the result's ``met``. After an error the step ends an open basis change and
+    the row BED-PASSES-MAX), a further pass only where the seconds left that the caller's door gives (``time_left``)
+    hold the row BED-PASS-TIME-MARGIN times the longest pass so far (``clock``). ``ok`` is the result's ``met``.
+    After an error the step ends an open basis change and
     releases a held solver; ``error.case_changed`` says that the case may hold writes of the step (a value put, or
     the reaction set that mode build added and the reactions after it; counted before the call, since a call that
     raises may still have acted: reset it to the checkpoint), and ``error.fatal`` that the case cannot be used
@@ -854,7 +923,8 @@ def run(
     try:
         if mode == "closed_loop":
             cap = _passes_cap(rows) if max_passes is None else int(max_passes)
-            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap, progress)
+            record["result"] = _execute_closed_loop(io, d0_record, reactions, params, limits, rows, cap, progress,
+                                                    clock=clock)
         else:
             record["result"] = _execute(io, d0_record, reactions, params, limits, rows, progress)
         record["ok"] = bool(record["result"]["met"])
@@ -875,10 +945,7 @@ def _execute(
     io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
     limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], progress: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    groups = reactor_beds(d0_record)
-    if len(groups) != 1:
-        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
-    [(unit_id, beds)] = groups.items()
+    unit_id, beds = _one_reactor(d0_record)
     laws = [build_law(r) for r in reactions]
     order = list(d0_record["component_order"])
     set_name = _set_name(unit_id)
@@ -1038,27 +1105,31 @@ def _execute(
         "first_release": timing,
         "target": None if target is None else asdict(target),
         "beds": results,
-        "met": all(r["met"] for r in results),
+        "met": bool(results) and all(r["met"] for r in results),
     }
 
 
 def _execute_closed_loop(
     io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
     limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], cap: int,
-    progress: dict[str, list[dict[str, Any]]] | None = None,
+    progress: dict[str, list[dict[str, Any]]] | None = None, *, clock: Callable[[], float] = time.monotonic,
 ) -> dict[str, Any]:
     """Mode ``closed_loop``: the set and the beds that mode ``build`` made are read (nothing is built); then passes of
     the bed-by-bed sizing in flow order, each bed from its present length with the same trial search, band and
     budget as mode ``build``; after each pass every bed is read again (the snapshot); another pass while a bed is off
     its band, at most ``cap`` passes, and none after a pass in which every bed ended
     ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent`` (it wrote nothing, so no later pass
-    reads otherwise; its beds stay off). The last snapshot is the result. Each finished pass, and each trial as it is
-    made, also goes into ``progress``, which the record keeps when an error ends the step."""
+    reads otherwise; its beds stay off). The passes count in the caller's clock: where the caller's door gives the
+    seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
+    BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
+    closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
+    ``time_stop`` names the seconds left and needed where the time left ended them; no other reading of the clock
+    goes into the result, so the same calls give the same result through any door. Each finished pass, and each
+    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step."""
     progress = {"passes": [], "trials": []} if progress is None else progress
-    groups = reactor_beds(d0_record)
-    if len(groups) != 1:
-        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
-    [(unit_id, beds)] = groups.items()
+    margin = _pass_time_margin(rows)
+    time_left = _time_left(io)
+    unit_id, beds = _one_reactor(d0_record)
     laws = [build_law(r) for r in reactions]
     order = list(d0_record["component_order"])
     set_name = _set_name(unit_id)
@@ -1090,7 +1161,16 @@ def _execute_closed_loop(
     trials: dict[str, list[dict[str, Any]]] = {bed.name: [] for bed in beds}
     start: dict[str, Any] = {}
     snapshot: list[dict[str, Any]] = []
+    passes_end, time_stop, longest = "max_passes", None, 0.0
     for k in range(1, cap + 1):
+        if k > 1 and time_left is not None:  # the passes count in the caller's clock
+            left = _seconds_left(time_left)
+            if left is not None and left < margin * longest:
+                passes_end = "time_left"
+                time_stop = {"before_pass": k, "time_left_s": left, "longest_pass_s": longest, "margin": margin,
+                             "needed_s": margin * longest}
+                break
+        began = clock()
         sized = []
         reacted = False
         for bed in beds:
@@ -1131,8 +1211,13 @@ def _execute_closed_loop(
             "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
         })
         progress["passes"].append(passes[-1])
-        if not off or all(s["search_end"] in (NO_BASE, FIRST_BASE_ABSENT) for s in sized):
-            break  # settled; or no bed could be read reacting, and this pass wrote nothing: none after it reads otherwise
+        longest = max(longest, clock() - began)
+        if not off:
+            passes_end = "settled"
+            break
+        if all(s["search_end"] in (NO_BASE, FIRST_BASE_ABSENT) for s in sized):
+            passes_end = "no_base_component"
+            break  # no bed could be read reacting, and this pass wrote nothing: none after it reads otherwise
     out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]],
             "search_end": last[b["name"]]["search_end"], "trial_budget": last[b["name"]]["trial_budget"],
             "short_of_band": last[b["name"]]["short_of_band"]}
@@ -1144,10 +1229,12 @@ def _execute_closed_loop(
         "band_K": 2 * tol,
         "max_passes": cap,
         "passes": passes,
+        "passes_end": passes_end,
+        "time_stop": time_stop,
         "settled": not passes[-1]["off"],
         "beds": out,
-        "sizings_met": all(b["sizing_met"] for b in out),
-        "met": all(b["met"] for b in out),
+        "sizings_met": bool(out) and all(b["sizing_met"] for b in out),
+        "met": bool(out) and all(b["met"] for b in out),
     }
 
 
