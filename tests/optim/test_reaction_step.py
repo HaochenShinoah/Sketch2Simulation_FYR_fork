@@ -2050,3 +2050,42 @@ def test_the_pass_time_row_is_checked_in_mode_closed_loop_only() -> None:
     assert any(rs.PASS_TIME_ROW in p for p in rs.check_params({}, d0, rxn, defaults=missing, mode="closed_loop"))
     record = rs.run(h.FakeBlock(LoopFake(TWO_BEDS)), d0, rxn, {}, defaults=missing, mode="closed_loop")
     assert record["error"]["class"] == "refused" and record["result"] is None
+
+
+# -- amendment 85, 85.4, item 5: met is never true for an empty list of beds ----------------------------------------
+
+
+@pytest.mark.parametrize("mode", rs.MODES)
+def test_a_d0_record_with_no_plug_flow_bed_is_refused_by_name_before_any_call_and_is_never_met(mode) -> None:
+    """A D0 record whose reactor holds no plug-flow bed: ``check_params`` names the stop ``no_plug_flow_bed``, and
+    ``run`` refuses by it before any call, in both modes, with no result, so nothing reads ``met`` on an empty list."""
+    d0 = h.d0_record([])
+    assert rs.reactor_beds(d0) == {}
+    problems = rs.check_params({}, d0, [h.reaction()], mode=mode)
+    assert any(p.startswith(rs.NO_BED + ":") for p in problems), problems
+    block = h.FakeBlock(h.fake(ONE_BED))
+    record = rs.run(block, d0, [h.reaction()], {}, mode=mode)
+    assert record["error"]["class"] == "refused" and record["error"]["case_changed"] is False
+    assert any(p.startswith(rs.NO_BED + ":") for p in record["error"]["problems"])
+    assert record["result"] is None and record["ok"] is False and block.log == []
+
+
+def test_a_reactor_with_an_empty_list_of_beds_stops_by_name_and_more_than_one_reactor_still_stops() -> None:
+    """The step's own guard, behind ``check_params``: a reactor that would come with an empty list of beds stops by
+    ``no_plug_flow_bed``; two reactors stop as before; one reactor with its beds passes."""
+    assert rs._one_reactor(h.d0_record(TWO_BEDS)) == ("RX-9", tuple(rs.reactor_beds(h.d0_record(TWO_BEDS))["RX-9"]))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rs, "reactor_beds", lambda d0_record: {"RX-9": ()})
+        with pytest.raises(rs.ReactionStepError) as stop:
+            rs._one_reactor(h.d0_record(ONE_BED))
+        assert stop.value.problems[0].startswith(rs.NO_BED + ":")
+        patch.setattr(rs, "reactor_beds", lambda d0_record: {})
+        with pytest.raises(rs.ReactionStepError) as stop:
+            rs._one_reactor(h.d0_record(ONE_BED))
+        assert stop.value.problems[0].startswith(rs.NO_BED + ":")
+    two = h.d0_record(ONE_BED)
+    two["completion"]["substitute_units"].append({**h.d0_record([("Bed-Q", "Feed-Q", "Out-Q")], unit_id="RX-8")[
+        "completion"]["substitute_units"][0]})
+    with pytest.raises(rs.ReactionStepError, match="one reactor at a time"):
+        rs._one_reactor(two)
+

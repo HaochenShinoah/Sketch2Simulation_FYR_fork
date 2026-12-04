@@ -132,6 +132,9 @@ BUDGET_MIN_ROW = "BED-TRIALS-MIN"
 USED_UP = "used_up_by_an_earlier_bed"
 NO_BASE = "no_base_component_reaches_the_reactor"
 FIRST_BASE_ABSENT = "first_base_component_absent"
+NO_BED = "no_plug_flow_bed"
+"""The named stop where the D0 record holds no plug-flow bed of a reactor: ``met`` is never true for an empty list
+of beds (amendment 85, 85.4, item 5), so the step refuses or stops by this name instead of judging no bed."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
@@ -484,6 +487,19 @@ def reactor_beds(d0_record: Mapping[str, Any]) -> dict[str, tuple[Bed, ...]]:
     return out
 
 
+def _one_reactor(d0_record: Mapping[str, Any]) -> tuple[str, tuple[Bed, ...]]:
+    """The one reactor the step takes, with its beds in flow order. A named stop where the D0 record holds more than
+    one reactor, or no plug-flow bed (:data:`NO_BED`: ``met`` is never true for an empty list of beds)."""
+    groups = reactor_beds(d0_record)
+    if len(groups) > 1:
+        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
+    if not groups or not any(groups.values()):
+        raise ReactionStepError(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true "
+                                "for an empty list of beds)")
+    [(unit_id, beds)] = groups.items()
+    return unit_id, beds
+
+
 def load_defaults(path: str | Path = DEFAULTS_PATH) -> dict[str, dict[str, str]]:
     with open(path, newline="", encoding="utf-8") as handle:
         rows = {row["id"]: row for row in csv.DictReader(handle)}
@@ -616,7 +632,8 @@ def check_params(
             problems += list(error.problems)
     beds = {b.name for group in reactor_beds(d0_record).values() for b in group}
     if not beds:
-        problems.append("the D0 record holds no plug-flow bed")
+        problems.append(f"{NO_BED}: the D0 record holds no plug-flow bed of a reactor (met is never true for an "
+                        "empty list of beds)")
     for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
         if name not in beds:
             problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
@@ -928,10 +945,7 @@ def _execute(
     io: _Steps, d0_record: Mapping[str, Any], reactions: Sequence[Reaction], params: Mapping[str, Any],
     limits: Sequence[Limit], rows: Mapping[str, Mapping[str, str]], progress: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    groups = reactor_beds(d0_record)
-    if len(groups) != 1:
-        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
-    [(unit_id, beds)] = groups.items()
+    unit_id, beds = _one_reactor(d0_record)
     laws = [build_law(r) for r in reactions]
     order = list(d0_record["component_order"])
     set_name = _set_name(unit_id)
@@ -1091,7 +1105,7 @@ def _execute(
         "first_release": timing,
         "target": None if target is None else asdict(target),
         "beds": results,
-        "met": all(r["met"] for r in results),
+        "met": bool(results) and all(r["met"] for r in results),
     }
 
 
@@ -1115,10 +1129,7 @@ def _execute_closed_loop(
     progress = {"passes": [], "trials": []} if progress is None else progress
     margin = _pass_time_margin(rows)
     time_left = _time_left(io)
-    groups = reactor_beds(d0_record)
-    if len(groups) != 1:
-        raise ReactionStepError(f"the step takes one reactor at a time; the D0 record holds {sorted(groups)}")
-    [(unit_id, beds)] = groups.items()
+    unit_id, beds = _one_reactor(d0_record)
     laws = [build_law(r) for r in reactions]
     order = list(d0_record["component_order"])
     set_name = _set_name(unit_id)
@@ -1222,8 +1233,8 @@ def _execute_closed_loop(
         "time_stop": time_stop,
         "settled": not passes[-1]["off"],
         "beds": out,
-        "sizings_met": all(b["sizing_met"] for b in out),
-        "met": all(b["met"] for b in out),
+        "sizings_met": bool(out) and all(b["sizing_met"] for b in out),
+        "met": bool(out) and all(b["met"] for b in out),
     }
 
 
