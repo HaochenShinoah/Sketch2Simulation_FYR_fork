@@ -24,9 +24,15 @@ picks a point; code checks every number.
 - **The answer**: trade-off statements, each with its cites; relations between metric
   pairs (``conflict`` or ``agree``); ``recommended_eval_id``; a reason.
 - **The checks in code**: each cite names a numeric cell and matches it (exact for an
-  id, else within 1 % relative); every number written in any text matches a cell (within
-  1 %, or the cell value rounds to it at the digits written), or is an eval id of the
-  front; the recommended id is a verified point of the front; a relation's pair has a
+  id, else within 1 % relative); every number written in a trade-off statement (one written
+  from its decimal point, ".02", too) is the value of a cell that the same statement cites
+  (within 1 %, or the cell value rounds to it at the digits written; an id cell stands for
+  no number written bare), unless it is written as a point's id: an integer right after
+  "point", "eval", "evaluation", "eval id" or "id", singular or plural, with an optional
+  "#", or an item of a list after a plural of these whose last item follows "and" or "or"
+  ("points 12, 13 and 14"); an id so written must be an eval id of the front; the reason
+  cites no cell, so it may write no number but ids written so (amendment 98, 98.3, item 4);
+  the recommended id is a verified point of the front; a relation's pair has a
   Spearman value and its sign gives the direction (for two minimized metrics a negative
   value is a conflict; purity is maximized, which turns the sign); a pair without a value
   may not be stated.
@@ -153,8 +159,9 @@ SYSTEM_PROMPT = """You are agent A3 of a simulator-in-the-loop optimizer of a ch
 The search is finished and its Pareto front is verified by re-solving each point. You write the trade-off section of the report and recommend one verified point. Code has computed every number; you only read the tables.
 
 Rules, all checked in code:
-- Every number you write in any text must be a value of the tables (you may round it, keeping fewer digits) or an eval id of a front point. Do no arithmetic of your own: a difference or a percentage may be written only when the tables hold it.
-- Each trade-off statement cites the cells it rests on: table, key and the value as the table gives it.
+- Each trade-off statement cites the cells it rests on: table, key and the value as the table gives it. Every number you write in a statement, counts included, must be the value of a cell that the same statement cites (you may round it, keeping fewer digits); write any other number in words ("the first step"). Do no arithmetic of your own: a difference or a percentage may be written only when the tables hold it.
+- Write an eval id as "point N", and several as "points N and M" or "points N, M and K", never as a range; write every eval id so, and only eval ids of front points.
+- The reason cites no cell: write no number in it except eval ids written as "point N".
 - relations: for a pair of metrics in the "spearman" table, "conflict" when improving one goes with worsening the other, "agree" when they improve together. All metrics are minimized except purity, which is maximized. These correlations come from the screening and initial-design rows, not from the front: say so if you use them. Do not state a pair the table does not hold.
 - recommended_eval_id: one eval id of the front's verified points. Weigh the selection's recommended, knee and TAC-minimal points, and say why yours.
 Write 2 to 5 short trade-off statements in plain sentences, and a reason of 1 to 3 sentences.
@@ -541,15 +548,85 @@ def matches(written: str, value: float) -> bool:
     return places is not None and round(value, places) == number
 
 
-def text_problems(text: str, tables: A3Tables, where: str) -> list[str]:
-    values = [c.value for c in tables.cells]
-    problems = []
-    for written in numbers_in(text):
-        number = _parse(written)
-        if number.is_integer() and int(number) in tables.front_ids:
+_ID_WORD = re.compile(r"\b(?P<word>points?|evals?|evaluations?|eval[ _]ids?|ids?)\s*#?\s*$", re.IGNORECASE)
+"""The words that make the integer right after them a point's id: "point 12", "eval id 12",
+"point #12"."""
+_PLURAL = re.compile(r"points|evals|evaluations|eval[ _]ids|ids", re.IGNORECASE)
+_LIST_COMMA = re.compile(r"\s*,\s*#?")
+_LIST_LAST = re.compile(r"(?:\s*,)?\s+(?:and|or)\s+#?", re.IGNORECASE)
+"""The gaps of a list of ids after a plural id word: ", " between two items, and " and ",
+" or ", ", and " or ", or " before the last item. A list without such a last item is none."""
+_FROM_THE_POINT = re.compile(r"(?<![\w.])[-−]?\.\d+")
+"""A number written from its decimal point (".02", "-.85"), which :data:`_NUMBER` does not
+see; A3's check counts it too (the reviewer's import of :func:`numbers_in` is unchanged)."""
+
+
+def _integer(written: str) -> int | None:
+    """A written number as an integer ("1,095" too), else ``None``."""
+    digits = written.replace(",", "")
+    return int(digits) if digits.isdigit() else None
+
+
+def _numbers_and_ids(text: str) -> list[tuple[str, bool]]:
+    """Each number written in ``text``, in order, with whether it is written as a point's id:
+    an integer right after an id word (:data:`_ID_WORD`), or an item of a list after a plural
+    id word whose last item follows "and" or "or" ("points 12, 13 and 14")."""
+    text = text or ""
+    tokens = sorted([*_NUMBER.finditer(text), *_FROM_THE_POINT.finditer(text)], key=lambda m: m.start())
+    as_id = [False] * len(tokens)
+    for i, token in enumerate(tokens):
+        head = None if _integer(token.group()) is None else _ID_WORD.search(text[: token.start()])
+        if head is None:
             continue
-        if not any(matches(written, v) for v in values):
-            problems.append(f"{where}: the number {written} is not a value of the tables (or an eval id of the front)")
+        as_id[i] = True
+        if not _PLURAL.fullmatch(head.group("word")):
+            continue
+        end = token.end()
+        for j in range(i + 1, len(tokens)):
+            gap, item = text[end : tokens[j].start()], tokens[j]
+            if _integer(item.group()) is None:
+                break
+            if _LIST_LAST.fullmatch(gap):  # the list ends with this item
+                as_id[i + 1 : j + 1] = [True] * (j - i)
+                break
+            if not _LIST_COMMA.fullmatch(gap):
+                break
+            end = item.end()
+    return [(token.group(), flag) for token, flag in zip(tokens, as_id, strict=True)]
+
+
+def text_problems(
+    text: str, tables: A3Tables, where: str, cites: Sequence[Mapping[str, Any]] = ()
+) -> list[str]:
+    """The number check on one text (amendment 98, 98.3, item 4). A number written as a
+    point's id (:func:`_numbers_and_ids`) must be an eval id of the front. Every other number
+    must be the value of a cell that ``cites`` names (:func:`matches`); an id cell stands for
+    no number written bare. The reason cites no cell, so it may write no number but ids."""
+    values = [
+        cell.value
+        for cite in cites
+        if isinstance(cite, Mapping)
+        and (cell := tables.cell(str(cite.get("table")), str(cite.get("key")))) is not None
+        and not cell.is_id
+    ]
+    problems = []
+    for written, as_id in _numbers_and_ids(text):
+        if as_id:
+            if _integer(written) not in tables.front_ids:
+                problems.append(
+                    f"{where}: point {written} is not a verified point of the front "
+                    f"({', '.join(map(str, tables.front_ids))})"
+                )
+        elif not any(matches(written, value) for value in values):
+            problems.append(
+                f"{where}: the number {written} is the value of no cell that it cites"
+                + (
+                    ""
+                    if cites
+                    else ", and it cites none: write values only in a trade-off statement that cites their cells"
+                )
+                + "; write an eval id as 'point N'"
+            )
     return problems
 
 
@@ -576,7 +653,7 @@ def check_answer(answer: Mapping[str, Any], tables: A3Tables) -> tuple[dict[str,
                 problems.append(
                     f"trade-off {i}: {cell.table}/{cell.key} is {cell.value:g} in the tables, not {given:g}"
                 )
-        problems.extend(text_problems(text, tables, f"trade-off {i}"))
+        problems.extend(text_problems(text, tables, f"trade-off {i}", cites))
     for item in answer.get("relations") or []:
         a, b, direction = str(item.get("a")), str(item.get("b")), item.get("direction")
         if a not in METRICS or b not in METRICS or a == b:

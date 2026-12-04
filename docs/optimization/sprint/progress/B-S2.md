@@ -1,6 +1,82 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
+BUILD REQUEST (Fri 4 Dec, about 13:50 UTC; amendment 98, 98.3, item 4): take 506bd451 from `sprint/b-s2-agents` into the build of 18:00. It changes two files: `sketch2sim/optim/agents/a3_tradeoff.py` and `tests/optim/test_agents_a3.py`. A3's number check now ties each written number to a cell that the same statement cites, and an integer counts as an id only where it is written as a point's id. A3's system prompt changes: three rule lines replace two, and its SHA-256 is now 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca. So the prompt audit of the changed lines is owed at the build (49.6, item 3). The tests ran on machine A before the push. Record_check's recheck changes for stored runs: three of the four stored A3 answers now fail its item 5, on ids written bare (the block below).
+
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**Fri 4 Dec, about 13:50 UTC: A3'S NUMBER CHECK TIES EACH WRITTEN NUMBER TO A CELL THAT THE SAME STATEMENT CITES, AND AN INTEGER COUNTS AS AN ID ONLY WHERE IT IS WRITTEN AS A POINT'S ID. Built tests first, run on machine A, one review, pushed as 506bd451** (the advising session's message of 13:22; amendment 98, 98.3, item 4, pushed as b6bdd49).
+- **The rule as built.** `a3_tradeoff.text_problems` is called by `check_answer` with each statement's own cites:
+  - **A number** in a trade-off statement must be the value of a cell that the same statement cites: within 1 %, or rounded at the digits written (`matches`, unchanged). The table's value counts, not the value that the cite gives. A value that only another statement, another point or another table holds is refused.
+  - **An id cell stands for no number written bare.** So "the selection recommends 180" is refused even where the statement cites `selection/recommended_ids.0` = 180, and a cited step's ids let no price through that equals one of them. An id passes only as written below.
+  - **An id** counts as one only where it is written as a point's id, and it must then be an eval id of the front (else "point N is not a verified point of the front"):
+    - an integer right after "point", "eval", "evaluation", "eval id" or "id" (singular or plural, any case, an optional "#");
+    - or an item of a list after a plural of these words whose last item follows "and" or "or": "points 12 and 13", "points 12, 13 and 14", ", and ", " or ". A list ends at that last item. Commas alone make no list ("points 11, 12, 14 MUSD": 12 and 14 are numbers), and neither does a range ("points 11 to 14").
+    - An integer may carry thousands commas ("point 1,095").
+  - **Numbers written from the decimal point** (".02", "-.85") are checked too. `_NUMBER` does not see them; A3 adds them in its own scan, so `numbers_in`, which the reviewer agent imports, is unchanged.
+  - **The reason** cites no cell, so it may write no number except ids written as such.
+- **The prompt changes.** Amendment 98 does not name it, but the rule needs it: without it, every bare id would be refused.
+  - Two rule lines are replaced by three. The SHA-256 of `SYSTEM_PROMPT` is now 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca (758bf7d34650be4790e16674efd404aaacede42cca92f131cb16bf0f6649cf42 at 2ee713c). The user prompt does not change.
+  - The prompt audit of the new lines (49.6, item 3) is owed at the build. The new lines, word for word:
+    - `- Each trade-off statement cites the cells it rests on: table, key and the value as the table gives it. Every number you write in a statement, counts included, must be the value of a cell that the same statement cites (you may round it, keeping fewer digits); write any other number in words ("the first step"). Do no arithmetic of your own: a difference or a percentage may be written only when the tables hold it.`
+    - `- Write an eval id as "point N", and several as "points N and M" or "points N, M and K", never as a range; write every eval id so, and only eval ids of front points.`
+    - `- The reason cites no cell: write no number in it except eval ids written as "point N".`
+  - Gone: `- Every number you write in any text must be a value of the tables (you may round it, keeping fewer digits) or an eval id of a front point.` Its sentence on arithmetic moves into the first new line, word for word. The old line on cites stands word for word at the head of the first new line.
+- **What the model reads on a refusal:**
+  - for a statement: "trade-off 2: the number 10 is the value of no cell that it cites; write an eval id as 'point N'";
+  - for the reason, the same, with ", and it cites none: write values only in a trade-off statement that cites their cells" before the last clause;
+  - for an id: "point 99 is not a verified point of the front (11, 12, 13, 14)".
+- **Tests** (`tests/optim/test_agents_a3.py`, made-up fronts only):
+  - 34 new cases:
+    - the tie per statement, and the order's two examples ("a payback of 12 years" where 12 is a point's id; a CapEx written beside point 180 that is point 181's);
+    - 13 ways to write an id with no cite;
+    - 12 integers that are not written as ids, or not ids of the front (no list after "and N,", commas alone, a range, "#12", a list item off the front);
+    - an id cell that stands for no bare number (the selection's id; a step's ids beside a price);
+    - numbers written from the decimal point;
+    - an id above 999 with a thousands comma;
+    - three reasons;
+    - the recheck of a stored record;
+    - the prompt's new lines word for word.
+  - Changed:
+    - the fixture answer's reason loses "among the 4 verified points" (a count, in a text that cites none);
+    - four calls of `text_problems` pass the cites they rest on;
+    - the format 1 case of the switch price now asserts that format 1 has no such cell;
+    - the expected messages and the prompt's SHA-256.
+  - The fallback's answers pass the new check unchanged, on format 2 and, newly asserted, on format 1.
+- **Runs on machine A, after the review's fixes.** No marker stood; the marker folder was looked at before each run:
+  - A3's file: 64 passed (13:47:21);
+  - B-S2's set (`tests/optim/test_agents_*.py`, `tests/test_config_env.py`, `tests/test_llm_layer.py`): 442 passed, 7 skipped (13:47:37 to 13:48:07);
+  - failing first, on the parent 9bdc3e79 (`git archive`; its `a3_tradeoff.py` is blob e05b0a8d, the parent's) with only the new test file laid over: 26 failed and 38 passed (13:47:38). The 26 are 21 of the 34 new cases (the 13 ways to write an id pass on both) and 5 changed ones (the two messages fed back, the cites passed to `text_problems` twice, the prompt's SHA-256);
+  - `ruff check` and `py_compile` passed.
+  - Before the review, the first version had passed the same three runs (56 passed; 434 passed, 7 skipped; 19 failed first).
+- **The review** (one agent, read only: the diff and probes in the venv, no pytest). It found no crash; the fallback passed in both formats, and the order's two named cases were closed. What it found and what B-S2 did:
+  1. A cited id cell let the same integer through anywhere: a price of 34 beside a cited step to point 34, or "a payback of 12 years" beside a cited selection id. **Fixed:** an id cell stands for no number written bare.
+  2. Records written before this change now fail the recheck, and nothing in a record says which rule applied. **Not built** (not ordered): stated below, with the option of a rule mark in the record, on the word.
+  3. A list went on after "and N" when a comma followed. **Fixed:** a list ends at its item after "and" or "or", and commas alone make none.
+  4. A list item that was no front point was checked as a value. **Fixed:** it is refused like "point N".
+  5. Common phrasings were refused without a warning in the prompt (counts, a step's number, ranges of ids). **Fixed in the prompt:** counts need a cite, any other number goes in words, and ids in a list are written "points N, M and K", never as a range. The docstring's "#12" now reads "point #12". Still refused, with the fix named in the message: ids in parentheses or after "rather than".
+  6. Ids above 999 with a thousands comma were refused. **Fixed.**
+  7. Numbers written from the decimal point were not seen (an old gap of `_NUMBER`). **Fixed for A3 only**; `numbers_in` is unchanged for the reviewer agent. "USD12" (digits glued to letters) stays unseen, like the tags "CO2e" and "V3".
+  8. Values swapped within one statement pass when both cells are cited. **Not built:** the order allows it; this joins the limit below.
+  - Its test notes: the format 1 case of the switch price was trivially true (now asserts the missing cells), and no test checked format 1's fallback (now asserted).
+- **Record_check's recheck: its behaviour changes for a stored run.** Item 5 calls `a3_tradeoff.recheck`, which calls `check_answer`. I rechecked the four stored A3 answers, read only, on the rows of each run's own `evaluations.jsonl`. Each rebuilt table matched its stored SHA-256.
+
+  | Stored answer | Format | Parent 9bdc3e79 | This commit |
+  |---|---|---|---|
+  | `runs\cs4_agents_220_1\search\a9b3bde3…` (the bench search of 98.3) | 2 | passes | 7 problems: the bare ids 139 (statement 2), 180 and 225 (statement 4); 180, 225, 139 and 225 in the reason |
+  | `runs\cs4_min_smoke_2\search\35d24374…` | 1 | passes | 11 problems: the bare ids 188 and 148 (statement 2), 188, 123, 146, 188 and 123 (statement 3); in the reason 188, 148 twice and the value 133.973 |
+  | `logs\notes_A\b-s2_a3_1\search` (the rows of `runs\cs4_s1_fresh_2`) | 1 | passes | passes |
+  | `logs\notes_A\b-s2_a3_2\search` (the same rows) | 1 | passes | 4 problems: the bare ids 104 and 115 (statement 2, and again in the reason) |
+
+  - Every problem but one is an id written bare. The one is a value in a reason.
+  - So an A3 answer written before this commit fails item 5 at a build that holds it, when it writes an id bare or a value in its reason. Nothing in a record says which rule it was answered under. Records answered before this commit are out of this rule's reach, and B-S2 puts no rule mark in the record (not ordered). If an old record must recheck under the old rule, a mark of the rule in the record would do it, on the word. A run of record that is answered and checked at the same build is held to one rule.
+  - The rules-only fallback passes the new check on the same four tables: 0 problems each (format 2 on the bench search, format 1 on the other three; read only, no model call).
+- **Risk for a try of record.** An A3 fallback ends a try of record (`run_search.a3_step`), and item 5 also wants source llm. The tie refuses more answers than before. Against that: the prompt now states the rule, each refusal names its fix, and there are three tries. Whether the model keeps to the rule on try 1 is not measured. The open live check of A3 (the 11th of the 24 agent-check calls) would show it, at a build that holds this commit, after the prompt audit of the new lines, on the advising session's word.
+- **Limit, not ordered and not built.** Two cases still pass, because their numbers are the values of cells that the statement cites:
+  - a statement that names point A but cites point B's cells;
+  - one that cites the cells of points A and B and swaps their values.
+  The cites stand beside each statement, in the record and in `a3_tradeoff.md`, so a reader sees them. A rule would close both: a number written after "point N" must be the value of a cited cell of point N. It waits for the word.
+- **Numbers written in words** ("two points") are not checked, before this commit or after it.
+- **Usage:** 85 % of the week at 13:14 (the advising session's figure). One review agent for this piece (`RULES.md`, section 9).
 
 **Fri 4 Dec, about 11:55 UTC: THE SLOT RULE FOR A COLUMN'S DRAW RATE IS NOT ORDERED; NOTHING IS BUILT. For the order, if it comes: how its range would be set by the same rule as the reflux ratio's** (the advising session's message received at about 11:52: B-S1 first measures on HYSYS whether the built case can end on purity with reflux ratio, 89.3, item 6, (m2); read from B-S2's code, no run, no review, no pytest).
 - **The reflux ratio's range today** (`a1_variables.py`). A1's model proposes `lower` and `upper`. Code accepts them only when lower < base < upper, the physical side holds (`_physical_problems`: a reflux ratio above 0), and a cited handbook row fits the slot. TW-02 (R/Rmin 1.2 to 1.5) is shown with the slot and may be cited. It does not bind the bounds, because its quantity is not the slot's own (`HandbookRow.bounds_slot`). With no row of the slot's own quantity, the fallback holds the variable at its base value (`_fallback_bounds`, K8).
@@ -1558,18 +1634,18 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 11:55 UTC.** Kept current from amendment 83 on (usage at 79 % of the week at 11:43; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
-- **HOLD ON PYTEST ON MACHINE A** (the advising session's message of about 09:50; 84.4, items 3 and 4): from that message until A-S1's marker has come and gone, about 2.5 hours from A-S1's start. Start no pytest on machine A in that time, even before the marker stands: A-S1's census refuses its start while any pytest runs. A live check of the basis agent (a model call) is not held. The marker `HYSYS_IN_USE_A-S1.md` stood at 11:49.
+**CURRENT STATE, Fri 4 Dec, about 13:50 UTC.** Kept current from amendment 83 on (usage at 85 % of the week at 13:14; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+- **The hold on pytest of about 09:50 is over:** no marker stood from 13:22 on. Before each pytest run, look at `logs\notes_A` for `HYSYS_IN_USE_*.md`.
 - **Reviews:** until Haochen has answered on the accounts, one review agent for a piece and no more (the message of about 11:48).
-- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is acbaa5f6, the six points of 79.4, in the night builds e72795e and 9824c1c; machine C's suite reads 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
+- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 506bd451, A3's number check tied to the statement's own cites (98.3, item 4), with a BUILD REQUEST for the build of 18:00 at the top of this note. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
 - **`C:\work\wt_b-s2_runs`:** detached at e72795e since 09:16:56, clean. Its key file exists (existence only).
 - **Live model calls:** 23. The last is the basis agent's live check at e72795e (09:17:26, `b-s2_basis_6`): accepted on try 1. The agent-check calls of A1 to A4: 10 of the 24.
-- **Tests:** acbaa5f6's owed checks ran when the marker file was gone (the top of this note). Nothing is owed by test.
-- **Open, each on a word** (nothing is ordered from B-S2 at 11:52):
-  - from the advising session: its next word; the live check of A3 on format 2 (the 11th of the 24), after machine C's prompt audit at a9d5022; A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is at the top of this note;
+- **Tests:** 506bd451's tests ran on machine A before its push (the top of this note). Nothing is owed by test.
+- **Open, each on a word** (nothing more is ordered from B-S2 at 13:50):
+  - from the advising session: its next word; the prompt audit of A3's three new rule lines at a build that holds 506bd451 (49.6, item 3); the live check of A3 on format 2 (the 11th of the 24), now after that audit, at such a build; the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is at the top of this note;
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
-- **Rules now:** the hold above; after it, no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 89 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **Rules now:** no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
+- **At the next start:** `git fetch`; read every amendment after 100 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -1750,6 +1826,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS25 | The hold on pytest on machine A until A-S1's marker has come and gone (the advising session's message of about 09:50; 84.4, items 3 and 4) and amendment 84 recorded; acbaa5f6 in 9824c1c; the RESUME block's current state updated (usage 73 % at 09:48) | none (no code; no pytest of B-S2 ran at 09:52:05) | this note: e2300a23 |
 | RS26 | The answer to 89.5 from B-S2's code: A1 assumes no fixed pair of the column's specifications; on purity with the distillate rate it offers none (the inactive reflux ratio is switched off in the note, and A1 has no rule for the distillate rate); what A1 would need; amendments 85 to 89 read; the review cap until Haochen answers on the accounts | none (read only, at bdf773f7; no run, no pytest: A-S1's marker stands) | this note: 6791c04a |
 | RS27 | The slot rule for a column's draw rate not ordered (the message of about 11:52); for the order, if it comes: how its range would be set by the reflux ratio's rule, and what else it would touch (`_quantity_and_slot`; E1's write of a specification only as its `GoalValue`) | none (read only; no run, no review, no pytest) | this note: the commit that adds this row |
+| RS28 | A3's number check tied to the statement's own cites (98.3, item 4; the message of 13:22): each number written in a trade-off statement is the value of a cell that the same statement cites; an integer counts as an id only where it is written as a point's id; the reason writes no number but ids; three new rule lines in A3's system prompt (the prompt audit is owed); record_check's recheck fails three of the four stored A3 answers (bare ids); the review's points 1, 3 to 7 fixed, 2 and 8 stated | A3's file 64 passed; B-S2's set 442 passed, 7 skipped; failing first on 9bdc3e79: 26 failed, 38 passed; one review | 506bd451 (code and tests); this note: the commit that adds this row |
 
 ## Next step
 
@@ -2429,6 +2506,12 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message received at 13:22 on Fri 4 Dec, and amendment 98, 98.3, item 4 (pushed as b6bdd49; amendments 90 to 100 read on `origin/sprint/dec7` at b1424778):** received and done.
+  - The order: A3's number check must tie each written number to a cell that the same statement cites, ids aside. An integer counts as an id only where it is written as a point's id.
+  - It comes with tests, run on machine A before the push (no marker stood). Record_check's recheck uses the same function, so the note says whether its behaviour changes for a stored run: it does (the block at the top).
+  - The push is due by about 17:30, with BUILD REQUEST at the top of this note. If it is in no build before the run of record, the attempt's page says that a person reads the agent's text against the tables.
+  - Usage on machine A: 85 % at 13:14. At 92 % every session pauses with its RESUME block written, unless Haochen's reset has come.
+  - Amendments 90 to 97, 99 and 100 order nothing from B-S2. Amendment 90 sends B-S2's answer on A1 and the column's pair to B-S1; nothing of B-S2's is ordered before B-S1's measure (m2).
 - **The advising session's message received at about 11:52 on Fri 4 Dec:** received.
   - B-S2's answer on A1 and the column's pair is read; it goes to B-S1 in amendment 90.
   - The slot rule for the distillate rate is NOT ordered now. First, B-S1 measures on HYSYS (89.3, item 6, (m2)) whether the built case can end on purity with reflux ratio by a swap at the value that the converged column reads.

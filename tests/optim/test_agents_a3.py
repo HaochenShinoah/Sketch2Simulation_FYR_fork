@@ -111,8 +111,8 @@ def good():
         "relations": [{"a": "capex_MUSD", "b": "opex_MUSD_y", "direction": "conflict"},
                       {"a": "capex_MUSD", "b": "purity", "direction": "conflict"}],
         "recommended_eval_id": 12,
-        "reason": "Point 12 is the knee and the selection's recommendation among the 4 "
-                  "verified points.",
+        # the reason cites no cell: no number but ids written as such (amendment 98, 98.3, item 4)
+        "reason": "Point 12 is the knee and the selection's recommendation.",
     }
 
 
@@ -169,8 +169,9 @@ def _with(change):
     "change, expected",
     [
         (lambda a: a["tradeoffs"][0].update(text="CapEx falls by 37 percent along the front."),
-         "the number 37 is not a value of the tables"),
-        (lambda a: a.update(reason="Point 12 costs 17 MUSD."), "reason: the number 17 is not a value"),
+         "trade-off 1: the number 37 is the value of no cell that it cites"),
+        (lambda a: a.update(reason="Point 12 costs 17 MUSD."),
+         "reason: the number 17 is the value of no cell that it cites, and it cites none"),
         (lambda a: a["relations"].__setitem__(
             0, {"a": "capex_MUSD", "b": "opex_MUSD_y", "direction": "agree"}),
          "makes them conflict, not agree"),
@@ -194,10 +195,11 @@ def test_each_check_is_fed_back_and_corrected(folder, change, expected):
 
 def test_rounding_at_the_digits_written_passes_and_a_tag_is_no_number(folder):
     t = a3.build_tables(folder, rows(), BASE)
+    cites = [{"table": "front", "key": "12.capex_MUSD", "value": 12.3456}]
     for written in ("12.35", "12.3", "12", "12.346"):
-        assert a3.text_problems(f"about {written}", t, "x") == []
-    assert a3.text_problems("about 17", t, "x")
-    assert a3.text_problems("about 1,000", t, "x")
+        assert a3.text_problems(f"about {written}", t, "x", cites) == []
+    assert a3.text_problems("about 17", t, "x", cites)
+    assert a3.text_problems("about 1,000", t, "x", cites)
     assert a3.numbers_in("CO2e at X-201 and V3 is 5 or -2.5") == ["5", "-2.5"]
     assert a3.text_problems("point 14 has CO2e at its limit", t, "x") == []
 
@@ -548,17 +550,22 @@ def test_with_no_step_there_is_no_step_cell_and_no_count_and_the_prompt_says_so(
 def test_a_switch_price_or_a_strict_span_passes_the_number_check_and_a_made_up_price_fails(tmp_path):
     steps = write_front(tmp_path / "steps", STEP_POINTS)
     strict = write_front(tmp_path / "strict", STRICT_POINTS)
-    for folder, text in (
-        (steps, "Above 625 USD/tCO2e the cheapest design moves from point 34 to point 36."),
-        (strict, "On the strict points CapEx spans 8 MUSD, 80 percent of its minimum."),
+    price = [{"table": "carbon_steps", "key": "1.switch_price_USD_tCO2e", "value": 625.0}]
+    span = [{"table": "ranges_strict", "key": "capex_MUSD.span", "value": 8.0},
+            {"table": "ranges_strict", "key": "capex_MUSD.span_pct_of_min", "value": 80.0}]
+    for folder, text, cites in (
+        (steps, "Above 625 USD/tCO2e the cheapest design moves from point 34 to point 36.", price),
+        (strict, "On the strict points CapEx spans 8 MUSD, 80 percent of its minimum.", span),
     ):
-        assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x") == []
-        # format 1's tables hold no such number: the new cells admit it
-        assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE, table_format=a3.FORMAT_1), "x")
+        assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x", cites) == []
+        # format 1's tables hold no such cell, so the same text and cites fail there
+        t1 = a3.build_tables(folder, rows(), BASE, table_format=a3.FORMAT_1)
+        assert all(t1.cell(c["table"], c["key"]) is None for c in cites)
+        assert a3.text_problems(text, t1, "x", cites)
     t = a3.build_tables(steps, rows(), BASE)
     made_up = "Above 777 USD/tCO2e the cheapest design moves from point 34 to point 36."
-    assert a3.text_problems(made_up, t, "x") == [
-        "x: the number 777 is not a value of the tables (or an eval id of the front)"]
+    assert a3.text_problems(made_up, t, "x", price) == [
+        "x: the number 777 is the value of no cell that it cites; write an eval id as 'point N'"]
     answer = {"tradeoffs": [{"text": made_up, "cites": [
         {"table": "carbon_steps", "key": "1.switch_price_USD_tCO2e", "value": 777.0}]}],
         "relations": [], "recommended_eval_id": 36, "reason": "Point 36 has the least CO2e."}
@@ -581,10 +588,12 @@ def test_the_format_2_fallback_cites_the_strict_ranges_and_the_steps_and_passes_
         "to point 36 at a carbon price of 625 USD/tCO2e."
     )
     assert a3.check_answer(answer, t)[1] == []
-    # on format 1's tables the fallback is today's
-    old = a3.fallback_answer(a3.build_tables(folder, rows(), BASE, table_format=a3.FORMAT_1))
+    # on format 1's tables the fallback is today's, and it passes the check there too
+    t1 = a3.build_tables(folder, rows(), BASE, table_format=a3.FORMAT_1)
+    old = a3.fallback_answer(t1)
     assert {c["table"] for item in old["tradeoffs"] for c in item["cites"]} == {"ranges"}
     assert old["tradeoffs"][0]["text"] == "On the verified front, capex_MUSD runs from 10 to 15."
+    assert a3.check_answer(old, t1)[1] == []
 
 
 def test_the_format_2_prompt_holds_the_new_flags_line_and_the_two_lines_word_for_word(folder):
@@ -597,7 +606,153 @@ def test_the_format_2_prompt_holds_the_new_flags_line_and_the_two_lines_word_for
     assert lines[5:8] == [SPEARMAN_LINE, STRICT_LINE, STEPS_LINE]
     assert "\n".join(lines[8:-1]) == json.dumps(t.as_prompt(), ensure_ascii=False, indent=1)
     assert lines[-1] == LAST_LINE
-    # the system prompt does not change (its SHA-256 at 2ee713c)
+    # the system prompt of amendment 98, 98.3, item 4 (its rule lines word for word below; at
+    # 2ee713c the SHA-256 was 758bf7d34650be4790e16674efd404aaacede42cca92f131cb16bf0f6649cf42)
     assert hashlib.sha256(a3.SYSTEM_PROMPT.encode("utf-8")).hexdigest() == (
-        "758bf7d34650be4790e16674efd404aaacede42cca92f131cb16bf0f6649cf42"
+        "3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca"
     )
+
+
+# -- each written number tied to a cell that the same statement cites (amendment 98, 98.3, item 4) --
+
+NOT_CITED = "is the value of no cell that it cites; write an eval id as 'point N'"
+NONE_CITED = (
+    "is the value of no cell that it cites, and it cites none: write values only in a trade-off "
+    "statement that cites their cells; write an eval id as 'point N'"
+)
+RULE_LINES = (
+    "- Each trade-off statement cites the cells it rests on: table, key and the value as the table "
+    "gives it. Every number you write in a statement, counts included, must be the value of a cell "
+    "that the same statement cites (you may round it, keeping fewer digits); write any other number "
+    'in words ("the first step"). Do no arithmetic of your own: a difference or a percentage may be '
+    "written only when the tables hold it.",
+    '- Write an eval id as "point N", and several as "points N and M" or "points N, M and K", never '
+    "as a range; write every eval id so, and only eval ids of front points.",
+    '- The reason cites no cell: write no number in it except eval ids written as "point N".',
+)
+"""The system prompt's new rule lines word for word, as the note of B-S2 gives them for the
+prompt audit."""
+
+
+def test_a_number_must_be_the_value_of_a_cell_that_the_same_statement_cites(folder):
+    t = a3.build_tables(folder, rows(), BASE)
+    point_13 = [{"table": "front", "key": "13.capex_MUSD", "value": 15.0}]
+    # 12.35 is point 12's CapEx, a value of the tables; this statement cites point 13's
+    assert a3.text_problems("Point 13 costs 12.35 MUSD.", t, "x", point_13) == [
+        f"x: the number 12.35 {NOT_CITED}"]
+    assert a3.text_problems("Point 13 costs 15 MUSD.", t, "x", point_13) == []
+    # a value that another statement of the same answer cites does not count
+    answer = good()
+    answer["tradeoffs"][1]["text"] += " Across the front CapEx starts at 10 MUSD."
+    assert a3.check_answer(answer, t)[1] == [f"trade-off 2: the number 10 {NOT_CITED}"]
+    assert a3.check_answer(good(), t)[1] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Point 12 is the knee.", "eval 12 is the knee.", "Eval id 12", "eval_id 12", "the id 12",
+     "point #12", "Points 11 and 12 are cheap.", "points 11, 12 and 13", "points 11, 12, and 14",
+     "points 11, 12 or 13", "eval ids 11 or 14", "point 14 has CO2e at its limit",
+     "from point 11 to point 14"],
+)
+def test_an_id_written_as_a_points_id_needs_no_cite(folder, text):
+    assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x") == []
+
+
+NOT_ON_FRONT = "is not a verified point of the front (11, 12, 13, 14)"
+
+
+@pytest.mark.parametrize(
+    "text, problems",
+    [
+        ("A payback of 12 years.", [f"x: the number 12 {NONE_CITED}"]),  # 12 is a point's id
+        ("Choose 12 over 11.", [f"x: the number 12 {NONE_CITED}", f"x: the number 11 {NONE_CITED}"]),
+        ("Point 12 and 13 are cheap.", [f"x: the number 13 {NONE_CITED}"]),  # one point: no list
+        ("For points 11 and 12, 14 MUSD more buys nothing.", [f"x: the number 14 {NONE_CITED}"]),
+        ("At points 11, 12, 14 MUSD more buys nothing.",  # no "and" or "or": no list
+         [f"x: the number 12 {NONE_CITED}", f"x: the number 14 {NONE_CITED}"]),
+        ("points 11 to 14", [f"x: the number 14 {NONE_CITED}"]),  # a range is no list
+        ("#12 is the knee", [f"x: the number 12 {NONE_CITED}"]),
+        ("Points 11 and 12.5", [f"x: the number 12.5 {NONE_CITED}"]),
+        ("Points 11 and 15 have the lowest OpEx.", [f"x: point 15 {NOT_ON_FRONT}"]),
+        ("Points 11 and 2 more.", [f"x: point 2 {NOT_ON_FRONT}"]),
+        ("point 15 is not verified.", [f"x: point 15 {NOT_ON_FRONT}"]),
+        ("eval 99", [f"x: point 99 {NOT_ON_FRONT}"]),
+    ],
+)
+def test_an_integer_counts_as_an_id_only_where_it_is_written_as_a_points_id(folder, text, problems):
+    assert a3.text_problems(text, a3.build_tables(folder, rows(), BASE), "x") == problems
+
+
+def test_an_id_cell_stands_for_no_number_written_bare(tmp_path):
+    folder = write_front(tmp_path / "ids", [fpoint(180, 14.2, 5.0, 300.0, 100.0),
+                                            fpoint(181, 15.5, 4.0, 290.0, 101.0)],
+                         recommended_ids=[180])
+    t = a3.build_tables(folder, rows(), BASE)
+    chosen = [{"table": "selection", "key": "recommended_ids.0", "value": 180}]
+    assert a3.text_problems("The selection recommends point 180.", t, "x", chosen) == []
+    for written in ("180", "181"):  # 181 also lies within 1 % of 180
+        assert a3.text_problems(f"The selection recommends {written}.", t, "x", chosen) == [
+            f"x: the number {written} {NOT_CITED}"]
+    # the order's case: the CapEx written beside point 180 is point 181's
+    own = [{"table": "front", "key": "180.capex_MUSD", "value": 14.2}]
+    assert a3.text_problems("Point 180 costs 15.5 MUSD.", t, "x", own) == [
+        f"x: the number 15.5 {NOT_CITED}"]
+    assert a3.text_problems("Point 180 costs 14.2 MUSD.", t, "x", own) == []
+    # a step's ids, cited, let no price through that equals one of them
+    steps = a3.build_tables(write_front(tmp_path / "steps", STEP_POINTS), rows(), BASE)
+    step = [{"table": "carbon_steps", "key": f"0.{name}", "value": value}
+            for name, value in (("from_eval_id", 32), ("to_eval_id", 34), ("switch_price_USD_tCO2e", 375.0))]
+    for price, problems in (("375", []), ("34", [f"x: the number 34 {NOT_CITED}"])):
+        text = f"The cheapest design changes from point 32 to point 34 at {price} USD/tCO2e."
+        assert a3.text_problems(text, steps, "x", step) == problems
+
+
+def test_a_number_written_from_its_decimal_point_is_checked_too(tmp_path):
+    t = a3.build_tables(write_front(tmp_path / "strict", STRICT_POINTS), rows(), BASE)
+    span = [{"table": "ranges_strict", "key": "purity.span", "value": 0.02}]
+    assert a3.numbers_in("purity spans .02") == []  # the reviewer's import is unchanged
+    assert a3.text_problems("On the strict points purity spans .02.", t, "x", span) == []
+    assert a3.text_problems("On the strict points purity spans .03 or -.85.", t, "x", span) == [
+        f"x: the number .03 {NOT_CITED}", f"x: the number -.85 {NOT_CITED}"]
+
+
+def test_an_id_above_999_may_be_written_with_a_thousands_comma(tmp_path):
+    folder = write_front(tmp_path / "big", [fpoint(1095, 14.2, 5.0, 300.0, 100.0),
+                                            fpoint(1080, 15.5, 4.0, 290.0, 101.0)])
+    t = a3.build_tables(folder, rows(), BASE)
+    for text in ("point 1,095 is the knee", "points 1,080 and 1,095", "point 1095"):
+        assert a3.text_problems(text, t, "x") == []
+    assert a3.text_problems("point 1,096", t, "x") == [
+        "x: point 1,096 is not a verified point of the front (1095, 1080)"]
+
+
+@pytest.mark.parametrize(
+    "reason, numbers",
+    [
+        ("Point 12 is the knee among the 4 verified points.", ["4"]),
+        ("Point 12 is the knee; it costs 12.35 MUSD.", ["12.35"]),
+        ("Choose 12 over 11.", ["12", "11"]),
+    ],
+)
+def test_the_reason_cites_no_cell_so_it_writes_no_number_but_ids(folder, reason, numbers):
+    t = a3.build_tables(folder, rows(), BASE)
+    assert a3.check_answer({**good(), "reason": reason}, t)[1] == [
+        f"reason: the number {n} {NONE_CITED}" for n in numbers]
+    ids_only = {**good(), "reason": "Point 12 is the knee; point 11 is TAC-minimal."}
+    assert a3.check_answer(ids_only, t)[1] == []
+
+
+def test_the_record_checks_recheck_applies_the_tie_to_a_stored_answer(folder):
+    run(folder, good())
+    path = folder / a3.OUTPUT_JSON
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["answer"]["reason"] = "Point 12 is the knee among the 4 verified points."
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert a3.recheck(folder, rows(), BASE) == [f"reason: the number 4 {NONE_CITED}"]
+
+
+def test_the_system_prompt_states_the_tie_word_for_word():
+    lines = a3.SYSTEM_PROMPT.split("\n")
+    assert [line for line in RULE_LINES if line not in lines] == []
+    assert not any("in any text" in line for line in lines)  # the rule of 2ee713c is gone
