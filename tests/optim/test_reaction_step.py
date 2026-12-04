@@ -2286,24 +2286,30 @@ def test_a_search_that_starts_above_the_volume_its_cap_is_counted_from_makes_few
 
 
 @pytest.mark.parametrize(("budget", "end", "met"), [(30, "volume_cap", True), (10, "volume_cap", True),
-                                                    (9, "trial_budget_used", False)])
+                                                    (9, "trial_budget_used", True), (8, "trial_budget_used", False)])
 def test_an_exit_that_levelled_off_when_the_volume_cap_ended_its_search_is_met_short_of_its_band(budget, end,
                                                                                                  met) -> None:
     """The review of the cap, findings 1 and 3: the cap's own trial lay between two doublings, so the three longest
     trials spanned less than a fourfold volume and no bed that the cap stopped could name a levelled exit. Now the
-    search tries doublings only: the exit of ``_Approaching`` with the row at 1024 stops at 1024 m3, its three
-    longest trials span 256 to 1024 m3, and the bed is met short of its band at 256 m3 (``exit_levelling_off``),
-    also where the trial budget runs out at the cap, which the cap names. One doubling short of the cap the budget
-    names the end, and the exit has not yet levelled within the tolerance there, so the bed is not met."""
+    search tries doublings only. The exit of ``_Approaching`` is 300 + 44 V / (V + 4) C (feed at 300 C), so it never
+    reaches its band of 399 to 400 C. With the row at 1024 the search stops at 1024 m3 (343.83 C), its three longest
+    trials span 256 to 1024 m3, and the bed is met short of its band at 256 m3 (``exit_levelling_off``), also where
+    the trial budget runs out at the cap, which the cap names. One doubling short of the cap (a budget of 9) the
+    budget names the end at 512 m3 (343.66 C): the exit at 128 m3 (342.67 C) lies within the tolerance of it, the
+    trials at 256 m3 (343.32 C) and 512 m3 follow within it, and the steps slow (0.66 K, then 0.34 K), so the bed is
+    met short of its band at 128 m3 (machine C's entry on bdf773f; the case expected it not met). Two doublings short
+    (a budget of 8) the best is at 256 m3, and only one longer trial follows the first within the tolerance of it
+    (128 m3; 64 m3, at 341.41 C, lies outside it), so the bed is not met."""
     record = _shaped(_Approaching, 400.0, _given(1.0, trial_budget=budget), defaults=_volume_cap(1024))
     bed = record["result"]["beds"][0]
     known = [t for t in bed["trials"] if t["known"]]
     assert bed["search_end"] == end and math.isclose(bed["volume_cap_m3"], 1024.0, rel_tol=1e-9)
-    longest = 1024.0 if end == "volume_cap" else 512.0
+    longest = min(2.0**budget, 1024.0)  # the doublings from 1 m3, up to the cap
     assert math.isclose(max(t["volume_m3"] for t in known), longest, rel_tol=1e-9)
     assert bool(bed["met"]) == met and record["ok"] == met
-    if met:
-        assert bed["short_of_band"] == "exit_levelling_off" and math.isclose(bed["volume_m3"], 256.0, rel_tol=1e-9)
+    if met:  # the shortest trial whose exit lies within the tolerance of the longest trial's
+        at = {1024.0: 256.0, 512.0: 128.0}[longest]
+        assert bed["short_of_band"] == "exit_levelling_off" and math.isclose(bed["volume_m3"], at, rel_tol=1e-9)
     else:
         assert bed["short_of_band"] is None
 
