@@ -64,10 +64,11 @@ class StandInEngine:
     version = "a-s1-standin-engine-1"
     configuration_sha256 = None
 
-    def __init__(self, missing=None, unsized=lambda call: False):
+    def __init__(self, missing=None, unsized=lambda call: False, energy_scale=lambda call: 1.0):
         self.missing_by_objective = dict(missing or {})
         self.calls = 0
         self.unsized = unsized  # which calls cannot be costed (SYNTHETIC)
+        self.energy_scale = energy_scale  # each call's factor on energy_GJ_t (SYNTHETIC)
 
     def read_plan(self):
         return tuple(
@@ -93,12 +94,13 @@ class StandInEngine:
         cooler = abs(results["duties_kW"]["E-102"])
         beds = sum((results.get("bed_volumes_m3") or {}).values())
         capex = 1.0 + 0.02 * beds + 1e-4 * cooler
+        energy = 1e-3 * (heater + cooler) * self.energy_scale(self.calls)
         if self.unsized(self.calls):  # the estimate cannot size an item at this point
             return {  # the screening engine's form: null CapEx, "missing: ..." flags
                 "metrics": {
                     "capex_MUSD": None,
                     "opex_MUSD_y": 0.5 + 1e-4 * heater,
-                    "energy_GJ_t": 1e-3 * (heater + cooler),
+                    "energy_GJ_t": energy,
                     "co2e_kg_t": 10.0 + 1e-2 * heater,
                 },
                 "e2_breakdown": {"capex_by_unit_MUSD": None, "capex_basis": "screening_estimate"},
@@ -114,7 +116,7 @@ class StandInEngine:
             "metrics": {
                 "capex_MUSD": capex,
                 "opex_MUSD_y": 0.5 + 1e-4 * heater + 2e-5 * cooler,
-                "energy_GJ_t": 1e-3 * (heater + cooler),
+                "energy_GJ_t": energy,
                 "co2e_kg_t": 10.0 + 1e-2 * heater,
             },
             "e2_breakdown": {
@@ -1679,6 +1681,54 @@ def test_more_than_one_unsized_point_in_ten_stops_and_asks(tmp_path):
     assert summary["exit"] == 8 and summary["rows"] == 10  # stopped at ten search rows
     assert summary["sizing_failed"] == 9
     assert not case.marker.exists()
+
+
+# -- E1's plausibility bound in the run's record (amendment 47; 49.5, item 5) -----------------
+
+BOUND_ON_THIS_TREE = hasattr(rs.e1, "energy_bound_record")
+NO_BOUND = "A-S2's plausibility bound (amendment 47) is not on this tree: it is on A-S2's branch"
+
+
+@pytest.mark.skipif(not BOUND_ON_THIS_TREE, reason=NO_BOUND)
+@pytest.mark.parametrize("arm", ["engine", "random"])
+def test_the_summary_holds_e1s_record_of_the_plausibility_bound(tmp_path, arm):
+    """A-S2's request (amendment 47, 47.2, items 4 and 5; 49.5, item 5): the run's summary holds
+    ``e1.energy_bound_record`` of the ledger's rows and the run's base case. So the run's record
+    counts the ``implausible_energy`` rows on their own (the one-in-ten stop counts
+    ``sizing_failed`` only) and says whether the bound was on. Failing first: before the
+    launcher's line the summary has no key ``energy_bound``."""
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(energy_scale=lambda call: 1000.0 if call == 4 else 1.0)  # one point of twelve
+    code = case.run(arm=arm, engine=engine)
+    assert code == rs.EXIT_DONE, case.output
+    rows = case.rows()
+    [base] = [r for r in rows if r["origin"] == "base"]
+    failed = [r for r in rows if r["gate"].get("failure_label") == rs.e1.IMPLAUSIBLE_ENERGY]
+    assert len(failed) == 1 and failed[0]["origin"] in SEARCH_ORIGINS
+    summary = case.summary()
+    record = summary["energy_bound"]
+    assert record == rs.e1.energy_bound_record(rows, base["base_case_id"])
+    assert record["on"] is True and record["off_reason"] is None
+    assert record["base_eval_id"] == base["eval_id"]
+    assert record["failed"] == record["failed_search_rows"] == 1
+    assert record["failed_eval_ids"] == [failed[0]["eval_id"]]
+    assert summary["sizing_failed"] == 0  # the one-in-ten stop's count leaves the bound's rows out
+
+
+@pytest.mark.skipif(not BOUND_ON_THIS_TREE, reason=NO_BOUND)
+def test_the_summary_says_when_the_plausibility_bound_was_off(tmp_path):
+    """The bound is off when the base row has no energy use (amendment 47, 47.2, item 5). The
+    run's record says so, and no row fails by the bound, however large its energy."""
+    case = Case(tmp_path, budget=12)
+    engine = StandInEngine(energy_scale=lambda call: 0.0 if call == 1 else 1000.0)  # call 1: the base row
+    assert case.run(arm="engine", engine=engine) == rs.EXIT_DONE, case.output
+    rows = case.rows()
+    [base] = [r for r in rows if r["origin"] == "base"]
+    record = case.summary()["energy_bound"]
+    assert record == rs.e1.energy_bound_record(rows, base["base_case_id"])
+    assert record["on"] is False and record["off_reason"] == rs.e1.ENERGY_BOUND_OFF_NO_ENERGY
+    assert record["failed"] == 0 and record["failed_eval_ids"] == []
+    assert not any(r["gate"].get("failure_label") == rs.e1.IMPLAUSIBLE_ENERGY for r in rows)
 
 
 # -- the error exits --------------------------------------------------------------------------
