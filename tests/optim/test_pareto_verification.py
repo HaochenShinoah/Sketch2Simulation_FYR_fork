@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from sketch2sim.optim.evaluator import (
 )
 from sketch2sim.optim.run_folder import RunFolder, sha256_bytes
 from sketch2sim.optim.search_evidence import (
+    SearchEvidenceError,
     terminal_generation_sha256,
     terminal_invocation_settings,
 )
@@ -1143,15 +1145,131 @@ def test_refuse_aliased_inputs_and_write_destination_before_publication(
     assert target.read_bytes() == original and not case.calls
 
 
-def test_orphan_case_cannot_be_overwritten_by_verification(case):
+def test_an_unclaimed_case_is_set_aside_recorded_and_solved_again(case):
+    """Failing first (the advising session's order of 4 Dec, 98.3, item 2): a verify solve
+    saves its case before E1 appends the ledger row, so a kill between the two left a case
+    that no row claims, and every later verification refused it. Now the file is moved,
+    unchanged, under a name not yet taken (here the second, after an earlier move), one
+    record line says so, and the point is solved again; the case is never overwritten."""
+    import hashlib
+
     case.design()
     a = case.row("backbone", (1, 2, 3), 0)
     target = case.folder / "verified" / f"{a['eval_id']}.hsc"
     target.parent.mkdir()
     target.write_bytes(b"unclaimed previous evidence")
-    with pytest.raises(f1.VerificationError, match="unclaimed case"):
+    earlier = case.folder / f1.UNCLAIMED_DIR / f"{a['eval_id']}.1.hsc"
+    earlier.parent.mkdir()
+    earlier.write_bytes(b"an earlier move")
+    result = case.run()
+    assert case.calls == [a["eval_id"]] and result.status == "verified_front"
+    moved = case.folder / f1.UNCLAIMED_DIR / f"{a['eval_id']}.2.hsc"
+    assert moved.read_bytes() == b"unclaimed previous evidence"
+    assert earlier.read_bytes() == b"an earlier move"
+    assert target.read_bytes() == f"synthetic verified subject {a['eval_id']}".encode()
+    lines = (case.folder / f1.UNCLAIMED_RECORD).read_text(encoding="utf-8").splitlines()
+    [line] = [json.loads(text) for text in lines]
+    assert line["event"] == "unclaimed_case_set_aside"
+    assert line["subject"] == a["eval_id"]
+    assert line["case"] == f"verified/{a['eval_id']}.hsc"
+    assert line["moved_to"] == f"{f1.UNCLAIMED_DIR}/{a['eval_id']}.2.hsc"
+    assert line["sha256"] == hashlib.sha256(b"unclaimed previous evidence").hexdigest()
+    assert line["bytes"] == len(b"unclaimed previous evidence")
+
+
+def test_a_case_that_a_ledger_row_claims_is_never_set_aside(tmp_path):
+    """The rule moves only an unclaimed case: one that a verify row claims is refused, and an
+    entry that is not one ordinary file is refused as aliased; nothing is moved."""
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"claimed evidence")
+    rows = [{"eval_id": 9, "origin": "verify", "verifies": 7}]
+    with pytest.raises(f1.VerificationError, match="a ledger row claims it"):
+        f1._set_aside_unclaimed(folder, case, 7, rows, "r1")
+    folder_case = folder / "verified" / "8.hsc"
+    folder_case.mkdir()
+    with pytest.raises(f1.VerificationError, match="aliased"):
+        f1._set_aside_unclaimed(folder, folder_case, 8, [], "r1")
+    assert case.read_bytes() == b"claimed evidence"
+    assert not (folder / f1.UNCLAIMED_DIR).exists()
+    assert not (folder / f1.UNCLAIMED_RECORD).exists()
+
+
+def test_an_unmovable_case_or_an_aliased_record_moves_nothing(tmp_path, monkeypatch):
+    """A record file that is linked elsewhere, or an aliased folder for the moves, is refused
+    before anything is written; a case that another process holds cannot be read or moved: the
+    verification stops with its own error, and a failed move adds a line that says so."""
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"unclaimed evidence")
+    record = folder / f1.UNCLAIMED_RECORD
+    record.write_text("", encoding="utf-8")
+    os.link(record, tmp_path / "elsewhere.jsonl")
+    with pytest.raises(SearchEvidenceError, match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not (folder / f1.UNCLAIMED_DIR).exists()
+    record.unlink()
+    (folder / f1.UNCLAIMED_DIR).write_bytes(b"a file where the folder goes")
+    with pytest.raises((SearchEvidenceError, f1.VerificationError), match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence" and not record.exists()
+    (folder / f1.UNCLAIMED_DIR).unlink()
+
+    def held(self, *args):
+        raise PermissionError(13, "the file is held by another process")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", held)
+        with pytest.raises(f1.VerificationError, match="could not be read"):
+            f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert not record.exists() and not (folder / f1.UNCLAIMED_DIR).exists()
+    monkeypatch.setattr(Path, "rename", held)
+    with pytest.raises(f1.VerificationError, match="could not be moved aside"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not any((folder / f1.UNCLAIMED_DIR).iterdir())
+    lines = [json.loads(t) for t in record.read_text(encoding="utf-8").splitlines()]
+    assert [line["event"] for line in lines] == [
+        "unclaimed_case_set_aside",
+        "unclaimed_case_not_moved",
+    ]
+    assert lines[1]["moved_to"] == lines[0]["moved_to"] == f"{f1.UNCLAIMED_DIR}/7.1.hsc"
+
+
+def test_a_torn_last_record_line_stays_apart_from_the_next(tmp_path):
+    """A stop in the middle of a record line leaves a torn last line: the next line is
+    written on a line of its own, so it stays readable."""
+    record = tmp_path / f1.UNCLAIMED_RECORD
+    record.write_bytes(b'{"event": "unclaimed_case_set_aside", "subj')
+    f1._append_record_line(record, {"event": "next"})
+    torn, whole = record.read_bytes().split(b"\n")[:2]
+    assert torn == b'{"event": "unclaimed_case_set_aside", "subj'
+    assert json.loads(whole) == {"event": "next"}
+    assert record.read_bytes().endswith(b"\n")
+
+
+def test_a_refusal_before_the_solve_moves_no_unclaimed_case(case, monkeypatch):
+    """The case is moved only after every check of the verification's side, just before the
+    solve: a refusal before it (here E1's request for another subject) leaves the case where it
+    was and writes no line (the review of 4 Dec, finding 2)."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    target = case.folder / "verified" / f"{a['eval_id']}.hsc"
+    target.parent.mkdir()
+    target.write_bytes(b"unclaimed previous evidence")
+    monkeypatch.setattr(
+        case,
+        "check_request",
+        lambda origin, verifies: Request(dict(a["x"]), origin, verifies + 1000),
+    )
+    with pytest.raises(f1.VerificationError, match="a request for a different subject"):
         case.run()
-    assert not case.calls and target.read_bytes() == b"unclaimed previous evidence"
+    assert target.read_bytes() == b"unclaimed previous evidence" and not case.calls
+    assert not (case.folder / f1.UNCLAIMED_DIR).exists()
+    assert not (case.folder / f1.UNCLAIMED_RECORD).exists()
 
 
 def test_incomplete_ledger_tail_is_preserved(case):
