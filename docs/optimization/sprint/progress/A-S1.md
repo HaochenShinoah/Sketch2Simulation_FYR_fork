@@ -2785,7 +2785,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07 and 17:24; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24 and 17:55; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2796,6 +2796,11 @@ OWED:
   - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
   - No new row for 40 min: tell the advising session at once.
   - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
+  - DENSIFY'S PACE (read at 17:54): rows 220 to 227 came in 21 min, one row about every 3 min, with a gap of 13.5 min between rows 225 and 226 (17:29:19 to 17:42:53). In that gap HYSYS opened no case, so the time went to proposals. A proposal that lands on a point already solved is served without a new row, so a long gap is not a stall by itself. The interpreter was alive; HYSYS was recycled from PID 37892 to 39156 at 17:26:29, after 25 opens. The search's end comes later than the 18:45 first expected.
+- AMENDMENT 119 (the advising session's message of 17:50; "Decisions received"). After the rehearsal's stations, and with no pytest on machine A while the marker stands:
+  1. 119.4: tell the advising session the record check's result AS SOON AS THE RUN HAS ENDED. It is one of the two conditions of the NG3 merge of 69fe5de tonight.
+  2. 119.5: the proposal in this note, how the sheet's reactor temperature limit reaches the search as one outcome entry per bed with no new key of `handover.json`. Build only after the advising session's yes, with stand-in tests.
+  3. A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the note line of the retrievals, the paper log's line. Pushed before C-R forwards `--cards`.
 - BEFORE THE START, from 15:10: the rehearsal was prepared and waited for the start word. The bullets below are kept from then.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
   - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.
@@ -3345,6 +3350,23 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 17:50 (Fri 4 Dec): amendment 119 (the handbook cards; the NG3 merge tonight; a gap on the user's limits in the search).**
+- All three of A-S1's tasks come after the rehearsal's stations, with no pytest on machine A while A-S1's marker stands.
+- 119.4: the NG3 merge is made tonight, of build 69fe5de, without the cards. Haochen's merge word is given in advance on two conditions:
+  - the rehearsal's record check passes: A-S1 tells the advising session its result as soon as the run has ended (expected about 22:00);
+  - the advising session's own full suite on machine A on the merged tree is clean (run once no marker stands).
+- A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md` (no new files for A-S1):
+  - `--cards` on the search command, accepting only `a1`;
+  - the key `cards` in the launcher record;
+  - `cards` in `record_check`'s `same` tuple;
+  - the note line of `record_check` with the retrievals per agent and by mode, `exact_only` printed beside the fallbacks and never failing an item;
+  - the paper log's line.
+  - A-S1's flag is pushed before C-R forwards `--cards` (119.3, the order of the pushes).
+- 119.5: the advising session's readers found that a search on a new case does not check the user's reactor temperature limit. Each point's bed exits are read and compared with nothing; only the outlet entries are added by code.
+  - A-S1 proposes in this note how the sheet's limit reaches the search as one outcome entry per bed, with no new key of `handover.json`. It builds only after the advising session's yes, with stand-in tests.
+  - A limit that neither the base's build nor the search applies is named, by unit and kind, as not applied: in the search's manifest (A-S1) and in the base's record (R-S1).
+  - It is an entry of the rule 19 list. No value of any case enters code.
 
 **The advising session's message of 16:24 (Fri 4 Dec): THE START WORD for the dress rehearsal from 69fe5de.**
 - All four conditions held:
