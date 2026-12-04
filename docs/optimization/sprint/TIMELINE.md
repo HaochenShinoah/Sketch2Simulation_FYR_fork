@@ -95,7 +95,7 @@ The one evaluation of NG3. B-S1 runs it on machine B right after the section's c
 
 `FREEZE.md` rule 8 names machine B for test 1. Machine B is full with whole cs4 from Fri 20:00. Where test 1's attempt 1 runs is not decided; Haochen decides at the tag (section 7).
 
-Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.6; Haochen accepted the plan at about 18:14): six candidate tests. A candidate becomes a test only when the custodian of test inputs has completed it and Haochen has confirmed it by Fri 4 Dec 18:00; what is not complete then is dropped. The two frozen tests keep their places and get attempt 1 from the tag. The new tests follow them in the order of the list, as machine time allows, one whole attempt at a time on a machine (B, C, and A after the cs4 run of record).
+Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.6; Haochen accepted the plan at about 18:14): six candidate tests. A candidate becomes a test only when the custodian of test inputs has completed it and Haochen has confirmed it by Fri 4 Dec 18:00; what is not complete then is dropped. The two frozen tests keep their places and get attempt 1 from the tag. The new tests follow them in the order of the list, as machine time allows, one whole attempt at a time on a machine (B, C, and A after the cs4 run of record). (amendment 114) THE HOUR OF 18:00 IS WITHDRAWN on Haochen's word of 4 December, about 16:05. His words: "No worry don't need to cut-off". Nothing is dropped at that hour. The freeze itself stays: a candidate is a test only if it is complete, confirmed by Haochen and recorded before the tag `test-freeze`.
 
 ### Machine C (C-R)
 
@@ -114,7 +114,7 @@ Machine C runs only C-R, and machine C's HYSYS is C-R's alone (amendment 13, 13.
 | Sun 12:00-24:00 | C-R | Oracle 3 again from the NG5 merge's commit (`FREEZE.md` rule 9); then as above | P17 (Oracle 3) |
 | Mon 00:00-08:00 | C-R | the last start 02:00 | none |
 
-(amendment 104) Machine C is away for about one hour in the night of Fri 4 Dec, probably from 23:00 to 24:00 (Haochen's words of 4 December, about 13:33, 13:38, 13:40 and 14:20; he confirms the hour). Before the gap the suite runner starts no round that cannot end before it, and C-R ends its HYSYS runs and pushes its note with its RESUME block; after it both look for a marker left behind before any run. A build cut in the last 55 minutes before the gap, or in it, has no entry of the runner until about 50 minutes after machine C is back (amendment 104, 104.2 and 104.3).
+(amendment 104) Machine C is away for about one hour in the night of Fri 4 Dec, probably from 23:00 to 24:00 (Haochen's words of 4 December, about 13:33, 13:38, 13:40 and 14:20; he confirms the hour). Before the gap the suite runner starts no round that cannot end before it, and C-R ends its HYSYS runs and pushes its note with its RESUME block; after it both look for a marker left behind before any run. A build cut in the last 55 minutes before the gap, or in it, has no entry of the runner until about 50 minutes after machine C is back (amendment 104, 104.2 and 104.3). (amendment 111) WITHDRAWN on Haochen's word of 4 December, about 15:41: machine C is not away in that night. His words: "machine C is not leaving us tonight, it is always on". So no gap stands: the runner and C-R work through the night as in any other, and no build is bound to a gap.
 
 ## 4a If a laptop fails at Wed 15:00
 

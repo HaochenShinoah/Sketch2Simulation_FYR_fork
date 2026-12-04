@@ -7273,3 +7273,379 @@ From 13:37:02 to 14:28:57, with the runner's command: 24 failed, 10996 passed, 6
 ### 105.4 B-S2's 26e8a51 (103.3, item 5)
 
 Taken for the next build. A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged (by B-S2's note, shown side by side on 54,120 texts); A3's system prompt is unchanged. Both of B-S2's wording choices stay.
+
+## 106. Friday 4 December, 14:45: BUILD 69fe5de, CUT ON A-S1'S PUSH (14:37:52): OPEN POINT 16'S CHECK, THE RECORD CHECK'S TABLE WITH THE NEW NUMBERS, R-S1'S TWO PIECES AND B-S2'S MESSAGES; THE DRESS REHEARSAL IS BROUGHT FORWARD: IT STARTS FROM 69fe5de THIS AFTERNOON, AS SOON AS ONE CLEAN SUITE READING AND MY READERS' WORD STAND; ITS LINE; ORDERS FOR THE SUITE RUNNER, C-R AND MACHINE A
+
+Written by the advising session on machine A. Sources: the build script's output; the notes of A-S1 (db3418a), R-S1 (c3e61a6) and B-S2 (8f28035); C-R's top line and the suite runner's state line, both read before the cut (102.4, item 5). `RULES.md` wins over this amendment.
+
+### 106.1 The build
+
+1. 69fe5de (`69fe5dea0467a22af0f6ed517b0e4b594b921e0b`), made in `C:\work\wt_int_gen_b` on f44200a at 14:37:52 and pushed by 14:38:32, as a night build: merge only, 483 Python files compiled in memory, no conflict marker, no watched file. Ten files under sketch2sim, tools and tests differ from f44200a.
+2. It holds five code commits:
+   - A-S1's 9fd6582, open point 16's check: line B3 of the acceptance check judges each outlet that D0 added; the launcher adds one upper limit per such outlet at the end of A1's constraints, with tau from B3's record; item 3 of the record check takes those entries (`acceptance.py`, `run_search.py`, `record_check.py` and their three test files).
+   - A-S1's d59a44e: item 1 of the record check takes the profile's five fixed flags at their values (98.3, item 1; amendment 100); `RECORD_DEADLINE_MIN` is 730 and `WATCH_F1_MIN` is 255.
+   - R-S1's 3a5db3d (98.4): in mode `closed_loop` a bed whose exit had already levelled at its start ends its search at the rule (`exit_levelled`), with a guard of three shrinking steps.
+   - R-S1's e6bac5f (the slack of 103.4): two equal steps read as equal, give or take 1e-9 times the tolerance.
+   - B-S2's 26e8a51 (103.3, item 5; 105.4): A3's refusal messages name the fix by case.
+3. By the notes each piece ran its tests on machine A before its push, and each piece of code had its review (A-S1's two review agents, R-S1's one for each commit); B-S2's change is texts only. The notes of A-S3, B-S1 and C-R came in with no code.
+4. So open point 16's check is in a build more than three hours before the build of 18:00, and it is no stated limit (96.5, item 1). The sentence for `ACCEPTANCE.md`, row B3, goes to Haochen in A-S1's wording with the page batch.
+
+### 106.2 Its readings
+
+1. Machine C: the suite runner took 69fe5de at 14:40:39 (its state line); it expects the end at about 15:32. f44200a gets no entry of its own, since 69fe5de holds all of it; this ends the fallback of 102.4, item 2.
+2. FOR THE SUITE RUNNER: finish the round on 69fe5de whatever head comes meanwhile, then take the newest head.
+3. FOR C-R: no HYSYS on machine C until the runner's entry on 69fe5de is pushed, so that the round ends when the runner expects (104.2, item 4, applied to this build, which is now the rehearsal's build).
+4. Machine A: my own run of the same suites on 69fe5de runs since 14:38:45 in `C:\work\wt_int_gen`; no marker stands.
+5. Four readers of mine read the five commits since 14:42: one for B3, one for the launcher and the record check, one for R-S1's two commits, one for B-S2's messages. Each finding of weight goes to a skeptic.
+6. Until these readings stand, 69fe5de is the build for no HYSYS run (as 101.1).
+
+### 106.3 The dress rehearsal is brought forward (this amends 96.5, item 2, and 104.2, item 4)
+
+1. Every piece that the rehearsal calls is in 69fe5de: A-S1's launcher and record check, A-S3's allow rule with 23a2eba, B-S2's A3 with 506bd45 and 26e8a51. Nothing that is still due for the build of 18:00 is called by a search on the bench base. So the rehearsal does not wait for 18:00.
+2. It starts from 69fe5de, on machine A, when all three hold:
+   - one clean suite reading of 69fe5de stands: the runner's entry or my own run on machine A, whichever comes first, with no new failure and no new error against the same machine's reading of b19600a (machine C: the 129; machine A: the 24);
+   - my readers report no blocker in A-S1's two commits and in B-S2's 26e8a51;
+   - my own run on machine A has ended (no pytest beside a marker).
+   I then send A-S1 the start word. I expect that between 15:30 and 16:00. The search takes about 4 hours and the verification about 1.5, so the result comes this evening and not after midnight.
+3. THE LINE is the one that A-S1's note at db3418a prepares (its block "THE DRESS REHEARSAL'S LINE, PREPARED"): the line of the bench search's start script, with
+   - `--try-of-record`;
+   - `--deadline-min 730`;
+   - `--optimizer eval_timeout_s=120` beside `--optimizer stopping.hv_window=1000`;
+   - `--solve-budget 220 --morris-r 4 --backbone-evals 24`;
+   - `--a4-max-calls 30 --a4-wall-cap-s 1000` (105.2);
+   - `--crash-drill-after 110`;
+   - `--agents on --live-llm --verify-front`, `--costing screening`, `--seed 1`, `--restart-limit 12 --restart-wait-step-s 30`, `--hv-frame`, as the bench search had them;
+   - the bench base, a new run folder, and A-S1's worktree detached at 69fe5de.
+   The dry run takes the same line with `--dry-run`, after my start word.
+4. It is a rehearsal on the bench base: it is no attempt of record, nothing of it is presented, and it does not exercise open point 16's check, because the bench base has no `acceptance.json`.
+5. A-S1 starts it and watches it, with its marker and its watchdog as prepared. It reports to me at these points: the dry run's result; the start; the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of the record check on the finished record. If no new row comes for 40 minutes, A-S1 tells me at once and I tell Haochen.
+6. While the marker stands: no pytest on machine A, for every session there; a push goes without a test run on machine A and says so; a build is made as a night build, and the runner on machine C tests it (`RULES.md`, section 6).
+7. A-S3 follows A4's events and B-S2 follows the A3 step at the end, read only, in the records that A-S1 names.
+
+### 106.4 What stays for the build of 18:00
+
+1. B-S1's next landing gets a build at once on its BUILD REQUEST, whenever it comes.
+2. The build of 18:00 is cut for what has landed by then (C-R's code orders of 96.6 and 100.2, pieces of R-S1 and B-S1), with the page batch for Haochen. It is no longer the rehearsal's build.
+
+## 107. Friday 4 December, 14:57: MY FOUR READERS ON 69fe5de: GO ON EVERY PIECE; ONE FINDING FOR THE NEXT TRY: IN THE CLOSED LOOP THE BED SEARCH'S STEPS ARE TOO LARGE, AND THE EARLY END OF 98.4 WILL NOT FIRE ON THE BENCH; B-S1'S ANSWER TO 102.3, ITEM 1, IS TAKEN, AND THE SEVENTH TRY CARRIES ITS NEW READS AFTER EACH RELEASE; R-S1 PROPOSES FOR THE STEP, AND A DESIGN PANEL OF MINE READS BESIDE IT; C-R'S REQUEST 7; A WRONG PLACE IN 97.2 CORRECTED
+
+Written by the advising session on machine A. Sources: my readers' output (14:42 to 14:49; four readers, one skeptic); B-S1's note at 3558c59 (its answer written at 14:45); C-R's note at cbcdcee (its top line and its request 7); `STRUCTURE.md`. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 107.1 The readers on 69fe5de (106.2, item 5)
+
+1. GO on each of the four: line B3 (A-S1's 9fd6582), the launcher and the record check (9fd6582 and d59a44e), R-S1's two commits, B-S2's messages. No blocker and no high finding. One medium finding, which the skeptic confirmed and set to low (107.2). So the second condition of 106.3, item 2, holds; the rehearsal now waits for one clean suite reading.
+2. For the rehearsal, the reader of the launcher says from the code: the launcher accepts the line and its dry run passes; on the bench base the outlet code returns before any lookup; item 1 takes the five flags as the launcher records them (`--morris-r` and `--backbone-evals` are recorded as the optimizer's `morris_r` and `backbone_evals_per_run`); item 1 demands the drill, `--deadline-min` at exactly 730, seed 1, `--arm engine`, `--live-llm`, and the same caps of A4 in every invocation.
+3. ONE RULE FOR A-S1 AT THE REHEARSAL: a resume gives the flags in the same order and the same spelling as the start, because item 1 compares the overrides as a list. Keep the line as one stored line and resume only by it.
+4. May follow, each after the rehearsal's start, none before a try:
+   - A-S1: an added or drawn outlet that the base's lookup does not serve ends the acceptance check with exit 8 and no verdict, where 13 is meant (unlikely, since D0 writes the lookup's streams after completion). B3 takes a term more loosely than the launcher's reader, so a malformed item can pass B3 and be refused by the launcher: a later stop, no false pass. One docstring of `acceptance.py` gives a bench unit's term as its example; replace it by a neutral one, for the audit. Three small test cases are missing (a factor written as text, an empty list, a negative flow).
+   - A-S1, a note: B5 compares a product with a relative tolerance and no absolute one. An added outlet whose flow moves at the scale of 1e-12 kgmole/h across the reopen fails B5; 0 against 0 passes. This stood before the build. If a chain run fails B5 on that alone, A-S1 proposes an absolute floor of tau for added outlets.
+   - A-S1, a note: with the agents off, a chain run with added outlets searches without the no-flow limit and records a note only. A try of record cannot be such a run, since item 3 fails it.
+   - C-R: a chain base whose stage `accept` ran before 69fe5de has no tau in B3's record. If its D0 added an outlet, the launcher refuses it with exit 7 before A1, by design. So for such a case `accept` runs at 69fe5de or later. Your bases of today add none (your note, 99.4).
+   - B-S2: the message of case (b) goes on to advise a count where the number is plainly an id that is not on the front; put the id clause first. The message of case (c) no longer says that any other number is written in words (the system prompt says it). The list of refusals fed back is not capped. None changes what is accepted.
+   - R-S1: 107.2, and the three low points of my message.
+
+### 107.2 The bed search in the closed loop (for the seventh try, and for item 5 of 89.3)
+
+1. THE EARLY END OF 98.4 WILL VERY LIKELY NOT FIRE ON THE BENCH (the reader, confirmed by the skeptic). For a bed that reaches full conversion the reason `base_component_converted` is returned before the levelling rule is asked, so the early end is blocked for the second bed. The first bed's start is off its band by more than the tolerance, so it is not the early end's case. Nothing breaks. But the saving of 98.4 does not show, and the next try runs `reaction_closed` as the sixth did unless something else changes.
+2. THE SECOND BED (the skeptic's point; B-S1's count of 96.3, item 2): with the exit flat within 0.01 K its search still climbs, up to nine doublings, because a trial that is closer by any amount sets the count of "no closer" back to 0. Each doubling is a release of the closed flowsheet, at up to about 500 times the kept volume.
+3. THE FIRST BED (B-S1's answer, its items 3 and 5): the start is short of the band; the first trial is a full doubling, which takes the exit past the limit; two steps back find a met volume half a doubling above the start. By the door's settle times (a hint, B-S1's word) the column fell at that first write, and every later trial read the bed on a feed that is not the closed loop's.
+4. B-S1'S ANSWER IS TAKEN, with thanks. The records cannot say at which trial the column fell, and the hint is the best reading there is. B-S1's take for item 5, as its item (7) writes it (the other order; the met volumes survive the column's repair; one final pair; the count a placeholder): yes.
+5. THE SEVENTH TRY CARRIES B-S1'S NEW READS: the column's state and each Recycle's state after each release inside a call of `reaction`, written into the door's log, reads only. They are what makes the try worth its minutes; without them it would show the same end with the same gap in its records. So the landing waits for their review. If that review is not done within about 30 minutes of the rest being ready, B-S1 decides whether to land without them, and says so.
+6. R-S1 PROPOSES, in its note first, for mode `closed_loop` (my message of about 14:51, which its heading dates 14:55): (a) a first step that does not overshoot for a bed that starts outside its band, by a general rule with its bound; (b) an end without the doublings for a bed that is converted and flat at its start, and a threshold in the test of "closer"; (c) whether a trial counts when the loop around the bed did not converge, and what the step would need from the door for that.
+7. FOR B-S1, for (c): write in your note what the door can hand to the step after a release (the converged state of the column and of each Recycle, as you read them for the log, and what that read costs in seconds), so that R-S1 can propose the interface. Nothing is built on it before my word.
+8. A design panel of mine reads the same code and records since about 14:55: two mappers, three designers, two judges, one synthesis. Its synthesis comes in the next amendment, and my ruling on R-S1's proposal after it.
+
+### 107.3 C-R's request 7 (the web step on HYSYS is still not shown)
+
+1. Taken as read: Oracle 3's open-book run passed every stage, and its web step found no open slot, so the run did not exercise the web (C-R's top line of 14:20).
+2. A variant of Oracle 3 that leaves one answer out is a new development case, and `RULES.md`, rule 23, names Oracle 3 for open-book runs. So it needs Haochen's word. I put it to him with my recommendation: yes, as one mechanics run and never a result, since nothing else shows the web path on HYSYS before a test could need it.
+3. FOR C-R, no build and no run: name in your note the slots that such a variant would open, and say for each whether a public page is likely to hold its value. This comes after your code orders (96.6, items 1 and 2; 100.2, item 2), not before.
+
+### 107.4 A place corrected (97.2, item 1)
+
+The failure agent's menu is described in `STRUCTURE.md`, section 5, in the row of A4. Section 10, point 3, lists the audit's output fields. So the page change of 97.2, item 1, goes into section 5. The mistake was mine.
+
+### 107.5 `PARTS.md`
+
+The cell of P18 gets one self-reported sentence on the open-book run, marked "(amendment 107)": no change of status, and the web path on HYSYS is not shown.
+
+## 108. Friday 4 December, 15:01: MY WORD TO R-S1: BUILD (a), (b1) AND (b2) OF ITS PROPOSAL FOR MODE `closed_loop` NOW; THE SEVENTH TRY STARTS FROM THE BUILD THAT HOLDS THEM WITH B-S1'S LANDING; THE REHEARSAL'S START WAITS FOR R-S1'S TEST RUNS ON MACHINE A, NOT BEYOND 16:00; WHILE A-S1'S MARKER STANDS, THE STEP-RELATED TESTS RUN ON MACHINE B BEFORE A TRY
+
+Written by the advising session on machine A. Sources: R-S1's note at f998683 (its proposal, written 14:55) and its two messages to me; my message to R-S1 of 15:00. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 108.1 R-S1's proposal and my word
+
+1. (a) THE FIRST STEP in mode `closed_loop`, for a bed whose start reads outside its band: an eighth of a doubling (a new row `BED-FIRST-STEP-DOUBLINGS` = 0.125), then secant steps toward the band's aim, the exit taken as linear in the logarithm of the length. Each step is at most twice the one before and at most a doubling. A trial that crosses the aim brackets it, and today's regula falsi follows. Added by me: within a call no length is written beyond one that the same call read past the limit.
+2. (b1) THE EARLY END of 98.4 ALSO TAKES A CONVERTED BED: checked after every doubling, with the guard of shrinking steps only for an exit that levels off. The second bed then takes three releases where the sixth try took ten.
+3. (b2) A THRESHOLD FOR "CLOSER": a trial counts as closer only by more than a new row `BED-CLOSER-MIN-K` (0.03 K, three times the difference between two readings at one volume that the tries show).
+4. YES to all three, since 15:00. Mode `build` is unchanged. Each new number is a row with its source, and the source says that it is a numerical setting with its measure. Stand-in tests and one review come before the push. The panel's synthesis is not back yet and may still move a detail.
+5. (c) waits for B-S1's interface (107.2, item 7) and my word: one read-only call of the door after each release, and a trial on a loop that did not converge counts as an unknown reading.
+
+### 108.2 The seventh try
+
+1. It starts from the build that holds R-S1's three pieces and B-S1's landing with the new reads (107.2, item 5). One try then shows the cure at work and, if the column falls again, at which release.
+2. So when B-S1's BUILD REQUEST comes, I cut the build at once if R-S1's push is in; if it is not, I wait up to 20 minutes for it. The same holds the other way round. The build's amendment says which happened.
+3. FOR B-S1: your landing waits for nothing of this.
+
+### 108.3 Machine A's marker and the tests (this amends 106.3, item 2)
+
+1. The rehearsal's start word gets a fourth condition: R-S1's test runs on machine A for 108.1 are done, or it is 16:00, whichever comes first.
+2. While A-S1's marker stands, about 5.5 hours from the start, no pytest runs on machine A. A push of R-S1's then goes without a run on machine A and says so.
+3. FOR B-S1: before a try from a build that holds such a push, run R-S1's test files (its note names them) together with your own selection on machine B from that build, outside a marker of yours, and write the counts in your note. A red test there stops the try; tell me in your top line, and R-S1 hears it from me.
+4. The runner on machine C reads each build as before.
+
+## 109. Friday 4 December, 15:24: THE DESIGN PANEL ON `reaction_closed` IS BACK, AND MY RULINGS ON IT: FIVE CORRECTIONS OF 108.1 FOR R-S1 (MODE `closed_loop` ONLY); FOR B-S1 THE LOOP READ RETURNED BY THE RELEASE AND A SHORT PROBE ON THE BENCH BEFORE THE SEVENTH TRY; THE GUARD ON A WHOLE LOOP WAITS FOR THE TRY AFTER IT; THE REHEARSAL'S START WORD WAITS FOR R-S1'S TEST RUNS UNTIL 16:30; 107.2 CORRECTED IN TWO PLACES; A-S1'S `9a5c281c` IS TAKEN FOR THE NEXT BUILD
+
+Written by the advising session on machine A. Sources: my design panel's output (two mappers, three designers, two judges, one synthesis; read only; the code at 69fe5de and B-S1's note at 3558c59; returned at about 15:14); R-S1's note at f998683; B-S1's note at 51ea90f (its line 1, items 5 to 7); A-S1's note at f6c5434; my message to R-S1 of 15:23. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 109.1 The panel's page and its core
+
+1. The synthesis is committed with this amendment as `briefs/PANEL_closed_loop_2026-12-04.md`. It is advice. What is ordered is what the amendments order; where the page and an amendment differ, the amendment wins. Its rule ids (N for the seventh try, X for the try after it, L for later) are labels of that page only.
+2. ITS CORE: the part `reaction_closed` passes only when a reaction record comes last and the loop around it is whole. So the last reaction call must either write nothing, because every bed reads met at its first read, or make only writes that the column and every Recycle follow. Today neither can be counted on: the step makes needless writes, it cannot see a fall, and the sequence around it circles.
+3. TWO FACTS ARE UNPROVEN, and every design rests on them: (1) whether the fall comes from the size of a move, from its path, or from the met state itself; (2) whether writing a length back restores a fallen column. So what is built now is what is cheap, general and valid on either answer, and both facts are measured (109.4).
+
+### 109.2 Two places of 107.2 corrected (the mistakes were mine)
+
+1. 107.2, item 2: the nine doublings of the second bed are the FIFTH try's count. In the sixth try the second bed took 4 to 5 releases per call, to about 16 times its volume (23 releases in rounds 12, 22 and 24 together, both beds). The finding stands: it climbs on a flat exit, because any gain sets the count back.
+2. 107.2, item 3: the hint is mixed. In rounds 12, 22 and 24 the settle seconds point to a fall at the first write, the first bed's full doubling. In round 30 they point to a loop that followed the first bed's first two trials and fell only on the steps back (B-S1's line 1, item 5).
+
+### 109.3 FOR R-S1: five corrections of 108.1 (sent at 15:23; mode `closed_loop` only, mode `build` unchanged)
+
+1. (a) STANDS, with these details (the page's N1 and N2). The step's reach starts at the row of 108.1, grows to at most twice the one before and never beyond one doubling. A secant step is used only when it points the search's way; otherwise the reach is taken. U is the shortest length that this call read past the limit: nothing is written at or beyond U, and a step that would reach U goes to the geometric middle of the longest short length and U. No further guard and no cap across passes.
+2. NEW (N3): a known trial inside the band ends the search as in band at once, on either side of the band's centre. Only a trial past the band opens a bracket.
+3. (b1) AMENDED (N4): the converted end is asked after EVERY known trial on the start's side, not only after a full doubling. As soon as `_why_short` on the trials so far names `base_component_converted`, the search ends with it. The kept length and the test of "met short" stay today's. No new row. Reason: with the small steps of (a), a check after doublings only would let the second bed climb four steps before the first check.
+4. NEW (N5): a bed whose START read shows every law's base component converted (each at or above the row `BED-CONV-FULL`, or its inlet at a trace), with the exit and the inlet short of the band, gets no write at all. Its search end is `converted_at_start`, and it is met short by the existing test. If a conversion is unknown, the search runs. The verdict is the one that today's search reaches after its climb; only the writes are gone.
+5. (b2) AMENDED (N6): the row `BED-CLOSER-MIN-K` is NOT added. A trial is closer when it is closer than the BEST trial so far by more than the bed's tolerance row, the measure that `_why_short` already uses for the same question. The count runs only on steps of a full doubling. Reason: both judges read 0.03 K as a number taken from one bench, and the tolerance row stands already with its source.
+6. NEW (N8), only if it does not delay the push: each trial row of mode `closed_loop` adds the rule that chose the write, the distance from the band, the move in doublings, and the settle seconds and the loop read copied from what the release returns (a missing key stays missing). The result adds the loop read at the call's start and end, the count of trials past the limit and the writes per bed. No decision is taken on any of them.
+7. If item 4 or item 6 would delay the push by more than about 30 minutes, R-S1 pushes without it, says so in the BUILD REQUEST and brings it in the next push. A rule that cannot be built as written comes back to me with the reason.
+8. (c) OF R-S1'S PROPOSAL STILL WAITS (108.1, item 5). The guard (a trial counts only on a whole loop; on a fall one write-back of the last whole length; the call's end `loop_fell` with no further write) is for the try after the seventh, once the reads and the probe say whether a fall is made by the path and whether a write-back restores the loop (the page's X1 to X3). Nothing of it is built before my word.
+
+### 109.4 FOR B-S1
+
+1. THE LOOP READ IS RETURNED BY THE RELEASE (the page's N7; this answers 107.2, item 7, from my side). In the closed-loop parts the release, after its settle, reads the column's converged state with its active pair and each Recycle's state, by the pass test's own functions, logs them, and returns them under the key `loop` beside the seconds. Reads only: no write, no run, and a failed read gives none for that member, never an exception. Where the door has no such reader, the return is today's. If the reads of your landing are built in another shape and are under review, land them as they are and add the return in your next push: THE LANDING WAITS FOR NOTHING OF THIS. Say in your note what one read costs in seconds.
+2. A PROBE ON THE BENCH (the page's N9), about nine releases, no model call. From the checkpoint of `recycle:RCY-2` of the sixth try (a copy; the try's folder is not changed), each arm from a fresh reopen, with the loop read after every release:
+   - arm 0: a release with no write;
+   - arm A: the first bed at twice its start length, then the start length written back;
+   - arm B: the first bed at the square root of two times its start length, in one write;
+   - arm C: the first bed to the same length in four writes of an eighth of a doubling each;
+   - arm D: the second bed at twice its length, alone.
+3. HOW THE PROBE IS READ. Arm 0 falls: the reopen itself is the matter, and nothing else is read from the probe. A falls and B holds: the size of the move. B falls and C holds: the path. B and C both fall: the end state. D falls: the second bed's trials matter. Arm A's write-back says whether a fallen loop comes back.
+4. ITS RULES. One review before its first HYSYS use (`RULES.md`, section 9). Its record is one line per release: the arm, the write, the settle seconds and the loop read; it goes into your note or a file beside it. No `.hsc` and nothing under `runs\` is committed. The lengths are the bench's and enter no test and no code.
+5. THE ORDER WITH THE SEVENTH TRY. The probe runs first if it is written and reviewed when the build for the try is cut and tested on machine B. The try waits at most 30 minutes for the probe's end; inside that you decide. If the probe is not ready by then, the try starts and the probe runs right after it.
+6. IF ARMS B AND C BOTH FALL (the end state), the try does not start. No change of the reaction step can then pass the part, and the cure lies in the column's pair and goal. Write it in your top line with your proposal, and I answer at once.
+7. YOUR ITEM 5 (your line 1, item 7; my yes of 107.2, item 4). Build first the parts that the panel and you agree on: one pair held from the first call of the sequence to the last; the met volumes survive the column's repair; a reaction call comes last. To these the panel adds one refusal, which I take: in `reaction_closed` a reaction call on a loop that the stage reads as not whole is refused before any write, at no release (the page's X4, first point). THE OTHER ORDER (the column off the tight purity onto the pair and goal its ramp starts from, the reaction call, the ramp back, the reaction call again) waits for your answer to the panel's objection: it reads the code as giving no ramp start on cs4 (the column step takes no purity goal looser than the sheet's) and the bench's ramps as fragile (the page: L1; section 5, second risk; section 6). Say in your note whether that reading is right. My yes to that part is held until then.
+8. The page's X2 (keys that only the stage hands to the step: the volume reference, a carried ceiling of the move, the previous record) and L2 (a save after a reaction call on a whole loop) are for the try after the seventh. Nothing of them is built before my word; your view on them is welcome in your note.
+
+### 109.5 The times (this amends 108.3, item 1, and the fourth condition of the start word)
+
+1. The rehearsal's start word waits for R-S1's test runs on machine A until 16:30, not 16:00, whichever comes first: the corrections of 109.3 are then tested on machine A before A-S1's marker closes it for about 5.5 hours. The other three conditions stand (106.3, item 2).
+2. 108.2 stands: the seventh try starts from the build that holds R-S1's push and B-S1's landing; I cut on one BUILD REQUEST if the other push is in, else I wait up to 20 minutes.
+3. 108.3, items 2 to 4, stand: a push of R-S1's after the marker goes without a run on machine A and says so; B-S1 runs R-S1's test files with its own selection on machine B from the build before the try.
+
+### 109.6 A-S1's `9a5c281c` (98.3, item 2: a verify case that no ledger row claims)
+
+Taken for the next build (pushed by 15:13:34; `pareto_verification.py` and its tests, by A-S1's note). One reader of mine reads it in that build. The rehearsal does not need it and starts from 69fe5de, as A-S1's note says.
+
+## 110. Friday 4 December, 15:29: MACHINE A'S SUITE ON 69fe5de IS CLEAN (THE SAME 24 NAMES AS ON b19600a), SO THREE OF THE START WORD'S FOUR CONDITIONS HOLD; B-S1'S INTERFACE `block.loop_state()` IS TAKEN IN PLACE OF A KEY IN THE RELEASE'S RETURN, AND R-S1 LEAVES THE LOOP READ OUT OF ITS PUSH
+
+Written by the advising session on machine A. Sources: my own run of the suites on machine A (the folder `C:\work\wt_int_gen` at 69fe5de; its log and status file); B-S1's note at 9748888 (its top line of 15:24, written before it could read 109); my message to R-S1 of 15:28. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 110.1 The suites on 69fe5de, machine A
+
+1. 24 failed, 11108 passed, 6 skipped, from 14:38:45 to 15:26:42, with no HYSYS started and the folder unchanged after the run. The 24 failed names are the same 24 as on b19600a, compared name by name; no error.
+2. So of the start word's conditions (106.3, item 2; 108.3; 109.5): the first holds (one clean suite reading), the second holds since 107.1 (the readers' GO), the third holds (my run has ended). The fourth is R-S1's test runs on machine A, or 16:30.
+3. The runner's entry on machine C is still due; it is read against b19600a's 129 when it comes.
+
+### 110.2 The loop read: B-S1's interface is taken (this amends 109.4, item 1, and 109.3, item 6)
+
+1. B-S1's top line answers 107.2, item 7: the door of `b-s1-r17` logs after each release inside a call of `reaction` one line `block_after_release` with the hold whose release it follows, the column's state as the pass tests read it, each Recycle's state and the seconds of the reads. Each trial so pairs with the state after it. So the seventh try's records answer at which release the loop fell, with no change of the step.
+2. B-S1 PROPOSES, AND I TAKE: the door keeps the last release's reads on the block, and one read-only call `block.loop_state()` returns them with the hold they follow. The step makes no read of its own. This stands in place of the key `loop` in the release's return (109.4, item 1) and of the reader on the door that the panel's page names in N7 and N8.
+3. FOR B-S1: build `block.loop_state()` after the landing, with its review, for the try after the seventh. Nothing decides on it yet. Your rule for the review of the new reads (land by about 15:52 or decide then) stands. The probe of 109.4 uses the same reads.
+4. FOR R-S1 (told at 15:28): item 6 of 109.3 is left out of the push. Items 1 to 5 stand. The guard of 109.3, item 8, will read `block.loop_state()`; a flaw of that interface for the guard goes into R-S1's note.
+5. FOR R-S1, as 108.3 says: the BUILD REQUEST names your test files, so that B-S1 can run them on machine B from the build before the try.
+
+## 111. Friday 4 December, 15:42: THE SUITE RUNNER'S ENTRY ON 69fe5de IS CLEAN TOO; THE BOUND OF 109.3, ITEM 1, MAY LAPSE WHERE THE LOOP HAS MOVED AWAY (R-S1'S QUESTION, ANSWERED AT 15:32); THE START WORD WAITS FOR R-S1'S RUNS ON THE CORRECTIONS, NOT BEYOND 16:30; THE BUILD FOR THE SEVENTH TRY WAITS FOR R-S1'S CORRECTED PUSH; B-S1'S PROBE MAY RUN FROM 69fe5de; C-R'S READING OF THE COUNT OF ATTEMPTS IS RIGHT; B-S2'S THREE POINTS: YES; HAOCHEN'S WORD OF ABOUT 15:41: MACHINE C IS NOT AWAY TONIGHT, SO AMENDMENT 104'S GAP IS WITHDRAWN
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/c-suites` at 72f19f2 (the entry on 69fe5de), read by me; R-S1's two messages to me (written 15:17 and about 15:38) and my answers of 15:32 and 15:40; C-R's note at a37487a (its section on the count of attempts, written 14:40); B-S2's note at 931fb2d (its block of about 15:05); my look of 15:37; Haochen's message of about 15:41. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 111.1 The suites on 69fe5de, machine C
+
+The runner's entry: 11003 passed, 123 failed, 6 skipped, 6 errors, from 14:40:39 to 15:31:52. Against b19600a: no new failure, no new error, none gone; the 129 are the same tests. With 110.1 both readings are clean. By `RULES.md`, section 6, 69fe5de may be the build of a HYSYS run.
+
+### 111.2 FOR R-S1: the bound of 109.3, item 1, and one more condition (this corrects 109.3, items 1 and 5)
+
+1. R-S1'S FINDING: held for the whole call, the bound (no write at or beyond the shortest length that the call read past the limit) keeps a bed from being met where a later pass needs a longer bed after the loop has moved. Its stand-in of a closed loop whose first bed starts far short of its band no longer settled. The panel's page names this risk (section 5); the stand-in shows that it is not rare.
+2. RULED AT 15:32: at the start of a pass the step compares the bed's start read with the read of the same length earlier in the call. If the start now reads further from its limit, by more than the row `BED-SIZE-TOL-K`, the loop has moved away, and every length that earlier passes remembered as past the limit lapses for this bed. If it reads the same or closer, the bound stays. Within one pass nothing changes: the bracket writes nothing beyond a trial that this pass read past the limit. Where the same length was not read earlier in the call, nothing is compared and the bound stays. The lapse is recorded in the pass's record with its two reads. No new row. The stand-in stays pinned as settling, with two more stand-ins (the loop does not move; the loop moves toward the limit).
+3. R-S1'S SECOND FINDING (an exit that falls as the bed grows). RULED AT 15:40, inside 109.3, item 5: the count of trials that came no closer also runs on a trial of any step size that reads further from the band than the best trial by more than the tolerance row. "Not closer by more than the tolerance" counts on full doublings only, as ordered. So a bed that moves away still ends after two such steps.
+4. FOR R-S1'S NEXT PUSH, not this one: a pass after which no bed stands at another length ends the passes, by a name of its own. Today such a pass is repeated up to the row of passes.
+
+### 111.3 The times
+
+1. R-S1's test runs of 108.1's three pieces on machine A ended at 15:37:38 (its message; commit 2f52a43, not pushed). The corrections of 109.3 and of 111.2 are not in that commit. THE START WORD WAITS FOR R-S1'S RUNS ON THE CORRECTIONS, and not beyond 16:30, as 109.5 says. R-S1 tells me at 16:10 if they cannot end by 16:30; the rehearsal then starts at 16:30, and R-S1's push goes without a run on machine A (108.3).
+2. A-S1 may run the rehearsal's dry run ahead of the start word, where it starts no HYSYS and sets no marker (told at 15:40). The start itself waits for my word.
+3. THE BUILD FOR THE SEVENTH TRY WAITS FOR R-S1'S CORRECTED PUSH (this amends 108.2, item 2). Without corrections 3 and 4 of 109.3 the second bed still makes writes that the try is meant to take away, so a try from a build without them would spend its hours on a known fault. B-S1's landing stands ready until then and waits for nothing. If R-S1's corrected push is not in by 17:00, I rule again.
+4. One build then holds R-S1's push, B-S1's landing and A-S1's `9a5c281c`. The runner reads it, and the try starts on the runner's entry (`TIMELINE.md`, section 5, point 6, as amendment 105 extends it) and on B-S1's own run of R-S1's test files on machine B (108.3, item 3).
+
+### 111.4 FOR B-S1: the probe may run from 69fe5de (this adds to 109.4)
+
+1. The probe of 109.4 needs no new build. Its script may make the reads itself, by the pass test's own functions, after each release. So it may run from 69fe5de, the last build with a clean entry, as soon as it is written and reviewed once, outside a try.
+2. That gives its reading before the build for the try is tested. If arms B and C both fall, 109.4, item 6, holds: the try does not start, and your top line says so with your proposal.
+3. Your interface `block.loop_state()` is taken (110.2). Your rule for the review of the new reads stands.
+
+### 111.5 FOR C-R: the count of attempts (your section written at 14:40)
+
+1. Your reading is right: every run of the command that passed its argument checks is an attempt, except one that the chain refused with exit 2 before any HYSYS stage had started HYSYS. It joins Haochen's word of 96.6, item 1, with 70.3, item 8. The exceptions that the plan leaves to Haochen stay his classification. A `--search-only` command adds no attempt.
+2. Your build is fine as you write it: the start line in `run_case_log.jsonl` as the chain's first write, the key `attempt` in `level.json`, and the verdict in `status.py --run`. No exit code, no refusal and no folder layout changes.
+3. If a page lists the keys of `level.json` or the lines of `run_case_log.jsonl`, name the sentence in your note; a page change needs Haochen's word.
+4. Its place in your order of work stays yours: after 100.2, item 2, as you write.
+
+### 111.6 FOR B-S2: your three points on A3's refusal messages (your block of about 15:05)
+
+Yes to all three as you write them: point 1 with your text; point 2 with your qualifier (the words route is offered for an order or a count only, never for a value); point 3 without a cap. Build them after the rehearsal's A3 step, with one review. The changed texts go on my list for the prompt reading before the tag.
+
+### 111.7 Machine C is not away tonight (Haochen's word; this withdraws 104.1 to 104.3 and the gap rules that rest on them)
+
+1. His words of about 15:41: "Hey good news! machine C is not leaving us tonight, it is always on. You dont need to make new plan!"
+2. So no gap stands tonight. `TIMELINE.md`, the marked point after the table of machine C, gets one marked sentence that withdraws it.
+3. FOR THE SUITE RUNNER: the rule of 104.2, item 1 (no round that cannot end before the gap, so none after 22:05) no longer holds. You take each new head through the night as in any other.
+4. FOR C-R: 104.2, items 2 and 3, no longer hold: you need not end your HYSYS runs or push a RESUME block for a gap, and no look for a left marker follows one. Your other rules stand, 106.2 among them (no HYSYS on machine C while the runner reads a build that a try waits for).
+5. My own rule to cut the evening's last build for a try by 22:00 falls with it.
+
+## 112. Friday 4 December, 15:46: SIX PAGE CHANGES ON HAOCHEN'S WORD OF 96.1 (97.2, ITEMS 1 TO 3), EACH READ AGAINST THE CODE AT 69fe5de BY A DRAFTER AND A SKEPTIC: THE ROW OF A4 AND ITS MENU (`STRUCTURE.md`, SECTION 5), TWO STATED LIMITS (SECTION 11, ITEMS 26 AND 27), ROW B3 AND ENTRY 9 OF `ACCEPTANCE.md`; THE OTHER DRAFTS WAIT FOR HIS WORD
+
+Written by the advising session on machine A. Sources: my page workflow of 15:29 to 15:40 (five drafters with a skeptic each, read only, the code and the pages at 69fe5de); A-S1's note (its block on B3's sentence); amendments 96 and 97. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 112.1 What changed on the pages
+
+1. `STRUCTURE.md`, section 5, the row of A4: the answer is one action of the trigger's menu, which code works out; the checks (the schema, the menu, a reset's mode, the reason's length, and the observer's second check before it applies an action); the fallback (`continue`, labelled); the records.
+2. `STRUCTURE.md`, section 5, one paragraph below the table, marked "(amendment 112)": the menu as built. It says when `restart` is left out, when `stop` is withheld (by phase; at a cluster offered only at a live search request of an earlier phase), the event `action_withheld` with its fields, the three tries and the fallback, the caps with their flags, the reserve while a crash drill waits, and the stop in a try of record.
+3. `STRUCTURE.md`, section 11, item 26: in the engine's last phase A4 is not offered `stop`, one edge keeps it, and a run of failed points there spends the rest of the budget unless the deadline or an error exit comes first; what the record shows.
+4. `STRUCTURE.md`, section 11, item 27: in a try of record, and only there, a crash that gets no decision from the model ends the search in every phase; the exit, the words, the resume, and that the record check fails such a try.
+5. `ACCEPTANCE.md`, section 1, row B3: each outlet that D0 added keeps its no-flow term, with tau as the term's factor times the drawn outlet's flow; every way the line fails; what its record holds; that B5 judges again after the reopen.
+6. `ACCEPTANCE.md`, section 8, entry 9: the change of row B3, on Haochen's word, with the checker's version and the runs judged before it.
+
+### 112.2 How the texts were checked
+
+1. Each text was drafted from the code by one reader and then attacked clause by clause by a second. Of the clauses of these six texts the skeptics confirmed 77, refuted 7 and left 3 uncertain; each of those 10 is reworded in the text on the page. The page holds the skeptics' final texts.
+2. In items 26 and 27 I cut long sentences into shorter ones and changed no fact. In row B3 the word "times" stands for the sign of the draft.
+3. FOR A-S3: read the row, the paragraph and items 26 and 27 against your code. FOR A-S1: read row B3 and entry 9. A clause that is not true of the code goes into your note, and I correct the page at once. Neither reading holds anything up.
+
+### 112.3 What the readers found beside the texts (for the rehearsal and the tries of record)
+
+1. In a try of record a crash that the model does not decide ends the search in any phase, the last included. This is item 27. A4's calls and seconds are counted again from `a4_events.jsonl` at a resume, so a resumed try whose caps are spent stops at its next crash. The rehearsal's line carries 30 calls and 1000 s for that reason (105.2).
+2. The last phase can also end with no stop rule where it finds no measured boundary or no converged centre; the record check then fails at item 7. Not on the page yet: it needs a second reading and Haochen's word.
+3. On a bench base (a base with no `acceptance.json`) the launcher forms no outlet entry and makes no outlet check. The rehearsal runs on such a base; a run of record on a chain base does not.
+
+### 112.4 Drafted and checked, not on the pages: these wait for Haochen's word
+
+1. `STRUCTURE.md`: section 12, the rows of points 15 and 16 as closed; section 3.2 (what a run of record's line must carry); section 10, point 3 (the audit's output keys); section 2, the row of S2 (it leaves out the trigger of an unconverged base); three more items for section 11 (A4 at a resume; what the check of A3's statements does not catch; what follows a fallback of A3).
+2. `KNOWLEDGE_FLOW.md`, the line of A4's settings: the two flags change its numbers per run.
+3. I bring them to him in one list, with the texts. Until then the amendments are their source.
+
+## 113. Friday 4 December, 15:58: THREE CLAUSES OF AMENDMENT 112'S PAGE TEXTS CORRECTED ON A-S3'S READING; B-S1'S BUILD REQUEST OF 15:50 TAKEN FOR THE BUILD OF THE SEVENTH TRY; MY EARLY READER FINDS A-S1'S 9a5c281c SOUND; THE REHEARSAL'S START WORD STANDS AT R-S1'S RUNS OR 16:30
+
+Written by the advising session on machine A. Sources: A-S3's message of 15:52 (its reading of the four A4 texts against its code at 69fe5de); my own reads of the same code lines; B-S1's note (its BUILD REQUEST written 15:50); my reader's result on A-S1's branch head 71f1cf33 (one agent, read only); R-S1's message of 15:40. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 113.1 `STRUCTURE.md`: three clauses corrected (112.2, item 3)
+
+A-S3 read the row of A4, the paragraph on its menu and items 26 and 27 of section 11 against its code. Every clause holds except three, and none of the three changes a rule. I read each against the code at 69fe5de before I changed the page.
+
+1. Section 5, the paragraph on A4's menu: a try also fails when the answer came back with the pin not kept (`pin_not_kept`: for example a lowered effort, a downgraded schema or a clamped output cap). The harness lists it as the fourth kind of failed try (`agents/_harness.py`). Added.
+2. Section 11, item 26, the edge that keeps `stop`: not only a deadline leaves such a crash open. Any end of the invocation between the crash's row and the next request does, and the resume then decides the crash with `stop` on its menu (`monitor.A4Observer._rebuild`: a trigger without a closing line is decided at the next call). The text now says "a deadline or another end of the invocation".
+3. Section 11, item 26, the list of what ends a run of failed points before the budget is spent: the run-level watchdog (exit 1: a launcher that hung) is added beside exits 6, 8 and 5 and item 27.
+4. A-S3 widens the same words in the docstring of its own file at its next touch of that file. No build waits for it.
+5. Still owed: A-S1's reading of row B3 and entry 9 of `ACCEPTANCE.md`, after the rehearsal's start.
+
+### 113.2 B-S1's BUILD REQUEST of 15:50
+
+1. Taken. The landing e7c6b814 (the head 471b1b35 of `sprint/b-s1-spec-loop`) goes into the build of the seventh try with R-S1's corrected push and A-S1's 9a5c281c (111.3). I cut that build when R-S1's push is in. If it is not in by 17:00, I rule again.
+2. A reader of mine reads the landing now, from the branch, ahead of the build: its pieces (a) to (g), and whether the override of the pool of model calls can act anywhere but in a development try. A blocker or a high finding comes to B-S1 in an amendment at once, so that it can be fixed before the build. At the build only R-S1's push and the part `reaction_closed` are read again.
+3. The reset bullet of `instructions/builder.md` is a changed prompt text. It is on my list for the prompt reading before the tag.
+4. The probe (109.4, item 2) runs from 69fe5de as 111.4 says, and its reading stands as ruled: if arms B and C both fall, the try does not start.
+
+### 113.3 A-S1's 9a5c281c (98.3, item 2: an unclaimed verify case)
+
+1. My reader's verdict on the branch head 71f1cf33 against db3418a: GO, no blocker, no high or medium finding. What it read as sound: the case is set aside only after every check on F1's side, under E1's writer lock; a case counts as claimed if any verify row of its subject stands in the whole ledger; the line is written before the move, and the move is a rename on one volume to a free name; a point counts only from its own fresh row and a newly saved case; with no unclaimed case the result is the same as before, key for key.
+2. FOR A-S1, low, may follow after the rehearsal: (a) `record_check` and the report say nothing of a set-aside: the only trace is `verified_unclaimed.jsonl` and the moved case. List its lines as information, not as a failure. (b) No test of a stop between the line and the move, or of a junction in place of the folder `verified_unclaimed`. (c) The line's `run_id` names the invocation that verified, not the one that saved the case: a word in the line's `why` field, or another name for the key, makes that plain.
+3. Nothing of this holds the build.
+
+### 113.4 The rehearsal's start word
+
+1. Three of the four conditions hold (110, 111.1). The fourth: R-S1's test runs on its corrections on machine A, which it expects to end at about 16:25, or 16:30 at the latest (109.5).
+2. From the start word on no pytest runs on machine A, and every build is a night build (`RULES.md`, section 6). I write the start time into the next amendment.
+
+## 114. Friday 4 December, 16:10: HAOCHEN'S WORD: THE HOUR OF 18:00 FOR THE SIX CANDIDATE TESTS IS WITHDRAWN; MY READER ON B-S1'S LANDING: GO, WITH FOUR THINGS TO DO AT THE TRY; R-S1'S CORRECTIONS ARE BUILT AND ITS TWO NEW FINDINGS ARE BEING READ
+
+Written by the advising session on machine A. Sources: Haochen's messages of about 16:00 and 16:05; my reader's result on the head 471b1b35 of `sprint/b-s1-spec-loop` against d44539c (one reader and one skeptic, read only); R-S1's message of 16:01. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 114.1 Haochen's word on the six candidate tests
+
+1. His words, at about 16:05: "No worry don't need to cut-off". The hour of Friday 18:00 is withdrawn (`TIMELINE.md`, section 4, the paragraph added on 2 December; the custodian's prompt). Nothing is dropped at that hour. One marked sentence stands in `TIMELINE.md`.
+2. What stays is the freeze itself: a candidate is a test only if it is complete, confirmed by Haochen and recorded before the tag `test-freeze`. Attempts run from the tag.
+3. The custodian hears this from Haochen, not from me. A build session gets no more than a test's label and its unit types (`RULES.md`, section 3, rules 15 and 20).
+4. A test's settings workbook is made inside custody, by Haochen or the one he names, from the general template of the build. No build session, not the paper session and not I make it or see it.
+
+### 114.2 FOR B-S1: my reader on your landing (471b1b35 against d44539c)
+
+1. Verdict: GO, no blocker and nothing high. One medium point, which the skeptic confirmed and lowered: it is a check at the try, not a change of code. Read as sound: the reads after a release only read, and a failed read is logged without stopping the call; the override of the pool acts only where `run_case_command.json` names the kind development (a test's run refuses it and says so); the halved ramp and the walk through the purity pairs are bounded; `reaction_closed` fails after any last action that is not a reaction call; no name or number of the bench stands in the changed code.
+2. AT THE TRY, four things.
+   (a) Start it through `run_case` with the kind development, and spell the variable's value exactly `120`: a value such as `120.0` raises an error that ends the stage before its session. Check that the first line `call_limit_override` of the log says taken, 120. A refused override runs on with 40 calls, and `reaction_closed` could then end at the call limit, which would hide the try's question.
+   (b) After the try, remove the variable from the shell: a later run of the kind development from that shell would take it too.
+   (c) With 120 calls the stage's wall deadline is the likelier limit. Say in your note what the try's line sets it to and how that follows from the measured need (`RULES.md`, rule 24).
+   (d) When you read the try: `column_final` may now end on purity with the distillate rate, where the ramp on purity with the reflux ratio stops after its halvings. What returns to the reactor depends on that pair. So read `pairs_tried` and `active_pair` before you compare `reaction_closed` with the sixth try.
+3. MAY FOLLOW, none before the try: a deadline around the reads after a release (a hung read waits for the command's watchdog); `loop_result.call_limit` stays empty when the stage stops between the override's read and its record, so only the log line shows the override; a record check that refuses an override in a run of record; three test gaps (a read that fails inside `column_state`, odd kinds in `run_kind`, the halving on the linear measure).
+4. NOT READ by my reader, so yours to know: how the reads behave on a column that has never run (the parts `reaction` and `reaction_resize` now read it at each release), and their seconds on HYSYS.
+
+### 114.3 R-S1: where it stands
+
+1. R-S1 has built items 1 to 5 of my word of 15:23 and the lapse of 111.2 as the local commit 30933a8 (mode `closed_loop` only). Its runs on machine A started at 16:00:44. Its "runs done" line gives the rehearsal's start word (16:30 at the latest).
+2. It reports two findings on rules that it built as ordered: an exit that climbs slowly ends after two doublings (N6), and the converted end reads only the first reaction and can end a bed after two small steps (N4). Three readers of mine read the commit now. My word follows in the next amendment, and the build of the seventh try is cut after it.
+
+## 115. Friday 4 December, 16:22: PROBE 34 IS READ: ON THE PAIR PURITY AND RECOVERY THE LOOP FALLS AT THE END STATE, AND A WRITE-BACK RESTORES IT; THE SEVENTH TRY DOES NOT START; YES TO PROBE 35 FROM 69fe5de, WITH THREE MORE READS; THE GUARD ON A WHOLE LOOP IS ORDERED NOW (X1 TO X4 OF THE PANEL'S PAGE, X1 AMENDED); THE BUILD IS STILL CUT ON R-S1'S PUSH
+
+Written by the advising session on machine A. Sources: B-S1's note (its top line, written 16:16: probe 34, its proposal and its three questions); the panel's page `briefs/PANEL_closed_loop_2026-12-04.md` (rules X1 to X4); R-S1's messages of 16:01 and 16:10. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 115.1 What probe 34 showed (B-S1's lines, machine B, from 69fe5de, 16:05 to 16:07)
+
+1. No write: the loop stays whole. The first bed doubled: it falls, and its start length written back makes it whole again in one release. The first bed at half a doubling: it falls, in one write and also as the fourth of four writes of an eighth, after three that held. The second bed doubled: it falls. Every fall reads the same: the column not converged and one Recycle unconverged. The column stood on the pair purity and recovery throughout.
+2. My reading agrees with B-S1's. The reopen is not the matter. The end state is the matter, not the size of a move and not its path: on this pair the loop does not hold a first bed longer than between 0.375 and 0.5 doublings above its start. The second bed's trials matter too. A write-back restores the loop in one release. One read of the loop costs 0.1 to 0.2 s, and a release a few seconds.
+3. So both facts that the panel left unproven are answered for this pair (its page, section 5): the fall comes from the state, and a write-back restores.
+
+### 115.2 The seventh try does not start (109.4)
+
+1. As ruled: arms B and C both fell, so no try starts until a build holds the cure. Nothing else stops. The build of 108.2 is still cut when R-S1's push is in (its head is 68a0a5a: the corrections of 109.3 and 111.2, and my condition of 15:40 inside N6). The runner tests it, and B-S1 runs its selection and R-S1's test files on it (B-S1's question (iii): yes).
+2. NG5 (Sunday 12:00) rests on the try that follows. I tell Haochen the state; nothing here needs his word.
+
+### 115.3 FOR B-S1: probe 35: YES (your questions (i) and (ii))
+
+1. Yes, from 69fe5de, written and reviewed once before its first HYSYS use (`RULES.md`, section 9), run outside a try on your own review's GO, with no further word of mine. No model call. Nothing under `runs\` and no `.hsc` is committed. One line per release in your note.
+2. The arms as you propose them: the column put on each purity pair and on the start pair, its other role at the value that the column reads, so that its state does not move; then the first bed at +0.5 and at +1 and the second bed at +1, the loop read after each release; on the start pair also the purity as read.
+3. THREE MORE READS, each a few releases.
+   (a) After every fall: write the last whole length back and read the loop again. Does a write-back restore on every pair, as it did in arm A?
+   (b) On each pair that stays whole with the first bed at +0.5: one more release with no write, and the loop read. The last reaction call of `reaction_closed` writes nothing; its record must stand on a whole loop.
+   (c) THE RAMP AT THE END STATE. On the start pair, with the first bed at +0.5 and the loop whole: one call of the column step towards the sheet's purity on each purity pair, as the rule's call of `column_final` makes it; then the loop read, and the first bed's exit against its band. This says whether the end state can hold the sheet's purity at all when the column comes to it from the start pair.
+4. THE READING. Your (a), (b) and (c) stand, with this added.
+   - Where more than one purity pair holds, the sequence takes the first of them in the brief's order. That is a rule, not a choice for the bench.
+   - Where no purity pair holds under the beds' moves but read (c) holds: the other order of 89.3 is the cure (the column on the start pair while the beds are sized, then the ramp to the sheet's purity, then a reaction call that writes nothing). The bench has then answered the panel's objection to it, and you build that order.
+   - Where a purity pair holds: say in your note whether the rule can be stated for any flowsheet. What I expect: a column held on two composition goals cannot follow a feed that still moves, and one composition goal with the reflux ratio or the distillate rate can. If the bench shows that, the rule is: while a reactor of the loop is still sized, the column holds one composition goal at most.
+5. What the sheet asks of the column stays the goal of the finished base. If the sequence ends on a pair that does not hold one of the sheet's goals, your note says how that goal reads at the end and which line of the acceptance judges it.
+
+### 115.4 The guard on a whole loop is ordered now
+
+The probe proves what the guard rests on (a write-back restores; a read is cheap). So the rules X1 to X4 of the panel's page are ordered as written there, with one amendment of X1. This replaces "waits for the try after the seventh" in 109.3, item 6, and 109.4.
+
+1. X1 AMENDED (R-S1, mode `closed_loop` only). After EVERY fall the step writes the bed's last whole length back and reads the loop again, the second fall included. Where that restores the loop, the bed's search ends with a name of its own (`loop_bound`): the bed stands at its last whole length, it is not met, and its record carries the trial that fell with the loop's reads. The other beds go on under the same guard. Only where a write-back does not restore the loop does the call end `loop_fell` with no more writes for any bed, as the page says. So a call ends on a whole loop wherever write-backs restore. The ceiling of the page (half the move that fell, after the first fall) stays.
+2. The step reads the loop through B-S1's read-only call `block.loop_state()` after each release (110.2). FOR B-S1: land it with your next BUILD REQUEST, as you say. Then X2 (the stage-only keys) and X4 (the order of `reaction_closed` around the reaction call), on the pair and the order that probe 35 gives.
+3. FOR R-S1: after your push of 68a0a5a, build X1 as amended and X3, against the contract of `block.loop_state()` as B-S1's note and its branch state it, with stand-ins. Propose the names and the row of X2 (`BED-LOOP-HALVINGS-MAX`) in your note; I answer at once. One review before the push.
+4. PYTEST ON MACHINE A is closed from the rehearsal's start word (16:30 at the latest) for about 5.5 hours. Until then R-S1 may run it. After it, R-S1's test runs go through a build: see 115.5.
+5. A bed that ends `loop_bound` leaves the part `reaction_closed` to pass on a whole loop with that bed reported off its band (`beds_off_band`). That is an honest state of the base, and the acceptance judges it. B-S1: say in your note which acceptance line reads a bed off its band, if any.
+
+### 115.5 FOR THE SUITE RUNNER (machine C): quick files first
+
+1. From the next build on: where the amendment that announces a build names QUICK FILES, run those test files first on that build and write their counts as a first line of the entry at once. Then the full round as always. The rule of `RULES.md`, section 6, is unchanged: only the full round's entry makes a build the build of a HYSYS run.
+2. Reason: while the rehearsal's marker stands on machine A, R-S1 cannot run its tests there. The quick line is its first test run of a push.
+
+### 115.6 R-S1's two findings of 16:01 (N6 and N4)
+
+1. Three readers of mine are on its commit. My word follows in the next amendment and by message. Its push does not wait for it: 68a0a5a goes as built.
+2. The rehearsal's start word: unchanged (113.4).
