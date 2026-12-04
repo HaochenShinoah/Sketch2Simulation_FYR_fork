@@ -705,3 +705,124 @@ def test_the_default_cap_row_is_checked_before_any_com_call() -> None:
     missing = {k: v for k, v in rows.items() if k != "RECYCLE-CAP-DEFAULT"}
     assert rc.check_params("close", {"recycle": "LOOP-1"}, d0_record(), defaults=missing)
     assert rc.check_params("close", {"recycle": "LOOP-1", "max_iterations": 20}, d0_record(), defaults=missing) == []
+
+
+# -- the advising session's order P2-2 of Fri 4 Dec: an inlet of the loop that reads unknown is followed upstream -----
+#
+# The fresh gas now passes a warmer outside the loop before it joins the feed mixer. The warmed gas, a stream that a unit
+# outside the loop makes, reads unknown, as a calculated stream can read under the caller's hold in round 0.
+
+WARMED = {"Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid"], ["Mixed feed"]),
+          "Gas warmer": (["Fresh gas"], ["Warmed gas"])}
+TWO_WAYS_IN = {**WARMED, "Feed mixer": (["Compressed gas", "Gas to mixer", "Warmed gas", "Pumped liquid"],
+                                        ["Mixed feed"])}
+
+
+def test_an_inlet_that_reads_unknown_is_followed_upstream_to_the_fresh_feed() -> None:
+    units, record = _variant(**WARMED)
+    seed = rc.cold_seed(h.FakeBlock(SeedFake(units)), record, "LOOP-1")
+    assert seed["found"] and seed["found_by"] == "fresh_feed_upstream" == rc.FOUND_BY[1] and seed["own_loop"]
+    assert (seed["source_stream"], seed["unit"], seed["via_inlet"]) == ("Fresh gas", "Feed mixer", "Warmed gas")
+    assert seed["path"] == ["Gas machine", "Gas splitter", "Feed mixer"] and seed["upstream_path"] == ["Gas warmer"]
+    assert seed["upstream_visited"] == ["Gas warmer"] and [s["name"] for s in seed["read"]] == ["Warmed gas", "Fresh gas"]
+    # mode seed writes the fresh gas's temperature, pressure and composition, and the row's share of its flow
+    hysys = SeedFake(units)
+    seeded = rc.seed(h.FakeBlock(hysys), record, {"estimates": {"LOOP-1": rc.COLD_SEED}})
+    assert seeded["ok"], seeded["error"]
+    assert seeded["result"]["recycles"]["LOOP-1"]["cold_seed"]["source_stream"] == "Fresh gas"
+    s = hysys.streams["Loop one guess"]
+    fraction = float(rc.load_defaults()["RECYCLE-SEED-FRACTION"]["value"])
+    assert (s.Temperature.value, s.Pressure.value, s.x) == (30.0, 2000.0, [0.0, 0.9, 0.1])
+    assert abs(s.MolarFlow.value - fraction * 100.0) < 1e-12
+
+
+def test_the_nearest_distance_of_the_loop_wins_and_a_known_inlet_there_comes_first() -> None:
+    # a known inlet one unit further round the loop, with a larger flow: the fresh gas upstream of the nearer unit wins
+    units, record = _variant(**WARMED, **{"Reactor bed": (["Mixed feed", "Late feed"], ["Hot effluent"])})
+    hysys = SeedFake(units)
+    known(hysys.streams["Late feed"], 45.0, 1800.0, 900.0, [0.2, 0.7, 0.1])
+    seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
+    assert (seed["found_by"], seed["source_stream"], seed["unit"]) == ("fresh_feed_upstream", "Fresh gas", "Feed mixer")
+    assert "Late feed" not in {s["name"] for s in seed["read"]}
+    # a known inlet at the same distance, with a smaller flow: it is taken, and nothing upstream is walked or read
+    units, record = _variant(**{**WARMED, "Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid", "Second gas"],
+                                                         ["Mixed feed"])})
+    hysys = SeedFake(units)
+    known(hysys.streams["Second gas"], 40.0, 1500.0, 5.0, [0.0, 0.5, 0.5])
+    block = h.FakeBlock(hysys)
+    seed = rc.cold_seed(block, record, "LOOP-1")
+    assert (seed["found_by"], seed["source_stream"], seed["via_inlet"]) == ("loop_unit_inlet", "Second gas", None)
+    assert seed["upstream_path"] == [] and seed["upstream_visited"] == []
+    assert "Fresh gas" not in {e.get("name") for e in block.log}
+
+
+def test_upstream_the_fewest_units_win_then_the_largest_flow_then_the_first_name() -> None:
+    def walk(units: dict, extra_flow: float = 400.0, fresh_known: bool = True) -> tuple[dict, h.FakeBlock]:
+        units, record = _variant(**units)
+        hysys = SeedFake(units)
+        known(hysys.streams["Extra gas"], 20.0, 3000.0, extra_flow, [0.1, 0.8, 0.1])
+        if not fresh_known:
+            hysys.streams["Fresh gas"].Temperature.value = None
+        block = h.FakeBlock(hysys)
+        return rc.cold_seed(block, record, "LOOP-1"), block
+
+    # two inlets of the feed mixer read unknown: the warmed gas, one unit from the fresh gas; the compressed gas, two
+    # units from the extra gas, which has the larger flow
+    far = {**TWO_WAYS_IN, "Gas booster": (["Cooled gas"], ["Compressed gas"]), "Gas cooler": (["Extra gas"], ["Cooled gas"])}
+    seed, _ = walk(far)
+    assert (seed["source_stream"], seed["via_inlet"], seed["upstream_path"]) == ("Fresh gas", "Warmed gas", ["Gas warmer"])
+    assert seed["upstream_visited"] == ["Gas booster", "Gas warmer"]  # the first distance upstream, by name
+    seed, block = walk(far, fresh_known=False)
+    assert (seed["source_stream"], seed["unit"], seed["via_inlet"]) == ("Extra gas", "Feed mixer", "Compressed gas")
+    assert seed["upstream_path"] == ["Gas booster", "Gas cooler"] and seed["found_by"] == "fresh_feed_upstream"
+    assert seed["upstream_visited"] == ["Gas booster", "Gas warmer", "Gas cooler"]
+    assert "Cooled gas" not in {e.get("name") for e in block.log}  # a stream between two units is walked through
+    # both one unit upstream: the larger flow first, whatever its name; at equal flow (100 each) the first name
+    near = {**TWO_WAYS_IN, "Gas booster": (["Extra gas"], ["Compressed gas"])}
+    expected = {400.0: ("Extra gas", "Compressed gas", ["Gas booster"]),
+                50.0: ("Fresh gas", "Warmed gas", ["Gas warmer"]),
+                100.0: ("Extra gas", "Compressed gas", ["Gas booster"])}
+    for extra_flow, (source, via, chain) in expected.items():
+        seed, _ = walk(near, extra_flow=extra_flow)
+        assert (seed["source_stream"], seed["via_inlet"], seed["upstream_path"]) == (source, via, chain), extra_flow
+
+
+def test_a_fresh_feed_upstream_that_reads_unknown_is_not_taken_and_the_walk_goes_on() -> None:
+    units, record = _variant(**WARMED)
+    hysys = SeedFake(units)
+    hysys.streams["Fresh gas"].Temperature.value = None
+    seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
+    # nothing on the gas loop's own cycle: the walk goes on, through the liquid loop's Recycle, to the fresh liquid
+    assert (seed["found_by"], seed["source_stream"], seed["own_loop"]) == ("loop_unit_inlet", "Fresh liquid", False)
+    assert seed["upstream_visited"] == ["Gas warmer"]
+    # the fresh liquid passes a warmer outside the loops too: it is followed upstream from the liquid drum
+    units, record = _variant(**WARMED, **{"Liquid drum": (["Warmed liquid", "Loop two guess", "Loop three guess"],
+                                                          ["Drum out"]),
+                                          "Liquid warmer": (["Fresh liquid"], ["Warmed liquid"])})
+    hysys = SeedFake(units)
+    hysys.streams["Fresh gas"].Temperature.value = None
+    seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
+    assert (seed["found_by"], seed["own_loop"], seed["unit"]) == ("fresh_feed_upstream", False, "Liquid drum")
+    assert (seed["source_stream"], seed["via_inlet"], seed["upstream_path"]) == ("Fresh liquid", "Warmed liquid",
+                                                                                 ["Liquid warmer"])
+    assert seed["upstream_visited"] == ["Gas warmer", "Liquid warmer"]
+    # and where the fresh liquid reads unknown as well: no seed, and the record says why
+    hysys.streams["Fresh liquid"].Temperature.value = None
+    seed = rc.cold_seed(h.FakeBlock(hysys), record, "LOOP-1")
+    assert seed["found"] is False and seed["path"] == [] and "found_by" not in seed
+    assert seed["upstream_visited"] == ["Gas warmer", "Liquid warmer"]
+    assert [s["name"] for s in seed["read"]] == ["Warmed gas", "Fresh gas", "Warmed liquid", "Fresh liquid"]
+    assert "fresh feed stream upstream" in seed["reason"]
+
+
+def test_the_walk_upstream_gives_the_same_seed_whatever_order_the_record_lists_things_in() -> None:
+    units = {**UNITS, **TWO_WAYS_IN, "Gas booster": (["Extra gas"], ["Compressed gas"])}
+    feeds, products = units["Feed mixer"]
+    other = {**dict(reversed(list(units.items()))), "Feed mixer": (feeds[::-1], products)}
+    for extra_flow in (400.0, 100.0, 50.0):
+        seeds = []
+        for listed in (units, other):
+            hysys = SeedFake(listed)
+            known(hysys.streams["Extra gas"], 20.0, 3000.0, extra_flow, [0.1, 0.8, 0.1])
+            seeds.append(rc.cold_seed(h.FakeBlock(hysys), flowsheet_record(listed), "LOOP-1"))
+        assert seeds[0] == seeds[1] and seeds[0]["found_by"] == "fresh_feed_upstream", extra_flow
