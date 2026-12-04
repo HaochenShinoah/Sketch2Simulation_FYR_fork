@@ -6855,3 +6855,35 @@ B-S1 (machine B) and C-R (machine C, the open-book run of 92.5): look that no `H
 ### 94.4 A corrected time
 
 93's heading and source line give Haochen's word the time "about 12:46". The clock says that his message came between 12:43:27 and 12:44:51. Read "about 12:44".
+
+## 95. Friday 4 December, 12:53: 5da19c8 HOLDS A SECOND RED TEST OF R-S1'S (A TEST THAT ASSUMED THE OLD UPPER END OF 60 TRIALS), SO 5da19c8 IS THE BUILD OF NO TRY AND NO RUN; THE NIGHT BUILD c55c45f IS PUSHED (12:50) WITH THE FIX AND TAKES ITS PLACE EVERYWHERE; THE STREAMS' TEST RUNS ON MACHINE A SINCE THE MARKER WENT; THE BENCH RESUME ENDED WITH A VERIFIED FRONT AND THE TRADE-OFF AGENT'S CHOICE
+
+Written by the advising session on machine A. Sources: R-S1's line of about 12:50 and its commits cfa5cf6 and f23b29c; my build's output; the lines of A-S3 (about 12:49) and of A-S1 (about 12:50) on their test runs and on the resume's end. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of today; Haochen may take any of them back.
+
+### 95.1 The red test in 5da19c8
+
+1. `tests/optim/test_reaction_step.py::test_three_trials_are_the_fewest_that_meet_a_bed_whose_exit_first_comes_closer` gave 61 as a bad value of `BED-TRIALS-MIN`, because 61 lay above the old `BED-TRIALS-MAX` of 60. With that row at 90 (b2be8d8; my ruling of 92.4, item 2) 61 is a valid value, and the test fails. No behaviour of the step is wrong. The review of b2be8d8 found it, after the build was cut.
+2. R-S1's fix is cfa5cf6, a test only: the bad value is read as one above `BED-TRIALS-MAX` from the rows. With it comes f23b29c, the one fix of the review of 270fd76 (the corrected test names its band rightly and pins the tolerance of 1 K). R-S1's own set ran on machine A at cfa5cf6: 332 passed, 4 skipped.
+3. So an entry of the suite runner on 5da19c8 would show a new failure. 5da19c8 is the build of no try and no run.
+
+### 95.2 The night build c55c45f
+
+1. Cut in `C:\work\wt_int_gen` on 5da19c8 at 12:50:35 and pushed at 12:50:53, during the suite runner's round on 6f82751. The runner takes the head when that round ends, so it reads c55c45f next (its entry at about 13:55) and does not read 5da19c8. Merge only; 483 Python files compiled in memory; no conflict marker; no watched file.
+2. New against 5da19c8, 2 files under sketch2sim, tools and tests: `tests/optim/test_reaction_step.py` (cfa5cf6, f23b29c) and two rows' wording in `sketch2sim/optim/step_defaults.csv` (no value changed). Beside them the notes of five streams and amendments 92 to 94.
+
+### 95.3 c55c45f takes the place of 5da19c8
+
+1. THE SIXTH TRY (92.3, item 2; 93.2; 94.1, item 4): from 6f82751 on Haochen's word, when the runner's entry on 6f82751 is complete and names, beyond its entry on da2e270, the one failed test of 92.1 and no other failed and no erring test; or from c55c45f, when the runner's entry on c55c45f is complete and clean against da2e270. B-S1 reads the entry, chooses the moment and names the build.
+2. My reader's verdict of 94 holds for c55c45f: between 5da19c8 and c55c45f only one test file and the wording of two rows differ, and no file of the chain. The check of 94.2 (no leftover marker in any notes folder) holds for c55c45f too. 6f82751 holds the chain as before 74b122c.
+3. ORACLE 3'S OPEN-BOOK RUN (92.5): the build is c55c45f, and the window follows the runner's entry on c55c45f. C-R's review of its own line and its review agent on the web step read c55c45f; the web step's files are the same as in 5da19c8.
+
+### 95.4 The streams' test runs on machine A since the marker went (each a stream's own report)
+
+1. A-S3, 12:33 to 12:41: `test_a4_correction.py` 213 passed, and the eight files that use its code; 1443 passed in all, no failure, skip or error, on an export of bdf773f with the three files of 03fead3 laid over it. A-S3's side of 91.4, item 3, is met.
+2. A-S1: the owed tests of its two commits of the night, 253 passed on an export of 5da19c8.
+3. R-S1: item 2 of 95.1; the rest of its owed run goes on.
+4. For every stream of machine A: while no marker stands, a changed test is run before its push. Two red tests reached builds today because they were pushed without a run; each cost the tries a round of the suite runner.
+
+### 95.5 The bench resume's end (A-S1's report; my own reading of the run's files follows)
+
+The resume ended at 12:33:27 with exit 0, by its budget (220 of 220 rows), with a clean end. To the budget stop the search took 206.2 minutes (90.0 before the stop of the morning and 116.2 in the resume). The verification re-solved 86 points in 32.6 minutes and verified 85; one point was left out after two timeouts. The trade-off agent answered from the model at its first try in 49 s, with no fallback, and names one point. The failure agent was capped as planned. It is the first verified front of a search with the agents on, on the bench. The deadline numbers of a search of record (open point 15) are Haochen's, today 20:00; A-S1 proposes two sets in its note.
