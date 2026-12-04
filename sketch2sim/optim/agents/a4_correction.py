@@ -5,7 +5,8 @@ E1's rows: a crash of HYSYS (``crash``), a cluster of failed points (``cluster``
 base case that does not converge (``base_unconverged``). It chooses one action from a
 closed menu; a check in code accepts or refuses the choice; code applies it. Tier 1 of
 the menu is ``continue``, ``reset``, ``restart`` and ``stop``, and it is what a run and
-the model check offer by default. ``shrink_bound`` (tier 2) is built and offered only
+the model check offer by default; at a cluster in the engine's last phase ``stop`` is
+withheld (``withheld_actions``). ``shrink_bound`` (tier 2) is built and offered only
 when the observer is made with ``menu_tier=2``, and only before the Morris-to-Sobol
 boundary. ``relax_limit`` (tier 3) is not built and never offered.
 
@@ -38,13 +39,16 @@ __all__ = [
     "BASE_MENU",
     "CLOSING_EVENTS",
     "EVENTS_FILE",
+    "LAST_PHASE",
     "MENU",
     "SCHEMA",
     "SCHEMA_NAME",
+    "STOP_WITHHELD",
     "SUMMARY_FILE",
     "SYSTEM_PROMPT",
     "TIER",
     "TRIGGER_KINDS",
+    "WITHHELD_EVENT",
     "A4Decider",
     "A4Decision",
     "A4State",
@@ -57,6 +61,7 @@ __all__ = [
     "make_decider",
     "trigger_id",
     "validate",
+    "withheld_actions",
 ]
 
 MENU: tuple[str, ...] = (
@@ -76,6 +81,22 @@ BASE_MENU: tuple[str, ...] = ("continue", "reset", "restart", "stop")
 RESET_MODES: tuple[str, ...] = ("once", "cold_rest_of_run")
 
 TRIGGER_KINDS: tuple[str, ...] = ("crash", "cluster", "base_unconverged")
+
+LAST_PHASE = "trust-region BO"
+"""The phase that A4 is shown for a row of the engine's last phase (``monitor.PHASES``,
+origin ``densify``)."""
+
+STOP_WITHHELD = (
+    "stop is not offered at a cluster once the search is in its last phase "
+    f"({LAST_PHASE}): that phase runs to the search's own end, so that the points found "
+    "are still checked and reported"
+)
+"""Why ``stop`` is withheld at a cluster once the search is in its last phase
+(``withheld_actions``): fed back by the check, and written in the event
+``action_withheld``."""
+
+WITHHELD_EVENT = "action_withheld"
+"""The event of a menu action withheld at a trigger, written before A4 is called."""
 
 TIER = 2
 """The highest tier of the menu that is built: 2, the bound shrink before the
@@ -245,6 +266,10 @@ class A4State:
     tier: int = 1
     # the session's limit of restarts in a row (hysys/session.py, 3 by default)
     max_restarts_without_solve: int = 3
+    # the phase of the request at which A4 is asked (``monitor.PHASES`` of its origin),
+    # the phase the search is in now: it differs from ``phase`` (the trigger's last row)
+    # when that row ended a phase; None when it is not known
+    phase_now: str | None = None
 
 
 @dataclass(frozen=True)
@@ -304,9 +329,24 @@ def _shrinkable(view: VariableView) -> bool:
     )
 
 
+def withheld_actions(trigger: Trigger, state: A4State) -> dict[str, str]:
+    """The actions of the menu withheld at this trigger, each with why (the advising
+    session's order of 4 December). At a cluster once the search is in its last phase
+    (``LAST_PHASE``: the cluster's last row lies in that phase, or the request at which
+    A4 is asked does, as for a cluster that the backbone's last row completes; review of
+    4 December) ``stop`` is withheld: an A4Stop there ends the search with no stop rule
+    of the engine, so neither the front's checks nor the report run on the rows found;
+    without it the phase runs to the engine's own end. A stop at a crash or at an
+    unconverged base, and a cluster's stop in an earlier phase, stay on the menu."""
+    if trigger.kind == "cluster" and LAST_PHASE in (state.phase, state.phase_now):
+        return {"stop": STOP_WITHHELD}
+    return {}
+
+
 def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, Any]]:
     """The actions open for this trigger, each with its limits (brief step 3), worked out
-    in code from the state; the model sees exactly these."""
+    in code from the state; the model sees exactly these. An action that
+    ``withheld_actions`` names is left out."""
     menu: dict[str, dict[str, Any]] = {"continue": {}}
     modes = ["once"] + ([] if state.cold else ["cold_rest_of_run"])
     menu["reset"] = {"reset_mode": modes}
@@ -334,7 +374,12 @@ def available_actions(trigger: Trigger, state: A4State) -> dict[str, dict[str, A
                 "max_fraction": 0.10,
             }
     menu["stop"] = {}
-    return {action: menu[action] for action in MENU if action in menu}
+    withheld = withheld_actions(trigger, state)
+    return {
+        action: menu[action]
+        for action in MENU
+        if action in menu and action not in withheld
+    }
 
 
 # -- the agent: schema, prompt, check and decider (brief step 3) ------------------------------
@@ -407,7 +452,9 @@ What the actions do:
 - restart: end the simulator process, start a new one and reopen the base case. Offered
   only while a restart is in reserve.
 - stop: stop the search now; it can be resumed later by the same command. Choose it only
-  when the run cannot make progress.
+  when the run cannot make progress. It is not offered at a cluster once the search is
+  in its last phase, {LAST_PHASE}, which then runs to the search's own end so that the
+  points found are still checked and reported.
 - shrink_bound: narrow one searched variable's interval for the rest of the search, from
   the next phase on: new_lower_u and new_upper_u are the new ends as fractions of the
   current interval; the base point stays strictly inside, at least half of the width
@@ -547,6 +594,9 @@ def build_prompt(
 
 
 def _why_not_available(action: str, trigger: Trigger, state: A4State) -> str:
+    withheld = withheld_actions(trigger, state)
+    if action in withheld:
+        return withheld[action]
     if action == "restart":
         if trigger.kind == "crash":
             return (
@@ -828,6 +878,16 @@ def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             counts[key] = counts.get(key, 0) + 1
         return counts
 
+    def once(items: Iterable[Mapping[str, Any]], *keys: str) -> list[Mapping[str, Any]]:
+        seen: set[tuple[str, ...]] = set()
+        first = []
+        for item in items:
+            key = tuple(str(item.get(k)) for k in keys)
+            if key not in seen:
+                seen.add(key)
+                first.append(item)
+        return first
+
     decisions = of("decision")
     fallbacks = [d for d in decisions if d.get("source") != "llm"]
     return {
@@ -842,6 +902,11 @@ def event_counts(lines: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "errors_by_kind": by(of("a4_error"), "kind"),
         "not_asked": by(of("not_asked"), "kind", "reason"),
         "not_decided": by(of("not_decided"), "kind", "reason"),
+        # once per trigger and action: a trigger asked again after an interruption
+        # (review of 4 December, nit 2) has a line for each time it was asked
+        "withheld": by(
+            once(of(WITHHELD_EVENT), "trigger_id", "action"), "kind", "action"
+        ),
         "applied": by(of("applied"), "action"),
         "apply_failed": len(of("apply_failed")),
         "outcomes": [dict(line) for line in of("outcome")],
@@ -1214,7 +1279,8 @@ def stored_state(
     the run's limit of restarts in a row (the limit the run's session was made with; the
     session's default 3 when it is not given), so that the prompt names the limit of the
     run it stands for (review of the restart proposal, a point left for its owners;
-    Haochen's yes, amendment 22)."""
+    Haochen's yes, amendment 22). The phase it is asked in (``A4State.phase_now``) is
+    the next stored row's: a live observer asks at the request that stores that row."""
     from sketch2sim.optim import monitor
     from sketch2sim.optim.hysys import MAX_RESTARTS_WITHOUT_SOLVE
 
@@ -1223,6 +1289,9 @@ def stored_state(
     by_id = {r["eval_id"]: r for r in rows if "eval_id" in r}
     upto = [r for r in by_id.values() if r["eval_id"] <= trigger.at_eval_id]
     at = by_id.get(trigger.at_eval_id, {})
+    later = [r for r in by_id.values() if r["eval_id"] > trigger.at_eval_id]
+    following = min(later, key=lambda r: r["eval_id"]) if later else None
+    now = str(following.get("origin")) if following is not None else None
     return A4State(
         trigger=trigger,
         window=tuple(by_id[i] for i in trigger.eval_ids if i in by_id),
@@ -1238,6 +1307,7 @@ def stored_state(
             r.get("origin") in ("init", "backbone", "densify") for r in upto
         ),
         max_restarts_without_solve=max_restarts_without_solve,
+        phase_now=monitor.PHASES.get(now, now) if now is not None else None,
     )
 
 

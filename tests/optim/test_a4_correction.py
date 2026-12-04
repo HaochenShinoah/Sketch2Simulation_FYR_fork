@@ -679,7 +679,10 @@ def test_the_reserve_keeps_a_call_and_time_for_the_crash_trigger(
         ("cluster", 4),
         ("crash", 5),
     ]
-    lines = [e for e in _events(tmp_path) if e["event"] != "trigger"]
+    # the rows are densify rows: an asked cluster also has its line action_withheld
+    lines = [
+        e for e in _events(tmp_path) if e["event"] not in ("trigger", a4.WITHHELD_EVENT)
+    ]
     first = next(e for e in lines if e["kind"] == "cluster")
     crash = next(e for e in lines if e["kind"] == "crash")
     if asked:
@@ -712,7 +715,21 @@ def _triggers(folder):
 def _run(observer, evaluator, n):
     evaluate = observer.wrap(evaluator.evaluate)
     for _ in range(n):
-        evaluate(request())
+        evaluate(_next_request(evaluator))
+
+
+def _next_request(evaluator):
+    """The request for the next scripted row, of the row's own origin, as the engine
+    stores a row at a request of its origin (densify for a served or a raising item; a
+    check row's request names the base row)."""
+    from sketch2sim.optim.evaluator import CHECK_ORIGINS, ORIGINS, Request
+
+    item = evaluator.script[0] if evaluator.script else None
+    origin = item.get("origin") if isinstance(item, dict) else None
+    if origin not in ORIGINS:
+        return request()
+    verifies = 1 if origin in CHECK_ORIGINS else None
+    return Request(x=request().x, origin=origin, verifies=verifies)
 
 
 def test_a_cluster_fires_at_its_third_failure_and_check_rows_are_left_out(tmp_path):
@@ -801,7 +818,8 @@ def test_a_fallback_at_a_cluster_trigger_never_stops_the_run_and_is_counted(
     observer.close(search_returned=True)
     assert len(evaluator.calls) == len(script)  # the run went on
     kinds = _kinds(tmp_path)
-    assert kinds[:3] == ["trigger", "decision", "applied"]
+    # densify rows: the last phase, where the cluster's stop is withheld and logged
+    assert kinds[:4] == ["trigger", a4.WITHHELD_EVENT, "decision", "applied"]
     summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
     assert summary["fallbacks_by_kind_and_reason"] == {"cluster: rejected_3": 1}
     assert summary["triggers"] == {"cluster": 1}
@@ -864,7 +882,9 @@ def test_the_actions_open_for_each_trigger_are_worked_out_in_code():
         return list(a4.available_actions(trigger, _state(trigger, **changes)))
 
     assert menu(CRASH) == ["continue", "reset", "stop"]  # G1 restarted already
-    assert menu(CLUSTER) == ["continue", "reset", "restart", "stop"]
+    backbone = {"phase": "COBYQA backbone"}  # before the last phase
+    assert menu(CLUSTER, **backbone) == ["continue", "reset", "restart", "stop"]
+    assert menu(CLUSTER) == ["continue", "reset", "restart"]  # the last phase: no stop
     assert menu(BASE) == ["continue", "reset", "restart", "stop"]
     assert "restart" not in menu(CLUSTER, restarts_without_solve=2)
     assert "restart" not in menu(CLUSTER, restarts_by_a4=2)
@@ -1004,8 +1024,10 @@ def test_legal_answers_become_decisions_from_the_model():
         answer("shrink_bound", **SHRINK_A), CLUSTER, _state(CLUSTER, **TIER2)
     )
     assert problems == [] and made.args() == SHRINK_A
-    for trigger in (CRASH, CLUSTER, BASE):
-        made, problems = a4.validate(answer("stop"), trigger, _state(trigger))
+    for trigger in (CRASH, CLUSTER, BASE):  # before the last phase (a cluster's stop
+        # is withheld there: test_the_prompt_and_the_check_hold_the_withheld_stop)
+        shown = _state(trigger, phase="COBYQA backbone")
+        made, problems = a4.validate(answer("stop"), trigger, shown)
         assert problems == [] and made.action == "stop"
 
 
@@ -3808,3 +3830,242 @@ def test_on_the_fake_backend_the_recycle_never_ends_a_process_not_its_own(how):
     for dead in (16716, 24848):
         assert backend.table.processes[dead].threads == 0  # listed, never killed
     assert 16716 not in kills and 24848 not in kills
+
+
+# -- stop withheld at a cluster in the engine's last phase (the advising session's order of 4
+# December, after a search on the bench that A4's stop ended in its last phase: the engine
+# caught only BudgetSpent, so the search had no stop rule and no front, F1, F2 or A3) --------
+
+LAST = "trust-region BO"  # the phase that A4 is shown for a densify row (monitor.PHASES)
+WITHHELD = "action_withheld"  # the event of its own
+ACTIONS_NOW = "Actions you may choose now, with their limits:\n"
+
+
+def _rows_in(origin, *, crash=False):
+    """After the base row: three failed search rows of ``origin`` (a cluster at row 4) and
+    one more, or one crash row of ``origin`` (a crash trigger at row 2) and one more."""
+    if crash:
+        return [row(2, origin, crash=True), row(3, origin)]
+    return [_fail(2, origin), _fail(3, origin), _fail(4, origin), row(5, origin)]
+
+
+def _asked_in(tmp_path, origin, decide, *, crash=False):
+    script = _rows_in(origin, crash=crash)
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    return _observer(tmp_path, evaluator, decide=decide), evaluator, script
+
+
+def test_a_cluster_in_the_last_phase_offers_no_stop_and_logs_the_withheld_stop(tmp_path):
+    decider = ScriptedDecider(decision("continue"))
+    observer, evaluator, script = _asked_in(tmp_path, "densify", decider)
+    _run(observer, evaluator, len(script))
+    observer.close(search_returned=True)
+    assert _triggers(tmp_path) == [("cluster", 4)]
+    trigger, state = decider.asked[0]
+    assert state.phase == LAST == monitor.PHASES["densify"] == a4.LAST_PHASE
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "restart"]
+    assert a4.withheld_actions(trigger, state) == {"stop": a4.STOP_WITHHELD}
+    events = _events(tmp_path)
+    assert [e["event"] for e in events][:4] == [
+        "trigger",
+        WITHHELD,
+        "decision",
+        "applied",
+    ]
+    line = events[1]
+    assert (line["kind"], line["action"], line["phase"]) == ("cluster", "stop", LAST)
+    assert line["phase_now"] == state.phase_now == LAST
+    assert line["trigger_id"] == trigger.trigger_id
+    assert line["reason"] == a4.STOP_WITHHELD
+    assert "last phase" in line["reason"] and "checked and reported" in line["reason"]
+    assert len(evaluator.calls) == len(script)  # the run went on
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["withheld"] == {"cluster: stop": 1}
+
+
+@pytest.mark.parametrize("origin", ["screening", "init", "backbone"])
+def test_a_cluster_before_the_last_phase_still_offers_stop(tmp_path, origin):
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer, evaluator, script = _asked_in(tmp_path, origin, decider)
+    with pytest.raises(monitor.A4Stop, match="stop chosen at the cluster trigger"):
+        _run(observer, evaluator, len(script))
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "cluster" and state.phase == monitor.PHASES[origin] != LAST
+    assert state.phase_now == state.phase  # asked at a request of the same phase
+    assert list(a4.available_actions(trigger, state))[-1] == "stop"
+    assert a4.withheld_actions(trigger, state) == {}
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+
+
+def test_a_crash_in_the_last_phase_still_offers_stop(tmp_path):
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer, evaluator, script = _asked_in(tmp_path, "densify", decider, crash=True)
+    with pytest.raises(monitor.A4Stop, match="stop chosen at the crash trigger"):
+        _run(observer, evaluator, len(script))
+    trigger, state = decider.asked[0]
+    assert trigger.kind == "crash" and state.phase == LAST
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "stop"]
+    assert a4.withheld_actions(trigger, state) == {}
+    assert _kinds(tmp_path) == ["trigger", "decision", "applied"]
+    # an unconverged base keeps its stop too, whatever phase it were shown
+    assert list(a4.available_actions(BASE, _state(BASE)))[-1] == "stop"
+
+
+def test_the_prompt_and_the_check_hold_the_withheld_stop():
+    state = _state(CLUSTER)
+    assert state.phase == LAST
+    user = a4.build_prompt(CLUSTER, state, a4.available_actions(CLUSTER, state))[1]
+    assert list(json.loads(user.split(ACTIONS_NOW)[1])) == ["continue", "reset", "restart"]
+    earlier = _state(CLUSTER, phase="COBYQA backbone")
+    user = a4.build_prompt(CLUSTER, earlier, a4.available_actions(CLUSTER, earlier))[1]
+    assert list(json.loads(user.split(ACTIONS_NOW)[1]))[-1] == "stop"
+    # the system prompt says so in one sentence, with the phase as A4 is shown it
+    sentence = (
+        f"It is not offered at a cluster once the search is in its last phase, {LAST}, "
+        "which then runs to the search's own end so that the points found are still "
+        "checked and reported."
+    )
+    assert sentence in " ".join(a4.SYSTEM_PROMPT.split())
+    # the check refuses it with why, and keeps it where it is offered
+    made, problems = a4.validate(answer("stop"), CLUSTER, state)
+    assert made is None
+    assert problems == [
+        a4.STOP_WITHHELD + "; choose one of ['continue', 'reset', 'restart']"
+    ]
+    for trigger, shown in ((CLUSTER, earlier), (CRASH, _state(CRASH)), (BASE, _state(BASE))):
+        made, problems = a4.validate(answer("stop"), trigger, shown)
+        assert problems == [] and made.action == "stop"
+    # a cluster of the backbone asked at the first request of the last phase: no stop
+    boundary = _state(CLUSTER, phase="COBYQA backbone", phase_now=LAST)
+    menu = a4.available_actions(CLUSTER, boundary)
+    user = a4.build_prompt(CLUSTER, boundary, menu)[1]
+    assert list(json.loads(user.split(ACTIONS_NOW)[1])) == ["continue", "reset", "restart"]
+    assert "Phase of the search: COBYQA backbone." in user  # the row's phase, as before
+    made, problems = a4.validate(answer("stop"), CLUSTER, boundary)
+    assert made is None and problems[0].startswith(a4.STOP_WITHHELD)
+    # through the decider: the refusal is fed back once and the next try is accepted
+    harness = FakeHarness(answer("stop"), answer("continue"))
+    made = _decider(harness)(CLUSTER, state)
+    assert (made.action, made.source, made.tries) == ("continue", "llm", 2)
+    call = harness.calls[0]
+    assert call["outcomes"] == ["rejected", "accepted"]
+    assert a4.STOP_WITHHELD in call["prompts"][1]
+
+
+def test_a_stop_from_a_decider_that_ignores_the_menu_is_refused_and_the_run_goes_on(
+    tmp_path,
+):
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    observer, evaluator, script = _asked_in(tmp_path, "densify", decider)
+    _run(observer, evaluator, len(script))  # no A4Stop
+    assert len(evaluator.calls) == len(script)
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    assert "'stop' is not available for this trigger" in _events(tmp_path)[2]["error"]
+
+
+def test_a_cluster_that_the_backbones_last_row_completes_is_asked_with_no_stop(tmp_path):
+    """The review's should-fix (4 December): a trigger is decided at the request after its
+    last row, so a cluster that the backbone's last row completes is decided at the first
+    request of the last phase. A stop there would end the search in that phase with no
+    stop rule, so it is withheld too; the phase A4 is shown stays the row's, and the
+    record names both."""
+    decider = ScriptedDecider(decision("stop", reason="stand-in stop"))
+    script = [
+        _fail(2, "backbone"),
+        _fail(3, "backbone"),
+        _fail(4, "backbone"),  # the backbone's last row completes the cluster
+        row(5, "densify"),  # the first row of the last phase: A4 is asked at its request
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    observer = _observer(tmp_path, evaluator, decide=decider)
+    _run(observer, evaluator, len(script))  # no A4Stop: the stop is refused
+    assert len(evaluator.calls) == len(script)
+    trigger, state = decider.asked[0]
+    assert (trigger.kind, trigger.at_eval_id) == ("cluster", 4)
+    assert evaluator.calls[3][1].origin == "densify"
+    assert (state.phase, state.phase_now) == ("COBYQA backbone", LAST)
+    assert list(a4.available_actions(trigger, state)) == ["continue", "reset", "restart"]
+    kinds = _kinds(tmp_path)
+    assert kinds[:3] == ["trigger", WITHHELD, "a4_error"] and "applied" not in kinds
+    line = _events(tmp_path)[1]
+    assert (line["action"], line["phase"], line["phase_now"]) == (
+        "stop",
+        "COBYQA backbone",
+        LAST,
+    )
+    # a stored state of the same ledger is asked in the next stored row's phase: the
+    # same menu (the model check on stored windows)
+    stored = a4.stored_state(trigger, evaluator.ledger.rows, VARIABLES, 40)
+    assert (stored.phase, stored.phase_now) == ("COBYQA backbone", LAST)
+    assert list(a4.available_actions(trigger, stored)) == ["continue", "reset", "restart"]
+    # with no later row it is not known, and the row's phase decides
+    alone = a4.stored_state(trigger, evaluator.ledger.rows[:4], VARIABLES, 40)
+    assert alone.phase_now is None
+    assert list(a4.available_actions(trigger, alone))[-1] == "stop"
+
+
+def test_the_summary_counts_a_withheld_action_once_per_trigger():
+    """Review of 4 December, nit 2: a trigger asked again after an interruption has a
+    line for each time it was asked; the summary counts the trigger once."""
+    line = {"event": WITHHELD, "trigger_id": "t1", "kind": "cluster", "action": "stop"}
+    lines = [line, dict(line), {**line, "trigger_id": "t2"}]
+    assert a4.event_counts(lines)["withheld"] == {"cluster: stop": 2}
+
+
+def test_failed_last_phase_rows_end_at_the_engines_own_stop_and_stay_in_the_record(
+    monkeypatch, tmp_path
+):
+    """The bench search's shape on the stand-in: every densify row fails, and the model
+    answers stop first at each cluster it is asked about. Stop is not on the menu, so the
+    refusal goes back to it, and the search runs to the engine's own end with a stop rule
+    (the launcher then runs F1, F2 and A3 on the rows found). Nothing is hidden: every
+    failed row stays in the ledger, and A4's log keeps each trigger with its window."""
+    _proposals(monkeypatch)
+    backend, evaluator, args = _engine(tmp_path)
+    folder = evaluator.ledger.folder
+    harness = FakeHarness(*[answer("stop"), answer("continue")] * 20)
+    observer = monitor.A4Observer(
+        session=evaluator.session,
+        evaluator=evaluator,
+        events_path=folder / a4.EVENTS_FILE,
+        decide=a4.make_decider("ctx", run_agent=harness.run_agent),
+    )
+
+    def search(evaluate, rows, **kwargs):
+        def failing(request):  # every row of the last phase fails
+            regions = (fake.Region("column_cap", {}),)
+            backend.regions = regions if request.origin == "densify" else ()
+            return evaluate(request)
+
+        return loop.run_search(failing, rows, **kwargs)
+
+    result = monitor.guarded_search(
+        _Guard(), evaluator, search, observer=observer, **args
+    )
+    assert result.stop_rule in a4.STOP_RULES  # the engine's own end, not A4Stop
+    assert _search_json(folder)["stop_rule"] == result.stop_rule
+    densify = [r for r in evaluator.ledger.rows if r["origin"] == "densify"]
+    assert len(densify) >= 3
+    assert all(r["gate"]["status"] != "ok" for r in densify)  # each one kept
+    events = _events(folder)
+    clusters = [e for e in events if e["event"] == "trigger" and e["phase"] == LAST]
+    asked = [e for e in events if e["event"] == "decision"]
+    withheld = [e for e in events if e["event"] == WITHHELD]
+    assert clusters and asked and len(withheld) == len(asked)
+    assert {e["kind"] for e in clusters + asked + withheld} == {"cluster"}
+    assert all((w["action"], w["phase"]) == ("stop", LAST) for w in withheld)
+    assert all(
+        (d["action"], d["source"], d["tries"]) == ("continue", "llm", 2) for d in asked
+    )
+    assert not [e for e in events if e["event"] == "applied" and e["action"] == "stop"]
+    for call in harness.calls:
+        assert "stop" not in json.loads(call["prompts"][0].split(ACTIONS_NOW)[1])
+        assert call["outcomes"] == ["rejected", "accepted"]
+    ledger = {r["eval_id"]: r for r in evaluator.ledger.rows}
+    for trigger in clusters:  # each window names its rows and their failure labels
+        assert all(i in ledger for i in trigger["eval_ids"])
+        failed = [i for i in trigger["eval_ids"] if ledger[i]["gate"]["status"] != "ok"]
+        assert len(failed) >= 3 and trigger["failure_labels"].count(None) == len(
+            trigger["eval_ids"]
+        ) - len(failed)

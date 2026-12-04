@@ -612,7 +612,7 @@ PHASES: Mapping[str, str] = {
     "screening": "Morris screening",
     "init": "initial design (Sobol or random points)",
     "backbone": "COBYQA backbone",
-    "densify": "trust-region BO",
+    "densify": a4.LAST_PHASE,  # "trust-region BO", where a cluster's stop is withheld
     "verify": "check rows",
     "eps_pair": "check rows",
     "drift_check": "check rows",
@@ -885,7 +885,7 @@ class A4Observer:
         (``reset once`` then fails at ``Close``; ``restart`` hides the crash from E1)."""
         if self._pending is not None:
             trigger, self._pending = self._pending, None
-            self._handle(trigger)
+            self._handle(trigger, request)
         if self.drill is not None:
             self.drill.run_if_due(self)
 
@@ -1011,11 +1011,11 @@ class A4Observer:
 
     # -- one trigger ----------------------------------------------------------------------------
 
-    def _handle(self, trigger: a4.Trigger) -> None:
+    def _handle(self, trigger: a4.Trigger, request: Any = None) -> None:
         decision: a4.A4Decision | None = None
         why_not = "not decided"
         try:
-            decision, why_not = self._resolve(trigger)
+            decision, why_not = self._resolve(trigger, request)
         except Exception as error:  # noqa: BLE001 - a fault in A4's own logging
             self._fault(f"trigger {trigger.kind}", error)
             decision, why_not = None, f"a4_error: {type(error).__name__}"
@@ -1025,17 +1025,32 @@ class A4Observer:
         if decision is not None:
             self._apply(trigger, decision)
 
-    def _resolve(self, trigger: a4.Trigger) -> tuple[a4.A4Decision | None, str]:
+    def _resolve(
+        self, trigger: a4.Trigger, request: Any = None
+    ) -> tuple[a4.A4Decision | None, str]:
         """Ask, or log why not; returns the checked decision (None when there is none)
-        and, when it is not the model's, why."""
+        and, when it is not the model's, why. ``request`` is the one at which A4 is
+        asked (``state``)."""
         reason = self._not_asked(trigger)
         if reason is not None:
             self._log("not_asked", trigger, reason=reason[0], detail=reason[1])
             return None, f"not asked: {reason[0]}"
         called, spent = False, 0.0
         try:
-            state = self.state(trigger)
+            state = self.state(trigger, request)
             available = a4.available_actions(trigger, state)
+            # an action left out of the menu is written with why, before the call, so
+            # that the record shows what A4 could not choose (the advising session's
+            # order of 4 December: stop at a cluster in the last phase)
+            for action, why in a4.withheld_actions(trigger, state).items():
+                self._log(
+                    a4.WITHHELD_EVENT,
+                    trigger,
+                    action=action,
+                    reason=why,
+                    phase=state.phase,
+                    phase_now=state.phase_now,
+                )
             called = True
             started = self.clock()
             try:
@@ -1119,8 +1134,13 @@ class A4Observer:
             for t in self._found
         )
 
-    def state(self, trigger: a4.Trigger) -> a4.A4State:
-        """What A4 is shown of the run when it decides ``trigger`` (built in code)."""
+    def state(self, trigger: a4.Trigger, request: Any = None) -> a4.A4State:
+        """What A4 is shown of the run when it decides ``trigger`` (built in code).
+        ``request`` is the one at which A4 is asked: the phase of its origin is the phase
+        the search is in now (``A4State.phase_now``; None without a request). A trigger is
+        decided at the request after its last row, so a cluster that the backbone's last
+        row completes is decided at the first request of the last phase (review of 4
+        December)."""
         ledger = self.evaluator.ledger
         rows = {r["eval_id"]: r for r in ledger.rows if "eval_id" in r}
         window = tuple(self.view(rows[i]) for i in trigger.eval_ids if i in rows)
@@ -1131,6 +1151,7 @@ class A4Observer:
         if budget is None:
             budget = getattr(self.evaluator, "_solve_budget", None)
         at = rows.get(trigger.at_eval_id, {})
+        now = getattr(request, "origin", None)
         # tier 1 reads no record of the search folder (delta review, nit 4): only the
         # bound shrink of tier 2 needs spec_edits.jsonl and search.json
         tier2 = self.menu_tier >= 2
@@ -1150,6 +1171,7 @@ class A4Observer:
             shrunk=a4.shrunk_ids(self.events_path.parent) if tier2 else (),
             tier=self.menu_tier,
             before_boundary=self._before_boundary(rows.values()) if tier2 else False,
+            phase_now=PHASES.get(str(now), str(now)) if now is not None else None,
         )
 
     def _before_boundary(self, rows: Any = None) -> bool:
