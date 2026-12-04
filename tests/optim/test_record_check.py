@@ -554,6 +554,54 @@ def test_item_8_prints_the_search_runs_handbook_retrievals_beside_the_fallbacks(
     ) in details(result, 8)
 
 
+def test_item_8_counts_the_on_calls_without_a_retrieval_and_the_shown_ids_in_a_justification(
+    tmp_path,
+):
+    """The readers' e_a1cards-7 and e_a1cards-4, two note lines of item 8, never a problem:
+    per agent, the calls with cards on whose record holds retrievals.seqs [] and an
+    error_class (a retrieval that failed before the tool wrote a line of its log, so the log's
+    counts miss it); and how many of the card ids shown to A1 a justification of
+    variables.json names. A run whose call records hold no retrievals prints neither line
+    (today's output)."""
+    record = Record(tmp_path)
+    text = details(record.check(), 8)
+    assert "with cards on" not in text and "card ids shown to A1" not in text
+    head = (
+        "calls with cards on whose record holds no retrieval (retrievals.seqs [] and an "
+        "error_class)"
+    )
+    shown = "card ids shown to A1 that a justification of variables.json names"
+
+    def a1_retrievals(**retrievals):
+        record.edit(
+            "agents/A1_a1-call.json",
+            lambda d: d.update(cards=["a1"], retrievals={"mode": "exact_only", **retrievals}),
+        )
+
+    a1_retrievals(seqs=[], ids=[], error_class="FileNotFoundError")
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{head}: A1 1 (FileNotFoundError 1); 1 call(s) with cards on in all" in details(result, 8)
+    assert f"{shown}: 0 of 0" in details(result, 8)
+
+    a1_retrievals(seqs=[1, 2], ids=["hb-0001", "hb-0002", "hb-0001"], mode="embedding")
+
+    def justified(data):
+        data["variables"][0]["justification"] = "the bed's limit, as hb-0002 gives it"
+
+    record.edit("variables.json", justified)
+    record.edit("agents/A1_a1-call.json", lambda d: justified(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{head}: none of 1" in details(result, 8)
+    assert f"{shown}: 1 of 2 (hb-0002)" in details(result, 8)
+
+
 def test_the_search_rows_and_the_session_log(tmp_path):
     record = Record(tmp_path)
     record.edit_lines(
@@ -2114,6 +2162,15 @@ def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
     chain = chain_for(named, tmp_path / "named", before_export=with_reactions)
     result = named.check(git=ChainGit(chain))
     assert links(result)[2]["status"] == "fail"
+    # the readers' e_launch-5: a launcher record without the key is named as one
+    assert link_text(result, 2) == (
+        "invocation 1: the search's user sheet (run_manifest.json holds no sheet_limits: a "
+        "launcher record from before the key) is not handover.json's "
+        f"chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+    )
+    named.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(sheet_limits=None))
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "fail"
     assert link_text(result, 2) == (
         "invocation 1: the search's user sheet (run_manifest.json sheet_limits.sha256 None) is not "
         f"handover.json's chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
@@ -2124,6 +2181,22 @@ def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
     )
     result = named.check(git=ChainGit(chain))
     assert links(result)[2]["status"] == "pass", link_text(result, 2)
+    # the readers' e_launch-4: of two invocations, only the one whose sheet differs is named,
+    # whether its sheet is null or another SHA-256
+    for second, shown in ((None, "None"), ({"sha256": "f" * 64}, "f" * 64)):
+
+        def resumed(d, second=second):
+            first = d["invocations"][0]
+            launcher = {**first["launcher"], "sheet_limits": second}
+            d["invocations"][1:] = [{**first, "run_id": "r2", "launcher": launcher}]
+
+        named.edit("run_manifest.json", resumed)
+        result = named.check(git=ChainGit(chain))
+        assert links(result)[2]["status"] == "fail"
+        assert link_text(result, 2) == (
+            f"invocation 2: the search's user sheet (run_manifest.json sheet_limits.sha256 {shown}) "
+            f"is not handover.json's chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+        )
 
 
 def test_the_sheets_names_are_the_launchers():
