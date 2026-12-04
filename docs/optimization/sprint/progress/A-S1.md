@@ -1,5 +1,63 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The planned restart's check on line (B): (i) A-S1's GO on both held commits and R1, (ii) the review of line (B), (iii) the two dry runs; then the start (the advising session's message of 02:02, items 1, 3 and 4; Fri 4 Dec, written from 02:20 by the clock, final at 02:47)
+
+**(i) A-S3's b8f8c58: GO. A-S2's 7a2cf6c: GO.** Both as they are, with no change asked (the review in the next section). **A-S3'S REMARK R1 DOES NOT MATTER FOR THE CHECK'S TWO RUNS.**
+- A planned restart adds at most one session cycle to the evaluation it comes before: a Quit of up to 90 s, a kill of up to 30 s and a start of up to 300 s, so 7 min (`SESSION_LIMITS_S`). The open comes anyway.
+- Run 1 has 2 of them in its search and at most 2 in F1. That adds at most 14 min to a search expected at about 70 min under a 590-min deadline, with the 129-min overrun and the 120-min tail before the watchdog. It adds at most 14 min to an F1 expected at 12 to 18 min under its 369-min watch.
+- R1 matters for a run that meets its deadline inside an evaluation with a planned restart. It stays with A-S1 for the launcher, after the check.
+
+**(ii) THE REVIEW AGENT ON LINE (B) (one agent, the changed pieces; in at about 02:39; read only): GO WITH FIXES. A-S1 checked the code it cites (the side build f084bd3) and made each fix once, so: GO.** It found nothing in line (B) that would make the launcher refuse, or make the two runs differ by construction.
+1. DENSIFY ROWS. At budget 80 the backbone could end early, and densify rows would enter the comparison. Densify's fit and acquisition only seed torch, and they are not shown to repeat bit for bit across two processes. A difference there would read FAILED (d) after the planned restart and could be blamed on it.
+   - FIX: the budget is 75, not 80. Each backbone run is COBYQA with `maxfev` 5 and a served start (`engine/backbone.py` 1141), so it adds at most 4 rows: 20 for five runs. Densify comes only after the backbone has finished (`engine/loop.py` 1586).
+   - At d = 6 there are 16 optimization rows, so densify rows come only if the five runs end 4 or more rows short (12 at d = 10). The smoke on this base and these variables ran its backbone to 104 of 105 rows.
+   - The rule of 60.9 is unchanged. If a densify row comes anyway and is the first difference, A-S1 writes down what the tool prints, names the row, and the advising session rules.
+2. F1 VERIFIES THE FRONT OF EVERY SEARCH ROW, screening included (`pareto_verification.py` 1106, `SEARCH_ORIGINS`). A-S1 had counted base, init and backbone rows only. FIX: the expectations below.
+3. NO COLD SWITCH ON THIS LINE. Only a drift check carries `warm_start_noise` (`evaluator.py` 3820 to 3821), and only a drift check's crash, or A4 (off here), switches the search cold (2948 to 2949). No drift check comes with at most 16 optimization rows. FIX: the "81 opens if a pair finds noise" is gone from the script and the need.
+4. THE OPEN LIMIT: the earliest 120-s open timeout in the three cases was D1-2's, at the 99th open of a search process, not the smoke's 106th. Run 0 makes at most 68, about 30 below it. FIX: this line.
+5. THE DEADLINE'S MEASURE IS SOUND. Its side effect: the search's watchdog arms at 590 + 129 + 120 = 839 min. A hang that E1's limits do not bound would hold the marker that long. A-S1 looks at the run every 4 hours at most; a run with no new row for 30 min, or still running past its deadline, is a stop-and-ask (`RULES.md`, section 5). FIX: this line.
+
+**(iii) THE TWO DRY RUNS: EXIT 0, ONE SEARCH ID, NO HYSYS.**
+- Run 0, 02:42:33 to 02:42:35, from `C:\work\wt_a_runs` at 6da4cf3, clean: exit 0, run id `20261204T024235Z-f67282`.
+- Run 1, 02:42:46 to 02:42:48, from `C:\work\wt_int_gen` at f084bd3, clean. 6da4cf3 is its ancestor, and it changes only `evaluator.py`, `hysys/session.py`, `record_check.py` and four test files. Exit 0, run id `20261204T024247Z-b23eff`.
+- One search id in both: `0b031ac52643052864269f94ac4ad0843ecdc1d425ddd47bd063ca05cbe67953`.
+- Both record the smoke's base (`plain_base_sha256` 7eb4f381..., `base_sha256` 7eeda86b...), A1's variables (fedd97f9...), the smoke's workbook (b9a957c7...) and the deadline 590. The two `settings_sha256` differ (4147262c... and 3deb1a8f...) by construction, the run's name; that is the agreed exclusion.
+- No marker stood before or after either dry run; the launcher's light gate wrote and removed its own.
+- A FAULT OF THE SCRIPT, FOUND BY RUNNING IT AND FIXED: run 0's first dry run, at 02:41:48 to 02:41:50, passed in the launcher (exit 0, the same search id, run id `20261204T024149Z-266cc0`). But the script read its exit as "True" and stopped. PowerShell names are case-insensitive, so `$dry` was the switch `-Dry` and could not hold the exit code. It is now `$dryExit`, and nothing else changed. So run 0's folder holds two dry runs, run 1's one. Neither writes a row.
+
+THE LINE (B), as the script prints it for run 0. Run 1 differs only in `C:\work\wt_int_gen` and `runs\cs4_recycle_check_1`. F is `C:\work\Sketch2Simulation_FYR_fork`:
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --variables F\runs\cs4_recycle_check_inputs\variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 75 --morris-r 4 --backbone-evals 5 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --agents off --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_recycle_check_0 --deadline-min 590`
+
+- AGAINST LINE (A), four changes: the base (run 6b, the smoke's), `--variables` (the copy below), `--solve-budget 75` (was 54) and `--deadline-min 590` (was 240). Every other option is line (A)'s.
+- THE SCRIPT AND THE NEED, in the shared notes folder:
+  - `A-S1_recycle_check.ps1`, SHA-256 8b8bede0...;
+  - its diff against the reviewed line (A), `A-S1_recycle_check_lineB.diff`, 16461543...;
+  - `A-S1_recycle_check_need.py`, 519ec48e..., read only.
+  - The script now also checks the copy's SHA-256 before every step. Its checks for run 0 passed at 02:41:31.
+- THE VARIABLES: `runs\cs4_recycle_check_inputs\variables.json`, a byte copy of `runs\cs4_min_smoke_2\variables.json`, made at 02:18 UTC.
+  - SHA-256 `fedd97f9a6ac99320d1ab52dca40d14163f219d4b86b92d9dbd89c8cc6f68985`, the same as the original's; `cmp` finds them byte-identical.
+  - It is A1's written file. The smoke's manifest names it as the launcher's variables with this SHA-256, and A1's outcome holds the same SHA-256. The launcher reads A1's file and a `--variables` file through the same lines (`run_search.py` 1838 to 1848), so no script was needed.
+  - The copy in the smoke's search folder has other bytes (cae74bdd...). It is the same JSON with its keys in another order, written by the search, and it was not used.
+  - After the copy, at 02:19:07, every file of `runs\cs4_min_smoke_2` (294) and `runs\cs4_min_smoke_2_logs` (6) still matched `A-S1_cs4_min_smoke_2_sha256.json` (row P14). Nothing was missing, extra or different, and nothing was written into the smoke's folders.
+- THE BUDGET, 75:
+  - n = 10. The file holds 13 variables; three have an empty `opposed_by` and are not searched, the same three as in the smoke's `screening.json`.
+  - In the budget: base 1, Morris r(n + 1) = 44 and Sobol 2(d + 1). That is 59 to 67 rows for the d that E4's default can keep with the agents off (6 to 10). Budget 75 completes phases 0 and 1 for every d, so the check pairs come, and 8 to 16 backbone rows follow.
+  - Outside the budget: one check pair per converged row of phases 0 and 1 and the base. No drift check comes (one per 25 backbone and densify rows).
+- OPENS AND PLANNED RESTARTS EXPECTED, with no G1 restart:
+  - THE SEARCH: 60 to 68 opens of `base.hsc`, the first open and then one per pair. It stays warm (point 3 above). A failed design row loses its pair but makes the next row reopen. So run 1 holds **2 records `recycle` in the search**, before opens 26 and 51 (pairs 25 and 50 at d = 6). After the second come 10 to 18 pairs and 8 to 16 backbone rows, made warm in the third process.
+  - F1: one open a verified point, in a process of its own. Its front comes from all 75 search rows. At the front shares measured over all search rows (0.275 to 0.519), that is about 21 to 39 points. So **0 or 1 record `recycle` in F1**, most likely 1, and 2 only if the front holds 51 points or more.
+  - RUN 0 holds no record `recycle`. It makes all 60 to 68 search opens in one process, about 30 below the earliest open timeout seen (point 4).
+- THE DEADLINE, 590 MIN, BY RULE 24:
+  - The source: the rows of this profile, times the highest minutes a row of each kind measured in three development cases: the smoke, D1-2 and F1-2. The method is `A-S1_agents_220_need.py`'s.
+  - The check pairs take at least the open-count model fitted on the smoke's F1: 6.01 + 1.111 k seconds at the k-th open of a process. Every optimization row is taken at D1-2's densify rate, 3.900 min.
+  - Upper end: 196.6 min (d = 6). 3 x 196.6 = 589.8, so 590.
+  - Expected for run 0: about 68 to 72 min of search at the smoke's rates, then F1 at about 18 min (39 points), so about 90 min. Run 1 should be shorter, as its opens are.
+  - D1-2's and F1-2's design rows took 1.0 to 1.6 min each, on base run 6 and with 11 and 6 G1 timeouts in their searches; the smoke's, on this line's base, took 0.055 to 0.145. So the upper end is conservative.
+  - The deadline bounds the search only. F1 has its own watch (240 + 129 min).
+- THE FIELDS LEFT OUT BY CONSTRUCTION: agreed at 02:02. The comparison prints each field it leaves out and the result of the settings comparison; nothing else is left out.
+- DISCLOSURE: at about 01:47, before A-S1 read the message of 01:45, A-S1 ran the script's checks for run 1 in `C:\work\wt_int_gen`: git status and log, the import of `sketch2sim` and the launcher's `--help`, with PYTHONDONTWRITEBYTECODE set. Nothing was written there. The advising session's pytest ran in that folder until about 01:48. A-S1 did not use the folder again until run 1's dry run at 02:42:46, after the review.
+
 ## A-S1's review of A-S3's and A-S2's held commits for the planned restart (the message of 00:34, item 3; Fri 4 Dec, written from 02:04 by the clock; read only; tests on an export of the side build in A-S1's scratch folder, no marker standing)
 
 **A-S1 AGREES WITH BOTH HELD COMMITS AS THEY ARE. NO CHANGE IS ASKED.** Both were read in the side build f084bd3, where the advising session laid them over 6da4cf3; the ids are taken from there, ahead of the advising session's line:
@@ -29,9 +87,21 @@
 
 ## The agents-on bench search at the profile 220 / 4 / 24: its line, prepared (the advising session's message after amendment 60, point 4; Fri 4 Dec, written from 01:40 by the clock; read only; nothing started)
 
-**THE LINE, FROM `C:\work\wt_a_runs` AT THE BUILD THE ADVISING SESSION NAMES AFTER THE CHECK. F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE BY RULE 24 IS 1275 MIN, FROM THE SMOKE'S RATES WITH THE PLANNED RESTART. ITS REVIEW AGENT'S VERDICT: PENDING (written here when in).**
+**THE LINE, FROM `C:\work\wt_a_runs` AT THE BUILD THE ADVISING SESSION NAMES AFTER THE CHECK, A BUILD WITH THE PLANNED RESTART (never 6da4cf3: fix 2 below). F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE BY RULE 24 IS 1460 MIN, FOR THE SEARCH ONLY (fix 3; it was 1275).**
 
-`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame F\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_220_1 --deadline-min 1275`
+**ITS REVIEW AGENT'S VERDICT (in at about 02:11; read only, nothing started): GO WITH FIXES. A-S1 checked the cited code (`engine/backbone.py` and `run_search.py` at f084bd3) and made each fix once, here:**
+1. THE BUILD. The line runs only from a code folder at a build with the planned restart: the build the advising session names after the check, with its full suite on it (62.4, item 6). Before the start come the smoke's checks (`runs\cs4_min_smoke_2_logs\checks.txt`, lines 2 to 4): `git status --short` empty, `log -1` the named build, and `sketch2sim.__file__` and `tools.bench.run_search_strict.__file__` under the code folder. `python -m` puts the working folder ahead of PYTHONPATH, so the start is made from the code folder itself.
+2. F1'S WATCH is 369 min (`WATCH_F1_MIN` 240 plus the overrun of 129). Without the planned restart, F1's seconds a point grow with its opens (about 7.1 + 1.111 k). Then 114 points need about 135 min (2.7 x), and 220 points about 477 min, past the watch. With a planned restart every 25 opens, a point takes about 22 s on average and at most about 35 s. Then 220 points take about 82 min (4.5 x).
+3. THE DEADLINE bounds the search only. The launcher checks it between evaluations and before F1; F1 has its own watch. The need is recomputed without F1 and the tail, with 9 planned restarts at their cost (`A-S1_agents_220_need_v2.py` in the shared notes folder, read only):
+   - (a) the smoke's rates, with D1-2's check pairs (0.721) and densify (3.900), as the review asks: 411.8 min, and 3 x = 1235.5;
+   - (b) the highest rate of each kind over the smoke, D1-2 and F1-2, line (B)'s method: 485.2 min, and 3 x = 1455.7.
+   - **So `--deadline-min 1460`, which holds by both.** Under (a) alone 1275 would hold; the advising session may choose it.
+4. THE DRILL after row 110 falls in a backbone run for every n and d but n = d = 13. Its failed row ends that run (`failure_row`, `StopIteration`, reason `hidden_failure`; `engine/backbone.py` 826, 1070 to 1072 and 1164 to 1165). So `search.json` will hold one backbone run ended by the drill.
+5. SECTION 10 (each backbone run takes a model step) holds only for d up to 11, with 23 - 2d model steps a run. E4 keeps 6 to 8 plus the variables it must keep, and nothing refuses a d of 12 or more. So a backbone `n` of 12 or more in `search.json` fails section 10.
+6. `--hv-frame`: with it there is no BaseUnsized stop, no `hv_frame.json` is written, and the summary records the frame. The review finds that its frame (SHA-256 1588c441...) differs from the smoke's (55d85b72...) only in the base anchors, by at most 3.5e-6 relative. So the hypervolume compares with D1-2's and F1-2's, and not bit for bit with the smoke's.
+7. Two nits. The search's fixed part is its start and end only: A2, the drill's restart and A4's call sit in row times. The old need counted one open a row; the smoke had 136 opens in 196 rows.
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6b --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame F\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_agents_220_1 --deadline-min 1460`
 
 - IT IS THE SMOKE'S LINE (row P14, `runs\cs4_min_smoke_2`), which is F1-2's line with the agents on as amendment 36, 36.3, item 3, has it. Four changes:
   - `--solve-budget 220 --morris-r 4 --backbone-evals 24`: Haochen's word of 00:19.
@@ -49,7 +119,7 @@
   - base 1, Morris 44, Sobol 14, backbone up to 120, densify at least 41;
   - outside the budget, 59 check pairs and 6 drift checks.
   - For d up to 11, each backbone run takes a model step (24 > 2d + 1). If A1 keeps 12 or 13 variables and E4 keeps them all, the backbone runs take none. The dry run fixes n.
-- THE DEADLINE BY RULE 24, from the smoke's records (`A-S1_agents_220_need.py` in the shared notes folder, read only; SHA-256 bfa9a5bd...):
+- THE DEADLINE BY RULE 24 AS FIRST WRITTEN (SUPERSEDED BY FIX 3 ABOVE: the deadline bounds the search only, so 1460; the expected times and F1's below stand), from the smoke's records (`A-S1_agents_220_need.py` in the shared notes folder, read only; SHA-256 bfa9a5bd...):
   - THE SMOKE'S MINUTES A ROW: screening 0.055, Sobol 0.145, check pair 0.455, backbone 0.939, drift check 1.014, densify 1.374. A row's minutes are its `wall_s` plus the time before it; for densify that time is the acquisition, which `wall_s` leaves out.
   - Also from the smoke: 8.3 min of the search held no row; F1 took 0.864 min a point; HYSYS's slowest exit-to-next-start was 20.0 s.
   - EXPECTED (n 10, d 6, the smoke's backbone share and front share): 322.0 min (5.4 h). That is 217.9 min of search, F1's 114 points in 98.5 min, 1.2 min of A3 and F2, and 13 planned restarts in 4.3 min.
@@ -69,7 +139,7 @@
   - F2's two hand-written files go into the run folder;
   - the dry run (the same line with `--dry-run`) holds A1's one live call (90 s in the smoke), and the run reuses that answer.
 
-## The check of the planned restart: the review's verdict, the comparison built to 60.9's rule, and two choices for the advising session (Fri 4 Dec, written from 01:35 by the clock, updated at 01:53; read only, scratch tests; no HYSYS, nothing started)
+## The check of the planned restart: the review's verdict, the comparison built to 60.9's rule, and two choices for the advising session (Fri 4 Dec, written from 01:35 by the clock, updated at 01:53; read only, scratch tests; no HYSYS, nothing started; THE ADVISING SESSION CHOSE (B) AT 02:02: ITS LINE, BUDGET AND DEADLINE, AND THE SCRIPT'S NEW HASH, ARE IN THE SECTION AT THE TOP, WHICH WINS)
 
 **THE REVIEW AGENT'S VERDICT ON THE SCRIPT, THE LINE AND THE COMPARISON: GO WITH FIXES. THE FIXES ARE MADE, AND THE SAME AGENT HAS VERIFIED THEM. ITS CHECK FOUND ONE MORE FAULT AND TWO WRONG VERDICT PATHS, EACH FIXED ONCE. IN THE SHARED NOTES FOLDER (SHA-256): `A-S1_recycle_check.ps1` 2ababcae..., `A-S1_compare_runs.py` 6c7746e3..., `A-S1_compare_runs_test.py` cc1d258a.... TWO THINGS ARE THE ADVISING SESSION'S TO CHOOSE:**
 - **The deadline is 240 min, not 160.** On this exact line F1-2's 54th search row ended at 73.4 min, and 3 x 74 = 222. So each run takes about 80 min, and the seat for both runs with their dry runs is about 2.7 h, not 1 to 1.6 h.
@@ -1553,7 +1623,14 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55 and 02:06; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06 and 02:48; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+
+- SINCE 02:02 ON FRI 4 DEC, THE CHECK RUNS ON LINE (B) ("Decisions received"; the section at the top of the note, which wins over the check's older sections):
+  - DONE: the line (base run 6b, A1's variables copied byte for byte, budget 75, deadline 590); its review, GO WITH FIXES, fixed once; both dry runs with exit 0 and one search id `0b031ac5...`; (i), (ii) and (iii) in the pushed note.
+  - THEN, with no further word: run 0 (`-Run 0 -Build 6da4cf3 -StartNow`, then `-Copies` in the background and a waiter); after run 0's exit 0, run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, the same). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
+  - AFTER THE RUNS: `A-S1_compare_runs.py` (both parts, `--facts --run0` as well), the five points, the SHA-256 lists of both run folders, all at the top of the note; then one message. Push 6455bb3's files only after the advising session's line.
+  - The agents-on line's review: GO WITH FIXES, fixed once (the section "The agents-on bench search" below; its deadline is now 1460). It starts only on a later line, after the check, the build and the advising session's full suite.
+  - OWED BY 10:00, not before the check: the two answers of 62.10, item 3. A draft is in A-S1's scratch folder (`note_6210_draft.md`); it goes into the note while run 0 runs.
 
 - SINCE ABOUT 00:34 ON FRI 4 DEC, HAOCHEN'S WORD ON THE PLANNED RESTART ("Decisions received"; the section at the top of the note):
   - DONE: the session wrapper needs no code; `record_check.SESSION_ENDS` needs the record `recycle`. Both are held as 6455bb3 on the local branch `sprint/a-s1-recycle-held` (cut from eb4d168; an earlier local 241b704 of the tests alone was amended into it before anyone was told). NEVER PUSH that branch before the advising session's line that the check passed. To go onto `sprint/a-s1-launcher` then, the one commit is picked over; it changes three files (`record_check.py`, `test_record_check.py`, the new `test_run_search_recycle.py`).
@@ -2015,6 +2092,21 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's messages of about 01:45 and 02:02 (Fri 4 Dec; read before 02:05 by the clock).**
+- 01:45: the side build f084bd3 (6da4cf3 with A-S3's, A-S2's and A-S1's held commits laid over it) stands in a code folder of its own on machine A. The recorded build is 6da4cf3, so run 0 runs from it and run 1 from the side build.
+  - Before run 0 starts, the note holds A-S1's verdict on both held commits, the line on its own held commit, the number of planned restarts run 1 reaches, and the fields that differ between the two ledgers by construction.
+  - By Fri 10:00, and not before the check: the two answers of amendment 62, 62.10, item 3.
+- 02:02: CHOICE (B).
+  - The line: base run 6b, a byte copy of the variables A1 chose in the smoke, the agents off, F1 on, the same seed, run folders and marker, every other option as line (A).
+  - The budget: chosen so that run 1's search makes at least 55 opens with no G1 restart, so two planned restarts with rows after the second.
+  - The deadline: at least three times the upper estimate (rule 24). The old 160 broke it, and amendment 64 corrects 62.13, item 3.
+  - The review: one agent on the changed pieces.
+  - The fields left out by construction are agreed. The comparison names each one and prints the settings comparison.
+  - Before the start, in the pushed note: (i) GO on both held commits and a line on A-S3's remark R1, (ii) the review's GO, (iii) both dry runs with exit 0 and one search id. Then A-S1 is the user of machine A's HYSYS seat for these two runs only: run 0, then run 1 after run 0's exit 0, with no further word.
+  - After the runs: both parts of the comparison, the five points and the SHA-256 lists of both folders, then one message. On NEITHER the advising session rules, and 6455bb3 goes up only after its line.
+  - A HYSYS left behind, or a run hanging past its deadline, is a stop-and-ask. The agents-on line starts only on a later line.
+  - DONE up to the start: the section at the top.
 
 **The advising session's message after amendment 60 (5b33608, Fri 00:48; read after 01:12 by the clock).** Row P14 reads "passed alone on cs4 (bench input)" with A-S1's line copied in; 60.9 holds the planned restart. Four points beyond the message of 00:34, from that amendment's checker:
 - The side build's branch `sprint/int-rehearsal-recycle` stays local to machine A and is not pushed (`RULES.md`, section 6, "A side build", now says so). Its one named run is A-S1's run 1, `runs\cs4_recycle_check_1`. Run 0, `runs\cs4_recycle_check_0`, comes from the recorded build itself (the newest build of `sprint/int-gen-1` at that time); the start line names both commits.
