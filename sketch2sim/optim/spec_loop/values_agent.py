@@ -417,10 +417,10 @@ def fallback_fill(
         entry = answers_by_slot.get(inst.id)
         if entry is not None:
             value = to_slot_unit(entry, inst.slot)
-            unmet = False
+            unmet = ""
             if inst.slot.name == "composition" and isinstance(value, Mapping):
-                value = composition_vector(value, composition_order)
-                unmet = value is None
+                met, unmet = composition_names(value, composition_order)
+                value = None if met is None else _in_order(met, composition_order)
             if value is not None:
                 result.proposals.append(inst.proposal(value, "answer", entry["id"]))
                 if group:
@@ -436,8 +436,8 @@ def fallback_fill(
                     "unit": inst.slot.unit,
                     "answer": entry.get("id"),
                     "why": (
-                        "the answer's components do not meet the case's components"
-                        f" {list(composition_order)} by name"
+                        "the answer's composition gives no vector in the case's"
+                        f" component order: {unmet}"
                         if unmet
                         else "the answer's unit or basis"
                         f" ({entry.get('unit')!r}, {entry.get('basis') or entry.get('pressure_basis')!r})"
@@ -683,7 +683,10 @@ def citation_problems(
     slot's unit by arithmetic only; ``drawing`` a kept drawing value; ``web`` a value
     that the web path read from a saved page. An origin with no lines in this run (no
     web path, no answer added after a failure) cites nothing, so its value is refused.
-    The round-0 filler and the builder's free-round writes take the same check."""
+    A cited composition equals its answer in the case's component order, each fraction
+    within :data:`~.proposals.FRACTION_TOLERANCE` (:func:`_same_fractions`; review of
+    daf0f909, should-fix 1). The round-0 filler and the builder's free-round writes take
+    the same check."""
     if proposal.source not in CITING:
         return []
     at = f"{label or proposal.slot}: "
@@ -692,7 +695,12 @@ def citation_problems(
         want = None if entry is None else to_slot_unit(entry, slot)
         if slot.name == "composition" and isinstance(want, Mapping):
             want = composition_vector(want, composition_order)
-        if want is None or not _same(want, proposal.value):
+        same = (
+            _same_fractions(want, proposal.value)
+            if slot.name == "composition"
+            else _same(want, proposal.value)
+        )
+        if want is None or not same:
             word = "answer" if proposal.source == "answer" else "the added answer"
             return [
                 f"{at}the value does not equal {word} {proposal.ref!r} in {slot.unit!r}"
@@ -713,40 +721,58 @@ def _order_note(slot: Slot, composition_order: Sequence[str]) -> str:
     return f"; a composition's values follow the case's component order {list(composition_order)}"
 
 
+def composition_names(
+    value: Mapping[str, Any], composition_order: Sequence[str]
+) -> tuple[dict[str, float] | None, str]:
+    """An answer's composition (component name -> fraction) with each name met to a
+    component of the case's order: by its name, else by
+    :func:`~sketch2sim.optim.completion.component_key` (HYSYS reads ``Biphenyl`` back as
+    ``BiPhenyl``; the order holds the names that HYSYS reads back). A name whose fraction
+    is zero is left out, and so is a name that meets no component when its fraction lies
+    within :data:`~.proposals.FRACTION_TOLERANCE` of zero (a trace that the case does not
+    hold). ``(None, why)`` when the order is empty, a fraction is not a finite number,
+    another name meets no component, or two names meet one component; else
+    ``(fractions by the order's names, "")``. Reviews of 7a63185 (should-fix 2) and of
+    daf0f909 (nits 3 and 5)."""
+    if not composition_order:
+        return None, "the case has no component order"
+    by_name = {c: c for c in composition_order}
+    by_key: dict[str, str] = {}
+    for c in composition_order:
+        by_key.setdefault(component_key(c), c)
+    met: dict[str, float] = {}
+    for name, fraction in value.items():
+        if not _fractions([fraction]):
+            return None, f"the fraction of {name!r} is not a number"
+        component = by_name.get(name) or by_key.get(component_key(str(name)))
+        if component is None:
+            if abs(fraction) <= FRACTION_TOLERANCE:
+                continue
+            return None, (
+                f"{name!r} meets no component of the case's order"
+                f" {list(composition_order)}"
+            )
+        if fraction == 0:
+            continue
+        if component in met:
+            return None, f"two of the answer's names meet the component {component!r}"
+        met[component] = float(fraction)
+    return met, ""
+
+
 def composition_vector(value: Any, composition_order: Sequence[str]) -> Any:
-    """An answer's composition (component name -> fraction) as a vector in the case's
-    component order; any other value as it is. A name meets a component of the order by
-    its name, else by :func:`~sketch2sim.optim.completion.component_key` (HYSYS reads
-    ``Biphenyl`` back as ``BiPhenyl``; the order holds the names that HYSYS reads back).
-    None when the order is empty, when a name with a fraction other than zero meets no
-    component, when two names meet one component, or when a fraction is not a number:
-    such an answer gives no vector that a slot can take (review of 7a63185, should-fix
-    2: before, such a name gave a vector that did not sum to 1)."""
+    """An answer's composition as a vector in the case's component order
+    (:func:`composition_names`), None when it gives none; any other value as it is."""
     if not isinstance(value, Mapping):
         return value
-    if not composition_order:
-        return None
-    by_name = {c: i for i, c in enumerate(composition_order)}
-    by_key: dict[str, int] = {}
-    for i, c in enumerate(composition_order):
-        by_key.setdefault(component_key(c), i)
-    out = [0.0] * len(composition_order)
-    met: set[int] = set()
-    for name, fraction in value.items():
-        if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
-            return None
-        i = by_name.get(name)
-        if i is None:
-            i = by_key.get(component_key(str(name)))
-        if i is None:
-            if fraction != 0:
-                return None
-            continue
-        if i in met:
-            return None
-        met.add(i)
-        out[i] = float(fraction)
-    return out
+    met, _ = composition_names(value, composition_order)
+    return None if met is None else _in_order(met, composition_order)
+
+
+def _in_order(
+    met: Mapping[str, float], composition_order: Sequence[str]
+) -> list[float]:
+    return [float(met.get(c, 0.0)) for c in composition_order]
 
 
 def answer_conflict(
@@ -764,7 +790,8 @@ def answer_conflict(
     refused, and its second gave the same vectors as its own and wrote a pure feed as
     another component). Every source is compared, ``rule`` and a citation of another
     answer among them (review of 7a63185, should-fix 1), each fraction within
-    :data:`~.proposals.FRACTION_TOLERANCE`. Not compared here: a citation of this answer
+    :data:`~.proposals.FRACTION_TOLERANCE`, as :func:`citation_problems` compares a cited
+    composition (review of daf0f909, should-fix 1). Not compared here: a citation of this answer
     and an added answer, which :func:`citation_problems` compares; an answer that
     arithmetic cannot bring to the slot's unit or basis, or whose names do not meet the
     case's components (:func:`composition_vector`); a value that is not a list of
@@ -777,11 +804,7 @@ def answer_conflict(
         return []
     want = composition_vector(to_slot_unit(answer, slot), composition_order)
     got = proposal.value
-    if not _fractions(want) or not _fractions(got):
-        return []
-    if len(want) == len(got) and all(
-        abs(w - g) <= FRACTION_TOLERANCE for w, g in zip(want, got)
-    ):
+    if not _fractions(want) or not _fractions(got) or _same_fractions(want, got):
         return []
     at = f"{label or proposal.slot}: "
     return [
@@ -795,6 +818,18 @@ def _fractions(value: Any) -> bool:
     return isinstance(value, (list, tuple)) and all(
         isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
         for v in value
+    )
+
+
+def _same_fractions(a: Any, b: Any) -> bool:
+    """Two compositions, each a list of finite numbers of one length, whose fractions
+    differ by at most :data:`~.proposals.FRACTION_TOLERANCE` each: a copy of an answer's
+    long fractions to six places is the answer, a permutation of them is not."""
+    return (
+        _fractions(a)
+        and _fractions(b)
+        and len(a) == len(b)
+        and all(abs(x - y) <= FRACTION_TOLERANCE for x, y in zip(a, b))
     )
 
 

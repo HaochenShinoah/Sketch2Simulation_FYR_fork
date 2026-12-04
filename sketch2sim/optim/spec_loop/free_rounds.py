@@ -66,6 +66,9 @@ CALL_LIMIT = 40
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
 stage (amendment 10, item 9.1; ``RULES.md``, section 9): the cap of :func:`call_limit`
 until Haochen's word (amendment 31, 31.5)."""
+HISTORY_SHOWN = 12
+"""The free-round prompt's ``history`` shows at most this many of the part's latest
+actions (request 8, answered by amendment 62, 62.11, item 2)."""
 
 
 def call_limit(
@@ -397,7 +400,8 @@ class FreeRounds:
     """The Recycles by HYSYS name: a ``set_cap`` that names one writes its
     ``MaximumIterationsValue`` (in ``cap_range``'s range: R-S1's rows) under a hold of
     its own, then releases, as the registry verifies it; any other object of ``set_cap``
-    is a column, whose ``MaximumIterations`` it writes with the solver free."""
+    is a column, and :meth:`FreeRounds.check` refuses it before the door would write its
+    ``MaximumIterations`` (B-S1's request 9; amendment 67, ``STRUCTURE.md`` 6.3)."""
     io_s: float = 120.0
     """The deadline of each save, close and open of a checkpoint or a reset (the stage
     gives ``stage.OPEN_S``)."""
@@ -435,6 +439,15 @@ class FreeRounds:
     undone: str | None = None
     """The checkpoint that this round's reset for ``case_changed`` went back to; the
     builder's prompt says so (``last_result``, ``reset_to``)."""
+    history: list[dict[str, Any]] = field(default_factory=list)
+    """The part's record of its actions since it began, one entry each: the round, the
+    action, who took it (``by``), what it named and whether the part passed after it
+    (request 8, answered by amendment 62, 62.11, item 2). The free-round prompt shows
+    the latest :data:`HISTORY_SHOWN` as ``history``."""
+    kept: Any = None
+    """The record of the part's last step call whose step ran (its result is not
+    empty): the prompt shows it as ``last_step_result`` while the last action is another
+    one, a reset among them (R-S1's proposal 1; 62.11, item 2)."""
     started: float = field(default=0.0)
 
     def __post_init__(self) -> None:
@@ -548,6 +561,15 @@ class FreeRounds:
                 return False
         self.undone = list(self.checkpoints)[-1]
         self.reset(self.undone, why=f"case_changed: {self.changed}")
+        self.history.append(
+            {
+                "round": self.round_,
+                "action": "reset",
+                "by": "code",
+                "checkpoint": self.undone,
+                "passed": False,
+            }
+        )
         return True
 
     # -- the steps of a part ------------------------------------------------------------
@@ -643,6 +665,8 @@ class FreeRounds:
             bounds = self.cap_range(str(obj)) if obj else None
             if bounds is None:
                 problems.append(f"{obj!r}: no column or Recycle with a cap range")
+            elif obj not in self.recycles:
+                problems.append(self._column_cap_problem(str(obj), part))
             elif not (
                 isinstance(value, int)
                 and not isinstance(value, bool)
@@ -653,6 +677,26 @@ class FreeRounds:
                 )
             checked.update(object=obj, value=value)
         return (None, problems) if problems else (checked, [])
+
+    def _column_cap_problem(self, column: str, part: str) -> str:
+        """``set_cap`` on a column is refused in the free rounds, in every part (B-S1's
+        request 9; amendment 67, 67.2, item 2, and ``STRUCTURE.md`` 6.3). The door would
+        write the cap and run nothing, so the column's state could not change: in the
+        run for NG3 from 6da4cf3 the builder wrote the same cap in 38 rounds with no
+        change. The column runs again only through its step, whose own parameter
+        ``iteration_cap`` sets the cap, as the fixed menu's raise does
+        (``stage.column_raise_cap``). In a part that does not offer that step the
+        problem says so."""
+        offered = "column" in self.table(part).steps
+        return (
+            f"{column!r} is a column: set_cap would write its cap and run nothing; a"
+            " column's cap is the parameter iteration_cap of the step column"
+            + (
+                ", which runs the column"
+                if offered
+                else ", which this part does not offer"
+            )
+        )
 
     # -- one free round ---------------------------------------------------------------
     def ask(
@@ -670,11 +714,18 @@ class FreeRounds:
         shown = last_result(self.last)
         if self.undone is not None:
             shown = {**(shown or {}), "reset_to": self.undone}
+        kept = (
+            last_result(self.kept)
+            if self.kept is not None and self.kept is not self.last
+            else None
+        )
         payload: dict[str, Any] = {
             "part": part,
             "pass_test": dict(detail),
             "status": status,
             "last_result": shown,
+            "last_step_result": kept,
+            "history": [dict(h) for h in self.history[-HISTORY_SHOWN:]],
             "checkpoints": sorted(self.checkpoints),
             "steps": sorted(table.steps),
             "step_params": {
@@ -911,6 +962,54 @@ class FreeRounds:
         )
         return record
 
+    # -- the part's record (request 8) ------------------------------------------------
+    def remember(
+        self,
+        action: str,
+        by: str,
+        passed: bool,
+        answer: Mapping[str, Any] | None = None,
+    ) -> None:
+        """One entry of the part's record for the action just taken (:attr:`history`),
+        and the step result kept in view (:attr:`kept`). A step's record gives the
+        step, its parameters, whether it was ok and its error's class; a write gives
+        its slots, a cap its object and value, each with the failed lines and the
+        refused slots; a reset gives its checkpoint."""
+        entry: dict[str, Any] = {"round": self.round_, "action": action, "by": by}
+        last = self.last
+        if _is_step_record(last):
+            view = last_result(last)
+            error = view.get("error")
+            entry.update(
+                step=last.get("step"),
+                params=dict(last.get("params") or {}),
+                step_ok=bool(last.get("ok")),
+                error_class=error.get("class") if isinstance(error, Mapping) else None,
+            )
+            if view.get("result"):  # the step ran and reported something
+                self.kept = last
+        elif action in ("write", "set_cap") and answer is not None:
+            if action == "write":
+                entry["slots"] = [
+                    str(item.proposal.slot) for item in answer.get("items") or []
+                ]
+            else:
+                entry.update(object=answer.get("object"), value=answer.get("value"))
+            lines = list(getattr(last, "lines", []) or [])
+            entry["failed"] = sum(
+                1
+                for line in lines
+                if not line.get("ok") or line.get("read_back_ok") is False
+            )
+            entry["refused"] = [
+                str(item.proposal.slot)
+                for item, _problems in getattr(last, "refused", []) or []
+            ]
+        elif action == "reset" and answer is not None:
+            entry["checkpoint"] = answer.get("checkpoint")
+        entry["passed"] = bool(passed)
+        self.history.append(entry)
+
     # -- the fixed menu (6.5) -----------------------------------------------------------
     def fixed(self, part: Part, n: int) -> str:
         kind = self.fixed_order[min(n, len(self.fixed_order) - 1)]
@@ -960,6 +1059,9 @@ class FreeRounds:
                 last_part = part.name
                 self.last = part.action() if part.action is not None else None
                 ok, detail = part.passed(self.last)
+                self.history, self.kept = [], None  # the part's own record
+                by = self.last.get("by") if _is_step_record(self.last) else None
+                self.remember("start", str(by or "code"), ok)
                 self._round_line(
                     part.name,
                     "fixed",
@@ -1047,6 +1149,7 @@ class FreeRounds:
                             )
                         self.last = self.apply(answer, part.name, call_id)
                         ok, detail = part.passed(self.last)
+                        self.remember(answer["action"], BUILDER, ok, answer)
                         self._round_line(
                             part.name,
                             answer["action"],
@@ -1273,8 +1376,11 @@ BED_VIEW = (
     "volume_m3",
     "outlet_temperature_C",
     "conversion",
+    "search_end",
 )
-"""The keys of each bed of a reaction step's result that the builder sees."""
+"""The keys of each bed of a reaction step's result that the builder sees
+(``search_end``: why the bed's sizing search ended, R-S1's entry; amendment 62, 62.11,
+item 3)."""
 RECYCLE_VIEW = (
     "recycle",
     "state",
@@ -1299,6 +1405,11 @@ LINE_VIEW = (
     "read_back_ok",
 )
 """The keys of a failed write's line that the builder sees."""
+
+
+def _is_step_record(last: Any) -> bool:
+    """A step's record (:meth:`FreeRounds._step_file`), not a write's door result."""
+    return isinstance(last, Mapping) and "step" in last and "n" in last
 
 
 def last_result(last: Any) -> Any:

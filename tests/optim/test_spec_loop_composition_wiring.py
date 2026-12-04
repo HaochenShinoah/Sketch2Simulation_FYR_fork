@@ -88,3 +88,36 @@ def test_round_0_and_the_free_rounds_hold_the_same_answers_and_order(
         f"{COMPOSITION}: answer 'a14' gives this slot's composition: cite it"
     )
     assert f"component order {order}" in problem
+
+
+def test_the_stage_meets_the_names_before_it_converts_a_mass_feed(
+    chain, tmp_path, monkeypatch
+):
+    """Review of daf0f909, should-fix 2: stage ``loop`` meets each composition answer's
+    names to the case's order (``feed_compositions``) before it converts a mass feed
+    (``molar_feeds``), on the same answers by slot; with the case's own names nothing is
+    renamed."""
+    calls: list[tuple[str, int, list]] = []
+    real_names, real_feeds = stage.feed_compositions, stage.molar_feeds
+
+    def names(case, by_slot, log):
+        renamed = real_names(case, by_slot, log)
+        calls.append(("feed_compositions", id(by_slot), renamed))
+        return renamed
+
+    def feeds(case, by_slot, *args):
+        done = real_feeds(case, by_slot, *args)
+        calls.append(("molar_feeds", id(by_slot), done))
+        return done
+
+    monkeypatch.setattr(stage, "feed_compositions", names)
+    monkeypatch.setattr(stage, "molar_feeds", feeds)
+    harness = Harness(
+        estimates={SLOT: (ESTIMATE, "kPa"), CONDENSER: (CONDENSER_GOAL_C, "C")}
+    )
+
+    code, _, _ = _web_run(chain, tmp_path, harness, web=False)
+
+    assert code == command.EXIT["ok"], _events(chain.folder, "stage_error")
+    assert [c[0] for c in calls] == ["feed_compositions", "molar_feeds"]
+    assert calls[0][1] == calls[1][1] and calls[0][2] == []

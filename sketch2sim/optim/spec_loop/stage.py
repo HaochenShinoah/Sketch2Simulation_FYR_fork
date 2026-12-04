@@ -168,6 +168,7 @@ from .values_agent import (
     SPEC_CLASSES,
     SlotInstance,
     answer_entries,
+    composition_names,
     fallback_fill,
     fill,
     instances_for,
@@ -1023,6 +1024,58 @@ def needs_conversion(case: CaseObjects, by_slot: Mapping[str, Any]) -> bool:
     return False
 
 
+def feed_compositions(
+    case: CaseObjects, by_slot: dict[str, Any], log: Callable[[str, dict], None]
+) -> list[str]:
+    """Each composition answer with its names met to the case's component order
+    (``values_agent.composition_names``: by name, else by ``completion.component_key``),
+    before a mass feed is converted and before the fill (review of daf0f909, should-fix 2
+    and nit 4). An entry whose names are not all the order's is replaced by one that keeps
+    its id, so that the conversion's molecular weights, a citation and the prompt's
+    ``components`` meet the same names. A composition that gives no vector in that order
+    (a name that meets no component, two names that meet one, a fraction that is no
+    number) stops the stage with a question, before any model call: the answer cannot be
+    written as it stands. Returns the slots whose names were met."""
+    order = list(case.component_order)
+    renamed = []
+    for slot_id in sorted(by_slot):
+        entry = by_slot[slot_id]
+        value = entry.get("value")
+        if not slot_id.endswith(":composition") or not isinstance(value, Mapping):
+            continue
+        met, why = composition_names(value, order)
+        label = slot_id.rsplit(":", 1)[0]
+        if met is None:
+            raise LoopStop(
+                "composition_names",
+                f"the composition of {label!r} (answer {entry.get('id')!r}) gives no"
+                f" vector in the case's component order: {why}",
+                [
+                    {
+                        "id": f"q_{label}_composition_names",
+                        "about": label,
+                        "asked": "its composition, named by the case's components"
+                        f" {order}",
+                    }
+                ],
+            )
+        if all(name in order for name in value):
+            continue
+        by_slot[slot_id] = {
+            **entry,
+            "value": met,
+            "converted": "its component names met to the case's order by"
+            " values_agent.composition_names",
+        }
+        renamed.append(slot_id)
+    if renamed:
+        log(
+            "composition_names",
+            {"slots": renamed, "entries": {s: by_slot[s]["value"] for s in renamed}},
+        )
+    return renamed
+
+
 def molar_feeds(
     case: CaseObjects,
     by_slot: dict[str, Any],
@@ -1080,7 +1133,8 @@ def molar_feeds(
             **comp,
             "value": dict(converted.mole_fractions),
             "basis": "mole",
-            "converted": how,
+            # a composition whose names were met first keeps that note too
+            "converted": "; then ".join(filter(None, (comp.get("converted"), how))),
         }
         done.append(label)
     if done:
@@ -2192,6 +2246,7 @@ def run_loop_stage(
                 "a feed in mass units needs case_basis.mass_to_molar_feed; case_basis.py"
                 " arrives at merge 1",
             )
+        feed_compositions(case, mapped.by_slot, log)
         molar_feeds(case, mapped.by_slot, weights, case_basis, log)
         trays = (record.get("columns") or {}).get(case.column_label, {}).get("trays")
         release_s = release_deadline_s(int(trays or 0), defaults)

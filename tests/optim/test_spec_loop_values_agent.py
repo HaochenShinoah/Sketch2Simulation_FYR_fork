@@ -861,8 +861,8 @@ def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
     assert result.proposals == []
     assert [q["answer"] for q in result.questions] == ["a4"]
     assert result.questions[0]["why"] == (
-        "the answer's components do not meet the case's components"
-        " ['Comp-A', 'BiPhenyl'] by name"
+        "the answer's composition gives no vector in the case's component order:"
+        " 'Comp-C' meets no component of the case's order ['Comp-A', 'BiPhenyl']"
     )
     assert va.answer_conflict(own, inst.slot, unmet, composition_order=order) == []
 
@@ -873,6 +873,76 @@ def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
     assert va.composition_vector({"Comp-A": "1", "BiPhenyl": 0}, order) is None
     assert va.composition_vector({"Comp-A": 1.0}, ()) is None
     assert va.composition_vector([0.1, 0.9], order) == [0.1, 0.9]
+
+
+def test_a_composition_gives_its_reason_when_it_gives_no_vector(defaults):
+    """Review of daf0f909, nits 3 and 5: the fallback's question names the cause of no
+    vector, not always a name; a name at zero is left out before two names can meet one
+    component, and so is a trace within the tolerance that meets no component."""
+    order = ("Comp-A", "BiPhenyl")
+    names = va.composition_names
+    assert names({"Comp-A": 1.0}, ()) == (None, "the case has no component order")
+    assert names({"Comp-A": "1"}, order) == (
+        None,
+        "the fraction of 'Comp-A' is not a number",
+    )
+    assert names({"Comp-A": float("nan")}, order)[0] is None
+    assert names({"Biphenyl": 0.5, "BiPhenyl": 0.5}, order) == (
+        None,
+        "two of the answer's names meet the component 'BiPhenyl'",
+    )
+    assert names({"Comp-A": 0.1, "Biphenyl": 0.9, "BiPhenyl": 0.0}, order) == (
+        {"Comp-A": 0.1, "BiPhenyl": 0.9},
+        "",
+    )
+    assert va.composition_vector({"Comp-A": 0.9999995, "Comp-C": 5e-7}, order) == [
+        0.9999995,
+        0.0,
+    ]
+    assert va.composition_vector({"Comp-A": 0.99, "Comp-C": 0.01}, order) is None
+    inst = next(i for i in _instances() if i.id == "F-1:composition")
+    result = va.fallback_fill(
+        [inst], {inst.id: ANSWERS["a4"]}, defaults, composition_order=()
+    )
+    assert result.proposals == [] and result.questions[0]["why"] == (
+        "the answer's composition gives no vector in the case's component order:"
+        " the case has no component order"
+    )
+
+
+def test_a_cited_composition_equals_its_answer_within_the_fraction_tolerance():
+    """Review of daf0f909, should-fix 1: a cited composition was compared to 1e-9 and
+    one of the model's own to 1e-6 each, so a six-place copy of an answer was refused
+    when cited, with a refusal that named the order, and taken as the model's own. Both
+    compare each fraction within the tolerance now, a converted entry's long fractions
+    among them; a permutation is refused either way."""
+    cited = {"answer": ANSWERS}
+    inst, near = _composition("answer", "a4", [0.2500004, 0.7499996])
+    assert va.citation_problems(near, inst.slot, cited, composition_order=ORDER) == []
+    inst, off = _composition("answer", "a4", [0.251, 0.749])
+    assert va.citation_problems(
+        off, inst.slot, cited, composition_order=ORDER, label=inst.id
+    ) == ["F-1:composition: the value does not equal answer 'a4' in ''" + ORDER_NOTE]
+    # a converted entry: the slot's answer and the cited line share its id
+    converted = {
+        **ANSWERS["a4"],
+        "value": {"Comp-A": 1 / 3, "Comp-B": 2 / 3},
+        "converted": "a test",
+    }
+    inst, six = _composition("answer", "a4", [0.333333, 0.666667])
+    assert (
+        va.citation_problems(
+            six, inst.slot, {"answer": {"a4": converted}}, composition_order=ORDER
+        )
+        == []
+    )
+    assert va.answer_conflict(six, inst.slot, converted, composition_order=ORDER) == []
+    inst, own = _composition("llm", "c-1", [0.333333, 0.666667])
+    assert va.answer_conflict(own, inst.slot, converted, composition_order=ORDER) == []
+    inst, swapped = _composition("answer", "a4", [0.666667, 0.333333])
+    assert va.citation_problems(
+        swapped, inst.slot, {"answer": {"a4": converted}}, composition_order=ORDER
+    )
 
 
 def test_no_order_and_no_other_slot_is_held_against_an_answer():
