@@ -107,6 +107,14 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
     - Rows at 17:24:38, 220 in all: base 1, screening 44, init 14, eps_pair 58, backbone 99, drift_check 3, densify 1. The paper ledger has 220 rows too. A rough count finds 2 rows with a failure mark, eval 171 among them.
     - No other A4 trigger; 6 A4 lines in all. HYSYS is PID 37892; the session log has 6 starts, 6 ends listed, 4 recycles and 1 restart.
     - `run.err.txt` holds only botorch's warning that its fused C++ kernel is missing (Ninja), so it falls back to pure Python (8 lines).
+  - THE SEARCH'S END, reported to the advising session at about 18:08:
+    - The search ended by its stop rule "collapse with no new row": densify's trust region collapsed on proposals that landed on points already solved. Its last new row was row 227, at 17:45:23. `search.json` was written at 18:06:51.
+    - 166 search rows of the budget's 220: base 1, screening 44, init 14, backbone 99 in 5 runs, densify 8. Check rows: eps_pair 58, drift_check 3.
+    - A4: 1 call, at the drill's crash trigger; no other trigger, no fallback, no error.
+    - The search's HYSYS, PID 39156, quit at 18:06:18 (not killed). F1's HYSYS started at 18:06:51, PID 50548.
+    - F1 STARTED: the first verify row, row 228, at 18:07:22.
+    - `run.err.txt` holds only warnings: botorch's Ninja, and a matrix made positive definite with a jitter of 1e-8.
+    - No constraint judged any row (the section at the top): every converged row is marked feasible.
 
 - THE CODE FOLDER: `C:\work\wt_a_runs`, switched by A-S1 to detached 69fe5dea at 14:55:04 (`RULES.md` section 6: the stream whose run is next moves it).
   - `git status --short --untracked-files=all` was empty before and after, and the file `.env` is there (existence only).
@@ -2841,7 +2849,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55 and 18:03; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03 and 18:08; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section "The dress rehearsal on the bench base", "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2852,6 +2860,7 @@ OWED:
   - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
   - No new row for 40 min: tell the advising session at once.
   - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
+  - THE SEARCH ENDED at 18:06:51 by "collapse with no new row" (166 search rows of 220); F1 runs since 18:07:22 ("THE RUN SO FAR"). Next stations: F1's end, A3's result, then the record check.
   - DENSIFY'S PACE (read at 17:54): rows 220 to 227 came in 21 min, one row about every 3 min, with a gap of 13.5 min between rows 225 and 226 (17:29:19 to 17:42:53). In that gap HYSYS opened no case, so the time went to proposals. A proposal that lands on a point already solved is served without a new row, so a long gap is not a stall by itself. The interpreter was alive; HYSYS was recycled from PID 37892 to 39156 at 17:26:29, after 25 opens. The search's end comes later than the 18:45 first expected.
 - AMENDMENT 119 (the advising session's message of 17:50; "Decisions received"). After the rehearsal's stations, and with no pytest on machine A while the marker stands:
   1. 119.4: tell the advising session the record check's result AS SOON AS THE RUN HAS ENDED. It is one of the two conditions of the NG3 merge of 69fe5de tonight.
