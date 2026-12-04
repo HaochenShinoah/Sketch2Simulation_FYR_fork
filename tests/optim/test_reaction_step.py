@@ -3633,6 +3633,32 @@ class _FallsOnce(_LoopBlock):
         return out
 
 
+def test_a_fall_in_the_bracket_writes_back_the_last_whole_length_inside_the_limit() -> None:
+    """The advising session's word of 19:40 UTC on 4 Dec, item 1 (its readers' r_guard-1; R-S1's point 7): the light-off
+    exit under 400 C reads 390.25 C at 2**0.125 times its start, 395.25 C at 2**0.375 and 406.875 C at 2**0.5625,
+    which opens the bracket, and the first Illinois trial (the stand-in's fifth armed release) fells the loop. The last
+    whole trial lies past the limit, so the write-back goes to the last whole length inside it, 2**0.375 times the
+    start, not to 2**0.5625: the loop reads whole again and the bed ends ``loop_bound`` there, not met, its
+    ``last_whole_length_m`` that length. The next pass reads it and writes nothing (``no_bed_moved``): five releases,
+    the fallen trial's move measured from the trial before it (its readers' r_guard-5 (c))."""
+    falls = type("_FallsOnTheIllinoisTrial", (_FallsOnce,), {"fall_on": 5})
+    _built, record, releases = _closed_from(_LightOff, V0, params={rs.GUARD_KEY: True}, block_class=falls)
+    result = record["result"]
+    [bed] = result["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    start = first[0]["length_m"]
+    assert [_k(t["volume_m3"]) for t in first[:4]] == pytest.approx([0.0, 0.125, 0.375, 0.5625])
+    assert [t["outlet_temperature_C"] for t in first[1:4]] == pytest.approx([390.25, 395.25, 406.875])
+    assert [t.get("loop_whole") for t in first] == [None, True, True, True, False, True]
+    assert first[-1]["length_m"] == pytest.approx(start * 2.0**0.375)
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True and not bed["met"]
+    assert bed["last_whole_length_m"] == pytest.approx(start * 2.0**0.375)
+    fell = bed["fell_at"]
+    assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 4, None)
+    assert fell["move_doublings"] == pytest.approx(abs(math.log2(first[4]["length_m"] / first[3]["length_m"])))
+    assert result["passes_end"] == "no_bed_moved" and releases == 5 and len(result["passes"]) == 2
+
+
 class _GuardClimb(_Shaped):
     """The exit rises by 4 K at each doubling from 390 C at 64 m3, its base component half converted: under a limit of
     400 C its band (398 to 400 C) lies 2 to 2.5 doublings above. Stand-in numbers, not HYSYS results."""

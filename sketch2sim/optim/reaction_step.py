@@ -67,7 +67,8 @@ snapshot reads. A pass in which every bed ended ``no_base_component_reaches_the_
 any other pass that made no release (``no_bed_moved``: the next pass would read the same), and a pass with a
 release after which no bed stands at another length, where the loop reads whole after the step's last release and
 either no bed off at the snapshot ran without a search in the pass (it made no release of its own, or its exit
-moved since its sizing in the pass: 118.2, item 3), or the pass before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121). The
+moved since its sizing in the pass: 118.2, item 3), or the pass before stood too, with such a bed, and every bed
+ended its search as there (``no_bed_moved``; amendment 121). The
 result is read
 from the end snapshot: ``met`` is true only when, at the end, every bed is within its band
 or met short of it; each bed also carries its own ``met``
@@ -77,7 +78,8 @@ sizing's ``search_end`` and ``short_of_band``.
 With the caller's ``loop_guard`` (X1 of the panel's page of 4 Dec, as amended in
 amendment 115, 115.4, and the advising session's word of 16:58 UTC on 4 Dec), mode
 ``closed_loop`` judges the loop after each trial's release (``block.loop_state()``): a
-trial that reads it not whole enters no test, the bed's last whole length is written back,
+trial that reads it not whole enters no test, the bed's last whole length inside its limit
+(else its last whole length) is written back,
 and the bed ends ``loop_bound`` (the loop whole again: the bed stands there, not met, and
 writes nothing more in the call) or ``loop_fell`` (not whole: nothing more is written for
 any bed, and no bed is met). With the caller's ``previous`` (X3), a bed that reads as the
@@ -255,19 +257,21 @@ of the band. No length is written; the bed is met short of
 its band, ``base_component_converted``, by the test that meets any bed so, at its start."""
 LOOP_BOUND = "loop_bound"
 """The search end, in mode ``closed_loop`` with the guard on (:data:`GUARD_KEY`), where a trial of the bed read the loop
-not whole and the write of the bed's last whole length made it whole again (X1 as amended in amendment 115, 115.4; the
-advising session's word of 16:58 UTC on 4 Dec, item 2): the bed stands at that length, the last at which a trial of
-the bed in the call read the loop whole and the bed known (in a bracket it may lie past the limit), and is not met. It
+not whole and the write of the bed's last whole length inside its limit made it whole again (X1 as amended in
+amendment 115, 115.4; the advising session's word of 16:58 UTC on 4 Dec, item 2, and its word of 19:40 UTC, item 1):
+the bed stands at that length, the last at which a trial of the bed's sizing read the loop whole, the bed known and
+its exit inside the limit (the limit itself, not the band; where no such trial read whole, the last whole one, which
+may lie past the limit), and is not met. It
 writes nothing more in the call (a later pass reads it and holds it, with this end again), so it makes at most two
 releases beyond its search (the trial that fell and the write-back). Its move ceiling becomes half the move that fell,
 never more than the ceiling it was given (:data:`CEILING_KEY`, else one doubling) and never less than 2**-H
 (:data:`HALVINGS_ROW`); the caller's part takes it to the next call."""
 LOOP_FELL = "loop_fell"
 """The search end, in mode ``closed_loop`` with the guard on, where a trial of the bed read the loop not whole and the
-write of the bed's last whole length did not make it whole again (X1 as amended; the word of 16:58 UTC on 4 Dec,
-item 2): nothing more is written for any bed (a later bed of the pass is read with no write and ends so too; no
-further pass runs: ``passes_end`` ``loop_fell``), and no bed is met. Its move ceiling is set as at
-:data:`LOOP_BOUND`."""
+write of the bed's last whole length inside its limit (else its last whole length) did not make it whole again (X1
+as amended; the word of 16:58 UTC on 4 Dec, item 2): nothing more is written for any bed (a later bed of the pass is
+read with no write and ends so too; no further pass runs: ``passes_end`` ``loop_fell``), and no bed is met. Its move
+ceiling is set as at :data:`LOOP_BOUND`."""
 HELD_SHORT = "held_short"
 """The search end, in mode ``closed_loop`` with :data:`PREVIOUS_KEY` given for the bed, where the bed's start read holds
 it as the last call of its part left it, met short of its band (X3 of the panel's page of 4 Dec; the word of 16:58 UTC
@@ -323,7 +327,8 @@ read past the limit bounds the search, and it tries no more lengths below it: no
 4 ends the middles (:data:`PAST_LIMIT_BOUND`); and
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
 (:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
-not whole, and the write of the bed's last whole length made it whole again or did not (:data:`LOOP_BOUND`,
+not whole, and the write of the bed's last whole length inside its limit (else its last whole length) made it
+whole again or did not (:data:`LOOP_BOUND`,
 :data:`LOOP_FELL`), also for a bed read with no write after such an end earlier in the call (its own search's, or
 the fall of the loop); and, with the caller's ``previous``, ``held_short``: the bed reads as the last call left it,
 met short of its band, and nothing is written (:data:`HELD_SHORT`)."""
@@ -1543,8 +1548,9 @@ def _execute_closed_loop(
     reads otherwise; its beds stay off), nor after any other pass that made no release, nor after a pass after
     which no bed stands at another length, where the loop reads whole after the step's last release and either no
     bed off at the snapshot ran without a search in it (made no release of its own, or its exit moved since its
-    sizing in it: 118.2, item 3, :func:`_moved_since`), or the pass before stood too, with such a bed, and every bed ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4;
-    :data:`PASSES_ENDS`). The passes count in the caller's clock: where the caller's
+    sizing in it: 118.2, item 3, :func:`_moved_since`), or the pass before stood too, with such a bed, and every bed
+    ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4; :data:`PASSES_ENDS`). The passes count
+    in the caller's clock: where the caller's
     door gives the seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
     BED-PASS-TIME-MARGIN times the longest pass so far (``clock``); each trial of a pass is a release with every loop
     closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
@@ -2068,9 +2074,10 @@ GUARD_FIELDS = ("fell_at", "restored", "last_whole_length_m", "move_ceiling_doub
 """With the guard on a whole loop (:data:`GUARD_KEY`), the keys that each bed's result adds (:func:`_size`): the trial
 that fell (``pass``; ``trial``, its place among the bed's trials of that pass, the start read 0; ``length_m``;
 ``move_doublings``, the move of the write that fell; ``search_end``, the search's end where the write of the kept
-length after it fell, else None), whether the write-back made the loop whole again, the length written back, the bed's
-move ceiling after the call (the ceiling given where no trial fell), and the loop's reads after the fall and after
-the write-back; each None where no trial fell."""
+length after it fell, else None), whether the write-back made the loop whole again, the length written back
+(``last_whole_length_m``: the last whole length inside the limit, else the last whole length), the bed's move
+ceiling after the call (the ceiling given where no trial fell), and the loop's reads after the fall and after the
+write-back; each None where no trial fell."""
 
 
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
@@ -2105,7 +2112,8 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     in amendment 115, 115.4, and the advising session's word of 16:58 UTC on 4 Dec), the loop's reads after each
     trial's own release are judged (:func:`_loop_whole`, against the number of the trial's own hold; ``loop_whole`` on
     the trial's row). A trial that reads the loop not whole ends the search at once and enters none of the tests
-    above; the bed's last whole length is written back and the loop judged again: whole, :data:`LOOP_BOUND`, else
+    above; the bed's last whole length inside its limit (the limit itself, not the band), else its last whole length,
+    is written back and the loop judged again: whole, :data:`LOOP_BOUND`, else
     :data:`LOOP_FELL`, and the bed is not met either way. The write of the kept length after a search is guarded so
     too. After a fall the bed's ceiling becomes half the move that fell, at most ``ceiling`` (else one doubling) and at
     least ``floor`` (2**-H). The result then adds :data:`GUARD_FIELDS`. With ``no_write`` (:data:`LOOP_BOUND`: the
@@ -2167,12 +2175,14 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
 
     def fall_back(before: str | None) -> str:
         """X1 as amended (the word of 16:58 UTC on 4 Dec, item 2): after the trial that fell, the bed's last whole
-        length is written back (one release) and the loop judged again; ``before`` is the search's end where the write
-        of the kept length fell, else None."""
+        length inside its limit (the limit itself, not the band), else its last whole length, is written back (one
+        release, whatever its size; the advising session's word of 19:40 UTC on 4 Dec, item 1) and the loop judged
+        again; ``before`` is the search's end where the write of the kept length fell, else None."""
         fallen, prior = trials[-1], trials[-2]
         whole = [t for t in trials[:-1]
                  if t["known"] and t["length_m"] is not None and t.get("loop_whole") is not False]
-        back = whole[-1]["length_m"] if whole else prior["length_m"]
+        inside = [t for t in whole if sign * (t["outlet_temperature_C"] - target.value) <= 0.0]  # the limit itself
+        back = (inside or whole)[-1]["length_m"] if whole else prior["length_m"]
         move = (abs(math.log2(fallen["length_m"] / prior["length_m"]))
                 if fallen["length_m"] and prior["length_m"] else None)  # the move of the write that fell, in doublings
         given = 1.0 if ceiling is None else ceiling
