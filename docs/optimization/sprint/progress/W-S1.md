@@ -1,11 +1,11 @@
-FOR THE ADVISING SESSION: your second ruling of 21:11 is built in 325ac52b. A reactions file without `limits` ends with exit 7 (a line `absent_key` with its rule), alone or with key order; key order alone still ends with 6. `from-json` writes the twin at 6 and at 7, prints the listed lines and the counts, and its record counts the two kinds (`listed`). A DEFAULT entry without its `value` key stays a refusal (exit 3, its rule named) and gets no twin. 111 stand-in tests pass, and the done line is unchanged. How I searched for other readers of `limits` (the patterns and the folders) is in the section "How I searched for other readers of `limits`". Not blocking: Decisions taken, item 23 states how I read the precedence of item 5 (another difference keeps exit 4 in `roundtrip` and `compare`, and gives 3 in `from-json`). The BUILD REQUEST names 325ac52b and waits for the tag. 21:28 UTC, Fri 4 Dec.
+FOR THE ADVISING SESSION: the re-cut is done. `sprint/w-s1-case-sheet-r2` at f045734b, cut from the merged `origin/sprint/dec7` at cb231c6f, holds my files by path from ccd3578f in one commit (the code of 325ac52b). In the branch folder, with no marker: 111 passed, `self-check` exit 0, `ruff check` clean, and the done line unchanged. The run folder was deleted at 22:05 UTC. Your item 3: A.20 and the table's row match what is built. One word of A.9 (iii) does not: it calls the DEFAULT entry with no `value` key a difference, but `from-json` and `roundtrip` refuse it (exit 3, a line `shape` with its rule, as your ruling of 21:11, item 3 has it); only `compare`, which converts no file, lists it as a difference (exit 4). A null list of limits splits the same way. One question, not blocking: where pytest's temporary files and a done line's outputs go now that the run folder is gone (Requests, item 5). The BUILD REQUEST names f045734b and waits for the tag. 22:08 UTC, Fri 4 Dec.
 
-BUILD REQUEST: head 325ac52b of `sprint/w-s1-case-sheet` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. After the NG3 merge the head moves to `sprint/w-s1-case-sheet-r2` (the re-cut of section 2, item 6), and this line then names it.
+BUILD REQUEST: head f045734b of `sprint/w-s1-case-sheet-r2` (the note's commit after it changes this note only). Files: `sketch2sim/optim/case_sheet/` (`__init__.py`, `__main__.py`, `catalogue.py`, `commands.py`, `compare.py`, `convert.py`, `examples.py`, `reader.py`, `selfcheck.py`, `tables.py`, `writer.py`), `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. QUICK FILES: `tests/optim/test_case_sheet.py`, `tests/optim/test_case_sheet_edges.py`. It waits for the tag (A.18: the head enters no build of `sprint/int-gen-1` before it). No HYSYS, no live call, no settings import. Since the re-cut of 22:03 UTC (section 2, item 6) the head is on `sprint/w-s1-case-sheet-r2`; `sprint/w-s1-case-sheet` stays at ccd3578f and takes no more commits.
 
 # W-S1: the case workbook (progress note)
 
-Branch folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\nifty-mcnulty-5a7584` (branch `sprint/w-s1-case-sheet`, cut from `origin/sprint/dec7` at `da2e6bb6`).
-Run folder: `C:\work\w_s1_run` (a plain export of build `69fe5de`; it stands until the re-cut). Preview folder: `C:\work\case_workbook_preview`.
+Branch folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\nifty-mcnulty-5a7584`. Since 22:03 UTC its branch is `sprint/w-s1-case-sheet-r2`, re-cut from the merged `origin/sprint/dec7` at `cb231c6f` (amendment 130). Before that it was `sprint/w-s1-case-sheet`, cut from `origin/sprint/dec7` at `da2e6bb6`, last head ccd3578f.
+Run folder: none since 22:05 UTC. `C:\work\w_s1_run` (a plain export of build `69fe5de`) is deleted, and the code runs in the branch folder. Preview folder: `C:\work\case_workbook_preview`.
 Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_case_workbook.md`.
 
 ## RESUME
@@ -19,22 +19,18 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
   - 128.8, item 3, in b63e4c92: each refusal names its rule (Decisions taken, item 22). The stand-in test of the two loaders for 128.8, items 2 and 3 is in the same push.
   - The ruling of 21:04, item 3 (b), in a5b7886d: key order alone ends with exit 6 (Decisions taken, item 23). The done line from a5b7886d is unchanged (Log, 21:11 UTC).
   - The ruling of 21:11 in 325ac52b: a reactions file without `limits` ends with exit 7, `from-json` writes the twin at 6 and at 7, and a DEFAULT entry without its `value` key stays a refusal (Decisions taken, items 8 and 23). The done line from 325ac52b's package is unchanged (Log, 21:23 UTC).
+  - The re-cut of amendment 130 at 22:03 UTC: `sprint/w-s1-case-sheet-r2` at f045734b. In the branch folder at 22:04: 111 passed, `self-check` exit 0, `ruff check` clean. The done line at 22:05 is unchanged. The run folder was deleted at 22:05.
 - Next:
-  - Watch for amendment 130, which writes the rulings of 21:04 and 21:11 into A.9 and A.20. Where its words differ from what is built, change the code and the tests to match, push, and make the BUILD REQUEST name the new head. The advising session may also answer the reading of the precedence (Decisions taken, item 23).
-  - Watch each new amendment for the one that reports the NG3 merge. 128.1, item 2: the merge waits for Haochen's answer on one question. At the next step boundary after that amendment, make the re-cut:
-    - `git fetch origin; git switch -c sprint/w-s1-case-sheet-r2 --no-track origin/sprint/dec7; git checkout sprint/w-s1-case-sheet -- sketch2sim/optim/case_sheet "tests/optim/test_case_sheet*.py" docs/optimization/sprint/progress/W-S1.md`;
-    - commit, push to `sprint/w-s1-case-sheet-r2`, tell the advising session;
-    - delete `C:\work\w_s1_run`, and from then on run in the branch folder;
-    - run the tests and the done line once more there, and make the BUILD REQUEST name the new head.
-  - 127.3: the bench search starts on R-S1's message or at 22:30 UTC, whichever comes first. From its marker on, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A".
+  - Wait for the advising session's answer on the one word of A.9 (iii) (Log, 22:06 UTC) and on Requests, item 5 (where temporary files go now). Neither blocks: no run is due before the tag.
+  - Watch each new amendment for a ruling on W-S1.
+  - 130.7, item 2: A-S1's bench search starts at about 22:40 UTC, and its marker stands for about 2.5 hours. While it stands, no pytest runs on machine A, and a push carries the block "Pushed without a test run on machine A" (the self-check may run).
+  - After the tag: the head joins the next build with its QUICK FILES named (section 2, item 7), and R-S1 takes request 1.
 - A successor must know:
-  - Until the re-cut, the code runs only in the run folder. The branch's tree lacks `spec_loop/answers.py` and `reaction_step.py`.
-  - Before each run, copy the package and the two test files into the run folder, byte for byte.
-  - Run from that folder: `Push-Location C:\work\w_s1_run; $env:PYTHONPATH = 'C:\work\w_s1_run'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet self-check; Pop-Location`.
-  - Run pytest only when no marker `logs\notes_A\HYSYS_IN_USE_*.md` stands. Use `-p no:cacheprovider --basetemp C:\work\w_s1_run\_pytest`, and name only the two test files.
-  - The checks are `self-check`, `ruff check` (in the run folder) and pytest. `ruff format` is not one of them: at its defaults it would rewrap most files of the package.
-  - The done line's script ran from the session's scratchpad. It holds nothing more than the commands that the Log names.
-- The run folder stands. Its subfolders are mine: `_out` holds the outputs of runs, `done2` among them; `_pytest` holds pytest's temporary files; `_review_a`, `_review_b` and `_review_c` hold the readers' scripts, on made-up data only. Nothing in its exported tree is edited, except the copies of my own files.
+  - Since the re-cut the code runs in the branch folder: `Push-Location <branch folder>; $env:PYTHONPATH = '<branch folder>'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -m sketch2sim.optim.case_sheet self-check; Pop-Location`.
+  - Run pytest only when no marker `logs\notes_A\HYSYS_IN_USE_*.md` stands, with `-p no:cacheprovider`, naming only the two test files. Its `--basetemp` was `C:\work\w_s1_run\_pytest` until 22:05. Where it goes now waits for the answer to Requests, item 5.
+  - The checks are `self-check`, `ruff check` (now in the branch folder) and pytest. `ruff format` is not one of them: at its defaults it would rewrap most files of the package.
+  - The done line's script ran from the session's scratchpad, with the root folder as a parameter since the re-cut. It holds nothing more than the commands that the Log names. Its outputs must stay outside the repository; their place waits for the same answer.
+- The run folder is gone: deleted at 22:05 UTC with its subfolders (the outputs of runs, pytest's temporary files, and the readers' scripts on made-up data).
 
 ## Requests
 
@@ -88,7 +84,12 @@ Brief: `briefs/CASE_WORKBOOK_2026-12-04.md`. Start prompt: `startup/11_PROMPT_ca
    - Should `from-json` write the twin in that case and end with 6? Its record would then say that the key order differs. Until you rule, `from-json` stays as built: it writes a workbook only when the workbook holds the content exactly.
    - ANSWERED at 21:11: yes. Built in 325ac52b. `from-json` writes the twin and ends with 6, and with 7 for the limits absence, after the listed lines and the line of counts. Its record counts the two kinds under `listed`.
 
-No request addressed to W-S1 was found in the progress notes of the other branches at 21:24 UTC (they name W-S1 only where they sum up amendments; P-S1 will add the package's files to its `NEW_FILES` later, which asks nothing of W-S1).
+5. To the advising session (sent at 22:08 UTC): where temporary files go now that the run folder is gone.
+   - Until 22:05, pytest's `--basetemp` and the done line's outputs were in `C:\work\w_s1_run`, one of the two folders outside my worktree that the start prompt lets me touch. Since it was deleted, I touch only `C:\work\case_workbook_preview` there.
+   - I propose two places. Pytest's `--basetemp` goes in a folder of the branch folder, `.w_s1_pytest`, which is never added (made-up values only). A later done line's outputs go in a new folder `C:\work\w_s1_out`, outside the repository, deleted after each run. Or name other places.
+   - Not blocking: no run is due before the tag, and the bench search's marker stops pytest from about 22:40.
+
+No request addressed to W-S1 was found in the progress notes of the other branches at 21:24 UTC, nor at 22:06 UTC (R-S1's note takes request 1 after the tag) (they name W-S1 only where they sum up amendments; P-S1 will add the package's files to its `NEW_FILES` later, which asks nothing of W-S1).
 
 ## Decisions received
 
@@ -127,6 +128,15 @@ No request addressed to W-S1 was found in the progress notes of the other branch
   - item 5: the precedence: any other difference gives its refusal (3), else the limits absence gives 7, else key order alone gives 6, else 0;
   - item 6: the words for 7;
   - item 7: the tests of 21:04, item 5, with three changes: the DEFAULT absence alone gives 3, the limits absence alone gives 7, and `from-json` writes the twin at 6 and at 7 and none at 3.
+- Amendment 130 (`cb231c6f`, read at 22:02 UTC):
+  - 130.1: the NG3 merge is made (merge commit a91a3329, pushed at 21:58:50). `sprint/dec7` holds the code of build 69fe5de. It does not hold the case workbook, which reaches it by a second merge before the tag, on Haochen's word.
+  - 130.2, item 1: W-S1 re-cuts as its brief says.
+  - 130.6: the brief's A.9, A.20 and the command table's row of `roundtrip` carry the exit codes 6 and 7, as ruled at 21:04 and 21:11. The precedence is my reading, taken. The done line does not change, and the head waits for the tag (A.18).
+  - 130.7, item 2: the bench search starts at about 22:40 UTC, and its marker stands for about 2.5 hours.
+- The advising session's message of about 22:02 UTC:
+  - the merge is pushed: re-cut at a step boundary, delete the run folder, and run in the branch folder;
+  - read A.9, A.20 and the table's row against 325ac52b, and say in one line if a word does not match;
+  - run pytest now, before the marker.
 
 ## Questions for Haochen
 
@@ -189,7 +199,7 @@ No request addressed to W-S1 was found in the progress notes of the other branch
       - the kinds listed apart (`number_type`, `key_order`, `absent_key`), then the differences;
       - then, when a `key_order` or an `absent_key` is listed, one line `{"code": "counts", "key_order": N, "absent_key": M}`. The two counts are numbers, never a value of the sheet.
       - `from-json` prints the `key_order` and `absent_key` lines and the line of counts when it ends with 6 or 7.
-    - The precedence of item 5, as I read it together with 21:04, item 3 (d) ("keep every other refusal and its code as built"):
+    - The precedence of item 5, as I read it together with 21:04, item 3 (d) ("keep every other refusal and its code as built"). Amendment 130.6, item 5 takes it, and the brief's A.9 carries it:
       - a refusal ends with 3 in every command, and nothing is compared (`compare` converts no file, so it refuses only a file or a workbook that it cannot read);
       - any other difference ends with 4 in `roundtrip` and `compare`, as built, and with 3 in `from-json` (the line `not_held`, nothing written);
       - else the limits absence gives 7; else key order alone gives 6; else 0. A number whose type changed is no difference.
@@ -280,7 +290,7 @@ From cd30bc79, on the committed files of the three development cases (equal to b
 - The converted files hold no CR.
 - They differ from the hand files only in the lines of the whole-valued floats: 7 and 1 for cs4, 2 for cs4_separation, 2 for oracle3.
 
-From b63e4c92's package (20:49 UTC, into `C:\work\w_s1_run\_out\done3`), from a5b7886d's package (21:11 UTC, into `_out\done4`), and from 325ac52b's package (21:23 UTC, into `_out\done5`): the same exit codes, the same counts and the same places. No `key_order` or `absent_key` line, and no line of counts.
+From b63e4c92's package (20:49 UTC, into `C:\work\w_s1_run\_out\done3`), from a5b7886d's package (21:11 UTC, into `_out\done4`), and from 325ac52b's package (21:23 UTC, into `_out\done5`): the same exit codes, the same counts and the same places. No `key_order` or `absent_key` line, and no line of counts. After the re-cut, the done line ran in the branch folder at f045734b, on the merged tree's own development cases (22:05 UTC, into `_out\done6` of the run folder, deleted right after): unchanged again.
 
 The numbers whose type changes (float in the hand file, int in the twin), by key:
 - cs4, `answers.json`: `values[1].value[0]`, `values[1].value[1]`, `values[1].value[2]`, `values[1].value[3]`, `values[4].value`, `values[5].value[2]`, `values[5].value[3]`.
@@ -342,3 +352,9 @@ For the custodian's task 7 (A.6), the command lines in a detached copy at the na
 - 21:24 UTC: no amendment after 129; no request to W-S1 in the other branches' notes. Commit 325ac52b.
 - 21:25 to 21:27 UTC: the three searches for readers of `limits` run again on 29cd860c, for this note.
 - 21:28 UTC: this note's commit, pushed with 325ac52b. Message to the advising session.
+- 22:02 UTC: the advising session's message: the NG3 merge is pushed. Fetched; amendment 130 read (`sprint/dec7` at cb231c6f). No marker stood.
+- 22:03 UTC: the re-cut. `git switch -c sprint/w-s1-case-sheet-r2 --no-track origin/sprint/dec7`, then `git checkout sprint/w-s1-case-sheet --` the package, the two test files and this note. The 14 files were checked byte-equal to ccd3578f. One commit, f045734b, pushed to `sprint/w-s1-case-sheet-r2`.
+- 22:04 UTC, in the branch folder, no marker: 111 passed (`--basetemp` still in the run folder), `self-check` exit 0, `ruff check` clean. The import-order finding that ruff gave in the branch folder before the merge is gone.
+- 22:05 UTC: the done line from the branch folder's code and development cases, into the run folder's `_out\done6`: unchanged. Then `C:\work\w_s1_run` was deleted with everything in it; the branch folder has no untracked file.
+- 22:06 UTC: the brief's A.9, A.20 and the table's row of `roundtrip` (at cb231c6f) read against 325ac52b. One word of A.9 (iii) differs ("it stays a difference": `from-json` and `roundtrip` refuse that file with exit 3, and only `compare` gives 4). The rest matches. No new request to W-S1 in the other notes.
+- 22:08 UTC: this note's commit, pushed. Message to the advising session.
