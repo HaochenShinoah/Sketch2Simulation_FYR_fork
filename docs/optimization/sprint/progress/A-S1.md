@@ -1,5 +1,34 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## Amendment 62, 62.10, item 3: the two questions on item 1 of the record check (the advising session's message of about 01:45, item 6; Fri 4 Dec, drafted from about 02:26 by the clock, checked again against the branch tips from 02:48, final at 02:52, while run 0 of the check runs; read only: `record_check.py` at A-S1's tip, and `tools/sprint/run_case.py`, `RULES.md`, `STRUCTURE.md` and `PARTS.md` at the tip of `sprint/int-gen-1`, 6da4cf3, which holds the same `record_check.py`; nothing run)
+
+**(a) NO. AT 6da4cf3 NO SEARCH THROUGH THE CHAIN CAN PASS ITEM 1.** Three of its demands fail by construction, each on its own:
+1. THE OVERRIDES. `run_case.py`'s search stage always passes the fixed pair `--optimizer stopping.hv_window=1000` (`SEARCH_FIXED`, line 418; amendment 19, 19.4, point 3). It also passes `--solve-budget`, `--morris-r` and `--backbone-evals` when they are given (2071 to 2096).
+   - The launcher records each as an override with its own provenance, and the resolved settings hold each with the launcher's provenance. The check's two dry runs show it: their overrides are the run folder, the seed, the solve budget, `hv_window`, `morris_r` and `backbone_evals_per_run`. (`--variables` is not an override.)
+   - Item 1 allows only `launcher:--run-folder` and `launcher:--seed` (`OWN_OVERRIDES`, `record_check.py` line 96). It fails each other override, and each setting of `settings_resolved.json` that the launcher set (376 to 393, and 430).
+2. THE DEADLINE. Item 1 wants `deadline_min` to equal `RECORD_DEADLINE_MIN` (240.0 today, line 95; rule 24 has it set at the tag, on Haochen's word).
+   - With `--search-only`, the search's cap is the whole `--deadline-min` (`run_case.py` 2418 to 2419). That cap is always more than what is left, so the search gets what is left after the audit's reserve of 15 min: (`--deadline-min` x 60 - the seconds already gone - 900) / 60 (2245 to 2262 and 2357). It is written with `:g`, six significant digits (2080).
+   - So it equals a number fixed in advance only if the seconds already gone land within about 0.03 s of one value. A command cannot aim at that.
+   - Through the whole chain, the search stage's cap is 240 (`STAGE_CAP_MIN`, 367). The search gets exactly 240 only when the chain still has 255 min or more as the stage starts. Whatever value the tag gives `RECORD_DEADLINE_MIN`, the stage's cap would need the same.
+3. THE DRILL. Item 1 wants `--crash-drill-after`: a launcher record `crash_drill` with an int `after_rows` (`record_check.py` 373 to 375). `run_case.py` never passes it, and no chain command does. Item 6 (A4's decision at the crash, `crash_decision`, 320) reads the drill as well.
+- What does pass on the chain's line: arm engine, seed 1 (`run_case.py`'s default), the agents on with live calls, `code_dirty` false and one commit.
+- WHERE ITEM 1 CAN PASS: the run of record's search by STRUCTURE.md 3.2's own command. That is the launcher run by hand on the chain's base folder, not `run_case.py`'s stage: no `--optimizer`, no profile flag, `--deadline-min 240`, `--crash-drill-after K` and `--try-of-record`.
+  - But then the launcher's plateau rule is on, and amendment 19 keeps it off with the fixed pair. Here amendment 19's fixed pair meets amendment 6's rule of no override beyond the run folder and the seed (as amendment 10, item 4, changes it).
+  - Rule 24 adds one more: the run of record runs at the tests' profile. That needs the three profile flags, unless the workbook holds the profile.
+  - Two ways out, for the advising session; neither is built:
+    - (i) the run of record's workbook holds `stopping.hv_window = 1000` and the profile itself, so that 3.2's command needs no override;
+    - (ii) item 1 takes the fixed pair, with that value only, as a third allowed override (and the profile flags, if the workbook does not hold the profile).
+
+**(b) NOT AS THE PLAN STANDS.**
+- RULES.md section 1 (minimum target, point 3) and STRUCTURE.md (S4, and 3.3) give the record check one use: the run of record, the cs4 chain run and its search by 3.2's command. PARTS.md's P17 is the same: one chain command from cs4's drawing, then the search command, then `record_check --chain-run`.
+- Nothing in RULES.md, STRUCTURE.md, PARTS.md or `run_case.py` runs it on a test's search.
+- Rule 24 asks `record_check` to print the use key. The key itself is in every search's `paper_summary.json`, a test's included, so the rule does not need the check on a test.
+- Run on a test's search, the check would fail item 1 by construction (the drill, the overrides and the deadline) and item 6 (no crash decision), and print the other items.
+- If the advising session wants a test's search checked, A-S1 proposes a switch `--test`:
+  - It would take item 1's command from the chain's own record of the search: `run_case_command_search.json` (`SEARCH_RECORD`, `run_case.py` 423), or the stage's line in `run_case_command.json`, with its deadline from `use_beside_limits.json`.
+  - It would allow the fixed pair and the profile flags beyond the run folder and the seed, ask for no drill, and leave item 6 out.
+  - It is not built. Its tests come first, after the advising session's word.
+
 ## The planned restart's check on line (B): (i) A-S1's GO on both held commits and R1, (ii) the review of line (B), (iii) the two dry runs; then the start (the advising session's message of 02:02, items 1, 3 and 4; Fri 4 Dec, written from 02:20 by the clock, final at 02:47)
 
 **(i) A-S3's b8f8c58: GO. A-S2's 7a2cf6c: GO.** Both as they are, with no change asked (the review in the next section). **A-S3'S REMARK R1 DOES NOT MATTER FOR THE CHECK'S TWO RUNS.**
@@ -1623,14 +1652,15 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06 and 02:48; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48 and 02:52; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 02:02 ON FRI 4 DEC, THE CHECK RUNS ON LINE (B) ("Decisions received"; the section at the top of the note, which wins over the check's older sections):
   - DONE: the line (base run 6b, A1's variables copied byte for byte, budget 75, deadline 590); its review, GO WITH FIXES, fixed once; both dry runs with exit 0 and one search id `0b031ac5...`; (i), (ii) and (iii) in the pushed note.
-  - THEN, with no further word: run 0 (`-Run 0 -Build 6da4cf3 -StartNow`, then `-Copies` in the background and a waiter); after run 0's exit 0, run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, the same). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
+  - RUN 0 STARTED at 02:46:58 by the clock (no marker stood; the script's checks passed): run id `20261204T024700Z-d8c66d`, launcher PID 59864 (the marker names the interpreter's pid, 10384); the marker's deadline 12:37:00. `-Copies` runs as a process of its own, and a waiter in A-S1's session stops on the launcher's end, on no new row for 30 min, or after 240 min.
+  - THEN, with no further word: after run 0's exit 0, run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, the same). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
   - AFTER THE RUNS: `A-S1_compare_runs.py` (both parts, `--facts --run0` as well), the five points, the SHA-256 lists of both run folders, all at the top of the note; then one message. Push 6455bb3's files only after the advising session's line.
   - The agents-on line's review: GO WITH FIXES, fixed once (the section "The agents-on bench search" below; its deadline is now 1460). It starts only on a later line, after the check, the build and the advising session's full suite.
-  - OWED BY 10:00, not before the check: the two answers of 62.10, item 3. A draft is in A-S1's scratch folder (`note_6210_draft.md`); it goes into the note while run 0 runs.
+  - DONE while run 0 runs: the two answers of 62.10, item 3 (the section at the top): (a) NO, no search through the chain can pass item 1 at 6da4cf3 (the overrides, the deadline, the drill); (b) NOT AS THE PLAN STANDS (the check is for the run of record only); a switch `--test` proposed, not built.
 
 - SINCE ABOUT 00:34 ON FRI 4 DEC, HAOCHEN'S WORD ON THE PLANNED RESTART ("Decisions received"; the section at the top of the note):
   - DONE: the session wrapper needs no code; `record_check.SESSION_ENDS` needs the record `recycle`. Both are held as 6455bb3 on the local branch `sprint/a-s1-recycle-held` (cut from eb4d168; an earlier local 241b704 of the tests alone was amended into it before anyone was told). NEVER PUSH that branch before the advising session's line that the check passed. To go onto `sprint/a-s1-launcher` then, the one commit is picked over; it changes three files (`record_check.py`, `test_record_check.py`, the new `test_run_search_recycle.py`).
