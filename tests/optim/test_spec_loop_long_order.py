@@ -28,7 +28,7 @@ from typing import Any
 import pytest
 
 from sketch2sim.optim.spec_loop import __main__ as command
-from sketch2sim.optim.spec_loop import stage, step_calls
+from sketch2sim.optim.spec_loop import column_step, stage, step_calls
 from sketch2sim.optim.spec_loop.free_rounds import checkpoint_stem
 
 from . import test_spec_loop_stage as stage_tests
@@ -1326,3 +1326,138 @@ def test_the_builders_instructions_name_the_half_of_the_column_step():
     text = free_rounds.INSTRUCTIONS.read_text(encoding="utf-8")
     assert "Where the step `column` takes `half`, `start` puts the column" in text
     assert "and `both` makes the start half and then" in text
+
+
+# -- the ramp of the purity goal (amendment 80, 80.3, item 3) ------------------------------
+
+START = 0.5  # made up: the purity that the converged column reads before the switch
+
+
+def _purity_read(monkeypatch) -> list:
+    """The column reads :data:`START` on its purity specification (the stand-in's
+    column has no ``CurrentValue``, so the ramp is skipped there); each read is listed."""
+    reads: list = []
+
+    def read(lookup, case):
+        reads.append(case.column)
+        return START, None
+
+    monkeypatch.setattr(column_step, "read_purity", read)
+    return reads
+
+
+def _purity_spec(fake) -> str:
+    return next(n for n, s in fake.specs.items() if s["type"] == "clmcompfracspec")
+
+
+def test_column_finals_fixed_action_ramps_the_purity_goal_to_the_sheets(
+    long_chain, monkeypatch
+):
+    """Part ``column_final``'s fixed action switches at the purity that the converged
+    column reads, then steps to the sheet's purity, each one write of the door and one
+    run; the part passes on the sheet's purity, and the parts after it read the column
+    on its final pair at that purity."""
+    reads = _purity_read(monkeypatch)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert reads  # the final half read the purity before its switch
+    # the column's steps: column_start's start half, then column_final's final half
+    start, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert "ramp" not in start["result"] and final["ok"] is True
+    ramp = final["result"]["ramp"]
+    goals = column_step.ramp_goals(START, ramp["target"], 4)
+    assert (ramp["from"], ramp["done"], ramp["goals"]) == (START, 4, goals)
+    assert final["result"]["runs"] == 5
+    assert final["result"]["purity_goal_is_sheet"] is True
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    purity = [
+        (x["value"], x["source"])
+        for x in lines
+        if x["part"] == "column_final" and x["member"] == "GoalValue"
+    ]
+    assert purity == [(START, "rule"), *((g, "rule") for g in goals[:-1])] + [
+        (ramp["target"], "answer")
+    ]
+    later = {
+        e["part"]: e["detail"]
+        for e in stage_tests._passes(long_chain)
+        if e["part"] in ("recycle:RCY-2", "reaction_closed")
+    }
+    assert set(later) == {"recycle:RCY-2", "reaction_closed"}
+    for detail in later.values():
+        assert detail["column_final_pair_active"] is True
+        assert detail["column_purity_goal_is_sheet"] is True
+
+
+def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
+    long_chain, monkeypatch
+):
+    """Where a step of the ramp does not converge (here the stand-in's column converges
+    on no purity goal but the one it reads, once the final half has read it), the step
+    stops as ``purity_ramp_stopped``, the column set back converged on the final pair at
+    that goal: part ``column_final`` fails on its purity goal, not the sheet's."""
+    reads = _purity_read(monkeypatch)
+    fake = long_chain.fake
+    feasible = fake._feasible
+
+    def only_the_read(spec):
+        if reads and spec["type"] == "clmcompfracspec":
+            return spec["goal"] == START
+        return feasible(spec)
+
+    fake._feasible = only_the_read
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "column_final"
+    ]
+    assert verdicts and verdicts[0]["passed"] is False
+    detail = verdicts[0]["detail"]
+    assert detail["converged"] is True and detail["final_pair_active"] is True
+    assert detail["purity_goal_is_sheet"] is False
+    # the first final half: column_final's fixed action (a start half has no ramp)
+    first = next(
+        s for s in _steps(out) if s["step"] == "column" and "ramp" in s["result"]
+    )
+    assert first["ok"] is False
+    assert first["error"]["code"] == column_step.RAMP_STOPPED
+    assert "converged, and 0 of 4 steps" in first["error"]["problems"][0]
+    ramp = first["result"]["ramp"]
+    assert (ramp["done"], ramp["left_on"], ramp["set_back"]) == (0, START, True)
+    assert ramp["failed_at"] == column_step.ramp_goals(START, ramp["target"], 4)[0]
+    assert fake.specs[_purity_spec(fake)]["goal"] == START
+
+
+def test_a_part_after_column_final_fails_where_the_purity_goal_is_not_the_sheets(
+    long_chain,
+):
+    """A part after ``column_final`` reads the column on its final pair at the sheet's
+    purity (a ramp that stopped in a later call leaves it converged short of it). Here
+    RCY-2's close leaves the purity goal elsewhere (made up, in the stand-in), so part
+    ``recycle:RCY-2`` fails on the column though its Recycles converged; a part before
+    ``column_final`` reads only that the column converged."""
+    fake = long_chain.fake
+    steps = long_chain.recycle_steps
+    close = steps.close
+
+    def moves_the_goal(block, d0_record, params, **kw):
+        result = close(block, d0_record, params, **kw)
+        if params.get("recycle") == "RCY-2":
+            fake.specs[_purity_spec(fake)]["goal"] = START
+        return result
+
+    steps.close = moves_the_goal
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    passes = stage_tests._passes(long_chain)
+    rcy2 = [e for e in passes if e["part"] == "recycle:RCY-2"]
+    assert rcy2 and rcy2[0]["passed"] is False
+    detail = rcy2[0]["detail"]
+    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "converged"}
+    assert detail["column_converged"] is True
+    assert detail["column_final_pair_active"] is True
+    assert detail["column_purity_goal_is_sheet"] is False
+    [rcy1] = [e for e in passes if e["part"] == "recycle:RCY-1"][:1]
+    assert rcy1["passed"] is True and rcy1["detail"]["column_converged"] is True
+    assert "column_purity_goal_is_sheet" not in rcy1["detail"]

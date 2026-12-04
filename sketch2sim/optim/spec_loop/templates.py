@@ -560,9 +560,33 @@ CALLS_PER_PART = "CALLS_PER_PART"
 """The row of ``defaults.csv`` that gives the calls each part of the run's order adds to
 the call limit (amendment 29, 29.3, item 2; ``free_rounds.call_limit``)."""
 
-RUN_ROWS = frozenset({CALLS_PER_PART})
+PURITY_STEPS = "COLUMN-PURITY-STEPS"
+"""The row of ``defaults.csv`` that gives the steps of the column step's ramp of the
+purity goal (amendment 80, 80.3, item 3; ``column_step.ramp_goals``)."""
+
+RUN_ROWS = frozenset({CALLS_PER_PART, PURITY_STEPS})
 """The rows of ``defaults.csv`` that set the run and are no value of a flowsheet: no
-model's prompt shows them (amendment 34, 34.2, item 4)."""
+model's prompt shows them (amendment 34, 34.2, item 4; the ramp's steps are how the
+column step runs, not a value of the column)."""
+
+
+def purity_steps(defaults: Mapping[str, DefaultRow]) -> int:
+    """The row ``COLUMN-PURITY-STEPS``: a whole number of at least 1. Any other value, or
+    no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``, before its
+    session, as it reads ``CALLS_PER_PART``."""
+    row = defaults.get(PURITY_STEPS)
+    if row is None:
+        raise ValueError(
+            f"defaults.csv has no row {PURITY_STEPS}: it must be a whole number of at"
+            " least 1"
+        )
+    value = row.value
+    if value is None or not float(value).is_integer() or value < 1:
+        raise ValueError(
+            f"defaults.csv row {PURITY_STEPS} must be a whole number of at least 1,"
+            f" not {value!r}"
+        )
+    return int(value)
 
 
 def calls_per_part(defaults: Mapping[str, DefaultRow]) -> int:
