@@ -2,6 +2,60 @@ LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendm
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
+**Fri 4 Dec, about 07:26 UTC: ONE LIVE CHECK OF THE RANKING IS GRANTED, from the next build, on the same stored input as the check at da2e270** (the advising session's message received at about 07:25).
+- 8bdf6f2c is taken for the next build. The three answers to its reader's points stand, and they go into the amendment in B-S2's words. Layout (c) is settled.
+- The check is one call of the basis agent from the build that the advising session names: a night build, since A-S1's marker rises at about 07:40. It is no HYSYS run, so it does not wait for the build's suite reading.
+  - The input: a new folder `logs\notes_A\b-s2_basis_5` holding byte copies of the `fork` folder of `b-s2_basis_4`. Today's folder, with its call and its model pin, stays as it is.
+  - The advising session expects the agent's first answer to be refused on the gas line, then the problem line it sees, then the second try. The agent reads the new prompt and may tear after the compressor at once; the line reports what happens.
+  - The line to the advising session: the tries, the problem line as the agent saw it, the tears by their units, and what `tear_cuts_feed` recorded.
+- Where a run folder holds these records: section "The ranked tear check", block "Where a reader of a run folder finds the record".
+- Until then nothing is owed. No pytest on machine A from the advising session's start message to A-S1 until A-S1's marker falls (about 11:15).
+- Row 21 of "Live model calls" had lost its folder name to an escape in a script; it reads `logs\notes_A\b-s2_basis_4` again.
+
+**Fri 4 Dec, about 07:23 UTC: B-S2 PUSHED 8bdf6f2c. The ranked tear check: on each cycle a tear must rank first, by lying on no once-through path, then by the fewest units cut off, then by the fewest links lost; all units count** (the advising session's messages of about 06:46, item 3, and 07:05; section "The ranked tear check" below).
+- Pushed at 07:23:52 without a further line, as the message of about 06:46 allows. Held as fe4acbb; the review's points were fixed once in 8bdf6f2c.
+- Tests:
+  - B-S2's set: 400 passed, 7 skipped, 0 failed (07:16:15 to 07:16:33, no marker).
+  - Failing first: 9 failed on ad1ecf2d's code; the review's fixes, 4 failed on fe4acbb's code.
+  - The bed d84b70b with the three files: the same 26 known docs-path failures and errors, nothing new (965 passed).
+  - ruff check clean.
+- Review: one agent, no blocker; its points fixed once.
+- **On the bench the gas tear moves from before the recycle compressor (S8) to after it ('S_TEE_FROM_C-101A/B')**, as the advising session accepted at about 07:05.
+  - The live check's answer at da2e270 would now be refused on S8 and go to a next try.
+  - The third try of whole cs4 runs from da2e270, which holds ad1ecf2d and not this ranking.
+- Layout (c) under the present tear rules, and the answers to the reader's three points of about 07:06, are in the section.
+- Next:
+  - a live check of the ranking only on the advising session's word;
+  - as before, Friday's live check of A3, on its word.
+
+**Fri 4 Dec, about 07:00 UTC: THE LIVE CHECK OF THE BASIS AGENT AT da2e270 PASSED. Accepted on try 1, no refused try, no waiver, and every tear lies on a stream that returns into its loop** (the advising session's message of about 06:57: "THE BUILD IS da2e270 ... Make the live check of the basis agent from it now"; line sent at about 06:59).
+- The build: da2e270 on `sprint/int-gen-1` (pushed 06:56). It holds ad1ecf2d (`git merge-base --is-ancestor`), R-S1's c8e98ab and B-S1's bb98565. Its `basis_agent.py`, `basis.md`, `completion.py`, `_harness.py`, `llm.py` and `config.py` equal ad1ecf2d's (blobs 6101deba, 39bfabbf, 0cf37117, a469d217, fcda9893, 7d379960).
+- The switch (`RULES.md`, section 6): `C:\work\wt_b-s2_runs` moved from 6da4cf3 to da2e270 at 06:57:34 (`git checkout --detach`). `git status --porcelain` was empty before, after the switch and after the call. The key file's existence was checked; it was not read.
+- The input: `logs\notes_A\b-s2_basis_4` (made at 06:34), byte copies of the four fork files of `b-s2_basis_3`, R-S1's fork record, with their hashes equal to R-S1's list. The cs4 sheet of the build: `answers.json` 8cc1478c… and `reactions.json` a48658bd…, the same as at P2.
+- A check without a call: the build's module imports from the runs folder, with `WALK_CAP` 100000 and the fold in the seam. The basis agent has no dry run of its own.
+- The call: 20261204T065753Z-fd9bdd on `gpt-6.2-astra`, from 06:57:53 to 06:58:32. Exit 0, block written, source llm, 1 try, accepted. `llm_calls.jsonl` and `llm_answers.jsonl` hold one line each (answered_model `gpt-6.2-astra`, response_id filled).
+- The tears, all on no once-through path (the build's `once_through` marks none of them):
+  - 'P-101A/B return to V-101': from TEE_FROM_P-101A/B into V-101 (RCY-1);
+  - S11: from T-101 into V-101 (RCY-2);
+  - S8: from TEE_FROM_V-102_OVERHEAD into C-101A/B (RCY-3).
+- The block: `basis\20261204T065753Z-3892db\basis_block.json`, sha256 943f38ea8fa08773ca0c174259bb2f39ca75ed48220cc4bb211e7b2f78e11340. Substitutions: H-101 as a heater, R-101 as two beds.
+- The folder's list: `progress/B-S2_b-s2_basis_4_sha256.json`, 9 files, sha256 6044f26f25f976eb3ef01789f5a7be541d08c0761d313ff12061474ba471ad83.
+- Live model calls: 21.
+- Next: the next build, the ranking as the second and third keys (the message of about 06:46, item 3; the three layouts of the message of 06:44, point 4). It is built on a local branch with stand-in tests and one review, and pushed without a further line.
+
+**Fri 4 Dec, about 06:56 UTC: B-S2 PUSHED ad1ecf2d. A tear is a recycle stream: no tear lies on a once-through path** (amendment 75, 75.2; the advising session's task of about 06:05, corrected at about 06:30; section "The once-through tear check" below).
+- Pushed at 06:55:14 on the advising session's push line of about 06:12: "push the commit when its stand-in tests have passed and your review agent's points are fixed once, by 07:15, without a further line of mine". 07:30 was accepted at 06:30. "B-S2 PUSHED" was sent at about 06:56.
+- Tests:
+  - B-S2's set: 396 passed, 7 skipped, 0 failed (06:54:27 to 06:54:49, no marker).
+  - Failing first on HEAD's code: 7 failed.
+  - The bed d84b70b with the three files: the same 26 docs-path limits as before, nothing new.
+  - ruff check clean.
+- Review: one agent, no blocker; its points fixed once.
+- On cs4's stored record: the tear 'V-101 to P-101A/B' of the block of record is refused and S8 stands. ['P-101A/B return to V-101', 'S11', 'S8'] is accepted with no waiver.
+- Next:
+  - the live check of the basis agent from the build that the advising session names (cut at 07:15), with a line to it before 07:55;
+  - then the next build: the once-through test as the first key, and the fewest units cut off and the fewest pairs as the second and third (the message of about 06:46, item 3), on a local branch, pushed without a further line.
+
 **Fri 4 Dec, about 05:59 UTC: THE NEXT MARKER ON MACHINE A COMES AT ABOUT 08:00, NOT AT 06:15. pytest is free on machine A until the advising session's line "THE BENCH SEARCH MAY START"** (amendment 73, 73.3, items 2, 3 and 5; `sprint/dec7` at a28d38a, 05:57; the advising session's message received at about 05:58).
 - A-S1's agents-on search on the bench is held until the build for the third try of whole cs4 has been read, at about 08:00. The second try stopped in part `reaction` (73.4). If R-S1's final commit and B-S1's fix of cause (3) are not both pushed by 07:30, the search starts then from d84b70b (73.3, item 3). Either way it starts on the advising session's line, and from its marker on no pytest runs on machine A.
 - The build d84b70b holds the planned restart, and its suite reading is in: no new failure and no new error against a34da17 (73.2). No file of the model client or of A1 to A3 differs from a34da17 (73.1, item 3), so A1's live check is not made again.
@@ -207,6 +261,226 @@ Section "Questions for Haochen".
 - **Without the key** it is read as trays, as before.
 - **Any other value, or two bases for one column,** is refused before the call.
 - **Pushed without a test run on machine A**, like 903f59d and 6faff8e. Section "The sheet's stage basis (hint 14.7.2)".
+
+## The ranked tear check: the once-through key first, then the units cut off, then the links lost (the advising session's messages of about 06:46, item 3, 07:05 and 07:06, Fri 4 Dec; held as fe4acbb, its review's points fixed in 8bdf6f2c, pushed at 07:23:52 UTC)
+
+**The task** (the message of about 06:46, item 3, with the three layouts of the message of 06:44, point 4). This is the next build after the live check: a local branch, stand-in tests, one review, pushed without a further line.
+- Among the streams of a cycle that take a Recycle, first come those on no once-through path; where the cycle has none, all of them.
+- Among those, the fewest units cut off, then the fewest pairs of a unit and a fresh feed.
+- This replaces the waiver's "the agent's tear stands".
+- The reason: the once-through test cannot see a unit with two sides. With feed, exchanger, reactor, back through the same exchanger, product, both streams between the two units lie on no once-through path. Only the count of units cut off tells that the stream into the reactor is the wrong tear.
+- The message of about 07:05: "build it as specified, ALL units count". It accepts that on the bench this moves the gas tear from before the recycle compressor to after it. No other count.
+
+**As built** (`sketch2sim/optim/agents/basis_agent.py`).
+- `TearRank` holds what a cut of one stream alone does:
+  - `path`: one once-through path through it, or None;
+  - `cut_off`: the units that no fresh feed reaches any more;
+  - `lost`: for each fresh feed, the units that it reached and no longer reaches.
+  - Its `key` is (on a once-through path, the number of units cut off, the number of pairs lost).
+- `feed_check` ranks the streams of each cycle that take a Recycle (`tear_problems` gives none) by `key`. The streams of the first rank are the cycle's allowed tears, and a tear must be allowed on one of its cycles.
+- **A refused tear** gives one problem line: what its cut does (the once-through path, the units cut off, or the links lost), the rule (`FEED_RULE`), and for each of its cycles the allowed streams. The answer goes through the normal refusal and next try.
+- **An allowed tear that is still a compromise** is recorded. Both choices have source `code` (`call_id` null):
+  - a tear on a once-through path, because its cycle has no stream off every such path: `tear_waiver.<stream>` (value: one such path);
+  - a tear that still cuts units off: `tear_cuts_feed.<stream>` (value: those units).
+- **The cap:** when the walk stops at `WALK_CAP`, the once-through key is left out for the graph. `tear_check.once_through` ("not completed", source code) records it.
+- **A cycle on which no stream can take a Recycle at all** (as before): D0's rule and `check_tears` refuse every answer. The stage stops by the name `agent_fallback` after the third try.
+- `fresh_feeds` and `fed_units` (a reach from the fresh feeds without the streams cut) are back from the first wording's code.
+- The joint effect of several tears is not checked: a unit that two allowed tears together cut off stands only on recycle lines.
+
+**The prompt** (`instructions/basis.md`, the paragraph **Tears.**).
+- The rule and the other tear rules stay as at ad1ecf2d.
+- One sentence states the ranking: "On each cycle, of the streams that can be a tear by these rules, code ranks first the recycle streams (all of them when the cycle has none), then among those the streams whose cut leaves the fewest units without any fresh feed, then those whose cut takes a fresh feed away from the fewest units that it reaches; each tear must rank first on one of its cycles".
+- The last sentence says what code records.
+- The prompt reading must read a build that holds it (74.3, item 4).
+
+**On cs4** (the stored record `logs\notes_A\b-s2_basis_4`, the same fork files as `b-s2_basis_3`; ids and counts only).
+- The allowed tears:
+  - cycle 1: 'P-101A/B return to V-101';
+  - cycle 2: S11;
+  - cycle 3: S5;
+  - cycle 4: 'S_TEE_FROM_C-101A/B', which cuts off TEE_FROM_C-101A/B and is recorded.
+- **The live check's answer at da2e270 (the pump's return, S11, S8) is refused on S8.** S8 cuts off C-101A/B and its tee, and the stream after the compressor cuts off only the tee.
+- Accepted: ['P-101A/B return to V-101', 'S11', 'S_TEE_FROM_C-101A/B'], with `tear_cuts_feed.S_TEE_FROM_C-101A/B`. The compressor then runs on real gas, and only its tee on the seed.
+- C-101A/B and TEE_FROM_C-101A/B are the bench's only units on no once-through path.
+- Told to the advising session at about 07:01, before the build: counting only the units on a once-through path would keep S8, but it would also lose layout (c). Its answer of about 07:05: all units count.
+
+**Layout (c) under the present tear rules** (the message of about 07:05, item 3). Which streams of the loop take a Recycle at all (`completion.PORTS`, D0's rule):
+- **A tear into one inlet of a two-sided exchanger takes one.** A `heatexop` has two single inlets, TubeSideFeed and ShellSideFeed, and no member of the closed list replaces it.
+- **A tear into a heater between the exchanger and the reactor takes one** (`heaterop`: FeedStream, a single inlet).
+- **A tear into a reactor that beds replace takes none:** it enters a unit that a substitution replaces. Nor does a tear into a kept plug-flow, Gibbs or equilibrium reactor, because their inlet is the collection Feeds, which D0 takes only on a mixer, a separator or a tank.
+- **So in layout (c) as drawn, the return into the exchanger always takes a Recycle and cuts no unit off.** The ranking allows it and refuses the stream into the reactor's side (the stand-in test (c)).
+- **The limit.** If only the feed-side stream takes a Recycle, the ranking forces the starving tear there. Under today's rules a return into a `heatexop` always takes one, so this case needs another two-sided type. A type that `PORTS` does not list (an LNG exchanger, an air cooler) stops D0's reading of the case before any tear is judged.
+  - If it does happen, the check answers: **accepted, not refused.** That stream is the cycle's only candidate, so it ranks first.
+  - `tear_cuts_feed.<stream>` (source code) names the units that see no fresh feed while the Recycle is open: the reactor and the units after it up to the exchanger. They start on the Recycle's seed only.
+  - The check never refuses a cycle's only stream that can take a Recycle.
+  - The stand-in test of a replaced tank shows the same path. With the return out of the ranking, the stream that ranks first still cuts a unit off and lies on a once-through path. It is accepted and recorded by both choices.
+
+**Where a reader of a run folder finds the record** (the advising session's message of about 07:25: "That record is the sign to look for in a run").
+- **`tear_cuts_feed`** is in `<run folder>\basis\<run_id>\basis_block.json`, in the list `choices`.
+  - Its entry has `what` "tear_cuts_feed.<stream>", `value` the units cut off, a `reason`, `source` "code" and `call_id` null.
+  - `tear_waiver.<stream>` and `tear_check.once_through` stand in the same list.
+- **A refused tear's problem line** is in the agent record `<run folder>\agents\basis_<call_id>.json`:
+  - under `errors` (one list per try) and `transcript.tries[k].problems`;
+  - as the agent saw it, in the next try's `transcript.tries[k+1].user_prompt`, after "The checks in code found these problems:".
+  - The try's line in `agents\llm_calls.jsonl` holds it too, as `validation_errors`.
+- **After three refused tries** the stage writes `basis\<run_id>\questions.json` instead of the block.
+
+**The reader's three points** (the advising session's reader on the tear check at da2e270, message of about 07:06: "go, no blocker").
+1. **The port that a tear enters.**
+   - The stage judges a tear by the type of the unit that it enters (`tear_problems`). It refuses the tear when every inlet that `completion.PORTS` lists for that type is a collection that D0 does not take.
+   - D0 judges the port that holds the tear in the built case (`completion_exec.plan_build`, the lines around 809 to 819).
+   - The two differ only where a type's inlets mix such a collection with a single inlet. The one such type is the fired heater: `dynamicfiredheaterop`, with RadInlet and BurnerFeed (checked over all of `PORTS` at about 07:09).
+   - Every fired heater needs a member of the closed list (`SUBSTITUTED_FROM`; `fired_heater_as_heater`), and an answer without it is refused. A tear into a replaced unit is refused. So the difference cannot be reached today.
+   - A type that `PORTS` lists with no inlet (adjust, setop, shdistop, spreadsheetop): the stage refuses nothing there, and D0 finds no port and refuses.
+   - To judge the port itself, the stage needs the inlet of each drawn stream. Only the build's parse holds it, and the stage reads that only through the seam. Not built: it is a later change.
+2. **One cycle, not every cycle.** "Allowed on one of its cycles" is enough, because the key belongs to the stream, not to the cycle: a tear's cut does the same harm whichever cycles it cuts.
+   - On the cycle where the tear ranks first, every other stream that could cut that cycle does at least that harm. So an answer cannot avoid that harm on that cycle.
+   - Asking the tear to rank first on every cycle that it cuts would make the answer tear a second stream on the other cycle. That adds the second stream's own harm and a Recycle.
+   - With more streams taken out, no unit is reached that was not reached before. So the pair of tears cuts off at least the units of the first tear, never fewer.
+   - What the check does not weigh is the joint effect of several tears (above).
+3. **The outlets that D0 adds.** The walk and the reach run on the drawn, folded graph, so an outlet that D0 adds (a drum's vent, say) is not in it.
+   - An added product can only make more paths once-through. So a stream that the check takes as a recycle stream can lie on a once-through path in the built case, and the first key misses that.
+   - An added product changes no unit's reach from a fresh feed, so the other two keys stand.
+
+**Tests** (stand-in graphs only):
+- (a) A train of six units before the mixer: the stream into the mixer is refused and the recycle accepted. With the first key left out (cap 0), the links decide the other way: FWD (0, 3) is allowed and REC (0, 6) refused, under the rule text without the first key.
+- (b) A make-up feed on the recycle line: the tear before the make-up joins is accepted, and the two after it are refused.
+- (c) An exchanger with two sides: the walk marks neither stream between the two units. The stream into the converter is refused (it cuts the converter off) and its return accepted.
+- On a plain recycle line, the tear after the compressor ranks first, and the one before it is refused.
+- A stream into a replaced unit drops out of the ranking. Then the tear that ranks first is recorded by both choices.
+- A column feed is left out of the ranking.
+- The two drums take the first rank and are recorded.
+- The cap, alone and at stage level.
+- The good answer: G9 and L8 rank first on their fully marked cycles and are recorded by `tear_waiver`.
+- The links alone: on the stand-in with the stack and no unit replaced, the blend S2 is refused. It cuts no unit off, but it takes F1 away from seven units and Q1 from the heater.
+- The instructions.
+
+**Results.**
+- Failing first on HEAD's code (ad1ecf2d's check), with fe4acbb's tests: 9 failed, 99 passed, 6 skipped.
+- The fixes of the review, failing first: 8bdf6f2c's tests on fe4acbb's code (on the bed): 4 failed (the three tests of should-fix 1 and 2 and remark 5, and the instructions test), 111 passed.
+- The basis agent's file at 8bdf6f2c: 109 passed, 6 skipped.
+- B-S2's pytest set on the worktree (no marker):
+  - fe4acbb: 399 passed, 7 skipped, 0 failed (at about 07:05:59);
+  - 8bdf6f2c: 400 passed, 7 skipped (the 7 known skips), 0 failed (07:16:15 to 07:16:33).
+- The bed d84b70b with the three files laid over (`pyproject.toml`, `sketch2sim`, `tests` and `tools`, no docs):
+  - fe4acbb (07:05:47 to 07:13:30): 964 passed, 2 failed, 24 errors: the same 26 docs-path names as the once-through run, nothing new;
+  - 8bdf6f2c: 965 passed, 2 failed, 24 errors (07:16:15 to 07:23:37): the same 26 docs-path names, nothing new.
+- ruff check clean.
+
+**The review** (one agent on fe4acbb, about 07:06 to 07:12; `RULES.md`, section 9): **no blocker.** It ran the basis agent's tests in a scratch copy (108 passed, 6 skipped) and probed `feed_check` on the layouts and on two graphs of its own. Its points, fixed once in 8bdf6f2c:
+- **Should fix 1:** no test had the third key decide alone, and none reached the problem line's part on the links lost. Added: on the stand-in with the stack and no unit replaced, the blend S2 is refused. It is once-through, cuts no unit off and loses 8 links, and G9 and L8 are the allowed streams.
+- **Should fix 2:** the test of layout (a) did not pin the count of links. Added: with the first key left out (cap 0), REC (0, 6) is refused, and FWD (0, 3) is the allowed stream.
+- **Remark 3:** the docstring of `NO_STACK_STREAMS` named the wrong key. Corrected.
+- **Remark 4:** a refused tear's line showed the links lost only when the tear cut no unit off, and joined them with "; ". It now also shows the links lost to units that another fresh feed still reaches, joined with ", and".
+- **Remark 5:** when the walk stopped at its cap, the line still stated the once-through key that was left out. It now states `FEED_RULE_CAPPED`.
+- **Remark 6, basis.md:**
+  - the third key is worded as links ("a unit that loses two fresh feeds counts twice");
+  - "each tear must rank first on one of its cycles, and this comes before the fewest tears";
+  - one sentence covers a cycle with no recycle stream: "its tear is still the stream that ranks first, though it carries a fresh feed forward".
+  - The advising session's three sentences stay as given.
+- **Remark 7:** the live check at da2e270 came before the ranking. Under the ranking, that check's answer on the bench is refused on S8 (above). No live check of the ranking is made: it waits for the advising session's word.
+
+## The once-through tear check: a tear is a recycle stream (stage basis; amendments 74.3 and 75.2; the advising session's messages of about 06:05, 06:12 and 06:30, Fri 4 Dec; held as 2e8b109, pushed as ad1ecf2d at 06:55:14 UTC)
+
+**The task and its correction.**
+- About 06:05: build a general check at stage basis that no tear cuts a fresh feed off from the process, for the build that is cut at 07:15 (74.3). Only `agents\basis_agent.py`, `agents\instructions\basis.md` and B-S2's tests change.
+- About 06:30: the rule as it stands (75.2, ruled at night).
+  - A once-through path is a path from a fresh feed (a material stream with no source unit) to a product (a material stream with no target unit) that passes no unit twice. No tear may lie on one.
+  - The first wording is taken back: each unit that a fresh feed reaches must still be reached with every tear cut. On the bench's graph it refused the tear before the recycle compressor.
+- About 06:12: the push line. Push when the stand-in tests have passed and the review's points are fixed once, by 07:15, then one line "B-S2 PUSHED" with the commit. 07:30 was accepted at 06:30.
+- Both messages reached B-S2 only at 06:42, after its turn of 06:05 ended; amendments 74 and 75 (`sprint/dec7` at 587582d) were read first.
+- The first wording was built and held locally: a212cf4, then 33efaf8 with a stricter order by cost. Neither is pushed, and its review agent was stopped.
+
+**As built** (`sketch2sim/optim/agents/basis_agent.py`).
+- **The walk.** `once_through(graph, cap=WALK_CAP)` is a depth-first walk from each fresh feed, in the IR's order. It never enters a unit already on its own path.
+  - Whenever it leaves the graph by a product, it marks the path's streams and keeps the first such path for each stream.
+  - Each stream that it follows is one step. `WALK_CAP` is 100000 steps.
+- **The check.** `feed_check(record, tears, replaced, cycles)` is called in `check_answer` after `completion.check_tears` and D0's `tear_problems`, on the same folded graph and cycles.
+  - A tear that lies on a cycle, takes a Recycle and is marked is refused, unless the waiver holds.
+  - The problem line reads: "tears: the tear X lies on the path from the fresh feed F to the product P through the units [...], which passes no unit twice; a tear must be a recycle stream: a stream that no path from a fresh feed to a product uses without passing a unit twice. Of the cycle k [...] tear one of [...]; ...: they are recycle streams and can take a Recycle".
+  - The line gives, for each cycle that the tear cuts, the cycle's unmarked streams that take a Recycle. That list is never empty, because a cycle with none takes the waiver.
+  - The answer goes through the normal refusal and next try (three tries in all).
+- **The waiver** (75.2, item 3; the message of 06:12, item 2).
+  - A tear on a cycle with no stream that is unmarked and takes a Recycle stands.
+  - A choice `tear_waiver.<stream>` of source `code` (`call_id` null) records it. Its value is one once-through path through the tear, as stream ids from the feed to the product, and its reason is given.
+  - So no case stops on this rule.
+- **A cycle on which no stream can take a Recycle at all** (before this change as now). D0's rule refuses every tear on it, and `check_tears` names it uncut. After the third refused try the stage stops by the name `agent_fallback` and writes `questions.json` with the last try's problems. A named stop before the paid call for such a cycle is not built; it is only a proposal.
+- **The cap.** A walk that reaches it refuses nothing. A choice `tear_check.once_through` of source `code`, value "not completed", records it.
+- **The other tear rules stay:** every cycle cut, every tear on a cycle, D0's ports. "As few tears as cut all cycles" stays prompt text only.
+
+**The prompt** (`instructions/basis.md`, the paragraph **Tears.**).
+- The paragraph starts with the advising session's three sentences, with the meaning of a fresh feed and of a product.
+- The other tear rules are unchanged.
+- One last sentence covers the waiver: "When every stream of a cycle lies on a path from a fresh feed to a product or cannot be a tear by the rules above, tear that cycle on a stream that the other rules allow; code records it."
+- The prompt reading must read a build that holds it (74.3, item 4).
+- `STRUCTURE.md` 4.3 and section 5 wait for Haochen's word (74.3, item 4). Until then, this section says what the code does.
+
+**On cs4.** Source: the stored record `logs\notes_A\b-s2_basis_3`, R-S1's fork record; the fold ran; ids and counts only; `basis_diff.json` unopened.
+- The record: 17 units, 27 streams, 4 cycles.
+  - Fresh feeds: S1 (into V-101) and S3 (into MIXER_TO_E-101).
+  - Products: 'Combustion Products' (from H-101), S15 (from E-105) and S16 (from the fuel-gas header).
+  - The walk ends complete in 54 steps.
+- The unmarked streams that take a Recycle:
+  - cycle 1: 'P-101A/B return to V-101';
+  - cycle 2: S11;
+  - cycle 3: S8, 'S_TEE_FROM_C-101A/B' and S5;
+  - cycle 4: S8 and 'S_TEE_FROM_C-101A/B' (S7 is unmarked but enters R-101, which the beds replace).
+- **The tears of the block of record** (P2, call 20261202T204245Z-c26696). 'V-101 to P-101A/B' is refused: it lies on the path from S1 to S16. S8 stands. So that answer would now go back for a next try.
+- Accepted with no waiver:
+  - ['P-101A/B return to V-101', 'S11', 'S8'];
+  - ['P-101A/B return to V-101', 'S11', 'S_TEE_FROM_C-101A/B'].
+- S9 and S2 are refused. No cycle of cs4 takes the waiver.
+
+**The stand-in's good answer takes the waiver on both cycles.**
+- In the stand-in, the quench Q1 enters the reactor, and the fired heater's stack is a product after the blender.
+- So the path Q1, reactor, ..., each loop's return, blender, fired heater, stack is once-through, and every stream of both cycles is marked.
+- The test of the good block now lists `tear_waiver.G9` and `tear_waiver.L8`, both of source code.
+- A variant without the stack (`NO_STACK_STREAMS`) shows the refusal of S5 and the next try.
+- This is a limit of the rule on the IR; see Limits below.
+
+**Tests** (stand-in graphs only; `tests/optim/test_agents_basis.py`):
+1. A tank fed by a fresh feed, a pump, and a tee with a return to the tank and a forward line. The tear between tank and pump is refused; its line names the path from F to FWD and the return. The return is accepted.
+2. A recycle line with a compressor. The tears before and after the compressor are accepted; the knockout's gas line is refused.
+3. Through the stage: S5, on both cycles and once-through, is refused on try 1 with the hints ['G9'] and ['BOT', 'L8']. The two returns are accepted on try 2.
+4. Two drums that exchange streams, each with its own feed and product. The cycle takes the waiver, recorded with the path F2, X21, P1.
+5. A walk that reaches its cap refuses nothing and is recorded, alone and at stage level.
+6. A stream into a column feed, and one into a unit that a member replaces, are no way out of their cycle.
+7. The tear paragraph starts with the rule, "as few tears" comes after it, and it ends with the waiver sentence.
+- The good answer's test (accepted on try 1) lists the two waivers.
+
+**Results.**
+- Failing first, on HEAD's code: 7 of the basis agent's tests fail (the 6 new ones and the good answer's test); 95 passed and 6 skipped.
+- B-S2's pytest set on the worktree at 2e8b109 (06:45:55 to 06:46:17, no marker): 393 passed, 7 skipped (the 7 known skips), 0 failed.
+- ruff check is clean. ruff format is not used on these files: HEAD's own files would be reformatted too.
+- After the review's fixes (06:54:27 to 06:54:49, no marker): B-S2's set 396 passed, 7 skipped, 0 failed; the basis agent's file 105 passed, 6 skipped.
+- The bed d84b70b with the three files of 2e8b109 laid over (06:46:26 to 06:54:17; `git archive` of pyproject.toml, sketch2sim, tests and tools, no docs): 958 passed, 2 failed, 24 errors.
+  - These are the same 26 tests as on the bed of the first wording (06:23 and 06:38). All of them need files under `docs` (bed limits).
+  - The three files are equal at d84b70b and at 7572d6de, so the overlay changes nothing else.
+
+**The review** (one agent on 2e8b109, 06:46 to 06:53; `RULES.md`, section 9): no blocker. Its points were fixed once in ad1ecf2d:
+- The waiver sentence of `basis.md` now says "a path from a fresh feed to a product that passes no unit twice". Before, it said only "a path from a fresh feed to a product", which every cycle that a feed reaches would meet.
+- `WALK_CAP` is read at the call, not bound as a default argument, so a test can lower it.
+- Three tests are added:
+  - a stream into a column feed lies on no once-through path but is no way out of its cycle, so the cycle takes the waiver;
+  - a stream into a unit that a member replaces drops out of the hints;
+  - a walk that reaches its cap at stage level writes the block with `tear_check.once_through`, source code, `call_id` null.
+- Its point on the rule goes to the advising session as a limit, not changed (below, Limits, first item). In the stand-in the quench and the fired heater's stack mark every stream of both cycles, so the check refuses nothing there. On a two-sided exchanger before a mixer, the stream just before the mixer is refused and costs a try.
+- Remarks, checked and kept:
+  - The walk is exact on parallel streams, on a self-loop and on a feed straight into a product unit.
+  - No tear gets both a waiver and a refusal, and a refused tear always has a hint.
+  - The cycle numbers are those of the user prompt.
+  - No reader of the choices breaks: the reviewer agent's known names take the string value "not completed" and skip list values.
+  - The waiver holds per tear: a tear on a cycle with no way out stands for all its cycles, as rule 4 reads.
+
+**The live check of the basis agent** (the message of 06:12, item 3): made at da2e270, the build that holds ad1ecf2d (call 20261204T065753Z-fd9bdd, 06:57:53 to 06:58:32). It was accepted on try 1, with no refused try and no waiver. Its three tears, 'P-101A/B return to V-101', S11 and S8, all lie on no once-through path (the block at the top of this note, about 07:00).
+
+**Limits.**
+- The IR joins every inlet of a unit to every outlet. A unit with two sides, such as a fired heater's fuel and stack or an exchanger's two sides, can give the walk a path that the plant does not have.
+  - That marks more streams than it should: a recycle stream can be refused, or its cycle can take the waiver (the stand-in's case).
+  - It never leaves a once-through stream unmarked.
+- On a cycle that takes the waiver, any tear that the other rules allow stands, even one that carries a fresh feed forward. The choice names the path it lies on.
+- Code does not check the fewest tears (as before).
+- In general, deciding whether a stream lies on such a path takes a search over paths; the cap guards it. On cs4 the walk takes 54 steps.
 
 ## The answered model and the response id: built and held (dea71f0; pushed as 202a9a3 on Fri 4 Dec, 00:29 UTC; amendment 57, 57.5; Thu 3 Dec, 23:18 to 23:34 UTC)
 
@@ -1122,6 +1396,8 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS17 | After the no-marker line of 23:31: pytest of the set on a bed of 6c86dca's tree and on this folder, and both failing-first checks under pytest. A3's format 2 pushed by path as a9d5022, its three files equal to 6c86dca's (the blob hashes of A-S3's review). The pushed commit is named for machine C's prompt audit (49.6, item 3) | bed of 6c86dca: 367 passed, 7 skipped; this folder: 387 passed, 7 skipped; A3 failing first: 12 failed, 18 passed; harness failing first: 20 failed, 42 passed | a9d5022; this note: 3361dbd |
 | RS18 | On Haochen's word ("Yes, push it", about 00:20) and after A-S3's GO (8c75795): the answered model and the response id pushed as a commit of its own, the two files and the patch id of dea71f0 (57.5, item 4 (d)); A-S3's verdict copied, with the stated limits R1 and R4; the line "for the next build"; R4 for P-S1 | this folder right before the push (00:28:29, no marker): 387 passed, 7 skipped, 0 failed; ruff clean | 202a9a3; this note: 9e07c2f |
 | RS19 | Amendment 61 (6da4cf3 holds 202a9a3): `C:\work\wt_b-s2_runs` moved to 6da4cf3; A1's live check of 57.5, item 4 (e), from it into `b-s2_a1_4` (the 10th of the 24): PASSED, all three conditions of 61.3, item 2; the top line for B-S1 and C-R (61.4, (a)); the folder's SHA-256 list | a dry run, then one live call accepted on try 1; the checks of the folder by a scratch script (`llm_answers.jsonl` one line with both fields; the record accepted; 26 keys as in `b-s2_a1_3`; the input equal to NG1 (c)'s) | this note and `progress/B-S2_b-s2_a1_4_sha256.json`: the commit that adds this row |
+| RS20 | The once-through tear check (amendment 75, 75.2): a tear is a recycle stream, with the walk and its cap, the waiver and basis.md's three sentences. Then its live check at da2e270 (call 20261204T065753Z-fd9bdd into `b-s2_basis_4`): PASSED | B-S2's set 396 passed, 7 skipped; failing first 7 failed; the bed: the 26 known limits; one review, its points fixed once; one live call, accepted on try 1 | ad1ecf2d; this note 7006e84e and 3d5de79b |
+| RS21 | The ranked tear check (the messages of about 06:46, item 3, and 07:05): the three keys, `tear_cuts_feed`, the rule text under the cap, basis.md's ranking sentences, and the stand-in layouts (a), (b) and (c); the answers to the reader's three points | B-S2's set 400 passed, 7 skipped; failing first 9 failed (ad1ecf2d's code) and 4 failed (the fixes, on fe4acbb's code); the bed: the same 26 known docs-path failures and errors, nothing new (965 passed); one review, its points fixed once | 8bdf6f2c; this note: the commit that adds this row |
 
 ## Next step
 
@@ -1728,7 +2004,7 @@ None. This stream never starts HYSYS and opens no `.hsc`.
 
 ## Live model calls
 
-Count: **20**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
+Count: **21**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
 
 1. Wed 2 Dec 14:52:03, `L0`, `logs\notes_A\b-s2_L0`, `20261202T145203Z-07278a`, 1 try, accepted (section "L0").
 2. Wed 2 Dec 14:59:24, `A2`, `logs\notes_A\b-s2_a2_1`, `20261202T145924Z-42049d`, 1 try, accepted (section "live_check a2").
@@ -1750,6 +2026,7 @@ Count: **20**. Each line: time (UTC), agent, check folder, call id, tries, outco
 18. Thu 3 Dec 19:04:36, `A1` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a1_3`, `20261203T190436Z-2899c8`, 1 try, accepted (same section).
 19. Thu 3 Dec 19:04:37, `A3` on `gpt-6.2-astra` (NG1 (c), b8e6c0f), `logs\notes_A\b-s2_a3_2`, `20261203T190437Z-5bd7ac`, 1 try, accepted (same section).
 20. Fri 4 Dec 01:04:13, `A1` on `gpt-6.2-astra` (the live check of 202a9a3, build 6da4cf3; amendment 61, 61.3), `logs\notes_A\b-s2_a1_4`, `20261204T010413Z-6afdd5`, 1 try, accepted; the first call with a line in `agents/llm_answers.jsonl`, whose `answered_model` reads `gpt-6.2-astra` (the top of this note). The 10th of the 24 agent-check calls.
+21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs\notes_A\b-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
 
 ## Proposed PARTS lines
 
@@ -1798,6 +2075,43 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's message received at about 07:25 on Fri 4 Dec**: received.
+  - 8bdf6f2c is taken for the next build. The three answers to its reader's points stand as given and go into the amendment in B-S2's words:
+    - no difference from D0 can be reached with today's types;
+    - ranking first on one cycle is enough;
+    - added outlets can only add once-through paths.
+  - Layout (c) is settled: a return into a two-sided exchanger takes a Recycle and cuts no unit off, so the ranking chooses it. Where only the feed-side stream takes one, the check accepts it and records `tear_cuts_feed`. That record is the sign to look for in a run, and the note says where a reader of a run folder finds it.
+  - Its word for ONE live check of the ranking, from the next build, on the same stored input as today's check. It should show the agent's first answer refused on the gas line, the problem line it then sees, and the second try.
+    - The advising session names the build when it is made: a night build, since A-S1's marker rises at about 07:40.
+    - The check is no HYSYS run, so it does not wait for the build's suite reading.
+    - The line: the tries, the problem line as the agent saw it, the tears by their units, and what `tear_cuts_feed` recorded.
+  - Until then nothing is owed. No pytest on machine A from its start message to A-S1 until A-S1's marker falls (about 11:15).
+- **The advising session's messages of about 06:57, 07:05 and 07:06 on Fri 4 Dec**: received.
+  - About 06:57: "THE BUILD IS da2e270". It asks for the live check of the basis agent from that build, with a line before 07:35: the tries, whether the answer was accepted, where each tear lies, the waiver, and the problem line if refused. Made from 06:57 to 06:58, and passed (the block of about 07:00 at the top of this note).
+  - About 07:05: "build it as specified, ALL units count". It accepts that on the bench the gas tear moves from before the recycle compressor to after it. No other count.
+    - The third try runs from da2e270.
+    - Item 3: the note says which streams of layout (c) take a Recycle under the present rules, and names the limit if only the feed-side stream takes one.
+    - Item 4: pytest is free on machine A until its start message to A-S1, planned for about 07:40. On a word before 07:38 it holds that message until 07:45 at the latest. What is not tested by then is pushed under the block "Pushed without a test run on machine A".
+    - Item 5: the live check is taken and stands in amendment 77.
+  - About 07:06: its reader on the tear check at da2e270: "go, no blocker". It gives three points for the ranking build:
+    1. judge the port that a tear enters, as D0 does;
+    2. a tear allowed on every cycle that it cuts, or why one cycle is enough;
+    3. the outlets that D0 adds.
+  - All three are answered in the section "The ranked tear check".
+- **The advising session's messages of about 06:05, 06:12, 06:30, 06:44 (withdrawn) and 06:46 on Fri 4 Dec, and amendments 74 and 75** (`sprint/dec7` at 6b302c0 and 587582d; read at about 06:37): received.
+  - About 06:05 (74.3): the task. A general check at stage basis that no tear cuts a fresh feed off from the process, for the build cut at 07:15. Only B-S2's three files change. Stand-in tests, one review agent, and one live check if the budget allows. Push on the advising session's line.
+  - About 06:12: the push line.
+    - Push when the stand-in tests have passed and the review agent's points are fixed once, by 07:15, without a further line; then "B-S2 PUSHED" with the commit.
+    - The waiver is accepted.
+    - The live check runs from `C:\work\wt_b-s2_runs` moved to the build that it names, with one line before 07:55: the tries, whether the answer was accepted, and whether every tear lies on a stream that returns into its loop. If the agent is not accepted, or keeps a tear that cuts a feed off, the third try does not start from that build without its word.
+    - `STRUCTURE.md` gains its sentence only after Haochen's word (74.3, item 4).
+  - About 06:30 (75.2, ruled at night): the rule is corrected. No tear may lie on a once-through path. The message gives the walk with a cap, the problem line, the waiver, basis.md's three sentences and four stand-in cases; 07:30 is acceptable.
+  - About 06:44: keep both steps of the first wording for this push. WITHDRAWN by the message of about 06:46 ("Our lines crossed").
+  - About 06:46: continue with the once-through rule and push by 07:30. The cut of the build waits until 07:30.
+    - The next build comes after the live check: a local branch, stand-in tests, one review, pushed without a further line.
+    - In it, the once-through test is the first key. Then come the fewest units cut off and the fewest pairs of a unit and a fresh feed, on every cycle. Where a cycle has no unmarked stream, all its streams that take a Recycle are ranked, which replaces the waiver's "the agent's tear stands".
+    - The three layouts of the message of 06:44, point 4, are that build's tests; its points 1 and 2 are void.
+  - The messages of 06:12 and 06:30 reached B-S2 at 06:42, after its turn of 06:05 had ended.
 - **The advising session's message received at about 05:58 on Fri 4 Dec, and amendment 73** (`sprint/dec7` at a28d38a, pushed 05:57:44; read at about 05:59): received.
   - "THE NEXT MARKER ON MACHINE A COMES AT ABOUT 08:00, NOT AT 06:15; pytest is free on machine A until my line." A-S1's bench search is held for the build for the third try of whole cs4, whose suite needs machine A without a marker (cut 07:15, suite until about 08:00; 73.3, items 2 and 3; 73.4, item 8).
   - The build d84b70b, with the planned restart, is read: no new failure and no new error against a34da17 (10712 passed, the same 24 names fail; 73.2). No file of the model client or of A1 to A3 differs (73.1, item 3).
