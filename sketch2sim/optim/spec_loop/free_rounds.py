@@ -60,6 +60,12 @@ from .values_agent import answer_conflict, citation_problems
 from .writer import Door, DoorItem
 
 MENU = ("write", "call_step", "reset", "set_cap", "stop")
+LOOP_SLOTS = ("final_purity",)
+"""The template slots that a free round's ``write`` may not name (amendment 82,
+82.4, (p2)): a column's final purity is the loop's slot, not the builder's; the
+column step's final half writes it (the ramp's goals, then the sheet's purity), and
+the column's pass test reads the goal that stands. The prompt's ``slots`` leave them
+out."""
 STEPS = ("reaction", "column", "recycle")
 BUILDER = "builder"
 CALL_LIMIT = 40
@@ -67,8 +73,20 @@ CALL_LIMIT = 40
 stage (amendment 10, item 9.1; ``RULES.md``, section 9): the cap of :func:`call_limit`
 until Haochen's word (amendment 31, 31.5)."""
 HISTORY_SHOWN = 12
-"""The free-round prompt's ``history`` shows at most this many of the part's latest
-actions (request 8, answered by amendment 62, 62.11, item 2)."""
+"""The free-round prompt's ``history`` shows at most this many of the part's actions
+(request 8, answered by amendment 62, 62.11, item 2): the first and the latest
+(:func:`shown_history`)."""
+
+
+def shown_history(history: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The free-round prompt's ``history``: the part's latest actions, at most
+    :data:`HISTORY_SHOWN`, with its first one always among them, the part's own action
+    by code (``start``, with a step's parameters), so that the fixed action's start
+    parameters stay in the builder's view however many rounds follow (amendment 82,
+    82.4, item 8)."""
+    if len(history) <= HISTORY_SHOWN:
+        return [dict(h) for h in history]
+    return [dict(history[0]), *(dict(h) for h in history[-(HISTORY_SHOWN - 1) :])]
 
 
 def call_limit(
@@ -290,6 +308,11 @@ class Slots:
                 f"{entry.get('slot_id')!r}: no slot of the case (a write on a member with no"
                 " template slot is refused: STRUCTURE.md, section 12, point 6)"
             ]
+        if inst.slot.name in LOOP_SLOTS:
+            return None, [
+                f"{entry.get('slot_id')!r}: a column's final purity is not the"
+                " builder's slot: the column step's final half writes it"
+            ]
         value = (
             entry.get("values")
             if entry.get("values") is not None
@@ -444,7 +467,8 @@ class FreeRounds:
     """The part's record of its actions since it began, one entry each: the round, the
     action, who took it (``by``), what it named and whether the part passed after it
     (request 8, answered by amendment 62, 62.11, item 2). The free-round prompt shows
-    the latest :data:`HISTORY_SHOWN` as ``history``."""
+    :data:`HISTORY_SHOWN` of them as ``history``, the first always among them
+    (:func:`shown_history`)."""
     kept: Any = None
     """The record of the part's last step call whose step ran (its result is not
     empty): the prompt shows it as ``last_step_result`` while the last action is another
@@ -531,10 +555,21 @@ class FreeRounds:
                 n += 1
                 path = folder / f"{stem}_{n}.hsc"
         shutil.copy2(self.work_case, path)
+        # a name saved again moves to the end: the reset target is the last one saved
+        # (:meth:`reset_target`; the review of amendment 82, 82.4, (p1) to (p3), note 2)
+        self.checkpoints.pop(name, None)
         self.checkpoints[name] = path
         self.changed = None
         self.log("checkpoint", {"name": name, "path": str(path)})
         return Path(path)
+
+    def reset_target(self) -> str | None:
+        """The one checkpoint that a reset of a free round may go to: the last one saved,
+        the checkpoint of the last part that passed (``d0`` before any part passed;
+        :meth:`checkpoint`). A reset to an earlier one is refused (amendment 82, 82.4,
+        (p3)): it would take back what the later parts built, and their pass tests are
+        not read again."""
+        return list(self.checkpoints)[-1] if self.checkpoints else None
 
     def reset(self, name: str, *, why: str | None = None) -> None:
         """The working case becomes a copy of the checkpoint: close, copy, open, each
@@ -656,10 +691,20 @@ class FreeRounds:
                 problems += table.checks.get(step, lambda _p: [])(params)
                 checked.update(step=step, params=params)
         elif action == "reset":
-            name = parsed.get("checkpoint")
+            # a reset goes no further back than the checkpoint of the last part that
+            # passed: an earlier one would take back what the parts after it built,
+            # which their pass tests do not read again (amendment 82, 82.4, (p3))
+            name, last = parsed.get("checkpoint"), self.reset_target()
             if name not in self.checkpoints:
                 problems.append(
-                    f"checkpoint {name!r} does not exist ({sorted(self.checkpoints)})"
+                    f"checkpoint {name!r} does not exist; a reset goes to {last!r}, the"
+                    " checkpoint of the last part that passed (d0 before any part"
+                    " passed)"
+                )
+            elif name != last:
+                problems.append(
+                    f"checkpoint {name!r} lies behind {last!r}, the checkpoint of the"
+                    " last part that passed: a reset goes no further back"
                 )
             checked["checkpoint"] = name
         elif action == "set_cap":
@@ -727,13 +772,18 @@ class FreeRounds:
             "status": status,
             "last_result": shown,
             "last_step_result": kept,
-            "history": [dict(h) for h in self.history[-HISTORY_SHOWN:]],
-            "checkpoints": sorted(self.checkpoints),
+            "history": shown_history(self.history),
+            # the one checkpoint that a reset may go to (82.4, (p3))
+            "checkpoints": [c for c in [self.reset_target()] if c is not None],
             "steps": sorted(table.steps),
             "step_params": {
                 s: table.help[s] for s in sorted(table.steps) if s in table.help
             },
-            "slots": sorted(self.slots.by_id),
+            "slots": sorted(
+                i
+                for i, inst in self.slots.by_id.items()
+                if getattr(getattr(inst, "slot", None), "name", None) not in LOOP_SLOTS
+            ),
         }
         if self.slots.composition_order:
             # the order of a composition's values, which carry no names (as in round 0)
@@ -865,7 +915,7 @@ class FreeRounds:
         began = self.clock()
         out: Sequence[Any] = ({}, False)
         fatal: BaseException | None = None
-        self.calling = {"by": by, "call_id": call_id}
+        self.calling = {"by": by, "call_id": call_id, "part": part}
         try:
             out = self.table(part).steps[step](params)
         except SessionError as exc:

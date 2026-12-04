@@ -201,8 +201,9 @@ def test_a_step_call_that_runs_replaces_the_kept_result(tmp_path):
 
 def test_the_history_shows_at_most_the_latest_actions(tmp_path):
     """The same action again and again (here a reset to the same checkpoint) stands in
-    the history once for each round, the oldest dropped beyond :data:`HISTORY_SHOWN`.
-    The part's first round already shows the part's start."""
+    the history once for each round, the oldest dropped beyond :data:`HISTORY_SHOWN`
+    but the part's start, which stays first (amendment 82, 82.4, item 8). The part's
+    first round already shows the part's start."""
     n = fr.HISTORY_SHOWN + 3
     again = _answer("reset", checkpoint="d0")
     harness = Harness([[again]] * n + [[_answer("stop")]])
@@ -212,7 +213,10 @@ def test_the_history_shows_at_most_the_latest_actions(tmp_path):
     assert not result.solved and len(harness.made) == n + 1
     shown = harness.made[-1]["prompt"]["history"]
     assert len(shown) == fr.HISTORY_SHOWN
-    assert [h["round"] for h in shown] == list(range(n - fr.HISTORY_SHOWN + 1, n + 1))
+    assert shown[0] == {"round": 0, "action": "start", "by": "code", "passed": False}
+    assert [h["round"] for h in shown[1:]] == list(
+        range(n - fr.HISTORY_SHOWN + 2, n + 1)
+    )
     assert shown[-1] == {
         "round": n,
         "action": "reset",
@@ -225,6 +229,35 @@ def test_the_history_shows_at_most_the_latest_actions(tmp_path):
         {"round": 0, "action": "start", "by": "code", "passed": False}
     ]
     assert first["last_step_result"] is None
+
+
+def test_the_fixed_actions_parameters_stay_in_the_history(tmp_path):
+    """Amendment 82, 82.4, item 8: the part's own action by rule, a step call, stays the
+    history's first entry with its parameters, however many rounds follow."""
+    n = fr.HISTORY_SHOWN + 2
+    again = _answer("reset", checkpoint="d0")
+    harness = Harness([[again]] * n + [[_answer("stop")]])
+    world = _make(tmp_path, agent=harness)
+    world.engine.part_steps = {
+        "reaction": fr.StepTable(
+            {"reaction": lambda params: ({"made_up": 1}, False, None)}
+        )
+    }
+    part = fr.Part(
+        "reaction",
+        lambda: world.engine.call_step(
+            "reaction", {"trial_budget": 3}, "reaction", by="rule", call_id=None
+        ),
+        lambda last: (False, {}),
+    )
+    result = world.engine.run([part])
+    assert not result.solved and len(harness.made) == n + 1
+    shown = harness.made[-1]["prompt"]["history"]
+    assert len(shown) == fr.HISTORY_SHOWN
+    start = shown[0]
+    assert (start["round"], start["action"], start["by"]) == (0, "start", "rule")
+    assert start["step"] == "reaction" and start["params"] == {"trial_budget": 3}
+    assert [h["action"] for h in shown[1:]] == ["reset"] * (fr.HISTORY_SHOWN - 1)
 
 
 def test_a_step_call_that_reports_nothing_leaves_the_kept_result(tmp_path):
@@ -381,7 +414,7 @@ def test_the_builders_instructions_name_the_record_and_the_kept_result():
     for key in ("history", "last_step_result"):
         assert f"`{key}`" in text
     assert "why its sizing search ended" in text
-    assert not re.search(r"\d", re.sub(r"[Rr]ound 0", "", text))
+    assert not re.search(r"\d", re.sub(r"[Rr]ound 0|`d0`", "", text))
 
 
 def test_the_prompt_stays_json_with_the_record(tmp_path):

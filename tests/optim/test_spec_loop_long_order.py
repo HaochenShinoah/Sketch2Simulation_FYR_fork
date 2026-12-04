@@ -569,7 +569,8 @@ def test_the_long_order_builds_every_part_in_its_order(long_chain):
     start, final = steps[2], steps[5]
     assert start["result"]["active_pair"] == ["reflux_ratio", "distillate_rate"]
     assert final["result"]["active_pair"] == ["purity", "reflux_ratio"]
-    assert final["params"] == start["params"]
+    # column_final's own action names its half (the review of (p4) to (p7), must-fix 1)
+    assert final["params"] == {**start["params"], "half": "final"}
     # both Recycles end active and converged in the case
     fake = long_chain.fake
     assert all(not fake.units[n]["puts"]["IsIgnored"] for n in RECYCLES)
@@ -1055,18 +1056,18 @@ def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
 def test_the_halves_of_the_column_step_that_each_part_offers():
     """From ``column_start`` on each part of the long order offers step ``column``: the
     start half before ``column_final``, where the column stands on its start pair, and
-    from ``column_final`` on the final half and ``both`` (which ends on the final pair),
-    the final first (the half of a call that names none); the short order's parts are
-    not of this table."""
+    from ``column_final`` on ``both`` (which ends on the final pair) and the final
+    half, ``both`` first (the half of a call that names none: amendment 82, 82.4,
+    (p4)); the short order's parts are not of this table."""
     order = stage.order_of_parts(beds=True, without=("RCY-1",), through=("RCY-2",))
     assert stage.column_halves_offered(order) == {
         "column_start": ("start",),
         "open_loop": ("start",),
         "recycle:RCY-1": ("start",),
         "reaction_resize": ("start",),
-        "column_final": ("final", "both"),
-        "recycle:RCY-2": ("final", "both"),
-        "reaction_closed": ("final", "both"),
+        "column_final": ("both", "final"),
+        "recycle:RCY-2": ("both", "final"),
+        "reaction_closed": ("both", "final"),
     }
     assert stage.column_halves_offered(stage.order_of_parts(beds=True)) == {}
 
@@ -1163,7 +1164,7 @@ def test_a_part_after_column_start_puts_the_column_back_on_an_easy_pair(long_cha
     # column stands on its pair): the rule's last column call takes its parameters
     by_rule = [s for s in _steps(out) if s["step"] == "column" and s["by"] == "rule"]
     own = {k: v for k, v in mine[0]["params"].items() if k != "half"}
-    assert by_rule[-1]["params"] == own
+    assert by_rule[-1]["params"] == {**own, "half": "final"}  # its own half named
 
 
 def _column_answer(
@@ -1204,6 +1205,44 @@ def _column_answer(
         }
 
     return answer
+
+
+def test_a_builders_call_that_names_no_half_runs_both_from_column_final_on(long_chain):
+    """Amendment 82, 82.4, (p4), and the review of (p4) to (p7), should-fix 5: in part
+    ``recycle:RCY-2`` (after ``column_final``) a builder's call of step ``column`` that
+    names no half runs ``both``: the start half on the call's start pair and goals, then
+    the final half, so that the column ends converged on the final pair and the result
+    names nothing that was not written. The fixed actions name their halves, so that
+    call is the run's one column step of half ``both``."""
+    long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
+    calls = []
+
+    def raise_the_cap(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": "RCY-2",
+            "value": 150,
+        }
+
+    harness = stage_tests.Harness(
+        free=[_column_answer(long_chain, calls, None), raise_the_cap]
+    )
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
+    (mine,) = [s for s in _steps(out) if s["by"] == "builder" and s["step"] == "column"]
+    assert "half" not in mine["params"] and mine["ok"] is True
+    assert mine["result"]["final_pair_active"] is True
+    assert "not_written" not in mine["result"] and "final_half" not in mine["result"]
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves.count("both") == 1 and halves[0] == "start"
+    assert "final" in halves[1 : halves.index("both")]
 
 
 def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chain):
@@ -1251,8 +1290,8 @@ def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chai
     assert code == command.EXIT["ok"], log[-8:]
     assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
     assert calls[0]["step_params"]["column"]["half"] == {
-        "one of": ["final", "both"],
-        "when left out": "final",
+        "one of": ["both", "final"],
+        "when left out": "both",
         "final": stage.HALF_HELP["final"],
         "both": stage.HALF_HELP["both"],
     }
@@ -1260,7 +1299,7 @@ def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chai
     assert start is None and no_purity is None
     start_problems, purity_problems = (p for _, p in refused)
     assert any(
-        "half is one of ['final', 'both'] in part recycle:RCY-2" in p
+        "half is one of ['both', 'final'] in part recycle:RCY-2" in p
         for p in start_problems
     )
     assert any(
@@ -1317,7 +1356,8 @@ def test_a_stop_of_the_column_start_rule_opens_the_free_rounds_of_column_start(
     assert (
         by_rule[0]["params"] == {} and by_rule[0]["error"]["code"] == "no_top_pressure"
     )
-    assert by_rule[-1]["params"] == mine[0]["params"] and by_rule[-1]["ok"]
+    assert by_rule[-1]["params"] == {**mine[0]["params"], "half": "final"}
+    assert by_rule[-1]["ok"]
 
 
 def test_the_builders_instructions_name_the_half_of_the_column_step():
@@ -1427,6 +1467,74 @@ def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
     assert (ramp["done"], ramp["left_on"], ramp["set_back"]) == (0, START, True)
     assert ramp["failed_at"] == column_step.ramp_goals(START, ramp["target"], 4)[0]
     assert fake.specs[_purity_spec(fake)]["goal"] == START
+    # the column step's first named stop stays in the unsolved run's result (82.4,
+    # item 8)
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (column_step.RAMP_STOPPED, "column_final")
+
+
+def test_a_part_after_column_final_takes_the_columns_whole_test(
+    long_chain, monkeypatch
+):
+    """Amendment 82, 82.4, (p1): a part after ``column_final`` takes the column's
+    whole test, the degrees of freedom and the products among it. Here the column
+    reads one degree of freedom left once RCY-2 is closed (made up, in the
+    stand-in's reads), so part ``recycle:RCY-2`` fails on the column though its
+    final pair is active with the sheet's purity as its goal."""
+    steps = long_chain.recycle_steps
+    close = steps.close
+    closed = []
+
+    def closes(block, d0_record, params, **kw):
+        result = close(block, d0_record, params, **kw)
+        if params.get("recycle") == "RCY-2":
+            closed.append(True)
+        return result
+
+    steps.close = closes
+    reads = column_step.column_state
+
+    def state(lookup, case, **kw):
+        out = reads(lookup, case, **kw)
+        return {**out, "degrees_of_freedom": 1} if closed else out
+
+    monkeypatch.setattr(column_step, "column_state", state)
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    passes = stage_tests._passes(long_chain)
+    rcy2 = [e for e in passes if e["part"] == "recycle:RCY-2"]
+    assert rcy2 and rcy2[0]["passed"] is False
+    detail = rcy2[0]["detail"]
+    assert detail["column_degrees_of_freedom"] == 1
+    assert detail["column_final_pair_active"] is True
+    assert detail["column_purity_goal_is_sheet"] is True
+
+
+def test_the_save_fails_a_built_case_with_a_recycle_left_ignored(
+    long_chain, monkeypatch
+):
+    """The review of amendment 82, 82.4, (p1) to (p3), note 4: every part passed, the
+    case's status reads solved and the column holds its purity, but a Recycle reads
+    ignored at the save (made up: put back behind the parts' backs): the loop ends
+    unsolved under its own name, with that Recycle as read, and no built case is
+    saved."""
+
+    def at_save(lookup, plan):
+        long_chain.fake.units["RCY-1"]["puts"]["IsIgnored"] = True
+        return None
+
+    monkeypatch.setattr(stage, "unsolved_at_save", at_save)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"], stage_tests._log(long_chain.folder)[-6:]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["solved"] is False
+    assert result["stop_reason"] == stage.RECYCLE_OPEN_AT_SAVE
+    [left] = result["unsolved"]["recycles"]
+    assert left["recycle"] == "RCY-1" and left["ignored"] is True
+    end = stage_tests._loop_end(long_chain)
+    assert end["solved"] is False and end["stop_reason"] == stage.RECYCLE_OPEN_AT_SAVE
+    assert not (out / "built.hsc").exists()
 
 
 def test_a_part_after_column_final_fails_where_the_purity_goal_is_not_the_sheets(

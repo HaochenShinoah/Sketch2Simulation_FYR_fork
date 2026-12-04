@@ -1024,6 +1024,73 @@ def test_a_step_that_the_door_refuses_is_not_written_and_stops_the_ramp(monkeypa
     assert record["result"]["converged"] is True
 
 
+def test_a_call_of_both_whose_start_half_fails_says_its_final_half_did_not_run():
+    """Amendment 82, 82.4, item 8: where the start half of a call of ``both`` does not
+    converge (made up: a column that converges on no pair), the final half does not run,
+    and the result says so."""
+
+    class _NoStart(_StepColumn):
+        def Run(self):  # noqa: N802 - the COM name
+            super().Run()
+            self.CfsConverged = False
+
+    column, lookup, case, door, events, out = _setup(make=_NoStart)
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="both")
+    assert record["ok"] is False and record["error"] is None
+    assert record["result"]["final_half"] == cs.FINAL_NOT_RUN
+    assert record["result"]["final_pair_active"] is False
+
+
+def test_a_call_of_both_whose_start_half_stops_says_its_final_half_did_not_run():
+    """The review of 82.4, (p4) to (p7), should-fix 3 and note 8: where the start half of
+    a call of ``both`` stops by name (made up: no condenser temperature for a partial
+    condenser) or fails (a made-up COM error of the run), the final half does not run,
+    and the result and the step's log line say so; a stop of the final half alone, or
+    of a call that ran its final half, carries no such word."""
+    column, lookup, case, door, events, out = _setup()
+    params = {k: v for k, v in PARAMS.items() if k != "condenser_temperature_C"}
+    seen = []
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        params,
+        purity=0.99,
+        half="both",
+        log=lambda e, r: seen.append((e, r)),
+    )
+    assert record["error"]["code"] == "condenser_temperature_unknown"
+    assert record["result"]["final_half"] == cs.FINAL_NOT_RUN_STOP
+    [line] = [r for e, r in seen if e == "column_step"]
+    assert line["half"] == "both" and line["final_half"] == cs.FINAL_NOT_RUN_STOP
+
+    column, lookup, case, door, events, out = _setup()
+
+    def com_error():
+        raise OSError(-2147467259, "Unspecified error")
+
+    column.Run = com_error
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="both")
+    assert record["error"]["class"] == "OSError"
+    assert record["result"]["final_half"] == cs.FINAL_NOT_RUN_STOP
+
+    column, lookup, case, door, events, out = _ramped()
+    record = _final(door, lookup, case)
+    assert "final_half" not in (record["result"] or {})
+
+
+def test_the_steps_log_line_names_the_half_that_ran_and_not_written():
+    """Amendment 82, 82.4, (p6): the step's log line names the half that ran and,
+    for the final half, the values of the call that it did not write."""
+    column, lookup, case, door, events, out = _ramped()
+    seen = []
+    _final(door, lookup, case, log=lambda e, r: seen.append((e, r)))
+    [line] = [r for e, r in seen if e == "column_step"]
+    assert line["half"] == "final" and line["not_written"] == STOPPED_NAMES
+    assert line["ok"] is True
+
+
 def test_the_ramp_stops_before_a_step_that_the_time_left_does_not_hold():
     """Each step, with the set back that it may need, must hold within the time left
     before the deadline (the stage counts the switch alone); where it does not, the half
@@ -1104,6 +1171,35 @@ def test_the_column_state_reads_the_purity_goal_only_on_the_final_pair():
     assert state["purity_goal"] == 0.99 and state["purity_goal_is_sheet"] is True
     assert cs.column_state(lookup, case, purity=0.98)["purity_goal_is_sheet"] is False
     assert "purity_goal" not in cs.column_state(lookup, case)
+
+
+def test_the_help_says_the_final_pairs_other_goal_keeps_the_start_halfs():
+    """Amendment 82, 82.4, (p5): the help of the final half and the builder's
+    instructions say that the final pair's other specification keeps the goal that
+    the start half gave it, and where the ramp shows the purity read at the
+    converged start and the goals written."""
+    from sketch2sim.optim.spec_loop import stage
+
+    text = (Path(cs.__file__).parent / "instructions" / "builder.md").read_text(
+        encoding="utf-8"
+    )
+    said = "the final pair's other specification keeps the goal that the start half"
+    assert said in text and said in stage.HALF_HELP["final"]
+    assert "(from)" in stage.HALF_HELP["final"]
+    assert "(goals)" in stage.HALF_HELP["final"]
+
+
+def test_the_builders_instructions_say_reaction_closed_ends_on_a_reaction_call():
+    """Amendment 82, 82.4, (p7): one clause of the builder's instructions says that
+    part ``reaction_closed`` passes on a call of step ``reaction``, so that call comes
+    last; it also reads the column and the Recycles (the review of (p4) to (p7), note
+    6)."""
+    text = (Path(cs.__file__).parent / "instructions" / "builder.md").read_text(
+        encoding="utf-8"
+    )
+    [line] = [x for x in text.splitlines() if "`reaction_closed`" in x]
+    assert "fails until a call of `reaction` comes last again" in line
+    assert "with the column and the Recycles as they then stand" in line
 
 
 def test_the_builders_instructions_name_the_ramps_stop_and_its_result():

@@ -1042,6 +1042,50 @@ def unsolved_at_save(lookup: Lookup, plan: CasePlan) -> dict[str, Any] | None:
     return None if report.solved else report.record()
 
 
+PURITY_INACTIVE_AT_SAVE = "purity_inactive_at_save"
+"""The stop reason when every part passed and the case's status reads solved, but
+the column's purity specification, which the sheet asks, is not active just before
+``built.hsc`` would be saved (amendment 82, 82.4, (p1))."""
+
+
+def purity_inactive_at_save(lookup: Lookup, case: CaseObjects) -> dict[str, Any] | None:
+    """None when the column's purity specification reads active just before
+    ``built.hsc`` is saved; else its name with the active ones, or the read's error
+    (amendment 82, 82.4, (p1): the sheet of the spec loop asks a purity,
+    ``sheet.product``). It reads the active specifications alone, so that a column that
+    cannot be read fails with the read's error, not as a column with none active
+    (:func:`column_step.column_state` keeps no error: the review of (p1) to (p3), note
+    3)."""
+    name = case.spec_names.get("purity")
+    try:
+        active = list(active_specs(lookup, case.column))
+    except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+        return {"read_error": f"{type(error).__name__}: {error}"}
+    if name is not None and name in active:
+        return None
+    return {"purity_spec": name, "active_specs": sorted(active)}
+
+
+RECYCLE_OPEN_AT_SAVE = "recycle_open_at_save"
+"""The stop reason when every part passed, the case's status reads solved and the
+column holds its purity, but a Recycle does not read converged and active just before
+``built.hsc`` would be saved: in an order that ends at ``column_final`` no part after it
+reads the Recycles, so a write of its free rounds could leave one open (the review of
+amendment 82, 82.4, (p1) to (p3), note 4)."""
+
+
+def recycles_open_at_save(reads: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
+    """None when every Recycle of the long order (:func:`recycle_reads`) reads converged
+    and not ignored just before ``built.hsc`` is saved; else those that do not, as read,
+    a read that failed among them."""
+    left = [
+        dict(r)
+        for r in reads
+        if r.get("state") != step_calls.CONVERGED or r.get("ignored") is not False
+    ]
+    return {"recycles": left} if left else None
+
+
 def tee_products(case: CaseObjects) -> dict[str, tuple[str, ...]]:
     """Each tee's products in the order of D0's record (``UnitObjects.products``), the
     order in which the fill and the builder are shown a tee's ``splits``: the door checks
@@ -1307,16 +1351,21 @@ def keys_of(
 
 
 HALF_HELP = {
-    "start": "puts the column on the start pair and the start goals of this call and"
-    " runs it: a way back to an easy pair",
+    "start": "puts the column on the start pair and the start goals of this call,"
+    " clears the column's estimates and runs it: a way back to an easy pair",
     "final": "switches the column to the final pair from where it stands: first at the"
     " purity that the converged column reads, then in steps to the sheet's purity, each"
     " run from the last converged state; a step that does not converge stops the call"
     f" as {column_step.RAMP_STOPPED}, the column set back on its last converged state"
-    " and run once more; the result says whether it converged there",
-    "both": "puts the column on the start pair and the start goals of this call, runs"
-    " it and, once it has converged, switches it to the final pair as final does: a way"
-    " back to an easy pair that ends on the final pair",
+    " and run once more; the result says whether it converged there; the final"
+    " pair's other specification keeps the goal that the start half gave it; the"
+    " result's ramp shows the purity read at the converged start (from) and the"
+    " goals planned for its steps (goals), or why it made none (skipped)",
+    "both": "puts the column on the start pair and the start goals of this call, clears"
+    " the column's estimates, runs it and, once it has converged, switches it to the"
+    " final pair as final does: a way back to an easy pair that ends on the final pair;"
+    " where the start half does not converge or stops, the result's final_half says"
+    " that the final half did not run",
 }
 """What the builder's prompt shows of each half of step ``column`` where the step takes
 ``half`` (:func:`column_halves_offered`; amendment 76, 76.4, item 2 (b); the ramp of
@@ -1327,8 +1376,9 @@ def column_halves_offered(order: Sequence[str]) -> dict[str, tuple[str, ...]]:
     """The halves of step ``column`` that each part of the long order offers the builder
     (``STRUCTURE.md`` 6.1 and 6.3): ``column_start`` its start half; each later part
     before ``column_final`` the start half too, since the column stands on its start
-    pair until then; ``column_final`` and each part after it the final half and
-    ``both``, the final first (the half of a call that names none). So wherever the
+    pair until then; ``column_final`` and each part after it ``both`` and the final
+    half, ``both`` first: a call that names no half runs both (amendment 82, 82.4,
+    (p4)). So wherever the
     column can stop converging after ``column_start``, a call can put it back on an easy
     pair (amendment 76, 76.4, item 2 (b)). From ``column_final`` on that way back is
     ``both``, which ends on the final pair, and never the start half alone: the parts
@@ -1342,7 +1392,7 @@ def column_halves_offered(order: Sequence[str]) -> dict[str, tuple[str, ...]]:
     final_at = after.index("column_final") if "column_final" in after else len(after)
     offered: dict[str, tuple[str, ...]] = {"column_start": ("start",)}
     for i, name in enumerate(after):
-        offered[name] = ("start",) if i < final_at else ("final", "both")
+        offered[name] = ("start",) if i < final_at else ("both", "final")
     return offered
 
 
@@ -2498,6 +2548,17 @@ def run_loop_stage(
         estimates = {uid: step_calls.COLD_SEED_ANSWER for uid in plan.places}
         seeded: dict[str, Any] = {}  # round 0's last seed: its record and reset count
         start_call: dict[str, Any] = {}  # the last call of the column's start half
+        # the column step's first named stop in each part: an unsolved run's result
+        # keeps the one of the part where the run ended, though it ended on another
+        # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
+        first_column_stops: dict[str, dict[str, Any]] = {}
+
+        def note_column_stop(error: Any, part: str) -> None:
+            if isinstance(error, Mapping) and error.get("class") == "stop":
+                first_column_stops.setdefault(
+                    part,
+                    {"code": error.get("code"), "part": part, "round": rounds.round_},
+                )
 
         def round0_action() -> Any:
             # the case is D0's (at the start, or after a reset to the checkpoint d0)
@@ -2608,6 +2669,7 @@ def run_loop_stage(
                     "column_cannot_start",
                     {"part": part, "code": code, "feed": result["feed"]},
                 )
+                note_column_stop({"class": "stop", "code": code}, part)
                 return rounds.note_step(
                     "column",
                     {},
@@ -2829,6 +2891,9 @@ def run_loop_stage(
                     raise (SessionTimeout if timeout else SessionError)(
                         str(error.get("text"))
                     )
+                # under the part the call is made in: in the short order the column's
+                # table serves every part (note 9)
+                note_column_stop(error, str(rounds.calling.get("part") or part))
                 return dict(record.get("result") or {}), bool(record.get("ok")), error
 
             return call
@@ -2927,8 +2992,10 @@ def run_loop_stage(
 
         def column_final_action() -> Any:
             # the final half on the parameters of the start half's last call where the
-            # column stands on its pair, else on the rule's
-            params = start_params() or dict(column_params)
+            # column stands on its pair, else on the rule's; the half named, since from
+            # column_final on a call that names none runs both (82.4, (p4); the review
+            # of (p4) to (p7), must-fix 1)
+            params = {**(start_params() or dict(column_params)), "half": "final"}
             return rounds.call_step(
                 "column", params, "column_final", by="rule", call_id=None
             )
@@ -2943,6 +3010,8 @@ def run_loop_stage(
                     **(given or column_params),
                     "iteration_cap": column_cap(defaults, final=True),
                 }
+                if part == "column_final":  # its own half, as its action (must-fix 1)
+                    raised["half"] = "final"
                 return rounds.call_step(
                     "column", raised, part, by="fallback", call_id=None
                 )
@@ -2973,15 +3042,12 @@ def run_loop_stage(
             ok = column.get("converged") is True
             detail: dict[str, Any] = {"column_converged": column.get("converged")}
             if late:
-                ok = (
-                    ok
-                    and column.get("final_pair_active") is True
-                    and column.get("purity_goal_is_sheet") is True
-                )
-                detail.update(
-                    column_final_pair_active=column.get("final_pair_active"),
-                    column_purity_goal_is_sheet=column.get("purity_goal_is_sheet"),
-                )
+                # the column's whole test (amendment 82, 82.4, (p1)): converged, no
+                # degree of freedom left, the products known, the final pair active
+                # and the sheet's purity as its goal
+                whole, shown = pass_column(column)
+                ok = ok and whole
+                detail.update({f"column_{k}": v for k, v in shown.items()})
             return ok, detail
 
         def column_start_passed(last: Any) -> tuple[bool, dict[str, Any]]:
@@ -3315,24 +3381,24 @@ def run_loop_stage(
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
             "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
         }
-        # the last part and the checkpoints go to the event log: loop_result.json holds
-        # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5)
-        log(
-            "loop_end",
-            {
-                "solved": free.solved,
-                "stop_reason": free.stop_reason,
-                "last_part": free.last_part,
-                "checkpoints": free.checkpoints,
-            },
-        )
         if free.solved:
             # every part passed its pass test; the case's own status must read solved
             # too before built.hsc is saved (amendment 74, 74.6, item 1)
             not_solved = unsolved_at_save(lookup, case.plan)
+            reason = NOT_SOLVED_AT_SAVE
+            if not_solved is None:
+                # the sheet asks a purity: the column holds it active (82.4, (p1))
+                not_solved = purity_inactive_at_save(lookup, case)
+                reason = PURITY_INACTIVE_AT_SAVE
+            if not_solved is None:
+                # every Recycle converged and active: where the order ends at
+                # column_final no later part reads them (the review of 82.4, (p1) to
+                # (p3), note 4)
+                not_solved = recycles_open_at_save(read_recycles())
+                reason = RECYCLE_OPEN_AT_SAVE
             if not_solved is not None:
                 loop_result["solved"] = False
-                loop_result["stop_reason"] = NOT_SOLVED_AT_SAVE
+                loop_result["stop_reason"] = reason
                 loop_result["unsolved"] = not_solved
         else:
             try:
@@ -3341,6 +3407,26 @@ def run_loop_stage(
                 loop_result["unsolved"] = {
                     "read_error": f"{type(error).__name__}: {error}"
                 }
+        first_stop = first_column_stops.get(str(free.last_part))
+        if not loop_result["solved"] and first_stop:
+            # the column step's first named stop in the part where the run ended, under
+            # its name, in what the run left unsolved (amendment 82, 82.4, item 8)
+            loop_result["unsolved"] = {
+                **(loop_result["unsolved"] or {}),
+                "first_column_stop": dict(first_stop),
+            }
+        # the last part and the checkpoints go to the event log: loop_result.json holds
+        # only the fields that STRUCTURE.md 4.6 names (review T9-r, finding 5); solved and
+        # the stop reason as the check at the save leaves them (amendment 82, 82.4, item 8)
+        log(
+            "loop_end",
+            {
+                "solved": loop_result["solved"],
+                "stop_reason": loop_result["stop_reason"],
+                "last_part": free.last_part,
+                "checkpoints": free.checkpoints,
+            },
+        )
         if not loop_result["solved"]:
             loop_result["seconds"] = round(time.monotonic() - started, 3)
             _dump(out / "loop_result.json", loop_result)
