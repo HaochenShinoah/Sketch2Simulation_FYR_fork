@@ -1,0 +1,171 @@
+# no_cs4_tokens.txt: the token list of the no-cs4 audit (tools/paper/audit_no_cs4.py).
+#
+# Data for the audit only. No agent reads it; no module imports it. It holds no value of
+# test 1 or test 2. Owner: P-S1 (briefs/BRIEF_P-S1_audits.md, task 1, point 8). After the
+# baseline count it changes only on the advising session's word, and never to lower a count.
+# The audit names a token by its class and by its line number in this file, never by its text.
+#
+# Format. One token per line: "<kind> <text>". Blank lines and lines that start with "#" are
+# not tokens. "[class: names]" and "[class: values and species]" open the two classes of
+# STRUCTURE.md section 10. Kinds:
+#   name       a word or identifier: the case name, a unit tag, a run id, a bench function;
+#   path       a bench path of STRUCTURE.md section 10, relative to the repository root, "/" as
+#              separator, a folder ending in "/". The import audit also reads these: a module of
+#              the chain whose file is, or lies under, a path token is an import hit, and so is a
+#              path-like string of the run's records that is or lies under one. " except <path>"
+#              takes one path out of a folder token, as section 10 itself does for the crop image;
+#   hash-only  one of the light gate's two protected file names (section 10: "allowed: hash
+#              only"); "allowed" only as a string of code that is exactly the name. Refused: a
+#              list with more than two such tokens, or one that is not an .hsc file;
+#   species    a component name of the case;
+#   number     a distinctive number of the case.
+#
+# Rule for choosing numbers (written on 2 Dec 2026, before the first count). A number is a token
+# when it stands as a JSON number (not inside a string) in the text bench files
+# tests/optim/fixtures/cs4_inputs/*.json and tests/optim/fixtures/cs4/*.json, and has at least
+# 4 significant digits once leading and trailing zeros are stripped (so 600.0 and 2550.0 do not
+# qualify, 108.7 and 0.9692 do). Left out: numbers under the keys of file metadata (size, line,
+# seq, index, count, version, n, tries, round). Each token is written as it stands in the file.
+# No .hsc file was opened. No other source of numbers is used.
+#
+# Matching (the tool's rules). name, path, species and hash-only tokens match without regard to
+# case, "\" read as "/", and only at a boundary: a token that starts or ends with a letter has no
+# letter or digit beside it there, one that starts or ends with a digit no digit (so a tag matches
+# with a suffix letter, and a name inside a longer identifier joined by "_", "-", "." or "/").
+# A number token matches a number written in a text (not inside an identifier) when both, rounded
+# to k significant digits, are equal, where k is the smaller of their two counts of significant
+# digits and k is at least 4; the sign is ignored.
+
+[class: names]
+name cs4
+name HDA
+name hydrodealkylation
+name C-101
+name E-101
+name E-102
+name E-103
+name E-104
+name E-105
+name E-106
+name H-101
+name P-101
+name P-102
+name R-101
+name T-101
+name V-101
+name V-102
+name V-103
+name V-104
+name C101
+name E101
+name E102
+name E103
+name E104
+name E105
+name E106
+name H101
+name P101
+name P102
+name R101
+name T101
+name V101
+name V102
+name V103
+name V104
+name H2_to_tol_fresh
+name 20261130T202437Z-d2037d
+name 20261128T223211Z-aa7563
+name 20261128T060000Z-abc123
+name export_from_d1
+name accept.accept
+hash-only probe11_cs4_oracle.hsc
+hash-only probe16_cs4_oracle.hsc
+name probe11_cs4_oracle.json
+name probe16_cs4_oracle.json
+path runs/m1_cs4/
+path runs/m1_cs4_oracle/
+path runs/cs4_base_run6/
+path runs/cs4_base_run6b/
+path runs/cs4_first_e1_run6/
+path runs/cs4_full_study/
+path runs/cs4_inputs/
+path tests/optim/fixtures/cs4_inputs/
+path tests/optim/fixtures/cs4/
+path tools/hysys_probes/
+path docs/optimization/sprint/oracle2/ except docs/optimization/sprint/oracle2/cs4_separation.png
+path docs/optimization/HYSYS_COM_OPTIMIZATION_FACTS.md
+path docs/optimization/sprint/FACTS.md
+path sketch2sim/optim/specification.py
+path sketch2sim/optim/specification_exec.py
+path sketch2sim/optim/m2_invocation.py
+path sketch2sim/optim/m2_first_e1_point.py
+path sketch2sim/optim/m2_first_e1_attestation.py
+path sketch2sim/optim/scenario_evidence.py
+path sketch2sim/optim/scenario_materiality.py
+path sketch2sim/optim/scenario_run.py
+path sketch2sim/optim/reactor.py
+path sketch2sim/optim/cs4_study_controls.py
+path sketch2sim/optim/m2_driver.py
+path sketch2sim/optim/m2_regression.py
+path sketch2sim/optim/m2_run3_evidence.py
+path sketch2sim/optim/m2_run4_evidence.py
+path sketch2sim/optim/m2_run6_evidence.py
+path sketch2sim/optim/scenario_observation.py
+path sketch2sim/optim/base_store.py
+path sketch2sim/optim/base_store_evidence.py
+
+[class: values and species]
+species Toluene
+species Hydrogen
+species Methane
+species Benzene
+number 0.04983388704318937
+number 0.05315697529323684
+number 0.271984011627907
+number 0.39816
+number 0.59221
+number 0.728015988372093
+number 0.9468430247067632
+number 0.9501661129568106
+number 0.9692
+number 12.428427836366676
+number 31.038073392511983
+number 105.6
+number 108.7
+number 801.4
+number 17814
+number 28330000.0
+
+# Added on 2 Dec 2026 on the advising session's word (amendment 12, 12.3, P-S1, point 3): the two
+# bench files of STRUCTURE.md section 10 added by amendment 12; written at the end so that no
+# earlier token line moves.
+[class: names]
+path sketch2sim/optim/plain_base_bench.py
+path tools/bench/acceptance_bench.py
+
+# Added on 2 Dec 2026 on the advising session's word (amendment 19, 19.3, D8; confirmed by Haochen,
+# amendment 19A, C3): the four strict cost modules and the three bench files of part P12b, which
+# STRUCTURE.md section 10 lists as bench since amendment 19. Written at the end so that no earlier
+# token line moves.
+[class: names]
+path sketch2sim/optim/metrics_engine.py
+path sketch2sim/optim/sizing.py
+path sketch2sim/optim/capex_costing.py
+path sketch2sim/optim/column_hydraulics.py
+path tools/bench/cs4_settings_rows.py
+path tools/bench/cs4_settings/
+path tools/bench/p12b_price_sheet.py
+
+# Added on 2 Dec 2026 on the advising session's word (amendment 22, 22.8, item 9, and 22.12, item 9;
+# the outside reviewer's R37): the folders of the cs4 fork records that tests of chain modules
+# read. Written at the end so that no earlier token line moves.
+[class: names]
+path tests/optim/fixtures/fork_records/cs4_p1/
+path tests/optim/fixtures/fork_records/cs4_section/
+
+# Added on 3 Dec 2026 on the advising session's word (amendment 28, 28.2, item 6): the two folder
+# rows of STRUCTURE.md section 10 added by amendment 23 (23.1, point 4), each folder whole; they
+# can only raise a count. Written at the end so that no earlier token line moves.
+[class: names]
+path tools/bench/
+path tests/optim/fixtures/fork_records/
