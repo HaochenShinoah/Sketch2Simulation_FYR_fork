@@ -42,9 +42,11 @@ this order:
            <run folder>/base --workbook XLSX --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
            --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
-           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON]
-           (the fixed pair keeps the launcher's plateau rule off: a search ends only on
-           its budget; amendment 19, 19.4, point 3)
+           --optimizer eval_timeout_s=120 [--solve-budget N] [--morris-r N]
+           [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
+           launcher's plateau rule off, so a search ends only on its budget, amendment 19,
+           19.4, point 3; the second is the limit of one evaluation, 120 s, amendment
+           100, 100.2, item 2)
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open, with --block-list GENERAL --block-list CASE (the two
@@ -64,9 +66,30 @@ own --deadline-min. It refuses (exit 2, before any stage) unless the run folder 
 finished base-case attempt of the same command: run_case_command.json with the same kind,
 case and commit, the same SHA-256 of every file a flag names, and dry_run as its last
 stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
-record. It runs no check and no stage before search; search gets all of --deadline-min but
-the audit's reserve (the stage's cap of 240 does not cut it); then audit runs again over
-the whole folder. The attempt's run_case_command.json stays as it is.
+record. The one exception is the retry (amendment 96, 96.6, item 2): a search that stopped
+before its child process started may be started again in the same folder, by a
+--search-only line that passes the other checks above. It takes a folder whose last
+command ended with its records (an end line after its start line in run_case_log.jsonl),
+whose stop record is the search's, of a class of BEFORE_CHILD (no time left, a marker,
+the census, a child that could not start) and without a child's result, and whose lines
+of search in status.jsonl, one for each search command, all have "child_started": false
+(a folder of a build before this rule has no such key, so its search is never retried).
+An interrupt is no such stop: the chain cannot tell one outside its wait from one in the
+instant after the child's start, so one Ctrl+C in the search stage spends the search even
+where its child had not started (the safe side). The retry first moves the stopped
+command's records into a new folder search_stopped_<n> (STOPPED_SEARCH_FILES, under their
+own names), so that the attempt's own records stay as they are; a move that fails ends
+the command with exit 1 and spends the folder (its start line has no end line after it).
+The retry's use_beside_limits.json holds each stopped command's own entries after the
+attempt's, each "what" marked with that command's folder, as "search_stopped_1 search". A
+--search-only command that does not end with exit 0 says in its last line ("note")
+whether a retry may follow, after "An AspenHysys.exe may be left: ask Haochen. " where a
+census left one.
+
+It runs no check and no stage before search; search gets all of --deadline-min but the
+audit's reserve (the stage's cap of 1080 does not cut it; a test's search line takes
+--deadline-min 1095, so that its search gets those 1080: amendment 100, 100.2, item 2);
+then audit runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
 Flags:
   --kind               development (a development case) or test (a frozen test case)
@@ -141,7 +164,7 @@ names and --fork-from must lie outside it; a page that cannot be read refuses th
 The chain reads the page, never a bench file.
 
 Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 240; fork 95 and d0 50 for every
+then gets up to 15 more), export 10, dry_run 10, search 1080; fork 95 and d0 50 for every
 case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
 each deadline); a stage with no time left is not started, and a reviewer with no time left
@@ -155,7 +178,7 @@ of checks, plus the caps of the stages it runs after checks, plus the reviewer's
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
 below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 615 through search. A test (its deadline is Haochen's word at the tag)
+--stop-after fork, 1455 through search. A test (its deadline is Haochen's word at the tag)
 and --search-only have no such least deadline.
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
@@ -207,7 +230,10 @@ the records writes no stop record, as an audit that does not end with 0 writes n
 the audit and the records follow (a Ctrl+C there too is recorded), and a last line
 {"exit": null, "interrupted": ..., "run_folder": ..., "note": ...} says what the folder
 still takes: after --search-only the folder holds a search command, so every retry is
-refused and the attempt's search is spent; a stop record refuses the same line and its
+refused and the attempt's search is spent, unless the search had stopped before its
+child started, the Ctrl+C came in the audit or the records after it, and the end line was
+written (the retry, above);
+a stop record refuses the same line and its
 --search-only; without one, an attempt whose dry_run ended with exit 0 may still take its
 --search-only. The line adds "exit_before" (the exit code that the stages had reached)
 when the interrupt came in the audit or the records, and "hysys_left": true when any
@@ -247,13 +273,29 @@ Files written into the run folder:
                            timed_out, run_id (the newest run-id folder the stage made under
                            <stage>/, or null), mode ("run" or "copied"), and the exit code of
                            a second child (loader_exit, reviewer_exit, open_book_audit_exit)
-                           where there is one; "interrupted": true on the line of a stage
+                           where there is one; "child_started": true when the chain holds
+                           the result of the stage's child, false when the stage stopped
+                           before it (no time left, a marker, the census, a child that could
+                           not start) or has none (a copied fork), null after one Ctrl+C
+                           outside the chain's wait (not known: amendment 96, 96.6, item 2);
+                           "interrupted": true on the line of a stage
                            that one Ctrl+C ended, "reviewer_interrupted": true on accept's
-                           line when it ended the reviewer
-  run_case_log.jsonl       the census before and after each HYSYS stage, every process the
-                           chain ended (id and start time) and every new one it did not end,
-                           with the reason, the deadline rule of each stage, the source
-                           folder of --fork-from
+                           line when it ended the reviewer. After --search-only the lines go
+                           on: one line of search and one of audit for each search command,
+                           a retry's included; the last line of search is the folder's search
+  run_case_log.jsonl       first a start line ("event": "start", the process id, the kind,
+                           the case, "search_only"), written right after the folder is made
+                           and before anything that can fail with exit 1 (amendment 96,
+                           96.6, item 1); then the census before and after each HYSYS stage,
+                           every process the chain ended (id and start time) and every new
+                           one it did not end, with the reason, the deadline rule of each
+                           stage, the source folder of --fork-from; last an end line ("end",
+                           its exit, or null and where one Ctrl+C came, and "attempt": the
+                           verdict of level.json's key, made again from the final state,
+                           so that it stands also where level.json could not be written).
+                           A start line with no end line after it: the command still runs,
+                           or it ended without its records (an exit 1, or a process ended
+                           from outside)
   stage_<child>.out.txt, stage_<child>.err.txt   each child's output
   stop_record.json         on a stop: everything the chain knows about it
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
@@ -277,11 +319,21 @@ Files written into the run folder:
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it; key
                            "prompt_audit_result": the result line of prompt_audit.txt (null
-                           when the file is missing)
+                           when the file is missing); key "attempt": whether the folder is
+                           an attempt (amendment 96, 96.6, item 1, with F12's rule): every
+                           run that passed its argument checks is one, an interrupt included,
+                           except a refusal (exit 2) before any HYSYS stage had started
+                           HYSYS; {"counts", "why", "exit" (null after an interrupt),
+                           "interrupted" (where), "hysys_stages" (those whose child ran, by
+                           status.jsonl)}. An exit 1 writes no level.json: its start line
+                           with no end line after it stands for the verdict (it counts).
+                           With --search-only the folder stays its attempt's
   use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
                            rule 24), written on every end, a stop included: a list of
                            {"what", "use", "limit", "unit": "min", "given"}, one entry per
-                           line of status.jsonl ("what" its stage), the loader, the reviewer
+                           line of status.jsonl that the command wrote ("what" its stage; with
+                           --search-only after the entries of the commands before it, marked:
+                           below), the loader, the reviewer
                            and the open-book audit after their stage's entry where they ran,
                            and last "chain" (with --search-only "chain_search_only"): the
                            command's minutes beside --deadline-min. "use" is the child's
@@ -295,17 +347,26 @@ Files written into the run folder:
                            audit/attempt_no_cs4_audit.json, attempt_prompt_audit.txt,
                            attempt_level.json and attempt_use_beside_limits.json, then
                            written again (use_beside_limits.json with the attempt's entries
-                           first, each "what" marked "attempt ", as "attempt audit", so
+                           first, each "what" marked "attempt ", as "attempt audit"; in a
+                           retry then each stopped search command's own entries, each "what"
+                           marked with its folder's name, as "search_stopped_1 search"; so
                            that no "what" stands twice); status.jsonl and
                            run_case_log.jsonl go on
+  search_stopped_<n>/      with a retry of a search that stopped before its child started
+                           (amendment 96, 96.6, item 2): the stopped command's records, moved
+                           here under their own names before the retry writes its own: its
+                           run_case_command_search.json, stop records, level.json,
+                           use_beside_limits.json, prompt_audit.txt,
+                           audit/no_cs4_audit.json and the output files of its search and
+                           audit (n counts from 1)
 
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
     is not new, a part of the web block list that is missing or not well formed, a
     development command's --deadline-min below its least deadline, or with
-    --search-only one that holds no finished base-case attempt of the same command (the
-    reason is printed)
+    --search-only one that holds no finished base-case attempt of the same command, or a
+    search command whose search may not start again (the reason is printed)
   3 a check failed (freeze_check.txt or answer_check.txt); no stage started
   4 a stage stopped: its exit code, its deadline or no time left, a fork build without an
     .hsc, accept's 13 or 14, a child that could not be started (basis too when the
@@ -406,7 +467,10 @@ STAGE_CAP_MIN = {
     "accept": 30.0,
     "export": 10.0,
     "dry_run": 10.0,
-    "search": 240.0,
+    # amendment 100, 100.2, item 2: Haochen's word on the set of 98.5, item 1 (with the agents'
+    # waits at their caps, at least three times the need: a search 243, its verification 85,
+    # the trade-off agent 31); a test's search line takes --deadline-min 1095, this and the reserve
+    "search": 1080.0,
     "audit": 15.0,
 }
 REVIEWER_CAP_MIN = 15.0
@@ -457,12 +521,27 @@ BLOCK_SCRIPT = (
 """Run in a child process of its own (read_block_parts): the web wrapper's own reader of the
 two parts of the web block list, which the chain does not import."""
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")
-SEARCH_FIXED: tuple[str, ...] = ("--optimizer", "stopping.hv_window=1000")
-"""The fixed pair of every search command (amendment 19, 19.4, point 3, RULED): the
-launcher's own override that keeps its plateau rule from firing, so that a search of
-record ends only on its budget (amendment 16B, 16B.7, point 2). The numbers of the
-profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
+SEARCH_FIXED: tuple[str, ...] = (
+    "--optimizer", "stopping.hv_window=1000",
+    "--optimizer", "eval_timeout_s=120",
+)
+"""The fixed flags of every search command. The first pair (amendment 19, 19.4, point 3,
+RULED): the launcher's own override that keeps its plateau rule from firing, so that a
+search of record ends only on its budget (amendment 16B, 16B.7, point 2). The second
+(amendment 100, 100.2, item 2; 98.5, item 2): the limit of one evaluation, 120 s in place
+of the placeholder 60 s, a fixed flag of the profile for the tests' search line and the
+run of record alike. The launcher takes --optimizer more than once (each one setting).
+The other numbers of the profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
 SEARCH_RECORD = "run_case_command_search.json"
+BEFORE_CHILD = ("deadline", "marker_present", "hysys_running", "census_failed", "child_not_started")
+"""The classes of a stage's stop record that run_stage writes before the stage's child
+started: no time left, a marker, the census, a child that could not start ("deadline" also
+names a child ended at its deadline, so a retry also needs a stop record without a child's
+result). A --search-only command whose search stopped so may be followed by a retry of it
+in the same folder (amendment 96, 96.6, item 2; search_retry_refusal)."""
+STOPPED_SEARCH = "search_stopped_"
+"""The prefix of the folders search_stopped_1, search_stopped_2, ... that keep the records
+of each --search-only command whose search a retry followed (96.6, item 2)."""
 USE_FILE = "use_beside_limits.json"
 """Each child's minutes beside its cap (amendment 23, 23.1, point 6, and 23.8, item 8;
 Haochen's point 6; rule 24): a list of {"what", "use", "limit", "unit", "given"}, the form
@@ -475,11 +554,31 @@ KEPT_AS = {
 }
 """--search-only: the attempt's records that the search's own command writes again, and the
 names they are kept under first."""
+STOPPED_SEARCH_FILES = (
+    "stop_record.json",
+    "stop_record_public.json",
+    "level.json",
+    USE_FILE,
+    "prompt_audit.txt",
+    "audit/no_cs4_audit.json",
+    "stage_search.out.txt",
+    "stage_search.err.txt",
+    "stage_audit.out.txt",
+    "stage_audit.err.txt",
+    SEARCH_RECORD,
+)
+"""A retry's move (96.6, item 2): the stopped search command's records that the retry would
+write again, moved into its search_stopped_<n> folder under their own names; its command
+record last, so that a move cut short leaves a folder that refuses every retry."""
 ATTEMPT_MARK = "attempt "
 """--search-only: the mark before "what" of each of the attempt's entries in USE_FILE, so that
 no "what" stands twice in one run folder's record (P-S1's request of 3 December, about 08:28
 UTC: its table "use beside limits" shows "what" as written). attempt_use_beside_limits.json
-keeps the attempt's entries as the attempt wrote them."""
+keeps the attempt's entries as the attempt wrote them. A retry marks each stopped search
+command's own entries with its folder's name instead (stopped_uses; 96.6, item 2)."""
+HYSYS_LEFT_NOTE = "An AspenHysys.exe may be left: ask Haochen. "
+"""The first words of a last line's note when a census left a new AspenHysys.exe (after
+one Ctrl+C, or a --search-only command that did not end with exit 0)."""
 RUN_CASE = "tools/sprint/run_case.py"
 
 FREEZE_MD = Path("docs") / "optimization" / "sprint" / "FREEZE.md"
@@ -664,6 +763,23 @@ def attempt_use(use: Any) -> Any:
     if isinstance(use, Mapping) and isinstance(use.get("what"), str):
         return {**use, "what": ATTEMPT_MARK + use["what"]}
     return use
+
+
+def stopped_uses(kept: Path) -> list[Any]:
+    """A retry's entries of USE_FILE for one stopped search command (amendment 96, 96.6,
+    item 2): that command's own entries in its folder search_stopped_<n> (not the
+    attempt's, marked ATTEMPT_MARK, nor those of an earlier stopped command, marked with
+    its folder's name), each "what" marked with the folder's name, as "search_stopped_1
+    search", so that no "what" stands twice in one run folder's record."""
+    uses = _json(kept / USE_FILE)
+    if not isinstance(uses, list):
+        return []
+    mark = kept.name + " "
+    return [
+        {**use, "what": mark + use["what"]}
+        for use in uses
+        if isinstance(use, Mapping) and isinstance(use.get("what"), str) and not use["what"].startswith((ATTEMPT_MARK, STOPPED_SEARCH))
+    ]
 
 
 def use_entry(what: str, start: str, end: str, cap_s: float | None, given_s: float | None) -> dict[str, Any]:
@@ -1823,13 +1939,135 @@ def prompt_audit_result(folder: Path) -> str | None:
     return found[-1] if found else None
 
 
-def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool) -> dict[str, Any]:
+def kept_search_commands(folder: Path) -> list[Path]:
+    """The folders search_stopped_<n> of a run folder that keep a stopped search command
+    (its run_case_command_search.json), in the order of n (96.6, item 2)."""
+    found = []
+    for path in folder.glob(STOPPED_SEARCH + "*"):
+        number = path.name[len(STOPPED_SEARCH):]
+        if path.is_dir() and number.isdigit() and (path / SEARCH_RECORD).is_file():
+            found.append((int(number), path))
+    return [path for _, path in sorted(found)]
+
+
+def search_retry_refusal(folder: Path) -> str | None:
+    """Why the search command of a run folder may not be followed by a retry of its search,
+    or None when it may (amendment 96, 96.6, item 2: a search that stopped before its child
+    process started may be started again in the same folder). It may when:
+      - the last command ended with its records: the last start line of run_case_log.jsonl
+        has an end line after it (else it may still run, or it ended from outside);
+      - its stop record is the search's, of a class of BEFORE_CHILD, and holds no child's
+        result (no start time, no exit code);
+      - every line of search in status.jsonl has "child_started" false (an interrupt is
+        no such stop: its line has null, or true), and there is one line for each search
+        command, the kept ones (search_stopped_<n>) and the last one."""
+    events = [line.get("event") for line in _jsonl(folder / "run_case_log.jsonl") if isinstance(line, Mapping)]
+    starts = [index for index, event in enumerate(events) if event == "start"]
+    if not starts or "end" not in events[starts[-1] + 1:]:
+        return "the last command in the run folder has no end line after its start line in run_case_log.jsonl"
+    public, full = _json(folder / "stop_record_public.json"), _json(folder / "stop_record.json")
+    if not (isinstance(public, Mapping) and isinstance(full, Mapping)):
+        return "the search command left no stop record (so its search ran), or one that cannot be read"
+    if public.get("stage") != "search" or public.get("error_class") not in BEFORE_CHILD:
+        return f"its stop record (stage {public.get('stage')}, class {public.get('error_class')}) is no stop of the search before its child"
+    if full.get("started") is not None or full.get("exit_code") is not None:
+        return "its stop record holds a child's result"
+    searches = [line for line in _jsonl(folder / "status.jsonl") if isinstance(line, Mapping) and line.get("stage") == "search"]
+    if any(line.get("child_started") is not False or line.get("interrupted") for line in searches):
+        return "a line of search in status.jsonl does not say that its child did not start"
+    commands = 1 + len(kept_search_commands(folder))
+    if len(searches) != commands:
+        return f"status.jsonl holds {len(searches)} lines of search for {commands} search commands"
+    return None
+
+
+def start_line(args: argparse.Namespace) -> dict[str, Any]:
+    """The first line that a command writes into its run folder's run_case_log.jsonl, right
+    after the folder is made and before anything that can fail with exit 1 (amendment 96,
+    96.6, item 1): so no folder stays empty after the argument checks, and a command that
+    ends without its records (an exit 1, or ended from outside) leaves a start line with no
+    end line after it."""
+    return {
+        "utc": utc(),
+        "event": "start",
+        "pid": os.getpid(),
+        "kind": args.kind,
+        "case": args.case,
+        "search_only": bool(args.search_only),
+    }
+
+
+def hysys_stages_started(folder: Path) -> list[str]:
+    """The HYSYS stages whose child ran, in the order of status.jsonl (amendment 96, 96.6,
+    item 1): a stage line whose child timed out, or exited with any code but a refusal
+    before HYSYS (REFUSED_BEFORE_HYSYS). A copied fork, and a stage that stopped before its
+    child started (no exit code: no time left, a marker, the census, a child not started),
+    are not among them. The list is approximate: a search that refused before HYSYS by the
+    launcher's own codes is in it, and a child that an interrupt left with no result, or
+    that had not exited within 60 s of the end of its tree, is not. Only an exit 2 asks it."""
+    started: list[str] = []
+    for line in _jsonl(folder / "status.jsonl"):
+        stage = line.get("stage") if isinstance(line, Mapping) else None
+        if stage not in HYSYS_STAGES or line.get("mode") == "copied" or stage in started:
+            continue
+        code = line.get("exit_code")
+        if line.get("timed_out") or (code is not None and code not in REFUSED_BEFORE_HYSYS):
+            started.append(str(stage))
+    return started
+
+
+def attempt_verdict(folder: Path, exit_code: int | None, interrupted_at: str | None, search_only: bool) -> dict[str, Any]:
+    """Whether the run folder is an attempt, by amendment 96, 96.6, item 1 (an exit 1, an
+    interrupt and a refusal that comes after HYSYS stages each count) with F12's rule for the
+    rest (amendment 70, 70.3, item 8: exit 2 no attempt, exit 3 and later an attempt), as
+    C-R's note reads them: every run of the command that passed its argument checks is an
+    attempt, except one that the chain refused (exit 2) before any HYSYS stage had started
+    HYSYS. A --search-only command is the second command of its attempt (amendment 18, K6),
+    or a retry of that command's search (96.6, item 2), whose folder stays that attempt's. An exit 1 writes no level.json; status.py tells it by
+    a start line with no end line after it. main writes the verdict into level.json and again,
+    from the final state, into the end line. The exceptions of PLAN.md rule 10 (a licence
+    refusal, a HYSYS crash before the first solve, a machine restart) stay Haochen's."""
+    hysys = hysys_stages_started(folder)
+    counts: bool | None = True
+    if search_only:
+        why = (
+            "the search of a base-case attempt, its second command or a retry of that command's search "
+            "(amendment 18, K6; 96.6, item 2): the folder is that attempt's"
+        )
+    elif interrupted_at is not None:
+        why = f"an interrupt (Ctrl+C) at {interrupted_at} (96.6, item 1)"
+    elif exit_code is None:
+        counts, why = None, "no exit code was given to this record"
+    elif exit_code in (EXIT["refused"], EXIT["hysys_start"]) and hysys:
+        why = f"a refusal (exit {exit_code}) after the HYSYS stages {', '.join(hysys)} (96.6, item 1)"
+    elif exit_code == EXIT["refused"]:
+        counts, why = False, "a refusal (exit 2) before any HYSYS stage had started HYSYS (F12)"
+    elif exit_code == EXIT["hysys_start"]:
+        why = "a refusal (exit 5) before any HYSYS stage had started HYSYS (F12: exit 3 and later)"
+    elif exit_code == EXIT["done"]:
+        why = "exit 0: the run ended"
+    else:
+        why = f"exit {exit_code}, after the argument checks (F12: exit 3 and later)"
+    return {"counts": counts, "why": why, "exit": exit_code, "interrupted": interrupted_at, "hysys_stages": hysys}
+
+
+def level_record(
+    folder: Path,
+    codes: Mapping[str, int | None],
+    checks_ok: bool,
+    *,
+    exit_code: int | None = None,
+    interrupted_at: str | None = None,
+    search_only: bool = False,
+) -> dict[str, Any]:
     """The highest level of RULES.md section 2.1 that the evidence files show; each
     stage's evidence is read from the run id that status.jsonl gives for it. The key
-    prompt_audit_result holds the result line of prompt_audit.txt."""
+    prompt_audit_result holds the result line of prompt_audit.txt, and the key attempt
+    whether the folder is an attempt (attempt_verdict)."""
     run_ids = {line.get("stage"): line.get("run_id") for line in _jsonl(folder / "status.jsonl")}
     evidence: dict[str, Any] = {"run_ids": {stage: run_ids.get(stage) for stage in RUN_ID_STAGES}}
     audit_result = prompt_audit_result(folder)
+    attempt = attempt_verdict(folder, exit_code, interrupted_at, search_only)
 
     def done(level: str | None) -> dict[str, Any]:
         return {
@@ -1837,6 +2075,7 @@ def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool)
             "level": level,
             "evidence": evidence,
             "prompt_audit_result": audit_result,
+            "attempt": attempt,
             "written": utc(),
         }
 
@@ -2053,8 +2292,10 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
 
 def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     """--search-only: the run folder holds a finished base-case attempt of the same command
-    (amendment 18, K6; ruled by the advising session on 2 December, about 18:50). Its rule
-    on --stop-after comes first, in check_arguments."""
+    (amendment 18, K6; ruled by the advising session on 2 December, about 18:50), and no
+    search command, unless its search stopped before its child started (the retry of
+    amendment 96, 96.6, item 2: search_retry_refusal). Its rule on --stop-after comes first,
+    in check_arguments."""
     if args.fork_from is not None:
         raise Refused("--search-only takes no --fork-from")
     if args.book == "open":
@@ -2065,8 +2306,14 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     record = _load_json(folder / "run_case_command.json")
     if not isinstance(record, Mapping):
         raise Refused("--search-only: the attempt's run_case_command.json is not a JSON object")
-    if (folder / SEARCH_RECORD).exists():
-        raise Refused("--search-only: the run folder already holds a search command")
+    retry = (folder / SEARCH_RECORD).exists()
+    if retry:
+        why = search_retry_refusal(folder)
+        if why is not None:
+            raise Refused(
+                f"--search-only: the run folder already holds a search command, and its search may not "
+                f"start again: {why} (amendment 96, 96.6, item 2)"
+            )
     for key in ("kind", "case"):
         if record.get(key) != getattr(args, key):
             raise Refused(f"--search-only: the attempt's {key} differs from --{key}")
@@ -2082,6 +2329,8 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     lines = [line for line in _jsonl(folder / "status.jsonl") if isinstance(line, Mapping)]
     if not any(line.get("stage") == "dry_run" and line.get("exit_code") == 0 for line in lines):
         raise Refused("--search-only: the attempt did not end stage dry_run with exit 0")
+    if retry:  # the stopped search's line and stop record are the retry's ground (above)
+        return
     if any(line.get("stage") == "search" for line in lines):
         raise Refused("--search-only: the run folder already holds a search")
     if (folder / "stop_record.json").exists() or (folder / "stop_record_public.json").exists():
@@ -2429,6 +2678,7 @@ class Chain:
             "timed_out": result.timed_out if result else False,
             "run_id": run_id,
             "mode": mode,
+            "child_started": result is not None,  # 96.6, item 2; record_interrupt gives null without a result
             **extra,
         }
         self.codes[stage] = line["exit_code"]
@@ -2446,7 +2696,8 @@ class Chain:
 
     def use_record(self) -> list[Any]:
         """USE_FILE: the attempt's entries (with --search-only, each "what" marked
-        ATTEMPT_MARK), this command's, then the command's own minutes beside --deadline-min."""
+        ATTEMPT_MARK; in a retry then each stopped search command's own, stopped_uses), this
+        command's, then the command's own minutes beside --deadline-min."""
         what = "chain_search_only" if self.args.search_only else "chain"
         total = {
             "what": what,
@@ -2626,11 +2877,46 @@ class Chain:
             return left_code, self.stop(stage, result, "hysys_left", RUN_CASE, "a new AspenHysys.exe was not ended")
         return EXIT["done"], None
 
+    def keep_stopped_search(self) -> dict[str, Any] | None:
+        """A retry (amendment 96, 96.6, item 2; check_search_only allowed it): the stopped
+        search command's records move into a new folder search_stopped_<n>, under their own
+        names, before KEPT_AS runs: else KEPT_AS would put them in the place of the attempt's
+        own (the stopped command's level.json over attempt_level.json, and the others), and
+        this command's records would replace them. None when the run folder holds no search
+        command. It runs before main's try, so a move that fails ends the command with exit
+        1; its start line without an end line then refuses every later retry (the folder is
+        spent)."""
+        if not (self.folder / SEARCH_RECORD).is_file():
+            return None
+        number = 1
+        while (self.folder / f"{STOPPED_SEARCH}{number}").exists():
+            number += 1
+        target = self.folder / f"{STOPPED_SEARCH}{number}"
+        target.mkdir()
+        moved = []
+        for name in STOPPED_SEARCH_FILES:
+            if (self.folder / name).is_file():
+                (target / name).parent.mkdir(parents=True, exist_ok=True)
+                (self.folder / name).replace(target / name)
+                moved.append(name)
+        return {"folder": target.name, "moved": moved}
+
     def resume_attempt(self) -> None:
-        """--search-only: the attempt's exit codes stand for its stages in level.json, and its
-        records that this command writes again are first kept under other names (KEPT_AS)."""
+        """--search-only: the attempt's exit codes (its lines of status.jsonl before the first
+        line of search) stand for its stages in level.json, and its records that this command
+        writes again are first kept under other names (KEPT_AS). In a retry the stopped search
+        command's records are moved first (keep_stopped_search), so that its level.json and
+        the others do not take the attempt's place, and each stopped command's own entries
+        of USE_FILE follow the attempt's (stopped_uses)."""
+        stopped = self.keep_stopped_search()
+        if stopped is not None:
+            self.log("search_retry", stopped)
         for line in _jsonl(self.folder / "status.jsonl"):
-            if isinstance(line, Mapping) and line.get("stage") in STAGES:
+            if not isinstance(line, Mapping):
+                continue
+            if line.get("stage") == "search":  # the lines of a stopped search command are not the attempt's
+                break
+            if line.get("stage") in STAGES:
                 self.codes[str(line["stage"])] = line.get("exit_code")
         kept: dict[str, str] = {}
         for name, other in KEPT_AS.items():
@@ -2639,6 +2925,8 @@ class Chain:
                 kept[name] = other
         attempt_uses = _json(self.folder / KEPT_AS[USE_FILE])
         self.attempt_uses = [attempt_use(use) for use in attempt_uses] if isinstance(attempt_uses, list) else []
+        for kept_folder in kept_search_commands(self.folder):  # a retry: each stopped command's own entries
+            self.attempt_uses.extend(stopped_uses(kept_folder))
         self.log("search_only", {"attempt_exit_codes": dict(self.codes), "kept": kept})
 
     def loader(self, deadline_s: float) -> tuple[bool, int | None, list[str]]:
@@ -2701,7 +2989,7 @@ class Chain:
         same = sha256_file(target / "fork_input.json") == self.args.fork_input_sha256
         self.log("fork_copied", {"source": str(self.args.fork_from), "fork_input_sha256": self.args.fork_input_sha256, "copy_equal": same})
         result = ChildResult("fork", 0 if same else None, started, utc(), 0.0)
-        self.status("fork", result, mode="copied", source=str(self.args.fork_from))
+        self.status("fork", result, mode="copied", source=str(self.args.fork_from), child_started=False)  # a copy: no child
         if not same:
             return EXIT["stopped"], self.stop("fork", result, "copy_differs", RUN_CASE, "the copied fork_input.json differs")
         return EXIT["done"], None
@@ -2775,9 +3063,15 @@ class Chain:
     def folder_note(self, *, stopped: bool) -> str:
         """What the run folder still takes after one Ctrl+C (81.2, item 1: nothing else tells
         the person whether the attempt is spent). The spend rule is check_search_only's: a
-        search command, or a stop record, refuses every --search-only line; an audit that
+        search command, or a stop record, refuses every --search-only line, except the retry
+        of a search that stopped before its child started (96.6, item 2); an audit that
         did not end with 0 writes no stop record, and neither does an interrupted one."""
         if (self.folder / SEARCH_RECORD).exists():
+            if search_retry_refusal(self.folder) is None:
+                return (
+                    "The search stopped before its child process started, so a --search-only retry of it may "
+                    "follow in this run folder (amendment 96, 96.6, item 2; its own checks decide)."
+                )
             return "The run folder holds a search command: every --search-only retry of it is refused, so this attempt's search is spent."
         if stopped:
             return (
@@ -2825,7 +3119,9 @@ class Chain:
         writes: list[tuple[str, Callable[[], object]]] = [("stop_record", lambda: self.stop(stage, result, "interrupted", RUN_CASE, note))]
         if hysys:
             writes.append(("marker", lambda: self.marker_after_deadline(stage, left_code, exited=exited, why="after one Ctrl+C")))
-        writes.append(("status", lambda: self.status(stage, result, run_id=run_id, deadline_s=deadline_s, interrupted=True)))
+        # without a result the chain cannot tell a start of the child from none (96.6, item 2)
+        unknown = {} if result is not None else {"child_started": None}
+        writes.append(("status", lambda: self.status(stage, result, run_id=run_id, deadline_s=deadline_s, interrupted=True, **unknown)))
         self.records_after_interrupt(stage, writes)
 
     def record_reviewer_interrupt(self, result: ChildResult, run_id: str | None, left_code: int | None, error: KeyboardInterrupt) -> None:
@@ -2887,7 +3183,7 @@ class Chain:
         had reached (``exit_before``); and whether a HYSYS may be left (``hysys_left``),
         wherever the interrupt came."""
         stopped = (self.folder / "stop_record.json").exists()
-        left = "An AspenHysys.exe may be left: ask Haochen. " if self.hysys_left else ""
+        left = HYSYS_LEFT_NOTE if self.hysys_left else ""
         line: dict[str, Any] = {
             "exit": None,
             "interrupted": self.interrupted_at,
@@ -3096,6 +3392,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         return EXIT["refused"]
     folder = args.run_folder
     folder.mkdir(parents=True, exist_ok=True)
+    append_jsonl(folder / "run_case_log.jsonl", start_line(args))  # 96.6, item 1: before anything that exits 1
     chain = Chain(args, hooks)
     if args.search_only:
         chain.resume_attempt()
@@ -3163,7 +3460,14 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
         try:
-            write_json(folder / "level.json", level_record(folder, chain.codes, checks_ok))
+            write_json(folder / "level.json", level_record(
+                folder,
+                chain.codes,
+                checks_ok,
+                exit_code=None if interrupt is not None else code,
+                interrupted_at=(chain.interrupted_at or "chain") if interrupt is not None else None,
+                search_only=bool(args.search_only),
+            ))
         except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
             chain.log("level_failed", {"error": type(error).__name__})
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
@@ -3175,10 +3479,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
         try:
+            # the verdict again, from the final state (96.6, item 1): it stands in the end line
+            # also where level.json could not be written, or an interrupt came after it
+            where = (chain.interrupted_at or "chain") if interrupt is not None else None
+            try:
+                attempt = attempt_verdict(folder, None if interrupt is not None else code, where, bool(args.search_only))
+            except Exception as error:  # noqa: BLE001 - recorded in the end line
+                attempt = {"counts": None, "why": f"the verdict could not be made ({type(error).__name__})"}
             if interrupt is None:
-                chain.log("end", {"exit": code})
+                chain.log("end", {"exit": code, "attempt": attempt})
             else:
-                chain.log("end", {"exit": None, "interrupted": chain.interrupted_at})
+                chain.log("end", {"exit": None, "interrupted": where, "attempt": attempt})
         except KeyboardInterrupt as error:
             if interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
@@ -3188,7 +3499,11 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             raise interrupt
         # exactly a KeyboardInterrupt: Python ends a process as an interrupted one only for that type
         raise KeyboardInterrupt(str(interrupt)) from interrupt
-    print(json.dumps({"exit": code, "run_folder": str(folder)}))
+    last: dict[str, Any] = {"exit": code, "run_folder": str(folder)}
+    if args.search_only and code != EXIT["done"]:  # whether a retry may follow (96.6, item 2)
+        left = HYSYS_LEFT_NOTE if chain.hysys_left else ""
+        last["note"] = left + chain.folder_note(stopped=(folder / "stop_record.json").exists())
+    print(json.dumps(last))
     return code
 
 

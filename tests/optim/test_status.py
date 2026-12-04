@@ -218,3 +218,40 @@ def test_help_names_its_flags_and_exit_codes():
     text = done.stdout.decode("utf-8", "replace")
     for item in ("--no-fetch", "--remote", "--run", "status.jsonl", "Next step", "Exit codes: 0 done; 2"):
         assert item in text, item
+
+
+def test_run_says_whether_the_folder_is_an_attempt(status, repo, tmp_path, capsys):
+    """Amendment 96, 96.6, item 1: the key attempt of level.json; and a start line with no
+    end line after it (an exit 1 before any stage, or a command still running), which needs
+    no status.jsonl."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    log = [{"utc": "t0", "event": "start", "pid": 1, "kind": "development", "case": "madeup", "search_only": False}]
+
+    def write_log():
+        (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in log), encoding="utf-8")
+
+    write_log()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "the last start line of run_case_log.jsonl has no end line after it" in out
+    assert "which counts as an attempt" in out
+    log.append({"utc": "t1", "event": "end", "exit": 2})
+    write_log()  # an end line written before the key attempt existed: level.json's verdict
+    attempt = {"counts": False, "why": "a refusal (exit 2) before any HYSYS stage had started HYSYS (F12)"}
+    (run / "level.json").write_text(json.dumps({"format": "c-r-level-1", "level": None, "attempt": attempt}), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: does not count (a refusal (exit 2) before any HYSYS stage had started HYSYS (F12); from level.json)" in capsys.readouterr().out
+    log[-1] = {"utc": "t1", "event": "end", "exit": None, "interrupted": "records", "attempt": {"counts": True, "why": "an interrupt (Ctrl+C) at records (96.6, item 1)"}}
+    write_log()  # the end line's verdict comes first: a Ctrl+C after level.json was written
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: counts (an interrupt (Ctrl+C) at records (96.6, item 1); from the end line)" in capsys.readouterr().out
+    log.append({"utc": "t2", "event": "start", "pid": 2, "kind": "test", "case": "madeup", "search_only": True})
+    write_log()  # a second command, still running or ended without its records
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "has no end line after it" in capsys.readouterr().out
+    (run / "run_case_log.jsonl").unlink()
+    (run / "level.json").write_text(json.dumps({"format": "c-r-level-1", "level": "L2"}), encoding="utf-8")
+    (run / "status.jsonl").write_text("", encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: no verdict" in capsys.readouterr().out  # a folder written before 96.6, item 1
