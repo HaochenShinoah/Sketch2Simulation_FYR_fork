@@ -1,5 +1,73 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The planned restart, Haochen's word of about 00:34: the launcher's part HELD on a local branch; the check's two lines and the comparison prepared (Fri 4 Dec, written from 00:58 by the clock; tests on exports only; no HYSYS, nothing started)
+
+**THE SESSION WRAPPER NEEDS NO CODE. `CopySession` IS A DIRECT SUBCLASS OF `HysysSession` THAT OVERRIDES ONLY `start` AND `open` (`run_search.py` 1044 to 1059), AND E1 HOLDS THAT OBJECT ITSELF (2276 to 2282 and 2251; the search's E1 at 2374 to 2375, F1's at 2470). SO `opens_since_start` AND `recycle()` REACH E1 AS `HysysSession` DEFINES THEM. ONE LINE IS NEEDED IN A-S1'S RECORD CHECK: `record_check.SESSION_ENDS` (line 111) TOOK ONLY `exit` AND `restart` AS THE END OF A PROCESS, SO EVERY RUN WITH A RECYCLE WOULD HAVE FAILED ITS ITEM 7. BOTH ARE HELD AS 6455bb3 ON THE LOCAL BRANCH `sprint/a-s1-recycle-held`, CUT FROM eb4d168 AND NOT PUSHED. THE CHECK'S TWO LINES AND A READ-ONLY COMPARISON ARE READY; THE REVIEW AGENT'S VERDICT IS AT THE END OF THIS SECTION.**
+
+- THE HELD COMMIT 6455bb3, one commit (it replaces a first local commit 241b704 of the tests alone, which was amended before anyone was told of it). A-S3 reviews it.
+  - `record_check.py`: `SESSION_ENDS = ("exit", "restart", "recycle")`. A recycle ends the process it names, and the new process comes in the next record `start` (A-S3's 1bff9c4, point 3). Without it, item 7 said "HYSYS process(es) [...] of the run have no end in the session log" for every recycled process. The other readers of the session log were looked at: the launcher's summary counts `restart` alone, as it must; A4's check line 3 (A-S3's file) reads only the drill's process, which change 1 keeps from being recycled; no other reader in `sketch2sim` or `tools` reads the log's records by name.
+  - `tests/optim/test_record_check.py`, one test: a recycled process has its end, and a recycle ends only its own process (a later start with no end is still named).
+  - `tests/optim/test_run_search_recycle.py`, new, three tests:
+    - (1) The copy session's class is `HysysSession` apart from `start` and `open`, with no proxy (no `__getattr__`). A stand-in `recycle` of the agreed shape (A-S3's 1bff9c4, point 3) runs its start under the watchdog's start bound, hands the new id on to the marker's hook (`on_pid`), and E1's reopen after it passes the working copy's guard.
+    - (2) The summary counts the records `restart` alone (G1's), never `recycle`.
+    - (3) On a tree with A-S3's `recycle()`:
+      - the count through the copy session: raised by each open, 0 after the recycle, and an open that the copy's guard refused is not counted;
+      - the old process ended, and the new id in the next record `start`;
+      - a dead own process is not recycled: nothing ended, started or logged;
+      - nothing left behind (`left_behind`).
+  - RUNS (no marker stood; exports in A-S1's scratch folder only):
+    - The recycle tests on an export of b7c9242: 2 passed, 1 skipped (no `recycle` on that tree), 00:44:06 to 00:44:10.
+    - With a scratch stand-in of the agreed `recycle` laid over a copy of that export (never committed): 3 passed, with the frozen `test_hysys_session.py` unchanged (164 in all), 00:44:28 to 00:44:34.
+    - Each of three wrong recycles fails test (3) (00:45:02): a dead process recycled; a start past the launcher's override (no watchdog bound); the count not reset at start.
+    - Both test files on an export of b7c9242 (`record_check.py` and its test are the same at b7c9242 and eb4d168):
+      - without the `record_check` line, 01:01:43: 1 failed (the new record test, as it must), 105 passed, 1 skipped;
+      - with it, 01:02:17 to 01:02:53: 106 passed, 1 skipped (the skip: no `recycle()` on that tree).
+  - Test (3) runs in full only on the side build with A-S3's commit. A-S1 runs it there when the ids come.
+  - Not covered by this commit: "A4 is not asked" needs E1's part and a launcher run with agents on. A-S1 looks for it in A-S2's tests at the review.
+- THE CHECK ON HYSYS: THE TWO LINES. Each runs only after the advising session's line that names A-S1, and run 1 only after run 0 has ended. The same line and seed; only the code folder and the run folder differ.
+  - Both go through A-S1's script `A-S1_recycle_check.ps1` in the shared notes folder (outside the repository).
+    - It checks that no marker stands, that the code folder is clean and at the named build, that `sketch2sim` loads from it, and that the launcher's `--help` lists every option of the line. It places cs4's two F2 sources from the code folder's fixtures.
+    - `-Dry` runs the launcher's dry run; its light gate writes and removes the marker.
+    - `-StartNow` needs a dry run with exit 0 first. It starts the search detached and hidden, with its output in `runs\cs4_recycle_check_<n>_logs\run.out.txt` and `run.err.txt`, waits for the marker and adds a line saying who started it.
+    - For run 1 it refuses until run 0's output ends with its exit line.
+    - Its check-only mode ran once at about 00:55 against `C:\work\wt_a_runs` at b8e6c0f: passed, nothing written.
+  - RUN 0: `powershell -NoProfile -ExecutionPolicy Bypass -File <shared notes folder>\A-S1_recycle_check.ps1 -Run 0 -Build <the recorded build> -Dry`, then the same with `-StartNow`. The launcher's line it runs (F written out in full): `$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; F\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base F\runs\cs4_base_run6 --variables F\runs\cs4_inputs\cs4_search_variables.json --workbook F\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 54 --morris-r 4 --backbone-evals 5 --optimizer stopping.hv_window=1000 --restart-limit 12 --restart-wait-step-s 30 --agents off --verify-front --fork-root F --marker F\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder F\runs\cs4_recycle_check_0 --deadline-min 160`.
+  - RUN 1: `... -Run 1 -Build <the side build's commit> -Code <the side build's folder> -Dry`, then `-StartNow`. It is the same line with `PYTHONPATH` = that folder and `--run-folder F\runs\cs4_recycle_check_1`.
+  - ONE CHANGE FROM ac2d962, FOR THE ADVISING SESSION TO ACCEPT: `--deadline-min 160` in both lines, not 120.
+    - Run 0 has no planned restart, so its reopens grow all through: about 27 to 51 min by the smoke's rates (`check_run_time.py`), against 22 to 36 min for run 1.
+    - Rule 24 asks for three times the need: 3 x 51 = 153.
+    - The deadline is a launcher flag, outside the settings and the search identity, so it changes no row. If the advising session keeps 120, both lines take 120.
+  - The seat: about 30 to 55 min for run 0 and 25 to 40 min for run 1, so about 1 to 1.6 h with the two dry runs.
+  - A-S1 moves no code folder. `C:\work\wt_a_runs` is at b8e6c0f now, clean. The script refuses unless the folder is at the build named.
+  - During each run A-S1 copies the marker's text into the run's logs folder whenever it changes (read only). The marker's process ids can then be held against the session log after the run has removed the marker.
+- THE COMPARISON: A-S1's tool `A-S1_compare_runs.py` in the shared notes folder (read only, no HYSYS).
+  - `python A-S1_compare_runs.py <run 0> <run 1>` compares the two ledgers row by row, by eval_id, in every field but these:
+    - the times: `solve_s`, `acq_s`, `seconds`, `at`, `t_since_start_s`, `wall_s`;
+    - the process ids: `pid`, `pids`, and the process start time `started` in G1's events;
+    - the invocation's `run_id`.
+  - `settings_sha256` is the hash of the run's own settings, and those hold `run.run_name`, the run folder's name. The search identity leaves the name out (`loader.SEARCH_IDENTITY_EXCLUDED`). The tool leaves the hash out only after finding that the two resolved settings differ in nothing else.
+  - It then compares the two fronts (`pareto_front.json`) field by field, with the hashes of the saved case files printed apart. Each differing row is placed against run 1's first `recycle`:
+    - a row's end is the first record `start` plus its `t_since_start_s` (the paper ledger's clock starts right after that start);
+    - the mark is the first record `open` after the recycle, which lies inside the 26th reopen's row after the restart's 20 s or so;
+    - a margin under 8 s is printed as a boundary, to be read by hand.
+  - `python A-S1_compare_runs.py --facts <run 1> --stdout <run.out.txt> --marker-copy <copy>` prints the five things of ac2d962 from run 1's records.
+  - Tried on earlier folders:
+    - F1-1 against F1-2 (`runs\cs4_s1_fresh_1` and `_2`; their settings differ in `hv_window`, so the tool compares `settings_sha256`; rerun read only at about 01:07):
+      - 23 common rows. The 16 converged rows are equal but for the two settings hashes; row 18 also differs in its G1 event's counters (1 to 2 against 0 to 1), which count the restarts before it.
+      - Of the 7 failed rows, rows 2, 17, 22 and 23 fail differently: F1-1 hit E1's step limit (timeout, HYSYS gone) where F1-2 failed `column_unconverged`, and F1-1's rows 2, 17 and 23 hold a G1 restart.
+      - Row 3 fails `column_unconverged` in both, with a G1 restart in F1-1 only and 8 solves against 7. Rows 4 and 12 are equal but for the hash.
+      - F1-1 has no front (`a front is missing`), so its rule verdict is NOT MET in any case.
+    - D1-2 against itself: 448 rows and the front equal, PASS.
+    - A scratch copy of F1-2 with one synthetic `recycle` record: the placement found the row and its margin.
+  - THE VERDICT LINES:
+    - the rule as written: the ledgers equal in every field but times and pids, and the fronts equal;
+    - the rows before run 1's first recycle (if any differ, the advising session rules again). A FLAW FOUND BY A-S1 AT ABOUT 01:08 in the copy under review: with no record `recycle` in run 1, this line said "equal" even where rows differed (F1-1 against F1-2). Fixed in A-S1's working copy at 01:10: with no recycle every row counts as before it (F1-1 against F1-2 now gives "23 differ"; D1-2 against itself still PASS), a placement refused for another reason says NOT PLACED, and a differing row with no paper row is named. The shared copy is replaced once, with the review's fixes;
+    - for information only, A-S1's reading: converged rows equal, and a failed row may differ in its failure path.
+  - WHAT CAN MAKE THE TWO RUNS DIFFER WITHOUT THE RECYCLE: E1's wall-clock step limits (`eval_timeout_s` 60 s, `open_timeout_s` 120 s).
+    - A row near a limit can time out in one run only. F1-1 against F1-2 shows it (rows 2, 17, 22 and 23). Where such a row converges in one run and fails in the other, the later rows can differ too.
+    - Run 0's reopens grow by about 1.1 s each and run 1's do not, so a late timeout is more likely in run 0.
+- REVIEW AGENT (RULES.md section 9) for the script, the line and the tool: started at about 00:57. Its verdict: PENDING (written here when in).
+
 ## F1 and F2 on S3's ledger without the two cs4 files: IMPOSSIBLE AT b7c9242 (TIMELINE.md, section 4, Fri 00:00 to 12:00; P16's report half; the advising session's request of about 00:15; Fri 4 Dec, written from 00:20 by the clock; read only, plus one zero-solve dry check on a scratch copy; no HYSYS, nothing started)
 
 **NO LINE FROM `C:\work\wt_a_runs` AT b7c9242 CAN SHOW P16'S REPORT HALF ON S3'S LEDGER. THERE ARE TWO BLOCKERS, AND EACH IS ENOUGH ON ITS OWN. SO THIS SECTION GIVES NO LINE, FOLDER, MARKER, TIME OR DEADLINE, AND MACHINE A'S SEAT STAYS FREE FOR THE NEXT HYSYS USER IN THE ADVISING SESSION'S ORDER.**
@@ -1301,7 +1369,14 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08 and 01:00; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+
+- SINCE ABOUT 00:34 ON FRI 4 DEC, HAOCHEN'S WORD ON THE PLANNED RESTART ("Decisions received"; the section at the top of the note):
+  - DONE: the session wrapper needs no code; `record_check.SESSION_ENDS` needs the record `recycle`. Both are held as 6455bb3 on the local branch `sprint/a-s1-recycle-held` (cut from eb4d168; an earlier local 241b704 of the tests alone was amended into it before anyone was told). NEVER PUSH that branch before the advising session's line that the check passed. To go onto `sprint/a-s1-launcher` then, the one commit is picked over; it changes three files (`record_check.py`, `test_record_check.py`, the new `test_run_search_recycle.py`).
+  - DONE: the check's two lines (script `A-S1_recycle_check.ps1`) and the comparison (`A-S1_compare_runs.py`), both in the shared notes folder. The review agent's verdict goes into the section at the top.
+  - NEXT, at about 02:30 when the advising session passes the ids: review A-S3's and A-S2's held diffs, read only. Run the tests of 6455bb3 (test (3) in full) on an export of the side build. Write the verdict at the top of the note and send one line.
+  - THEN, only on the advising session's line that names A-S1: run 0's dry run and run, then run 1's, each detached with a waiter, copying the marker's text into each run's logs folder. Then `A-S1_compare_runs.py` and `--facts`, the result at the top, and one line.
+  - Nothing on HYSYS before that line. The pytest of the builders comes first.
 
 - SINCE ABOUT 00:14 ON FRI 4 DEC ("Decisions received"): P14's line and list are read; row P14 rises with amendment 60. The build b7c9242 holds the summary line. ANSWERED at the top of the note: F1 and F2 on S3's ledger without the two cs4 files are impossible at b7c9242, so no line is given and nothing waits on A-S1 for machine A's seat. P16's report half needs a base made by the chain; where its test moves is the advising session's choice.
 - SINCE ABOUT 00:03 ON FRI 4 DEC (amendment 59; "Decisions received"): DONE, at the top of the note and pushed with it:
@@ -1749,6 +1824,25 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**Haochen's word on the planned restart, relayed by the advising session (Fri 4 Dec, about 00:34; read before 00:36 by the clock).**
+- The planned restart every 25 reopens is built tonight and held, not pushed. It enters Friday's build only if four things hold: A-S3 and A-S2 build their parts; A-S1 reviews them; all three agree; and a short run on real HYSYS shows it working with equal results.
+- The names:
+  - the session's attribute `opens_since_start`, the reopens since the last start;
+  - its method `recycle()`. It returns True when the old process was ended and a new one started. It returns False when its own process was not found running: nothing ended, nothing started, no record. E1's open then meets the dead server and takes the crash path.
+  - The record `recycle` keeps the shape of `restart`. The new process id comes in the next record `start` (A-S3's note at 1bff9c4, point 3).
+  - E1's part is A-S2's, with its four changes (0040176).
+- A-S1's code part: where the launcher's session wraps HYSYS, both names pass through to E1 (A-S2's point (a) 3). Tests first, one commit on a local branch `sprint/a-s1-recycle-held` cut from the pushed head, not pushed; the note names it, and A-S3 reviews it. If no code is needed, A-S1 says so in one line with the code lines that show it and holds only the test. DONE: 6455bb3, at the top of the note (the session wrapper needs no code; one line in A-S1's record check, which would otherwise have failed every run with a recycle).
+- The reviews: when the advising session passes the ids of A-S3's and A-S2's held commits (about 02:30), A-S1 reviews both diffs, read only. It reviews against its proposal (a202393), A-S3's needed change and A-S2's four changes, writes the verdict in the note and sends one line.
+- The check on HYSYS, after the reviews: two runs of the line of ac2d962, the same line and seed, one after the other under A-S1's marker.
+  - Run 0 comes from the recorded build under the side build, in the run worktree. Run 1 comes from the advising session's side build, at the commit its line names.
+  - To show: the five things from run 1's records, and equal results. The two ledgers must be equal row by row in every field but times and pids, the two verified fronts equal, and the rows before the 26th reopen equal. If those rows differ, the advising session rules again.
+  - To prepare now: the two lines with the review agent's verdict, and a small read-only comparison of two run folders. PREPARED at the top of the note.
+- Two questions, ANSWERED in a message sent at 00:36:31 by the transcript's clock (its text said 00:47, a slip):
+  - (a) what in such a run reads the clock;
+  - (b) whether F1-1 and F1-2 repeat row by row.
+- Nothing starts on HYSYS before the advising session's line that names A-S1. It keeps the seat empty until the three held commits and the reviews are in, so that no marker blocks the builders' pytest. A-S1's line for P16 stays a preparation; it is impossible (the section on it).
+- The pushes: after the advising session's line that the check passed, each of the three commits goes onto its stream branch and into the next build. If the check fails, nothing is pushed.
 
 **The advising session's message after A-S1's P14 line (Fri 4 Dec; read at about 00:14 by the clock).**
 - A-S1's P14 line and hash list (3403a18) are read. The advising session held the list against both folders on machine A: 294 and 6 files, every one equal, none missing, none more. Row P14 rises with amendment 60.
