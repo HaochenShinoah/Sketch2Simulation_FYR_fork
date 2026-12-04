@@ -5862,3 +5862,38 @@ A later amendment puts them into `STRUCTURE.md`, section 11, and the paper's lim
 3. Not seen (Haochen's to check): long paths and the RAG cache on B and C, the licence seat count, the HEAD of B's and C's main checkouts. No code was run.
 4. Partly traced: the fork pipeline (a fresh fork; it runs from the main checkout's working tree, not the tag), the inside of fork, d0 and loop, acceptance and the reviewer, component names, and whether any chain run passed `record_check` at 6da4cf3.
 5. Out of scope: the search cap of 240 minutes against the tests' profile. Each finder's full list ends its part of `briefs/FIRST_ATTEMPT_RISKS.md`.
+
+## 71. Friday 4 December, 04:23: THE SUITE READING OF a34da17 IS IN: NO NEW FAILURE AND NO NEW ERROR AGAINST 6da4cf3 (MY FULL SUITE ON MACHINE A, 03:41 TO 04:22); THE RUN FOR NG3 AGAIN AND THE SECOND TRY MAY START FROM IT; RUN 0 OF THE CHECK ENDED WITH EXIT 0 AND RUN 1 STARTS ON MY LINE; A-S2'S ANSWER ON THE COSTING'S UNIT TYPES
+
+Written by the advising session on machine A. Sources: my suite's log of a34da17 and of 6da4cf3 on machine A, compared by the names of the failed tests; A-S1's two lines of about 03:42 and 03:47 and its note at be0fa83; A-S2's note at 9c5791d; `RULES.md`, sections 6 and 9; amendments 68 to 70. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 71.1 The reading
+
+1. My full suite of a34da17 ran on machine A from `C:\work\wt_int_gen_b` (detached at a34da17, clean) from Fri 03:41:58 to 04:22:40, between the two runs of A-S1's check, while no marker stood (68.2, item 4): the command of `RULES.md`, section 9, with `-rfEs --tb=line`. It ended with 10671 passed, 24 failed, 6 skipped and no error, in 40 minutes 33 seconds.
+2. Against my suite of 6da4cf3 (Fri 00:50 to 01:34: 10599 passed, 24 failed, 6 skipped, no error), by the names of the failed tests: new failures: none; new errors: none; gone: none; the same 24 names fail; 72 tests more, all passed.
+3. So a34da17 is tested in the regular way (`RULES.md`, section 6, the bullet "Integration branch"; section 9), and from this amendment on it is the build for machine B's HYSYS runs (68.1, items 3 and 4).
+
+### 71.2 Machine B
+
+1. B-S1 starts the run for NG3 again from a34da17 as 68.1, item 4, says: new folders, a new stamp, the reviewed lines, a clean census. When that run is complete (60.3, item 6), the second try of whole cs4 follows (61.5, item 3, read on a34da17). The latest start of the try stays Fri 06:20.
+2. No pytest runs on machine B when B-S1 starts HYSYS (69.4, item 1): its trial suite and its selections have ended, or B-S1 ends them first and says so. Its early look stays a record of machine B; it is not needed for the start.
+3. Gate NG3 is read by me from the byte copies of that run once B-S1's note names them (67.3, item 2).
+
+### 71.3 Machine A: the check of the planned restart
+
+1. Run 0 (A-S1's line of about 03:42): exit 0 at about 03:41:20, stop rule `solve_budget`, the front verified at 15 points, the marker removed by the launcher at 03:41:30, no HYSYS of the run left. The search took about 50 minutes and the verification about 5; the deadline of 590 minutes stood far off.
+2. A fact of run 0 that A-S1's note did not expect (its line of about 03:47): the backbone made 5 new rows and not 16, so the search made 11 rows of origin `densify` (rows 123 to 133), and 11 of the 15 verified points are such rows. Line (B) stays as it is. Run 0 compared with itself reads PASSED by A-S1's tool, fronts included (its note at be0fa83).
+3. If run 1 differs from run 0 first at a `densify` row, the tool reads FAILED (d), and that alone does not show a fault of the planned restart: the difference may arise in the fit on the Python side. A-S1 then mends nothing and writes four facts beside the tool's output: the first differing row and field; whether every row before it is equal after the left-out fields, and how many rows that is; whether the PROPOSED design vectors of the `densify` rows are equal between the two runs; whether both records `recycle` lie before the first differing row, and how many evaluated rows lie between the second one and that row. I then rule. A control run (run 0's line again at 6da4cf3, to see whether `densify` repeats across two processes) starts only on my line. This adds to 68.2, item 7.
+4. Run 1 started on my line "RUN 1 MAY START" of Fri 04:23, after the suite had ended and while no marker stood. The span of 68.2, item 2, goes on until my line that the check's runs are over.
+
+### 71.4 A-S2's answer to 70.7, item 2 (point F8), and what follows from it
+
+1. A-S2's note at 9c5791d holds the list (read from the code, the same at 6da4cf3 and a34da17; no code changed): of the builder's 31 HYSYS types 12 are priced, 7 carry no cost item (mixer, tee, valve and the logical operations), 4 reactor types are named but never priced, and 8 are not named. By that list and by point F3-3 of `briefs/FIRST_ATTEMPT_RISKS.md`, every type that the chain's stage basis accepts (70.8, item 3) is priced or carries no cost item, because a drawn conversion reactor becomes beds of a plug-flow reactor and a drawn fired heater becomes a heater on fired heat. So F8 leaves no stop of its own for a unit type that basis lets through.
+2. What F8 leaves are the conditions inside the priced types, which the search checks before its first solve and not earlier: each heater, cooler, condenser and reboiler needs a planned duty read and a utility row of its family with a supply temperature (heater and reboiler: steam; fired heater: fired heat; cooler and condenser: cooling water, or refrigeration where cooling water cannot clear the minimum approach); each pump and compressor needs a planned power read; each column needs its stage count in the plan. A missing read or row stops the search with exit 5, and a utility row of another family with exit 2.
+3. This adds one check to 70.4, on the same terms (through Haochen, on his word, yes or no): does each test workbook hold, with a supply temperature, a utility row for steam, for cooling water and for refrigeration, and one for fired heat if the drawing holds a fired heater.
+4. For C-R's stand-ins of 70.6: a heat exchanger in a stand-in is a heater or a cooler, and a reactor is a plug-flow reactor; another type stops the stand-in before any solve.
+5. Not taken, only noted for Haochen: pricing the four reactor types (for example as a vessel sized by a residence time) or a two-stream heat exchanger by area would be new cost rules. Nothing of it is built, and the chain does not reach these types today.
+
+### 71.5 Pages
+
+`PARTS.md`, section 5: the row of a34da17 holds the reading.
