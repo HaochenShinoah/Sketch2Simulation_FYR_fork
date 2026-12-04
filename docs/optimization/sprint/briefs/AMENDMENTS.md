@@ -7368,3 +7368,28 @@ The failure agent's menu is described in `STRUCTURE.md`, section 5, in the row o
 ### 107.5 `PARTS.md`
 
 The cell of P18 gets one self-reported sentence on the open-book run, marked "(amendment 107)": no change of status, and the web path on HYSYS is not shown.
+
+## 108. Friday 4 December, 15:01: MY WORD TO R-S1: BUILD (a), (b1) AND (b2) OF ITS PROPOSAL FOR MODE `closed_loop` NOW; THE SEVENTH TRY STARTS FROM THE BUILD THAT HOLDS THEM WITH B-S1'S LANDING; THE REHEARSAL'S START WAITS FOR R-S1'S TEST RUNS ON MACHINE A, NOT BEYOND 16:00; WHILE A-S1'S MARKER STANDS, THE STEP-RELATED TESTS RUN ON MACHINE B BEFORE A TRY
+
+Written by the advising session on machine A. Sources: R-S1's note at f998683 (its proposal, written 14:55) and its two messages to me; my message to R-S1 of 15:00. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 108.1 R-S1's proposal and my word
+
+1. (a) THE FIRST STEP in mode `closed_loop`, for a bed whose start reads outside its band: an eighth of a doubling (a new row `BED-FIRST-STEP-DOUBLINGS` = 0.125), then secant steps toward the band's aim, the exit taken as linear in the logarithm of the length. Each step is at most twice the one before and at most a doubling. A trial that crosses the aim brackets it, and today's regula falsi follows. Added by me: within a call no length is written beyond one that the same call read past the limit.
+2. (b1) THE EARLY END of 98.4 ALSO TAKES A CONVERTED BED: checked after every doubling, with the guard of shrinking steps only for an exit that levels off. The second bed then takes three releases where the sixth try took ten.
+3. (b2) A THRESHOLD FOR "CLOSER": a trial counts as closer only by more than a new row `BED-CLOSER-MIN-K` (0.03 K, three times the difference between two readings at one volume that the tries show).
+4. YES to all three, since 15:00. Mode `build` is unchanged. Each new number is a row with its source, and the source says that it is a numerical setting with its measure. Stand-in tests and one review come before the push. The panel's synthesis is not back yet and may still move a detail.
+5. (c) waits for B-S1's interface (107.2, item 7) and my word: one read-only call of the door after each release, and a trial on a loop that did not converge counts as an unknown reading.
+
+### 108.2 The seventh try
+
+1. It starts from the build that holds R-S1's three pieces and B-S1's landing with the new reads (107.2, item 5). One try then shows the cure at work and, if the column falls again, at which release.
+2. So when B-S1's BUILD REQUEST comes, I cut the build at once if R-S1's push is in; if it is not, I wait up to 20 minutes for it. The same holds the other way round. The build's amendment says which happened.
+3. FOR B-S1: your landing waits for nothing of this.
+
+### 108.3 Machine A's marker and the tests (this amends 106.3, item 2)
+
+1. The rehearsal's start word gets a fourth condition: R-S1's test runs on machine A for 108.1 are done, or it is 16:00, whichever comes first.
+2. While A-S1's marker stands, about 5.5 hours from the start, no pytest runs on machine A. A push of R-S1's then goes without a run on machine A and says so.
+3. FOR B-S1: before a try from a build that holds such a push, run R-S1's test files (its note names them) together with your own selection on machine B from that build, outside a marker of yours, and write the counts in your note. A red test there stops the try; tell me in your top line, and R-S1 hears it from me.
+4. The runner on machine C reads each build as before.
