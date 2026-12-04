@@ -1,0 +1,283 @@
+{
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_ng1a-rerun_20261203T1903Z",
+ "machine": "B",
+ "listed_utc": "2026-12-03T19:10Z",
+ "files": {
+  "agents/builder_20261203T190729Z-2afc81.json": {
+   "bytes": 51323,
+   "sha256": "43d9029cd2e8cdafcb4166eccfa63a7beba970e1576f82c514c2be73fb5c29a3"
+  },
+  "agents/builder_20261203T190820Z-f25e52.json": {
+   "bytes": 19550,
+   "sha256": "9da78e8bfb2d6caac7e912f129470ba6697d4dda03866697c2170b22a4d3d7f6"
+  },
+  "agents/builder_20261203T190843Z-15ef8f.json": {
+   "bytes": 18329,
+   "sha256": "78c46154204e3c6b5d36e96763e6be3d6decba0c4bb972d6a92673533d7c04f4"
+  },
+  "agents/builder_20261203T190857Z-49216b.json": {
+   "bytes": 27074,
+   "sha256": "79db55bc5adaef9922fc1ab3b121d6eea84826d8a1ea96c13db432c7d9fb6052"
+  },
+  "agents/builder_20261203T190940Z-2fda90.json": {
+   "bytes": 19629,
+   "sha256": "251009cd5d8b7e097ae921bd80a7fda253791b95fc9e96880efe79a5c03e7bf8"
+  },
+  "agents/llm_calls.jsonl": {
+   "bytes": 9309,
+   "sha256": "556afc76ed27c5ba472ec1408342ea1c98d063b25b3d7a66cf906cd6d238e51f"
+  },
+  "agents/model_pin.json": {
+   "bytes": 973,
+   "sha256": "d4fd3b8371675de7f2929ef7cdccf2bdbccb57e903a46140f150fb13ef2a8be0"
+  },
+  "agents/reader_20261203T190656Z-4bd242.json": {
+   "bytes": 8416,
+   "sha256": "7c7b28059bd82a4d0c2ff66e812a17a8d7af70345d10575f0c193762cf3322cb"
+  },
+  "basis/20261202T170856Z-06e747/basis_block.json": {
+   "bytes": 3352,
+   "sha256": "100e4faf7906ea920b03c1e9f28740c6ceabaf262e3b2fb3cad485aa37a19999"
+  },
+  "command.jsonl": {
+   "bytes": 2733,
+   "sha256": "f5afe80276a310359bd4a39f6fc7c37a579752fe5c65a7e6e20015acf31f1bfd"
+  },
+  "d0/20261203T190515Z-205642/completed.hsc": {
+   "bytes": 408375,
+   "sha256": "f4643baaa822905361a7d15b267893215fe26db145dc5d8f2d90ce4bc3829c13"
+  },
+  "d0/20261203T190515Z-205642/d0_record.json": {
+   "bytes": 15846,
+   "sha256": "2fca096b7147831d9eb8e72409c8d22bd8c74a55536971664c05e0723bc61214"
+  },
+  "d0_driver_20261203T190515Z-205642.json": {
+   "bytes": 3504,
+   "sha256": "bb48c307403fc28004982f5c11addbb6b222a99fb86b585ddf2cd3de45bf0973"
+  },
+  "dropped_drawing_values.json": {
+   "bytes": 1550,
+   "sha256": "1d1075188b039c9a6f4c5e03cd77b967e794179be744e69141fc60bf801529a2"
+  },
+  "fork/fork_input.json": {
+   "bytes": 958,
+   "sha256": "671df240308e7ef71cd7f57245a5a83e6c758852fc4a5c225a8f8f48092cd5df"
+  },
+  "fork/logs/basis_prompt_debug.txt": {
+   "bytes": 8928,
+   "sha256": "3464fd7e8e3c341fc31f62aff6638d5876299ace1474986d303e76f427bd3bec"
+  },
+  "fork/logs/executor_run_20261202_083203.log": {
+   "bytes": 4188,
+   "sha256": "33aed4dbf426f5f3acff742303fb9330a1b5a89c035c7a92f17a176c08eb7485"
+  },
+  "fork/logs/llm_calls.jsonl": {
+   "bytes": 2954,
+   "sha256": "800605ee63eadd1037b895fd84fe03ac2c4363c3fa67a890842b9aef10e7d6aa"
+  },
+  "fork/logs/step0_run_config.json": {
+   "bytes": 1459,
+   "sha256": "de51cc3b56d7fdcb2d29935ee919f31cea32f3570caf5938b48c0aa21074fa37"
+  },
+  "fork/logs/step1_descriptor_result.txt": {
+   "bytes": 3618,
+   "sha256": "d6a146bf9657f1fbda24acd01e31feb0c25d22dfed7e23a8107cc0f949df4562"
+  },
+  "fork/logs/step2_description_validation.json": {
+   "bytes": 1675,
+   "sha256": "3ce0a1e4ebbc6199a96716524c644ed2633a22444840a772d13bdf510f3955e7"
+  },
+  "fork/logs/step3_extraction.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "fork/logs/step4A_mixing_points_normalized.json": {
+   "bytes": 5263,
+   "sha256": "9ebf2ae88aa0917372414c4afc7b73ab880e0dc819e0c9f39ef584a4ac8e4bf7"
+  },
+  "fork/logs/step4B_coupled_structure.json": {
+   "bytes": 4223,
+   "sha256": "aa164fface48f7f434fd0416bd225db9293327d95b3586b04033ae3f6054d7b5"
+  },
+  "fork/logs/step4C_splitting_points_normalized.json": {
+   "bytes": 4606,
+   "sha256": "abb208894e51b485fbe9a7d3cf95c33d16ce2dd0905f443ff980f87791b8b645"
+  },
+  "fork/logs/step5_basis_latest_code.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "fork/logs/step5_basis_prompt_debug.txt": {
+   "bytes": 8881,
+   "sha256": "a0a86a41fe43f433f1f28720c426fba80ccbe8dfb94d083743c3ddf8a0cbc4ef"
+  },
+  "fork/logs/step5_basis_raw_output.txt": {
+   "bytes": 3591,
+   "sha256": "14649ade8fb682aeeaf120ff3d4b194bb4c20672b7fda5fc3fd631be78667db2"
+  },
+  "fork/logs/step6_instantiation_latest_code.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  },
+  "fork/logs/step6_instantiation_prompt_debug.txt": {
+   "bytes": 57555,
+   "sha256": "b095b974a0f7ad1e458d9a5322dd05e919a2b8030f9bf8c178ea2848fe14c4c6"
+  },
+  "fork/logs/step6_instantiation_raw_output.txt": {
+   "bytes": 1545,
+   "sha256": "7b3c2c31291813c4d28688530d4a844639beb50363be57cf89c5914e9fa869a1"
+  },
+  "fork/logs/step7_unit_view.json": {
+   "bytes": 6919,
+   "sha256": "7eca3c57bc46b089662bea2ae4a5da31bd4ec6fa81cb27d0d59998ad2bd1df83"
+  },
+  "fork/logs/step8_configuration_latest_code.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/logs/step8_configuration_prompt_debug.txt": {
+   "bytes": 66347,
+   "sha256": "94e111cdaea33c17321a386999df7c736cee877f6f4ec5bb2f7cee84050c8424"
+  },
+  "fork/logs/step8_configuration_raw_output.txt": {
+   "bytes": 1378,
+   "sha256": "b41c5d6bcef4ce62bf89ff3baa724ca79618d86c34d5a9c81cb2ff5f34c390b7"
+  },
+  "fork/logs/step9_executor_summary.txt": {
+   "bytes": 298,
+   "sha256": "c1795b46b74ad4540f8ce821e8d7b95063e8e29f6c0c7131e67f2fb0db3ef9d9"
+  },
+  "fork/logs/step9_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "fork/outputs/Benzene_Recovery.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "fork/outputs/Benzene_Recovery_attempt1.hsc": {
+   "bytes": 323547,
+   "sha256": "6621183a9d59043c48bdd371596ab7c901efb9e6aa82f235c6b13b2604430c32"
+  },
+  "fork/outputs/Benzene_Recovery_attempt1_topology.json": {
+   "bytes": 1812,
+   "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5"
+  },
+  "fork/outputs/hysys_basis_20261202_083115.py": {
+   "bytes": 30763,
+   "sha256": "c12d4933739a0c8e5f5afd27b6f967a0ff015459b993f667019c362398e26913"
+  },
+  "fork/outputs/hysys_combined_latest.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/outputs/hysys_configuration_20261202_083203.py": {
+   "bytes": 33000,
+   "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d"
+  },
+  "fork/outputs/hysys_instantiation_20261202_083139.py": {
+   "bytes": 31800,
+   "sha256": "b97a0fed537d8139e839d12fe3b4027b048527ad4892ee064d6f592e0a21c2fb"
+  },
+  "loop/20261203T190637Z-8f6a83/built.hsc": {
+   "bytes": 471530,
+   "sha256": "b5d593a11ad93b9d9c67f9c78afca086d5ee2897d6f683940ca3a09bef959605"
+  },
+  "loop/20261203T190637Z-8f6a83/checkpoints/column.hsc": {
+   "bytes": 471529,
+   "sha256": "1746cb09545bb46ff3029b66383a139f544bc693d203d25ca06b1c59b92c414e"
+  },
+  "loop/20261203T190637Z-8f6a83/checkpoints/d0.hsc": {
+   "bytes": 408375,
+   "sha256": "f4643baaa822905361a7d15b267893215fe26db145dc5d8f2d90ce4bc3829c13"
+  },
+  "loop/20261203T190637Z-8f6a83/checkpoints/open_loop.hsc": {
+   "bytes": 471531,
+   "sha256": "1e90825a4a0193f4108f52e9f94ecbcfd2575effba8fdaca6a66e3bf351dd498"
+  },
+  "loop/20261203T190637Z-8f6a83/checkpoints/round0.hsc": {
+   "bytes": 437413,
+   "sha256": "2c33733ff7ddc52f5c5b567f1bbef19c1b1e859cf3dbc9aa89a38a529d67de09"
+  },
+  "loop/20261203T190637Z-8f6a83/export/base_reads.json": {
+   "bytes": 1173,
+   "sha256": "193e99489159f6caba4bee09b523e001dc283fb9602849cf194fceeefea58b44"
+  },
+  "loop/20261203T190637Z-8f6a83/export/gate_inputs.json": {
+   "bytes": 1246,
+   "sha256": "df924e4e75f7481eb4c4b780efceb046e9ef69718ddf3a0dc0f2e589ba15e20f"
+  },
+  "loop/20261203T190637Z-8f6a83/export/lookup.json": {
+   "bytes": 1283,
+   "sha256": "1ba22a532fbf8ddb585cecad8dfb8a44fafcd8ec8e7a86aed447fb751739a72c"
+  },
+  "loop/20261203T190637Z-8f6a83/export/physical.json": {
+   "bytes": 1114,
+   "sha256": "6c31f0648256b749fac340d72991f3aacc146cf75bd43d1223271cf939849481"
+  },
+  "loop/20261203T190637Z-8f6a83/export/spec_manifest.json": {
+   "bytes": 2663,
+   "sha256": "0e0e9e421ac690e051606f80ceffb8fc6a5c177939bea80c1c10c46dde00279e"
+  },
+  "loop/20261203T190637Z-8f6a83/loop_result.json": {
+   "bytes": 1522,
+   "sha256": "ca46107e2aba0b492813742c90dbe197e43abf96550bddd17201225a8286f513"
+  },
+  "loop/20261203T190637Z-8f6a83/proposals.jsonl": {
+   "bytes": 48557,
+   "sha256": "4dcbd41563c3f31c85d6a57b6e48b88be8d29cffdc758829d1c4116703eefa0b"
+  },
+  "loop/20261203T190637Z-8f6a83/rounds.jsonl": {
+   "bytes": 25482,
+   "sha256": "5c65262f9398cf3b32aa5bf6632b23c9231fb8b6245dd01cbe452bef56940ba7"
+  },
+  "loop/20261203T190637Z-8f6a83/slots.json": {
+   "bytes": 1022,
+   "sha256": "ca10f3f5e77b1f54869dd1e071272380aceecf5af15bf5e78bbee97fa0ffda8b"
+  },
+  "loop/20261203T190637Z-8f6a83/start_pair.json": {
+   "bytes": 674,
+   "sha256": "8ab50ae8e3e18a669ec4486993321d8fec9492dcf1c7e4f13a8d7962f6fcef07"
+  },
+  "loop/20261203T190637Z-8f6a83/steps/1_column.json": {
+   "bytes": 1154,
+   "sha256": "2486f00e0de4a757fea64c627c76e55a25c4d502541a917f6f35a3a8548e1273"
+  },
+  "loop/20261203T190637Z-8f6a83/steps/2_column.json": {
+   "bytes": 1124,
+   "sha256": "96691dfc44d6d5480b192efab1b001f6f9a638e527c873c40534c99bcd2d3e49"
+  },
+  "loop/20261203T190637Z-8f6a83/steps/3_column.json": {
+   "bytes": 1106,
+   "sha256": "451e543f6a459c8112ec372460135d017772a52083b8eaa76756532ffcf7065d"
+  },
+  "loop/20261203T190637Z-8f6a83/steps/4_column.json": {
+   "bytes": 1111,
+   "sha256": "55b4b5598f7246b6d2e8ae05b22b632397d33002a79fd99cdf4cccb8d90eb539"
+  },
+  "loop/20261203T190637Z-8f6a83/work.bk0": {
+   "bytes": 471529,
+   "sha256": "1746cb09545bb46ff3029b66383a139f544bc693d203d25ca06b1c59b92c414e"
+  },
+  "loop/20261203T190637Z-8f6a83/work.hsc": {
+   "bytes": 471531,
+   "sha256": "1e90825a4a0193f4108f52e9f94ecbcfd2575effba8fdaca6a66e3bf351dd498"
+  },
+  "loop/20261203T190637Z-8f6a83/write_log.jsonl": {
+   "bytes": 65635,
+   "sha256": "7c830799a71d038d8a15daf3efddc6aa6a1d8fbd303f3cf43109b2851e539b4d"
+  },
+  "sheet/answers.json": {
+   "bytes": 3004,
+   "sha256": "3e731d5c96819c10be0b3cd25fa52f5cc78b0b950608498110a4a5aae68aefc8"
+  },
+  "sheet/setting_cs4_separation.xlsx": {
+   "bytes": 57312,
+   "sha256": "225cf3cc489983a19220da1d42fc414c1b6c4901a4094dfcaf48baebf96a068c"
+  },
+  "spec_loop_log.jsonl": {
+   "bytes": 159247,
+   "sha256": "9263d73696386d857cc99a05d12bfccc139c9dae10fbd1f04d7f63a558418fa2"
+  }
+ }
+}

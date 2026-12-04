@@ -1,0 +1,84 @@
+{
+ "units": {
+  "E-102": {
+   "name": "Feed cooler",
+   "feeds": [
+    "Incoming process feed"
+   ],
+   "products": [
+    "Cooled feed"
+   ]
+  },
+  "V-102": {
+   "name": "First separator",
+   "feeds": [
+    "Cooled feed"
+   ],
+   "products": [
+    "First-separator liquid through letdown valve",
+    "V-102 outlet to tee (overhead)"
+   ]
+  },
+  "TEE_FROM_V-102_OVERHEAD": {
+   "name": "Tee from V-102 (overhead)",
+   "feeds": [
+    "V-102 outlet to tee (overhead)"
+   ],
+   "products": [
+    "First-separator vapor branch to compressors",
+    "Fuel gas from stream 8 branch via common outlet 16, joined by streams 17 and 19"
+   ]
+  },
+  "C-101A/B": {
+   "name": "Gas compressors",
+   "feeds": [
+    "First-separator vapor branch to compressors"
+   ],
+   "products": [
+    "Compressed gas leaving drawing; destination not shown"
+   ]
+  },
+  "V-103": {
+   "name": "Second separator",
+   "feeds": [
+    "First-separator liquid through letdown valve"
+   ],
+   "products": [
+    "Second-separator liquid to feed heater",
+    "Second-separator vapor contribution to common fuel-gas outlet 16"
+   ]
+  },
+  "E-103": {
+   "name": "Feed heater",
+   "feeds": [
+    "Second-separator liquid to feed heater"
+   ],
+   "products": [
+    "Heated column feed"
+   ]
+  },
+  "T-101": {
+   "name": "Distillation column",
+   "feeds": [
+    "Heated column feed"
+   ],
+   "products": [
+    "Net column bottoms",
+    "Reflux-drum gas contribution to common fuel-gas outlet 16",
+    "Pump discharge product branch to benzene cooler"
+   ]
+  },
+  "E-105": {
+   "name": "Benzene product cooler",
+   "feeds": [
+    "Pump discharge product branch to benzene cooler"
+   ],
+   "products": [
+    "Benzene"
+   ]
+  }
+ },
+ "failed": [],
+ "notes": [],
+ "energy": []
+}

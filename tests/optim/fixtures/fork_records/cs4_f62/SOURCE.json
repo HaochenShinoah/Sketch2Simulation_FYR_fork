@@ -1,0 +1,27 @@
+{
+  "what": "R-S1's fork run F62-1 of whole cs4, 2 Dec 20:07 UTC on machine A, copied to machine B by Haochen on 3 Dec at about 16:28 UTC; its 41 files equal by SHA-256 to R-S1_fork62_20261202T200722Z_sha256.json",
+  "from": "runs\\cs4_r-s1_fork62_20261202T200722Z",
+  "files": {
+    "hysys_combined_latest.py": {
+      "from": "fork/outputs/hysys_combined_latest.py",
+      "sha256": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+      "bytes": 36589
+    },
+    "step7_unit_view.json": {
+      "from": "fork/logs/step7_unit_view.json",
+      "sha256": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+      "bytes": 14780
+    },
+    "step9_topology.json": {
+      "from": "fork/logs/step9_topology.json",
+      "sha256": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+      "bytes": 4064
+    }
+  },
+  "fork_input": {
+    "code_commit": "5da8789c48f13ebcdade599a9760a40d7a324ba3",
+    "exit_code": 0,
+    "written_by": "stage",
+    "image_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14"
+  }
+}

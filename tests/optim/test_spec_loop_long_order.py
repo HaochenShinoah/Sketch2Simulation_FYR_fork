@@ -1,0 +1,1977 @@
+"""Stand-in tests of the long order of the build (``STRUCTURE.md`` 6.1; task 11d, stream
+B-S1): the stage's parts with a Recycle and a plug-flow bed in D0's record.
+
+The crop's chain (``test_spec_loop_stage.chain``: stages ``fork`` and ``d0`` on their
+stand-ins), with D0's record edited as D0 would record a case with Recycles and a bed: a
+Recycle ``RCY-1`` on the compressor's gas, a Recycle ``RCY-2`` on the column's bottoms and
+a plug-flow bed ``R-1 Bed`` on the purge (each unit in ``structure_operations``, the
+Recycles in ``recycles`` and in the handle table, the bed in ``completion``'s
+substitution). The stand-in flowsheet builds them from the record (its ``Recycle`` and
+``PlugFlow``). R-S1's steps are stand-ins with R-S1's signatures (:class:`RecycleSteps`,
+:class:`ReactionSteps`; ``reaction_step`` and ``recycle_step`` are not on this branch):
+they act on the case only through the door's block, as R-S1's modules do. The seed writes
+a made-up estimate into each estimate stream under round 0's hold; a close puts
+``IsIgnored`` false through the block, releases and reads the Recycle's state; the
+reaction step reports its bed. Their closing order is given: ``RCY-1``'s loop without the
+column, ``RCY-2``'s through it. Every number is made up. No HYSYS, no model call.
+"""
+
+from __future__ import annotations
+
+import copy
+import inspect
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sketch2sim.optim.spec_loop import __main__ as command
+from sketch2sim.optim.spec_loop import column_step, stage, step_calls
+from sketch2sim.optim.spec_loop.free_rounds import checkpoint_stem
+
+from . import test_spec_loop_stage as stage_tests
+from .standin_fork_build import no_real_hysys  # noqa: F401 - the autouse guard
+
+stage_chain = stage_tests.chain
+"""The stage test's chain as a fixture of this module (the agents on, with the stand-in
+harness: a free round's builder stops)."""
+
+# -- the units D0's record gains (made-up names) ----------------------------------------
+
+RECYCLES = {  # Recycle: (its inlet, its estimate stream)
+    "RCY-1": ("Compressed Gas", "Recycle Gas"),
+    "RCY-2": ("Column Bottoms", "Bottoms Return"),
+}
+BED, BED_UNIT, BED_IN, BED_OUT = "R-1 Bed", "R-1", "Purge Gas", "Reacted Gas"
+PLAN = {"without_column": ["RCY-1"], "through_column": ["RCY-2"]}
+LONG_ORDER = [
+    "round0",
+    "reaction",
+    "column_start",
+    "open_loop",
+    "recycle:RCY-1",
+    "reaction_resize",
+    "column_final",
+    "recycle:RCY-2",
+    "reaction_closed",
+]
+CAP_ROWS = {  # made up: the rows of R-S1's step_defaults.csv that the stage reads
+    "RECYCLE-CAP-MIN": {"value": "5"},
+    "RECYCLE-CAP-MAX": {"value": "200"},
+    "RECYCLE-CAP-DEFAULT": {"value": "30"},
+}
+SEED = (  # made up: the stand-in's seed of each estimate stream
+    ("T_C", "Temperature", "C", "material_stream.Temperature.SetValue.call.3", 40.0),
+    ("P_kPa", "Pressure", "kPa", "material_stream.Pressure.SetValue.call", 500.0),
+    (
+        "molar_flow_kgmole_h",
+        "MolarFlow",
+        "kgmole/h",
+        "material_stream.MolarFlow.SetValue.call.2",
+        10.0,
+    ),
+)
+
+
+def _op(type_: str, inlet: str, outlet: str) -> dict[str, Any]:
+    return {
+        "type": type_,
+        "feeds": [inlet],
+        "products": [outlet],
+        "energy": [],
+        "ports": {"FeedStream": [inlet], "ProductStream": [outlet]},
+    }
+
+
+def long_record(record: dict[str, Any]) -> None:
+    """D0's record of the crop with the two Recycles and the bed (in place)."""
+    ops = record["structure_operations"]
+    for name, (inlet, estimate) in RECYCLES.items():
+        ops[name] = _op("recycle", inlet, estimate)
+    ops[BED] = _op("pfreactorop", BED_IN, BED_OUT)
+    # each estimate stream goes back upstream, as a tear stream does (the gate's check:
+    # no Recycle's stream is a feed or a product of the flowsheet): RCY-1's into the
+    # unit before V-102 (a loop without the column), RCY-2's into the unit before the
+    # column (a loop through it); in the plan's feeds only, the stand-in's units keeping
+    # their one feed port
+    for estimate, product in (
+        ("Recycle Gas", "Cooled Feed"),
+        ("Bottoms Return", "Column Feed"),
+    ):
+        for op in ops.values():  # none in a record without the crop's units
+            if product in (op.get("products") or []):
+                op["feeds"] = [*(op.get("feeds") or []), estimate]
+    record["recycles"] = {
+        name: {"hysys_name": name, "recycle_convergence": 2, "is_ignored": True}
+        for name in RECYCLES
+    }
+    units = record.setdefault("handle_table", {}).setdefault("units", {})
+    for name, (inlet, estimate) in RECYCLES.items():
+        units[name] = {
+            "type": "recycle",
+            "hysys_name": name,
+            "estimate": {"hysys_name": estimate},
+            "inlet": inlet,
+            "tear_stream": estimate,
+        }
+    completion = record.setdefault("completion", {})
+    completion["tears"] = [
+        {"stream_id": estimate, "recycle_unit": name}
+        for name, (_, estimate) in RECYCLES.items()
+    ]
+    completion["substitute_units"] = [
+        {
+            "unit_id": BED_UNIT,
+            "objects": [
+                {
+                    "hysys_name": BED,
+                    "type": "pfreactorop",
+                    "feeds": [BED_IN],
+                    "products": [BED_OUT],
+                }
+            ],
+        }
+    ]
+
+
+# -- stand-ins of R-S1's modules, with R-S1's signatures ---------------------------------
+
+
+class RecycleSteps:
+    """``recycle_step`` of the stand-in: the places from the handle table, the given
+    closing order, a check of R-S1's keys, a seed that writes :data:`SEED` and equal
+    fractions into each estimate stream under the caller's hold, and a close that puts
+    the cap (the given one, else the default row) and ``IsIgnored`` false under a hold,
+    releases, and reads the Recycle's state, iterations and cap, every other Recycle's
+    state and the column's convergence. Every call goes through the block."""
+
+    STEP = "recycle"
+    COLD_SEED = "cold_seed"
+    STATES = {0: "unconverged", 1: "converged", 2: "ignored", 3: "max_iterations"}
+
+    def __init__(self, plan=None):
+        self.plan = copy.deepcopy(plan or PLAN)
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def load_defaults(self, path=None):
+        return copy.deepcopy(CAP_ROWS)
+
+    def recycles(self, d0_record):
+        units = (d0_record.get("handle_table") or {}).get("units") or {}
+        return {
+            uid: {
+                "hysys_name": u["hysys_name"],
+                "estimate": u["estimate"]["hysys_name"],
+                "inlet": u.get("inlet", ""),
+                "tear_stream": u.get("tear_stream", ""),
+            }
+            for uid, u in units.items()
+            if isinstance(u, dict) and u.get("type") == "recycle"
+        }
+
+    def closing_order(self, d0_record, order=None):
+        self.calls.append(("closing_order", {"order": order}))
+        return {
+            "order": list(order or self.recycles(d0_record)),
+            "without_column": list(self.plan["without_column"]),
+            "through_column": list(self.plan["through_column"]),
+            "loops": {},
+            "columns": [],
+        }
+
+    def check_params(self, mode, params, d0_record, *, defaults=None):
+        known = self.recycles(d0_record)
+        if mode == "seed":
+            estimates = params.get("estimates") or {}
+            return [f"{u!r} is not a Recycle" for u in estimates if u not in known]
+        problems = [
+            f"params: unknown key {k!r}"
+            for k in params
+            if k not in ("recycle", "max_iterations", "sensitivity")
+        ]
+        if params.get("recycle") not in known:
+            problems.append(f"params.recycle: {params.get('recycle')!r}")
+        cap = params.get("max_iterations")
+        if cap is not None and not (isinstance(cap, int) and 5 <= cap <= 200):
+            problems.append(f"params.max_iterations: {cap!r}")
+        return problems
+
+    def seed(
+        self,
+        block,
+        d0_record,
+        params,
+        *,
+        defaults=None,
+        held_by_caller=False,
+        clock=time.monotonic,
+    ):
+        self.calls.append(
+            ("seed", {"params": params, "held_by_caller": held_by_caller})
+        )
+        order = list(d0_record["component_order"])
+        fs = block.call(
+            "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
+        )
+        result: dict[str, Any] = {"recycles": {}, "held": True}
+        for uid, place in self.recycles(d0_record).items():
+            if (params.get("estimates") or {}).get(uid) != self.COLD_SEED:
+                continue
+            name = place["estimate"]
+            stream = block.call(
+                "collection.Item.get",
+                lambda n=name: fs.MaterialStreams.Item(n),
+                {"name": name, "collection": "flowsheet.MaterialStreams"},
+            )
+            written = {}
+            for key, member, unit, label, value in SEED:
+                block.call(
+                    label,
+                    lambda m=member, v=value, u=unit: getattr(stream, m).SetValue(v, u),
+                    {
+                        "object_kind": "material_stream",
+                        "member": f"{member}.SetValue",
+                        "access": "call",
+                        "value": value,
+                        "unit": unit,
+                        "source": "rule",
+                        "ref": "recycle_step.cold_seed",
+                        "name": name,
+                    },
+                )
+                written[key] = value
+            x = [1.0 / len(order)] * len(order)
+            block.call(
+                "material_stream.ComponentMolarFraction.SetValues.call",
+                lambda s=stream: s.ComponentMolarFraction.SetValues(x, ""),
+                {
+                    "object_kind": "material_stream",
+                    "member": "ComponentMolarFraction.SetValues",
+                    "access": "call",
+                    "value": x,
+                    "source": "rule",
+                    "ref": "recycle_step.cold_seed",
+                    "name": name,
+                },
+            )
+            result["recycles"][uid] = {"estimate_stream": name, "written": written}
+        result["held_by_caller"] = held_by_caller
+        return {
+            "step": "recycle",
+            "mode": "seed",
+            "params": dict(params),
+            "result": result,
+            "ok": True,
+            "seconds": 0.0,
+            "error": None,
+        }
+
+    def _operation(self, block, fs, name):
+        return block.call(
+            "flowsheet.Operations.Item.get",
+            lambda: fs.Operations.Item(name),
+            {"name": name},
+        )
+
+    def _state(self, block, op, name):
+        code = block.call(
+            "recycle.RecycleConvergence.get",
+            lambda: op.RecycleConvergence,
+            {"name": name},
+        )
+        return self.STATES[int(code)]
+
+    def close(self, block, d0_record, params, *, defaults=None, clock=time.monotonic):
+        self.calls.append(("close", {"params": params}))
+        places = self.recycles(d0_record)
+        uid = params["recycle"]
+        name = places[uid]["hysys_name"]
+        record = {
+            "step": "recycle",
+            "mode": "close",
+            "params": dict(params),
+            "result": None,
+            "ok": False,
+            "seconds": 0.0,
+            "error": None,
+        }
+        fs = block.call(
+            "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
+        )
+        op = self._operation(block, fs, name)
+        start = self._state(block, op, name)
+        if start != "ignored":  # as R-S1's close: it closes an ignored Recycle only
+            record["error"] = {
+                "class": "stop",
+                "problems": [f"{name}: IsIgnored reads false at the start ({start})"],
+                "fatal": False,
+                "case_changed": False,
+                "released": False,
+                "activated": False,
+            }
+            return record
+        block.hold()
+        cap = params.get("max_iterations")
+        cap = float(CAP_ROWS["RECYCLE-CAP-DEFAULT"]["value"] if cap is None else cap)
+        for member, value, ref in (
+            ("MaximumIterationsValue", cap, "params.max_iterations"),
+            ("IsIgnored", False, f"recycle:{uid}"),
+        ):
+            block.call(
+                f"recycle.{member}.put",
+                lambda m=member, v=value: setattr(op, m, v),
+                {
+                    "object_kind": "recycle",
+                    "member": member,
+                    "access": "put",
+                    "value": value,
+                    "source": "repair",
+                    "ref": ref,
+                    "name": name,
+                },
+            )
+        release = block.release()
+        state = self._state(block, op, name)
+        iterations = block.call(
+            "recycle.IterationNumberValue.get",
+            lambda: op.IterationNumberValue,
+            {"name": name},
+        )
+        column = self._operation(block, fs, COLUMN[0])
+        cf = block.call(
+            "column.ColumnFlowsheet.get",
+            lambda: column.ColumnFlowsheet,
+            {"name": COLUMN[0]},
+        )
+        converged = block.call(
+            "column_flowsheet.CfsConverged.get",
+            lambda: cf.CfsConverged,
+            {"name": COLUMN[0]},
+        )
+        others = {
+            u: self._state(block, self._operation(block, fs, p["hysys_name"]), u)
+            for u, p in places.items()
+            if u != uid
+        }
+        record["result"] = {
+            "recycle": uid,
+            "hysys_name": name,
+            "state": state,
+            "iterations": int(iterations),
+            "max_iterations": int(cap),
+            "columns_converged": {COLUMN[0]: bool(converged)},
+            "others": others,
+            "start": {"state": start},
+            "release": release,
+        }
+        record["ok"] = True
+        return record
+
+
+COLUMN: list[str] = []
+"""The stand-in column's HYSYS name, set by :func:`long_chain` (D0's record names it)."""
+
+
+class ReactionSteps:
+    """``reaction_step`` of the stand-in: the reactions file read as nothing, a check of
+    R-S1's keys by mode, and a run that reads the bed's outlet temperature through the
+    block and reports the bed with every key of ``step_calls.BED_KEYS`` (made-up sizes),
+    met and solved."""
+
+    STEP = "reaction"
+
+    def __init__(self):
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        # keys added to the bed of a run, by mode (amendment 85, 85.3, (r4))
+        self.bed_extra: dict[str, dict[str, Any]] = {}
+
+    def read_reactions(self, path):
+        self.calls.append(("read_reactions", {"path": str(path)}))
+        return (), ()
+
+    def check_params(
+        self,
+        params,
+        d0_record,
+        reactions,
+        *,
+        defaults=None,
+        mode="build",
+        max_passes=None,
+    ):
+        keys = ("beds", "trial_budget") if mode == "build" else ("trial_budget",)
+        return [f"params: unknown key {k!r}" for k in params if k not in keys]
+
+    def run(
+        self,
+        block,
+        d0_record,
+        reactions,
+        params,
+        *,
+        limits=(),
+        defaults=None,
+        clock=time.monotonic,
+        mode="build",
+        max_passes=None,
+    ):
+        self.calls.append(
+            ("run", {"params": params, "mode": mode, "max_passes": max_passes})
+        )
+        fs = block.call(
+            "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
+        )
+        outlet = block.call(
+            "collection.Item.get",
+            lambda: fs.MaterialStreams.Item(BED_OUT),
+            {"name": BED_OUT, "collection": "flowsheet.MaterialStreams"},
+        )
+        t_out = block.call(
+            "material_stream.Temperature.GetValue.call",
+            lambda: outlet.Temperature.GetValue("C"),
+            {"name": BED_OUT},
+        )
+        bed = {
+            "name": BED,
+            "inlet": BED_IN,
+            "outlet": BED_OUT,
+            "volume_m3": 2.5,
+            "diameter_m": 0.05,
+            "tubes": 400,
+            "void_fraction": 1.0,
+            "outlet_temperature_C": t_out,
+            "conversion": 0.5,
+            "solved": True,
+            "met": True,
+            "sizing_met": True,
+            **self.bed_extra.get(mode, {}),
+        }
+        result = {"beds": [bed], "met": True, "mode": mode}
+        if mode == "closed_loop":
+            result["sizings_met"] = True
+        return {
+            "step": "reaction",
+            "params": dict(params),
+            "result": result,
+            "ok": True,
+            "seconds": 0.0,
+            "error": None,
+        }
+
+
+@pytest.fixture
+def long_chain(stage_chain, tmp_path):
+    """The chain with D0's record edited for the long order (the file and the record the
+    stand-in builds its case from), R-S1's stand-ins in the deps and a reactions file."""
+    chain = stage_chain
+    long_record(chain.record)  # the stand-in's seed builds the case from this record
+    path = next((chain.folder / "d0").glob("*/d0_record.json"))
+    path.write_text(json.dumps(chain.record), encoding="utf-8")
+    COLUMN[:] = [chain.record["columns"]["T-101"]["hysys_name"]]
+    reactions = tmp_path / "reactions.json"
+    reactions.write_text('{"format": "made-up"}', encoding="utf-8")
+    chain.recycle_steps, chain.reaction_steps = RecycleSteps(), ReactionSteps()
+    chain.hooks.loop = {
+        **chain.hooks.loop,
+        "recycle_step": chain.recycle_steps,
+        "reaction_step": chain.reaction_steps,
+    }
+    chain.argv = [*chain.argv, "--reactions", str(reactions)]
+    return chain
+
+
+def _run(chain) -> tuple[int, Path]:
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    return code, out
+
+
+def _steps(out: Path) -> list[dict[str, Any]]:
+    files = sorted(
+        (out / "steps").glob("*.json"), key=lambda p: int(p.name.split("_", 1)[0])
+    )
+    return [json.loads(p.read_text(encoding="utf-8")) for p in files]
+
+
+# -- the order ----------------------------------------------------------------------------
+
+
+def test_the_order_of_the_parts_is_the_short_one_without_a_recycle():
+    assert stage.order_of_parts(beds=False) == ["round0", "column", "open_loop"]
+    assert stage.order_of_parts(beds=True) == [
+        "round0",
+        "reaction",
+        "column",
+        "open_loop",
+    ]
+    assert (
+        stage.order_of_parts(beds=True, without=["RCY-1"], through=["RCY-2"])
+        == LONG_ORDER
+    )
+    assert stage.order_of_parts(beds=False, without=["A", "B"]) == [
+        "round0",
+        "column_start",
+        "open_loop",
+        "recycle:A",
+        "recycle:B",
+        "column_final",
+    ]
+
+
+def test_a_bed_met_short_of_its_band_is_stated_in_the_pass_test_and_loop_result(
+    long_chain,
+):
+    """Amendment 85, 85.3, (r4): a bed met by a rule other than "in its band" (made up:
+    R-S1's reason in ``short_of_band``, in part ``reaction``'s build) is named in that
+    part's pass test line and listed by part in ``loop_result.json``, so that the
+    report states it."""
+    short = "a made-up reason: met short of its band"
+    long_chain.reaction_steps.bed_extra["build"] = {
+        "short_of_band": short,
+        "search_end": "trial_budget",
+    }
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"], stage_tests._log(long_chain.folder)[-8:]
+    named = {
+        "bed": BED,
+        "met": True,
+        "search_end": "trial_budget",
+        "reason": short,
+        "conversion": 0.5,
+        "off_after_pass": False,
+    }
+    [first] = [e for e in stage_tests._passes(long_chain) if e["part"] == "reaction"][
+        :1
+    ]
+    assert first["detail"]["beds_off_band"] == [named]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["beds_off_band"] == {
+        "reaction": [named],
+        "reaction_resize": [],
+        "reaction_closed": [],
+    }
+
+
+def test_the_long_order_builds_every_part_in_its_order(long_chain):
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["solved"] and result["active_pair"] == ["purity", "reflux_ratio"]
+    assert result["rounds"] == 0  # no part needed a free round
+    # each reaction part's beds off their band, none here (amendment 85, 85.3, (r4))
+    assert result["beds_off_band"] == {
+        "reaction": [],
+        "reaction_resize": [],
+        "reaction_closed": [],
+    }
+    # each part's first verdict, in the order of STRUCTURE.md 6.1, each passed
+    firsts: dict[str, bool] = {}
+    for event in stage_tests._passes(long_chain):
+        firsts.setdefault(event["part"], event["passed"])
+    assert list(firsts) == [*LONG_ORDER, "done"]
+    assert all(firsts.values()), firsts
+    # a checkpoint per part, a Recycle's named by the Recycle
+    checkpoints = stage_tests._loop_end(long_chain)["checkpoints"]
+    assert set(checkpoints) == {"d0", *LONG_ORDER}
+    assert Path(checkpoints["recycle:RCY-1"]).name == "recycle_RCY-1.hsc"
+    assert all(
+        Path(checkpoints[p]).name == f"{checkpoint_stem(p)}.hsc" for p in LONG_ORDER
+    )
+    # the step records, numbered in one sequence: the seed in round 0, then each part
+    steps = _steps(out)
+    assert [(s["step"], s["by"]) for s in steps] == [
+        ("recycle", "rule"),
+        ("reaction", "rule"),
+        ("column", "rule"),
+        ("recycle", "rule"),
+        ("reaction", "rule"),
+        ("column", "rule"),
+        ("recycle", "rule"),
+        ("reaction", "rule"),
+    ]
+    assert [s["n"] for s in steps] == list(range(1, 9))
+    seed = steps[0]
+    assert seed["params"] == {"estimates": {"RCY-1": "cold_seed", "RCY-2": "cold_seed"}}
+    assert seed["result"]["mode"] == "seed" and seed["ok"] and seed["error"] is None
+    assert seed["result"]["result"]["held_by_caller"] is True
+    # R-S1's whole record under result (no merge), the part's mode on each reaction
+    modes = [s["result"]["result"]["mode"] for s in steps if s["step"] == "reaction"]
+    assert modes == ["build", "closed_loop", "closed_loop"]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert [r["max_passes"] for r in runs] == [None, 1, None]
+    closes = [s["result"]["result"] for s in steps[3::3]]
+    assert [(c["recycle"], c["state"]) for c in closes] == [
+        ("RCY-1", "converged"),
+        ("RCY-2", "converged"),
+    ]
+    # the halves of the column step: the start pair in column_start, the final in
+    # column_final, which writes its cap and switches with no reset
+    start, final = steps[2], steps[5]
+    assert start["result"]["active_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert final["result"]["active_pair"] == ["purity", "reflux_ratio"]
+    # column_final's own action names its half (the review of (p4) to (p7), must-fix 1)
+    assert final["params"] == {**start["params"], "half": "final"}
+    # both Recycles end active and converged in the case
+    fake = long_chain.fake
+    assert all(not fake.units[n]["puts"]["IsIgnored"] for n in RECYCLES)
+    assert all(fake.recycle_state(n) == 1 for n in RECYCLES)
+
+
+def test_the_seed_goes_under_round_0s_own_hold_and_each_step_writes_by_its_name(
+    long_chain,
+):
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"]
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    round0 = [x for x in lines if x["part"] == "round0"]
+    seeded = [x for x in round0 if x["by"] == "step:recycle"]
+    held = [x for x in round0 if x["by"] in ("builder", "fallback") and x["hold"]]
+    # every Recycle's estimate stream: three values and the fractions, under the hold of
+    # round 0's held values, after them, each read back after the one release
+    assert len(seeded) == 4 * len(RECYCLES)
+    assert {x["object_name"] for x in seeded} == {e for _, e in RECYCLES.values()}
+    assert {x["hold"] for x in seeded} == {held[0]["hold"]}
+    assert min(x["seq"] for x in seeded) > max(x["seq"] for x in held)
+    assert all(x["read_back_ok"] for x in seeded), seeded
+    assert all(x["source"] == "rule" for x in seeded)
+    # the seed's record names the seqs of its writes
+    seed = _steps(out)[0]
+    assert seed["write_seq"] == [
+        min(x["seq"] for x in seeded),
+        max(x["seq"] for x in seeded),
+    ]
+    # a tee's split goes with the solver free, in a write of its own after that one
+    free = [x for x in round0 if x["by"] in ("builder", "fallback") and not x["hold"]]
+    assert [x["member"] for x in free] == ["SplitsValue"]
+    assert min(x["seq"] for x in free) > max(x["seq"] for x in seeded)
+    # each close writes in its own part with the origin step:recycle
+    for name in RECYCLES:
+        mine = [
+            x for x in lines if x["object_name"] == name and x["member"] == "IsIgnored"
+        ]
+        assert [(x["part"], x["by"], x["value"]) for x in mine] == [
+            (f"recycle:{name}", "step:recycle", False)
+        ]
+        assert mine[0]["read_back_ok"] is True
+
+
+def test_the_status_holds_each_recycles_state_and_open_loop_needs_them_ignored(
+    long_chain,
+):
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"]
+    rows = stage_tests._jsonl(out / "rounds.jsonl")
+    by_part = {r["part"]: r for r in rows if r["action"] == "passed"}
+    shown = {r["recycle"]: r for r in by_part["open_loop"]["report"]["recycles"]}
+    assert set(shown) == set(RECYCLES)
+    assert all(r["state"] == "ignored" and r["ignored"] is True for r in shown.values())
+    closed = {r["recycle"]: r for r in by_part["recycle:RCY-1"]["report"]["recycles"]}
+    assert (
+        closed["RCY-1"]["state"] == "converged" and closed["RCY-1"]["ignored"] is False
+    )
+    assert closed["RCY-2"]["state"] == "ignored"
+    verdicts = [e for e in stage_tests._passes(long_chain) if e["part"] == "open_loop"]
+    assert verdicts[0]["detail"]["every_recycle_ignored"] is True
+
+
+def test_the_reaction_closed_part_needs_the_column_and_every_recycle_converged(
+    long_chain,
+):
+    """Part 9 passes on its step's ``met`` and on what the stage reads: the column
+    converged and every Recycle converged. Here the closed-loop run leaves ``RCY-2``
+    ignored again (made up, through the block), so its record says met and the part
+    fails; the stand-in's builder then stops."""
+    steps = long_chain.reaction_steps
+    run = steps.run
+
+    def leaves_rcy2_ignored(block, d0_record, reactions, params, **kw):
+        if kw.get("mode") == "closed_loop" and kw.get("max_passes") is None:
+            fs = block.call(
+                "simulation_case.Flowsheet.get", lambda: block.case.Flowsheet, {}
+            )
+            op = block.call(
+                "flowsheet.Operations.Item.get",
+                lambda: fs.Operations.Item("RCY-2"),
+                {"name": "RCY-2"},
+            )
+            block.call(
+                "recycle.IsIgnored.put",
+                lambda: setattr(op, "IsIgnored", True),
+                {
+                    "object_kind": "recycle",
+                    "member": "IsIgnored",
+                    "access": "put",
+                    "value": True,
+                    "source": "repair",
+                    "ref": "a made-up undo",
+                    "name": "RCY-2",
+                },
+            )
+        return run(block, d0_record, reactions, params, **kw)
+
+    steps.run = leaves_rcy2_ignored
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "reaction_closed"
+    ]
+    assert verdicts and verdicts[0]["passed"] is False
+    detail = verdicts[0]["detail"]
+    assert detail["met"] is True and detail["column_converged"] is True
+    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "ignored"}
+
+
+def test_a_recycles_part_passes_on_its_state_after_a_set_cap(long_chain):
+    """``set_cap`` names a column or a Recycle (6.3): a Recycle's range is R-S1's rows
+    RECYCLE-CAP-MIN and RECYCLE-CAP-MAX, and the cap goes through the door to the
+    Recycle's ``MaximumIterationsValue``. The part ``recycle:<id>`` passes on what the
+    stage reads (this Recycle and the earlier ones converged, the column converged), so
+    a cap that lets the Recycle converge passes it without another close."""
+    long_chain.fake.recycle_needs["RCY-1"] = 100  # made up: more than the default cap
+    calls = []
+
+    def raise_the_cap(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": "RCY-1",
+            "value": 150,
+        }
+
+    harness = stage_tests.Harness(free=[raise_the_cap])
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert len(calls) == 1 and calls[0]["part"] == "recycle:RCY-1"
+    # step column beside R-S1's, with its start half only before column_final (76.4,
+    # item 2 (b))
+    assert calls[0]["steps"] == ["column", "recycle"]
+    assert calls[0]["step_params"]["column"]["half"] == {
+        "one of": ["start"],
+        "when left out": "start",
+        "start": stage.HALF_HELP["start"],
+    }
+    assert calls[0]["pass_test"]["recycles"] == {"RCY-1": "max_iterations"}
+    assert {"max_iterations", "sensitivity"} <= set(calls[0]["step_params"]["recycle"])
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    cap = [
+        (x["part"], x["value"], x["read_back_ok"])
+        for x in lines
+        if x["object_name"] == "RCY-1"
+        and x["member"] == "MaximumIterationsValue"
+        and x["by"] == "builder"
+    ]
+    assert cap == [("recycle:RCY-1", 150, True)]
+
+
+def test_a_recycle_cap_out_of_range_is_refused_and_the_fixed_menu_raises_it(
+    long_chain,
+):
+    """A cap above RECYCLE-CAP-MAX is refused (the answer costs a try); after the
+    refused tries the fixed menu runs: the part again, then its step once more from the
+    last checkpoint with the cap at RECYCLE-CAP-MAX (the Recycle closes from ignored)."""
+    long_chain.fake.recycle_needs["RCY-1"] = 100  # made up: more than the default cap
+    seen: list[list[str]] = []
+    base = stage_tests.Harness()
+
+    def run_agent(**kw):
+        if kw["schema_name"] != "free_round_action":
+            return base(**kw)
+        answer = {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "more iterations",
+            "expect": "it converges",
+            "object": "RCY-1",
+            "value": 201,
+        }
+        seen.append(kw["validate"](answer)[1])
+        return stage_tests.Outcome(
+            "builder", "builder-1", None, "fallback", "rejected_3", 3
+        )
+
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": run_agent}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert seen and any("[5, 200]" in p for p in seen[0]), seen
+    closes = [
+        s["params"]
+        for s in _steps(out)
+        if s["step"] == "recycle" and "recycle" in s["params"]
+    ]
+    assert closes[:3] == [
+        {"recycle": "RCY-1"},
+        {"recycle": "RCY-1"},
+        {"recycle": "RCY-1", "max_iterations": 200},
+    ]
+    rows = stage_tests._jsonl(out / "rounds.jsonl")
+    kinds = [r["action"] for r in rows if r["part"] == "recycle:RCY-1"]
+    assert kinds == ["fixed", "refused", "reset_and_run", "raise_cap_once", "passed"]
+
+
+def test_a_closing_order_that_leaves_out_a_recycle_stops_before_hysys(long_chain):
+    long_chain.recycle_steps.plan = {"without_column": ["RCY-1"], "through_column": []}
+    code = command.main([*long_chain.argv, "--stage", "loop"], hooks=long_chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads(
+        (long_chain.folder / "questions.json").read_text(encoding="utf-8")
+    )
+    assert stop["stop"] == "closing_order" and "RCY-2" in json.dumps(stop)
+
+
+def test_a_recycles_cap_range_is_r_s1s_rows():
+    assert stage.recycle_cap_range(RecycleSteps()) == (5, 200)
+
+    class NoRows:
+        def load_defaults(self):
+            raise ValueError("no file")
+
+    assert stage.recycle_cap_range(NoRows()) is None
+
+
+# -- the stops before HYSYS ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("given", "code", "asked"),
+    [
+        (
+            {"reaction": ReactionSteps(), "reactions": Path("r.json")},
+            "long_order",
+            "recycle_step",
+        ),
+        ({"recycle": RecycleSteps()}, "reaction_part", "reaction_step"),
+        (
+            {"recycle": RecycleSteps(), "reaction": ReactionSteps()},
+            "reaction_part",
+            "--reactions",
+        ),
+    ],
+)
+def test_a_missing_step_module_or_reactions_file_is_a_named_stop(given, code, asked):
+    record = {"structure_operations": {"T-101": {"type": "distillation"}}}
+    long_record(record)
+    stage.stop_on_other_order(
+        record,
+        reaction=ReactionSteps(),
+        recycle=RecycleSteps(),
+        reactions=Path("r.json"),
+    )  # everything given: built
+    with pytest.raises(stage.LoopStop) as stop:
+        stage.stop_on_other_order(record, **given)
+    assert stop.value.code == code
+    assert asked in str(stop.value)
+    assert stop.value.questions
+
+
+def _plan_deps(tmp_path: Path, reactions: Path) -> stage.LoopDeps:
+    def no_session(log):  # the plan opens no session
+        raise AssertionError("a session was asked for")
+
+    return stage.LoopDeps(
+        session_factory=no_session,
+        image=tmp_path / "drawing.png",
+        settings=tmp_path / "settings.xlsx",
+        reactions=reactions,
+    )
+
+
+class LawSteps(ReactionSteps):
+    """The stand-in with two reactions and a ``build_law`` that refuses the second, by
+    R-S1's error (its ``problems``) or by a plain ValueError (its text)."""
+
+    def __init__(self, problems: bool = True):
+        super().__init__()
+        self.problems = problems
+
+    def read_reactions(self, path):
+        self.calls.append(("read_reactions", {"path": str(path)}))
+        return (Named("Rxn-QZ1"), Named("Rxn-QZ2")), ()
+
+    def build_law(self, reaction):
+        self.calls.append(("build_law", {"name": reaction.name}))
+        if reaction.name != "Rxn-QZ2":
+            return object()
+        if not self.problems:
+            raise ValueError("Rxn-QZ2: no rule reads this law: which law is it?")
+        error = ValueError("made up")
+        error.problems = ("Rxn-QZ2: rate per 'mass': no rule yet", "which basis?")
+        raise error
+
+
+class Named:
+    def __init__(self, name: str):
+        self.name = name
+
+
+@pytest.mark.parametrize("problems", [True, False])
+def test_a_law_that_r_s1s_step_does_not_build_is_a_named_stop_before_hysys(
+    tmp_path, problems
+):
+    """Amendment 70, 70.7, item 1 (b) (FIRST_ATTEMPT_RISKS.md, F3-2): each reaction of
+    the file goes through R-S1's ``build_law`` before HYSYS; a refusal is the named stop
+    ``reaction_law``, one question per refused reaction, not free rounds that each
+    reaction part refuses in its session."""
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    steps = LawSteps(problems)
+    deps = _plan_deps(tmp_path, tmp_path / "reactions.json")
+
+    with pytest.raises(stage.LoopStop) as stop:
+        stage.long_order_plan(record, deps, steps, None)
+
+    assert stop.value.code == "reaction_law"
+    (question,) = stop.value.questions
+    assert question["about"] == "Rxn-QZ2" and question["id"] == "q_reaction_law_Rxn-QZ2"
+    assert question["file"] == str(deps.reactions)
+    if problems:
+        assert question["asked"] == "Rxn-QZ2: rate per 'mass': no rule yet which basis?"
+    else:
+        assert question["asked"] == "Rxn-QZ2: no rule reads this law: which law is it?"
+    assert "Rxn-QZ2" in str(stop.value) and "Rxn-QZ1" not in str(stop.value)
+    assert [c[0] for c in steps.calls] == ["read_reactions", "build_law", "build_law"]
+
+
+def test_a_step_without_build_law_or_with_laws_it_builds_gives_the_plan(tmp_path):
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    deps = _plan_deps(tmp_path, tmp_path / "reactions.json")
+
+    plan = stage.long_order_plan(record, deps, ReactionSteps(), None)  # no build_law
+    assert plan.beds == ["Bed-QZ"] and plan.reactions == ()
+
+    class Builds(LawSteps):
+        def build_law(self, reaction):
+            return object()
+
+    plan = stage.long_order_plan(record, deps, Builds(), None)
+    assert [r.name for r in plan.reactions] == ["Rxn-QZ1", "Rxn-QZ2"]
+    assert stage.refused_laws(Builds(), plan.reactions) == []
+
+
+def test_r_s1s_own_build_law_refuses_a_rate_per_catalyst_mass_before_hysys(tmp_path):
+    """The same through R-S1's module and the reactions format, where this tree has it:
+    a rate per catalyst mass passes ``read_reactions`` and is refused by ``build_law``
+    (its text names the basis)."""
+    real = _real("reaction_step")
+    if real is None:
+        pytest.skip("R-S1's reaction_step is not on this tree")
+    from . import r_s1_helpers as h
+
+    good = json.loads(h.reaction().model_dump_json())
+    other = json.loads(h.reaction(rate_basis="catalyst_mass").model_dump_json())
+    other["name"] = "Rxn-QZ2"
+    path = tmp_path / "reactions.json"
+
+    def write(reactions):
+        data = {"format": real.FORMAT, "case": "made-up", "version": 1}
+        data.update(reactions=reactions, limits=[])
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    record = {"structure_operations": {"Bed-QZ": {"type": "pfreactorop"}}}
+    deps = _plan_deps(tmp_path, path)
+    write([good, other])
+    with pytest.raises(stage.LoopStop) as stop:
+        stage.long_order_plan(record, deps, real, None)
+    assert stop.value.code == "reaction_law"
+    assert [q["about"] for q in stop.value.questions] == ["Rxn-QZ2"]
+    assert "catalyst_mass" in stop.value.questions[0]["asked"]
+    write([good])
+    plan = stage.long_order_plan(record, deps, real, None)
+    assert [r.name for r in plan.reactions] == [good["name"]]
+
+
+def test_a_listed_recycle_without_its_place_in_the_handle_table_stops(long_chain):
+    del long_chain.record["handle_table"]["units"]["RCY-2"]
+    path = next((long_chain.folder / "d0").glob("*/d0_record.json"))
+    path.write_text(json.dumps(long_chain.record), encoding="utf-8")
+    code = command.main([*long_chain.argv, "--stage", "loop"], hooks=long_chain.hooks)
+    assert code == command.EXIT["named_stop"]
+    stop = json.loads(
+        (long_chain.folder / "questions.json").read_text(encoding="utf-8")
+    )
+    assert stop["stop"] == "recycle_places" and "RCY-2" in json.dumps(stop)
+    assert not list((long_chain.folder / "loop").glob("*/work.hsc"))
+
+
+# -- the stand-ins keep R-S1's signatures ----------------------------------------------------
+
+
+def _real(name: str) -> Any:
+    try:
+        return __import__(f"sketch2sim.optim.{name}", fromlist=["_"])
+    except ImportError:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("standin", "module", "names"),
+    [
+        (
+            RecycleSteps(),
+            "recycle_step",
+            (
+                "load_defaults",
+                "recycles",
+                "closing_order",
+                "check_params",
+                "seed",
+                "close",
+            ),
+        ),
+        (
+            ReactionSteps(),
+            "reaction_step",
+            ("read_reactions", "check_params", "run"),
+        ),
+    ],
+)
+def test_the_standins_have_r_s1s_signatures(standin, module, names):
+    real = _real(module)
+    if real is None:
+        pytest.skip(f"R-S1's {module} is not on this tree")
+    for name in names:
+        mine = inspect.signature(getattr(standin, name))
+        theirs = inspect.signature(getattr(real, name))
+        assert list(mine.parameters) == list(theirs.parameters), name
+    assert standin.STEP == real.STEP
+    if module == "recycle_step":
+        assert standin.COLD_SEED == real.COLD_SEED == step_calls.COLD_SEED_ANSWER
+        assert standin.STATES == real.STATES
+
+
+# -- a round's own HYSYS deadlines (amendment 24, 24.8, item 1) --------------------------
+
+
+def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
+    long_chain, monkeypatch
+):
+    from sketch2sim.optim.spec_loop import templates, writer
+
+    seen = stage_tests.round_deadlines_seen(monkeypatch)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"]
+    (deadlines,) = seen
+    (column,) = long_chain.record["columns"].values()  # the stand-in's one column
+    trays = column.get("trays")
+    release_s = templates.release_deadline_s(int(trays or 0), templates.load_defaults())
+    w = release_s + writer.READ_BACK_S
+    assert deadlines.write_s == w and deadlines.io_s == stage.OPEN_S
+    start, final = stage.column_call_s("start", w), stage.column_call_s("final", w)
+    both = stage.column_call_s("both", w)
+    # R-S1's parts: one block of the door per step call (their own deadlines inside a
+    # step are R-S1's, not on this branch: a stated limit)
+    assert deadlines.actions == {
+        "round0": stage.ROUND0_WRITES * w,
+        "reaction": w,
+        "column_start": start,
+        "open_loop": 0.0,
+        "recycle:RCY-1": w,
+        "reaction_resize": w,
+        # its action runs both where the column has not converged (89.3, item 1)
+        "column_final": both,
+        "recycle:RCY-2": w,
+        "reaction_closed": w,
+    }
+    # round 0 of the long order offers no step; from column_start on each part offers
+    # step column (76.4, item 2 (b)): the longest half it offers, beside R-S1's step
+    assert deadlines.steps == {
+        "round0": 0.0,
+        "reaction": w,
+        "column_start": start,
+        "open_loop": start,
+        "recycle:RCY-1": max(w, start),
+        "reaction_resize": max(w, start),
+        "column_final": max(final, both),
+        "recycle:RCY-2": max(w, final, both),
+        "reaction_closed": max(w, final, both),
+    }
+
+
+# -- a way back to an easy pair (amendment 76, 76.4, item 2 (b)) --------------------------
+
+
+def test_the_halves_of_the_column_step_that_each_part_offers():
+    """From ``column_start`` on each part of the long order offers step ``column``: the
+    start half before ``column_final``, where the column stands on its start pair, and
+    from ``column_final`` on ``both`` (which ends on the final pair) and the final
+    half, ``both`` first (the half of a call that names none: amendment 82, 82.4,
+    (p4)); the short order's parts are not of this table."""
+    order = stage.order_of_parts(beds=True, without=("RCY-1",), through=("RCY-2",))
+    assert stage.column_halves_offered(order) == {
+        "column_start": ("start",),
+        "open_loop": ("start",),
+        "recycle:RCY-1": ("start",),
+        "reaction_resize": ("start",),
+        "column_final": ("both", "final"),
+        "recycle:RCY-2": ("both", "final"),
+        "reaction_closed": ("both", "final"),
+    }
+    assert stage.column_halves_offered(stage.order_of_parts(beds=True)) == {}
+
+
+def test_a_parts_own_steps_stay_beside_the_column_step():
+    own = stage.StepTable(
+        {"recycle": 1}, {"recycle": 2}, {"recycle": 3}, {"recycle": 4}
+    )
+    column = stage.StepTable({"column": 5}, {"column": 6}, {"column": 7}, {"column": 8})
+    both = stage.with_column(own, column)
+    assert (both.steps, both.checks, both.forms, both.help) == (
+        {"recycle": 1, "column": 5},
+        {"recycle": 2, "column": 6},
+        {"recycle": 3, "column": 7},
+        {"recycle": 4, "column": 8},
+    )
+    assert stage.with_column(None, column) is column
+
+
+def test_a_part_after_column_start_puts_the_column_back_on_an_easy_pair(long_chain):
+    """In part ``recycle:RCY-1`` (before ``column_final``) the builder calls step
+    ``column`` with ``half`` ``start``: the column's start half runs on the pair and goals
+    of the call (here the rule's own start), and the part goes on. Before it, the same
+    call with ``half`` ``final`` is checked as the harness checks an answer: refused,
+    naming the halves the part offers (the stand-in harness would take a refused answer
+    for a fallback, so it is checked aside and not answered)."""
+    long_chain.fake.recycle_needs["RCY-1"] = 100  # made up: more than the default cap
+    calls = []
+
+    def column(half):
+        def answer(prompt):
+            calls.append(json.loads(prompt))
+            start = json.loads(
+                next((long_chain.folder / "loop").glob("*/start_pair.json")).read_text(
+                    "utf-8"
+                )
+            )
+            return {
+                **stage_tests.STOP,
+                "action": "call_step",
+                "reason": "the column goes back on an easy pair",
+                "expect": "the column converges on it",
+                "step": "column",
+                "params": [
+                    {"name": "half", "value": half},
+                    {"name": "start_pair", "value": "reflux_ratio+distillate_rate"},
+                    {"name": "final_pair", "value": "purity+reflux_ratio"},
+                    {"name": "start_goal_reflux_ratio", "value": start["reflux_ratio"]},
+                    {
+                        "name": "start_goal_distillate_rate",
+                        "value": start["distillate_kgmole_h"],
+                    },
+                    {"name": "iteration_cap", "value": 1000.0},
+                ],
+            }
+
+        return answer
+
+    def raise_the_cap(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": "RCY-1",
+            "value": 150,
+        }
+
+    refused = []
+
+    class Checked(stage_tests.Harness):
+        def __call__(self, **given):
+            if given["schema_name"] == "free_round_action" and not refused:
+                refused.append(given["validate"](column("final")(given["user_prompt"])))
+                calls.pop()
+            return super().__call__(**given)
+
+    harness = Checked(free=[column("start"), raise_the_cap])
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-1", "recycle:RCY-1"]
+    ((value, problems),) = refused
+    assert value is None or problems
+    assert any("half is one of ['start'] in part recycle:RCY-1" in p for p in problems)
+    mine = [s for s in _steps(out) if s["by"] == "builder"]
+    assert [(s["step"], s["ok"]) for s in mine] == [("column", True)]
+    assert mine[0]["params"]["half"] == "start"
+    assert mine[0]["params"]["start_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert calls[1]["last_result"]["step"] == "column"
+    # the start half's last call is the one column_final's action then runs on (the
+    # column stands on its pair): the rule's last column call takes its parameters
+    by_rule = [s for s in _steps(out) if s["step"] == "column" and s["by"] == "rule"]
+    own = {k: v for k, v in mine[0]["params"].items() if k != "half"}
+    assert by_rule[-1]["params"] == {**own, "half": "final"}  # its own half named
+
+
+def _column_answer(
+    chain, calls, half, *, final_pair="purity+reflux_ratio", goals=None, condenser=None
+):
+    """A builder's answer that calls step ``column`` (the flat form), with ``half`` when
+    one is given; the start goals are the rule's own start (``start_pair.json``) unless
+    ``goals`` gives them; a partial condenser's temperature when ``condenser`` gives
+    one. Each prompt it is shown goes into ``calls``."""
+
+    def answer(prompt):
+        calls.append(json.loads(prompt))
+        given = goals(chain) if goals else None
+        if given is None:
+            start = json.loads(
+                next((chain.folder / "loop").glob("*/start_pair.json")).read_text(
+                    "utf-8"
+                )
+            )
+            given = (start["reflux_ratio"], start["distillate_kgmole_h"])
+        params = [] if half is None else [{"name": "half", "value": half}]
+        if condenser is not None:
+            params.append({"name": "condenser_temperature_C", "value": condenser})
+        return {
+            **stage_tests.STOP,
+            "action": "call_step",
+            "reason": "the column goes back on an easy pair",
+            "expect": "the column converges on it",
+            "step": "column",
+            "params": [
+                *params,
+                {"name": "start_pair", "value": "reflux_ratio+distillate_rate"},
+                {"name": "final_pair", "value": final_pair},
+                {"name": "start_goal_reflux_ratio", "value": given[0]},
+                {"name": "start_goal_distillate_rate", "value": given[1]},
+                {"name": "iteration_cap", "value": 1000.0},
+            ],
+        }
+
+    return answer
+
+
+def test_a_builders_call_that_names_no_half_runs_the_half_the_columns_state_gives(
+    long_chain,
+):
+    """Amendment 88, 88.3 (before it 82.4, (p4), and the review of (p4) to (p7),
+    should-fix 5): in part ``recycle:RCY-2`` (after ``column_final``) a builder's call
+    of step ``column`` that names no half, on a column that reads converged on the final
+    pair, runs the final half alone, so that a converged final column is not thrown
+    away; its result names that half as ``half_by_default`` and the start goals of the
+    call as not written, and the column ends converged on the final pair. The fixed
+    actions name their halves, so the run makes no column step of half ``both``."""
+    long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
+    calls = []
+
+    def raise_the_cap(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": "RCY-2",
+            "value": 150,
+        }
+
+    harness = stage_tests.Harness(
+        free=[_column_answer(long_chain, calls, None), raise_the_cap]
+    )
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
+    (mine,) = [s for s in _steps(out) if s["by"] == "builder" and s["step"] == "column"]
+    assert "half" not in mine["params"] and mine["ok"] is True
+    assert mine["result"]["half_by_default"] == "final"
+    assert mine["result"]["final_pair_active"] is True
+    assert mine["result"]["not_written"]["names"] and "final_half" not in mine["result"]
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert "both" not in halves and halves[0] == "start"
+    assert halves.count("final") == 2  # column_final's action and the builder's call
+
+
+def test_a_part_after_column_final_ends_its_way_back_on_the_final_pair(long_chain):
+    """In part ``recycle:RCY-2`` (after ``column_final``) step ``column`` takes ``half``
+    ``final`` or ``both``, never ``start``: these parts pass on a converged column, and a
+    column left on its start pair holds no purity (the review of ``b-s1-a74-6``,
+    must-fix 1). A call with ``half`` ``start``, and one whose final pair holds no
+    purity, are checked as the harness checks an answer: refused, each naming why (the
+    stand-in harness would take a refused answer for a fallback, so they are checked
+    aside and not answered). The builder's call with ``both`` starts the column on an
+    easy pair and ends on the final pair, and the part goes on."""
+    long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
+    calls, refused = [], []
+
+    def raise_the_cap(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": "RCY-2",
+            "value": 150,
+        }
+
+    aside = [
+        _column_answer(long_chain, calls, "start"),
+        _column_answer(
+            long_chain, calls, "both", final_pair="reflux_ratio+distillate_rate"
+        ),
+    ]
+
+    class Checked(stage_tests.Harness):
+        def __call__(self, **given):
+            if given["schema_name"] == "free_round_action" and not refused:
+                for answer in aside:
+                    refused.append(given["validate"](answer(given["user_prompt"])))
+                    calls.pop()
+            return super().__call__(**given)
+
+    harness = Checked(free=[_column_answer(long_chain, calls, "both"), raise_the_cap])
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
+    assert calls[0]["step_params"]["column"]["half"] == {
+        "one of": ["both", "final"],
+        "when left out": stage.HALF_LEFT_OUT,
+        "final": stage.HALF_HELP["final"],
+        "both": stage.HALF_HELP["both"],
+    }
+    (start, _), (no_purity, _) = [(v, p) for v, p in refused]
+    assert start is None and no_purity is None
+    start_problems, purity_problems = (p for _, p in refused)
+    assert any(
+        "half is one of ['both', 'final'] in part recycle:RCY-2" in p
+        for p in start_problems
+    )
+    assert any(
+        "final_pair holds purity in part recycle:RCY-2" in p for p in purity_problems
+    )
+    mine = [s for s in _steps(out) if s["by"] == "builder"]
+    assert [(s["step"], s["ok"]) for s in mine] == [("column", True)]
+    assert mine[0]["params"]["half"] == "both"
+    assert mine[0]["result"]["final_pair_active"] is True
+
+
+def test_a_stop_of_the_column_start_rule_opens_the_free_rounds_of_column_start(
+    long_chain, monkeypatch
+):
+    """Rule (amendment 76, 76.4, item 2 (a); the review of ``b-s1-a74-6``, should-fix
+    3): with the agents on, a stop of the column's start rule (here no filled top
+    pressure) fails part ``column_start`` by its name and opens its free rounds. The
+    builder's prompt shows the stop's code and what the status read, and the run's log
+    names the stop. The builder's own call of step ``column`` (its start pair and goals
+    in the flat form, no rule) passes the part, and part ``column_final``'s action runs
+    on that call, since the column stands on its pair (should-fix 2)."""
+    monkeypatch.setattr(stage, "filled_top_pressure", lambda *args, **kwargs: None)
+    calls = []
+
+    def own_goals(chain):
+        (feed,) = [
+            e for e in stage_tests._log(chain.folder) if e.get("event") == "column_feed"
+        ][-1:]
+        return 2.0, 0.5 * feed["flow_kgmole_h"]  # made up: inside the stand-in's ranges
+
+    harness = stage_tests.Harness(
+        # the rule stopped before the condenser's goal was written: the builder's own
+        # call gives the partial condenser's temperature (made up, inside its range)
+        free=[_column_answer(long_chain, calls, None, goals=own_goals, condenser=40.0)]
+    )
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["column_start"]
+    shown = calls[0]["last_result"]
+    assert shown["step"] == "column" and shown["ok"] is False
+    assert shown["error"]["class"] == "stop"
+    assert shown["error"]["code"] == "no_top_pressure"
+    assert "unsolved" in shown["result"]
+    named = [e for e in log if e.get("event") == "column_cannot_start"]
+    assert [(e["part"], e["code"]) for e in named] == [
+        ("column_start", "no_top_pressure")
+    ]
+    assert not (out / "start_pair.json").exists()
+    mine = [s for s in _steps(out) if s["by"] == "builder"]
+    assert [(s["step"], s["ok"]) for s in mine] == [("column", True)]
+    by_rule = [s for s in _steps(out) if s["step"] == "column" and s["by"] == "rule"]
+    assert (
+        by_rule[0]["params"] == {} and by_rule[0]["error"]["code"] == "no_top_pressure"
+    )
+    assert by_rule[-1]["params"] == {**mine[0]["params"], "half": "final"}
+    assert by_rule[-1]["ok"]
+
+
+def test_the_builders_instructions_name_the_half_of_the_column_step():
+    from sketch2sim.optim.spec_loop import free_rounds
+
+    text = free_rounds.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "Where the step `column` takes `half`, `start` puts the column" in text
+    assert "and `both` makes the start half and then" in text
+    # the half of a call that names none (amendment 88, 88.3)
+    assert (
+        "From part `column_final` on, a call that names no `half` runs `final` where"
+        " the column reads converged on a pair that holds the purity, and `both`"
+        " otherwise; its result's `half_by_default` names the half that ran." in text
+    )
+
+
+# -- the ramp of the purity goal (amendment 80, 80.3, item 3) ------------------------------
+
+START = 0.5  # made up: the purity that the converged column reads before the switch
+
+
+def _purity_read(monkeypatch) -> list:
+    """The column reads :data:`START` on its purity specification (the stand-in's
+    column has no ``CurrentValue``), and the product stream's fraction agrees with it,
+    so the ramp starts from the read (amendment 85, 85.3, (r2)); each read is listed."""
+    reads: list = []
+
+    def read(lookup, case):
+        reads.append(case.column)
+        return START, None
+
+    monkeypatch.setattr(column_step, "read_purity", read)
+    monkeypatch.setattr(column_step, "stream_fraction", lambda fraction: (START, None))
+    return reads
+
+
+def _purity_spec(fake) -> str:
+    return next(n for n, s in fake.specs.items() if s["type"] == "clmcompfracspec")
+
+
+def test_column_finals_fixed_action_ramps_the_purity_goal_to_the_sheets(
+    long_chain, monkeypatch
+):
+    """Part ``column_final``'s fixed action switches at the purity that the converged
+    column reads, then steps to the sheet's purity, each one write of the door and one
+    run; the part passes on the sheet's purity, and the parts after it read the column
+    on its final pair at that purity."""
+    reads = _purity_read(monkeypatch)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert reads  # the final half read the purity before its switch
+    # the column's steps: column_start's start half, then column_final's final half
+    start, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert "ramp" not in start["result"] and final["ok"] is True
+    ramp = final["result"]["ramp"]
+    goals = column_step.ramp_goals(START, ramp["target"], 4)
+    assert (ramp["from"], ramp["done"], ramp["goals"]) == (START, 4, goals)
+    assert final["result"]["runs"] == 5
+    assert final["result"]["purity_goal_is_sheet"] is True
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    purity = [
+        (x["value"], x["source"])
+        for x in lines
+        if x["part"] == "column_final" and x["member"] == "GoalValue"
+    ]
+    assert purity == [(START, "rule"), *((g, "rule") for g in goals[:-1])] + [
+        (ramp["target"], "answer")
+    ]
+    later = {
+        e["part"]: e["detail"]
+        for e in stage_tests._passes(long_chain)
+        if e["part"] in ("recycle:RCY-2", "reaction_closed")
+    }
+    assert set(later) == {"recycle:RCY-2", "reaction_closed"}
+    for detail in later.values():
+        assert detail["column_final_pair_active"] is True
+        assert detail["column_purity_goal_is_sheet"] is True
+
+
+def test_a_ramp_that_stops_fails_column_final_on_its_last_converged_state(
+    long_chain, monkeypatch
+):
+    """Where a step of the ramp does not converge (here the stand-in's column converges
+    on no purity goal but the one it reads, once the final half has read it), the step
+    stops as ``purity_ramp_stopped``, the column set back converged on the final pair at
+    that goal: part ``column_final`` fails on its purity goal, not the sheet's."""
+    reads = _purity_read(monkeypatch)
+    fake = long_chain.fake
+    feasible = fake._feasible
+
+    def only_the_read(spec):
+        if reads and spec["type"] == "clmcompfracspec":
+            return spec["goal"] == START
+        return feasible(spec)
+
+    fake._feasible = only_the_read
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    verdicts = [
+        e for e in stage_tests._passes(long_chain) if e["part"] == "column_final"
+    ]
+    assert verdicts and verdicts[0]["passed"] is False
+    detail = verdicts[0]["detail"]
+    assert detail["converged"] is True and detail["final_pair_active"] is True
+    assert detail["purity_goal_is_sheet"] is False
+    # the first final half: column_final's fixed action (a start half has no ramp)
+    first = next(
+        s for s in _steps(out) if s["step"] == "column" and "ramp" in s["result"]
+    )
+    assert first["ok"] is False
+    assert first["error"]["code"] == column_step.RAMP_STOPPED
+    assert "converged, and 0 of 4 steps" in first["error"]["problems"][0]
+    ramp = first["result"]["ramp"]
+    assert (ramp["done"], ramp["left_on"], ramp["set_back"]) == (0, START, True)
+    assert ramp["failed_at"] == column_step.ramp_goals(START, ramp["target"], 4)[0]
+    assert fake.specs[_purity_spec(fake)]["goal"] == START
+    # the column step's first named stop stays in the unsolved run's result (82.4,
+    # item 8)
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (column_step.RAMP_STOPPED, "column_final")
+
+
+def test_a_refusal_of_the_final_half_is_the_parts_first_column_stop(
+    long_chain, monkeypatch
+):
+    """The review of (r1) to (r5), should-fix 4: a refusal by name counts as a column
+    stop. Here the column reads unconverged inside each call of the final half (made up:
+    the stand-in's column itself stays converged on its start pair), so the final half
+    of ``column_final``'s fixed action and of the fixed menu's calls is refused as
+    ``final_half_on_unconverged_column`` before any write; the run ends unsolved at
+    that part, and its result names that refusal as the part's first column stop."""
+    run, reads = column_step.run, column_step.column_state
+    halves: list = []
+
+    def call(*args, **kwargs):
+        halves.append(kwargs.get("half"))
+        try:
+            return run(*args, **kwargs)
+        finally:
+            halves.pop()
+
+    def state(lookup, case, **kwargs):
+        out = reads(lookup, case, **kwargs)
+        return {**out, "converged": False} if halves[-1:] == ["final"] else out
+
+    monkeypatch.setattr(column_step, "run", call)
+    monkeypatch.setattr(column_step, "column_state", state)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    refused = [
+        s
+        for s in _steps(out)
+        if s["step"] == "column"
+        and (s["error"] or {}).get("code") == column_step.FINAL_ON_UNCONVERGED
+    ]
+    assert refused and all(s["error"]["class"] == "refused" for s in refused)
+    assert all(s["write_seq"] is None for s in refused)
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (
+        column_step.FINAL_ON_UNCONVERGED,
+        "column_final",
+    )
+
+
+def test_a_part_after_column_final_takes_the_columns_whole_test(
+    long_chain, monkeypatch
+):
+    """Amendment 82, 82.4, (p1): a part after ``column_final`` takes the column's
+    whole test, the degrees of freedom and the products among it. Here the column
+    reads one degree of freedom left once RCY-2 is closed (made up, in the
+    stand-in's reads), so part ``recycle:RCY-2`` fails on the column though its
+    final pair is active with the sheet's purity as its goal."""
+    steps = long_chain.recycle_steps
+    close = steps.close
+    closed = []
+
+    def closes(block, d0_record, params, **kw):
+        result = close(block, d0_record, params, **kw)
+        if params.get("recycle") == "RCY-2":
+            closed.append(True)
+        return result
+
+    steps.close = closes
+    reads = column_step.column_state
+
+    def state(lookup, case, **kw):
+        out = reads(lookup, case, **kw)
+        return {**out, "degrees_of_freedom": 1} if closed else out
+
+    monkeypatch.setattr(column_step, "column_state", state)
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    passes = stage_tests._passes(long_chain)
+    rcy2 = [e for e in passes if e["part"] == "recycle:RCY-2"]
+    assert rcy2 and rcy2[0]["passed"] is False
+    detail = rcy2[0]["detail"]
+    assert detail["column_degrees_of_freedom"] == 1
+    assert detail["column_final_pair_active"] is True
+    assert detail["column_purity_goal_is_sheet"] is True
+
+
+def test_the_save_fails_a_built_case_with_a_recycle_left_ignored(
+    long_chain, monkeypatch
+):
+    """The review of amendment 82, 82.4, (p1) to (p3), note 4: every part passed, the
+    case's status reads solved and the column holds its purity, but a Recycle reads
+    ignored at the save (made up: put back behind the parts' backs): the loop ends
+    unsolved under its own name, with that Recycle as read, and no built case is
+    saved."""
+
+    def at_save(lookup, plan):
+        long_chain.fake.units["RCY-1"]["puts"]["IsIgnored"] = True
+        return None
+
+    monkeypatch.setattr(stage, "unsolved_at_save", at_save)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"], stage_tests._log(long_chain.folder)[-6:]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["solved"] is False
+    assert result["stop_reason"] == stage.RECYCLE_OPEN_AT_SAVE
+    [left] = result["unsolved"]["recycles"]
+    assert left["recycle"] == "RCY-1" and left["ignored"] is True
+    end = stage_tests._loop_end(long_chain)
+    assert end["solved"] is False and end["stop_reason"] == stage.RECYCLE_OPEN_AT_SAVE
+    assert not (out / "built.hsc").exists()
+
+
+def test_a_part_after_column_final_fails_where_the_purity_goal_is_not_the_sheets(
+    long_chain,
+):
+    """A part after ``column_final`` reads the column on its final pair at the sheet's
+    purity (a ramp that stopped in a later call leaves it converged short of it). Here
+    RCY-2's close leaves the purity goal elsewhere (made up, in the stand-in), so part
+    ``recycle:RCY-2`` fails on the column though its Recycles converged; a part before
+    ``column_final`` reads only that the column converged."""
+    fake = long_chain.fake
+    steps = long_chain.recycle_steps
+    close = steps.close
+
+    def moves_the_goal(block, d0_record, params, **kw):
+        result = close(block, d0_record, params, **kw)
+        if params.get("recycle") == "RCY-2":
+            fake.specs[_purity_spec(fake)]["goal"] = START
+        return result
+
+    steps.close = moves_the_goal
+    code, _ = _run(long_chain)
+    assert code == command.EXIT["unsolved"]
+    passes = stage_tests._passes(long_chain)
+    rcy2 = [e for e in passes if e["part"] == "recycle:RCY-2"]
+    assert rcy2 and rcy2[0]["passed"] is False
+    detail = rcy2[0]["detail"]
+    assert detail["recycles"] == {"RCY-1": "converged", "RCY-2": "converged"}
+    assert detail["column_converged"] is True
+    assert detail["column_final_pair_active"] is True
+    assert detail["column_purity_goal_is_sheet"] is False
+    [rcy1] = [e for e in passes if e["part"] == "recycle:RCY-1"][:1]
+    assert rcy1["passed"] is True and rcy1["detail"]["column_converged"] is True
+    assert "column_purity_goal_is_sheet" not in rcy1["detail"]
+
+
+# -- the half by the column's state (amendment 88, 88.3; amendment 89, 89.3, item 1) --
+
+
+def test_the_half_that_the_columns_state_gives():
+    """Amendment 88, 88.3, and amendment 89, 89.3, item 1 (Question A of request 15):
+    from ``column_final`` on, a call that names no half, and the rule's own call, run
+    the final half alone where the column reads converged on a pair that holds the
+    purity and both halves otherwise; the rule's own call in ``column_final``, which
+    moves a converged column on from its start pair, takes the final half wherever the
+    column reads converged."""
+    unconverged = (
+        {"converged": False, "final_pair_active": True},
+        {"converged": None, "final_pair_active": False},
+        {},
+    )
+    later = ("column_final", "recycle:RCY-2", "reaction_closed")
+    for state in unconverged:
+        for part in later:
+            for rule in (False, True):
+                assert stage.half_by_state(state, part, rule=rule) == "both"
+    on_final = {"converged": True, "final_pair_active": True}
+    on_start = {"converged": True, "final_pair_active": False}
+    for part in later:
+        assert stage.half_by_state(on_final, part) == "final"
+        assert stage.half_by_state(on_final, part, rule=True) == "final"
+        assert stage.half_by_state(on_start, part) == "both"
+    assert stage.half_by_state(on_start, "column_final", rule=True) == "final"
+    assert stage.half_by_state(on_start, "recycle:RCY-2", rule=True) == "both"
+
+
+def test_column_finals_action_takes_both_where_the_column_has_not_converged(
+    long_chain, monkeypatch
+):
+    """Amendment 89, 89.3, item 1 (Question A of request 15): where the column reads
+    unconverged at the fixed action of ``column_final``, the action takes ``both`` on
+    the start half's last parameters, so that the column ends converged on the final
+    pair and the part passes at its action. The column's state reads unconverged at
+    the action's own read only (made up: the stand-in's column converges at each run);
+    the fixed action is the run's first call that the column's state decides."""
+    real = stage.half_by_state
+    asked: list[tuple[str, bool, str]] = []
+
+    def unconverged_at_the_action(state, part, *, rule=False):
+        if rule and part == "column_final" and not asked:
+            state = {**state, "converged": False}
+        half = real(state, part, rule=rule)
+        asked.append((part, rule, half))
+        return half
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_action)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert asked[0] == ("column_final", True, "both")
+    steps = _steps(out)
+    start, final = steps[2], steps[5]
+    assert final["by"] == "rule" and final["ok"] is True
+    assert final["params"] == {**start["params"], "half": "both"}
+    assert final["result"]["final_pair_active"] is True
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "both"]
+
+
+# -- the start half's call that the rule takes (the review of the 88.3/89.3 piece) --
+
+
+def _final_fails(monkeypatch, times):
+    """Made up: the first ``times`` calls of the column step's final half stop by a
+    name without a write (the column stays as it stood), so that part ``column_final``
+    does not pass on them. Their parts go into the list returned."""
+    real = column_step.run
+    failed: list[str] = []
+
+    def run(*args, **kwargs):
+        if kwargs.get("half") == "final" and len(failed) < times:
+            failed.append(str(kwargs.get("part")))
+            return {
+                "result": {},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the final half stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    return failed
+
+
+def _set_cap(calls, uid):
+    """A builder's answer that raises the cap of Recycle ``uid``."""
+
+    def answer(prompt):
+        calls.append(json.loads(prompt))
+        return {
+            **stage_tests.STOP,
+            "action": "set_cap",
+            "reason": "the Recycle stopped at its cap",
+            "expect": "it converges",
+            "object": uid,
+            "value": 150,
+        }
+
+    return answer
+
+
+def _own_goals(chain):
+    """Made up: the builder's start goals, a reflux ratio a quarter above the rule's."""
+    start = json.loads(
+        next((chain.folder / "loop").glob("*/start_pair.json")).read_text("utf-8")
+    )
+    return (start["reflux_ratio"] * 1.25, start["distillate_kgmole_h"])
+
+
+def _start_in_rcy1(chain, calls, goals=None):
+    """The builder's answers in part ``recycle:RCY-1`` (made up: it needs more than the
+    default cap): a call of the column's start half, then the cap raised."""
+    chain.fake.recycle_needs["RCY-1"] = 100
+    return [
+        _column_answer(chain, calls, "start", goals=goals),
+        _set_cap(calls, "RCY-1"),
+    ]
+
+
+def test_column_finals_raise_takes_both_where_the_column_has_not_converged(
+    long_chain, monkeypatch
+):
+    """Amendment 89, 89.3, item 1; the review of the 88.3/89.3 piece, should-fix 3:
+    where part ``column_final``'s action and the fixed menu's reset and run have not
+    passed (made up: their final half stops without a write), the menu's raise reads
+    the column's state; where it reads unconverged (made up: at that read only), the
+    raise runs ``both`` at COLUMN-CAP-FINAL on the start half's call that the column
+    stands on after the reset, here the rule's own in ``column_start``, so that the
+    column ends converged on the final pair and the part passes."""
+    failed = _final_fails(monkeypatch, 2)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]  # the fixed menu
+    real = stage.half_by_state
+
+    def unconverged_at_the_raise(state, part, *, rule=False):
+        if rule and part == "column_final" and len(failed) == 2:
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_raise)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert failed == ["column_final", "column_final"]
+    start, *later = [s for s in _steps(out) if s["step"] == "column"]
+    assert [(s["by"], s["params"].get("half")) for s in later] == [
+        ("rule", "final"),
+        ("rule", "final"),
+        ("fallback", "both"),
+    ]
+    on_start = {**start["params"], "half": "final"}
+    assert later[0]["params"] == later[1]["params"] == on_start
+    raised = dict(later[2]["params"])
+    assert raised.pop("half") == "both"
+    assert raised.pop("iteration_cap") > start["params"]["iteration_cap"]
+    assert raised == {k: v for k, v in start["params"].items() if k != "iteration_cap"}
+    assert later[2]["ok"] is True and later[2]["result"]["final_pair_active"] is True
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "both"]
+
+
+def test_the_rules_both_runs_on_its_own_parameters_after_a_builders_start_half(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, must-fix 1: where the start half's last call
+    was the builder's (here in part ``recycle:RCY-1``, on start goals of its own), part
+    ``column_final``'s action on a column that reads unconverged (made up: at the
+    action's read only) runs ``both`` on the rule's own parameters, so that the start
+    goals that it writes under the rule's name are the rule's."""
+    calls = []
+    harness = stage_tests.Harness(free=_start_in_rcy1(long_chain, calls, _own_goals))
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    real = stage.half_by_state
+    asked = []
+
+    def unconverged_at_the_action(state, part, *, rule=False):
+        if rule and part == "column_final" and not asked:
+            asked.append(part)
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_at_the_action)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert asked == ["column_final"]
+    rule_start, mine, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert (mine["by"], mine["ok"], final["by"]) == ("builder", True, "rule")
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    assert own["start_goals"] != rule_start["params"]["start_goals"]
+    assert final["params"] == {**rule_start["params"], "half": "both"}
+    assert final["ok"] is True and final["result"]["final_pair_active"] is True
+
+
+def test_after_a_reset_column_finals_action_takes_the_call_its_checkpoint_saved(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, should-fix 2: the builder's call of the start
+    half in part ``recycle:RCY-1`` is saved in that part's checkpoint and in the next
+    one's; where part ``column_final``'s action has not passed (made up: its final half
+    stops without a write) and the builder's answer is refused, the fixed menu resets
+    the case to the last checkpoint and runs the action again, on the builder's call,
+    which the column stands on, as before the reset."""
+    failed = _final_fails(monkeypatch, 1)
+    calls = []
+    refused = {**stage_tests.STOP, "action": "made_up_action"}
+    free = [*_start_in_rcy1(long_chain, calls, _own_goals), refused]
+    long_chain.hooks.loop = {
+        **long_chain.hooks.loop,
+        "run_agent": stage_tests.Harness(free=free),
+    }
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert failed == ["column_final"]
+    assert [e["checkpoint"] for e in log if e.get("event") == "reset"] == [
+        "reaction_resize"
+    ]
+    columns = [s for s in _steps(out) if s["step"] == "column"]
+    (mine,) = [s for s in columns if s["by"] == "builder"]
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    finals = [s for s in columns if s["by"] == "rule"][1:]
+    assert [s["params"] for s in finals] == [{**own, "half": "final"}] * 2
+    assert finals[-1]["ok"] is True
+
+
+def test_a_builders_start_call_that_did_not_converge_drives_no_rules_call(
+    long_chain, monkeypatch
+):
+    """The review of the 88.3/89.3 piece, should-fix 2: a builder's call of the start
+    half that did not converge (made up: it stops without a write, so the column stays
+    converged on the rule's start pair, the pair that the call names) drives nothing:
+    part ``column_final``'s action runs the final half on the rule's parameters."""
+    real = column_step.run
+    stopped = []
+
+    def run(*args, **kwargs):
+        if kwargs.get("half") == "start" and kwargs.get("by") == "builder":
+            stopped.append(kwargs.get("part"))
+            return {
+                "result": {"converged": False},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the start half stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    calls = []
+    harness = stage_tests.Harness(free=_start_in_rcy1(long_chain, calls, _own_goals))
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert stopped == ["recycle:RCY-1"]
+    rule_start, mine, final = [s for s in _steps(out) if s["step"] == "column"]
+    assert (mine["by"], mine["ok"]) == ("builder", False)
+    own = {k: v for k, v in mine["params"].items() if k != "half"}
+    assert final["params"] == {**rule_start["params"], "half": "final"}
+    assert final["params"] != {**own, "half": "final"} and final["ok"] is True
+
+
+def test_a_builders_call_that_names_no_half_runs_both_on_an_unconverged_column(
+    long_chain, monkeypatch
+):
+    """Amendment 88, 88.3; the review of the 88.3/89.3 piece, should-fix 3: in part
+    ``recycle:RCY-2`` (after ``column_final``) a builder's call of step ``column`` that
+    names no half, on a column that reads unconverged (made up: at the call's own read),
+    runs both halves; its result names ``both`` as ``half_by_default`` and nothing as
+    not written, and the column ends converged on the final pair."""
+    long_chain.fake.recycle_needs["RCY-2"] = 100  # made up: more than the default cap
+    calls = []
+    free = [_column_answer(long_chain, calls, None), _set_cap(calls, "RCY-2")]
+    long_chain.hooks.loop = {
+        **long_chain.hooks.loop,
+        "run_agent": stage_tests.Harness(free=free),
+    }
+    real = stage.half_by_state
+
+    def unconverged_for_the_builder(state, part, *, rule=False):
+        if not rule:
+            state = {**state, "converged": False}
+        return real(state, part, rule=rule)
+
+    monkeypatch.setattr(stage, "half_by_state", unconverged_for_the_builder)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["recycle:RCY-2", "recycle:RCY-2"]
+    (mine,) = [s for s in _steps(out) if s["by"] == "builder" and s["step"] == "column"]
+    assert "half" not in mine["params"] and mine["ok"] is True
+    assert mine["result"]["half_by_default"] == "both"
+    assert mine["result"]["final_pair_active"] is True
+    assert "not_written" not in mine["result"] and "final_half" not in mine["result"]
+    halves = [e["half"] for e in log if e.get("event") == "column_step"]
+    assert halves == ["start", "final", "both"]

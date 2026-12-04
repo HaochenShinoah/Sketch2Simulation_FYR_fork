@@ -1,0 +1,27 @@
+{
+  "what": "R-S1's fork run of whole cs4 (part P1), 2 Dec about 07:26 UTC, copied to machine B by Haochen",
+  "from": "runs\\cs4_r-s1_fork_20261202T072600Z",
+  "files": {
+    "hysys_combined_latest.py": {
+      "from": "fork/outputs/hysys_combined_latest.py",
+      "sha256": "879a4e2bdb74418c4e59bd08ddb4817d6819ba8b9ac88f7ba3e8d479f990f852",
+      "bytes": 36169
+    },
+    "step7_unit_view.json": {
+      "from": "fork/logs/step7_unit_view.json",
+      "sha256": "9e80ecfbec84e1769509a2ddf25d75e1c7bdb8a747d73136a09baaf21e7a1f59",
+      "bytes": 13764
+    },
+    "step9_topology.json": {
+      "from": "fork/logs/step9_topology.json",
+      "sha256": "c3da5c95097a90f36c5de9790253f8487710dc771a7bfa88fd8201bcfc609351",
+      "bytes": 3706
+    }
+  },
+  "fork_input": {
+    "code_commit": "d29c41962547dc5f34e4a6b8b9433646c8ceb947",
+    "exit_code": 0,
+    "written_by": "hand",
+    "image_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14"
+  }
+}

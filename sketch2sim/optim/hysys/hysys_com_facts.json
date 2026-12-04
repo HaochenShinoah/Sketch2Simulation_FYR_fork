@@ -646,6 +646,21 @@
    ]
   },
   {
+   "id": "application.Visible.put.2",
+   "object": "application",
+   "member": "Visible",
+   "access": "put",
+   "status": "negative",
+   "condition": "right after DispatchEx(\"HYSYS.Application\") returned in a HYSYS that could not reach its license server (the machine's VPN to it was down)",
+   "result": "Writing False raised DISP_E_EXCEPTION, \"unexpected error\", with scode 0xC00D271E (-1072879842), twice (DispatchEx had returned after 59 s and 33 s); Quit then returned and ended the process without a kill. With the license server reachable again the same start took 12 s and the put returned.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "basis_manager.EndBasisChange.call",
    "object": "basis_manager",
    "member": "EndBasisChange",
@@ -757,18 +772,20 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "S.Add(name), S being the flowsheet's MaterialStreams in the probe scripts, creates a material stream to attach as a missing outlet: V-101 Vent (P11), Liquid from reactor (P12). (2026-11-28: R2, under D0's structural hold after the switch to SRK: R-101 Bed 1 Outlet, R-101 Bed 2 Inlet, V-101 Vent and the estimate streams Separator Gas RCY and Column Bottoms RCY, each returning) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: R-101 Bed 1 Outlet and R-101 Bed 2 Inlet, each returning: section 24.)",
+   "result": "S.Add(name), S being the flowsheet's MaterialStreams in the probe scripts, creates a material stream to attach as a missing outlet: V-101 Vent (P11), Liquid from reactor (P12). (2026-11-28: R2, under D0's structural hold after the switch to SRK: R-101 Bed 1 Outlet, R-101 Bed 2 Inlet, V-101 Vent and the estimate streams Separator Gas RCY and Column Bottoms RCY, each returning) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: R-101 Bed 1 Outlet and R-101 Bed 2 Inlet, each returning: section 24.) (2026-12-02: P33, the flowsheet's MaterialStreams, under the hold on a completed case built by the fork's template: a tee's onward product, and later a new feed whose temperature, pressure, molar flow and composition were then written, each returning and listed at once by MaterialStreams.Names: section 34.)",
    "probes": [
     "P11",
     "P12",
     "P16",
+    "P33",
     "R2"
    ],
    "sections": [
     13,
     14,
     23,
-    24
+    24,
+    34
    ]
   },
   {
@@ -793,14 +810,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads Column Feed after the feed was re-created on stage 20 with E-103 still attached. (2026-11-28: R2, reads Column Feed after the feed was re-created on stage 12 of 25 and E-103's ProductStream put back on it, with the solver free)",
+   "result": "Reads Column Feed after the feed was re-created on stage 20 with E-103 still attached. (2026-11-28: R2, reads Column Feed after the feed was re-created on stage 12 of 25 and E-103's ProductStream put back on it, with the solver free) (2026-12-02: P33, on the column of a completed case, its column never run: its own feed and a feed made on stage 1 by AddFeedStream, under the hold and after the release; its own feed alone right after DeleteFeedStream of the second, under the hold, and after the release: section 34.)",
    "probes": [
     "P11",
+    "P33",
     "R2"
    ],
    "sections": [
     13,
-    23
+    23,
+    34
    ]
   },
   {
@@ -1215,12 +1234,29 @@
    "access": "get",
    "status": "negative",
    "condition": "after DeleteFeedStream",
-   "result": "Raises a COM error for \"Column Feed\" because the stream is gone; the probe reads this as one of three signs that the delete happened.",
+   "result": "Raises a COM error for \"Column Feed\" because the stream is gone; the probe reads this as one of three signs that the delete happened. (2026-12-02: P33, for a feed on stage 1 removed by DeleteFeedStream under the hold: it raised DISP_E_EXCEPTION with scode E_FAIL after the release, and again after a later release: section 34.)",
    "probes": [
-    "P13"
+    "P13",
+    "P33"
    ],
    "sections": [
-    16
+    16,
+    34
+   ]
+  },
+  {
+   "id": "column_flowsheet.FeedStreams.Names.get",
+   "object": "column_flowsheet",
+   "member": "FeedStreams.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the column of a completed case, its column never run",
+   "result": "Lists the column flowsheet's feeds with the condenser's and the reboiler's energy streams, from the top: the condenser's energy stream, the material feeds by stage, the reboiler's energy stream. A feed made on stage 1 by the tray section's AddFeedStream was listed under its new name once its copy was renamed (under the hold and after the release); after DeleteFeedStream of that feed and the release it was not.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
    ]
   },
   {
@@ -1760,6 +1796,21 @@
    ]
   },
   {
+   "id": "column_flowsheet.Specifications.Names.get.2",
+   "object": "column_flowsheet",
+   "member": "Specifications.Names",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications)",
+   "result": "Lists eight: the template's Reflux Ratio, Ovhd Vap Rate, Distillate Rate, Reflux Rate, Btms Prod Rate and Condenser Temperature, and D0's Benzene Purity and Benzene Recovery; ActiveSpecifications.Names read D0's two and the condenser temperature.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "column_specification.CurrentValue.get",
    "object": "column_specification",
    "member": "CurrentValue",
@@ -2204,6 +2255,111 @@
    ]
   },
   {
+   "id": "column_specification.TypeName.get.2",
+   "object": "column_specification",
+   "member": "TypeName",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications)",
+   "result": "Read on all eight: clmrefluxspec (Reflux Ratio); clmdrawspec (Ovhd Vap Rate, Distillate Rate, Btms Prod Rate); clmliquidflowspec (Reflux Rate); clmcompfracspec and clmcomprecoveryspec (D0's two); clmtempspec (Condenser Temperature).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "column_specification.IsActive.put.2",
+   "object": "column_specification",
+   "member": "IsActive",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on the converged T-101 of run 6's base (a partial-condenser template with D0's purity and recovery specifications), cap 1000",
+   "result": "The start pair in place of D0's two: Reflux Ratio's GoalValue and Distillate Rate's Goal.SetValue from the live reads (1.5354; 105.597 kgmole/h), the two switched on, D0's two off, the condenser temperature left on. After the release ActiveSpecifications.Names read the three and DegreesOfFreedom 0; Run() converged in 2 iterations (CfsConverged True, RefluxRatio 1.5354). Switched back the same way, it converged in 2 iterations.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.MolecularWeightValue.get",
+   "object": "component",
+   "member": "MolecularWeightValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Read 92.1408 for toluene, by name and by index; MolecularWeight.GetValue(\"\") and MolecularWeight.Value read the same.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.MolecularWeight.GetValue.call",
+   "object": "component",
+   "member": "MolecularWeight.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "GetValue(\"\") read 92.1408 for toluene.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.NormalBoilingPointValue.get",
+   "object": "component",
+   "member": "NormalBoilingPointValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Read 110.649 for toluene: degrees C, HYSYS's internal unit, equal to NormalBoilingPoint.GetValue(\"C\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.NormalBoilingPoint.GetValue.call",
+   "object": "component",
+   "member": "NormalBoilingPoint.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "GetValue(\"C\") read 110.649 for toluene.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "component.BoilingPoint.get",
+   "object": "component",
+   "member": "BoilingPoint",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a component of the case's fluid package (BasisManager.FluidPackages.Item(0).Components.Item(name or index))",
+   "result": "Raises AttributeError (\"Item.BoilingPoint\"): the member is NormalBoilingPoint.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "compressor.AdiabaticEfficiency.get",
    "object": "compressor",
    "member": "AdiabaticEfficiency",
@@ -2394,15 +2550,17 @@
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas. (2026-11-28: R2, under D0's structural hold after the switch to SRK: C-101AB's feed became the estimate stream Separator Gas RCY)",
+   "result": "C-101's feed becomes a new estimate stream, the product of RCY-1, tearing the gas loop at Separator Gas. (2026-11-28: R2, under D0's structural hold after the switch to SRK: C-101AB's feed became the estimate stream Separator Gas RCY) (2026-12-02: P20 (c): on a new unit under the hold; its product solved after the release.)",
    "probes": [
     "P8",
     "P11",
-    "R2"
+    "R2",
+    "P20"
    ],
    "sections": [
     13,
-    23
+    23,
+    31
    ]
   },
   {
@@ -2426,15 +2584,32 @@
    "object": "compressor",
    "member": "ProductPressureValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed as writable in the compressor's live type information; not executed per the text.",
+   "status": "verified",
+   "condition": "under the hold, on a compressor added with its feed (2000 kPa, 40 C) and its energy stream, CompAdiabaticEffValue = 75",
+   "result": "Listed as writable in the compressor's live type information (P4). P20 (c): = 2600.0; after the release the product read 2600 kPa and 68.80 C, known, and the energy stream 26.30 kW.",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
+   ]
+  },
+  {
+   "id": "compressor.ProductStream.put",
+   "object": "compressor",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a compressor added by Operations.Add with a new feed",
+   "result": "Attached the new product stream; the product solved after the release on both compressors of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -2549,18 +2724,65 @@
    ]
   },
   {
+   "id": "condenser.VesselPressureDrop.GetValue.call",
+   "object": "condenser",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; before any write, and after one release, on the condenser looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "GetValue(\"kPa\") read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0: each time equal to VesselPressureDropValue's get and to VesselPressureDrop.Value.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "condenser.VesselPressureDrop.Value.get",
+   "object": "condenser",
+   "member": "VesselPressureDrop.Value",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; before any write, and after one release, on the condenser looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "Read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0 (kPa, HYSYS's internal unit of pressure): equal to GetValue(\"kPa\").",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "condenser.VesselPressureDropValue.get",
+   "object": "condenser",
+   "member": "VesselPressureDropValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's condenser (ColumnFlowsheet.Operations.Item(\"Condenser\")), the column not run; under the hold right after the put, and after one release, on the condenser looked up again",
+   "result": "Read 0.0 before any write. A put of 5.0, then of 0.0, then of 0.0 again, each under its own hold: the get under the hold read the value just put, and after the release (the solver idle at its first look) it read 5.0, 0.0 and 0.0, equal to the values put.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "condenser.VesselPressureDropValue.put",
    "object": "condenser",
    "member": "VesselPressureDropValue",
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran.",
+   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran. (2026-12-02: P32 put 5.0, then 0.0, then 0.0, each under its own hold, on the condenser of a column that was not run; every put returned, and the get read the value back under the hold and after the release: section 33.)",
    "probes": [
-    "P2"
+    "P2",
+    "P32"
    ],
    "sections": [
-    5
+    5,
+    33
    ]
   },
   {
@@ -3040,6 +3262,21 @@
    ]
   },
   {
+   "id": "cooler.FeedStream.put",
+   "object": "cooler",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a cooler of a completed case whose feed was a column's distillate",
+   "result": "Replaced the cooler's feed by a stream made by MaterialStreams.Add: AttachedFeeds.Names read that stream only, under the hold and after each of three later releases.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
    "id": "cooler.PressureDrop.GetValue.call",
    "object": "cooler",
    "member": "PressureDrop.GetValue",
@@ -3176,12 +3413,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "(1000, \"kW\") on a heater's attached energy stream specifies the duty: the outlet solved to 161.5 °C, stream enthalpies 974 → 1974 kW.",
+   "result": "(1000, \"kW\") on a heater's attached energy stream specifies the duty: the outlet solved to 161.5 °C, stream enthalpies 974 → 1974 kW. (2026-12-02: P20 (b): (500, \"kW\") under the hold on a new heater's energy stream: after the release the outlet read 157.56 C, known, and DutyValue 500.0.)",
    "probes": [
-    "P5"
+    "P5",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -3409,12 +3648,14 @@
    "access": "get",
    "status": "verified",
    "condition": "on the solved cs4 main flowsheet during the D1 oracle snapshot",
-   "result": "The name list contained 28 material streams, including both recycle estimates, both bed interconnections and Column Feed. Journal line 969.",
+   "result": "The name list contained 28 material streams, including both recycle estimates, both bed interconnections and Column Feed. Journal line 969. (2026-12-02: P33, on a completed case built by the fork's template, under the hold: a stream made by MaterialStreams.Add listed at once, a renamed stream under its new name only, and right after the tray section's DeleteFeedStream of a feed no longer that feed's exported stream: section 34.)",
    "probes": [
+    "P33",
     "R4"
    ],
    "sections": [
-    26
+    26,
+    34
    ]
   },
   {
@@ -3441,13 +3682,14 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "Add(name, type) creates a unit: \"conversionreactorop\" (P2); the units the probes built the same way, a heaterop in place of the fired heater (P6, P11) and a pfreactorop (P10, P11) (2026-11-28: R2, after the switch to SRK on the cs4 build: a heaterop, two pfreactorop beds, a mixerop (R-101 Quench Mixer, the first mixer added to the cs4 build) and two recycle units) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: two pfreactorop beds, R-101 Bed 1 and R-101 Bed 2, and a mixerop, R-101 Quench Mixer: section 24.)",
+   "result": "Add(name, type) creates a unit: \"conversionreactorop\" (P2); the units the probes built the same way, a heaterop in place of the fired heater (P6, P11) and a pfreactorop (P10, P11) (2026-11-28: R2, after the switch to SRK on the cs4 build: a heaterop, two pfreactorop beds, a mixerop (R-101 Quench Mixer, the first mixer added to the cs4 build) and two recycle units) (2026-11-29: P16, under the hold after R-101's removal on the converged closed-loop cs4 case switched to SRK: two pfreactorop beds, R-101 Bed 1 and R-101 Bed 2, and a mixerop, R-101 Quench Mixer: section 24.) (2026-12-02: P33, under the hold on a completed case built by the fork's template: a \"teeop\" with no feed and no product, which then took FeedStream and two Products.Add: section 34.)",
    "probes": [
     "P2",
     "P6",
     "P10",
     "P11",
     "P16",
+    "P33",
     "R2"
    ],
    "sections": [
@@ -3456,7 +3698,8 @@
     12,
     13,
     23,
-    24
+    24,
+    34
    ]
   },
   {
@@ -3662,6 +3905,21 @@
    ]
   },
   {
+   "id": "fluid_package.PropertyPackageName.put.6",
+   "object": "fluid_package",
+   "member": "PropertyPackageName",
+   "access": "put",
+   "status": "negative",
+   "condition": "the name of the package that the case's fluid package already holds, written inside a basis change with the solver held (D0's)",
+   "result": "Raises com_error DISP_E_EXCEPTION whose exception info carries E_INVALIDARG (-2147024809); the package stays as it was and reads back the same name after the basis change. D0 judges the write by its read-back and went on (exit 0). A writer reads the name first and skips a write of the name it reads, or takes the error as written when the read-back equals the value (R-S1's try P3-PR, its fact F3).",
+   "probes": [
+    "P22"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "fluid_package.ReactionPackage.ReactionSets.Count.get",
    "object": "fluid_package",
    "member": "ReactionPackage.ReactionSets.Count",
@@ -3775,6 +4033,21 @@
    "sections": [
     20,
     21
+   ]
+  },
+  {
+   "id": "fluid_package.Components.Item.get",
+   "object": "fluid_package",
+   "member": "Components.Item",
+   "access": "get",
+   "status": "verified",
+   "condition": "on the case's fluid package (BasisManager.FluidPackages.Item(0))",
+   "result": "Item(\"Toluene\") and Item(0) each returned a component of the package (its first component is toluene).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -3955,12 +4228,14 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "Reads in kW: 1000.0 after the attached energy stream's HeatFlow.SetValue(1000, \"kW\").",
+   "result": "Reads in kW: 1000.0 after the attached energy stream's HeatFlow.SetValue(1000, \"kW\"). (2026-12-02: P20 (b): 500.0 after the energy stream's HeatFlow.SetValue(500, \"kW\"), 300.0 after DutyValue = 300.)",
    "probes": [
-    "P5"
+    "P5",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -3968,14 +4243,16 @@
    "object": "heater",
    "member": "DutyValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Type-library alternative to setting the product stream temperature as the outlet specification; not executed.",
+   "status": "verified",
+   "condition": "under the hold, on a heater added with its feed, its energy stream attached and PressureDrop.SetValue(0, \"kPa\")",
+   "result": "Type-library alternative to the outlet temperature as the specification (TLB). P20 (b): = 300; after the release the outlet read 118.47 C, known, DutyValue 300.0 and the energy stream's HeatFlow.GetValue(\"kW\") 300.0.",
    "probes": [
-    "TLB"
+    "TLB",
+    "P20"
    ],
    "sections": [
-    4
+    4,
+    31
    ]
   },
   {
@@ -6705,6 +6982,81 @@
    ]
   },
   {
+   "id": "material_stream.Pressure.SetValue.call.2",
+   "object": "material_stream",
+   "member": "Pressure.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "under the hold, on the product stream of a valve, a pump or a compressor added with its feed",
+   "result": "The outlet pressure as the unit's specification, each read after the release: (300, \"kPa\") on a valve's product (500 kPa feed): 300 kPa and 50.10 C, known, the valve's drop 200 kPa; (800, \"kPa\") on a pump's (200 kPa feed): 800 kPa and 50.25 C; (2500, \"kPa\") on a compressor's (2000 kPa feed): 2500 kPa and 64.41 C.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "material_stream.MolecularWeight.GetValue.call",
+   "object": "material_stream",
+   "member": "MolecularWeight.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a solved stream",
+   "result": "GetValue(\"\") read 85.1254 on a stream of 0.5 toluene and 0.5 benzene (the mole-fraction mean of the components' weights); MolecularWeight.Value read the same.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "material_stream.MolecularWeightValue.get",
+   "object": "material_stream",
+   "member": "MolecularWeightValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a solved stream",
+   "result": "Read 85.1254, as MolecularWeight.GetValue(\"\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "material_stream.name.get",
+   "object": "material_stream",
+   "member": "name",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a main-flowsheet stream right after a put of name, under the hold",
+   "result": "Read the name just put.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
+   "id": "material_stream.name.put",
+   "object": "material_stream",
+   "member": "name",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on the main-flowsheet stream exported by a feed that the tray section's AddFeedStream had just made, then on the column flowsheet's copy of that feed (column_flowsheet.MaterialStreams.Item)",
+   "result": "The put of a new name returned on both (0.41 s on the main stream, 0.001 s on the copy). Renaming the main stream did not rename the copy: the column flowsheet's MaterialStreams.Item(<first name>) still found it until its own put. Afterwards the main flowsheet's MaterialStreams.Names and the column flowsheet's FeedStreams.Names held the new name and not the first, and FeedStreams.Item(<new name>) returned the feed: the order of the fork's template (its _swap_stream).",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
    "id": "mixer.Feeds.Add.call",
    "object": "mixer",
    "member": "Feeds.Add",
@@ -7473,6 +7825,36 @@
    ]
   },
   {
+   "id": "pfr.TubeDiameterValue.get.2",
+   "object": "pfr",
+   "member": "TubeDiameterValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a new plug-flow bed whose diameter was never written",
+   "result": "Raises com_error DISP_E_EXCEPTION with E_FAIL where an empty value (-32767) was expected; it reads back once written (R-S1's tries P7-3 to P7-5, its fact F2).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "pfr.PressureDropValue.get.3",
+   "object": "pfr",
+   "member": "PressureDropValue",
+   "access": "get",
+   "status": "negative",
+   "condition": "on a new plug-flow bed whose pressure drop was never written",
+   "result": "Raises com_error DISP_E_EXCEPTION with E_FAIL where an empty value (-32767) was expected; it reads back once written (R-S1's tries P7-3 to P7-5, its fact F2).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "pump.AdiabaticEfficiencyValue.put",
    "object": "pump",
    "member": "AdiabaticEfficiencyValue",
@@ -7547,15 +7929,17 @@
    "object": "pump",
    "member": "ProductPressureValue",
    "access": "put",
-   "status": "tlb",
-   "condition": "",
-   "result": "Listed as writable in the pump's live type information; not executed per the text.",
+   "status": "verified",
+   "condition": "under the hold, on a pump added with its feed (200 kPa) and its energy stream, AdiabaticEfficiencyValue = 75",
+   "result": "Listed as writable in the pump's live type information (P4). P20 (c): = 900.0; after the release the product read 900 kPa and 50.30 C, known, and the energy stream 2.61 kW.",
    "probes": [
     "TLB",
-    "P4"
+    "P4",
+    "P20"
    ],
    "sections": [
-    10
+    10,
+    31
    ]
   },
   {
@@ -7572,6 +7956,36 @@
    ],
    "sections": [
     10
+   ]
+  },
+  {
+   "id": "pump.FeedStream.put",
+   "object": "pump",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a pump added by Operations.Add with a new feed",
+   "result": "Attached the new feed stream; the product solved after the release on both pumps of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "pump.ProductStream.put",
+   "object": "pump",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a pump added by Operations.Add with a new feed",
+   "result": "Attached the new product stream; the product solved after the release on both pumps of P20 (c).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {
@@ -8287,6 +8701,21 @@
    ]
   },
   {
+   "id": "real_variable.IsKnown.get.2",
+   "object": "real_variable",
+   "member": "IsKnown",
+   "access": "get",
+   "status": "verified",
+   "condition": "after the release, on the product of a valve whose outlet is not specified",
+   "result": "Temperature and Pressure read IsKnown False and GetValue -32767 (Pressure.Value -32767 too); MolarFlow read IsKnown True, 100 kgmole/h; the valve's PressureDrop.IsKnown False: the unsolved signal of a unit that lacks its specification.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
    "id": "reboiler.EnergyStream.put",
    "object": "reboiler",
    "member": "EnergyStream",
@@ -8302,18 +8731,65 @@
    ]
   },
   {
+   "id": "reboiler.VesselPressureDrop.GetValue.call",
+   "object": "reboiler",
+   "member": "VesselPressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; before any write, and after one release, on the reboiler looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "GetValue(\"kPa\") read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0: each time equal to VesselPressureDropValue's get and to VesselPressureDrop.Value.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "reboiler.VesselPressureDrop.Value.get",
+   "object": "reboiler",
+   "member": "VesselPressureDrop.Value",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; before any write, and after one release, on the reboiler looked up again after a put of VesselPressureDropValue under one hold",
+   "result": "Read 0.0 before; 5.0 after the put of 5.0; 0.0 after each of two puts of 0.0 (kPa, HYSYS's internal unit of pressure): equal to GetValue(\"kPa\").",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
+   "id": "reboiler.VesselPressureDropValue.get",
+   "object": "reboiler",
+   "member": "VesselPressureDropValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a column's reboiler (ColumnFlowsheet.Operations.Item(\"Reboiler\")), the column not run; under the hold right after the put, and after one release, on the reboiler looked up again",
+   "result": "Read 0.0 before any write. A put of 5.0, then of 0.0, then of 0.0 again, each under its own hold: the get under the hold read the value just put, and after the release (the solver idle at its first look) it read 5.0, 0.0 and 0.0, equal to the values put.",
+   "probes": [
+    "P32"
+   ],
+   "sections": [
+    33
+   ]
+  },
+  {
    "id": "reboiler.VesselPressureDropValue.put",
    "object": "reboiler",
    "member": "VesselPressureDropValue",
    "access": "put",
    "status": "verified",
    "condition": "",
-   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran.",
+   "result": "0 accepted; with the two stage pressures set the column reached DegreesOfFreedom 0 and ran. (2026-12-02: P32 put 5.0, then 0.0, then 0.0, each under its own hold, on the reboiler of a column that was not run; every put returned, and the get read the value back under the hold and after the release: section 33.)",
    "probes": [
-    "P2"
+    "P2",
+    "P32"
    ],
    "sections": [
-    5
+    5,
+    33
    ]
   },
   {
@@ -8906,6 +9382,21 @@
    ]
   },
   {
+   "id": "recycle.IterationNumberValue.get.2",
+   "object": "recycle",
+   "member": "IterationNumberValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a Recycle closed",
+   "result": "Answered a one-element tuple, (1.0,), where a number was read before; a reader unpacks it (R-S1's try P9-1, its fact F4).",
+   "probes": [
+    "P24"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "separation_stage.name.get",
    "object": "separation_stage",
    "member": "name",
@@ -9488,6 +9979,21 @@
    ]
   },
   {
+   "id": "solver.CanSolve.put.13",
+   "object": "solver",
+   "member": "CanSolve",
+   "access": "put",
+   "status": "verified",
+   "condition": "True, after a new stream of known temperature, pressure, molar flow and composition was put under the hold as the feed of a tee left with one product by the tray section's DeleteFeedStream, no split written",
+   "result": "Returned in 0.012 s; IsSolving read False at its first look (0.011 s). The tee's product then read Temperature, Pressure and MolarFlow known, its molar flow 99.99999999999999 kgmole/h against the feed's 100.0: a tee with one product solves as the fold leaves it.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
    "id": "solver.CanSolve.put.2",
    "object": "solver",
    "member": "CanSolve",
@@ -9758,6 +10264,36 @@
    ]
   },
   {
+   "id": "tee.FeedStream.put",
+   "object": "tee",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a tee added by Operations.Add(name, \"teeop\")",
+   "result": "Attached the stream as the tee's feed: a column's distillate, a main-flowsheet stream that had fed a cooler until the cooler's FeedStream was put on another stream; AttachedFeeds.Names then read it, under the hold and after the release. A second put, of a new stream of known state, replaced it: AttachedFeeds.Names read the new stream only.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
+   "id": "tee.Products.Add.call",
+   "object": "tee",
+   "member": "Products.Add",
+   "access": "call",
+   "status": "verified",
+   "condition": "under the hold, on a tee added by Operations.Add(name, \"teeop\")",
+   "result": "Products.Add(stream) attached a stream made by MaterialStreams.Add, then the exported main-flowsheet stream of a feed that the tray section's AddFeedStream had just made on stage 1; AttachedProducts.Names read both, in that order, under the hold and after the release.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
    "id": "tee.SplitsValue.get",
    "object": "tee",
    "member": "SplitsValue",
@@ -9770,6 +10306,36 @@
    ],
    "sections": [
     9
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.get.3",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a tee added by Operations.Add with two products and no split written, its feed not known (the distillate of a column never run), under the hold and after the release",
+   "result": "Read (-32767, -32767).",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.get.4",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "on a tee left with one product by the tray section's DeleteFeedStream of its other product's feed, no split ever written; after the release",
+   "result": "Read (1.0,) after the release that followed the delete, and (1.0,) again after a new feed of known state was put on the tee under the hold and the solver released: a tee with one product carries the split (1.0,) without a write.",
+   "probes": [
+    "P33"
+   ],
+   "sections": [
+    34
    ]
   },
   {
@@ -9790,23 +10356,70 @@
    ]
   },
   {
+   "id": "tee.SplitsValue.put.2",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "put",
+   "status": "negative",
+   "condition": "under a held solver, on a two-product tee whose second product feeds an ignored Recycle (what drops it is not known: another tee in the same holds took a moderate split)",
+   "result": "Returned without an error and the split then read (-32767, -32767), for (1.0, 0.0) and for (0.999999, 1e-6); after the second, later held writes of the Recycle's outlet streams (temperature, pressure, molar flow) read back -32767 too. The door writes a split with the solver free (R-S1's tries P7-1 and P7-2, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.put.3",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "put",
+   "status": "verified",
+   "condition": "with the solver free, after the open loop's releases",
+   "result": "(0.999999, 1e-6) read back exactly, at once and after the solver was idle, and the tee's products held their flows (R-S1's tries P7-3 to P7-5, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
+   "id": "tee.SplitsValue.get.2",
+   "object": "tee",
+   "member": "SplitsValue",
+   "access": "get",
+   "status": "verified",
+   "condition": "after a split write dropped under a held solver",
+   "result": "Reads -32767 for each fraction (R-S1's tries P7-1 and P7-2, its fact F1).",
+   "probes": [
+    "P23"
+   ],
+   "sections": [
+    32
+   ]
+  },
+  {
    "id": "tray_section.AddFeedStream.call",
    "object": "tray_section",
    "member": "AddFeedStream",
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "AddFeedStream(\"ColFeed\", 7, False) re-created the feed on stage 7; re-specified, Run() converged (P8). (\"Column Feed\", 20, False) put cs4's feed on 20__Main Tower, E-103's ProductStream re-attached (P11). (2026-11-28: R2, Column Feed re-created at stage 12 of 25 on the unsolved cs4 build; AttachedFeeds then read Column Feed)",
+   "result": "AddFeedStream(\"ColFeed\", 7, False) re-created the feed on stage 7; re-specified, Run() converged (P8). (\"Column Feed\", 20, False) put cs4's feed on 20__Main Tower, E-103's ProductStream re-attached (P11). (2026-11-28: R2, Column Feed re-created at stage 12 of 25 on the unsolved cs4 build; AttachedFeeds then read Column Feed) (2026-12-02: P33, under the hold on a completed case built by the fork's template, its column never run: AddFeedStream(\"<name>\", 1, False) put a new feed on 1__Main Tower and exported a main-flowsheet stream of that name, which MaterialStreams.Item found at once and a tee's Products.Add took; the column's AttachedFeeds then held it beside its own feed: section 34.)",
    "probes": [
     "P8",
     "P11",
+    "P33",
     "R2"
    ],
    "sections": [
     10,
     11,
     13,
-    23
+    23,
+    34
    ]
   },
   {
@@ -9946,17 +10559,19 @@
    "access": "call",
    "status": "verified",
    "condition": "",
-   "result": "DeleteFeedStream(cf.FeedStreams.Item(name)) removes the feed and its exported main-flowsheet stream: the first step of a feed-stage move (P8) and of re-creating cs4's wired feed on stage 20 (P11). (2026-11-28: R2, DeleteFeedStream(Column Feed) returned after the 10 to 25 resize on the unsolved cs4 build, with the solver free; AddFeedStream then re-created the feed at stage 12)",
+   "result": "DeleteFeedStream(cf.FeedStreams.Item(name)) removes the feed and its exported main-flowsheet stream: the first step of a feed-stage move (P8) and of re-creating cs4's wired feed on stage 20 (P11). (2026-11-28: R2, DeleteFeedStream(Column Feed) returned after the 10 to 25 resize on the unsolved cs4 build, with the solver free; AddFeedStream then re-created the feed at stage 12) (2026-12-02: P33, under the hold on a completed case built by the fork's template, its column never run, on a feed made on stage 1 by AddFeedStream whose exported stream was a tee's product (the form of a drawn reflux return): right after the call the column's AttachedFeeds and the tray section's FeedStages.Names no longer held it, the main flowsheet's MaterialStreams.Names no longer held the exported stream, and the tee's AttachedProducts.Names held only its other product, so the fold's MaterialStreams.Remove was not made; after the release the column flowsheet's FeedStreams.Item and the main flowsheet's MaterialStreams.Item of that name raised: section 34.)",
    "probes": [
     "P8",
     "P11",
+    "P33",
     "R2"
    ],
    "sections": [
     10,
     11,
     13,
-    23
+    23,
+    34
    ]
   },
   {
@@ -10000,14 +10615,16 @@
    "access": "get",
    "status": "verified",
    "condition": "",
-   "result": "tray.FeedStages is a collection; Names reads [\"5__Main Tower\"]. (2026-11-28: R2, T-101 of the unsolved cs4 build: [\"5__Main Tower\"] at 10 trays, then [\"12__Main Tower\"] after the resize to 25 and after the feed's re-creation at stage 12)",
+   "result": "tray.FeedStages is a collection; Names reads [\"5__Main Tower\"]. (2026-11-28: R2, T-101 of the unsolved cs4 build: [\"5__Main Tower\"] at 10 trays, then [\"12__Main Tower\"] after the resize to 25 and after the feed's re-creation at stage 12) (2026-12-02: P33, the stage of the column's own feed, then \"1__Main Tower\", with a feed made on stage 1 by AddFeedStream, under the hold and after the release; the first alone right after DeleteFeedStream of the stage-1 feed, under the hold, and after the release: section 34.)",
    "probes": [
     "P8",
+    "P33",
     "R2"
    ],
    "sections": [
     10,
-    23
+    23,
+    34
    ]
   },
   {
@@ -10615,12 +11232,14 @@
    "access": "get",
    "status": "verified",
    "condition": "on the two existing cs4 tees during held specification",
-   "result": "The V-102 overhead tee listed Separator Gas and S16. The C-101AB tee listed Recycle Gas and Quench Gas. Journal lines 350 and 363.",
+   "result": "The V-102 overhead tee listed Separator Gas and S16. The C-101AB tee listed Recycle Gas and Quench Gas. Journal lines 350 and 363. (2026-12-02: P33, on a tee added by Operations.Add(name, \"teeop\"): its two products in the order of Products.Add, under the hold and after the release; only the onward product right after the tray section's DeleteFeedStream of the other product's feed, under the hold, and after the release: section 34.)",
    "probes": [
+    "P33",
     "R4"
    ],
    "sections": [
-    26
+    26,
+    34
    ]
   },
   {
@@ -10766,6 +11385,96 @@
    ],
    "sections": [
     8
+   ]
+  },
+  {
+   "id": "valve.TypeName.get",
+   "object": "valve",
+   "member": "TypeName",
+   "access": "get",
+   "status": "verified",
+   "condition": "",
+   "result": "Reads \"valveop\" on each valve added by Operations.Add(name, \"valveop\").",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.FeedStream.put",
+   "object": "valve",
+   "member": "FeedStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "Attached the new feed stream; after the release the product carried its flow, known (100 kgmole/h), on each of the four valves of P20 (a) and (f).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.ProductStream.put",
+   "object": "valve",
+   "member": "ProductStream",
+   "access": "put",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "Attached the new product stream; its T and P solved after the release once the outlet was specified (P20 (a)) and read unknown without (P20 (f)).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDrop.SetValue.call",
+   "object": "valve",
+   "member": "PressureDrop.SetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition at 500 kPa",
+   "result": "(150, \"kPa\"): after the release the product read 350 kPa and 50.08 C, known, and PressureDrop.GetValue(\"kPa\") read 150: the valve's own drop as its specification.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDrop.GetValue.call",
+   "object": "valve",
+   "member": "PressureDrop.GetValue",
+   "access": "call",
+   "status": "verified",
+   "condition": "after the release",
+   "result": "GetValue(\"kPa\") reads the valve's drop: 200 after its product stream's Pressure.SetValue(300, \"kPa\") on a 500 kPa feed (the drop follows the outlet pressure); 150 after its own SetValue; -32767 when the outlet is not specified (P20 (a), (f)).",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
+   ]
+  },
+  {
+   "id": "valve.PressureDropValue.put",
+   "object": "valve",
+   "member": "PressureDropValue",
+   "access": "put",
+   "status": "negative",
+   "condition": "under the hold, on a valve added by Operations.Add(name, \"valveop\") with a new feed of known T, P, flow and composition",
+   "result": "= 100 raises AttributeError: \"Property '<unknown>.PressureDropValue' can not be set.\" After the release the product's T and P read unknown (-32767): the drop is written through PressureDrop.SetValue.",
+   "probes": [
+    "P20"
+   ],
+   "sections": [
+    31
    ]
   },
   {

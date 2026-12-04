@@ -1,0 +1,171 @@
+{
+ "units": {
+  "V-101": {
+   "name": "Toluene Storage Drum",
+   "feeds": [
+    "Fresh toluene",
+    "Feed-pump discharge return to storage",
+    "Toluene-rich column-bottoms recycle"
+   ],
+   "products": [
+    "Toluene feed-pump suction"
+   ]
+  },
+  "P-101A/B": {
+   "name": "Toluene Feed Pumps",
+   "feeds": [
+    "Toluene feed-pump suction"
+   ],
+   "products": [
+    "P-101A/B outlet to tee"
+   ]
+  },
+  "TEE_FROM_P-101A/B": {
+   "name": "Tee from P-101AB",
+   "feeds": [
+    "P-101A/B outlet to tee"
+   ],
+   "products": [
+    "Pumped toluene to the combined-feed line",
+    "Feed-pump discharge return to storage"
+   ]
+  },
+  "MIXER_TO_E-101": {
+   "name": "Mixer to E-101",
+   "feeds": [
+    "Fresh hydrogen joining the feed-preheater inlet line",
+    "Pumped toluene to the combined-feed line",
+    "Compressed recycle gas joining the feed-preheater inlet line"
+   ],
+   "products": [
+    "Mixer outlet to E-101"
+   ]
+  },
+  "E-101": {
+   "name": "Feed Preheater",
+   "feeds": [
+    "Mixer outlet to E-101"
+   ],
+   "products": [
+    "Preheated combined feed"
+   ]
+  },
+  "H-101": {
+   "name": "Feed Heater",
+   "feeds": [
+    "Preheated combined feed"
+   ],
+   "products": [
+    "Heated reactor feed",
+    "Flue gas"
+   ]
+  },
+  "R-101": {
+   "name": "Reactor",
+   "feeds": [
+    "Heated reactor feed",
+    "Compressed recycle gas directly to reactor",
+    "E-Reactor"
+   ],
+   "products": [
+    "Reactor effluent",
+    "E-Reactor"
+   ]
+  },
+  "C-101A/B": {
+   "name": "Recycle Gas Compressor",
+   "feeds": [
+    "High-pressure separator overhead gas to recycle compression"
+   ],
+   "products": [
+    "C-101A/B outlet to tee"
+   ]
+  },
+  "TEE_FROM_C-101A/B": {
+   "name": "Tee from C-101AB",
+   "feeds": [
+    "C-101A/B outlet to tee"
+   ],
+   "products": [
+    "Compressed recycle gas joining the feed-preheater inlet line",
+    "Compressed recycle gas directly to reactor"
+   ]
+  },
+  "E-102": {
+   "name": "Reactor Effluent Cooler",
+   "feeds": [
+    "Reactor effluent"
+   ],
+   "products": [
+    "Cooled reactor effluent"
+   ]
+  },
+  "V-102": {
+   "name": "High-Pressure Phase Separator",
+   "feeds": [
+    "Cooled reactor effluent"
+   ],
+   "products": [
+    "High-pressure separator liquid through letdown valve",
+    "V-102 outlet to tee (overhead)"
+   ]
+  },
+  "TEE_FROM_V-102_OVERHEAD": {
+   "name": "Tee from V-102 (overhead)",
+   "feeds": [
+    "V-102 outlet to tee (overhead)"
+   ],
+   "products": [
+    "High-pressure separator overhead gas to recycle compression",
+    "High-pressure separator purge leaving through the combined fuel-gas header with S17 and S19"
+   ]
+  },
+  "V-103": {
+   "name": "Low-Pressure Phase Separator",
+   "feeds": [
+    "High-pressure separator liquid through letdown valve"
+   ],
+   "products": [
+    "Low-pressure separator liquid",
+    "Low-pressure separator off-gas leaving through the fuel-gas header"
+   ]
+  },
+  "E-103": {
+   "name": "Tower Feed Heater",
+   "feeds": [
+    "Low-pressure separator liquid"
+   ],
+   "products": [
+    "Heated benzene-column feed"
+   ]
+  },
+  "T-101": {
+   "name": "Benzene Column",
+   "feeds": [
+    "Heated benzene-column feed"
+   ],
+   "products": [
+    "Toluene-rich column-bottoms recycle",
+    "Reflux-drum vent leaving through the fuel-gas header",
+    "Reflux-pump discharge product branch"
+   ]
+  },
+  "E-105": {
+   "name": "Product Cooler",
+   "feeds": [
+    "Reflux-pump discharge product branch"
+   ],
+   "products": [
+    "Benzene product"
+   ]
+  }
+ },
+ "failed": [],
+ "notes": [],
+ "energy": [
+  [
+   "R-101",
+   "E-Reactor"
+  ]
+ ]
+}

@@ -1,0 +1,1 @@
+{"format": "b-s1-probe32-2", "probe": "P32", "start_utc": "2026-12-02T17:17:37Z", "commit": "81457cc8db547f74ffb9542077b8034e89f07087", "sketch2sim": "C:\\work\\Sketch2Simulation_FYR_fork\\sketch2sim\\__init__.py", "column": "Distillation column", "case_sha256": "0cb10dfdba9cf6908e6ec5184340b801e9b2ecb812b682878b267ea31548c359", "parts": {}, "exit": 4}

@@ -1,0 +1,27 @@
+{
+  "what": "B-S1's task 6 fork build of cs4's separation section (the crop), 2 Dec about 08:32 UTC on machine A; equal by SHA-256 to runs/cs4_b-s1_p4_20261202T0830Z",
+  "from": "runs\\new_p4b_20261202T1814Z",
+  "files": {
+    "hysys_combined_latest.py": {
+      "from": "fork/outputs/hysys_combined_latest.py",
+      "sha256": "5004afe3239d0488b6c904d9acac7c255a5ecb0db2fad39b5a55eb640d90819d",
+      "bytes": 33000
+    },
+    "step7_unit_view.json": {
+      "from": "fork/logs/step7_unit_view.json",
+      "sha256": "7eca3c57bc46b089662bea2ae4a5da31bd4ec6fa81cb27d0d59998ad2bd1df83",
+      "bytes": 6919
+    },
+    "step9_topology.json": {
+      "from": "fork/logs/step9_topology.json",
+      "sha256": "6f6379dd033ab3bccf726cb8b700f0f4166ad27e2837d49583c98c1e6ef2edf5",
+      "bytes": 1812
+    }
+  },
+  "fork_input": {
+    "code_commit": "d29c41962547dc5f34e4a6b8b9433646c8ceb947",
+    "exit_code": 0,
+    "written_by": "stage",
+    "image_sha256": "aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9"
+  }
+}
