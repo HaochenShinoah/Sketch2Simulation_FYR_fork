@@ -414,7 +414,9 @@ def _set_aside_unclaimed(
     goes unrecorded. A stop between the line and the move leaves the case in place, and the
     next verification writes a second line for the same move and makes it. A move that fails
     adds a line that says so and stops the verification. A case that a ledger row claims, and
-    one that is not one ordinary file, are refused as before, with nothing written."""
+    one that is not one ordinary file, are refused as before, with nothing written. Each line
+    names the invocation that verifies and sets the case aside (``verifying_run_id``); the one
+    that saved the case is not known, since no row names it (113.3, point (c))."""
     if any(r.get("origin") == "verify" and r.get("verifies") == index for r in rows):
         raise VerificationError(
             f"refusing to set aside the case of subject {index}: a ledger row claims it"
@@ -451,7 +453,7 @@ def _set_aside_unclaimed(
         "moved_to": f"{UNCLAIMED_DIR}/{target.name}",
         "bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
-        "run_id": run_id,
+        "verifying_run_id": run_id,
         "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "why": "no ledger row claims it: a verify solve saved it and no row followed (a stop "
         "between the save and the row, a failed save or a failed append); it is moved "
@@ -469,7 +471,7 @@ def _set_aside_unclaimed(
                 "case": line["case"],
                 "moved_to": line["moved_to"],
                 "error": str(error),
-                "run_id": run_id,
+                "verifying_run_id": run_id,
                 "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             },
         )

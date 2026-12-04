@@ -1175,6 +1175,8 @@ def test_an_unclaimed_case_is_set_aside_recorded_and_solved_again(case):
     assert line["moved_to"] == f"{f1.UNCLAIMED_DIR}/{a['eval_id']}.2.hsc"
     assert line["sha256"] == hashlib.sha256(b"unclaimed previous evidence").hexdigest()
     assert line["bytes"] == len(b"unclaimed previous evidence")
+    # the invocation that verifies, not the unknown one that saved the case (113.3, point (c))
+    assert line["verifying_run_id"] == case.run_id and "run_id" not in line
 
 
 def test_a_case_that_a_ledger_row_claims_is_never_set_aside(tmp_path):
@@ -1270,6 +1272,67 @@ def test_a_refusal_before_the_solve_moves_no_unclaimed_case(case, monkeypatch):
     assert target.read_bytes() == b"unclaimed previous evidence" and not case.calls
     assert not (case.folder / f1.UNCLAIMED_DIR).exists()
     assert not (case.folder / f1.UNCLAIMED_RECORD).exists()
+
+
+class _Stop(BaseException):
+    """A stop of the process (a kill) between two steps of the verification."""
+
+
+def test_a_stop_between_the_line_and_the_move_leaves_the_case_for_the_next_run(
+    case, monkeypatch
+):
+    """113.3, point (b): a stop after the record line is synced and before the move leaves the
+    case in place, unsolved. The next verification writes a second line for the same move,
+    makes it and solves the point; the case is moved once and never overwritten."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    target = case.folder / "verified" / f"{a['eval_id']}.hsc"
+    target.parent.mkdir()
+    target.write_bytes(b"unclaimed previous evidence")
+    write_line = f1._append_record_line
+
+    def line_then_stop(record_file, line):
+        write_line(record_file, line)
+        raise _Stop
+
+    with monkeypatch.context() as patch:
+        patch.setattr(f1, "_append_record_line", line_then_stop)
+        with pytest.raises(_Stop):
+            case.run()
+    assert target.read_bytes() == b"unclaimed previous evidence" and not case.calls
+    assert not any((case.folder / f1.UNCLAIMED_DIR).iterdir())
+    result = case.run()
+    assert case.calls == [a["eval_id"]] and result.status == "verified_front"
+    record = (case.folder / f1.UNCLAIMED_RECORD).read_text(encoding="utf-8")
+    lines = [json.loads(text) for text in record.splitlines()]
+    assert [line["event"] for line in lines] == ["unclaimed_case_set_aside"] * 2
+    name = f"{a['eval_id']}.1.hsc"
+    assert lines[0]["moved_to"] == lines[1]["moved_to"] == f"{f1.UNCLAIMED_DIR}/{name}"
+    assert lines[0]["sha256"] == lines[1]["sha256"]
+    moved = case.folder / f1.UNCLAIMED_DIR / name
+    assert moved.read_bytes() == b"unclaimed previous evidence"
+    assert [p.name for p in (case.folder / f1.UNCLAIMED_DIR).iterdir()] == [name]
+    assert target.read_bytes() == f"synthetic verified subject {a['eval_id']}".encode()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a junction is a reparse point of Windows")
+def test_a_junction_in_place_of_the_folder_for_the_moves_is_refused(tmp_path):
+    """113.3, point (b): a junction where the folder ``verified_unclaimed`` goes, which would
+    send the case elsewhere, is refused before anything is written or moved."""
+    import _winapi
+
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"unclaimed evidence")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _winapi.CreateJunction(str(elsewhere), str(folder / f1.UNCLAIMED_DIR))
+    with pytest.raises(SearchEvidenceError, match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not any(elsewhere.iterdir())
+    assert not (folder / f1.UNCLAIMED_RECORD).exists()
 
 
 def test_incomplete_ledger_tail_is_preserved(case):

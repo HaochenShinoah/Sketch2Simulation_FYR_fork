@@ -72,6 +72,7 @@ from sketch2sim.optim.engine.config import KEEP_DEFAULT
 from sketch2sim.optim.engine.loop import STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS
 from sketch2sim.optim.pareto_verification import _MIN_PAIRS as F1_MIN_PAIRS
+from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD
 from sketch2sim.optim.run_folder import write_json_atomic
 
 __all__ = [
@@ -968,7 +969,45 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
     always.append(_backbone_line(record))  # the ruling of 3 Dec, 02:51: information only
     always.append(_use_line(f.summary))  # R41: information, never a problem
     always += _sheet_lines(f.launchers)  # 119.5, point 6: information, never a problem
+    always += _set_aside_lines(f.search)  # 113.3, point (a): information, never a problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
+
+
+def _set_aside_lines(search: Path) -> list[str]:
+    """F1's set-asides (amendment 113, 113.3, point (a)): one line of information for each
+    line of ``verified_unclaimed.jsonl`` in the search folder, never a problem. A verify case
+    that no ledger row claimed was moved aside, unchanged, before its point was solved again
+    (``pareto_verification._set_aside_unclaimed``); this record and the moved file are its
+    only trace. Nothing when the record does not exist; a line that cannot be read (a stop
+    in the middle of a line) is named as such."""
+    path = search / UNCLAIMED_RECORD
+    if not path.is_file():
+        return []
+    head = f"F1 set aside ({UNCLAIMED_RECORD}"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        return [f"{head}): the record could not be read: {error}"]
+    out = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            line = None
+        if not isinstance(line, Mapping):
+            out.append(f"{head} line {number}): not a readable line")
+            continue
+        out.append(
+            f"{head} line {number}): {line.get('event')}, subject {line.get('subject')}, "
+            f"{line.get('case')} to {line.get('moved_to')}"
+            + (f", {line.get('bytes')} bytes" if "bytes" in line else "")
+            + (f", sha256 {line.get('sha256')}" if "sha256" in line else "")
+            + f", verifying run {line.get('verifying_run_id')}, at {line.get('at_utc')}"
+            + (f", error: {line.get('error')}" if "error" in line else "")
+        )
+    return out
 
 
 def _backbone_line(record: Any) -> str:

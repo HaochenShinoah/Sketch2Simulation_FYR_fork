@@ -1508,6 +1508,49 @@ def test_item_7_prints_the_use_beside_limits_on_one_line(tmp_path):
     assert statuses(plain)[7] == "pass"
 
 
+def test_item_7_lists_each_set_aside_of_f1_as_information(tmp_path):
+    """Amendment 113, 113.3, point (a): item 7 lists each line of F1's record of set-asides
+    (``verified_unclaimed.jsonl``) as information, and names a line that cannot be read; no
+    status changes by it. A search folder without the record prints nothing of it. Failing
+    first: record_check said nothing of a set-aside."""
+    assert rc.UNCLAIMED_RECORD == "verified_unclaimed.jsonl"
+    record = Record(tmp_path)
+    moved = {
+        "event": "unclaimed_case_set_aside",
+        "subject": 41,
+        "case": "verified/41.hsc",
+        "moved_to": "verified_unclaimed/41.1.hsc",
+        "bytes": 12,
+        "sha256": "ab" * 32,
+        "verifying_run_id": "r-2",
+        "at_utc": "2026-12-04T17:00:00+00:00",
+        "why": "no ledger row claims it",
+    }
+    held = {k: moved[k] for k in ("subject", "case", "moved_to", "verifying_run_id", "at_utc")}
+    held.update(event="unclaimed_case_not_moved", error="held")
+    torn = '{"event": "unclaimed_case_set'
+    (record.search / rc.UNCLAIMED_RECORD).write_text(
+        json.dumps(moved) + "\n" + json.dumps(held) + "\n" + torn, encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    text = details(result, 7)
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 1): unclaimed_case_set_aside, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, 12 bytes, sha256 " + "ab" * 32 + ", "
+        "verifying run r-2, at 2026-12-04T17:00:00+00:00"
+    ) in text
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 2): unclaimed_case_not_moved, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, verifying run r-2, "
+        "at 2026-12-04T17:00:00+00:00, error: held"
+    ) in text
+    assert "F1 set aside (verified_unclaimed.jsonl line 3): not a readable line" in text
+    plain = Record(tmp_path / "plain").check()
+    assert "F1 set aside" not in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
 # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
 #
 # A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):
@@ -2074,7 +2117,13 @@ def test_item_1_fails_any_other_flag_or_value(tmp_path, flag, words):
     assert f"settings: {flag['path']} was set by the launcher ({flag['provenance']})" in text, text
 
 
-def test_the_run_of_records_deadline_is_three_times_the_measured_search():
+@pytest.mark.parametrize("other", [729.0, 731.0, 1000.0])
+def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_other(tmp_path, other):
     """Pins RECORD_DEADLINE_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 730 min,
-    three times the search's 243 min on cs4's bench search of 4 Dec; item 1 fails another."""
+    three times the search's 243 min on cs4's bench search of 4 Dec. Item 1 fails another
+    value, a longer one too (107.1, item 3 (e): the test pinned only the constant)."""
     assert rc.RECORD_DEADLINE_MIN == 730.0 >= 3 * 243
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].update(deadline_min=other)))
+    result = record.check()
+    assert statuses(result)[1] == "fail" and "deadline_min" in details(result, 1)

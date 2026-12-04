@@ -350,7 +350,7 @@ class OutletPlace:
     no-flow term, which B3 judges at the base case (open point 16 of ``STRUCTURE.md``)."""
 
     term: str
-    """the term's id, e.g. ``V-101:VapourProduct:no_flow``"""
+    """the term's id, ``<unit id>:<port>:no_flow`` (``completion.AddedOutlet.invariant``)"""
     unit_id: str
     outlet: str
     """the added outlet's HYSYS name: the stream of the term's ``read``"""
