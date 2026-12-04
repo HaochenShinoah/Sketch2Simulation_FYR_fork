@@ -201,6 +201,12 @@ EMBEDDING_KEY = "embedding"
 """The top-level key of ``model_pin.json`` that holds the folder's embedding model
 (``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
 
+CARD_INPUT_KEYS = ("handbook_cards_sha256", "handbook_embedding_model")
+"""The two keys that the ``inputs`` of a wired agent's output get when the agent is on (the
+page, section 3, item 8): the card file's SHA-256 and the embedding model, None when no
+embedding was used. K-S1's ``inputs_of`` names them so; :func:`card_inputs` reads them from the
+retrieval's ``record`` (its keys ``card_file_sha256`` and ``embedding_model``)."""
+
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
 _MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
 _MAX_ERROR = 500  # characters of an error text kept in the log
@@ -686,6 +692,56 @@ def retrieve_cards(
 
         retrieve = handbook.retrieve
     return retrieve(ctx, agent, list(queries))
+
+
+# What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),
+# so that a stand-in of the tests drives an agent as the tool does. K-S1's module holds helpers of
+# the same meaning (``ids_for``, ``cards_schema``, ``inputs_of``); B-S2's tests pin these against
+# them wherever that module is in the tree.
+
+
+def card_ids(retrieval: Any, indexes: Sequence[int] | None = None) -> tuple[str, ...]:
+    """The ids shown for the queries ``indexes`` (every query when None), in query order, each
+    once, from the retrieval's ``by_query``."""
+    by_query = retrieval.by_query
+    picked = range(len(by_query)) if indexes is None else indexes
+    return tuple(dict.fromkeys(card_id for index in picked for card_id in by_query[index]))
+
+
+def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
+    """The strict schema fragment of an answer's field ``cards``: an array whose items are an
+    enum of ``ids``, each once. None when ``ids`` is empty: the field is then left out (an enum
+    is never empty), so a schema with no card shown is the off schema."""
+    if not ids:
+        return None
+    return {"type": "array", "items": {"type": "string", "enum": list(dict.fromkeys(ids))}}
+
+
+def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
+    """The card ids that an answer names in a field ``cards``: those of ``shown``, each once, in
+    the answer's order. Nothing is refused because of cards (the page, section 5): another value
+    is left out, as the strict schema's enum already leaves it out of a live answer."""
+    if not isinstance(given, list):
+        return []
+    allowed = set(shown)
+    return list(dict.fromkeys(item for item in given if isinstance(item, str) and item in allowed))
+
+
+def card_inputs(retrieval: Any) -> dict[str, Any]:
+    """The keys :data:`CARD_INPUT_KEYS` for the ``inputs`` of an output whose agent is on: the
+    card file's SHA-256 and the embedding model, from the retrieval's ``record``."""
+    record = retrieval.record
+    return {
+        CARD_INPUT_KEYS[0]: record.get("card_file_sha256"),
+        CARD_INPUT_KEYS[1]: record.get("embedding_model"),
+    }
+
+
+def with_card_lines(system_prompt: str, path: Path) -> str:
+    """The system prompt of an agent whose cards are on: its instruction text, a blank line, then
+    the card lines of its own file (the page, section 4, item 3). An agent that is off gets its
+    instruction text alone, byte for byte as before."""
+    return system_prompt.rstrip("\n") + "\n\n" + Path(path).read_text(encoding="utf-8")
 
 
 # -- the answered model and the response id (amendment 57, 57.5) ----------------------

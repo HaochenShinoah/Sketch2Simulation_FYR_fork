@@ -1,13 +1,16 @@
-"""The handbook hook of the agents' harness, and the off pins of B-S2's three wired agents
-(``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 3 and 4; amendment 119, 119.3). A fake model
-and a stand-in retrieval only: no test calls the model or the embedding service, and no test
-imports the tool of ``agents.handbook`` (one puts a made-up module in its place)."""
+"""The handbook hook of the agents' harness, the off pins of B-S2's three wired agents, and the
+steps that wire them (``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 3 to 5; amendment 119,
+119.3). A fake model and B-S2's own stand-in retrieval with made-up cards: no test calls the
+model or the embedding service. Only the last tests import K-S1's module (``agents.handbook``),
+to pin B-S2's query and fragment lines against its helpers; they skip where it is not in the
+tree, and one other test puts a made-up module in its place."""
 
 from __future__ import annotations
 
 import argparse
 import ast
 import dataclasses
+import itertools
 import json
 import sys
 import types
@@ -340,7 +343,7 @@ def test_each_command_lists_the_flag_and_its_parser_refuses_another_agent(main, 
     assert "--cards" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("main, own, other", COMMANDS)
+@pytest.mark.parametrize("main, own, other", [c for c in COMMANDS if c[0] is rv.main])
 def test_until_its_step_is_wired_a_command_refuses_its_own_switch_before_reading_anything(
     main, own, other, tmp_path, capsys
 ):
@@ -398,3 +401,302 @@ def test_off_pin_of_a1(tmp_path):
     rec = _record_of(tmp_path / "run" / "agents", "A1")
     assert rec["inputs_sha256"] == OFF_PINS["A1"]
     assert "cards" not in rec and "retrievals" not in rec
+
+
+# -- step 1: the basis agent's cards (the page, section 5, step 1) -----------------------------------
+
+MADE_UP_CARDS = {
+    "property_package": (("MU-P1", "any", "property_package", "A made-up rule on the choice of a model."),),
+    "stage_count": (
+        ("MU-S1", "column", "stage_count", "A made-up rule on a count of stages."),
+        ("MU-C1", "column", "sizing", "A made-up rule that two decisions share."),
+    ),
+    "feed_stage": (
+        ("MU-C1", "column", "sizing", "A made-up rule that two decisions share."),
+        ("MU-F1", "column", "feed_stage", "A made-up rule on where a feed enters."),
+    ),
+}
+"""Made-up cards by decision: they name no process, no product, no species and no book."""
+MADE_UP_HEADING = "Made-up handbook cards (DEFAULT handbook rules, for tests only):"
+MADE_UP_DIGEST = "c" * 64
+PROMPT_FIELDS = ("card_id", "unit_kind", "topic", "text", "quantity", "unit", "low", "high", "typical")
+
+
+@dataclasses.dataclass(frozen=True)
+class MadeUpRetrieval:
+    """An object with the seven attributes of the contract's ``Retrieval`` (section 3, item 11)."""
+
+    cards: tuple
+    ids: tuple
+    by_query: tuple
+    block: str
+    mode: str
+    seqs: tuple
+    record: dict
+
+
+class CardStandIn:
+    """B-S2's own stand-in retrieval (section 3, item 11): made-up cards by decision, without any
+    service and any file. A card returned for two queries is shown once, at its first query."""
+
+    def __init__(self, cards_by_decision=None, model=None):
+        self.cards_by_decision = MADE_UP_CARDS if cards_by_decision is None else cards_by_decision
+        self.model = model
+        self.calls = []
+        self.returned = []
+        self.seq = 0
+
+    def __call__(self, ctx, agent, queries):
+        queries = list(queries)
+        self.calls.append((agent, queries))
+        found = [self.cards_by_decision.get(query[2], ()) for query in queries]
+        first = {}
+        for index, cards in enumerate(found):
+            for card in cards:
+                first.setdefault(card[0], (index, card))
+        shown = tuple(
+            {
+                "card_id": card_id, "unit_kind": kind, "topic": topic, "text": text, "quantity": "made_up",
+                "unit": "-", "low": None, "high": None, "typical": None, "query": index, "stage": "exact",
+                "score": None,
+            }
+            for card_id, (index, (_, kind, topic, text)) in first.items()
+        )
+        block = "\n".join([MADE_UP_HEADING, *(json.dumps({k: c[k] for k in PROMPT_FIELDS}) for c in shown)]) if shown else ""
+        seqs = tuple(range(self.seq + 1, self.seq + 1 + len(queries)))
+        self.seq += len(queries)
+        mode = "embedding" if self.model else "exact_only"
+        record = {
+            "seqs": list(seqs), "ids": list(first), "mode": mode, "card_file_sha256": MADE_UP_DIGEST,
+            "embedding_model": self.model,
+        }
+        retrieval = MadeUpRetrieval(
+            shown, tuple(first), tuple(tuple(c[0] for c in cards) for cards in found), block, mode, seqs, record
+        )
+        self.returned.append(retrieval)
+        return retrieval
+
+
+def run_basis_on(tmp_path, *script, handbook=None, sheet=None, cards=frozenset({"basis"}), units=tb.UNITS):
+    folder = tb.make_folder(tmp_path, units, tb.STREAMS)
+    a, r = tb.write_sheet(tmp_path, sheet)
+    fake = ScriptedModel(*script)
+    tool = CardStandIn() if handbook is None else handbook
+    ctx = AgentContext(log_dir=folder / "agents", call=fake, cards=cards, handbook=tool)
+    result = ba.run_basis(folder, a, r, ctx=ctx, seam=tb.standin_seam(units)[0])
+    return folder, fake, result, tool
+
+
+def on_answer(package=("MU-P1",), column=("MU-F1", "MU-S1")):
+    """``test_agents_basis.GOOD`` with the fields ``cards`` (None: left out)."""
+    answer = tb.with_(tb.GOOD)
+    if package is not None:
+        answer["package"]["cards"] = list(package)
+    if column is not None:
+        answer["column"]["cards"] = list(column)
+    return answer
+
+
+ALL_QUERIES = [
+    ("any", None, "property_package"),
+    ("column", "distillation", "stage_count"),
+    ("column", "distillation", "feed_stage"),
+]
+COLUMN_GIVEN = {
+    "label": "Still",
+    "stages": tb.entry("a31", "stage_count", 22, {"kind": "column", "label": "Still"}),
+    "feed_stage": tb.entry("a32", "feed_stage", 9, {"kind": "column", "label": "Still"}),
+    "condenser_type": "not given",
+}
+
+
+def parts_case(case):
+    """(sheet, answer, queries) of one way that the sheet leaves parts to the agent."""
+    if case == "all":
+        return None, on_answer(), ALL_QUERIES
+    if case == "package_given":
+        sheet = tb.answers(property_package=tb.entry("a20", "property_package", "package-y"))
+        return sheet, {k: v for k, v in on_answer().items() if k != "package"}, ALL_QUERIES[1:]
+    if case == "column_given":
+        answer = {k: v for k, v in on_answer(column=None).items() if k != "column"}
+        return tb.answers(columns=[COLUMN_GIVEN]), answer, ALL_QUERIES[:1]
+    answer = on_answer(column=None)  # the sheet gives the stage count: the feed stage alone is asked
+    answer["column"] = {"unit_id": "CO1", "feed_stage": 11, "reason": "near the middle", "cards": ["MU-F1"]}
+    return tb.basis_sheet(), answer, [ALL_QUERIES[0], ALL_QUERIES[2]]
+
+
+@pytest.mark.parametrize("case", ["all", "package_given", "column_given", "stages_given"])
+def test_step_1_asks_once_and_only_for_the_parts_that_are_asked(tmp_path, case):
+    sheet, answer, queries = parts_case(case)
+    folder, fake, result, tool = run_basis_on(tmp_path, answer, sheet=sheet)
+    assert result.exit_code == 0, result
+    assert tool.calls == [("basis", queries)]
+
+
+def test_the_card_block_comes_after_the_units_and_streams_and_the_card_lines_after_the_instructions(tmp_path):
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer())
+    assert result.exit_code == 0, result
+    (retrieval,) = tool.returned
+    call = fake.calls[0]
+    prompt = call["user_prompt"]
+    assert retrieval.block.startswith(MADE_UP_HEADING) and prompt.count(retrieval.block) == 1
+    before, after = prompt.split("\n\n" + retrieval.block + "\n\n")
+    assert before.split("\n\n")[-1].startswith("Material streams") and after.startswith("Cycles of the graph")
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert prompt.replace("\n\n" + retrieval.block, "", 1) == off.calls[0]["user_prompt"]
+    instructions = ba.INSTRUCTIONS.read_text(encoding="utf-8")
+    cards = ba.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert call["system_prompt"] == instructions.rstrip("\n") + "\n\n" + cards
+    assert off.calls[0]["system_prompt"] == instructions
+
+
+def test_the_card_lines_say_what_a_card_is_and_never_cite_a_book():
+    text = ba.CARD_INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "DEFAULT handbook rule" in text and "named only by its card_id" in text
+    assert "`package.cards`" in text and "`column.cards`" in text
+    assert "never cite a book or a page" in text
+    assert not any(ch.isdigit() for ch in text)  # no number in the card lines
+
+
+def test_the_schema_gets_cards_only_where_a_card_is_shown(tmp_path):
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer())
+    assert result.exit_code == 0, result
+    schema = fake.calls[0]["json_schema"]
+    assert h.strict_schema_problems(schema) == []
+    package, column = schema["properties"]["package"], schema["properties"]["column"]
+    assert package["required"] == ["name", "reason", "cards"]
+    assert package["properties"]["cards"] == {"type": "array", "items": {"type": "string", "enum": ["MU-P1"]}}
+    assert column["required"][-2:] == ["reason", "cards"]
+    assert column["properties"]["cards"]["items"]["enum"] == ["MU-S1", "MU-C1", "MU-F1"]  # each once
+    column_only = {k: v for k, v in MADE_UP_CARDS.items() if k != "property_package"}
+    _, fake, result, _ = run_basis_on(tmp_path / "b", on_answer(package=None), handbook=CardStandIn(column_only))
+    assert result.exit_code == 0, result
+    assert "cards" not in fake.calls[0]["json_schema"]["properties"]["package"]["properties"]
+    _, fake, result, _ = run_basis_on(tmp_path / "c", tb.GOOD, handbook=CardStandIn({}))
+    _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
+    assert result.exit_code == 0, result
+    assert fake.calls[0]["json_schema"] == off.calls[0]["json_schema"]  # no card shown: the off schema
+    assert fake.calls[0]["user_prompt"] == off.calls[0]["user_prompt"]
+
+
+def test_the_choices_that_the_agent_makes_keep_the_cards_it_names_and_stay_llm(tmp_path):
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer(package=("MU-P1",), column=("MU-F1", "MU-S1")))
+    assert result.exit_code == 0, result
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    by_what = {c["what"]: c for c in block["choices"]}
+    assert (by_what["package"]["source"], by_what["package"]["cards"]) == ("llm", ["MU-P1"])
+    for key in ("stages", "feed_stage", "stages_basis"):
+        choice = by_what[f"column.CO1.{key}"]
+        assert (choice["source"], choice["cards"], choice["call_id"]) == ("llm", ["MU-F1", "MU-S1"], block["call_id"])
+    assert all("cards" not in c for what, c in by_what.items() if not what.startswith(("package", "column.")))
+    # plain_base._choices_of copies only what, value, reason and call_id: the cards stay in this block
+
+
+def test_a_choice_that_the_sheet_makes_gets_no_cards(tmp_path):
+    sheet, answer, _ = parts_case("stages_given")
+    folder, fake, result, tool = run_basis_on(tmp_path, answer, sheet=sheet)
+    assert result.exit_code == 0, result
+    by_what = {c["what"]: c for c in json.loads(result.path.read_text(encoding="utf-8"))["choices"]}
+    assert by_what["column.CO1.feed_stage"]["cards"] == ["MU-F1"]
+    assert "cards" not in by_what["column.CO1.stages"] and "cards" not in by_what["column.CO1.stages_basis"]
+
+
+@pytest.mark.parametrize("package, column", [((), ()), (("MU-P1",), ("MU-S1", "MU-C1", "MU-F1"))])
+def test_no_answer_is_refused_because_of_the_cards_it_names_or_leaves_out(tmp_path, package, column):
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer(package=package, column=column))
+    assert result.exit_code == 0, result
+    assert result.outcome.tries == 1
+
+
+def test_named_cards_keeps_the_ids_shown_each_once_and_refuses_nothing():
+    assert h.named_cards(["MU-2", "MU-1", "MU-2", "MU-9", 3, None], ("MU-1", "MU-2")) == ["MU-2", "MU-1"]
+    assert h.named_cards(None, ("MU-1",)) == [] and h.named_cards("MU-1", ("MU-1",)) == []
+
+
+def test_with_cards_on_the_block_names_the_card_file_and_the_record_holds_the_switch(tmp_path):
+    folder, fake, result, tool = run_basis_on(tmp_path, on_answer(), handbook=CardStandIn(model="made-up-embedding"))
+    assert result.exit_code == 0, result
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert list(block["inputs"]) == [
+        "answers_sha256", "reactions_sha256", "unit_view_sha256", "topology_sha256", "fork_input_sha256",
+        "build_script_sha256", "handbook_cards_sha256", "handbook_embedding_model",
+    ]
+    assert block["inputs"]["handbook_cards_sha256"] == MADE_UP_DIGEST
+    assert block["inputs"]["handbook_embedding_model"] == "made-up-embedding"
+    rec = _record_of(folder / "agents", "basis")
+    keys = list(rec)
+    assert keys[keys.index("book") + 1 : keys.index("book") + 3] == ["cards", "retrievals"]
+    assert rec["cards"] == ["basis"] and rec["retrievals"] == tool.returned[0].record
+    assert rec["inputs_sha256"] != OFF_PINS["basis"]
+    pin = json.loads((folder / "agents" / h.PIN_FILE).read_text(encoding="utf-8"))
+    assert h.EMBEDDING_KEY not in pin  # only the tool writes it, at a retrieval that embeds
+
+
+def test_a_named_stop_after_the_call_names_the_card_file_too_and_one_call_retrieves_once(tmp_path):
+    bad = on_answer()
+    bad["package"]["name"] = "Package-Z"
+    folder, fake, result, tool = run_basis_on(tmp_path, bad, bad, bad)
+    assert result.stop == ba.STOP_AGENT and result.exit_code == 6
+    questions = json.loads(result.path.read_text(encoding="utf-8"))
+    assert questions["inputs"]["handbook_cards_sha256"] == MADE_UP_DIGEST
+    assert len(fake.calls) == 3 and len(tool.calls) == 1  # one retrieval per agent call, whatever its tries
+
+
+def test_a_named_stop_before_the_call_retrieves_nothing(tmp_path):
+    units = [*tb.UNITS, ("CO2", "Second Still", "distillation")]
+    folder, fake, result, tool = run_basis_on(tmp_path, units=units)
+    assert result.stop == "column_count" and fake.calls == [] and tool.calls == []
+    assert "handbook_cards_sha256" not in json.loads(result.path.read_text(encoding="utf-8"))["inputs"]
+
+
+def test_the_basis_agent_is_off_while_the_switch_names_only_other_agents(tmp_path):
+    folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD, cards=frozenset({"reviewer", "a1"}))
+    assert result.exit_code == 0, result
+    assert tool.calls == []
+    rec = _record_of(folder / "agents", "basis")
+    assert rec["inputs_sha256"] == OFF_PINS["basis"] and "cards" not in rec and "retrievals" not in rec
+
+
+def test_the_basis_command_takes_its_switch_and_runs_with_cards_on(tmp_path, capsys):
+    folder = tb.make_folder(tmp_path)
+    a, r = tb.write_sheet(tmp_path)
+    tool = CardStandIn()
+    argv = ["--run-folder", str(folder), "--answers", str(a), "--reactions", str(r), "--cards", "basis"]
+    code = ba.main(argv, seam=tb.standin_seam()[0], call=ScriptedModel(on_answer()), handbook=tool)
+    assert code == 0, capsys.readouterr()
+    assert [agent for agent, _ in tool.calls] == ["basis"]
+    assert _record_of(folder / "agents", "basis")["cards"] == ["basis"]
+
+
+# -- B-S2's lines against K-S1's helpers, wherever K-S1's module is in the tree (a build) ------------
+
+
+def test_b_s2s_query_and_fragment_lines_agree_with_k_s1s_helpers():
+    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    for package, stages, feed in itertools.product((False, True), repeat=3):
+        asks = ba.Asks(package=package, substitutions=(), tears=False, column="CO1", stages=stages, feed_stage=feed)
+        mine, parts = ba.card_queries(asks, "distillation")
+        theirs = handbook.basis_queries(package=package, stages=stages, feed_stage=feed, column_type="distillation")
+        assert mine == [tuple(q) for q in theirs]
+        assert len(parts["package"]) + len(parts["column"]) == len(mine)
+    tool = handbook.stand_in()
+    got = tool(None, "basis", ALL_QUERIES)
+    assert h.card_ids(got, [1, 2]) == handbook.ids_for(got, [1, 2])
+    assert h.card_ids(got) == tuple(got.ids)
+    for ids in ((), ("MU-1",), ("MU-1", "MU-2", "MU-1")):
+        assert h.cards_field(ids) == handbook.cards_schema(ids)
+    assert h.card_inputs(got) == handbook.inputs_of(got)
+    assert set(h.CARD_AGENTS) == set(handbook.AGENTS) and h.EMBEDDING_KEY == handbook.PIN_KEY
+
+
+def test_the_basis_agent_runs_with_k_s1s_own_stand_in(tmp_path):
+    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    tool = handbook.stand_in()
+    probe = tool(None, "basis", ALL_QUERIES)
+    package_ids, column_ids = h.card_ids(probe, [0]), h.card_ids(probe, [1, 2])
+    answer = on_answer(package=package_ids[:1], column=column_ids[:1])
+    folder, fake, result, _ = run_basis_on(tmp_path, answer, handbook=handbook.stand_in())
+    assert result.exit_code == 0, result
+    assert handbook.BLOCK_HEADING in fake.calls[0]["user_prompt"]
+    block = json.loads(result.path.read_text(encoding="utf-8"))
+    assert block["inputs"]["handbook_cards_sha256"] == tool.digest

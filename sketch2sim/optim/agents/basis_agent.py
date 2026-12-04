@@ -74,6 +74,20 @@ says so in its lines.
 When the walk behind the first key stops at its cap, the cycles are not ranked and no tear
 is refused; code records it.
 
+Handbook cards (``briefs/HANDBOOK_RAG_2026-12-04.md``, step 1; amendment 119), only when the
+switch ``--cards basis`` is on: right before the call, code asks the harness's retrieval
+(:func:`card_queries`) for the parts that are asked, and for no other: (any, None,
+``property_package``), (column, its HYSYS type, ``stage_count``), (column, its HYSYS type,
+``feed_stage``). The card block comes into the user prompt after the units and streams, and
+``instructions/basis_cards.md`` after ``instructions/basis.md``. The answer's ``package.cards``
+(an enum of the package cards shown) and one ``column.cards`` (of the cards shown for the
+stage count and the feed stage together) are arrays, left out of the schema when no card is
+shown for them. No answer is refused because of cards; the choices that the agent makes
+keep the ids that it names (``cards``), and their origin stays ``llm``. The block's
+``inputs``, and those of a ``questions.json`` written after the call, get the card file's
+SHA-256 and the embedding model, and the call record the switch and the retrieval's record.
+With the switch off, the prompts, the schema and every file are as they were.
+
 Exit codes (the numbers of ``spec_loop/__main__.py``, ``EXIT``): 0 the block is written;
 2 a refused input; 6 a named stop (``questions.json``); 8 an error of this code or of the
 seam.
@@ -103,7 +117,19 @@ from sketch2sim.optim.completion_run import load_json, read_block, topology_ener
 from sketch2sim.optim.design_basis import Reaction
 from sketch2sim.optim.run_folder import new_run_id, write_json_atomic
 
-from ._harness import AgentContext, AgentOutcome, card_switch, run_agent
+from ._harness import (
+    AgentContext,
+    AgentOutcome,
+    card_ids,
+    card_inputs,
+    card_switch,
+    cards_field,
+    cards_on,
+    named_cards,
+    retrieve_cards,
+    run_agent,
+    with_card_lines,
+)
 
 AGENT = "basis"
 BLOCK_FORMAT = "s2s-basis-block-1"
@@ -113,6 +139,9 @@ BLOCK_FILE = "basis_block.json"
 QUESTIONS_FILE = "questions.json"
 SCHEMA_NAME = "basis_answer"
 INSTRUCTIONS = Path(__file__).with_name("instructions") / "basis.md"
+CARD_INSTRUCTIONS = Path(__file__).with_name("instructions") / "basis_cards.md"
+"""The card lines of the basis agent's instruction, added after :data:`INSTRUCTIONS` only when
+its cards are on (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 3)."""
 
 EXIT = {"ok": 0, "refused": 2, "named_stop": 6, "error": 8}
 """The stage's exit codes, with the numbers of ``spec_loop/__main__.py`` (``EXIT``)."""
@@ -974,9 +1003,41 @@ def stage_hint(seam: Seam, known: Mapping[str, float]) -> str | None:
     )
 
 
+def card_queries(
+    asks: Asks, column_type: str | None
+) -> tuple[list[tuple[str | None, str | None, str]], dict[str, tuple[int, ...]]]:
+    """The queries of step 1, each (unit kind, HYSYS type, decision) of closed fields only, for
+    the parts that are asked and for no other: (any, None, ``property_package``) when the
+    package is asked; (column, its HYSYS type, ``stage_count``) and (column, its HYSYS type,
+    ``feed_stage``) for the column's counts that are asked. Also the queries' indexes for each
+    answer field: ``package`` and ``column``."""
+    queries: list[tuple[str | None, str | None, str]] = []
+    parts: dict[str, list[int]] = {"package": [], "column": []}
+    for asked, part, query in (
+        (asks.package, "package", ("any", None, "property_package")),
+        (asks.stages, "column", ("column", column_type, "stage_count")),
+        (asks.feed_stage, "column", ("column", column_type, "feed_stage")),
+    ):
+        if asked:
+            parts[part].append(len(queries))
+            queries.append(query)
+    return queries, {part: tuple(indexes) for part, indexes in parts.items()}
+
+
+@dataclass(frozen=True)
+class PlanCards:
+    """The handbook cards of one call whose cards are on: the retrieval (its attributes only),
+    and the ids shown for the package and for the column (stage count and feed stage together)."""
+
+    retrieval: Any
+    package: tuple[str, ...]
+    column: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Plan:
-    """Everything one call of the basis agent rests on."""
+    """Everything one call of the basis agent rests on. ``cards`` is None while the agent's
+    cards are off."""
 
     record: ForkRecord
     sheet: Sheet
@@ -986,13 +1047,17 @@ class Plan:
     required: tuple[str, ...]
     partial: bool
     inputs: Mapping[str, str | None]
+    cards: PlanCards | None = None
 
 
 # -- the prompt and the schema -----------------------------------------------------------
 
 
-def system_prompt() -> str:
-    return INSTRUCTIONS.read_text(encoding="utf-8")
+def system_prompt(cards: bool = False) -> str:
+    """``instructions/basis.md``; with the agent's cards on, ``instructions/basis_cards.md``
+    after it."""
+    text = INSTRUCTIONS.read_text(encoding="utf-8")
+    return with_card_lines(text, CARD_INSTRUCTIONS) if cards else text
 
 
 def _stream(record: ForkRecord, stream_id: str) -> str:
@@ -1014,6 +1079,8 @@ def user_prompt(plan: Plan) -> str:
         f"- {s.id} | {s.name} | {s.from_unit or 'feed'} | {s.to_unit or 'product'}"
         for s in record.graph.streams.values()
     ]
+    if plan.cards is not None and plan.cards.retrieval.block:  # step 1: after the units and streams
+        lines += ["", plan.cards.retrieval.block]
     lines += ["", "Cycles of the graph (the streams of each, in order), each with the streams that code ranks first as its tear:"]
     ranking = rank_tears(record, dict.fromkeys(asks.substitutions), record.cycles) if record.cycles else None
     if ranking is not None:
@@ -1119,13 +1186,20 @@ def _object(properties: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def answer_schema(plan: Plan) -> dict[str, Any]:
-    """The strict schema of the agent's answer, with the record's ids as enums."""
+    """The strict schema of the agent's answer, with the record's ids as enums. With the
+    agent's cards on, ``package`` and ``column`` each get ``cards`` (an enum of the ids shown
+    for them) after ``reason``, and only where a card is shown; this copy is built per call."""
     asks = plan.asks
     stream_ids = list(plan.record.graph.streams)
     text = {"type": "string"}
+    shown = plan.cards
     properties: dict[str, Any] = {}
     if asks.package:
-        properties["package"] = _object({"name": text, "reason": text})
+        package: dict[str, Any] = {"name": text, "reason": text}
+        field = cards_field(shown.package) if shown is not None else None
+        if field is not None:
+            package["cards"] = field
+        properties["package"] = _object(package)
     if asks.substitutions:
         streams = _object({role: {"type": "string", "enum": stream_ids} for role in STREAM_ROLES})
         streams["type"] = ["object", "null"]
@@ -1155,6 +1229,9 @@ def answer_schema(plan: Plan) -> dict[str, Any]:
         if asks.feed_stage:
             column["feed_stage"] = {"type": "integer"}
         column["reason"] = text
+        field = cards_field(shown.column) if shown is not None else None
+        if field is not None:
+            column["cards"] = field
         properties["column"] = _object(column)
     properties["add_species"] = {"type": "array", "items": _object({"name": text, "reason": text})}
     return _object(properties)
@@ -1801,6 +1878,8 @@ def check_answer(
             )
         else:
             choices.append(_choice("package", package, reason, "llm"))
+            if plan.cards is not None and plan.cards.package:  # step 1: kept, never checked
+                choices[-1]["cards"] = named_cards(item.get("cards"), plan.cards.package)
     else:
         package = plan.copied.package["value"]
         choices.append(dict(plan.copied.package))
@@ -1954,15 +2033,23 @@ def check_answer(
             "hysys_stages": trays,
             "hysys_feed_stage": feed_tray,
         }
-        for key, value, copied in (
-            ("stages", stages, plan.copied.stages),
-            ("feed_stage", feed, plan.copied.feed_stage),
-        ):
-            choices.append(dict(copied) if copied else _choice(f"column.{column}.{key}", value, reason, "llm"))
+        column_choices = [
+            dict(copied) if copied else _choice(f"column.{column}.{key}", value, reason, "llm")
+            for key, value, copied in (
+                ("stages", stages, plan.copied.stages),
+                ("feed_stage", feed, plan.copied.feed_stage),
+            )
+        ]
         source = "llm" if asks.stages else plan.copied.stages["source"]
-        choices.append(
+        column_choices.append(
             _choice(f"column.{column}.stages_basis", basis, reason or columns[column]["reason"], source)
         )
+        if plan.cards is not None and plan.cards.column:  # step 1: on each choice the agent made
+            named = named_cards(item.get("cards"), plan.cards.column)
+            for choice in column_choices:
+                if choice["source"] == "llm":
+                    choice["cards"] = list(named)
+        choices.extend(column_choices)
 
     # required: every species that the sheet names, and the agent's additions
     required = list(plan.required)
@@ -2347,26 +2434,35 @@ def run_basis(
         return BasisResult(EXIT["named_stop"], run_id, path, stop.name, None)
     required_base = sheet_species(sheet)
     partial = str(seam.condenser_type(record.build, column, sheet.answers)) == "partial"
+    asks = asks_for(record, copied, column)
+    cards = None
+    if cards_on(ctx, AGENT):  # step 1: the retrieval right before the call, for the parts asked
+        queries, parts = card_queries(asks, record.types[column])
+        retrieval = retrieve_cards(ctx, AGENT, queries)
+        cards = PlanCards(retrieval, card_ids(retrieval, parts["package"]), card_ids(retrieval, parts["column"]))
+        inputs = {**inputs, **card_inputs(retrieval)}
     plan = Plan(
         record=record,
         sheet=sheet,
         seam=seam,
         copied=copied,
-        asks=asks_for(record, copied, column),
+        asks=asks,
         required=tuple(required_base),
         partial=partial,
         inputs=inputs,
+        cards=cards,
     )
     outcome = run_agent(
         agent=AGENT,
         ctx=ctx,
-        system_prompt=system_prompt(),
+        system_prompt=system_prompt(cards=cards is not None),
         user_prompt=user_prompt(plan),
         schema=answer_schema(plan),
         schema_name=SCHEMA_NAME,
         validate=lambda parsed: check_answer(parsed, plan),
         fallback=lambda reason: None,  # no fallback in code (STRUCTURE.md 4.3 and 5)
         budget_s=BASIS_BUDGET_S,
+        retrievals=cards.retrieval.record if cards is not None else None,
     )
     if outcome.source != "llm":
         last = list(outcome.errors[-1]) if outcome.errors else []
@@ -2413,8 +2509,10 @@ def main(
     *,
     seam: Seam | None = None,
     call: Callable[..., Any] | None = None,
+    handbook: Callable[..., Any] | None = None,
 ) -> int:
-    """The stage's command. ``seam`` and ``call`` (a fake model) are for tests only."""
+    """The stage's command. ``seam``, ``call`` (a fake model) and ``handbook`` (a stand-in
+    retrieval) are for tests only."""
     parser = argparse.ArgumentParser(
         prog="python -m sketch2sim.optim.agents.basis_agent",
         description="Stage basis: the basis agent completes the simulation basis (STRUCTURE.md 4.3).",
@@ -2438,14 +2536,9 @@ def main(
         ),
     )
     args = parser.parse_args(argv)
-    if args.cards:  # the page's step 1 wires the cards; until then the switch is refused, never ignored
-        print(
-            f"basis: refused input: --cards {AGENT}: the basis agent's handbook cards are not wired"
-            " in this build (step 1 of briefs/HANDBOOK_RAG_2026-12-04.md)",
-            file=sys.stderr,
-        )
-        return EXIT["refused"]
-    ctx = AgentContext(log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards)
+    ctx = AgentContext(
+        log_dir=args.run_folder / "agents", live=args.live_llm, call=call, cards=args.cards, handbook=handbook
+    )
     try:
         result = run_basis(
             args.run_folder,
