@@ -5645,3 +5645,301 @@ Written by the advising session on machine A. Sources: B-S1's note at 3e81886 (i
 ### 67.4 Pages changed
 
 `STRUCTURE.md`, section 6.3: the row of `set_cap`.
+
+## 68. Friday 4 December, 03:03: THE BUILD FOR MACHINE B IS a34da17 (B-S1's fix of the free rounds, the record of a part's earlier actions, R-S1's bed entry), AND IT IS A NIGHT BUILD: no HYSYS run takes it before a suite reading, so 67.3, item 1, is taken back; the reading comes from machine C's entry or from one full suite of mine on machine A between the two runs of A-S1's check, for which run 1 waits for my line; corrections to amendments 64 to 67 from my checkers' readings (the span of the check, the three held commits, the other ends of the check); Haochen's words of this night and my reading of them
+
+Written by the advising session on machine A. Sources: B-S1's note at d478842 (its BUILD REQUEST line of 02:55); the build's own checks; the readings of two checkers of mine on amendments 64 to 66 (in at about 02:38, each with a second agent that tried to refute its findings) and of one checker on the draft of this amendment (in at about 02:55); A-S1's note at cf8ca00 (pushed Fri 02:44:53); A-S3's note at db6c8d9; A-S2's note at af90dfc; `SUITES_C.md` at 0521d82; `RULES.md`, sections 4, 6, 8 and 9 and its last section; Haochen's messages of Fri, about 02:24, 02:39 and 02:44; the app's readings of the account's usage. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 68.1 The build a34da17, and what may start from it
+
+1. THE BUILD. B-S1's BUILD REQUEST line names bf9fd1e5801bcc9d9e73364075d017d8071e0d47 (pushed at 02:55); its review agent read the fix as READY, and the review's should-fix and nits were fixed once. I made the build at 02:58:40 in `C:\work\wt_int_gen_b` (67.2, item 5): a34da17. Nine heads merged with no conflict; 480 Python files compile in memory; no conflict marker; no watched file differs; 36 files differ from 6da4cf3, 11 of them under `sketch2sim`, `tools` or `tests`. Its new code commits: B-S1's a080676 (`stage.py` and `values_agent.py` of the spec loop), B-S1's 09f3dda and bf9fd1e (`free_rounds.py` and `instructions/builder.md`: in the free rounds `set_cap` on a column is refused, the builder's view holds the record of a part's earlier actions with the kept step result, and R-S1's bed entry `search_end`), and R-S1's 4c701b6 (`reaction_step.py`: `search_end` on each bed). The three commits of the planned restart are not in it. Its row stands in `PARTS.md`, section 5.
+2. IT IS A NIGHT BUILD. A-S1's marker stands on machine A since 02:48 (run 0 of the check of the planned restart), so the build was made by merge and compile only, with no test on machine A. `RULES.md`, section 6, "Night builds while a marker stands", point (4), holds for it: it is the build for no HYSYS run until a suite reading shows no new failure against the last tested build. 67.3, item 1, let the run for NG3 again start from the build without a suite reading. I wrote that at 02:32, when no marker stood on machine A; it cannot stand now, and IT IS TAKEN BACK. B-S1 starts no HYSYS run from a34da17, the run for NG3 again included, before the reading of item 3 is in.
+3. WHERE THE READING COMES FROM, whichever comes first:
+   - machine C's entry on a34da17 in `SUITES_C.md`, with no new failure and no new error against 6da4cf3. The runner holds while C-R's marker names the timing search (it still stood at 02:38), and takes the newest head when the marker is gone;
+   - one full suite of mine on machine A, from `C:\work\wt_int_gen_b`, in the gap between run 0 and run 1 of A-S1's check, when no marker stands. A-S1 holds run 1 for my line (68.2, item 4). I read it against my full suite on 6da4cf3 (Fri 00:50 to 01:34: 10599 passed, 24 failed, 6 skipped, no error; `PARTS.md`, section 5). A full suite on machine A, run when no marker stands, is the test that the night-build rule stands in for.
+   Run 0 started at 02:48 and A-S1 expects about 70 minutes of search and 12 to 18 minutes of F1, so the gap opens at about 04:15, and the reading from machine A would be in at about 05:05.
+4. WHAT B-S1 DOES WITH THE READING. If it is machine C's entry, B-S1 reads it itself, as it did for 6da4cf3, and needs no further word of mine. If it is my suite, an amendment says that the reading is in. Then, in this order: the run for NG3 again from a34da17 (new folders, a new stamp, the lines reviewed against a34da17, the census clean), and when that run is complete (60.3, item 6) the second try of whole cs4 by 61.5, item 3, read on a34da17. I read gate NG3 from that run (67.3, item 2).
+5. Until the reading is in, B-S1 can make everything ready that needs no HYSYS: the review of the exact lines of both runs against a34da17, `C:\work\wt_b_runs` detached at a34da17 with its `git status` in the record, the copy of F62-1 checked again. Then both runs start without delay.
+6. B-S2's live check of A1 (61.3) is not made again for a34da17 (67.3, item 4). Against 6da4cf3 the build changes no file of the model client and none of the agents A1 to A3: its code files are `reaction_step.py` and, in `spec_loop`, `free_rounds.py`, `instructions/builder.md`, `stage.py` and `values_agent.py`, with six test files. The builder's instructions and the values agent did change; the run for NG3 again calls both live, on the try's own path. The change of `builder.md` goes to the prompt reading before the tag (59.1, item 3).
+7. The latest start of the second try, Fri 06:20, stays (67.3, item 5). By the times of item 3 it can be met: the run for NG3 again from about 05:10, the try from about 05:35. If no reading is in by 05:50, I rule again.
+
+### 68.2 The check of the planned restart: what amendment 64 said wrongly or left open
+
+1. THE FIELDS LEFT OUT. 64.2 is more than a reading of 60.9, item 4: it changes that item in its list of the fields that the comparison leaves out. 60.9 names four; 64.2 adds the ones it lists, and nothing else. So where 64.1, item 3, says that the pass rule stands, it stands with the list of 64.2. My reader holds A-S1's comparison against that list.
+2. THE SPAN. 64.3, item 3, guarded the two runs only while A-S1's marker stands. But no marker stands between the dry runs and run 0, between run 0's end and run 1's start, or after a run's F1, and a pytest started in such a gap would run beside the next run. Load beside a run can push an open past its time limit and give a restart in one run only. So:
+   - From my messages of about 02:40 until my line that the check's runs are over, machine A's HYSYS seat is A-S1's, for the check's two runs only (64.3, item 1), whether or not a marker stands. The span ends with my line that the runs are over: run 1 has ended, or the check is called off after an end of item 3. It does not wait for A-S1's comparison or for my reader.
+   - In the span no other session on machine A runs pytest or starts HYSYS, and A-S1 runs nothing beside its own two runs. Nobody moves, switches or cleans `C:\work\wt_a_runs` or `C:\work\wt_int_gen`. Nobody starts other heavy work on machine A: a suite, a script over many files, an audit over run folders.
+   - One exception, on my line only: my full suite of 68.1, item 3, in the gap between the two runs, with run 1 held.
+   - Free in the span: reading, notes, pushes of notes, live model checks without HYSYS, and my builds by git in `C:\work\wt_int_gen_b` (merge, and compile in memory).
+   - In a gap with no marker a stream on machine A pushes no code that has had no test run. The relief of `RULES.md`, section 6, "Night builds while a marker stands", point (1), holds only while a marker stands; such a push waits for the next marker or for the span's end.
+   - The span binds every session on machine A. A-S2, A-S3, B-S2, R-S1 and P-S1 have my message of about 02:40. The custodian of the cs4 sheet is idle and has no task tonight; a line of mine that gives it one names the span. The paper session runs no project code.
+   - A-S1 writes the span into its note at its next push. `C:\work\wt_int_gen` stays at f084bd3 until A-S1's note holds its comparison and its five points, because A-S1 reads run 1 with the side build's `record_check`.
+3. OTHER ENDS. 64.3, item 2, named two cases in which A-S1 starts nothing. The rule is wider: any end or reading that the start line does not name means that A-S1 starts nothing further and writes to me. That covers run 0 ending with another exit than 0 (its deadline, the watchdog, a failed F1), two search ids from the dry runs, and a line of A-S1's that A-S3's remark R1 matters for the two runs.
+4. RUN 1 WAITS FOR MY LINE. This changes 64.3, item 2, which let run 1 start after run 0's exit 0 with no further word of mine. When run 0 has ended, A-S1 sends me one line (the exit, the time, that its marker is gone and that no HYSYS of the run is left) and starts run 1 only on my line "RUN 1 MAY START". I use the gap for the full suite of 68.1, item 3, unless machine C's entry on a34da17 is in by then; my line follows at once, or when the suite has ended. That costs the check about 45 minutes and lets the second try on machine B start about 90 minutes earlier. A-S1 has my message of about 03:00.
+5. THE REVIEW OF THE LINE. A-S1's one review agent read line (B) as GO WITH FIXES, and A-S1 made each fix once (its note at cf8ca00, part (ii)). By `RULES.md`, section 9 ("Fix once and move on"), that meets the start line's second condition, and no second review agent is needed. My message of about 02:40 had named a second reading as a way open to A-S1; my message of about 02:47 says that it is not a condition.
+6. FEWER THAN TWO RECORDS `recycle` in run 1's search: the check then reads "not shown", neither passed nor failed, and I rule what follows on machine A. This adds to the pass rule of 60.9, item 4. A planned restart inside run 1's F1 is welcome, and A-S1 reads its points 1 and 2 for F1's records too.
+7. A "NEITHER" WHOSE ONLY TRIGGERS LIE IN RUN 0. Run 0 makes all its search opens in one HYSYS process, so its late rows are the ones most likely to meet a time limit; run 1 starts HYSYS anew every 25 opens. If run 0 loses rows or takes a G1 restart there and run 1 converges at the same rows, A-S1 writes down for each such row its kind, its `eval_id`, where it lies against run 1's planned restarts, and the open times before it. By 60.9 that reads "neither".
+8. IF A FRONT DIFFERS, A-S1 reads the differing paths by hand before it writes FAILED, because the front comparison has not yet run on two real folders. In a row of the tool's kind (c), A-S1 says whether the only difference lies in a message text that holds a process id or a time.
+9. A START CONDITION THAT 64.3 DID NOT NAME: after the copy of the variables, `runs\cs4_min_smoke_2` and its folder of logs still match their SHA-256 list (294 and 6 files; row P14 rests on them). It is met: A-S1's note has the match at 02:19:07. Its script checks the SHA-256 of the copied file before every step.
+10. Convergence of the design rows on line (B) is an expectation and not a shown fact. 64.1, item 2, said that the smoke's design rows all converged; the smoke's design had other points than the check's.
+11. LINE (B) AS IT STANDS (A-S1's note at cf8ca00): base `runs\cs4_base_run6b`; `--variables` a byte copy of A1's file of the smoke (`runs\cs4_recycle_check_inputs\variables.json`, SHA-256 beginning fedd97f9); `--solve-budget 75`; `--deadline-min 590`, three times the upper end of 196.6 minutes; every other option as in line (A), the line of ac2d962. The review's first fix brought the budget from 80 to 75, so that densify rows are unlikely to enter the comparison; A-S1's note says what it does if one comes. Both dry runs ended with exit 0 and one search id (02:42).
+
+### 68.3 The three commits of the planned restart: what lets them into a build
+
+1. 64.4, item 2, named two conditions for the three commits (the check has passed; they are pushed) and left out the third: A-S1, A-S2 and A-S3 have agreed (Haochen's first condition, 60.9, item 1; `RULES.md`, section 4, A-S3's row). All three conditions hold before the commits enter a build, and each stream's agreement stands as a line in its pushed note, on the three commits as they stand in the side build f084bd3.
+2. Where the lines stand. A-S1: its GO on A-S3's b8f8c58 and on A-S2's 7a2cf6c (its note at 22c82d2 and at cf8ca00); its own 6455bb3 has A-S3's GO (63.2). A-S3: its note at db6c8d9 agrees to all three by their patch ids, with nothing to change. A-S2: its note at af90dfc agrees to all three by their patch ids and asks no change. So the third condition is met.
+3. The agreement is a condition for the build and not for the start of the check. 62.13, item 3, had it among the start conditions; 64.3, item 1, put A-S1's two verdicts in their place. As it came, all three lines were pushed before run 0 started.
+4. "PASSED" STAYS WHAT 60.9, ITEM 4, SAYS, with the list of 64.2 and with 68.2, item 6. A reading "neither" or "not shown" is not "passed": on such a reading the three commits enter no build before Haochen's word (`RULES.md`, section 6, "A side build": only when the check on HYSYS has passed). I put the rows to him in the morning with my view. For the rows of 68.2, item 7, my view is that they show the slowdown that the planned restart removes, and that they do not speak against it if every row that converged in both runs is equal. On a reading FAILED the commits enter no build and nothing of them is pushed (60.9, item 4); nobody mends them at night, and a further change of `hysys\session.py` waits for Haochen (`RULES.md`, its last section).
+
+### 68.4 The builds while the side build holds `C:\work\wt_int_gen`
+
+1. 64.4, item 1, let the next build wait for the end of run 1. Since 67.2, item 5, no build waits for the check: builds are made in `C:\work\wt_int_gen_b`. A rebuild that 52.6, item 6, asks for is made there as well. 67.2, item 4 ("as soon as the line stands"), also changed 62.4, item 4, which named Fri 03:00 as the earliest time of a build: that limit kept the suite runner from starting into the start of C-R's timing search, and the search runs since 02:04.
+2. 64.4, item 3, cited 52.6, item 6, for a BUILD REQUEST line that says that a run waits. Those words stand in 61.5, item 4; 52.6, item 6, is about a new failure in a suite entry.
+3. 67.3, item 6, said that the suite reading could come from machine A "when no marker stands there". 68.1, item 3, and 68.2, item 4, now say when that is.
+4. MACHINE A AFTER THE CHECK'S RUNS, in this order: the suite reading of a34da17 if it is still owed; then, if the check has passed, the three pushes, the build with the planned restart in `C:\work\wt_int_gen_b`, its full suite on machine A while no marker stands, and my line for the agents-on search on the bench (62.4, item 6). If the check has not passed, I rule whether that search starts from a build without the planned restart or waits for Haochen.
+
+### 68.5 C-R
+
+1. 65.1, item 3, asked C-R to keep its timer's looks as few as it finds safe. That request ended with the pauses (66): the looks return to their earlier rate, on which 62.8, item 3, relies.
+2. The same item cited the end checks of 62.8, item 2, which belong to a stop. After a normal end the checks are those of `RULES.md`, section 5, the box "After", and the record is that of 62.7.
+
+### 68.6 Haochen's words of this night, and how I read them
+
+1. About 02:24: "I will be back around 9:30 tomorrow morning. I have checked all the vpn and sleep setting of 3 computers, all are good; and still you can keep pushing, either for this computer or B/C if you finished things on plan earlier, as wrapping up earlier save more time for further testing and report writing." About 02:39: "You can decide yourself after you finish these and proceed, see you tomorrow". About 02:44: "if you want to do any test during my sleep, you can proceed, no need for my confirmation".
+2. My reading of the first two. The night's working questions are mine to decide. Each one stands in an amendment, and a ruling that he may want to take back is marked as ruled at night (as 67.2, item 2).
+3. My reading of the third. "Any test" means trial runs and checks of the sprint's own code: pytest, dry runs, development runs on the bench and on the oracle and development cases, the check of the planned restart. It is his leave for the ones that I find useful tonight, inside `RULES.md`. It is a word to me and not to a stream: a stream starts such a run on a line of mine, as before, and I name the run in an amendment. It does not mean the tests of record. Nothing of a test is read, run or copied tonight by any session; the tests wait for the tag `test-freeze` and for his rows of `FREEZE.md`.
+4. Held for his return, as before: everything that `RULES.md` reserves to him. Among it: a merge into `sprint/dec7`, a tag, a row of `FREEZE.md`, a change of `RULES.md` or of a frozen file, the wording of a gate, the dates of `RULES.md` (so the open-book runs on Oracle 3 start no earlier than Fri 12:00, rule 23), and every stop-and-ask of its last section (a HYSYS left behind, a start check that refuses twice, a run that hangs past its deadline). 66, item 4, named some of these; it was not a complete list and was not meant as one.
+5. The planned account switches of Friday morning (`RULES.md`, section 8: about 08:30 on machine A, 08:45 on machine B, 09:00 on machine C) are made by Haochen's hands, and he is back at about 09:30. Ruled at night: until he is back, no session parks a step for a planned switch; notes stay pushed as section 8 asks, and a session whose account is used up stops as that section says.
+6. The usage. My readings: 47 per cent of the week at 02:20 and 50 at about 02:48. Two checker runs of mine fell into that half hour. If that rate stayed, the line of 88 per cent (`TIMELINE.md`, section 3, point 6) would be reached at about 08:45, before Haochen is back. So I start few checkers from here, and I ask every session to keep its agents to what its rules ask for: the one review agent of `RULES.md`, section 9, and no second reading of a review whose fixes are made. I read the usage at each look, and an amendment says so when a line of the guard is reached.
+
+### 68.7 Pages changed
+
+`PARTS.md`, section 5: a new row for the build a34da17, and in the row of the side build f084bd3 the three folders of the check and the line as it stands. A-S1's row in `RULES.md`, section 4, does not name the three folders; that is a change of `RULES.md` and waits for Haochen.
+
+## 69. Friday 4 December, 03:30: B-S1'S REQUEST 10 IS ANSWERED: A FULL SUITE OF a34da17 MAY RUN ON MACHINE B NOW AS A TRIAL RUN, BUT IT IS NOT THE SUITE READING OF 68.1; THAT READING STILL COMES FROM MACHINE C'S ENTRY OR FROM MY SUITE ON MACHINE A
+
+Written by the advising session on machine A. Sources: B-S1's note at ab1af68 (request 10, written Fri 03:24), `RULES.md`, section 6 (the bullets "Integration branch" and "Night builds while a marker stands", point (4)) and section 9 ("Full suite"), amendment 68, `SUITES_C.md` at 4354769 (Fri 03:10: the runner holds, C-R's marker stood at 03:08). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 69.1 The answer
+
+1. YES to the run. B-S1 may start the full suite of a34da17 on machine B now, as a trial run of our own code (Haochen's word of about 02:44; 68.6, item 3: a test at night runs on a line of mine named in an amendment, and this is that line). The line is the one of request 10, item 1: the command of `RULES.md`, section 9, with machine C's flags `-p no:cacheprovider -rfEs --no-fold-skipped --tb=line`, started in a new worktree `C:\work\wt_b_suite` detached at a34da17 with `PYTHONPATH` set to it, after the helpers' pytest hold; `C:\work\wt_b_runs` stays as it is; no HYSYS and no model call.
+2. NO to the reading. The suite on machine B does not stand as the suite reading of 68.1, item 3. `RULES.md`, section 6, names the reader of a night build: the suite runner's entry on machine C (point (4)). Beside it stands only the regular test of a build, the advising session's suite on machine A (the bullet "Integration branch"; section 9). A third reader changes how `RULES.md` is read, and that is Haochen's word. I put the question to him in the morning, for later builds whose HYSYS runs are machine B's own.
+3. So nothing of 68.1 and 68.2 changes. The run for NG3 again and the second try wait for machine C's entry on a34da17 or for my full suite on machine A between the two runs of A-S1's check (in at about 05:05, announced by an amendment), and run 1 of the check waits for my line.
+
+### 69.2 What the suite on machine B is for tonight
+
+1. An early look. With a new failure or a new error B-S1 writes it at the top of its note at once, starts no run, and names the owner or begins on the fix. That is about half an hour sooner than my suite can say it.
+2. A record. It is machine B's first full suite. If Haochen says yes in the morning, it is the baseline for later builds there.
+
+### 69.3 The comparison, stricter than the request's item 2 in one place
+
+1. Machine B has no suite of 6da4cf3, and the pages give B-S1 the counts of my suite on machine A but not its names. So no list of another machine excuses a test: EVERY test that fails or errs at a34da17 on machine B runs again on machine B, as one selection with the same flags, in the same worktree: first at a34da17, then with the worktree switched to 6da4cf3.
+2. "New" is a test that fails or errs in the selection at a34da17 and passes in it at 6da4cf3. A test that fails in the full run and passes in the selection at both commits is listed apart as "in the full run only"; it is not new by this look, and my suite on machine A settles it.
+3. B-S1 writes at the top of its note: the counts of the full run, "New failures:" and "New errors:" (each "none" or its list), the list "in the full run only", and the number of tests that fail at both commits.
+
+### 69.4 Limits
+
+1. No pytest runs on machine B when B-S1 starts HYSYS. If the suite or its selections still run when the reading of 68.1 arrives, B-S1 ends them first and says so in its note.
+2. The worktree `C:\work\wt_b_suite` is B-S1's own; it is no run folder and no build folder, and B-S1 may remove it after the record is written.
+3. Usage: B-S1 starts no agent for this run; a script that reads the logs is enough.
+
+## 70. Friday 4 December, 03:35: THE FIRST-ATTEMPT RISKS OF A TEST (56.1, item 8): MY CHECK'S RESULTS BY OWNER; NO RULE, GATE OR FROZEN FILE CHANGES; WHAT NEEDS HAOCHEN'S WORD WAITS
+
+Written by the advising session on machine A. Sources: the journal of my check of Fri 4 Dec (six agents on the thirteen known points, three finders, a refuter each), read against the code at 6da4cf3; the thirteen points as I first wrote them; `briefs/FIRST_ATTEMPT_RISKS.md`. No file of a test was read and `FREEZE.md` was not opened. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 70.1 What the check was and what it found
+
+1. All thirteen known points still hold: 9 fully and 4 partly (points 3, 11, 12 and 13). The finders gave 36 new points: 12 on the test kind's own path (F1 to F12), 14 on operations and environment (E1 to E14), 10 on generality for an unseen flowsheet (F3-1 to F3-10). The refuters confirmed 35 of the 36, many with a correction; F2 was not confirmed (70.9).
+2. F3 alone is the first finder's third point; F3-1 to F3-10 are the third finder's. I use a refuter's corrected form where there is one. The full texts, each finding with its refuter's verdict and reason, stand in `briefs/FIRST_ATTEMPT_RISKS.md`, under the ids used below.
+3. This amendment changes no rule, no gate and no frozen file. Whatever needs Haochen's word is listed for him (70.3 to 70.5) and waits. He is asleep until about 09:30.
+
+### 70.2 The points that can cost an attempt after HYSYS time, in one view
+
+1. E2: the chain holds no marker of its own; another HYSYS started during basis, export, dry_run or between the two commands stops the next HYSYS stage (exit 5, an attempt).
+2. E5 (corrects point 12): a marker in any sibling `logs\notes_*` folder stops stage accept of the first command, after fork, d0 and loop have run.
+3. E3 with F4: any stop of a `--search-only` command after its argument checks makes the attempt folder unsearchable for good; only a new attempt folder remains (a refusal inside those checks writes nothing).
+4. E4: the chain's own stage search and the `--search-only` mode have never run on HYSYS.
+5. F5: the search checks its wall deadline only before each evaluation and before F1 starts; F1, A3 and the search's own audit are not bounded, and the chain kills the tree 300 s after the deadline. This holds for every chain search.
+6. Point 10: `--deadline-min 300` lies below 370, the chain's own least deadline for checks to dry_run; a stage can start with less than its cap.
+7. F6 with F3-7: the build stage has one pool of 40 model calls and 90 minutes whatever the flowsheet's size; cs4's order of 3 parts already meets the cap.
+8. E6: unlike every live development run, the test lines set no model variables; a `.env` with other model ids, or with `S2S_LLM_TIMEOUT=600`, changes the model or cancels fork and loop calls.
+9. E10: a test runs 11 to 17 hours in a console started by hand; a closed console, a Ctrl+C or an overnight restart leaves HYSYS and the marker behind.
+10. F3-1 to F3-4: a sheet's package, kinetics law, unit type or product outside the limits of 70.8 stops the attempt after the fork.
+11. Also of this kind, listed with their owners below: F8 (70.7), E7, E11 and E12 (70.3).
+
+### 70.3 For Haochen: his own hands and his own words before the tag
+
+His own hands, on the machines:
+
+1. E6: on A, B and C, read the `S2S_` lines of the main checkout's `.env`: no model line, or only the default id `gpt-6.2-astra`; no `S2S_LLM_TIMEOUT`; no `S2S_OPTIM_LIVE_LLM`. `Get-ChildItem env:S2S_*` in his window prints nothing.
+2. E7: list `sketch2sim\RAG\cache` on B and C; copy the embeddings file from A where it is missing. C has run the fork twice (refuter), so the risk is B's. If he wants it (paid calls): one development fork without `--fork-from`, from the tag commit and the main checkout, on the machine of test 1.
+3. E10: pause Windows Update on B and C for the weekend; start each command in its own non-elevated PowerShell window that nobody touches; once before the tag, start a development chain the same way.
+4. E11: read the licence seat count, open no HYSYS by hand during a test, make sure the VPN reconnects by itself. A HYSYS opened by hand on the test machine is also a census refusal (E2).
+5. E12: read `LongPathsEnabled` on B and C and turn it on where it is 0 (his own admin action). A margin risk (refuter): 250 of 259 characters on the deepest path seen.
+6. Point 8: set the tag once and never move it; if it moves, every machine runs point 8's forced fetch (its step 3) before any attempt.
+7. F3: the tag goes on a commit of the first-parent line of `origin/sprint/dec7`, as `RULES.md` plans; 6da4cf3 is not on it. It matters only to `record_check` (refuter).
+
+Decisions that are his:
+
+8. Point 13 with F12: whether a try that ends with exit 2 (no folder made) or with exit 3 or 5 (folder used, no HYSYS) counts as an attempt. F12 proposes: exit 2 no, exit 3 and later yes. Point 4's checker reads PLAN.md rule 10 as counting an exit 3.
+9. F6 with F3-7: whether the pool of 40 model calls stays for a test whose order has more parts than cs4's (`RULES.md`, section 9). The custodian can answer F6's question, yes or no: more than three columns, recycles or reactors?
+10. F4 with E3: whether a search that stopped before HYSYS started, or at its wall deadline, may be started again in the same folder, and how such a stop is counted.
+11. F5: the deadline of the search-only line, from a measured time. C-R already sizes it at about 599 minutes or more (refuter).
+12. E2: the hold. No HYSYS start by any other session on the test machine from the start of an attempt's command to the end of its `--search-only`, and no suite round on C while a test's folder has no audit line after search. I propose it; it binds on his word.
+13. Whether the custodians' checks of 70.4 run at all. They look at the form of a test's inputs against the method's limits before an attempt is spent. If they run, a line under the heading "Disclosures" of `FREEZE.md` says which ran, and what follows from an answer (the test stays and the limit is reported, or a step that his own rules for the tests allow) is his decision and is disclosed too.
+
+### 70.4 For the custodians of the test inputs, through Haochen
+
+The custodians are Haochen's own two sessions; I never message them. He passes these on, and each runs only on his word. Each check answers yes or no, or gives counts, and never a value of a test. The answers stay with Haochen and his custodians: none goes to a build session, he tells me only what I need for the page, and no code changes on account of an answer. A limit that a test meets stays a limit and is reported as one.
+
+1. Point 4: `--case` equals the case field of both sheets exactly, letter case included. The command of point 4 prints four lines; expected True, True, True, 0.
+2. Point 5: check 1 passes on the files and paths of the literal line, on the test machine, after the last copy of the inputs; the source sheet's SHA-256 equals its row in `FREEZE.md`.
+3. Point 6: the count of DEFAULT rows and the count of rules missing (expected 0), at the tag candidate with a clean status, and again before attempts 2 and 3 if they run from a newer commit. For my rename guard (a git diff that opens no test file) the custodian names only the commit at which the sheets were written.
+4. Point 7 with F10: the workbook check and the loader check give exit 0; the hashes stand where point 7, step 3, says. Two runs make a run folder, so Haochen first rules whether each may run and whether it counts as an attempt: point 7's held-marker run (expected exit 5 at fork), and F10's `--kind development --stop-after checks` on the test files (no HYSYS, no model; its freeze check reads FAILED by design; only the result lines of `answer_check.txt` are reported).
+5. F7 with E8's path rule: each test's drawing stays at the exact path of its literal line, unchanged, until its search-only command has ended; the search line is never re-pointed to a copy.
+6. F9: on each test workbook, yes or no: every scope cell is the general scope; no key cell equals the test label or a unit tag; the min and max of the optimizer rows admit hv_window 1000, morris_r 4, backbone_evals_per_run 24 and the line's solve budget; those rows are the template's (refuter: the first two matter only to `record_check`).
+7. F11: does either test use a reactions file; if yes, its SHA-256 stands above `## Development cases` and its format key is `s2s-reactions-1`.
+8. F3-1: does the sheet give a property package; if yes, is it, after lower-casing, one of the six keys of `d0_driver.py`.
+9. F3-2: if a reactions file is used: `read_reactions` and then `build_law` on each reaction, pass or fail.
+10. F3-3: does the drawing hold a unit outside heater, cooler, pump, compressor, valve, flash drum, tank, mixer, tee, one distillation column, conversion reactor and fired heater.
+11. F3-4: does the product stream leave the column directly or only through units with one inlet.
+12. F3-5: is every feed label of the answer sheet a plain integer. (Refuter: another label works only if it equals the fork's stream id exactly.)
+13. F3-6: for each feed label, does the workbook hold a prices row `feed_<label>`, transformed as F3-6 says.
+14. F3-8: does the sheet answer condenser_type at all.
+15. F3-9: is the drawing a PNG of a few MB at most, about cs4's size.
+16. F3-10: does every sheet value lie inside the slot ranges of `templates.py`.
+
+### 70.5 Before the tag, on the page
+
+The page is `FREEZE.md`. I prepare the text and the counting script; the page changes, and the script runs, only on Haochen's word. The custodians' parts go through him as in 70.4.
+
+1. Points 1 to 3: the counting script, for the candidate commit and again for `test-freeze`: one heading per label above `## Development cases` (repeats counted), at least two SHA-256 strings in its section, and the SHA-256 strings above the table against the files the page should hold. It prints counts only. Point 3's correction: a sheet hash may stand under a heading that holds a label.
+2. Point 9: per test exactly two lines; the base line holds one `--stop-after dry_run` and no `--search-only`; the search line is the same with `--search-only` in its place and its own `--deadline-min`.
+3. Point 10: the base line's deadline against C-R's measure (70.6, item 5); Haochen sets it to at least 370, or keeps 300 knowingly. Point 13: a `Set-Location` to the checkout or absolute paths, that checkout's interpreter, quotes, a new attempt folder for each try, the marker's name and folder, the flags.
+4. F11 and F12: a reactions row if a test uses reactions; the counting rule of 70.3, item 8, written into the custodians' procedure.
+5. E1: three git lines in Haochen's start list before each command (`TIMELINE.md`, section 7): HEAD equals the tag, the status, the worktree list. E14: where the untracked probe16 copy lies, the expected status is exactly that one line, not empty as point 8, step 3, asked.
+6. E5 with E2: before each command, no `HYSYS_IN_USE_*.md` anywhere under the checkout's `logs` and no AspenHysys process; the marker folder is the running machine's own.
+7. E3, beside the lines: the search line starts once, after the checks of E2 and E5; nobody opens or copies anything under the attempt's base folder before it.
+8. E13: the go rule for the search is dry_run exit 0 in `status.jsonl` and no stop record, whatever the audit's exit code.
+9. F5: the search-only line's `--deadline-min`, from Haochen's word (70.3, item 11).
+
+### 70.6 For C-R
+
+1. Its first step after the record of its timing search: review this list and `briefs/FIRST_ATTEMPT_RISKS.md`: what is wrong in them, what is missing (56.1, item 8).
+2. Then a stand-in test for the tag branch of `freeze_page` (point 8, step 1).
+3. Then stand-in tests for the refusals after a `--search-only` command that stopped (F4, E3): a stand-in search child that exits 2, then 6, then a marker present; the second command is refused.
+4. E4: C-R writes into its note the exact lines for Oracle 3 through the chain to dry_run, and then the same line with `--search-only` in place of `--stop-after dry_run` and without `--fork-from`, on HYSYS, from the candidate commit, with a small solve budget. Point 11's checks (2) to (4) are written beside them. None of it runs before I release it by an amendment, and that amendment says whether check (4), which needs a second fresh base attempt on HYSYS, is part of it.
+5. Point 10's measure: from `use_beside_limits.json` of every finished development run (cs4, its separation section, Oracle 3) through dry_run, the largest sum of use from checks to export (reviewer included) and the largest single use of each stage.
+6. The kind-test rehearsal of E8 is NOT made: it would need a changed copy of a frozen page.
+
+### 70.7 For B-S1, A-S2 and A-S1
+
+Requests for general changes only, each small. Each stream answers in its progress note by Fri 4 Dec 10:00 which ones it takes for the build of Fri 12:00 and which it leaves, with one line of reason.
+
+1. B-S1 is busy with the second try of whole cs4; its items come after the try has started. (a) F3-1: a check of the property package in stage checks, before the fork. (b) F3-2: the kinetics law built before HYSYS, as a named stop. (c) F3-5: feed answers matched as other streams are. (d) F3-8: the same fallback for an answered condenser type as for the stage count. (e) E9: a row in its section "Rehearsals" in the form that the reader on machine B checks. (f) Point 6: until the tests have ended, no row id of `defaults.csv` or `step_defaults.csv` is renamed or removed; a new row is free.
+2. A-S2: F8, the list of unit types that the screening costing prices in general scope.
+3. A-S1: F1, F3 and E14, one paragraph in its note on how `record_check` reads a test's chain folder. No code change: `record_check` is the check of the runs of record, and no test level uses it.
+
+### 70.8 Limits of the method that the checks showed
+
+A later amendment puts them into `STRUCTURE.md`, section 11, and the paper's limits; here they are only listed.
+
+1. F3-1: two property packages (SRK, Peng-Robinson) in six spellings; a risk only when a sheet gives one.
+2. F3-2: only gas-phase forward power laws per bed or reactor volume; another law becomes free rounds, not the named stop of section 11, item 3.
+3. F3-3: a closed list of unit types; others, a drawn PFR among them, stop at basis as `unit_type` (not as limit 19 says).
+4. F3-4: the product comes from the one column, through units with one inlet.
+5. F3-5: feed answers map only by literal label; an unmatched one is only listed as unused.
+6. F3-6: a feed's price row is `feed_` plus the fork's label, or the feed is unpriced, with a flag.
+7. F6 with F3-7: 40 model calls and 90 minutes per build stage, whatever the size.
+8. F3-8: an answered condenser type is ignored when the column label fails `match_unit`.
+9. F3-9: the reader call sends the drawing's raw bytes labelled as JPEG.
+10. F3-10: fixed slot ranges refuse sheet values outside them.
+
+### 70.9 What is not a fault, and what the check did not cover
+
+1. F2 is no fault: `sprint-freeze` (runs of record) and `test-freeze` (tests) are two tags by design.
+2. Not read by design: `FREEZE.md` (literal lines, test file paths, order and machine of test 1), any `.env`, the paper scripts (the no-cs4 audit on a test's own tokens).
+3. Not seen (Haochen's to check): long paths and the RAG cache on B and C, the licence seat count, the HEAD of B's and C's main checkouts. No code was run.
+4. Partly traced: the fork pipeline (a fresh fork; it runs from the main checkout's working tree, not the tag), the inside of fork, d0 and loop, acceptance and the reviewer, component names, and whether any chain run passed `record_check` at 6da4cf3.
+5. Out of scope: the search cap of 240 minutes against the tests' profile. Each finder's full list ends its part of `briefs/FIRST_ATTEMPT_RISKS.md`.
+
+## 71. Friday 4 December, 04:23: THE SUITE READING OF a34da17 IS IN: NO NEW FAILURE AND NO NEW ERROR AGAINST 6da4cf3 (MY FULL SUITE ON MACHINE A, 03:41 TO 04:22); THE RUN FOR NG3 AGAIN AND THE SECOND TRY MAY START FROM IT; RUN 0 OF THE CHECK ENDED WITH EXIT 0 AND RUN 1 STARTS ON MY LINE; A-S2'S ANSWER ON THE COSTING'S UNIT TYPES
+
+Written by the advising session on machine A. Sources: my suite's log of a34da17 and of 6da4cf3 on machine A, compared by the names of the failed tests; A-S1's two lines of about 03:42 and 03:47 and its note at be0fa83; A-S2's note at 9c5791d; `RULES.md`, sections 6 and 9; amendments 68 to 70. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 71.1 The reading
+
+1. My full suite of a34da17 ran on machine A from `C:\work\wt_int_gen_b` (detached at a34da17, clean) from Fri 03:41:58 to 04:22:40, between the two runs of A-S1's check, while no marker stood (68.2, item 4): the command of `RULES.md`, section 9, with `-rfEs --tb=line`. It ended with 10671 passed, 24 failed, 6 skipped and no error, in 40 minutes 33 seconds.
+2. Against my suite of 6da4cf3 (Fri 00:50 to 01:34: 10599 passed, 24 failed, 6 skipped, no error), by the names of the failed tests: new failures: none; new errors: none; gone: none; the same 24 names fail; 72 tests more, all passed.
+3. So a34da17 is tested in the regular way (`RULES.md`, section 6, the bullet "Integration branch"; section 9), and from this amendment on it is the build for machine B's HYSYS runs (68.1, items 3 and 4).
+
+### 71.2 Machine B
+
+1. B-S1 starts the run for NG3 again from a34da17 as 68.1, item 4, says: new folders, a new stamp, the reviewed lines, a clean census. When that run is complete (60.3, item 6), the second try of whole cs4 follows (61.5, item 3, read on a34da17). The latest start of the try stays Fri 06:20.
+2. No pytest runs on machine B when B-S1 starts HYSYS (69.4, item 1): its trial suite and its selections have ended, or B-S1 ends them first and says so. Its early look stays a record of machine B; it is not needed for the start.
+3. Gate NG3 is read by me from the byte copies of that run once B-S1's note names them (67.3, item 2).
+
+### 71.3 Machine A: the check of the planned restart
+
+1. Run 0 (A-S1's line of about 03:42): exit 0 at about 03:41:20, stop rule `solve_budget`, the front verified at 15 points, the marker removed by the launcher at 03:41:30, no HYSYS of the run left. The search took about 50 minutes and the verification about 5; the deadline of 590 minutes stood far off.
+2. A fact of run 0 that A-S1's note did not expect (its line of about 03:47): the backbone made 5 new rows and not 16, so the search made 11 rows of origin `densify` (rows 123 to 133), and 11 of the 15 verified points are such rows. Line (B) stays as it is. Run 0 compared with itself reads PASSED by A-S1's tool, fronts included (its note at be0fa83).
+3. If run 1 differs from run 0 first at a `densify` row, the tool reads FAILED (d), and that alone does not show a fault of the planned restart: the difference may arise in the fit on the Python side. A-S1 then mends nothing and writes four facts beside the tool's output: the first differing row and field; whether every row before it is equal after the left-out fields, and how many rows that is; whether the PROPOSED design vectors of the `densify` rows are equal between the two runs; whether both records `recycle` lie before the first differing row, and how many evaluated rows lie between the second one and that row. I then rule. A control run (run 0's line again at 6da4cf3, to see whether `densify` repeats across two processes) starts only on my line. This adds to 68.2, item 7.
+4. Run 1 started on my line "RUN 1 MAY START" of Fri 04:23, after the suite had ended and while no marker stood. The span of 68.2, item 2, goes on until my line that the check's runs are over.
+
+### 71.4 A-S2's answer to 70.7, item 2 (point F8), and what follows from it
+
+1. A-S2's note at 9c5791d holds the list (read from the code, the same at 6da4cf3 and a34da17; no code changed): of the builder's 31 HYSYS types 12 are priced, 7 carry no cost item (mixer, tee, valve and the logical operations), 4 reactor types are named but never priced, and 8 are not named. By that list and by point F3-3 of `briefs/FIRST_ATTEMPT_RISKS.md`, every type that the chain's stage basis accepts (70.8, item 3) is priced or carries no cost item, because a drawn conversion reactor becomes beds of a plug-flow reactor and a drawn fired heater becomes a heater on fired heat. So F8 leaves no stop of its own for a unit type that basis lets through.
+2. What F8 leaves are the conditions inside the priced types, which the search checks before its first solve and not earlier: each heater, cooler, condenser and reboiler needs a planned duty read and a utility row of its family with a supply temperature (heater and reboiler: steam; fired heater: fired heat; cooler and condenser: cooling water, or refrigeration where cooling water cannot clear the minimum approach); each pump and compressor needs a planned power read; each column needs its stage count in the plan. A missing read or row stops the search with exit 5, and a utility row of another family with exit 2.
+3. This adds one check to 70.4, on the same terms (through Haochen, on his word, yes or no): does each test workbook hold, with a supply temperature, a utility row for steam, for cooling water and for refrigeration, and one for fired heat if the drawing holds a fired heater.
+4. For C-R's stand-ins of 70.6: a heat exchanger in a stand-in is a heater or a cooler, and a reactor is a plug-flow reactor; another type stops the stand-in before any solve.
+5. Not taken, only noted for Haochen: pricing the four reactor types (for example as a vessel sized by a residence time) or a two-stream heat exchanger by area would be new cost rules. Nothing of it is built, and the chain does not reach these types today.
+
+### 71.5 Pages
+
+`PARTS.md`, section 5: the row of a34da17 holds the reading.
+
+## 72. Friday 4 December, 05:10: THE CHECK OF THE PLANNED RESTART HAS PASSED (A-S1'S VERDICT, CONFIRMED BY THREE READERS OF MINE): THE THREE HELD COMMITS ARE PUSHED NOW AND ENTER THE NEXT BUILD; THE SPAN OF 68.2 ENDS; GATE NG3 IS READ AT a34da17 AND EVERY CONDITION HOLDS
+
+Written by the advising session on machine A. Sources: A-S1's lines of about 04:56 and 05:00 and its note at 13e3380; my three readers of both run folders (an independent comparison, A-S1's record against the files, a refuter of "passed"); my reading of gate NG3 with my tool from B-S1's byte copies at cc2ba08; B-S1's note at cc2ba08; A-S2's note at 6d45d6d; A-S3's note at db6c8d9; `RULES.md`, section 4 (A-S3's row), sections 6 and 9; amendments 60.9, 64.2, 67.3, 68.2 to 68.4 and 71. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 72.1 The check: my line
+
+1. THE CHECK HAS PASSED (60.9, item 4, with 64.2 and 68.2). Run 0 (6da4cf3, `runs\cs4_recycle_check_0`, Fri 02:46:58 to about 03:41:20, exit 0, one search process, 61 opens, no planned restart) and run 1 (the side build f084bd3, `runs\cs4_recycle_check_1`, 04:23:24 to about 04:55:42, exit 0, two records `recycle` at 04:36:13 and 04:45:27, each after 25 opens with a clean quit, inside evaluations 82 and 107) agree: 148 of 148 rows are equal in both ledgers after the left-out fields, the 11 rows of origin `densify` with their proposed vectors included; the verified fronts are equal at the same 15 points; no crash restart (G1) in either run; nothing left behind; evaluation 45 fails the same way in both. A-S1 reads its five points as SHOWN.
+2. My three readers each read PASSED from the files: one by a comparison of its own that does not use A-S1's tool, one against A-S1's record, one trying to refute it.
+3. What the check does not show: it ran the normal path only, with two planned restarts in one search and none in F1 (15 opens); no crash restart came near a planned restart, so the two together are untested on HYSYS; the error paths of the restart (a quit that raises, a refused start, a kill by the watchdog) ran only in stand-in tests.
+4. A-S3's point R2 (its note, "not built; the advising session's to rule") stays as the contract states it and is not built: when another AspenHysys entry runs beside the run's own process, a planned restart ends a healthy HYSYS and the next start is refused, which is G1's path. The marker rule keeps every other HYSYS user off the machine during a run. It is a known limit of the planned restart.
+5. For the record, beside the list of 64.2, item 2: further fields differ between the two folders, all derived from left-out fields and none a result (my readers recomputed them): in `search.json` the `subject_sha256` and `check_sha256` of the 58 pairs (hashes of whole rows, which carry `run_id` and the times); in `paper_ledger.jsonl` the times, `code_commit` and `settings_sha256`; hash and run-id lines in `report.md`, `basis_sheet.md`, `plots\fronts.html`, `report_evidence`, `paper_summary.json` and `run_manifest.json`. A-S1's tool leaves fields out by name anywhere in a row, which is wider in form than 64.2; on these two folders it hides nothing.
+6. One of my readers looked for a file of A-S1's by a search for that one file name over `C:\work`, six folders deep. It printed nothing and opened no file, but it walked folders that are closed to readers. I tell Haochen, and my readers' limits forbid from now on any search above the repository's folder.
+
+### 72.2 The three commits
+
+1. The conditions of 68.3 are met: the check has passed, and A-S1, A-S2 and A-S3 have agreed in their notes; the pushes follow now. With them `RULES.md`, section 4 (A-S3's row) and section 6 (the side build), and Haochen's two conditions of Fri 00:19 are met.
+2. Each stream pushes its held commit as it stands, and no other code with it: A-S3 b8f8c58, A-S2 7a2cf6c, A-S1 6455bb3. I check each pushed commit by its patch id, and I check that every file the three commits touch is equal in the new build and in the side build f084bd3.
+3. The build is made in `C:\work\wt_int_gen_b` on top of a34da17 from all pushed heads. No marker stands on machine A, so it is tested in the regular way: my full suite on machine A, compared with my suite of a34da17. An amendment names the build and the reading; until then it is the build for no HYSYS run. Machine B's second try goes on from a34da17.
+4. The side build's branch `sprint/int-rehearsal-recycle` stays local and is not pushed. `C:\work\wt_int_gen` stays at f084bd3 and `C:\work\wt_a_runs` at 6da4cf3 until my line for the next run on machine A.
+
+### 72.3 The span ends
+
+1. THE CHECK'S RUNS ARE OVER: this is the line of 68.2, item 2, and the span ends with it. `RULES.md`, section 6, holds again as written: pytest on machine A while no marker stands.
+2. The next HYSYS run on machine A is the agents-on search on the bench (62.4, item 6), A-S1's, from the new build, on my line, after the suite reading. From its marker on, no pytest runs on machine A, and the night-build rule holds again. A stream that owes test runs on machine A makes them now and says so in its note; I do not hold the search for them beyond the end of my suite.
+
+### 72.4 The time that the planned restart saves
+
+1. In run 0 the time of a row that opens a case grew with the age of the HYSYS session, by about 1.1 s for each open: a row of a pair took 7 s at evaluation 60 and 71 s at evaluation 117. In run 1 it fell back to about 9 s after each planned restart, and a restart cost about 30 s. The search took 28.1 minutes against 49.6. The solve times were equal (269 s and 268 s in total), so the growth lies in the reopening of the case. Rows 1 to 82 differ by 2 per cent between the runs, so the machine's load explains little of it.
+2. The timing search on machine C (amendment 62) runs from 6da4cf3, without the planned restart. Its numbers are therefore upper bounds for a build that holds it; C-R says in its record which build it measured, and the deadlines are still set from measured times (rule 24).
+
+### 72.5 Gate NG3 at a34da17
+
+1. Read Fri 04:56 with my tool from B-S1's byte copies (`progress\B-S1_ng3_20261204T0257Z\` at cc2ba08) of its run for NG3 again from a34da17 (04:25:48 to 04:39:32): three lists of SHA-256 values are committed (30, 114 and 36 files) and each of the five byte copies equals its folder's list; `acceptance.json` reads accepted and searchable true; `status.jsonl` holds nine stages, each with exit 0 and none timed out, `dry_run` among them; `evaluations.jsonl` holds one row with CapEx, OpEx and CO2e (origin base, its gate ok); `llm_calls.jsonl` holds A1's line with the outcome accepted.
+2. With the suite reading of 71.1 the condition of 67.3, item 2, is met: GATE NG3 HOLDS AT a34da17 (`TIMELINE.md`, section 2; planned for Fri 20:00). The run from b7c9242 had met its conditions before.
+3. The NG3 merge into `sprint/dec7`, the tag and what follows them wait for Haochen's word.
+4. The second try of whole cs4 runs on machine B since 04:45:04 from a34da17, to `dry_run`, with a deadline of 270 minutes: it ends by 09:15 at the latest (B-S1's note).
+5. B-S1's trial suite on machine B (amendment 69) was ended by B-S1 at 04:25, at 77 per cent, before its HYSYS start; it read no names. Up to there it counted 189 failures and 62 errors, far above machine A (24) and machine C (123 and 6 errors): a reading on machine B would need a baseline of its own. I tell Haochen so with the question of 69.1, item 2.
+
+### 72.6 A-S2's correction to 71.4, item 3
+
+The check of the test workbooks' utility rows asks for all four rows: steam, cooling water and refrigeration, each with a supply temperature, and a Fired Heat row, which needs none. A heater whose outlet lies above the hottest steam row's supply less the minimum approach takes fired heat whether or not a fired heater is drawn; where its row is absent, the chain stops at that step with a named question (A-S2's note at 6d45d6d).
+
+### 72.7 Pages
+
+`PARTS.md`, section 5: the row of a34da17 (gate NG3) and the row of the side build f084bd3 (the check's result and its limits).
