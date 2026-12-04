@@ -602,6 +602,12 @@ RAMP_STOPPED = "purity_ramp_stopped"
 where the switch or a step did not converge (amendment 80, 80.3, item 3); the result's
 ``ramp`` says how far it got, what the column was set back on and whether it converged
 there (``left_converged``)."""
+FINAL_NOT_RUN = "not run: the start half did not converge"
+"""The result's ``final_half`` where a call of ``both`` stopped after its start half,
+which did not converge (amendment 82, 82.4, item 8)."""
+FINAL_NOT_RUN_STOP = "not run: the start half stopped"
+"""The result's ``final_half`` where the start half of a call of ``both`` stopped by
+name or failed (the review of 82.4, (p4) to (p7), should-fix 3)."""
 RAMP_REF = "purity ramp"
 """The reference of the ramp's goals that are not the sheet's purity (source ``rule``)."""
 
@@ -1022,6 +1028,7 @@ def run(
     assert start is not None and final is not None  # checked above
     ref = ref or "column step"
     ramp: dict[str, Any] | None = None
+    final_began = False
     try:
         cf = lookup("column_flowsheet", case.column)
         if half == "final":
@@ -1071,6 +1078,7 @@ def run(
         if half == "final" or (
             half == "both" and state["converged"] and final != start
         ):
+            final_began = True
             keep = [CONDENSER_TEMPERATURE] if case.partial else []
             # the ramp (amendment 80, 80.3, item 3): where the final pair takes the
             # purity, the switch's goal is the purity that the converged column reads,
@@ -1164,6 +1172,10 @@ def run(
                     raise LoopStop(RAMP_STOPPED, ramp_text(ramp))
             if ramp is not None:
                 state["ramp"] = ramp
+        elif half == "both" and not state["converged"]:
+            # the start half did not converge, so the final half did not run (amendment
+            # 82, 82.4, item 8)
+            state["final_half"] = FINAL_NOT_RUN
         state["runs"] = runs
         record.update(result=state, ok=bool(state["converged"]))
     except LoopStop as stop:
@@ -1180,6 +1192,13 @@ def run(
             "text": str(error),
             "fatal": False,
         }
+    if half == "both" and record["error"] is not None and not final_began:
+        # the start half stopped or failed, so the final half did not run (the review
+        # of 82.4, (p4) to (p7), should-fix 3)
+        record["result"] = {
+            **(record["result"] or {}),
+            "final_half": FINAL_NOT_RUN_STOP,
+        }
     if record["error"] is not None and ramp is not None:
         # a stop or an error after the ramp began keeps how far it got (the review of
         # b-s1-ramp, finding 7)
@@ -1191,5 +1210,17 @@ def run(
     record["seconds"] = round(clock() - begun, 3)
     last_seq = door.seq
     record["write_seq"] = [first_seq, last_seq] if last_seq >= first_seq else None
-    log("column_step", {k: record[k] for k in ("ok", "seconds", "error", "write_seq")})
+    # the half that ran and what the final half did not write (amendment 82, 82.4,
+    # (p6))
+    log(
+        "column_step",
+        {
+            **{k: record[k] for k in ("ok", "seconds", "error", "write_seq")},
+            "half": half,
+            "not_written": skipped["names"] if skipped else None,
+            # where a call of both ran no final half (the review of 82.4, (p4) to
+            # (p7), note 8)
+            "final_half": (record["result"] or {}).get("final_half"),
+        },
+    )
     return record

@@ -318,6 +318,50 @@ def test_a_write_on_a_member_with_no_slot_is_refused(tmp_path):
     assert checked is None and "no slot of the case" in problems[0]
 
 
+def test_a_columns_final_purity_is_not_the_builders_slot(tmp_path):
+    """Amendment 82, 82.4, (p2): a free round's write that names a column's final
+    purity is refused, and the prompt's slots leave it out; the column step's final
+    half writes it (made up: a column slot beside the stand-in's heater). The refusal
+    and builder.md do not call the slot the loop's: there a loop is a recycle's (the
+    review of (p1) to (p3), note 5)."""
+    slot = tpl.slot("distillation", "final_purity")
+    inst = SimpleNamespace(
+        id="C-1:final_purity",
+        object_kind=slot.object_kind,
+        object_name="C-1 Column/A Purity",
+        slot=slot,
+    )
+    harness = Harness([])
+    world = _make(tmp_path, agent=harness)
+    world.engine.slots = fr.Slots({**world.engine.slots.by_id, inst.id: inst})
+    bad = _answer(
+        "write",
+        proposals=[
+            {
+                "slot_id": inst.id,
+                "value": 0.5,
+                "values": None,
+                "unit": "",
+                "source": "llm",
+                "ref": "x",
+                "reason": "r",
+            }
+        ],
+    )
+    checked, problems = world.engine.check(bad, "heater", "builder-1")
+    assert checked is None
+    assert any(
+        "a column's final purity is not the builder's slot" in p for p in problems
+    )
+    text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "and so is a column's final purity: the column step's final half" in text
+    assert "the loop's" not in text
+    world.engine.ask("heater", {}, {"solved": False})
+    shown = harness.made[-1]["prompt"]["slots"]
+    assert inst.id not in shown
+    assert shown == sorted(set(world.engine.slots.by_id) - {inst.id})
+
+
 def test_call_step_runs_the_step_and_writes_its_record(tmp_path):
     step = _answer(
         "call_step",
@@ -450,6 +494,45 @@ def test_stop_ends_the_build_unsolved(tmp_path):
     stop = _passes(world)[-1]
     assert (stop["action"], stop["by"], stop["passed"]) == ("stop", "llm", False)
     assert stop["detail"] == {"outlet_temperature_set": False}
+
+
+def test_a_reset_goes_no_further_back_than_the_last_passed_parts_checkpoint(tmp_path):
+    """Amendment 82, 82.4, (p3): once part ``recycle:R1`` has passed, the builder's
+    prompt shows only its checkpoint; a reset to ``d0``, behind it, is refused by name,
+    and the reset to it is taken, so the parts that passed stay as they are. The
+    builder's instructions say what a reset takes back."""
+    back = _answer("reset", checkpoint="d0")
+    here = _answer("reset", checkpoint="recycle:R1")
+    harness = Harness([[back, here], [_answer("stop")]])
+    world = _make(tmp_path, agent=harness)
+    parts = [
+        fr.Part("recycle:R1", None, lambda last: (True, {})),
+        fr.Part("heater", None, lambda last: (False, {})),
+    ]
+    world.engine.run(parts)
+    assert harness.made[0]["prompt"]["checkpoints"] == ["recycle:R1"]
+    assert world.engine.reset_target() == "recycle:R1"
+    assert [r for e, r in world.events if e == "reset"] == [
+        {"checkpoint": "recycle:R1"}
+    ]
+    [taken] = [r for r in _rounds(world) if r["action"] == "reset"]
+    assert any("'d0' lies behind 'recycle:R1'" in x for x in taken["refused"])
+    checked, problems = world.engine.check(back, "heater", "builder-3")
+    assert checked is None and problems == [
+        "checkpoint 'd0' lies behind 'recycle:R1', the checkpoint of the last part that"
+        " passed: a reset goes no further back"
+    ]
+    # before any part passed the reset goes to d0, no part's checkpoint: the texts say
+    # so (the review of (p1) to (p3), note 6)
+    none = _answer("reset", checkpoint="no such checkpoint")
+    checked, problems = world.engine.check(none, "heater", "builder-4")
+    assert checked is None and problems == [
+        "checkpoint 'no such checkpoint' does not exist; a reset goes to 'recycle:R1',"
+        " the checkpoint of the last part that passed (d0 before any part passed)"
+    ]
+    text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "a reset to an earlier checkpoint is refused" in text
+    assert "the last part that passed (`d0` before any part passed)" in text
 
 
 def test_three_refused_tries_switch_back_to_the_fixed_menu(tmp_path):
@@ -665,7 +748,8 @@ def test_the_answer_schema_is_strict():
 
 def test_the_builders_instructions_hold_no_case_and_no_number():
     text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
-    assert not re.search(r"\d", re.sub(r"[Rr]ound 0", "", text))  # no number of a case
+    # no number of a case (`d0` is a checkpoint's name)
+    assert not re.search(r"\d", re.sub(r"[Rr]ound 0|`d0`", "", text))
     assert not re.search(r"\b[A-Z]{1,2}-?\d", text)
     for word in ("write", "call_step", "reset", "set_cap", "stop", "reason", "expect"):
         assert f"`{word}`" in text
@@ -816,7 +900,7 @@ def test_a_step_gives_its_own_error_and_sees_who_calls_it(tmp_path):
     record = world.engine.call_step(
         "column", {"start_pair": "x"}, "column", by="rule", call_id=None
     )
-    assert seen == [{"by": "rule", "call_id": None}]
+    assert seen == [{"by": "rule", "call_id": None, "part": "column"}]
     assert record["ok"] is False
     assert record["error"] == {"class": "NotConverged", "text": "made up"}
     saved = json.loads(
@@ -1286,6 +1370,8 @@ def test_a_recycle_parts_checkpoint_file_uses_the_recycles_name(tmp_path):
     second = world.engine.checkpoint("recycle:R*1")
     assert (first.name, second.name) == ("recycle_R_1.hsc", "recycle_R_1_2.hsc")
     assert world.engine.checkpoint("recycle:R?1") == first  # saved again in place
+    # and, saved last, it is the one checkpoint that a reset goes to (82.4, (p3))
+    assert world.engine.reset_target() == "recycle:R?1"
 
 
 def test_a_step_run_outside_call_step_gets_its_record_in_the_same_numbering(tmp_path):

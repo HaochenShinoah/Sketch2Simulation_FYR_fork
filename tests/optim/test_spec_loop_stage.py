@@ -1763,16 +1763,21 @@ def test_a_reset_to_d0_and_one_write_do_not_pass_round_0(chain, monkeypatch):
 
 
 def test_a_reset_opens_the_checkpoint_it_copies(chain):
-    """Review T9-r, finding 7: the stand-in's open gave back the working case's last save,
-    not the checkpoint copied over it. The column part fails; the builder resets to
-    ``d0`` after the checkpoint ``round0`` was saved: the case is D0's again."""
+    """The column part fails after its own column step; the builder resets to
+    ``round0``, the checkpoint of the last part that passed (amendment 82, 82.4, (p3): a
+    reset goes no further back): the working case is opened again, and it is round 0's,
+    its specifications and values as round 0's checkpoint saved them. That the stand-in
+    opens a file as the save that wrote it (review T9-r, finding 7) is read by
+    :func:`test_the_stand_in_opens_a_file_as_the_save_that_wrote_it`: here round 0's
+    checkpoint is also the working case's last save, so this test cannot tell the two
+    apart (the review of (p1) to (p3), finding 1)."""
     chain.fake.out_of_reach = [("Benzene Purity", "Reflux Ratio")]
     reset = {
         **STOP,
         "action": "reset",
-        "reason": "start again from the case as opened",
+        "reason": "start again from the case as round 0 left it",
         "expect": "a clean case",
-        "checkpoint": "d0",
+        "checkpoint": "round0",
     }
     chain.hooks.loop["run_agent"] = Harness(free=[reset])
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
@@ -1781,17 +1786,34 @@ def test_a_reset_opens_the_checkpoint_it_copies(chain):
     data = (out / "checkpoints" / "round0.hsc").read_bytes()
     token = data.split(b"saved by FakeSpecFlowsheet ", 1)[1][:6].decode("ascii")
     round0 = chain.fake.saved[f"token:{token}"]
-    # d0 is a copy of D0's case, which this stand-in never saved: it opens as its seed
-    # builds it, without the values that round 0 wrote
-    assert (
-        b"saved by FakeSpecFlowsheet"
-        not in (out / "checkpoints" / "d0.hsc").read_bytes()
-    )
-    assert chain.fake.values != round0["values"]
-    written = [x for x in _jsonl(out / "write_log.jsonl") if x["part"] == "round0"]
-    assert written and chain.fake.opened[-1].endswith("work.hsc")
+    events = [e["event"] for e in _log(chain.folder)]
+    assert "column_step" in events[: events.index("reset")]
+    assert chain.fake.opened[-1].endswith("work.hsc")
+    assert chain.fake.specs == round0["specs"]
+    assert chain.fake.values == round0["values"]
     resets = [e for e in _log(chain.folder) if e["event"] == "reset"]
-    assert [e["checkpoint"] for e in resets] == ["d0"]
+    assert [e["checkpoint"] for e in resets] == ["round0"]
+
+
+def test_the_stand_in_opens_a_file_as_the_save_that_wrote_it(tmp_path):
+    """Review T9-r, finding 7, read directly (the review of (p1) to (p3), finding 1): the
+    stand-in opens a file as the save that wrote it, not as the last save under the
+    file's path, so a checkpoint copied over the working case opens as the checkpoint."""
+    fake = FakeSpecFlowsheet()
+    first, work = tmp_path / "first.hsc", tmp_path / "work.hsc"
+    work.write_bytes(b"a stand-in case")
+    fake.open(str(work))
+    name = next(iter(fake.specs))
+    fake.values[("a stream", "a value")] = 1.0
+    fake.specs[name]["active"] = True
+    fake.save(str(first))
+    fake.values[("a stream", "a value")] = 2.0
+    fake.specs[name]["active"] = False
+    fake.save(str(work))
+    work.write_bytes(first.read_bytes())  # the reset's copy over the working case
+    fake.open(str(work))
+    assert fake.values[("a stream", "a value")] == 1.0
+    assert fake.specs[name]["active"] is True
 
 
 def test_with_free_rounds_off_the_fixed_menu_runs_with_the_agents_on(
@@ -2364,6 +2386,58 @@ def test_in_the_short_order_open_loop_fails_where_the_purity_goal_is_not_the_she
     assert verdict["passed"] is False and verdict["detail"]["solved"] is True
     assert verdict["detail"]["column_final_pair_active"] is True
     assert verdict["detail"]["column_purity_goal_is_sheet"] is False
+
+
+def test_the_save_fails_a_built_case_whose_column_has_no_active_purity_spec(
+    chain, monkeypatch
+):
+    """Amendment 82, 82.4, (p1): every part passed and the case's status reads
+    solved, but the column's purity specification is not active at the save (made
+    up: switched off behind the status read's back): the loop ends unsolved under
+    its own name, and no built case is saved."""
+
+    def at_save(lookup, plan):
+        chain.fake.specs["Benzene Purity"]["active"] = False
+        return None
+
+    monkeypatch.setattr(stg, "unsolved_at_save", at_save)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"], _log(chain.folder)[-6:]
+    out = next((chain.folder / "loop").glob("*/loop_result.json")).parent
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert result["solved"] is False
+    assert result["stop_reason"] == stg.PURITY_INACTIVE_AT_SAVE
+    # loop_end logs solved as the check at the save leaves it (82.4, item 8)
+    end = _loop_end(chain)
+    assert end["solved"] is False and end["stop_reason"] == stg.PURITY_INACTIVE_AT_SAVE
+    assert result["unsolved"]["purity_spec"] == "Benzene Purity"
+    assert "Benzene Purity" not in result["unsolved"]["active_specs"]
+    assert not (out / "built.hsc").exists()
+
+
+def test_the_purity_check_at_the_save_keeps_the_error_of_a_column_it_cannot_read():
+    """Amendment 82, 82.4, (p1), with the review of (p1) to (p3), note 3: the check at
+    the save reads the column's active specifications alone, so a column that cannot be
+    read fails it with the read's error, not as a column with none active (made-up
+    names)."""
+    case = SimpleNamespace(spec_names={"purity": "the purity"}, column="the column")
+
+    def column(*names):
+        return lambda kind, name: SimpleNamespace(
+            ActiveSpecifications=SimpleNamespace(Names=names)
+        )
+
+    def gone(kind, name):
+        raise RuntimeError("no column")
+
+    assert stg.purity_inactive_at_save(column("the purity", "other"), case) is None
+    assert stg.purity_inactive_at_save(column("other"), case) == {
+        "purity_spec": "the purity",
+        "active_specs": ["other"],
+    }
+    assert stg.purity_inactive_at_save(gone, case) == {
+        "read_error": "RuntimeError: no column"
+    }
 
 
 # -- the answers a run does not use (amendment 26, 26.4, items 7 and 8) --------------------

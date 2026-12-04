@@ -981,7 +981,8 @@ def test_a_build_whose_status_does_not_read_solved_at_the_end_is_not_saved(
 ):
     """Rule (amendment 74, 74.6, item 1): every part passed, but the case's own status,
     read just before the save, does not read solved: the build ends unsolved, with the
-    stop ``not_solved_at_save`` and what the status read, and no ``built.hsc``."""
+    stop ``not_solved_at_save`` and what the status read, and no ``built.hsc``; the
+    event ``loop_end`` logs that end (amendment 82, 82.4, item 8)."""
     seen = []
 
     def not_solved(lookup, plan):
@@ -998,7 +999,8 @@ def test_a_build_whose_status_does_not_read_solved_at_the_end_is_not_saved(
     assert result["unsolved"] == {"unknown_streams": ["a made-up stream"]}
     assert not (out / "built.hsc").exists()
     (end,) = _events(chain, "loop_end")
-    assert end["solved"] is True  # the parts' own view, kept in the event log
+    assert end["solved"] is False
+    assert end["stop_reason"] == loop_stage.NOT_SOLVED_AT_SAVE
 
 
 def test_the_status_at_the_save_is_none_when_solved_else_what_it_read(monkeypatch):
@@ -1058,6 +1060,10 @@ def test_a_column_feed_not_known_fails_the_column_part_by_its_name(chain, monkey
     ]
     result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
     assert not result["solved"] and not (out / "built.hsc").exists()
+    # the start rule's named stop is the column step's first in the part where the run
+    # ended (82.4, item 8; the review of (p4) to (p7), should-fix 4)
+    stop = result["unsolved"]["first_column_stop"]
+    assert (stop["code"], stop["part"]) == (loop_stage.COLUMN_FEED_UNKNOWN, "column")
 
 
 def _raises(error: Exception):
