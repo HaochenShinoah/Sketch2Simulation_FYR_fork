@@ -1140,6 +1140,94 @@ def test_a_mass_feed_is_converted_with_the_weights_read():
     assert stg.molar_feeds(case, molar, {}, helpers.STUB_CASE_BASIS, print) == []
 
 
+def _composition_entry(value, basis="mole"):
+    return {
+        "id": "c1",
+        "quantity": "composition",
+        "value": value,
+        "unit": "fraction",
+        "basis": basis,
+    }
+
+
+def test_a_composition_meets_the_case_names_before_a_mass_feed_is_converted():
+    """Review of daf0f909, should-fix 2: the molecular weights are read by the case's
+    names, which HYSYS may spell otherwise than the sheet, so a mass feed stopped with
+    no weight for its name. A composition's names are met to the case's order first (by
+    name, else by ``component_key``), in an entry that keeps its id, and the feed is
+    converted with the weights of those names."""
+    case = SimpleNamespace(
+        feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "BiPhenyl"]
+    )
+    by_slot = {
+        "F-1:molar_flow": {
+            "id": "f1",
+            "quantity": "flow",
+            "value": 100.0,
+            "unit": "kg/h",
+        },
+        "F-1:composition": _composition_entry({"Alpha": 0.5, "Biphenyl": 0.5}, "mass"),
+    }
+    events = []
+
+    def log(event, record):
+        events.append((event, record))
+
+    assert stg.feed_compositions(case, by_slot, log) == ["F-1:composition"]
+    comp = by_slot["F-1:composition"]
+    assert (comp["id"], comp["basis"]) == ("c1", "mass")
+    assert comp["value"] == {"Alpha": 0.5, "BiPhenyl": 0.5}
+    assert events == [
+        (
+            "composition_names",
+            {
+                "slots": ["F-1:composition"],
+                "entries": {"F-1:composition": {"Alpha": 0.5, "BiPhenyl": 0.5}},
+            },
+        )
+    ]
+    weights = {"Alpha": 10.0, "BiPhenyl": 40.0}
+    assert stg.molar_feeds(case, by_slot, weights, helpers.STUB_CASE_BASIS, log) == [
+        "F-1"
+    ]
+    comp = by_slot["F-1:composition"]
+    assert (comp["id"], comp["basis"]) == ("c1", "mole")
+    assert comp["value"] == pytest.approx({"Alpha": 0.8, "BiPhenyl": 0.2})
+    assert comp["converted"].startswith("its component names met to the case's order")
+    assert "; then case_basis.mass_to_molar_feed" in comp["converted"]
+
+
+def test_a_composition_named_as_the_case_names_it_is_left_as_it_is():
+    """The names of the case, a component at zero among them: the entry stays the same
+    object, and nothing is logged."""
+    case = SimpleNamespace(
+        feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "Beta"]
+    )
+    entry = _composition_entry({"Alpha": 1.0, "Beta": 0.0})
+    by_slot = {"F-1:composition": entry, "F-1:temperature": {"id": "t1", "value": 30.0}}
+    events = []
+    assert stg.feed_compositions(case, by_slot, lambda *e: events.append(e)) == []
+    assert by_slot["F-1:composition"] is entry and events == []
+
+
+def test_a_composition_that_names_a_component_the_case_lacks_stops_the_stage():
+    """Review of daf0f909, nit 4: an answer whose names meet no component of the case
+    gives no vector; the fallback left its slot to a question that a run with the agents
+    on did not stop for. The stage stops now, named, with a question, before the fill."""
+    case = SimpleNamespace(
+        feeds={"Feed Stream": "F-1"}, component_order=["Alpha", "Beta"]
+    )
+    by_slot = {"F-1:composition": _composition_entry({"Alpha": 0.4, "Gamma": 0.6})}
+    with pytest.raises(stg.LoopStop) as stop:
+        stg.feed_compositions(case, by_slot, print)
+    assert stop.value.code == "composition_names"
+    assert str(stop.value) == (
+        "the composition of 'F-1' (answer 'c1') gives no vector in the case's component"
+        " order: 'Gamma' meets no component of the case's order ['Alpha', 'Beta']"
+    )
+    assert [q["id"] for q in stop.value.questions] == ["q_F-1_composition_names"]
+
+
 # -- review 4 ----------------------------------------------------------------------------
 
 

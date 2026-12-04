@@ -1526,9 +1526,10 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
             UNITS, {"Cold A": "F-1"}, partial_condenser=False, spec_names={}
         )
     }
+    other = {**answer, "id": "a9", "value": {"Comp-A": 0.75, "Comp-B": 0.25}}
     world.engine.slots = fr.Slots(
         by_id,
-        cited={"answer": {"a4": answer}},
+        cited={"answer": {"a4": answer, "a9": other}},
         composition_order=("Comp-A", "Comp-B"),
         answers_by_slot={"F-1:composition": answer},
     )
@@ -1558,6 +1559,15 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
     assert check(source="answer", ref="a4", values=[0.75, 0.25])[1] == [
         "F-1:composition: the value does not equal answer 'a4' in ''" + note
     ]
+    # reviews of 7a63185 and daf0f909: every source is compared, a citation of another
+    # feed's answer among them, and a copy within the tolerance is the answer
+    conflict = (
+        "F-1:composition: answer 'a4' gives this slot's composition: cite it (source"
+        " 'answer') or give the same values" + note
+    )
+    assert check(source="rule", ref="x", values=[0.75, 0.25])[1] == [conflict]
+    assert check(source="answer", ref="a9", values=[0.75, 0.25])[1] == [conflict]
+    assert check(source="answer", ref="a4", values=[0.2500004, 0.7499996])[1] == []
     world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
     assert harness.made[-1]["prompt"]["composition_values_order"] == [
         "Comp-A",
