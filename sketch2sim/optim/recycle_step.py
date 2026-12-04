@@ -449,7 +449,8 @@ def _pass_rows(rows: Mapping[str, Mapping[str, str]]) -> tuple[float, float]:
 
 
 def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None = None, columns: int = 0,
-                             defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
+                             defaults: Mapping[str, Mapping[str, str]] | None = None, door_s: float | None = None,
+                             read_back_s: float | None = None) -> dict[str, Any]:
     """The deadline of each release and wait while a Recycle iterates: in its close, and in any later release before
     it has converged or stopped (a higher cap, a column's run, a pass of the reaction step's mode ``closed_loop``).
     HYSYS may make up to ``cap`` passes of the loop's units inside one release, so ``seconds`` is the cap (None: the
@@ -458,11 +459,16 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
     the seconds of the last release that solved them, the column and the beds), RECYCLE-PASS-MARGIN times that measure
     where that is longer (rule 24). Mode ``close`` makes up to ``waits`` = 2 + ``columns`` waits under it (the release,
     the wait after it, and one wait after each column's run, for ``columns`` columns of the D0 record) and up to
-    ``runs`` = ``columns`` runs of a column under it (amendment 87, 87.3), so a clock check before a close counts
-    ``close_s`` = (``waits`` + ``runs``) times ``seconds``, and before any other single release ``seconds``. Reads
-    nothing of HYSYS; a named stop (:class:`RecycleStepError`) where a cap or a measure is not a number above 0, or
-    ``columns`` not a whole number of at least 0. Returns ``seconds``, ``close_s``, ``waits``, ``runs``,
-    ``per_pass_s``, ``cap``, ``pass_s``, ``columns`` and ``rule``."""
+    ``runs`` = ``columns`` runs of a column under it (amendment 87, 87.3). Each stands under ``call_s``: ``seconds``,
+    or the door's own deadline where that is longer (``door_s``, the door's ``release_deadline_s`` when the close
+    starts: the close never lowers it); and the release's read-back of the close's writes has a deadline of the
+    door's own (``read_back_s``, the door's ``read_back_s``). So a clock check before a close counts ``close_s`` =
+    (``waits`` + ``runs``) times ``call_s``, plus ``read_back_s``: the close's whole wait where the door's two are
+    given (the review of 87.3, low 1); before any other single release ``call_s``. Reads nothing of HYSYS; a named
+    stop (:class:`RecycleStepError`) where a cap, a measure or ``door_s`` is not a number above 0, ``read_back_s``
+    not a number of at least 0, or ``columns`` not a whole number of at least 0. Returns ``seconds``, ``call_s``,
+    ``close_s``, ``waits``, ``runs``, ``read_back_s``, ``per_pass_s``, ``cap``, ``pass_s``, ``columns`` and
+    ``rule``."""
     rows = load_defaults() if defaults is None else defaults
     per_pass, margin = _pass_rows(rows)
     if cap is None:
@@ -474,13 +480,20 @@ def recycle_release_deadline(cap: float | None = None, *, pass_s: float | None =
         problems.append(f"pass_s: {pass_s!r} is not a number of seconds above 0")
     if not (isinstance(columns, int) and not isinstance(columns, bool) and columns >= 0):
         problems.append(f"columns: {columns!r} is not a whole number of at least 0")
+    if door_s is not None and not (_finite(door_s) and door_s > 0):
+        problems.append(f"door_s: {door_s!r} is not a number of seconds above 0")
+    if read_back_s is not None and not (_finite(read_back_s) and read_back_s >= 0):
+        problems.append(f"read_back_s: {read_back_s!r} is not a number of seconds of at least 0")
     if problems:
         raise RecycleStepError(*problems)
     if pass_s is not None:
         per_pass = max(per_pass, margin * float(pass_s))
     seconds = float(cap) * per_pass
-    return {"seconds": seconds, "close_s": (2 + 2 * columns) * seconds, "waits": 2 + columns, "runs": columns,
-            "per_pass_s": per_pass, "cap": float(cap), "pass_s": pass_s, "columns": columns, "rule": DEADLINE_RULE}
+    call_s = seconds if door_s is None else max(seconds, float(door_s))  # the close never lowers the door's own
+    back = None if read_back_s is None else float(read_back_s)
+    return {"seconds": seconds, "call_s": call_s, "close_s": (2 + 2 * columns) * call_s + (back or 0.0),
+            "waits": 2 + columns, "runs": columns, "read_back_s": back, "per_pass_s": per_pass, "cap": float(cap),
+            "pass_s": pass_s, "columns": columns, "rule": DEADLINE_RULE}
 
 
 @contextmanager
@@ -506,23 +519,32 @@ def raised_release_deadline(door: Any, seconds: float) -> Iterator[dict[str, Any
         door.release_deadline_s = before
 
 
+def _session_deadline_s(block: Any) -> float | None:
+    """The seconds under which :func:`_under_session_deadline` runs a call made now: the door's release deadline as
+    it stands (``door.release_deadline_s``, which mode ``close`` has raised by :func:`raised_release_deadline`), where
+    the door has a session deadline (``door.session.deadline``) and that release deadline is a finite number above 0;
+    else None, and the call runs unbounded (a stand-in). The record of a column's run names it (``run_deadline_s``,
+    the review of 87.3, low 2)."""
+    door = getattr(block, "door", None)
+    if not callable(getattr(getattr(door, "session", None), "deadline", None)):
+        return None
+    seconds = getattr(door, "release_deadline_s", None)
+    return float(seconds) if _finite(seconds) and seconds > 0 else None
+
+
 def _under_session_deadline(block: Any, fn: Callable[[], Any]) -> Callable[[], Any]:
     """``fn`` run under the deadline in effect, through the session's own deadline (``door.session.deadline``: past
-    it the session ends its own HYSYS, and the call ends in ``SessionTimeout``): the door's release deadline as it
-    stands when the call starts (``door.release_deadline_s``, which mode ``close`` has raised by
-    :func:`raised_release_deadline`). For a call that HYSYS may answer only once the Recycle's passes have run, a
-    column's own run inside the close (amendment 87, 87.3): bounded as a release is, not by the wall alone. Where the
-    door has no session deadline, or no finite deadline above 0 (a stand-in), ``fn`` runs as it is."""
-    door = getattr(block, "door", None)
-    deadline = getattr(getattr(door, "session", None), "deadline", None)
-    if not callable(deadline):
-        return fn
+    it the session ends its own HYSYS, and the call ends in a fatal ``SessionTimeout``, or in a fatal ``SessionError``
+    where the end of its HYSYS cannot be confirmed), at the seconds of :func:`_session_deadline_s` when the call
+    starts. For a call that HYSYS may answer only once the Recycle's passes have run, a column's own run inside the
+    close (amendment 87, 87.3): bounded as a release is, not by the wall alone. Where :func:`_session_deadline_s`
+    gives None, ``fn`` runs as it is."""
 
     def bounded() -> Any:
-        seconds = getattr(door, "release_deadline_s", None)
-        if not (_finite(seconds) and seconds > 0):
+        seconds = _session_deadline_s(block)
+        if seconds is None:
             return fn()
-        with deadline(float(seconds)):
+        with block.door.session.deadline(seconds):
             return fn()
 
     return bounded
@@ -824,8 +846,11 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
     :func:`raised_release_deadline`, never under less than the door's own: a caller that has measured a pass raises
     the door's deadline around the call, and the longer one holds. A column's own run stands under the same deadline,
     through the session's (:func:`_under_session_deadline`, amendment 87, 87.3): HYSYS may answer it only once the
-    Recycle's passes have run, and past the deadline the session ends its own HYSYS (a fatal ``SessionTimeout``). The
-    record's ``release_deadline`` says which deadline was in effect, also after an error."""
+    Recycle's passes have run, and past the deadline the session ends its own HYSYS (a fatal ``SessionTimeout``; a
+    fatal ``SessionError`` where the end of its HYSYS cannot be confirmed). The record's ``release_deadline`` says
+    which deadline was in effect, also after an error, and its ``close_s`` the close's whole wait with the door's
+    own deadline and read-back; each tested column's ``run_deadline_s`` says the seconds its run stood under (None:
+    no run, or a door without a session deadline)."""
     begun = clock()
     record = _record("close", params)
     rows = load_defaults() if defaults is None else defaults
@@ -838,10 +863,15 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
     uid = str(params["recycle"])
     places = recycles(d0_record)
     name = places[uid]["hysys_name"]
-    # the deadline for the cap to be written (check_params has checked the cap, or the row, and the pass rows)
+    # the deadline for the cap to be written (check_params has checked the cap, or the row, and the pass rows), and
+    # the close's whole wait with the door's own two deadlines where it gives them (the review of 87.3, low 1)
+    door = getattr(block, "door", None)
+    own, back = getattr(door, "release_deadline_s", None), getattr(door, "read_back_s", None)
     deadline = record["release_deadline"] = recycle_release_deadline(
-        params.get("max_iterations"), columns=len(columns(d0_record)), defaults=rows)
-    with raised_release_deadline(getattr(block, "door", None), deadline["seconds"]) as in_effect:
+        params.get("max_iterations"), columns=len(columns(d0_record)), defaults=rows,
+        door_s=float(own) if _finite(own) and own > 0 else None,
+        read_back_s=float(back) if _finite(back) and back >= 0 else None)
+    with raised_release_deadline(door, deadline["seconds"]) as in_effect:
         deadline.update(in_effect)
         _close(record, io, op_name=name, uid=uid, places=places, d0_record=d0_record, params=params, rows=rows,
                block=block)
@@ -894,14 +924,17 @@ def _close(record: dict[str, Any], io: _Calls, *, op_name: str, uid: str, places
             converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
             runs = 0
             idle_after_run = None
+            run_deadline_s = None  # the seconds the run stood under; None: no run, or a door without the deadline
             if not converged:  # the run may start the Recycle's passes again: it and its wait under the same deadline
+                run_deadline_s = _session_deadline_s(block)  # the review of 87.3, low 2: the record says it
                 run = _under_session_deadline(block, lambda f=cf: f.Run())  # amendment 87, 87.3
                 io.call("column_flowsheet.Run.call.2", run, name=column)
                 runs = 1
                 idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged,
                                          name=column))
-            tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run}
+            tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run,
+                              "run_deadline_s": run_deadline_s}
         end = io.recycle_state(op, name)
         iterations = _known(_unpack(io.call("recycle.IterationNumberValue.get", lambda: op.IterationNumberValue, name=name)))
         cap = _known(_unpack(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name)))
