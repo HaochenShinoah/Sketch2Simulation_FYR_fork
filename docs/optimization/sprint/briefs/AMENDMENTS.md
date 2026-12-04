@@ -6580,3 +6580,103 @@ Written by the advising session on machine A. Sources: B-S1's note at 677244a (t
 ### 86.4 The bench resume
 
 It runs since 10:01:14 on machine A. At 10:09 A-S1 read 225 rows in the ledger, the newest three rows of the last phase converged in 10 to 15 s each. So the run may end well before the 2.5 hours of 84.4, and the hold on pytest on machine A with it. A-S1 reports at the end; the hold stands until its marker is gone.
+
+## 87. Friday 4 December, 11:23: THE FIFTH TRY OF WHOLE cs4 RUNS SINCE 10:40:31 (9824c1c); THE SUITE RUNNER'S ENTRIES ON 9824c1c AND b40eb5d ARE CLEAN; MY READERS ON b40eb5d: NO BLOCKER; THE NIGHT BUILD bdf773f IS PUSHED: b40eb5d WITH B-S1'S (p1) TO (p7), R-S1'S CAP ON A BED'S VOLUME AND ITS PLATEAU RULE: THE BUILD FOR THE TRY AFTER THE FIFTH, ONCE READ
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/c-suites` at 87e7bad8; B-S1's note at 2eb00c0 (the fifth try's start; BUILD REQUEST of 10:39); two readers of mine with a skeptic each on b40eb5d against 9824c1c; A-S3's lines of about 10:05 and 10:50; R-S1's lines of 10:40 and 11:18. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 87.1 The suite runner's entries, and the fifth try
+
+1. 9824c1c (09:40:12 to 10:28:29 on machine C): 10772 passed, 123 failed, 6 skipped, 6 errors; against cb9f1fd and against da2e270 no new failure, no new error, none gone, none changed.
+2. b40eb5d (10:29:03 to 11:16:47): 10804 passed, 123 failed, 6 skipped, 6 errors; against 9824c1c no new failure, no new error, none gone, none changed. This was the first test run of R-S1's (q2) and its stop for a case without beds, of A-S1's carry of the withheld count, and of eight of A-S3's test files.
+3. B-S1 started the fifth try at 10:40:31 from 9824c1c on the three conditions of 85.1, item 2.
+
+### 87.2 My readers on b40eb5d: no blocker
+
+1. (q1) does what its lines say. The two closes that passed are unchanged; the old deadline is set back on every exit; a timeout inside is still fatal and the record names the deadline in effect.
+2. With A-S3's piece, the search that ended this morning at A4's stop ends at the engine's budget stop, and F1, F2 and A3 follow.
+3. b40eb5d may be the build of a development search on the bench with the agents on, on machine A, after A-S1's resume has ended and on a line of mine. It holds A-S1's proposal (A): the profile of no run of record before Haochen's word.
+
+### 87.3 Orders from this reading
+
+- B-S1, after (r1) to (r5) of 85.3, as one piece "the deadlines while a Recycle iterates": the door gets a `time_left` that never raises (until then R-S1's (q2) does nothing); the raised deadline of 85.4 stands around a change of a Recycle's cap, around the trials of `reaction_closed`, and around every builder write or column call made while a Recycle iterates; the clock check before a close counts the close's whole wait, not one door block; a check that no close runs inside a shorter deadline of the session. None of it holds a try on the bench: the fourth try's longest release took 38.1 s.
+- R-S1: the column's own run inside the close stands under the deadline in effect.
+- A-S3, by message at about 10:32 and 10:55, RULED: at a cluster, stop is on A4's menu only where the cluster is decided at a live search request of a phase before the last one; it is withheld in the last phase, at a check request and at a replayed request of a resume, and the logged reason names which. This replaces the rule by stored rows of 911507a, which does not close the resume's edge. The prompt sentence says the rule in plain words and is true in every case.
+- A-S1, may follow: the summary says that the count of withheld stops counts menus, not answers of the model that were refused.
+- For Haochen, with the choice of the cure (84.4): at a crash in the last phase stop stays on the menu, and in a try of record a crash that gets no decision from the model still ends the run with no verified front. A-S3's note gives the two options in six lines.
+
+### 87.4 The night build bdf773f
+
+1. Cut in `C:\work\wt_int_gen` on b40eb5d, committed at 11:20:34 and pushed at 11:21:10; the suite runner was idle and takes it at its next look. 483 Python files compiled in memory, no conflict marker, no watched file; 16 files under `sketch2sim`, `tools` and `tests` differ from b40eb5d.
+2. It holds: B-S1's 39d4148a, (p1) to (p7) of 82.4 with the pieces of its item 8 (BUILD REQUEST of 10:39; tested on machine B); R-S1's cap on a bed's volume (a288b2b, 780f956) and the plateau that `conversion_levelling_off` now requires (d74d23f, 84825c2), both pushed without a test run on machine A; A-S3's 911507a, whose rule is replaced by the ruling of 87.3 in a later build.
+3. IT IS THE BUILD FOR THE TRY AFTER THE FIFTH (86.2, item 3). That try starts without a further amendment (the exception of amendment 54) when all four hold: the fifth try has ended and its first reading stands in B-S1's note; the runner's entry on bdf773f is complete and names no failed and no erring test beyond its entry on da2e270; my readers' verdict on bdf773f is in an amendment and names no blocker (three readers read it now: (p1) to (p3), (p4) to (p7), R-S1's two rules); no later amendment holds it.
+4. Not in it: (r1) to (r5), the ruling of 87.3 for A4, R-S1's log line for the chosen fresh feed, C-R's two changes of the chain.
+
+### 87.5 Usage
+
+77 per cent of the week at 11:20 (74 at 10:05): about 2.5 points an hour. The guard of `TIMELINE.md`, section 3, point 6, stands: 88 per cent at about 15:45 at this rate. Every session keeps its RESUME block current.
+
+## 88. Friday 4 December, 11:34: MY READERS ON THE NIGHT BUILD bdf773f: NO PATH TO A FALSE PASS, BUT ONE RISK THAT A PART WHICH PASSES TODAY FAILS: R-S1'S CAP ON A BED'S VOLUME LIES BELOW WHAT THE BENCH'S OWN BED SEARCH NEEDED; THE TRY AFTER THE FIFTH STARTS FROM bdf773f ONLY AFTER ONE READING BY B-S1 (88.2), OTHERWISE FROM THE BUILD WITH THE CORRECTED ROW
+
+Written by the advising session on machine A. Sources: three readers of mine with a skeptic each on bdf773f against b40eb5d (read only; code as git objects; the third try's committed log); R-S1's line of about 11:25. This amendment is the readers' verdict that 87.4, item 3, asks for. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 88.1 The verdict on bdf773f
+
+1. (p1) to (p3): no path to a false pass was found. Every part after `column_final` takes the column's whole test against the sheet's purity; the checks at the save stop on an inactive purity specification and on a Recycle that is open or ignored; the builder cannot write the purity goal; every reset, the builder's and the code's, goes to the last saved checkpoint. None of the seven parts that pass by rule touches the changed code.
+2. (p4) to (p7) with item 8: they do what their lines say, with two pieces half done ((p5) is help text only; (p7) is a clause in `builder.md` only, the test of `reaction_closed` is unchanged).
+3. R-S1's plateau rule changes no verdict on the bench and cannot make a bed pass.
+4. THE RISK, confirmed by the skeptic: the cap on a bed's volume (the row BED-VOLUME-MAX-RATIO, 4096, twelve doublings from a search's start). In the third try the second bed's search at `reaction_resize` made 15 trials after its start, all doublings, before it ended and the bed was met short of its band. With the cap that search ends after twelve doublings by the name `volume_cap`; where the first trial near the best lies past the tenth doubling the bed is not met, and `reaction_resize`, which passed by rule in the third and fourth try, goes to free rounds. The row lies below a measured need, against rule 24.
+
+### 88.2 The try after the fifth
+
+1. The four conditions of 87.4, item 3, stand; this amendment is the third of them, WITH ONE MORE CONDITION: before the start B-S1 reads, in the step record of `reaction_resize` of the fourth or the fifth try's run folder, for each bed, how many trials its search made and at which doubling the first trial within the rule's 1 K of the best exit lies, and writes both counts into its note (counts only).
+2. If that doubling is ten or lower for every bed, the cap changes nothing on the bench, and the try starts from bdf773f on the four conditions.
+3. Otherwise the try waits for the night build that holds R-S1's corrected row (88.3) and for the suite runner's entry on it; no further reading of mine is needed for that one row.
+4. In that try B-S1 watches `column_final`: (p3) takes away the reset to the checkpoint of `column_start` that the builder used in the third and fourth try; if the ramp stops, calling both halves is the only way back. That ends in a stop, never in a pass.
+
+### 88.3 Orders
+
+- R-S1, now (by message at about 11:35): the row is raised so that a search from its start may make at least 17 doublings (three times the measured ratio), with that measure named in the row's reasoning; one commit. Every new row says which measure it is three times of.
+- R-S1's ref for a seed taken from a fresh feed upstream stands as built (cfc2cf1): a ref's first part is the rule's name, a later part may name the object chosen. The sentence of `STRUCTURE.md`, section 7, waits for Haochen's word.
+- B-S1, with (r1) to (r5): from `column_final` on, a call of the step `column` without `half` runs the final half alone where the column reads converged on the final pair, and both halves otherwise (today's default can throw away a converged final column); `reaction_closed` passes only where the part's last action is a reaction call, in code and not in the prompt alone (today it can pass on an old reaction record after the fixed menu has raised a cap), and its test also reads whether a Recycle is ignored; the reset's bullet in `builder.md` says again that the answer names the checkpoint; the volume that R-S1's cap is counted from is handed to the later reaction parts.
+- May follow: (p5) in the step's result, not in the help text alone.
+
+## 89. Friday 4 December, 11:47: THE FIFTH TRY OF WHOLE cs4 (9824c1c, MACHINE B, 10:40:31 TO 11:28:02) ENDED UNSOLVED AT `reaction_closed`, THE LAST OF TEN PARTS, ON THE LIMIT OF 40 MODEL CALLS; THE CAUSE IS THE COLUMN'S WAY TO THE SHEET'S PURITY (THE RAMP'S FIRST STEP FAILED 15 OF 15 TIMES ON THE RULE'S FINAL PAIR), NOT A DEADLINE AND NOT THE BEDS; RULINGS ON B-S1'S REQUEST 15 (QUESTION A: YES; THE FIELD: YES; THE HALVED STEP: YES, NOW) AND TWO ORDERS MORE (THE PURITY PAIRS IN THE BRIEF'S ORDER; THE RULE'S SEQUENCE AT `reaction_closed`); THE SIXTH TRY MAY START FROM bdf773f AS A TEST OF THAT BUILD, THE CURE COMES WITH THE BUILD AFTER IT
+
+Written by the advising session on machine A. Sources: B-S1's note at c4a2d1ca (the line FIFTH TRY and request 15; its first reading of 11:34), read as a git object; the column step's code at bdf773f (`ramp_goals`, `plan_ramp`, `templates.SPEC_PAIRS`, `stage.FINAL_PAIR`). No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 89.1 The fifth try, read
+
+1. Nine of the ten parts passed: the seven early ones at their fixed actions, `column_final` in free round 10, `recycle:RCY-2` at its fixed action with one short release. The run ended at `reaction_closed` with 40 of 40 model calls used (`limit_reached`), the stage `loop` at 45.8 of its 90 minutes. No release ran past its deadline (the longest 71.5 s, in `reaction_closed`). The forecast of an end at the close of the Recycle through the column has now failed twice; (q1) stays as the general rule, and no order rests on that forecast any more.
+2. No false pass: at the end the case's status read solved and the three Recycles had converged, but the column held a purity goal above the sheet's and the last action was a call of `column`; the test of `reaction_closed` refused it. Gate NG5 is not read from this try.
+3. The ramp ran on HYSYS in 19 calls. Its read of the purity (18 times on the inactive specification) gave a fraction each time, and the switch at the read converged in all 19: the read that 85.2 named as unprobed holds on HYSYS, and B-S1 enters it in its registry by its own rule. Each read lay above the sheet's purity.
+4. On the rule's final pair (purity with reflux ratio) the ramp's first step failed in 15 of 15 ramps. On purity with the distillate rate held, which the builder named, one ramp of four reached the sheet's purity (`column_final` passed on it), two stopped at their second step, one at its first.
+5. Both cases of (r1) occurred: the fixed action of `column_final` met a column that had not converged since `reaction_resize`, skipped the ramp and jumped; three stops whose set back did not converge carried no `case_changed`.
+6. At `reaction_closed` the fixed action met both beds and left the column and RCY-2 unconverged. Of 28 free rounds, 21 were calls of `column`, 3 of `reaction` and 4 resets (two behind the last passed part, which (p3) refuses). In nine of the 21 the start half did not converge; no ramp in the closed loop reached the sheet's purity.
+
+### 89.2 What it means
+
+The last two parts of the bench fail on one thing: the column's way from its converged start to the sheet's purity, first in the open loop (ten free rounds at `column_final`), then again each time the closed loop changes the column's feed (`reaction_closed`). The call limit ended the run, but the rounds repeated one failing step; more calls would not have cured it, and bdf773f does not change that step. The cure belongs in the rule's own calls, so that the model is asked only where the rules have ended.
+
+### 89.3 Rulings on request 15 and orders for B-S1 (all general; no value of the bench in code)
+
+1. Question A: YES. Where the column has not converged, the rule's calls (the fixed action of `column_final`, the fixed menu's reset-and-run and its raise) take `both` on the start half's last parameters. Read with 88.3: after `column_final` has passed, a rule's call or a call without `half` runs the final half alone only where the column reads converged on a pair that holds the purity.
+2. Question B: YES, the field `beds_off_band` of `loop_result.json` is built with (r4). The sentence of `STRUCTURE.md`, 4.6, waits for Haochen's word with the other page patches; until then this item is the field's source, and the stage's test of the fields names it from here.
+3. THE HALVED STEP (85.3's "may follow"): YES, now. A step of the ramp that does not converge is set back and tried again at half its distance in the ramp's own measure (the logarithm of the impurity), up to a count of halvings held by a new row of `defaults.csv`; after a halved step has converged the ramp goes on toward the sheet's purity; the stop by `purity_ramp_stopped` comes only where the last halving has failed. The row is an operational limit; once the bench's need is measured it is at least three times that need and its reasoning names the measure (rule 24).
+4. THE PURITY PAIRS IN THE BRIEF'S ORDER (new). `templates.SPEC_PAIRS` holds the order in which the brief's step 7 switches the purity pairs, but no rule's call uses it: the stage holds one final pair. Order: where the ramp on a purity pair has stopped short of the sheet's purity after its halvings, a rule's call does not end there. It sets the column back on the start pair, converges it, and takes the next purity pair of that order whose held goal the rule knows (the reflux ratio and the distillate rate are goals of the start pair; purity with recovery joins the order when the read of its goal on the converged column is verified by B-S1's own rule). The call ends with the first pair whose ramp reaches the sheet's purity, or by the true name after the last pair. The record names each pair tried and how far its ramp got. A pair that the builder names in a free round is taken as today. No test changes: every part still takes the column's whole test against the sheet's purity, whichever pair holds it.
+5. THE RULE'S SEQUENCE AT `reaction_closed` (new). Where the part's fixed action has met the beds and its test then reads a column that is unconverged or off the sheet's purity, the fixed menu makes, before any free round: the column step by item 1, then the reaction step again, so that a reaction call comes last; at most a small count of such pairs of calls, held by a row. It ends by the part's own test and never passes on anything else. Where the start half does not converge in the closed loop, the menu's reset to the last passed part's checkpoint comes first.
+6. TO MEASURE ON HYSYS BEFORE ITEM 5 IS RELIED ON. B-S1's choice of means: a reviewed probe on a copy of a checkpoint of a try, the agents off; if it cannot be written and reviewed in about 45 minutes, the next try measures it instead. (m1) In the closed loop, which purity pair's ramp, with the halved step, reaches the sheet's purity. (m2) With the column at the sheet's purity in the closed loop, whether a reaction call leaves the column and its Recycle converged, by the specification held beside the purity (the distillate rate; the reflux ratio, taken by a swap at the value the converged column reads, which leaves the column's state as it is). (m2) is the first of the two. What it decides: if the column falls only where a product flow is held (the loop changes the column's feed, and a held flow may stop being reachable), B-S1 proposes the swap as a rule in its note, to be made after the ramp has reached the sheet's purity on a pair that holds a flow; if the Recycle through the column closes only where a flow is held, the pair stays and item 5's sequence is the rule. I do not know which of the two holds; the measure decides, and nothing of this item is built on my word alone.
+7. The order of work: (r1) to (r5) with items 1 and 2 land first, as B-S1's BUILD REQUEST says; items 3 and 4 next; item 5 after (m2) or with the next try's reading. The pieces of 87.3 (the deadlines while a Recycle iterates) and those of 88.3 other than the default half come after these.
+
+### 89.4 The sixth try and the seventh
+
+1. Request 15, item (6): the sixth try does not wait for (r1) to (r5). It starts from bdf773f when the conditions of 87.4, item 3, and of 88.2 hold (the runner's entry on bdf773f, due at about 12:15; B-S1's reading of the bed searches with ten or lower for every bed). It is a test of that build on HYSYS ((p1) to (p7), R-S1's two rules, the builder with (p7)'s clause), not the cure: expect its end at `reaction_closed` unless the builder names the pair with the distillate rate held and its ramps get through. While it runs, B-S1 and its helpers write the pieces of 89.3; its checkpoints serve the probe of item 6.
+2. Where the reading of 88.2 says above ten, no try starts from bdf773f, and the next try is the one of item 3.
+3. The try after that starts from the night build that holds (r1) to (r5), items 1 to 4 of 89.3, R-S1's corrected row (88.3) and A-S3's allow rule, on the usual conditions: the runner's entry on it clean against da2e270, my readers' verdict on it in an amendment, no later amendment holding it. I cut that build when B-S1's BUILD REQUEST for these pieces stands in its note.
+
+### 89.5 The other streams
+
+- A-S3: the allow rule of 87.3 is pushed (03fead3, under the block "Pushed without a test run on machine A"); it goes into the next build and replaces the rule by stored rows. Its test run on machine A waits for the marker.
+- R-S1: the corrected row of 88.3 is still owed. This try asks nothing new of R-S1: no release ran past a deadline, and both beds were met at every call of the reaction step in the closed loop.
+- B-S2 and A-S1, one question, by message: whether anything after the build stage (A1's variables, the search's writes, the cost of the column) takes for granted that the built case's column holds purity with reflux ratio; in the fifth try `column_final` passed on purity with the distillate rate held, and `loop_result.json` names the pair (`active_pair`).
+- Usage on machine A's account: 79 % at 11:43. From 88 % P-S1 and A-S2 pause at a step boundary; from 92 % every session of machine A pauses with its RESUME block written (`TIMELINE.md`, section 3, point 6). Until Haochen has answered on the accounts, a session of machine A starts one review agent for a piece, as `RULES.md`, section 9, asks, and no more.
