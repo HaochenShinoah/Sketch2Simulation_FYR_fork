@@ -618,7 +618,8 @@ class FreeRounds:
                 problems += more
                 if item is not None:
                     problems += [
-                        f"{item.proposal.slot}: {p}" for p in self.door.problems(item)
+                        f"{item.proposal.slot}: {p}"
+                        for p in self.door.problems(item, read_case=False)
                     ]
                     if (
                         entry.get("source") in ("llm", "repair")

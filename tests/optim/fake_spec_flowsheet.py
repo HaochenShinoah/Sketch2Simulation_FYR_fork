@@ -259,7 +259,9 @@ class Flash(Unit):
 
 
 class Tee(Unit):
-    """A tee (``teeop``): ``FeedStream``, ``Products.Add``, ``SplitsValue``."""
+    """A tee (``teeop``): ``FeedStream``, ``Products.Add``, ``AttachedProducts.Names``
+    (its products in the order of ``Products.Add``, registry
+    ``unit_operation.AttachedProducts.Names.get``), ``SplitsValue``."""
 
     _kind = "tee"
 
@@ -267,6 +269,16 @@ class Tee(Unit):
     def Products(self) -> _Ports:  # noqa: N802
         self._enter("Products")
         return self._child(_Ports, f"{self._name}.Products")
+
+    @property
+    def AttachedProducts(self) -> Named:  # noqa: N802
+        self._enter("AttachedProducts")
+        ports = self._backend.units[self._name]["ports"]
+        return self._child(
+            Named,
+            f"{self._name}.AttachedProducts",
+            names=lambda: list(ports.get("Products", ())),
+        )
 
     @property
     def SplitsValue(self) -> tuple:  # noqa: N802
