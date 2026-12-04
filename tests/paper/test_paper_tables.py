@@ -520,10 +520,11 @@ def test_the_handbook_table_notes_and_problems(tmp_path, monkeypatch, capsys):
 def test_a_failed_retrieval_is_read_by_its_error_class(tmp_path, monkeypatch, capsys):
     """Amendment 123, 123.3 (a): the record of ``_harness.failed_retrieval`` has a retrieval's keys
     (a list of ids among them) and the key ``error_class``; its call ran with no card, so every
-    card its answer names was not shown. Where a failed record holds seqs or a card file's digest
-    (a shape that the contract leaves open), they are read. A call site that fails after the tool
-    logged its lines passes a record with no seqs, so those lines stand in no call record, and the
-    cards they returned are counted by stage although the call showed none of them."""
+    card its answer names was not shown. Where a failed record holds seqs or a card file's digest,
+    they are read. A failed record with no seqs (c4: its call site failed after the tool logged its
+    lines, as a build before B-S2's 263ae15a records it) leaves those lines in no call record, which
+    the note counts, and the cards they returned are counted by stage although the call showed none
+    of them."""
     monkeypatch.setattr(pt, "_git_bytes", _Git({}))  # no version in git
     chain = make_chain_run(tmp_path / "chains")
     _record(chain, "reviewer", "c1", answer={"remarks": [{"cards": ["XX-09"]}]},
@@ -546,4 +547,51 @@ def test_a_failed_retrieval_is_read_by_its_error_class(tmp_path, monkeypatch, ca
     assert (row["card_file_sha256"], row["cards_in_file"]) == ("f" * 64, "not found")  # from the failed record c1
     assert (row["retrievals"], row["retrievals_exact_only"], row["returned_exact"]) == ("4", "4", "2")
     assert row["note"] == "1 line(s) of the log in no call record"  # seq 3; c1's seq 2 is read; c5 counts as failed, not unsent
+    capsys.readouterr()
+
+
+def test_both_kinds_of_failed_retrieval_the_kept_seqs_and_a1s_shown_rows(tmp_path, monkeypatch, capsys):
+    """The advising session's ruling of Fri 4 Dec, 20:49, and amendment 128, 128.5, items 2 and 3.
+    An unexpected error of K-S1's tool outside its stage 2, which the tool absorbs, gives a record
+    with mode ``exact_only``, an ``error_class``, its seqs and the card file's SHA-256 where the
+    file had loaded (k1), and the table counts it as a failed retrieval beside the harness's (h1).
+    From B-S2's 263ae15a on, a failed record keeps the seqs of a retrieval that had returned before
+    the exception at the call site (h1), so every line of the log stands in a call record and the
+    note counts none. A retrieval with an empty list of ids and no ``error_class`` is a call that
+    showed no card, not a failed one (e1). A1's ids include the returned cards that stand as
+    handbook rows shown (XX-03 here), and they count as shown. The notes say all three."""
+    given = tmp_path / "cardfiles" / "handbook_cards.csv"
+    given.parent.mkdir()
+    given.write_bytes(_cards(3))
+    sha = hashlib.sha256(_cards(3)).hexdigest()
+    monkeypatch.setattr(pt, "_git_bytes", _Git({}))
+    chain = make_chain_run(tmp_path / "chains")
+    _record(chain, "reviewer", "k1", retrievals={**_retrieved([1], [], sha), "error_class": "ValueError"})
+    _record(chain, "reviewer", "h1", answer={"remarks": [{"cards": ["XX-01"]}]},
+            retrievals={**_retrieved([2], [], None), "error_class": "KeyError"})
+    _record(chain, "reviewer", "e1", retrievals=_retrieved([3], [], sha))
+    _record(chain, "A1", "a1", answer={"variables": [{"name": "v1", "cards": ["XX-02"]}]},
+            retrievals=_retrieved([4], ["XX-02", "XX-03"], sha, "embedding"))
+    _handbook_log(chain, [_line(1, "reviewer", "exact_only", sha=sha),
+                          _line(2, "reviewer", "exact_only", [("XX-01", "exact")], sha),
+                          _line(3, "reviewer", "exact_only", sha=sha),
+                          _line(4, "a1", "embedding", [("XX-02", "nearest"), ("XX-03", "nearest")], sha)])
+    out = tmp_path / "tables"
+    argv = ["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none", "--card-file", str(given)]
+    assert pt.main(argv) == 0, capsys.readouterr()
+    by = {r["agent"]: r for r in _rows(out / "handbook.csv")}
+    assert set(by) == {"reviewer", "a1"}
+    reviewer, a1 = by["reviewer"], by["a1"]
+    assert (reviewer["calls_with_cards"], reviewer["calls_retrieval_failed"]) == ("3", "2")  # k1 and h1, not e1
+    assert (reviewer["cards_shown"], reviewer["cards_named"], reviewer["named_not_shown"]) == ("0", "1", "1")  # h1's XX-01
+    assert (reviewer["card_file_sha256"], reviewer["cards_in_file"]) == (sha, "3")
+    assert (reviewer["retrievals"], reviewer["returned_exact"], reviewer["note"]) == ("3", "1", "")  # seqs 1 to 3 kept
+    assert (a1["cards_shown"], a1["cards_shown_distinct"], a1["returned_nearest"]) == ("2", "2", "2")
+    assert (a1["cards_named"], a1["named_not_shown"], a1["note"]) == ("1", "0", "")
+    notes = " ".join(pt.HANDBOOK_NOTES)
+    assert "an unexpected error of the tool outside its stage 2, which the tool absorbs (mode exact_only, an error_class" in notes
+    assert "A failure of the tool's stage 2 gives exact_only with the exact cards and no error_class" in notes
+    assert "From B-S2's 263ae15a on, a failed record keeps the seqs of a retrieval that had returned" in notes
+    assert "A1's ids include the returned cards that stand as handbook rows shown" in notes
+    assert "outside its stage 2" in pt.__doc__ and "From B-S2's 263ae15a on" in pt.__doc__
     capsys.readouterr()
