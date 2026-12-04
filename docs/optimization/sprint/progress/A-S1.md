@@ -1,5 +1,97 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## The resume of the bench search with `--a4-max-calls 4`: PREPARED, NOT STARTED (the advising session's message read before 09:33, items 1 to 5; Fri 4 Dec, written from 09:38 by the clock; read only: `run_search.py` and `monitor.py` at d84b70b8, the code that ran, `record_check.py` at A-S1's tip, and the run's records; one resume script and one waiter written outside the repository; NOTHING STARTED ON HYSYS: the start waits for the advising session's word, after its suite ends at about 09:58)
+
+**ITEM 3: THE RESUME ACCEPTS THE FLAG (read in code at d84b70b8).**
+1. The launcher compares only its pin on a resume, `launcher_search.json` (`run_search.py` 2008 to 2031). The pin holds the arm, the seed, the SHA-256 of the base and of the plain base, the LHS budget and the densify key.
+   - A4's caps are not in the pin, and `--a4-max-calls` is not an `--optimizer` override.
+   - The command is recorded in the invocation (1956) and never compared.
+   - The search's identity (`e1.search_identity`, 1991) is made from the base's manifest, the workbook and the resolved settings, and A4's caps are in none of them. So the resume finds the same search, a9b3bde3. A changed `--optimizer` value, by contrast, would change the resolved settings.
+2. The flag goes into `monitor.A4Settings(max_calls=4)` (from 1707), which takes any whole number of at least 1, and then to the observer (2284 to 2302).
+3. The observer rebuilds its calls from `a4_events.jsonl` (`monitor.py` 799 to 812). The file holds four lines `decision` with `called` true, so `calls` is 4.
+   - Each later trigger is then logged `not_asked`, with the reason "call cap" and the detail "4 calls made, the cap is 4" (1031 to 1034; 1084 and 1085). Nothing is applied.
+4. A crash trigger is not asked either. Without `--try-of-record`, that raises no stop (1022 to 1024), and G1 restarts HYSYS within its own limit of 12.
+5. The stop applied at 09:10:30 has no outcome line yet. The observer watches it again and writes its outcome after 10 search rows. It does not stop again: `A4Stop` comes only from a new decision "stop" (1269).
+6. The drill does not run again: a `crash_drill` line stands, and `CrashDrill.run_if_due` runs once per search folder, "also across a resume".
+7. A1's stored answer and A2's stored choice are reused (`run_search.py` 2033 to 2050), so neither is called.
+- So the search goes on to its budget of 220 and stops by "budget". F1, F2, A3 and the audit then run in the same invocation.
+
+**WHAT THE RECORD WILL SAY.**
+- `run_manifest.json`: a third invocation, with its own run id and work folder.
+  - Its launcher block holds `a4_max_calls` 4 (the run's block says 30) and the command with `--a4-max-calls 4`.
+  - Its end is exit 0 if F1 verifies.
+- `a4_events.jsonl`: the four old decisions, then one `not_asked` line ("call cap") for each new trigger, and the stop's outcome line.
+- `a4_summary.json` is rewritten:
+  - its `settings` show the resume's `max_calls` 4 only; `calls` is 4;
+  - the `not_asked` lines are counted by kind and reason;
+  - the first invocation's cap of 30 stays in `run_manifest.json` only.
+- `paper_summary.json` is rewritten for the resume alone:
+  - the stop rule "budget" and the verified front;
+  - "minutes of this invocation" beside 1555;
+  - "A4's calls" 4 beside the cap 4.
+- THE FIRST INVOCATION'S END WOULD BE OVERWRITTEN (`paper_summary.json` with exit 10, 158 rows and 91.2 min; also `a4_summary.json`, `search.json`, `agents\summary.json` and the audit). So the script keeps a copy of the whole folder as it ended (8.7 MB) in `runs\cs4_agents_220_1_logs\before_resume`, its SHA-256 checked file by file, before the start.
+- F1's records, with lines `recycle`; F2's report; A3's call.
+- A new audit of d84b70b8: expect 9 hits, the three bench inputs in each of three invocations, as a bench run's audit has.
+- `record_check` fails this folder whatever the resume does:
+  - item 1: the dry run's deadline of 1645 against the run's 1555, and the run's `--optimizer` overrides;
+  - item 7: the invocation that ended "stop: A4" (769).
+  - It is a development run. It proves nothing of record.
+- A GAP IN A-S1'S OWN CHECK, FOUND HERE: item 1 compares 14 keys across invocations (`same`, `record_check.py` from 448). It does not compare `a4_max_calls`, `a4_wall_cap_s`, `restart_limit` or `restart_wait_step_s`.
+  - So a run of record resumed with A4's cap lowered would pass item 1.
+  - The fix is small, in A-S1's file, with a test. NOT BUILT: on the advising session's word.
+
+**THE TIME: ABOUT 2.5 HOURS, NOT 40 MINUTES.**
+- Measured on this run's densify rows (the paper ledger):
+  - a failed row takes a median of 116 s (21 rows, from 98 to 416 s);
+  - a converged row takes 38 s (3 rows).
+- The last 14 rows failed in a row at one point, and by the skeptic's cause the trust region stays there.
+- So the 62 rows left take about 120 min if they fail. They take about 40 min only if they converge.
+- Then:
+  - F1: about 37 front points at about 23 s each, and its own first recycle if it opens 25 cases: about 15 to 20 min;
+  - F2;
+  - A3: one call, at most three tries of 600 s;
+  - the audit: at most 900 s.
+- THE MARKER STANDS ABOUT 2.5 HOURS. The other streams' pytest on machine A stops for that long.
+- The search's deadline stays 1555 min, counted from the resume's own start (2062). F1 has its own watch of 240 min.
+
+**THE EXACT LINE.** It is the run's line with `--a4-max-calls 4` in place of 30. Nothing else changes:
+
+`$env:PYTHONPATH = 'C:\work\wt_a_runs'; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -u -m tools.bench.run_search_strict --bench-engine screening --base C:\work\Sketch2Simulation_FYR_fork\runs\cs4_base_run6b --workbook C:\work\Sketch2Simulation_FYR_fork\runs\cs4_inputs\cs4_search.xlsx --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --hv-frame C:\work\Sketch2Simulation_FYR_fork\runs\cs4_inputs\hv_frame.json --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 4 --a4-wall-cap-s 1000 --crash-drill-after 110 --agents on --live-llm --verify-front --fork-root C:\work\Sketch2Simulation_FYR_fork --marker C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md --run-folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_agents_220_1 --deadline-min 1555`
+
+**HOW IT STARTS.** The start script refuses a folder with rows, so `A-S1_agents_220_resume.ps1`, in the shared notes folder, runs this line. It is a variant of the start script:
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File <the shared notes folder>\A-S1_agents_220_resume.ps1 -Build d84b70b8 -Code C:\work\wt_a_runs -StartNow`
+
+- ITS CHECKS, in both modes; any one of them refuses the start:
+  - no marker in `logs\notes_*` (the launcher's own rule); no pytest; no AspenHysys process but 16716 and 24848; no earlier resume;
+  - the folder exactly as it ended:
+    - one search, with 219 rows in each ledger;
+    - two invocations, the last `20261204T073940Z-0f9d57`, ended "stop: A4: ...; resumable", with `--a4-max-calls` 30;
+    - A4's calls 4, in `a4_summary.json` and in `a4_events.jsonl`;
+    - `run.out.txt` ending at exit 10;
+  - A1's answer from the model;
+  - `C:\work\wt_a_runs` clean at d84b70b8, which is the run's commit, and `.env` there (by existence only);
+  - the code loaded from there, and `--help` listing every flag.
+- WITH `-StartNow`:
+  - first the copy of the folder as it ended;
+  - then the start, with the output in `run2.out.txt` and `run2.err.txt`, so the first run's logs stay as they are;
+  - it returns when the marker names the new run id, which it writes into `started_by2.txt`.
+- `-Copies`, in the background: the marker's text after each new HYSYS start of this invocation, into `marker_copy2.txt`.
+- THE MARKER: the launcher writes it itself, by an exclusive create before HYSYS starts. The first time, that was 2 s after the start (07:39:39 to 07:39:41).
+  - The launcher refuses any marker that stands, its own name included. So A-S1 cannot set the marker before the start.
+  - The census just before the start finds no pytest, and the marker follows within seconds.
+- One review agent reads the script before its first use (`RULES.md` section 9). Its verdict, and any fixes made once, follow below before the start.
+- The waiter: progress is a new row in either ledger, or a growth of `agents\` or `audit\` (A3's tries and the audit write there). With no progress for 30 min, A-S1 stops and asks Haochen.
+
+**AT THE END, A-S1 REPORTS:**
+- the end checks: the marker removed, HYSYS quit with `killed` false, only 16716 and 24848 left, the protected hashes, the audit;
+- T to the budget stop: the run's 90.0 min to 158 rows, plus the resume's search minutes;
+- F, measured by F1 (its points and minutes);
+- F1's `recycle` records (opens 25, killed false);
+- A3's call and record;
+- then the deadline numbers, proposed again from these measures;
+- one line to the advising session.
+
 ## A verified front after A4's stop: A PROPOSAL, NOT BUILT (the advising session's message read before 09:26, item 2; Fri 4 Dec, written from 09:26 by the clock; read only: the code that ran, d84b70b8, whose `run_search.py` is the build cb9f1fd's and whose `pareto_verification.py` is A-S1's tip's; `record_check.py` at A-S1's tip; nothing started on HYSYS. THE BENCH SEARCH IS NOT RESUMED: its folder stays as it ended, by the advising session's word)
 
 **TODAY (read at d84b70b8):**
@@ -2338,11 +2430,16 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21 and 09:27; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27 and 09:41; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 09:10:54 ON FRI 4 DEC: THE BENCH SEARCH HAS ENDED, EXIT 10, BY A4'S STOP AT ITS THIRD CLUSTER TRIGGER (its section, second from the top): 158 of 220 budget rows, F1, F2 and A3 not run, the end clean. HYSYS SLOT FREE. Nothing resumed and nothing started: the advising session's word decides the next HYSYS run on machine A. NO RESUME, by its word read before 09:26: the folder stays as it ended.
+- SINCE ITS MESSAGE READ BEFORE 09:33 ON FRI 4 DEC: A RESUME OF THE BENCH SEARCH WITH `--a4-max-calls 4` IS PREPARED, NOT STARTED (the section at the top: the flag accepted in code, the record, the exact line, about 2.5 hours).
+  - It starts only on the advising session's start word, after its suite ends at about 09:58 and if Haochen has not said no.
+  - Then, in order: the checks (`A-S1_agents_220_resume.ps1` in the shared notes folder, without `-StartNow`); the start with `-StartNow`; `-Copies` in the background; the waiter (`wait_resume.ps1` in A-S1's scratch folder, `-MaxMin 300 -StallMin 30`); the end report as the section says; one line.
+  - While it runs: no pytest on machine A; a HYSYS left behind, no progress for 30 min, or a run past its deadline: stop and ask Haochen; never stop it by hand.
+  - Found on the way, NOT BUILT: `record_check`'s item 1 does not compare A4's caps or the restart limits across invocations (the section at the top).
+- SINCE 09:10:54 ON FRI 4 DEC: THE BENCH SEARCH HAS ENDED, EXIT 10, BY A4'S STOP AT ITS THIRD CLUSTER TRIGGER (its section, third from the top): 158 of 220 budget rows, F1, F2 and A3 not run, the end clean. HYSYS SLOT FREE. Nothing resumed and nothing started: the advising session's word decides the next HYSYS run on machine A. The folder stays as it ended until the resume's start word.
   - DONE at 09:20:54: A-S1's own set, green (250 passed), and the failing-first check (10 of 10 fail on the old code); then the note and one line.
-  - A VERIFIED FRONT AFTER A4'S STOP (the advising session's item 2, read before 09:26): a proposal written from 09:26, read only, NOT BUILT (the section at the top). One line after the push. Its reader's answer on the cause goes to Haochen. Usage is at 70 % of the week: keep this block current.
+  - A VERIFIED FRONT AFTER A4'S STOP (the advising session's item 2, read before 09:26): a proposal written from 09:26, read only, NOT BUILT (its section, second from the top). DROPPED by the advising session's message read before 09:33: it cannot work in A-S1's files alone, and the general cure goes to A-S3. Usage is at 70 % of the week: keep this block current.
   - The deadline numbers are proposed in its section (1010, 995, 255, 645), from one estimate and one extrapolation; nothing changes before Haochen's word.
 - FROM 07:39:39 TO 09:10:54 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RAN (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
   - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
@@ -2843,6 +2940,13 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read before 09:33 (Fri 4 Dec): its reader's answer on the stop; item 2 of the message before dropped; a resume of the bench search to be PREPARED, not started.**
+- The cause, confirmed in code by its skeptic: the densify phase centres its trust region on the best feasible row, which lies on the edge of a region where the column fails. Failed rows reach only the classifier, never the objective models, and the phase ends only at the budget. A4's stop leaves no stop rule, so F1 answers that the search is incomplete. Going on to F1 after A4's stop therefore cannot work in A-S1's files alone: item 2 of the message before is dropped.
+- The general cure goes to A-S3, ordered for a build: in the last phase a cluster trigger's menu offers no stop, so the phase ends at the engine's budget and F1, F2 and A3 run.
+- For this run, a resume with A4's call cap at 4, so that A4 is not asked again. A-S1 checks in code, read only, whether the resume accepts the flag and what the record would say. If it is refused, A-S1 names the smallest honest way, or says there is none without A-S3's build.
+- Why: the measured T to the budget stop and the measured F for the deadline numbers (open point 15, due today at 20:00), and the first run of F1, F2 and A3 with the agents on at this profile. It is a development run and proves nothing of record.
+- The exact line goes into the note, with one line to the advising session. The start word comes after its full suite on machine A has ended (about 09:58), if Haochen has not said no. The marker comes first, and the other streams' pytest stops while it stands.
 
 **The advising session's message read before 09:26 (Fri 4 Dec): no resume of the bench search; the green run of proposal (A) noted; a proposal asked of A-S1, read only, for a verified front after A4's stop.**
 - No resume of the bench search now: its folder stays as it ended.
