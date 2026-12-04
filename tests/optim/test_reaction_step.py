@@ -3014,8 +3014,8 @@ def test_a_closed_loop_bed_that_climbs_by_more_than_its_tolerance_at_each_doubli
 
 class _Jump(_Shaped):
     """The exit 390 C at 64 m3, rising 2 K at each doubling, and 20 K hotter from 2**0.3 times that on (a jump past the
-    band, which no length reads inside). ``shift`` (K) is added to every reading from the release ``warm_from`` on.
-    Stand-in numbers, not HYSYS results."""
+    band, which no length reads inside). ``shift`` (K) is added to every reading from the release ``warm_from`` on
+    (from the first release, a constant offset of every reading). Stand-in numbers, not HYSYS results."""
 
     shift, warm_from = 0.0, None
 
@@ -3043,21 +3043,22 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
     length that the first pass read past the limit stays a bound: the later passes write lengths below it (a step
     that would reach it goes to the geometric middle, or, since item 4 of the advising session's word of 16:31 UTC on
     4 Dec, ends ``past_limit_bound`` where the secant puts the band's safe edge beyond it and the response does not
-    speed up), none at or beyond it, and no pass records a lapse. The sixth to eighth passes end so after fewer
-    middles, and the tenth pass finds the bed within 1e-9 of that bound (the ninth before item 4), so its search ends
-    ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since
+    speed up), none at or beyond it, and no pass records a lapse. The sixth to ninth passes end so after fewer
+    middles, and the eleventh pass finds the bed within 1e-9 of that bound (the ninth before item 4), so its search
+    ends ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since
     amendment 121, item 2 (a pass with no release in it ends the passes, on any block), the passes end
-    ``no_bed_moved`` after the tenth pass on a block whose reads show the loop whole after the step's last release,
+    ``no_bed_moved`` after the eleventh pass on a block whose reads show the loop whole after the step's last release,
     on one that gives no
     reads of the loop (the helpers' stand-in block) and on one whose reads leave a member unknown: a later pass with
     no release ends them on a block that never reads whole (before item 2 those two went on to the cap of twelve).
-    The first green run (machine A, after the marker fell) pins ten passes and 35 releases on each of the three
-    blocks (118.2, item 4 (f)): item 4 makes the sixth to eighth passes three, three and two releases (four, four and
-    five before it) and adds a ninth of five, so the call's releases stay 35."""
+    The first green run on machine A pins eleven passes and 35 releases on each of the three blocks (118.2, item
+    4 (f)), since the review of 5a1a936 (its low 2: the tie of item 4 scaled by the span): the sixth to ninth passes
+    make two releases each and the tenth five (before item 4 the sixth to eighth made four, four and five, and the
+    ninth none), so the call's releases stay 35."""
     for block_class in (_LoopBlock, None, _UnknownLoop):
         _built, record, releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
         result = record["result"]
-        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 10, block_class
+        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 11, block_class
         assert releases == 35, block_class  # the first green run's count (118.2, item 4 (f)); 35 before item 4 too
         counts = [p["beds"][0]["trial_count"] for p in result["passes"]]
         assert counts[-1] == 1 and all(n > 1 for n in counts[:-1]), counts  # the last: its start read alone
@@ -3066,6 +3067,41 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
         writes, past = _later_writes(record)
         assert writes and all(t["volume_m3"] < past for t in writes)
         assert all(s["bound_lapsed"] is None for p in result["passes"] for s in p["beds"])
+
+
+@pytest.mark.parametrize("offset", [1e-12, -1e-12, 5e-12, -5e-12])
+def test_the_jumps_counts_hold_under_an_offset_of_its_readings_at_the_rounding(offset) -> None:
+    """The review of 5a1a936, low 2: in the jump's later passes the spans between trials shrink to some 1e-8 of a
+    doubling, where the rounding of two reads, divided by the span, outgrows a tie of STEP_TIE_REL times
+    BED-SIZE-TOL-K on a slope per doubling. With the tie divided by the shorter span (at most one doubling), the test
+    of a response that speeds up reads the jump's linear reading below the jump as linear, so an offset of every
+    reading by a few times 1e-12 K, far below the tolerance, changes no count: the same passes and releases as the
+    jump's test (before the fix an offset of 1e-12 K gave nine passes and 32 releases)."""
+    jump = type("_JumpOffset", (_Jump,), {"shift": offset, "warm_from": 0})
+    _built, record, releases = _closed_from(jump, V0, params={"trial_budget": 4}, block_class=_LoopBlock)
+    result = record["result"]
+    assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 11
+    assert releases == 35
+
+
+def test_a_dip_below_u_goes_on_towards_u_and_reaches_its_band() -> None:
+    """The review of 5a1a936, the part of its medium that is R-S1's own choice: under U = 2**0.8, a reading that rises
+    by 12 at each doubling from -10 at 1.0, but lies 5 lower between 0.3 and 0.45 doublings, dips at its second trial
+    (2**0.375). Its last step falls, so the secant through its last two known trials puts the band's safe edge behind
+    the longest short length, not beyond U: the search goes on by middles towards U, and the reading recovers and
+    reaches its band at 2**0.7676 (item 3 of the advising session's word of 16:31 UTC on 4 Dec: a dip that recovers
+    reaches its band), as before item 4: its third trial is the geometric middle of 2**0.375 and U. Before this fix
+    the search ended ``past_limit_bound`` after the dip."""
+    written = []
+
+    def dipping(length):
+        written.append(length)
+        k = math.log2(length)
+        return 12.0 * k - 10.0 - (5.0 if 0.3 < k < 0.45 else 0.0)
+
+    assert rs._search(dipping, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[3.0, 2.0**0.8]) == "in_band"
+    assert all(x < 2.0**0.8 for x in written) and math.log2(written[2]) == pytest.approx(0.5875)  # a middle
+    assert math.log2(written[-1]) == pytest.approx(0.76763245, abs=1e-8)
 
 
 def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_only_where_further() -> None:

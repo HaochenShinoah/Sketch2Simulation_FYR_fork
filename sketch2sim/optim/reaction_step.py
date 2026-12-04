@@ -228,15 +228,20 @@ BED-SIZE-TOL-K of the best is the start, the last three steps are doublings that
 the start lies within BED-SIZE-TOL-K of the level they point to (:func:`_levelled_at_start`). Equal steps, a steady
 climb, never end a search so, nor do steps that shrink too slowly or whose shrink slows."""
 PAST_LIMIT_BOUND = "past_limit_bound"
-"""The search end, in mode ``closed_loop`` only, where no length below the bound U and above the bed's longest short
-length is left ((a) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32): U, the shortest length that the call read past the limit, bounds every trial of
-the bed in the call, and a step that would reach it goes to the geometric middle of the longest short length and U.
-The end comes where that middle would not lie below U: the bed's length already within 1e-9 of U, or at or above
-it. It also comes before a middle, where the secant through the last two known trials on the start's side puts the
-band's safe edge at or beyond U and the last step's gain per doubling is no larger than the one before (item 4 of the
-advising session's word of 16:31 UTC on 4 Dec): a response that still speeds up goes on towards U. The bed is then met
-only as any search's end meets it (in its band, or short of it where the rule of a levelled exit gives a reason). Where the loop moved away since U was read, the bound may lapse at the pass's start
-(:func:`_bound_lapse`)."""
+"""The search end, in mode ``closed_loop`` only, where the search tries no more lengths below the bound U ((a) of
+the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32): U, the shortest length that the
+call read past the limit, bounds every trial of the bed in the call, and a step that would reach it goes to the
+geometric middle of the longest short length and U. The end comes where that middle would not lie below U: the bed's
+length already within 1e-9 of U, or at or above it. It also comes before a middle, where the secant through the last
+two known trials on the start's side puts the band's safe edge at or beyond U and the last step's gain per doubling
+is no larger than the one before (item 4 of the advising session's word of 16:31 UTC on 4 Dec; :func:`_search`'s
+``beyond_u``): a response that still speeds up goes on towards U, and so does one whose last step rose by no more
+than the tie, or fell. Where the trial budget runs out at a step that either rule ends, the end is this one too, as
+at the volume cap: a larger budget would try no length below U. The secant reads the trials below the longest short
+length only, so a response that speeds up between it and U, where a length in the band then lies, ends here all the
+same (the review of 5a1a936, its medium: for the advising session's word). The bed is then met only as any search's
+end meets it (in its band, or short of it where the rule of a levelled exit gives a reason). Where the loop moved away
+since U was read, the bound may lapse at the pass's start (:func:`_bound_lapse`)."""
 CONVERTED_AT_START = "converted_at_start"
 """The search end, in mode ``closed_loop`` only, where the bed's start read shows every reaction's base component
 converted (N5 of the panel's page; item 4 of the advising session's word of 15:23 UTC on 4 Dec): the bed converted
@@ -310,7 +315,8 @@ the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met``
 band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search (its trials
 are doublings, so the same tests read them). In mode ``closed_loop`` only, ``exit_levelled``: the bed's exit had
 already levelled where the call found it (:data:`EXIT_LEVELLED`); ``past_limit_bound``: a length that the same call
-read past the limit bounds the search, and no length is left below it (:data:`PAST_LIMIT_BOUND`); and
+read past the limit bounds the search, and it tries no more lengths below it: none is left, or the secant of item
+4 ends the middles (:data:`PAST_LIMIT_BOUND`); and
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
 (:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
 not whole, and the write of the bed's last whole length made it whole again or did not (:data:`LOOP_BOUND`,
@@ -340,7 +346,11 @@ Its measure: the steps between exits of some hundreds of degrees carry a roundin
 343.7 C read steps of 0.29999999999995 and 0.30000000000001 K, so equal steps were met or not by the rounding); a
 billionth of the tolerance (1e-9 K at the rows' 1 K) is some ten thousand times that. So a last step larger than the
 one before by no more than that reads as no larger: a growth of at most STEP_TIE_REL times the tolerance per doubling
-reads as none. The slack covers the rounding at such readings for any tolerance above about 1e-4 K."""
+reads as none. The slack covers the rounding at such readings for any tolerance above about 1e-4 K. In mode
+``closed_loop`` the same slack, divided by the shorter of two spans in doublings (at most one), is the tie of the test
+of a response that speeds up below U (item 4 of the advising session's word of 16:31 UTC on 4 Dec; :func:`_search`'s
+``beyond_u``): there two steps are compared per doubling, so the rounding of their reads grows as the spans shrink
+(the review of 5a1a936, low 2: spans of some 1e-8 doublings near U made a linear reading read as speeding up)."""
 
 
 class ReactionStepError(ValueError):
@@ -2300,23 +2310,28 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
         """Item 4 of the advising session's word of 16:31 UTC on 4 Dec: whether the middles below U end here. They end
         where the secant through the last two known trials on the start's side (``prev`` and ``lo``) puts the band's
         safe edge (``f`` = -``tol``) at or beyond U, and the last step's gain per doubling is no larger than the one
-        before (from ``prev2`` to ``prev``), give or take :data:`STEP_TIE_REL` times ``tol``, a numerical tie. A
-        response that still speeds up goes on towards U, as does a search with fewer than three known trials."""
+        before (from ``prev2`` to ``prev``), give or take a numerical tie: :data:`STEP_TIE_REL` times ``tol`` per the
+        shorter of the two spans in doublings, at most one (the rounding of two reads grows per doubling as the span
+        shrinks; the review of 5a1a936, low 2). A response that still speeds up goes on towards U, as does a search
+        with fewer than three known trials. So does one whose last step rose by no more than the tie, or fell: its
+        secant puts the safe edge nowhere ahead of lo, so not beyond U, and a dip may recover (item 3 of the same word;
+        the review of 5a1a936, its medium)."""
         if prev is None or prev2 is None:
             return False
         span, span_before = math.log2(lo / prev[0]), math.log2(prev[0] / prev2[0])
         if not (span > 0.0 and span_before > 0.0):
             return False
+        tie = STEP_TIE_REL * tol / min(span, span_before, 1.0)  # the rounding of two reads, per doubling
         last, before = (f_lo - prev[1]) / span, (prev[1] - prev2[1]) / span_before
-        if last > before + STEP_TIE_REL * tol:
+        if last > before + tie:
             return False  # a response that still speeds up goes on towards U
-        if last <= 0.0:
-            return True  # the secant never reaches the band
+        if last <= tie:
+            return False  # flat or falling: the secant puts the band's safe edge nowhere ahead; a dip may recover
         return (-tol - f_lo) / last >= math.log2(bound * (1.0 - READ_BACK_REL_TOL) / lo)
 
     def bounded(x: float) -> float | None:
         """``x`` after a length that read unknown, after U and within the ceiling; None where no length below U lies
-        above lo."""
+        above lo, or where the secant of item 4 ends the middles (``beyond_u``)."""
         if cap is not None and (x >= cap if up else x <= cap):
             x = (lo + cap) / 2.0
         if bound is not None and x >= bound * (1.0 - READ_BACK_REL_TOL):
