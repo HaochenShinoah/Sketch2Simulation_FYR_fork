@@ -179,7 +179,10 @@ passes reached with a bed off; the time left (the caller's door's ``time_left``)
 released in it, so the next pass would read the same), or a pass after which no bed stands at another length and the
 loop reads whole after the step's last release (``block.loop_state()``, :func:`_loop_whole`), where no bed that is
 off at the snapshot ran without a search in the pass, or where the pass before stood too, with such a bed, and
-every bed ended its search as there (amendment 121, item 3: a third pass would repeat the second). A bed ran no
+every bed ended its search as there (amendment 121, item 3: a third pass would repeat the second). A bed that ran a
+search counts as one that ran none where its exit at the snapshot lies further than BED-SIZE-TOL-K from the exit
+that its own sizing last read at the length it kept, or either read is unknown (:func:`_moved_since`; 118.2, item 3:
+another bed's trials and write-back moved the loop's state after its search). A bed ran no
 search in a pass where its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of
 ``NO_SEARCH``, ``unknown_at_start``, ``no_limit`` (which never counts: with no limit no bed is off; the review of
 f6db8a8, nit 3), ``converted_at_start``, ``held_short``, a bed held after a fall, and an end reached before any
@@ -1699,7 +1702,8 @@ def _execute_closed_loop(
         stood = all(s["volume_m3"] is not None and s["first_volume_m3"]
                     and abs(s["volume_m3"] - s["first_volume_m3"]) <= READ_BACK_REL_TOL * s["first_volume_m3"]
                     for s in sized)
-        unsearched = [s["name"] for s in sized if s["name"] in off and s["name"] in quiet]  # 121, item 4: by kind
+        unsearched = [s["name"] for s, b in zip(sized, snapshot)  # 121, item 4: by kind; 118.2, item 3: moved since
+                      if s["name"] in off and (s["name"] in quiet or _moved_since(b, last[s["name"]], tol))]
         ends = [s["search_end"] for s in sized]
         if stood and (not unsearched or ends == ends_before) and io.loop_whole():
             passes_end = "no_bed_moved"  # items 4 and 6 of the words of 16:26 and 16:31 on 4 Dec; amendment 121, item 3
@@ -1929,6 +1933,15 @@ def _met(solved: bool, conversion: float | None, T: float | None, target: Limit 
     """A bed is met when its outlet is known, the base component reacts, and its exit is inside its band. (A bed short
     of its band is met by its sizing's own rule, in :func:`_size`.)"""
     return bool(solved) and (conversion or 0.0) > 0.0 and _within(T, target, tol)
+
+
+def _moved_since(now: Mapping[str, Any], sized: Mapping[str, Any], tol: float) -> bool:
+    """Mode ``closed_loop`` (118.2, item 3, of the advising session's amendments of 4 Dec): whether a bed's exit at the
+    snapshot (``now``, :func:`_bed_now`) lies further than ``tol`` (BED-SIZE-TOL-K) from the exit that its own sizing
+    in the pass last read at the length it kept (``sized``), as where another bed's trials and write-back moved the
+    loop's state after its search. Either read unknown counts as moved: nothing shows that the exit stayed."""
+    a, b = now.get("outlet_temperature_C"), sized.get("outlet_temperature_C")
+    return a is None or b is None or abs(a - b) > tol
 
 
 def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | None, tol: float,

@@ -3168,13 +3168,14 @@ class _UnsolvedSecond(_UsedUp):
             self.step_case.Flowsheet.MaterialStreams.items[outlet].clear()
 
 
-def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, params=None):
+def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, params=None, switch=None):
     """Two beds of ``fake_class`` built under a limit of 340 C, then found at ``volumes`` (m3) with half their base
     component left unconverted (``left`` 0.5: each bed's conversion is flat at 0.5 from 2 m3 on), the feed holding
     ``base_in_feed`` kmol/s of it and, with ``side_feed``, the second bed's link taking in that flow of it; called in
     mode closed_loop with no parameters (or ``params``) on ``block_class`` (or the helpers' stand-in block; a block
-    with ``armed`` is armed before the call's start release, as in ``_closed_from``): the result and the call's
-    releases."""
+    with ``armed`` is armed before the call's start release, as in ``_closed_from``); with ``switch`` (n, share), the
+    share left is ``share`` from the call's release numbered n on, as where the loop's state moves: the result and the
+    call's releases."""
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
                        feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = (block_class or h.FakeBlock)(hysys)
@@ -3191,6 +3192,8 @@ def _beside(fake_class, block_class, volumes, base_in_feed, side_feed=None, para
     block.hold()
     block.release()
     releases = hysys.step_releases
+    if switch is not None:
+        hysys.left_from = (releases + switch[0], switch[1])
     record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], params or {}, limits=(limit(340.0),),
                     mode="closed_loop")
     assert record["error"] is None, record["error"]
@@ -3232,6 +3235,40 @@ def test_a_bed_unknown_at_its_start_beside_a_bed_that_searches_gets_a_second_pas
     assert [p["off"] for p in result["passes"]] == [["Bed-B"]] * 2
     assert result["passes_end"] == "no_bed_moved" and releases == 12 and not result["settled"]
     assert result["beds"][0]["met"] and not result["beds"][1]["solved"]
+
+
+def test_a_searched_bed_whose_exit_moved_after_its_search_counts_as_unsearched_and_gets_another_pass() -> None:
+    """118.2, item 3 (the advising session's readers on R-S1's push 3b6f90a5): two beds under 340 C, each searching a
+    flat exit from 4 m3. At the second bed's write-back (the call's twelfth release) the share of the base component
+    left falls from 0.5 to 0.3, as where the loop's state moves after a search. At the snapshot the first bed's exit
+    reads 314 C, 4 K from the 310 C that its own sizing last read at the length it kept, more than BED-SIZE-TOL-K: it
+    is off and counts like a bed that ran without a search. The second reads 288.2 C, as its own write-back read it
+    (off too, its sizing not met, but not moved). No bed stands at another length, yet a second pass runs: it sizes
+    both again, each met short of its band where it stands, and the passes end settled, 24 releases. Before item 3 the
+    first pass ended the passes (``no_bed_moved``), not settled."""
+    result, releases = _beside(_UsedUp, _LoopBlock, (4.0, 4.0), 0.02, switch=(12, 0.3))
+    assert [p["off"] for p in result["passes"]] == [["Bed-A", "Bed-B"], []]
+    assert result["passes"][0]["beds"][0]["outlet_temperature_C"] == pytest.approx(310.0)
+    assert [p["after"][0]["outlet_temperature_C"] for p in result["passes"]] == pytest.approx([314.0, 314.0])
+    assert result["passes"][0]["beds"][1]["outlet_temperature_C"] == pytest.approx(288.2)
+    assert result["passes"][0]["after"][1]["outlet_temperature_C"] == pytest.approx(288.2)
+    assert result["passes_end"] == "settled" and result["settled"] and releases == 24
+    assert all(b["met"] and b["short_of_band"] == "conversion_levelling_off" for b in result["beds"])
+
+
+@pytest.mark.parametrize(("now", "then", "moved"), [
+    (314.0, 310.0, True),  # 4 K from its sizing's last read
+    (310.5, 310.0, False),  # within BED-SIZE-TOL-K (1 K here)
+    (309.0, 310.0, False),  # at the tolerance: not further
+    (308.5, 310.0, True),
+    (None, 310.0, True),  # unknown at the snapshot: nothing shows that it stayed
+    (310.0, None, True),  # its sizing's last read unknown
+])
+def test_a_bed_moved_since_its_sizing_where_its_exit_lies_further_than_the_tolerance_or_reads_unknown(
+        now, then, moved) -> None:
+    """118.2, item 3: ``_moved_since`` compares a bed's exit at the snapshot with the exit that its own sizing last
+    read at the length it kept; further than the tolerance, or either read unknown, counts as moved."""
+    assert rs._moved_since({"outlet_temperature_C": now}, {"outlet_temperature_C": then}, 1.0) is moved
 
 
 @pytest.mark.parametrize(("state", "whole"), [
