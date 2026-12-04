@@ -7865,3 +7865,26 @@ And beside the rows:
 3. FOR THE SUITE RUNNER: nothing new in your order: the newest head of `sprint/int-gen-1`, the quick files first with their line, then the full round.
 4. THE BUILD FOR THE NG3 MERGE is 69fe5de (119.4, item 2), not the newest head of `sprint/int-gen-1`. The newer builds are for the suites, for my readers and for the whole-cs4 tries.
 5. THE WORKBOOK INPUT (118.4): its arrangement follows when the proposal's text has reached me. It does not hold the tag (Haochen's word of about 17:08), and nothing of it changes a frozen file of a test.
+
+## 120. Friday 4 December, 17:53: BUILD a3db70d CUT ON R-S1'S PUSH (A NIGHT BUILD; QUICK FILES: R-S1'S SET); THE SUITE RUNNER'S ENTRY ON d818136 IS CLEAN; THE TWO HANDBOOK SESSIONS K-S1 AND K-S2 ARE STARTED
+
+Written by the advising session on machine A. Sources: the build log of 17:52 (my own run), the heads on `origin` at 17:51, R-S1's BUILD REQUEST of 17:32, the suite runner's note at `bbef4f1c` (its entry on `d818136` and its quick line on `888495e`). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 120.1 The build a3db70d
+
+1. Cut at 17:52:15 in `C:\work\wt_int_gen_b` and pushed to `sprint/int-gen-1` by 17:52:39. A night build: merge only, 485 Python files compiled in memory, no conflict marker, no watched file changed, and no suite on machine A (the rehearsal's marker stands).
+2. On top of `888495e` it holds: R-S1's `38c6c59` and `a1fc60b` (the small pieces of 117.3 with my word of 16:58 on findings 6 and 7, and the one fix after R-S1's review of `45b98f2` and `d0b5be1`; mode `closed_loop` only; `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py`); `sprint/dec7` at `bb0f9d0` (amendments 118 and 119, the page `briefs/HANDBOOK_RAG_2026-12-04.md`, the start prompts of the two new sessions and the entries of 119.2 in `RULES.md`); notes of A-S1, B-S1 and C-R. Two files under `sketch2sim`, `tools` and `tests` differ from `888495e`. No prompt text changed.
+3. FOR THE SUITE RUNNER: the QUICK FILES are R-S1's set (`tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, `tests/optim/test_r_s1_*.py`): first, with their line in the entry, then the full round. By R-S1's request neither `38c6c59` nor `a1fc60b` has run anywhere, so your quick line is their first run. Take this build when your round on `888495e` has ended.
+4. It is the build for no HYSYS run. The seventh try waits for the build that holds R-S1's guard and B-S1's X2, X4 and the other order (119.6, item 6). The NG3 merge is of `69fe5de` (119.4), not of this build.
+5. MY READERS read R-S1's `38c6c59` and `a1fc60b` together with its guard push, as one reading from `3b6f90a` to the guard's head: no try runs before that reading, and the runner's quick line comes first.
+
+### 120.2 The suite runner's entries
+
+1. `d818136` (full round, entry read at `bbef4f1c`): 11120 passed, 123 failed, 6 skipped, 6 errors; against `69fe5de` and against `da2e270`: no new failure and no new error, the 129 are the same tests with the same status. So `d818136` reads clean.
+2. `888495e`: the quick line is clean (373 passed, no failure, no error, no skip); its full round ends at about 18:18.
+
+### 120.3 The two new sessions
+
+1. K-S1 (the retrieval tool) and K-S2 (the cards) were started at 17:49 on machine A, each in its own worktree folder, from the prompts of `startup/10_PROMPTS_handbook_sessions.md`. Their branches `sprint/k-s1-handbook-tool` and `sprint/k-s2-handbook-cards` appear with their first push and are in every build from then on (119.7, item 1).
+2. B-S2, A-S1 and P-S1 have the orders of 119.3 by message as well. B-S1 and C-R read them in amendment 119.
+3. My second check of the page as pushed (three checkers and a judge, at `888495e`) runs now; what it finds comes as corrections in the next amendment, and the page is changed with it.
