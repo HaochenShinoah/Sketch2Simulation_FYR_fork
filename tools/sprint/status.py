@@ -15,7 +15,11 @@ whether the folder is an attempt (amendment 96, 96.6, item 1): the key "attempt"
 end line after the last start line of its ``run_case_log.jsonl``, else the key "attempt"
 of its ``level.json``; when that start line has no end line after it, that the command
 still runs or ended without its records (an exit 1, or a process ended from outside),
-which counts once it has ended so. It also prints the stop record's stage and class, read
+which counts once it has ended so; for a --search-only line, that the folder counts as one
+attempt (a search command adds none: amendment 111, 111.5, item 1; 117.6, item 3). It
+flags a folder whose ``run_case_log.jsonl`` holds more than one start line where a later one
+is not a --search-only line: two commands wrote into one folder (one command per folder:
+amendment 117, 117.6, item 2 (d)). It also prints the stop record's stage and class, read
 from ``stop_record_public.json`` alone (``stop_record.json`` is only named), and after a
 stage line marked INTERRUPTED with exit 0 that the stage stopped (amendment 94, 94.3).
 
@@ -212,14 +216,23 @@ def attempt_line(folder: Path) -> str:
     """Whether a run folder is an attempt (amendment 96, 96.6, item 1): when the last start
     line of its run_case_log.jsonl has no end line after it, the command still runs (its
     verdict comes with its end line) or it ended without its records (an exit 1, or a process
-    ended from outside), which counts as an attempt; else the key "attempt" of that end line,
-    which run_case.py made from the final state, else the key "attempt" of its level.json
-    (an end line written before the key existed). The exceptions of PLAN.md rule 10 stay
-    Haochen's."""
+    ended from outside), which counts as an attempt, or, for a --search-only line, the folder
+    counts as one attempt (a search command adds none: 111.5, item 1; worded so by 117.6,
+    item 3); else the key "attempt" of that end line, which run_case.py made from the final
+    state, else the key "attempt" of its level.json (an end line written before the key
+    existed). The exceptions of PLAN.md rule 10 stay Haochen's."""
     folder = Path(folder)
     lines = _json_lines(folder / "run_case_log.jsonl")
     starts = [index for index, item in enumerate(lines) if item.get("event") == "start"]
     ends = [item for item in lines[starts[-1] + 1:] if item.get("event") == "end"] if starts else []
+    if starts and not ends and lines[starts[-1]].get("search_only") is True:
+        return (
+            "attempt: the last start line of run_case_log.jsonl, a --search-only line, has no end line after "
+            "it: the command still runs (its verdict comes with its end line), or it ended without its records "
+            "(an exit 1, or a process ended from outside); either way the folder counts as one attempt (a "
+            "search command adds none: 111.5, item 1; 117.6, item 3; the exceptions of PLAN.md rule 10 are "
+            "Haochen's)"
+        )
     if starts and not ends:
         return (
             "attempt: the last start line of run_case_log.jsonl has no end line after it: the command "
@@ -239,6 +252,28 @@ def attempt_line(folder: Path) -> str:
         return "attempt: no verdict (no end line or level.json with the key attempt, and no start line without its end)"
     verdict = {True: "counts", False: "does not count"}.get(attempt.get("counts"), "not known")
     return f"attempt: {verdict} ({attempt.get('why')}; from {source})"
+
+
+def commands_line(folder: Path) -> str | None:
+    """A flag when the run folder's run_case_log.jsonl holds more than one start line and a
+    later one is not a --search-only line (its key search_only is not true): two commands
+    wrote into one folder, which run_case.py refuses (one command per folder: amendment 117,
+    117.6, item 2 (d)); a folder of a build before that rule may show it. None otherwise:
+    the later lines of a base-case attempt's folder are its --search-only command and its
+    retries."""
+    starts = [item for item in _json_lines(Path(folder) / "run_case_log.jsonl") if item.get("event") == "start"]
+    others = [
+        f"start line {number}, process id {item.get('pid')}"
+        for number, item in enumerate(starts, start=1)
+        if number > 1 and item.get("search_only") is not True
+    ]
+    if not others:
+        return None
+    return (
+        f"FLAG: run_case_log.jsonl holds {len(starts)} start lines, and a later one is not a --search-only line "
+        f"({'; '.join(others)}): more than one command wrote into this folder (one command per folder: amendment "
+        "117, 117.6, item 2 (d))"
+    )
 
 
 def stop_line(folder: Path) -> str:
@@ -278,7 +313,8 @@ def run_lines(folder: Path) -> list[str]:
             )
             + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
-    return [f"run folder {folder}:", *rows, f"  {stop_line(folder)}", f"  {attempt_line(folder)}"]
+    flag = commands_line(folder)  # 117.6, item 2 (d)
+    return [f"run folder {folder}:", *rows, f"  {stop_line(folder)}", f"  {attempt_line(folder)}", *([f"  {flag}"] if flag else [])]
 
 
 def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:

@@ -46,7 +46,8 @@ this order:
            [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
            launcher's plateau rule off, so a search ends only on its budget, amendment 19,
            19.4, point 3; the second is the limit of one evaluation, 120 s, amendment
-           100, 100.2, item 2)
+           100, 100.2, item 2); the chain's wait for it also covers the launcher's cold
+           verification (below, after "Deadlines")
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open, with --block-list GENERAL --block-list CASE (the two
@@ -68,8 +69,12 @@ case and commit, the same SHA-256 of every file a flag names, and dry_run as its
 stage before audit; status.jsonl with dry_run exit 0 and no line of search; no stop
 record. The one exception is the retry (amendment 96, 96.6, item 2): a search that stopped
 before its child process started may be started again in the same folder, by a
---search-only line that passes the other checks above. It takes a folder whose last
-command ended with its records (an end line after its start line in run_case_log.jsonl),
+--search-only line that passes the other checks above and is the stopped command's own
+line: its flags but --deadline-min, and git status, as run_case_command_search.json holds
+them, compared like with like (each flag as parsed, so that their order, "--flag=value"
+or a default given do not count, a path as resolved; git status as git status --porcelain
+prints it); the refusal names each key that differs (amendment 117, 117.6, item 2 (b)).
+It takes a folder whose last command ended with its records (an end line after its start line in run_case_log.jsonl),
 whose stop record is the search's, of a class of BEFORE_CHILD (no time left, a marker,
 the census, a child that could not start) and without a child's result, and whose lines
 of search in status.jsonl, one for each search command, all have "child_started": false
@@ -88,8 +93,9 @@ census left one.
 
 It runs no check and no stage before search; search gets all of --deadline-min but the
 audit's reserve (the stage's cap of 1080 does not cut it; a test's search line takes
---deadline-min 1095, so that its search gets those 1080: amendment 100, 100.2, item 2);
-then audit runs again over the whole folder. The attempt's run_case_command.json stays as it is.
+--deadline-min 1095, so that its search gets those 1080: amendment 100, 100.2, item 2; it
+is refused with any other, a retry included: amendment 117, 117.6, item 2 (c)); then audit
+runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
 Flags:
   --kind               development (a development case) or test (a frozen test case)
@@ -100,12 +106,22 @@ Flags:
   --source-sheet       the machine-readable source sheet (required for both kinds)
   --reactions          reactions.json (USER_SHEET.md, section 2.2), when the drawing has a
                        reactor; passed to basis, loop and export
-  --run-folder         a new run folder: one that does not exist yet, or an empty one
+  --run-folder         a new run folder: one that does not exist yet, or an empty one. One
+                       command per run folder (amendment 117, 117.6, item 2 (d)): a command
+                       takes a new folder by creating its run_case_log.jsonl, which may not
+                       exist yet, in one step of the file system, so that of two commands
+                       started into one new folder exactly one goes on and the other is
+                       refused (exit 2) before it writes anything. Each command holds a lock
+                       on that file while it runs, which the operating system lets go when
+                       the process ends (a crash included); a --search-only line takes it
+                       before it reads the folder, and is refused while another command of
+                       the folder holds it
   --marker             logs/notes_<machine>/HYSYS_IN_USE_<stream>.md, passed to the stages
                        that start HYSYS, which write and remove it; the chain itself holds
                        no marker
   --deadline-min       the wall deadline of the whole chain, in minutes; for a development
-                       command at least its least deadline (below, after "Deadlines")
+                       command at least its least deadline (below, after "Deadlines"); a
+                       test's --search-only line takes 1095 exactly (above)
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
                        search. With --live-llm these four children, and no other, get
                        S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
@@ -173,13 +189,31 @@ is skipped. The audit always gets its own 15. A child that keeps its own --deadl
 child and every process the child started after its own start (psutil), but never an
 AspenHysys.exe (only the census below ends one) and never an older process.
 
+The search child's wait (amendment 117, 117.6, item 2 (a); rule 24). The launcher may start
+its cold verification F1 at any time before its own deadline, and arms F1, from F1's start,
+for WATCH_F1_MIN plus one evaluation's overrun of its deadline; so the chain waits for the
+search child its deadline, then WATCH_F1_MIN and that overrun, then the grace. The figures
+are the launcher's own, in sketch2sim/optim/run_search.py of this checkout: WATCH_F1_MIN,
+and overrun_s at the fixed flag's eval_timeout_s=120 and the HYSYS session's restart
+defaults (session_restart_defaults; the chain passes no restart flag). They are read in a
+child process when the search stage begins, before its marker check and its census (the
+chain imports nothing of the pipeline); at 888495e 255 and 31 min, so the chain waits the
+search's deadline and 291 min. A figure that cannot be read stops the stage before its
+child (exit 4; after a --search-only command, a --search-only retry may follow). The launcher's own deadline and nets are unchanged and
+end the run; what the launcher does after F1 (its report, A3, its own audit) has only the
+grace. A search that ends after the chain's --deadline-min but within this wait is no
+stop: no time left is asked only before a stage starts, search is the last stage before
+the audit, and the audit always gets its own 15.
+
 The least --deadline-min of a development command (amendment 22, 22.4, item 13): the cap
 of checks, plus the caps of the stages it runs after checks, plus the reviewer's 15 when
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
 below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 1455 through search. A test (its deadline is Haochen's word at the tag)
-and --search-only have no such least deadline.
+--stop-after fork, 1455 through search. The search's wait for F1 (above) adds nothing: it
+comes after the last stage before the audit and shortens no stage's cap. A test (its
+deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
+test's --search-only line takes --deadline-min 1095 exactly (117.6, item 2 (c)).
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
@@ -283,16 +317,22 @@ Files written into the run folder:
                            outside the chain's wait (not known: amendment 96, 96.6, item 2);
                            "interrupted": true on the line of a stage
                            that one Ctrl+C ended, "reviewer_interrupted": true on accept's
-                           line when it ended the reviewer. After --search-only the lines go
+                           line when it ended the reviewer; on the search's line
+                           "verify_wait_s", the part of its wait (deadline_s, the whole wait)
+                           for the launcher's cold verification (117.6, item 2 (a), where its
+                           figures were read). After --search-only the lines go
                            on: one line of search and one of audit for each search command,
                            a retry's included; the last line of search is the folder's search
   run_case_log.jsonl       first a start line ("event": "start", the process id, the kind,
-                           the case, "search_only"), written right after the folder is made
-                           and before anything that can fail with exit 1 (amendment 96,
-                           96.6, item 1); then the census before and after each HYSYS stage,
-                           every process the chain ended (id and start time) and every new
-                           one it did not end, with the reason, the deadline rule of each
-                           stage, the source folder of --fork-from; last an end line ("end",
+                           the case, "search_only"), written right after the command has
+                           taken the folder (--run-folder; 117.6, item 2 (d)) and before
+                           anything that can fail with exit 1 (amendment 96, 96.6, item 1);
+                           then the census before and after each HYSYS stage, every process
+                           the chain ended (id and start time) and every new one it did not
+                           end, with the reason, the deadline rule of each stage, the search
+                           child's wait ("search_wait": its deadline, the part for F1 and
+                           the figures it rests on, the grace, the whole wait; 117.6, item
+                           2 (a)), the source folder of --fork-from; last an end line ("end",
                            its exit, or null and where one Ctrl+C came, and "attempt": the
                            verdict of level.json's key, made again from the final state,
                            so that it stands also where level.json could not be written).
@@ -332,7 +372,9 @@ Files written into the run folder:
                            "interrupted" (where), "hysys_stages" (those whose child ran, by
                            status.jsonl)}. An exit 1 writes no level.json: its start line
                            with no end line after it stands for the verdict (it counts).
-                           With --search-only the folder stays its attempt's
+                           With --search-only the folder stays its attempt's: the folder
+                           counts as one attempt (a search command adds none: 111.5, item
+                           1; 117.6, item 3)
   use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
                            rule 24), written on every end, a stop included: a list of
                            {"what", "use", "limit", "unit": "min", "given"}, one entry per
@@ -368,14 +410,17 @@ Files written into the run folder:
 Exit codes:
   0 done: every stage up to the last one, and the audit, exited 0
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
-    is not new, a part of the web block list that is missing or not well formed, a
-    development command's --deadline-min below its least deadline, or with
-    --search-only one that holds no finished base-case attempt of the same command, or a
-    search command whose search may not start again (the reason is printed)
+    is not new or that another command took first or still runs in, a part of the web
+    block list that is missing or not well formed, a development command's --deadline-min
+    below its least deadline, a test's --search-only line without --deadline-min 1095, or
+    with --search-only one that holds no finished base-case attempt of the same command, a
+    search command whose search may not start again, or a retry whose line differs from
+    the stopped command's (the reason is printed)
   3 a check failed (freeze_check.txt or answer_check.txt); no stage started
   4 a stage stopped: its exit code, its deadline or no time left, a fork build without an
     .hsc, accept's 13 or 14, a child that could not be started (basis too when the
-    harness's pin cannot be read); see stop_record_public.json
+    harness's pin cannot be read, search when the launcher's figures cannot be read); see
+    stop_record_public.json
   5 a HYSYS stage could not start: an AspenHysys.exe runs, the census failed, or a HYSYS
     marker is present (in the marker's folder or a notes_* sibling)
   6 an AspenHysys.exe new after a stage was not ended (it could not be, or it may be
@@ -386,16 +431,20 @@ Exit codes:
   raised again (above, "One Ctrl+C")
 
 The chain holds no path, name or value of any case; it imports nothing of the pipeline but
-the process table (sketch2sim.optim.hysys.processes), and it reads no bench file: the
-bench list comes from STRUCTURE.md itself.
+the process table (sketch2sim.optim.hysys.processes; the harness's pin, the web block list
+and the launcher's figures are read in child processes of their own), and it reads no
+bench file: the bench list comes from STRUCTURE.md itself.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import datetime as dt
+import errno
 import hashlib
+import io
 import json
 import math
 import os
@@ -481,7 +530,14 @@ STAGE_CAP_MIN = {
 REVIEWER_CAP_MIN = 15.0
 RESERVE_MIN = 15.0
 GRACE_S = 300.0
-"""A child that keeps its own --deadline-min gets this much more before the chain ends it."""
+"""A child that keeps its own --deadline-min gets this much more before the chain ends it; the
+search child gets it after its wait for the launcher's cold verification (Chain.search_wait;
+amendment 117, 117.6, item 2 (a))."""
+TEST_SEARCH_DEADLINE_MIN = STAGE_CAP_MIN["search"] + RESERVE_MIN
+"""The --deadline-min of a test's --search-only line, 1095: the search stage's cap of 1080
+and the audit's reserve of 15 (amendment 100, 100.2, item 2; a4f8129 names the number in its
+texts only). A test's search line with any other is refused, a retry included (amendment
+117, 117.6, item 2 (c))."""
 CLIENT_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
 PIN_LONGEST = "*"
 """The pin reader's name for the longest deadline per try over every entry of the
@@ -525,6 +581,24 @@ BLOCK_SCRIPT = (
 )
 """Run in a child process of its own (read_block_parts): the web wrapper's own reader of the
 two parts of the web block list, which the chain does not import."""
+LAUNCHER_SCRIPT = (
+    "import json, sys\n"
+    "try:\n"
+    "    from sketch2sim.optim.run_search import WATCH_F1_MIN, overrun_s, session_restart_defaults\n"
+    "    timeout_s = float(sys.argv[1])\n"
+    "    takes, limit, step, most = session_restart_defaults()\n"
+    "    answer = {'watch_f1_min': WATCH_F1_MIN, 'overrun_min': overrun_s(timeout_s, limit, step, most) / 60.0,\n"
+    "              'eval_timeout_s': timeout_s, 'restart': [limit, step, most], 'takes_restarts': takes}\n"
+    "    text = json.dumps({'launcher': answer})\n"
+    "except Exception as error:\n"
+    "    print(json.dumps({'error': type(error).__name__}))\n"
+    "    sys.exit(1)\n"
+    "print(text)\n"
+)
+"""Run in a child process of its own (read_launcher_wait; amendment 117, 117.6, item 2 (a)):
+the launcher's own figures for the chain's wait for the search child, read from its code in
+this checkout. The chain does not import the launcher: that loads the pipeline (about 500
+modules, numpy among them; measured at b19600a), which the chain's own process never loads."""
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 SEARCH_FIXED: tuple[str, ...] = (
     "--optimizer", "stopping.hv_window=1000",
@@ -538,6 +612,13 @@ of the placeholder 60 s, a fixed flag of the profile for the tests' search line 
 run of record alike. The launcher takes --optimizer more than once (each one setting).
 The other numbers of the profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
 SEARCH_RECORD = "run_case_command_search.json"
+RETRY_FREE = ("deadline_min",)
+"""The flags in which a retry's line may differ from the stopped search command's own
+(amendment 117, 117.6, item 2 (b)): --deadline-min alone."""
+LOCK_AT = 1 << 30
+"""Where a command's lock on its run folder's run_case_log.jsonl lies (amendment 117, 117.6,
+item 2 (d)): one byte 1 GiB into the file, far beyond its end, so that the lock, which
+Windows enforces on reads and writes of the bytes it covers, covers no byte of the log."""
 BEFORE_CHILD = ("deadline", "marker_present", "hysys_running", "census_failed", "child_not_started")
 """The classes of a stage's stop record that run_stage writes before the stage's child
 started: no time left, a marker, the census, a child that could not start ("deadline" also
@@ -846,6 +927,10 @@ class Hooks:
     ``git`` replaces the git commands; ``structure_md`` replaces the page that holds the
     bench list, and ``freeze_md`` the freeze page of a test's check (as if at the tag);
     ``pin_reader(agents, timeout_s)`` replaces the reading of the harness's pin.
+    ``verify_wait_s`` stands in for the search child's wait for the launcher's cold
+    verification (WATCH_F1_MIN and the overrun; amendment 117, 117.6, item 2 (a)), as
+    ``grace_s`` for the grace; with None the chain reads the launcher's figures, through
+    ``launcher_reader(eval_timeout_s, timeout_s)`` when given, else read_launcher_wait.
     """
 
     child_command: Callable[[str, list[str]], list[str]]
@@ -857,6 +942,8 @@ class Hooks:
     structure_md: Path | None = None
     freeze_md: Path | None = None
     pin_reader: Callable[[Sequence[str], float], Mapping[str, Any]] | None = None
+    verify_wait_s: float | None = 1.0
+    launcher_reader: Callable[[float, float], Mapping[str, Any]] | None = None
 
 
 # --------------------------------------------------------------------------- the machine
@@ -2014,7 +2101,8 @@ def search_retry_refusal(folder: Path) -> str | None:
 
 def start_line(args: argparse.Namespace) -> dict[str, Any]:
     """The first line that a command writes into its run folder's run_case_log.jsonl, right
-    after the folder is made and before anything that can fail with exit 1 (amendment 96,
+    after the command has taken the folder (claim_run_folder, hold_run_folder; amendment 117,
+    117.6, item 2 (d)) and before anything that can fail with exit 1 (amendment 96,
     96.6, item 1): so no folder stays empty after the argument checks, and a command that
     ends without its records (an exit 1, or ended from outside) leaves a start line with no
     end line after it."""
@@ -2054,16 +2142,20 @@ def attempt_verdict(folder: Path, exit_code: int | None, interrupted_at: str | N
     C-R's note reads them: every run of the command that passed its argument checks is an
     attempt, except one that the chain refused (exit 2) before any HYSYS stage had started
     HYSYS. A --search-only command is the second command of its attempt (amendment 18, K6),
-    or a retry of that command's search (96.6, item 2), whose folder stays that attempt's. An exit 1 writes no level.json; status.py tells it by
-    a start line with no end line after it. main writes the verdict into level.json and again,
-    from the final state, into the end line. The exceptions of PLAN.md rule 10 (a licence
-    refusal, a HYSYS crash before the first solve, a machine restart) stay Haochen's."""
+    or a retry of that command's search (96.6, item 2), whose folder stays that attempt's:
+    the folder counts as one attempt, as the verdict says (a search command adds none:
+    111.5, item 1; worded so by 117.6, item 3). An exit 1 writes no level.json; status.py
+    tells it by a start line with no end line after it. run_command writes the verdict into
+    level.json and again, from the final state, into the end line. The exceptions of PLAN.md
+    rule 10 (a licence refusal, a HYSYS crash before the first solve, a machine restart)
+    stay Haochen's."""
     hysys = hysys_stages_started(folder)
     counts: bool | None = True
     if search_only:
         why = (
             "the search of a base-case attempt, its second command or a retry of that command's search "
-            "(amendment 18, K6; 96.6, item 2): the folder is that attempt's"
+            "(amendment 18, K6; 96.6, item 2): the folder is that attempt's, and the folder counts as one "
+            "attempt (a search command adds none: 111.5, item 1; 117.6, item 3)"
         )
     elif interrupted_at is not None:
         why = f"an interrupt (Ctrl+C) at {interrupted_at} (96.6, item 1)"
@@ -2249,6 +2341,13 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
             "(amendment 22, 22.4, item 13)"
         )
     if args.kind == "test":
+        if args.search_only and args.deadline_min != TEST_SEARCH_DEADLINE_MIN:
+            # amendment 117, 117.6, item 2 (c): a retry too; else the stage's cap of 1080 never reaches the line
+            raise Refused(
+                f"a test's --search-only line takes --deadline-min {TEST_SEARCH_DEADLINE_MIN:g} (the search stage's cap of "
+                f"{STAGE_CAP_MIN['search']:g} and the audit's reserve of {RESERVE_MIN:g}; amendment 100, 100.2, item 2), "
+                f"a retry included, not {args.deadline_min:g} (amendment 117, 117.6, item 2 (c))"
+            )
         if args.stop_after not in (None, *TEST_STOP_AFTER):
             raise Refused(f"with --kind test, --stop-after may only be one of {', '.join(TEST_STOP_AFTER)}")
         for flag, value in (
@@ -2325,8 +2424,10 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     """--search-only: the run folder holds a finished base-case attempt of the same command
     (amendment 18, K6; ruled by the advising session on 2 December, about 18:50), and no
     search command, unless its search stopped before its child started (the retry of
-    amendment 96, 96.6, item 2: search_retry_refusal). Its rule on --stop-after comes first,
-    in check_arguments."""
+    amendment 96, 96.6, item 2: search_retry_refusal) and the retry's line is that command's
+    own (117.6, item 2 (b): retry_line_refusal). Before it reads the folder's records it
+    takes the folder's lock (hold_run_folder; 117.6, item 2 (d)). Its rules on --stop-after
+    and on a test's --deadline-min come first, in check_arguments."""
     if args.fork_from is not None:
         raise Refused("--search-only takes no --fork-from")
     if args.book == "open":
@@ -2334,6 +2435,7 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
     folder = args.run_folder
     if not (folder / "run_case_command.json").is_file():
         raise Refused("--search-only: the run folder holds no base-case attempt (no run_case_command.json)")
+    hold_run_folder(args)  # one command per folder at a time: before the records are read (117.6, item 2 (d))
     record = _load_json(folder / "run_case_command.json")
     if not isinstance(record, Mapping):
         raise Refused("--search-only: the attempt's run_case_command.json is not a JSON object")
@@ -2345,6 +2447,9 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
                 f"--search-only: the run folder already holds a search command, and its search may not "
                 f"start again: {why} (amendment 96, 96.6, item 2)"
             )
+        why = retry_line_refusal(args, _json(folder / SEARCH_RECORD), hooks)
+        if why is not None:
+            raise Refused(f"--search-only: {why} (amendment 117, 117.6, item 2 (b))")
     for key in ("kind", "case"):
         if record.get(key) != getattr(args, key):
             raise Refused(f"--search-only: the attempt's {key} differs from --{key}")
@@ -2366,6 +2471,152 @@ def check_search_only(args: argparse.Namespace, hooks: Hooks | None) -> None:
         raise Refused("--search-only: the run folder already holds a search")
     if stop_recorded(folder):
         raise Refused("--search-only: the attempt holds a stop record")
+
+
+def line_value(value: Any) -> Any:
+    """A flag's value as two command lines are compared (amendment 117, 117.6, item 2 (b)): a
+    path as resolved, its case folded as the platform folds it; any other value as parsed."""
+    if isinstance(value, Path):
+        return os.path.normcase(str(value.resolve()))
+    return value
+
+
+def parse_quietly(argv: Sequence[str]) -> argparse.Namespace | None:
+    """A recorded command line as parse() reads it, without parse's output; None where it does
+    not parse."""
+    try:
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            return parse(list(argv))
+    except SystemExit:
+        return None
+
+
+def retry_line_refusal(args: argparse.Namespace, record: Any, hooks: Hooks | None) -> str | None:
+    """Why a retry's line is not the stopped search command's own (amendment 117, 117.6, item
+    2 (b)), or None when it is: every flag but --deadline-min (RETRY_FREE), and git status, as
+    that command's record holds them (run_case_command_search.json, which the retry then
+    moves into search_stopped_<n>). Like is compared with like: the record's command line is
+    parsed by this parser and each flag compared as parsed (line_value), so that the order of
+    the flags, "--flag=value" or a default given do not count; git status is the output of
+    the record's own command, git status --porcelain. The record does not hold its command's
+    working folder: a relative path in it is read against the retry's."""
+    argv = record.get("argv") if isinstance(record, Mapping) else None
+    if not (isinstance(argv, list) and all(isinstance(item, str) for item in argv)):
+        return f"the stopped search command's record ({SEARCH_RECORD}) holds no command line that can be read"
+    before = parse_quietly(argv)
+    if before is None:
+        return f"the command line in the stopped search command's record ({SEARCH_RECORD}) does not parse"
+    differ = [
+        "--" + key.replace("_", "-")
+        for key, value in vars(before).items()
+        if key not in RETRY_FREE and line_value(value) != line_value(getattr(args, key, None))
+    ]
+    if record.get("git_status") != git(["status", "--porcelain"], hooks):
+        differ.append("git_status")
+    if not differ:
+        return None
+    return (
+        f"the retry's line differs from the stopped search command's record ({SEARCH_RECORD}) in "
+        f"{', '.join(differ)}: only --deadline-min may differ"
+    )
+
+
+def _lock(fd: int) -> bool | None:
+    """A lock on the file of ``fd``, taken without waiting (amendment 117, 117.6, item 2 (d)):
+    True when taken; False when another holder has it (another process, or another open of
+    the file in this one); None when the file system takes no such lock. On Windows one byte
+    at LOCK_AT (msvcrt.locking), elsewhere the whole file (fcntl.flock). The operating
+    system lets the lock go when its file is closed or its process ends, a crash included:
+    no lock outlives its command, so none blocks a later retry."""
+    try:
+        if os.name == "nt":
+            import msvcrt  # noqa: PLC0415 - Windows only
+
+            os.lseek(fd, LOCK_AT, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415 - POSIX only
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        return False if error.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK) else None
+    return True
+
+
+def claim_run_folder(args: argparse.Namespace) -> None:
+    """One command per run folder (amendment 117, 117.6, item 2 (d)): a command that takes a
+    new run folder (its argument checks found it new or empty) creates its
+    run_case_log.jsonl, which may not exist yet, in one step of the file system (O_CREAT |
+    O_EXCL). Of two commands started into one new folder at the same moment, which both
+    passed those checks, exactly one creates it and goes on; the other is refused (exit 2)
+    before it writes anything. The file stays open with its lock (_lock) while the command
+    runs, so that no --search-only line of the folder starts meanwhile (hold_run_folder).
+    A --search-only line took its folder's lock in check_search_only."""
+    if args.search_only:
+        return
+    folder = args.run_folder
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(folder / "run_case_log.jsonl", os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666)
+    except FileExistsError:
+        raise Refused(
+            "another command took this run folder first (it created run_case_log.jsonl after this command's "
+            "checks): one command per run folder, give a new --run-folder (amendment 117, 117.6, item 2 (d))"
+        ) from None
+    args.folder_hold = fd
+    if _lock(fd) is None:  # the file system takes no such lock: the command goes on, and its log says so
+        args.folder_lock_unavailable = True
+
+
+def hold_run_folder(args: argparse.Namespace) -> None:
+    """--search-only (amendment 117, 117.6, item 2 (d)): the lock on the run folder's
+    run_case_log.jsonl, taken before the folder's records are read and held while the command
+    runs. While another command of the folder still runs (it holds the lock) the line is
+    refused (exit 2) before it writes anything: so of two --search-only lines started into
+    one folder at the same moment exactly one goes on, and a line that comes after the
+    other's end meets its records (a search command, a stop record) as before. The lock is
+    the operating system's and goes with its process, a crash included, so it never blocks
+    a later retry. Where the file system takes no such lock the line goes on without one."""
+    try:
+        fd = os.open(args.run_folder / "run_case_log.jsonl", os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    except FileNotFoundError:
+        raise Refused("--search-only: the run folder holds no run_case_log.jsonl, so no base-case attempt of this chain") from None
+    except OSError as error:
+        raise Refused(f"--search-only: the run folder's run_case_log.jsonl cannot be opened ({type(error).__name__})") from None
+    held = _lock(fd)
+    if held:
+        args.folder_hold = fd
+        return
+    os.close(fd)
+    if held is None:  # the file system takes no such lock: the line goes on, and its log says so
+        args.folder_lock_unavailable = True
+    if held is False:
+        raise Refused(
+            "--search-only: another command of this run folder still runs (it holds the folder's lock on "
+            "run_case_log.jsonl): one command per run folder at a time (amendment 117, 117.6, item 2 (d))"
+        )
+
+
+def release_run_folder(args: argparse.Namespace) -> None:
+    """The end of a command's hold on its run folder (117.6, item 2 (d)): its lock goes, then
+    its file is closed (the end of the process does both, a crash included)."""
+    fd = getattr(args, "folder_hold", None)
+    args.folder_hold = None
+    if fd is None:
+        return
+    try:
+        if os.name == "nt":  # Windows asks a holder to let a lock go before the file is closed
+            import msvcrt  # noqa: PLC0415 - Windows only
+
+            os.lseek(fd, LOCK_AT, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 def check_fork_from(args: argparse.Namespace, bench: Sequence[Path]) -> None:
@@ -2511,7 +2762,10 @@ def least_deadline_min(args: argparse.Namespace) -> float | None:
     chain ends every other stage at its cap, so a grace there buys no time). A fork copied
     with --fork-from runs no child and counts nothing. None for a test, whose deadline is
     Haochen's word at the tag, and for --search-only, whose search gets all of
-    --deadline-min but the reserve."""
+    --deadline-min but the reserve. The search child's wait for the launcher's cold
+    verification (Chain.search_wait) adds nothing: it follows the last stage before the
+    audit, which keeps its own 15, and shortens no stage's cap (amendment 117, 117.6, item
+    2 (a))."""
     if args.kind != "development" or getattr(args, "search_only", False):
         return None
     stages = [stage for stage in planned_stages(args) if not (stage == "fork" and args.fork_from is not None)]
@@ -2596,6 +2850,45 @@ def read_block_parts(general: Path, case: Path, timeout_s: float, *, root: Path 
     )
 
 
+def fixed_eval_timeout_s() -> float:
+    """The limit of one evaluation that every search command fixes, from SEARCH_FIXED
+    (--optimizer eval_timeout_s=120; amendment 100, 100.2, item 2): the launcher's overrun
+    figure is read at it (amendment 117, 117.6, item 2 (a)), never at a number of the
+    chain's own."""
+    for flag, value in zip(SEARCH_FIXED[::2], SEARCH_FIXED[1::2]):
+        key, _, number = value.partition("=")
+        if flag == "--optimizer" and key == "eval_timeout_s":
+            return float(number)
+    raise ChainError("the fixed flags of the search name no eval_timeout_s")
+
+
+def launcher_minutes(figures: Any, key: str) -> float:
+    """One of the launcher's figures, in minutes: a number of at least 0."""
+    value = figures.get(key) if isinstance(figures, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        raise ChainError(f"the launcher's figures give no {key}")
+    return float(value)
+
+
+def read_launcher_wait(eval_timeout_s: float, timeout_s: float, *, root: Path = REPO) -> dict[str, Any]:
+    """The launcher's own figures for the chain's wait for the search child (amendment 117,
+    117.6, item 2 (a)), from sketch2sim/optim/run_search.py of the checkout at ``root``:
+    WATCH_F1_MIN, the limit of its cold verification F1 from F1's start, and one
+    evaluation's overrun of its wall deadline, overrun_s at ``eval_timeout_s`` and the
+    restart limit, wait step and longest wait of session_restart_defaults() (the launcher's
+    own defaults, which a search runs at: the chain passes no --restart-limit or
+    --restart-wait-step-s), in minutes ("watch_f1_min", "overrun_min"). Read by
+    LAUNCHER_SCRIPT in a child process within ``timeout_s``; the child's error output is
+    never read, and a failure names only the exit code and the class of the error."""
+    try:
+        code, answer = child_answer(LAUNCHER_SCRIPT, [f"{eval_timeout_s:g}"], timeout_s, root=root)
+    except subprocess.TimeoutExpired:
+        raise ChainError(f"the launcher's figures could not be read (not within {timeout_s:g} s)") from None
+    if code == 0 and isinstance(answer, Mapping) and isinstance(answer.get("launcher"), Mapping):
+        return dict(answer["launcher"])
+    raise ChainError(f"the launcher's figures could not be read (exit {code}, {answer_error(answer)})")
+
+
 class Chain:
     def __init__(self, args: argparse.Namespace, hooks: Hooks | None):
         self.args, self.hooks = args, hooks
@@ -2605,6 +2898,9 @@ class Chain:
         self.codes: dict[str, int | None] = {}
         self.limits: dict[str, tuple[float, float]] = {}
         """Per stage or child: its cap and the deadline it was given, in seconds."""
+        self.waits: dict[str, float] = {}
+        """Per child: its wait beyond its deadline and before the grace, in seconds (the
+        search's for the launcher's cold verification; amendment 117, 117.6, item 2 (a))."""
         self.uses: list[dict[str, Any]] = []
         self.later_uses: list[dict[str, Any]] = []
         """The reviewer's or the open-book audit's entry, written after its stage's own."""
@@ -2710,6 +3006,7 @@ class Chain:
             "run_id": run_id,
             "mode": mode,
             "child_started": result is not None,  # 96.6, item 2; record_interrupt gives null without a result
+            **({"verify_wait_s": round(self.waits[stage], 3)} if stage in self.waits else {}),  # 117.6, item 2 (a)
             **extra,
         }
         self.codes[stage] = line["exit_code"]
@@ -2747,9 +3044,14 @@ class Chain:
             command = self.hooks.child_command(child, command)
         return command
 
-    def child(self, child: str, deadline_s: float, own: bool, search_run: Path | None = None) -> ChildResult:
-        """Run one child with its deadline (and the grace of a child that keeps its own)."""
-        outer = deadline_s + ((self.hooks.grace_s if self.hooks else GRACE_S) if own else 0.0)
+    def child(
+        self, child: str, deadline_s: float, own: bool, search_run: Path | None = None, wait: dict[str, Any] | None = None
+    ) -> ChildResult:
+        """Run one child with its deadline (and the grace of a child that keeps its own; the
+        search child's wait also covers the launcher's cold verification: search_wait, which
+        run_stage reads before the marker check and hands in as ``wait``)."""
+        grace_s = (self.hooks.grace_s if self.hooks else GRACE_S) if own else 0.0
+        outer = deadline_s + grace_s
         env = dict(self.env)
         if runs_live(self.args, child):
             env[LIVE_ENV] = "1"
@@ -2759,10 +3061,43 @@ class Chain:
         try:
             if sets_client_timeout(self.args, child):
                 env[CLIENT_TIMEOUT_ENV] = str(self.client_timeout_s(child, deadline_s))
+            if own and child == "search":  # amendment 117, 117.6, item 2 (a): the deadline, F1's wait, the grace
+                if wait is None:
+                    wait = self.search_wait(deadline_s)
+                outer = deadline_s + wait["verify_s"] + grace_s
+                self.waits[child] = wait["verify_s"]
+                self.log("search_wait", {"deadline_s": deadline_s, **wait, "grace_s": grace_s, "wait_s": outer})
             return run_child(child, self.command(child, deadline_s / 60.0, search_run), folder=self.folder, deadline_s=outer, env=env)
         finally:
             if self.hooks is not None:
                 self.hooks.after_child(child)
+
+    def search_wait(self, deadline_s: float) -> dict[str, Any]:
+        """The search child's wait beyond its deadline, before the grace (amendment 117, 117.6,
+        item 2 (a); rule 24), in seconds ("verify_s"), with the figures it rests on. The
+        launcher may start its cold verification F1 at any time before its own deadline (it
+        refuses to start F1 only once its wall deadline is reached), and arms F1 from F1's
+        start for WATCH_F1_MIN plus one evaluation's overrun at the run's restart limit and
+        wait (run_search.py: watch.arm(60.0 * (WATCH_F1_MIN + overrun_min), ...)); so the
+        chain waits that much more. The figures are the launcher's own (read_launcher_wait,
+        in a child process, within the stage's deadline and at most the cap of checks), at
+        the limit of one evaluation that SEARCH_FIXED fixes (fixed_eval_timeout_s); a
+        stand-in test hands its own (Hooks.verify_wait_s, Hooks.launcher_reader). A figure
+        that cannot be read is a ChainError: the child is not started (exit 4)."""
+        if self.hooks is not None and self.hooks.verify_wait_s is not None:
+            return {"verify_s": float(self.hooks.verify_wait_s), "source": "a stand-in (Hooks.verify_wait_s)"}
+        eval_timeout_s = fixed_eval_timeout_s()
+        reader = self.hooks.launcher_reader if self.hooks is not None and self.hooks.launcher_reader is not None else read_launcher_wait
+        figures = reader(eval_timeout_s, min(deadline_s, STAGE_CAP_MIN["checks"] * 60.0))
+        f1_min, overrun_min = launcher_minutes(figures, "watch_f1_min"), launcher_minutes(figures, "overrun_min")
+        return {
+            "verify_s": 60.0 * (f1_min + overrun_min),
+            "watch_f1_min": f1_min,
+            "overrun_min": overrun_min,
+            "eval_timeout_s": eval_timeout_s,
+            "restart": figures.get("restart"),
+            "source": "sketch2sim/optim/run_search.py: WATCH_F1_MIN + overrun_s(eval_timeout_s, *session_restart_defaults()[1:]) / 60",
+        }
 
     def client_timeout_s(self, child: str, timeout_s: float) -> float:
         """The model client's limit of a child: its agent's deadline per try from the
@@ -2826,6 +3161,20 @@ class Chain:
         if deadline_s <= 0:
             self.status(stage, None, exit_code=None, deadline_s=0.0)
             return EXIT["stopped"], self.stop(stage, None, "deadline", RUN_CASE, "no time left before the stage: not started")
+        wait: dict[str, Any] | None = None
+        if stage == "search" and stage in OWN_DEADLINE:
+            # the launcher's figures for the chain's wait (117.6, item 2 (a)) are read before the
+            # marker check and the first census, so that the read (a child process) does not
+            # widen the time between the census and the launcher's start (the review's finding 1)
+            try:
+                wait = self.search_wait(deadline_s)
+            except ChainError as error:  # a figure that cannot be read: the child is not started
+                self.status(stage, None, exit_code=None, deadline_s=deadline_s)
+                return EXIT["stopped"], self.stop(stage, None, "child_not_started", RUN_CASE, str(error))
+            except KeyboardInterrupt:  # one Ctrl+C in the read: as one outside the child's wait, before any census
+                self.interrupted_at = stage  # named at once (94.3, item 1)
+                self.record_interrupt(stage, None, None, None, hysys=False, waited=False, deadline_s=deadline_s)
+                raise
         before = None
         if stage in HYSYS_STAGES:
             present = self.markers()
@@ -2850,7 +3199,7 @@ class Chain:
         left_code: int | None = None
         interrupt: KeyboardInterrupt | None = None
         try:
-            result = self.child(stage, deadline_s, stage in OWN_DEADLINE, search_run)
+            result = self.child(stage, deadline_s, stage in OWN_DEADLINE, search_run, wait)
         except ChainError as error:
             not_started = str(error)
         except ChildInterrupted as error:  # one Ctrl+C in the wait (81.2, item 1): the child's tree is ended
@@ -2922,9 +3271,9 @@ class Chain:
         names, before KEPT_AS runs: else KEPT_AS would put them in the place of the attempt's
         own (the stopped command's level.json over attempt_level.json, and the others), and
         this command's records would replace them. None when the run folder holds no search
-        command. It runs before main's try, so a move that fails ends the command with exit
-        1; its start line without an end line then refuses every later retry (the folder is
-        spent)."""
+        command. It runs before run_command's try, so a move that fails ends the command with
+        exit 1; its start line without an end line then refuses every later retry (the folder
+        is spent)."""
         if not (self.folder / SEARCH_RECORD).is_file():
             return None
         number = 1
@@ -3454,14 +3803,31 @@ def run_checks(args: argparse.Namespace, chain: Chain, hooks: Hooks | None) -> t
 def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> int:
     args = parse(argv)
     try:
-        check_arguments(args, hooks)
-    except Refused as error:
-        print(f"refused: {error}", file=sys.stderr)
-        return EXIT["refused"]
+        try:
+            check_arguments(args, hooks)
+            claim_run_folder(args)  # one command per run folder (amendment 117, 117.6, item 2 (d))
+        except Refused as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return EXIT["refused"]
+        return run_command(args, argv, hooks)
+    finally:
+        try:
+            release_run_folder(args)  # its lock goes; the end of the process would let it go too
+        except KeyboardInterrupt:  # after the last line: the exit code stands, and the process's end lets the lock go
+            pass
+
+
+def run_command(args: argparse.Namespace, argv: Sequence[str] | None, hooks: Hooks | None) -> int:
+    """The command after its argument checks, in the run folder that it holds (main;
+    claim_run_folder made it, or check_search_only found it)."""
     folder = args.run_folder
-    folder.mkdir(parents=True, exist_ok=True)
     append_jsonl(folder / "run_case_log.jsonl", start_line(args))  # 96.6, item 1: before anything that exits 1
     chain = Chain(args, hooks)
+    if getattr(args, "folder_lock_unavailable", False):  # 117.6, item 2 (d) without its lock, said so (the review's finding 4)
+        chain.log(
+            "folder_lock_unavailable",
+            {"file": "run_case_log.jsonl", "note": "the file system took no lock, so this command does not keep another of its folder out"},
+        )
     if args.search_only:
         chain.resume_attempt()
         write_json(folder / SEARCH_RECORD, command_record(args, argv, hooks))

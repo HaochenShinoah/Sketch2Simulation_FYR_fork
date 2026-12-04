@@ -301,3 +301,49 @@ def test_run_says_whether_the_folder_is_an_attempt(status, repo, tmp_path, capsy
     (run / "status.jsonl").write_text("", encoding="utf-8")
     assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
     assert "attempt: no verdict" in capsys.readouterr().out  # a folder written before 96.6, item 1
+
+
+def test_run_says_that_a_search_only_line_leaves_the_folder_one_attempt(status, repo, tmp_path, capsys):
+    """Amendment 117, 117.6, item 3 (i): a --search-only line whose start line has no end line
+    after it (it still runs, or it ended without its records): the folder counts as one
+    attempt, the attempt's (a search command adds none: 111.5, item 1)."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    lines = [
+        {"utc": "t0", "event": "start", "pid": 1, "kind": "test", "case": "madeup", "search_only": False},
+        {"utc": "t1", "event": "end", "exit": 0, "attempt": {"counts": True, "why": "exit 0: the run ended"}},
+        {"utc": "t2", "event": "start", "pid": 2, "kind": "test", "case": "madeup", "search_only": True},
+    ]
+    (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "a --search-only line, has no end line after it" in out and "the folder counts as one attempt" in out
+    assert "which counts as an attempt" not in out and "FLAG" not in out
+
+
+def test_run_flags_a_folder_where_a_later_command_is_no_search_only_line(status, repo, tmp_path, capsys):
+    """Amendment 117, 117.6, item 2 (d): one command per folder. A start line after the first
+    that is not a --search-only line is flagged, with its place among the start lines and its
+    process id; the later lines of a base-case attempt's folder, its --search-only command
+    and its retries, are not."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    start = {"utc": "t0", "event": "start", "pid": 11, "kind": "test", "case": "madeup", "search_only": False}
+    end = {"utc": "t1", "event": "end", "exit": 0}
+
+    def shown(*lines) -> str:
+        (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+        assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+        return capsys.readouterr().out
+
+    assert "FLAG" not in shown(start, end)
+    assert "FLAG" not in shown(start, end, {**start, "pid": 12, "search_only": True}, end, {**start, "pid": 13, "search_only": True}, end)
+    out = shown(start, end, {**start, "pid": 12}, end)
+    assert (
+        "  FLAG: run_case_log.jsonl holds 2 start lines, and a later one is not a --search-only line (start line 2, "
+        "process id 12): more than one command wrote into this folder (one command per folder: amendment 117, 117.6, "
+        "item 2 (d))"
+    ) in out.splitlines()
+    assert "(start line 2, process id 12)" in shown(start, {**start, "pid": 12})  # two at once, neither ended
+    out = shown(start, end, {**start, "pid": 12, "search_only": True}, end, {**start, "pid": 13, "search_only": None})
+    assert "(start line 3, process id 13)" in out

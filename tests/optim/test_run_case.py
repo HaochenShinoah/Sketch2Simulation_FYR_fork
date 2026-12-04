@@ -10,6 +10,7 @@ freeze page, and the bench list comes from a stand-in page.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -2844,16 +2845,34 @@ def test_the_chain_holds_no_case_and_imports_only_the_process_table():
 # ---------------------------------------------------------------- the search of a test as its own command
 
 
+STAND_IN_STATUS = ""
+"""The git status (git status --porcelain) that the commands after an attempt read: a retry
+compares its own with the stopped command's record (amendment 117, 117.6, item 2 (b)), which
+must not rest on a checkout that another process may change meanwhile."""
+
+
 def _attempt(tmp_path, stages=None, **kwargs) -> Setup:
-    """A finished base-case attempt of a made-up test (--stop-after dry_run)."""
+    """A finished base-case attempt of a made-up test (--stop-after dry_run); the commands
+    after it read STAND_IN_STATUS as git status, the rest of git as it is."""
     setup = Setup(tmp_path, stages, **kwargs)
     setup.test_kind()
     assert setup.main("--stop-after", "dry_run", kind="test") == 0
+    real = run_case.git
+    setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
     return setup
 
 
-def _search_only(setup: Setup, *extra: str) -> int:
-    return setup.main("--search-only", *extra, kind="test")
+def _search_only(setup: Setup, *extra: str, deadline_min: str = "1095") -> int:
+    """A test's --search-only line, at --deadline-min 1095 unless ``deadline_min`` gives
+    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1095 alone)."""
+    argv = setup.argv("--search-only", *extra, kind="test")
+    argv[argv.index("--deadline-min") + 1] = deadline_min
+    return run_case.main(argv, hooks=setup.hooks)
+
+
+def _tree_bytes(root: Path) -> dict[str, bytes]:
+    """Every file under ``root``, by its relative path, with its bytes."""
+    return {str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
 
 
 def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
@@ -2875,8 +2894,11 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 
 
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
-    setup = _attempt(tmp_path)
-    argv = setup.argv("--search-only", kind="test")
+    """A development attempt's search line, which takes any deadline (a test's takes 1095
+    alone: amendment 117, 117.6, item 2 (c))."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    argv = setup.argv("--search-only")
     argv[argv.index("--deadline-min") + 1] = "1200"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
@@ -3000,9 +3022,12 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
     AspenHysys.exe runs), ``census_failed`` (the process table cannot be listed), ``pin``
     (the harness's pin cannot be read, so the child is not started), ``left`` (as ``pin``,
     while an AspenHysys.exe that is not the stage's own starts, so the second census leaves
-    it: exit 6) or ``deadline`` (no time left for the stage). The cause is taken away again
-    before the return; returns the command's exit code."""
+    it: exit 6), ``figures`` (the launcher's figures for the chain's wait cannot be read, so
+    the child is not started; amendment 117, 117.6, item 2 (a)) or ``deadline`` (no time
+    left for the stage). The cause is taken away again before the return; returns the
+    command's exit code."""
     other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    wait = setup.hooks.verify_wait_s
     if how == "marker":
         setup.marker_dir.mkdir(parents=True, exist_ok=True)
         other.write_text("in use", encoding="utf-8")
@@ -3020,6 +3045,12 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
         setup.hooks.pin_reader = pin
         if how == "left":
             setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
+    elif how == "figures":
+
+        def figures(eval_timeout_s, timeout_s):
+            raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
+
+        setup.hooks.verify_wait_s, setup.hooks.launcher_reader = None, figures
     else:
         setup.hooks.stage_caps_s = {"search": 0.0}
     try:
@@ -3032,6 +3063,7 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
         setup.hooks.pin_reader = helpers.stand_in_pin
         setup.hooks.after_child = lambda child: None
         setup.hooks.stage_caps_s = {}
+        setup.hooks.verify_wait_s, setup.hooks.launcher_reader = wait, None
 
 
 @pytest.mark.parametrize(
@@ -3042,13 +3074,15 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
         ("census_failed", 5, "census_failed"),
         ("pin", 4, "child_not_started"),
         ("left", 6, "child_not_started"),
+        ("figures", 4, "child_not_started"),
         ("deadline", 4, "deadline"),
     ],
 )
 def test_a_search_stopped_before_its_child_starts_again_in_the_same_folder(tmp_path, capsys, how, code, klass):
     """96.6, item 2: a --search-only command whose search stopped before its child process
     started (a marker, an AspenHysys.exe running, a census that failed, a child that could
-    not start, also with a new AspenHysys.exe left that was not its own (exit 6), no time
+    not start, also with a new AspenHysys.exe left that was not its own (exit 6), launcher's
+    figures that could not be read (117.6, item 2 (a)), no time
     left) may be followed by a retry in the same folder, and its last line says so (after
     the words on a HYSYS left, where one was). The retry moves the stopped command's records
     into search_stopped_1 under their own names; the attempt's records and exit codes stay
@@ -3424,7 +3458,7 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
     assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
-    assert search["limit"] == 1500.0 and 1400.0 < search["given"] < 1500.0
+    assert search["limit"] == 1095.0 and 1079.0 < search["given"] <= 1080.0  # a test's search line (117.6, item 2 (c))
 
 
 # ---------------------------------------------------------------- amendment 26, 26.8: B-S1's loader at stage checks
@@ -3926,3 +3960,446 @@ def test_a_search_only_command_keeps_its_folder_as_its_attempts(tmp_path):
     attempt = _attempt_of(setup)
     assert attempt["counts"] is True and "second command" in attempt["why"]
     assert [line["search_only"] for line in setup.log() if line["event"] == "start"] == [False, True]
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (a): the wait for the search
+
+
+def test_the_chain_waits_for_the_searchs_cold_verification_beyond_its_deadline(tmp_path):
+    """117.6, item 2 (a): the launcher may start its cold verification F1 at any time before
+    its own deadline and arms it for WATCH_F1_MIN and one evaluation's overrun, so the chain
+    waits for the search child its deadline, that wait and the grace. Stand-ins: a deadline of
+    1 s, a wait of 8 s for F1, a grace of 0.5 s; the child ends after about 2 s, inside the
+    wait. The wait stands in the log ("search_wait") and on the search's line
+    ("verify_wait_s"; "deadline_s" the whole wait). Without it the same child is ended at its
+    deadline and grace: a stop of class deadline."""
+    stages = {"search": {"sleep_s": 2.0}}
+    setup = _attempt(tmp_path / "waits", stages, stage_caps_s={"search": 1.0}, verify_wait_s=8.0)
+    assert _search_only(setup) == 0
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["timed_out"] is False and search[0]["exit_code"] == 0
+    assert search[0]["verify_wait_s"] == 8.0 and search[0]["deadline_s"] == 9.5
+    wait = [e for e in setup.log() if e["event"] == "search_wait"]
+    assert len(wait) == 1
+    assert (wait[0]["deadline_s"], wait[0]["verify_s"], wait[0]["grace_s"], wait[0]["wait_s"]) == (1.0, 8.0, 0.5, 9.5)
+    assert wait[0]["source"] == "a stand-in (Hooks.verify_wait_s)"
+    assert not run_case.stop_recorded(setup.run)
+
+    cut = _attempt(tmp_path / "cut", stages, stage_caps_s={"search": 1.0}, verify_wait_s=0.0)
+    assert _search_only(cut) == run_case.EXIT["stopped"]
+    line = [line for line in cut.status() if line["stage"] == "search"][-1]
+    assert line["timed_out"] is True and line["deadline_s"] == 1.5 and line["verify_wait_s"] == 0.0
+    assert cut.json("stop_record_public.json")["error_class"] == "deadline"
+
+
+def test_a_search_that_ends_past_the_chains_deadline_within_its_wait_is_no_stop(tmp_path, monkeypatch):
+    """117.6, item 2 (a): a search (and its F1) that ends after the chain's own --deadline-min
+    but within the chain's wait for it is no stop. No time left is asked only before a stage
+    starts (Chain.run_stage), search is the last stage before the audit (planned_stages),
+    and the audit always gets its own 15 minutes (Chain.stage_deadline_s): the audit runs, no
+    stop record is written, and the command ends with exit 0. Stand-in: the chain's time
+    left turns to less than nothing while the search child runs."""
+    setup = _attempt(tmp_path)
+    clock = {"left_s": run_case.TEST_SEARCH_DEADLINE_MIN * 60.0}
+    monkeypatch.setattr(run_case.Chain, "left_s", lambda self: clock["left_s"])
+    setup.hooks.after_child = lambda child: clock.update(left_s=-600.0) if child == "search" else None
+    assert _search_only(setup) == 0
+    assert not run_case.stop_recorded(setup.run)
+    audit = [e for e in setup.log() if e["event"] == "stage_deadline" and e["stage"] == "audit"][-1]
+    assert audit["deadline_s"] == 900.0 and audit["rule"] == "the audit's own deadline (15 min), always"
+    assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]
+    assert setup.log()[-1]["event"] == "end" and setup.log()[-1]["exit"] == 0
+
+
+def test_the_searchs_wait_rests_on_the_launchers_figures(tmp_path):
+    """117.6, item 2 (a): without a stand-in wait the chain asks for the launcher's figures,
+    at the fixed limit of one evaluation (120 s) and within at most the cap of checks, and
+    waits WATCH_F1_MIN plus the overrun beyond the search's deadline (made-up figures of 0.05
+    and 0.025 min here: 4.5 s); the log names the figures and their source."""
+    asked = []
+
+    def figures(eval_timeout_s, timeout_s):
+        asked.append((eval_timeout_s, timeout_s))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    assert _search_only(setup) == 0
+    assert len(asked) == 1 and asked[0][0] == 120.0 and 0.0 < asked[0][1] <= run_case.STAGE_CAP_MIN["checks"] * 60.0
+    wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
+    assert wait["verify_s"] == pytest.approx(4.5) and (wait["watch_f1_min"], wait["overrun_min"]) == (0.05, 0.025)
+    assert wait["eval_timeout_s"] == 120.0 and wait["restart"] == [3, 0.0, 120.0] and "run_search.py" in wait["source"]
+    search = [line for line in setup.status() if line["stage"] == "search"][-1]
+    assert search["verify_wait_s"] == pytest.approx(4.5)
+    assert search["deadline_s"] == pytest.approx(wait["deadline_s"] + 4.5 + 0.5, abs=1e-3)
+
+
+def _search_events(setup: Setup) -> list[dict]:
+    """The log's entries from the last command's start line on."""
+    log = setup.log()
+    start = max(i for i, entry in enumerate(log) if entry["event"] == "start")
+    return log[start:]
+
+
+def test_the_launchers_figures_are_read_before_the_search_stages_marker_check_and_census(tmp_path):
+    """117.6, item 2 (a), the review's finding 1: the figures are read when the search stage
+    begins, before its marker check and its first census, so that the read (a child process)
+    does not widen the time between the census and the launcher's start. A read that fails
+    while a marker stands is the read's stop (child_not_started, exit 4), and no census of
+    the stage ran."""
+    seen: list[list[dict]] = []
+
+    def figures(eval_timeout_s, timeout_s):
+        seen.append(_search_events(setup))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = _attempt(tmp_path / "read", verify_wait_s=None, launcher_reader=figures)
+    assert _search_only(setup) == 0
+    assert len(seen) == 1 and not [e for e in seen[0] if e["event"] == "census"]
+    after = _search_events(setup)
+    assert [e["when"] for e in after if e["event"] == "census" and e["stage"] == "search"] == ["before", "after"]
+
+    def fails(eval_timeout_s, timeout_s):
+        raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
+
+    failing = _attempt(tmp_path / "fails", verify_wait_s=None, launcher_reader=fails)
+    failing.marker_dir.mkdir(parents=True, exist_ok=True)
+    (failing.marker_dir / "HYSYS_IN_USE_other.md").write_text("in use", encoding="utf-8")
+    assert _search_only(failing) == run_case.EXIT["stopped"]
+    public = failing.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", "child_not_started")
+    assert not [e for e in _search_events(failing) if e["event"] == "census"]
+    assert "search" not in [c["child"] for c in failing.children()]
+
+
+def test_one_ctrl_c_in_the_read_of_the_launchers_figures_names_the_search_and_ends_nothing(tmp_path, capsys):
+    """117.6, item 2 (a), with the review's finding 1: one Ctrl+C in the read of the
+    figures, before the stage's marker check and census, is one outside the child's wait:
+    the stop record and the last line name the search, its line says interrupted, nothing is
+    ended, and no census of the stage ran."""
+
+    def figures(eval_timeout_s, timeout_s):
+        raise KeyboardInterrupt
+
+    setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    public = setup.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", "interrupted")
+    assert setup.table.killed == []
+    assert not [e for e in _search_events(setup) if e["event"] == "census"]
+    line = [line for line in setup.status() if line["stage"] == "search"][-1]
+    assert line["interrupted"] is True and line["exit_code"] is None
+    last = _last_line(capsys)
+    assert last["interrupted"] == "search" and "hysys_left" not in last  # the line names hysys_left only when true
+
+
+def _stand_in_launcher(root: Path, body: str) -> Path:
+    """A made-up tree that holds only sketch2sim/optim/run_search.py."""
+    optim = root / "sketch2sim" / "optim"
+    optim.mkdir(parents=True)
+    for folder in (root / "sketch2sim", optim):
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+    (optim / "run_search.py").write_text(body, encoding="utf-8")
+    return root
+
+
+STAND_IN_LAUNCHER = (
+    "SESSION_LIMITS_S = (300, 120, 90, 30)\n"
+    "WATCH_F1_MIN = 17.0\n"
+    "def session_restart_defaults():\n"
+    "    return True, 2, 10.0, 60.0\n"
+    "def overrun_s(timeout_s, restart_limit, wait_step_s, wait_max_s):\n"
+    "    waits = sum(min(wait_step_s * (n - 1), wait_max_s) for n in range(2, restart_limit + 1))\n"
+    "    return 2.0 * timeout_s + restart_limit * sum(SESSION_LIMITS_S) + waits\n"
+    "print('a line the reader skips')\n"
+)
+"""A made-up launcher: its own F1 limit, restart defaults and overrun rule (the form of
+run_search.py's overrun_s)."""
+
+
+def test_the_launchers_figures_are_read_from_its_own_code_in_a_child_process(tmp_path):
+    """117.6, item 2 (a): WATCH_F1_MIN, and overrun_s at the limit of one evaluation and the
+    session's restart defaults, are the launcher's own, read in a child process (the chain
+    imports nothing of the pipeline), at the 120 s of the search's fixed flag; the chain
+    passes no restart flag, so the launcher runs at those defaults."""
+    assert run_case.fixed_eval_timeout_s() == 120.0
+    root = _stand_in_launcher(tmp_path / "tree", STAND_IN_LAUNCHER)
+    figures = run_case.read_launcher_wait(120.0, 120.0, root=root)
+    assert figures["watch_f1_min"] == 17.0 and figures["eval_timeout_s"] == 120.0
+    assert figures["overrun_min"] == pytest.approx((2 * 120.0 + 2 * 540 + 10.0) / 60.0)
+    assert figures["restart"] == [2, 10.0, 60.0] and figures["takes_restarts"] is True
+    setup = Setup(tmp_path / "setup")
+    search = run_case.child_command(run_case.parse(setup.argv(kind="test")), "search", 10.0, tmp_path / "s")
+    assert not [flag for flag in search if flag.startswith("--restart")]
+
+
+@pytest.mark.parametrize(
+    ("body", "klass"),
+    [
+        ("raise RuntimeError('a text the chain never quotes')\n", "RuntimeError"),
+        ("WATCH_F1_MIN = 17.0\n", "ImportError"),  # no overrun_s
+        (STAND_IN_LAUNCHER.replace("return True, 2, 10.0, 60.0", "return None"), "TypeError"),
+    ],
+)
+def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass):
+    root = _stand_in_launcher(tmp_path / "tree", body)
+    with pytest.raises(run_case.ChainError) as caught:
+        run_case.read_launcher_wait(120.0, 120.0, root=root)
+    message = str(caught.value)
+    assert message.startswith("the launcher's figures could not be read") and klass in message
+    assert "a text the chain never quotes" not in message
+
+
+@pytest.mark.parametrize("figures", [{}, {"watch_f1_min": -1.0}, {"watch_f1_min": float("nan")}, {"watch_f1_min": float("inf")},
+                                     {"watch_f1_min": True}, {"watch_f1_min": "255"}, {"watch_f1_min": None}, None, [255.0]])
+def test_a_launcher_figure_that_is_no_number_of_minutes_is_a_chain_error(figures):
+    with pytest.raises(run_case.ChainError, match="the launcher's figures give no watch_f1_min"):
+        run_case.launcher_minutes(figures, "watch_f1_min")
+    assert run_case.launcher_minutes({"watch_f1_min": 255}, "watch_f1_min") == 255.0
+
+
+RUN_SEARCH = helpers.ROOT / "sketch2sim" / "optim" / "run_search.py"
+
+
+@pytest.mark.skipif(
+    not RUN_SEARCH.is_file(),
+    reason="the launcher sketch2sim/optim/run_search.py is not in this tree; each build's suite runs this seam (117.6, item 2 (a))",
+)
+def test_the_launcher_of_this_tree_gives_the_figures_of_its_f1_watch():
+    """117.6, item 2 (a), held against the launcher of this tree: its figures are read in a
+    child process at the fixed limit of one evaluation, and it arms F1 for WATCH_F1_MIN plus
+    the overrun at its restart figures, as the chain's wait reads them. A launcher that arms
+    F1 otherwise fails here, and the chain's wait must follow it."""
+    figures = run_case.read_launcher_wait(run_case.fixed_eval_timeout_s(), 300.0)
+    assert figures["eval_timeout_s"] == 120.0
+    assert run_case.launcher_minutes(figures, "watch_f1_min") > 0 and run_case.launcher_minutes(figures, "overrun_min") > 0
+    text = RUN_SEARCH.read_text(encoding="utf-8")
+    assert re.search(r"watch\.arm\(\s*60\.0 \* \(WATCH_F1_MIN \+ overrun_min\)", text)
+    assert re.search(r"overrun_min = overrun_s\(timeout_s, restart_n, restart_step_s, restart_most_s\) / 60\.0", text)
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (b): the retry's line
+
+
+def test_a_retry_whose_line_differs_from_the_stopped_commands_is_refused(tmp_path, capsys):
+    """117.6, item 2 (b): a retry takes up the stopped search command's line: its flags but
+    --deadline-min, and git status, as run_case_command_search.json holds them. Else it is
+    refused (exit 2) before it writes anything, and the refusal names each key that differs."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    assert _search_only(setup, "--seed", "2", "--solve-budget", "9") == run_case.EXIT["refused"]
+    assert (
+        "refused: --search-only: the retry's line differs from the stopped search command's record "
+        "(run_case_command_search.json) in --solve-budget, --seed: only --deadline-min may differ "
+        "(amendment 117, 117.6, item 2 (b))"
+    ) in capsys.readouterr().err
+    real = run_case.git
+    setup.hooks.git = lambda args: " M made_up.py" if list(args)[:1] == ["status"] else real(args)
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "(run_case_command_search.json) in git_status: only --deadline-min may differ" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == before
+
+
+def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
+    """117.6, item 2 (b), like with like: the stopped command's line is parsed as the retry's
+    is, so the flags in another order, "--flag=value", a default given (--seed 1) and a
+    relative --run-folder make the same line, and the retry runs."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    monkeypatch.chdir(tmp_path)
+    case = setup.case
+    argv = [
+        "--deadline-min=1095", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
+        f"--run-folder={os.path.relpath(setup.run, tmp_path)}", "--marker", str(setup.marker),
+        "--source-sheet", str(case["source"]), "--answers", str(case["answers"]),
+        "--workbook", str(case["workbook"]), "--image", str(case["image"]),
+        "--case", "madeup", "--kind", "test",
+    ]
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [False, True]
+
+
+def test_a_retry_may_change_its_deadline_alone(tmp_path):
+    """117.6, item 2 (b): --deadline-min is the one flag that a retry may change (here the
+    search line of a development attempt, which takes any deadline; a test's takes 1095)."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    real = run_case.git
+    setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    other.write_text("in use", encoding="utf-8")
+    assert setup.main("--search-only") == run_case.EXIT["hysys_start"]
+    other.unlink()
+    argv = setup.argv("--search-only")
+    argv[argv.index("--deadline-min") + 1] = "2000"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert float(search[search.index("--deadline-min") + 1]) > 1980  # the retry's own deadline, less the reserve
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (c): a test's search line
+
+
+def test_a_tests_search_line_is_refused_without_its_deadline_of_1095(tmp_path, capsys):
+    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1095 (100.2, item
+    2: the stage's cap of 1080 and the audit's reserve of 15), a retry included; with any
+    other it is refused (exit 2) before it writes anything."""
+    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1095.0
+    setup = _attempt(tmp_path)
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    for deadline in ("1500", "1094", "1095.5"):
+        assert _search_only(setup, deadline_min=deadline) == run_case.EXIT["refused"]
+        err = capsys.readouterr().err
+        assert "refused: a test's --search-only line takes --deadline-min 1095 " in err
+        assert f"not {deadline} (amendment 117, 117.6, item 2 (c))" in err
+    assert _tree_bytes(setup.run) == before
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    capsys.readouterr()
+    assert _search_only(setup, deadline_min="1200") == run_case.EXIT["refused"]  # a retry too
+    assert "not 1200 (amendment 117, 117.6, item 2 (c))" in capsys.readouterr().err
+    assert _search_only(setup) == 0
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (d): one command per folder
+
+
+@pytest.mark.parametrize("folder", ["new", "empty"])
+def test_of_two_commands_started_into_one_new_folder_exactly_one_goes_on(tmp_path, monkeypatch, capsys, folder):
+    """117.6, item 2 (d), the race stood in for without a second process: both commands pass
+    their argument checks while the folder is still new (or empty); the other one (run here
+    inside this one's checks) creates run_case_log.jsonl first and runs to its end; this one
+    is refused (exit 2) before it writes anything, and starts no child."""
+    setup = Setup(tmp_path)
+    if folder == "empty":
+        setup.run.mkdir(parents=True)
+    real = run_case.check_arguments
+    other: list[int] = []
+    after_other: dict[str, bytes] = {}
+
+    def checks(args, hooks):
+        real(args, hooks)
+        if not other:  # the command started at the same moment takes the folder first
+            other.append(-1)
+            other[0] = run_case.main(setup.argv(), hooks=setup.hooks)
+            after_other.update(_tree_bytes(setup.run))
+
+    monkeypatch.setattr(run_case, "check_arguments", checks)
+    capsys.readouterr()
+    assert setup.main() == run_case.EXIT["refused"]
+    assert other == [0]
+    assert "refused: another command took this run folder first" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == after_other
+    assert [line["event"] for line in setup.log()].count("start") == 1
+    assert [c["child"] for c in setup.children()].count("checks") == 1
+
+
+def test_of_two_search_only_lines_started_into_one_folder_exactly_one_goes_on(tmp_path, monkeypatch, capsys):
+    """117.6, item 2 (d): a --search-only line takes its folder's lock before it reads the
+    folder; the other line, started at the same moment (run here inside this one's checks,
+    after this one took the lock), is refused (exit 2) before it writes anything; this one
+    goes on, and the search runs once."""
+    setup = _attempt(tmp_path)
+    real = run_case.check_arguments
+    other: list[int] = []
+    trees: list[dict[str, bytes]] = []
+
+    def checks(args, hooks):
+        real(args, hooks)
+        if not other:
+            other.append(-1)
+            trees.append(_tree_bytes(setup.run))
+            other[0] = _search_only(setup)
+            trees.append(_tree_bytes(setup.run))
+
+    monkeypatch.setattr(run_case, "check_arguments", checks)
+    capsys.readouterr()
+    assert _search_only(setup) == 0
+    assert other == [run_case.EXIT["refused"]] and trees[0] == trees[1]
+    assert "refused: --search-only: another command of this run folder still runs" in capsys.readouterr().err
+    assert [c["child"] for c in setup.children()].count("search") == 1
+    assert [line["search_only"] for line in setup.log() if line["event"] == "start"] == [False, True]
+
+
+def test_a_search_only_line_is_refused_while_another_command_holds_its_folder(tmp_path, capsys):
+    """117.6, item 2 (d): while another command of the folder holds its lock (stood in for by
+    run_case's own hold, which a --search-only line that still runs keeps), a --search-only
+    line is refused (exit 2) before it writes anything. The lock is the operating system's: it
+    goes with its holder, a crash included (stood in for by its release), and blocks no later
+    line."""
+    setup = _attempt(tmp_path)
+    holder = argparse.Namespace(run_folder=setup.run)
+    run_case.hold_run_folder(holder)
+    try:
+        assert getattr(holder, "folder_hold", None) is not None  # the file system takes the lock
+        before = _tree_bytes(setup.run)
+        capsys.readouterr()
+        assert _search_only(setup) == run_case.EXIT["refused"]
+        assert "another command of this run folder still runs" in capsys.readouterr().err
+        assert _tree_bytes(setup.run) == before
+    finally:
+        run_case.release_run_folder(holder)  # as the end of its process does
+    assert holder.folder_hold is None
+    assert _search_only(setup) == 0
+
+
+def test_a_search_only_line_is_refused_while_its_attempt_still_runs(tmp_path, capsys):
+    """117.6, item 2 (d): a command holds its folder's lock from the moment it creates
+    run_case_log.jsonl to its end. A --search-only line started while the attempt still runs,
+    here in its audit, after its dry_run ended with exit 0 (so every record that the line
+    reads would let it go on), is refused; after the attempt's end it goes on."""
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    early: list[int] = []
+    setup.hooks.after_child = lambda child: early.append(_search_only(setup)) if child == "audit" else None
+    assert setup.main("--stop-after", "dry_run", kind="test") == 0
+    assert early == [run_case.EXIT["refused"]]
+    assert "refused: --search-only: another command of this run folder still runs" in capsys.readouterr().err
+    setup.hooks.after_child = lambda child: None
+    assert _search_only(setup) == 0
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 3 (i): the verdict's words
+
+
+def test_a_folder_lock_that_the_file_system_does_not_take_is_logged_and_the_command_goes_on(tmp_path, monkeypatch):
+    """117.6, item 2 (d), the review's finding 4: where the file system takes no lock (_lock
+    gives None), a command and a --search-only line of its folder go on, and each one's log
+    says, after its start line, that it held its folder without the lock."""
+    monkeypatch.setattr(run_case, "_lock", lambda fd: None)
+    setup = _attempt(tmp_path)
+    assert _search_only(setup) == 0
+    events = [e["event"] for e in setup.log() if e["event"] in ("start", "folder_lock_unavailable")]
+    assert events == ["start", "folder_lock_unavailable", "start", "folder_lock_unavailable"]
+
+
+def test_a_ctrl_c_while_the_folder_is_let_go_after_the_last_line_keeps_the_exit_code(tmp_path, monkeypatch, capsys):
+    """117.6, item 2 (d), the review's finding 6: a Ctrl+C while the command lets its
+    folder's lock go, after its last line, does not take the place of its exit code (the end
+    of the process lets the lock go as well)."""
+    setup = Setup(tmp_path)
+    real = run_case.release_run_folder
+
+    def release(args):
+        real(args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_case, "release_run_folder", release)
+    capsys.readouterr()
+    assert setup.main() == 0
+    assert _last_line(capsys)["exit"] == 0
+
+
+def test_the_verdict_of_a_search_only_line_says_the_folder_counts_as_one_attempt(tmp_path):
+    """117.6, item 3 (i): the verdict of a --search-only line, in level.json and in its end
+    line, says that the folder counts as one attempt (a search command adds none: 111.5,
+    item 1)."""
+    setup = _attempt(tmp_path)
+    assert "counts as one attempt" not in setup.json("level.json")["attempt"]["why"]
+    assert _search_only(setup) == 0
+    for attempt in (setup.json("level.json")["attempt"], setup.log()[-1]["attempt"]):
+        assert attempt["counts"] is True and "the folder counts as one attempt" in attempt["why"]
