@@ -728,7 +728,10 @@ def test_the_handbook_module_reached_inside_a_function_is_a_new_file(tree, tmp_p
     section 3, item 11), is reached by the walk, and a token in its comments and docstrings is a
     hit, where an older module's is a mention. The card instruction files are agents' texts by
     the globs. The checker ``tools/sprint/check_handbook_cards.py`` is no entry point and no
-    module imports it, so the audit does not read it. Every name here is made up."""
+    module imports it, so on this tree, which holds no audit of its own, the walk does not reach
+    it; in a real build the audit's own ``NEW_FILES`` names the checker's path, a whole
+    ``tools/....py`` string that the walk follows as a script, so the audit reads it there (first
+    in build 122d5cc). Every name here is made up."""
     assert set(HANDBOOK_NEW_FILES) <= set(ac.NEW_FILES)
     root, tokens = tree
     _write(
