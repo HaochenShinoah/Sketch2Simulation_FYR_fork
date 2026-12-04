@@ -108,7 +108,10 @@ A1_FALLBACK_PROVENANCE = "default:a1_fallback"
 F1_PASSED = "verified_front"
 F2_FILES = ("report.md", "basis_sheet.md", "hv_history.csv")
 SESSION_LOG = "session_log.jsonl"
-SESSION_ENDS = ("exit", "restart")
+SESSION_ENDS = ("exit", "restart", "recycle")
+"""The session log's records that end the process they name: the quit, G1's restart, and the
+planned restart ``recycle`` (Haochen's word of 4 Dec 2026, about 00:34; A-S3's 1bff9c4,
+point 3: the shape of ``restart``, the new process in the next record ``start``)."""
 
 # the record names of amendment 6 (B-S2's and A-S3's files, read only)
 AGENTS_DIR = "agents"
