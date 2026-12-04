@@ -7273,3 +7273,56 @@ From 13:37:02 to 14:28:57, with the runner's command: 24 failed, 10996 passed, 6
 ### 105.4 B-S2's 26e8a51 (103.3, item 5)
 
 Taken for the next build. A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged (by B-S2's note, shown side by side on 54,120 texts); A3's system prompt is unchanged. Both of B-S2's wording choices stay.
+
+## 106. Friday 4 December, 14:45: BUILD 69fe5de, CUT ON A-S1'S PUSH (14:37:52): OPEN POINT 16'S CHECK, THE RECORD CHECK'S TABLE WITH THE NEW NUMBERS, R-S1'S TWO PIECES AND B-S2'S MESSAGES; THE DRESS REHEARSAL IS BROUGHT FORWARD: IT STARTS FROM 69fe5de THIS AFTERNOON, AS SOON AS ONE CLEAN SUITE READING AND MY READERS' WORD STAND; ITS LINE; ORDERS FOR THE SUITE RUNNER, C-R AND MACHINE A
+
+Written by the advising session on machine A. Sources: the build script's output; the notes of A-S1 (db3418a), R-S1 (c3e61a6) and B-S2 (8f28035); C-R's top line and the suite runner's state line, both read before the cut (102.4, item 5). `RULES.md` wins over this amendment.
+
+### 106.1 The build
+
+1. 69fe5de (`69fe5dea0467a22af0f6ed517b0e4b594b921e0b`), made in `C:\work\wt_int_gen_b` on f44200a at 14:37:52 and pushed by 14:38:32, as a night build: merge only, 483 Python files compiled in memory, no conflict marker, no watched file. Ten files under sketch2sim, tools and tests differ from f44200a.
+2. It holds five code commits:
+   - A-S1's 9fd6582, open point 16's check: line B3 of the acceptance check judges each outlet that D0 added; the launcher adds one upper limit per such outlet at the end of A1's constraints, with tau from B3's record; item 3 of the record check takes those entries (`acceptance.py`, `run_search.py`, `record_check.py` and their three test files).
+   - A-S1's d59a44e: item 1 of the record check takes the profile's five fixed flags at their values (98.3, item 1; amendment 100); `RECORD_DEADLINE_MIN` is 730 and `WATCH_F1_MIN` is 255.
+   - R-S1's 3a5db3d (98.4): in mode `closed_loop` a bed whose exit had already levelled at its start ends its search at the rule (`exit_levelled`), with a guard of three shrinking steps.
+   - R-S1's e6bac5f (the slack of 103.4): two equal steps read as equal, give or take 1e-9 times the tolerance.
+   - B-S2's 26e8a51 (103.3, item 5; 105.4): A3's refusal messages name the fix by case.
+3. By the notes each piece ran its tests on machine A before its push, and each piece of code had its review (A-S1's two review agents, R-S1's one for each commit); B-S2's change is texts only. The notes of A-S3, B-S1 and C-R came in with no code.
+4. So open point 16's check is in a build more than three hours before the build of 18:00, and it is no stated limit (96.5, item 1). The sentence for `ACCEPTANCE.md`, row B3, goes to Haochen in A-S1's wording with the page batch.
+
+### 106.2 Its readings
+
+1. Machine C: the suite runner took 69fe5de at 14:40:39 (its state line); it expects the end at about 15:32. f44200a gets no entry of its own, since 69fe5de holds all of it; this ends the fallback of 102.4, item 2.
+2. FOR THE SUITE RUNNER: finish the round on 69fe5de whatever head comes meanwhile, then take the newest head.
+3. FOR C-R: no HYSYS on machine C until the runner's entry on 69fe5de is pushed, so that the round ends when the runner expects (104.2, item 4, applied to this build, which is now the rehearsal's build).
+4. Machine A: my own run of the same suites on 69fe5de runs since 14:38:45 in `C:\work\wt_int_gen`; no marker stands.
+5. Four readers of mine read the five commits since 14:42: one for B3, one for the launcher and the record check, one for R-S1's two commits, one for B-S2's messages. Each finding of weight goes to a skeptic.
+6. Until these readings stand, 69fe5de is the build for no HYSYS run (as 101.1).
+
+### 106.3 The dress rehearsal is brought forward (this amends 96.5, item 2, and 104.2, item 4)
+
+1. Every piece that the rehearsal calls is in 69fe5de: A-S1's launcher and record check, A-S3's allow rule with 23a2eba, B-S2's A3 with 506bd45 and 26e8a51. Nothing that is still due for the build of 18:00 is called by a search on the bench base. So the rehearsal does not wait for 18:00.
+2. It starts from 69fe5de, on machine A, when all three hold:
+   - one clean suite reading of 69fe5de stands: the runner's entry or my own run on machine A, whichever comes first, with no new failure and no new error against the same machine's reading of b19600a (machine C: the 129; machine A: the 24);
+   - my readers report no blocker in A-S1's two commits and in B-S2's 26e8a51;
+   - my own run on machine A has ended (no pytest beside a marker).
+   I then send A-S1 the start word. I expect that between 15:30 and 16:00. The search takes about 4 hours and the verification about 1.5, so the result comes this evening and not after midnight.
+3. THE LINE is the one that A-S1's note at db3418a prepares (its block "THE DRESS REHEARSAL'S LINE, PREPARED"): the line of the bench search's start script, with
+   - `--try-of-record`;
+   - `--deadline-min 730`;
+   - `--optimizer eval_timeout_s=120` beside `--optimizer stopping.hv_window=1000`;
+   - `--solve-budget 220 --morris-r 4 --backbone-evals 24`;
+   - `--a4-max-calls 30 --a4-wall-cap-s 1000` (105.2);
+   - `--crash-drill-after 110`;
+   - `--agents on --live-llm --verify-front`, `--costing screening`, `--seed 1`, `--restart-limit 12 --restart-wait-step-s 30`, `--hv-frame`, as the bench search had them;
+   - the bench base, a new run folder, and A-S1's worktree detached at 69fe5de.
+   The dry run takes the same line with `--dry-run`, after my start word.
+4. It is a rehearsal on the bench base: it is no attempt of record, nothing of it is presented, and it does not exercise open point 16's check, because the bench base has no `acceptance.json`.
+5. A-S1 starts it and watches it, with its marker and its watchdog as prepared. It reports to me at these points: the dry run's result; the start; the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of the record check on the finished record. If no new row comes for 40 minutes, A-S1 tells me at once and I tell Haochen.
+6. While the marker stands: no pytest on machine A, for every session there; a push goes without a test run on machine A and says so; a build is made as a night build, and the runner on machine C tests it (`RULES.md`, section 6).
+7. A-S3 follows A4's events and B-S2 follows the A3 step at the end, read only, in the records that A-S1 names.
+
+### 106.4 What stays for the build of 18:00
+
+1. B-S1's next landing gets a build at once on its BUILD REQUEST, whenever it comes.
+2. The build of 18:00 is cut for what has landed by then (C-R's code orders of 96.6 and 100.2, pieces of R-S1 and B-S1), with the page batch for Haochen. It is no longer the rehearsal's build.
