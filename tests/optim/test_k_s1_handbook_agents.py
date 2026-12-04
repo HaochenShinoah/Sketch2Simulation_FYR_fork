@@ -42,6 +42,33 @@ def test_an_agent_that_is_off_gets_none_and_nothing_is_called(agent):
     assert ALL_QUERIES[agent](types.SimpleNamespace(log_dir=None)) is None  # a context with no switch
 
 
+BAD_ARGUMENTS = {
+    "reviewer": (lambda ctx: hb.reviewer_cards(ctx, None), TypeError),
+    "a1": (lambda ctx: hb.a1_cards(ctx, None, None), TypeError),
+    "builder": (lambda ctx: hb.builder_cards(ctx, [("heaterop",)]), ValueError),
+}
+
+
+@pytest.mark.parametrize("agent", sorted(BAD_ARGUMENTS))
+def test_an_agent_that_is_off_reads_no_argument(agent):
+    call, _ = BAD_ARGUMENTS[agent]
+    for ctx in (context(), context(*(name for name in hb.AGENTS if name != agent))):
+        assert call(ctx) is None
+        assert ctx.handbook.calls == []
+    assert call(types.SimpleNamespace(log_dir=None)) is None
+
+
+@needs_hook
+@pytest.mark.parametrize("agent", sorted(BAD_ARGUMENTS))
+def test_a_bad_argument_raises_only_when_the_agent_is_on(agent):
+    # The call site's own try takes it (the page, section 3, item 11); the tool is not called.
+    call, error = BAD_ARGUMENTS[agent]
+    ctx = context(agent)
+    with pytest.raises(error):
+        call(ctx)
+    assert ctx.handbook.calls == []
+
+
 @needs_hook
 def test_basis_cards():
     ctx = context("basis")
@@ -79,8 +106,8 @@ def test_basis_cards_of_the_parts_that_are_asked():
 @needs_hook
 def test_reviewer_cards():
     got = ALL_QUERIES["reviewer"](context("reviewer"))
-    assert got.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07", "SI-05")
-    assert got.numbers == (2.0, 0.4, 0.6, 1.1, 1.6, 10.0, 0.7, 300.0)
+    assert got.ids == ("SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-05")  # not SI-07, of the topic sizing
+    assert got.numbers == (2.0, 0.4, 0.6, 1.1, 1.6, 10.0, 300.0)
     assert dict(got.fields) == {}
     assert got.schema() == {"type": "array", "items": {"type": "string", "enum": list(got.ids)}}
 
@@ -199,3 +226,12 @@ def test_with_cards_field():
     assert json.dumps(schema) == before  # the given schema is never changed
     plain = hb.with_cards_field(schema, [])
     assert plain == schema and plain is not schema
+    read_only = types.MappingProxyType(
+        {**schema, "properties": types.MappingProxyType(dict(schema["properties"])), "required": ("value",)}
+    )
+    copied = hb.with_cards_field(read_only, ["SI-02"])
+    assert copied == {**schema, "properties": {**schema["properties"], "cards": hb.cards_schema(["SI-02"])},
+                      "required": ["value", "cards"]}
+    assert type(copied) is dict and type(copied["properties"]) is dict
+    assert json.loads(json.dumps(copied)) == copied
+    assert dict(read_only["properties"]) == schema["properties"] and read_only["required"] == ("value",)

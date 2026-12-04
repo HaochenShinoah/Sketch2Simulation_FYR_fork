@@ -45,7 +45,7 @@ def test_the_forks_air_cooler_has_its_kind():
     assert set(hb.UNIT_KINDS) - {hb.ANY} == set(hb.TYPE_KIND.values()) | set(hb.EXTRA_TYPE_KIND.values())
     assert hb.unit_kind_of_type("aircoolerop") == "air_cooler" and hb.unit_kind_of_type("heaterop") == "heater"
     assert hb.unit_kind_of_type("somethingop") is None and hb.unit_kind_of_type(None) is None
-    assert hb.resolve("reviewer", (None, "aircoolerop", "review")) == hb.Resolved("air_cooler", None, None)
+    assert hb.resolve("reviewer", (None, "aircoolerop", "review")) == hb.Resolved("air_cooler", None, None, hb.UNDECIDED_TOPICS)
     assert hb.reviewer_queries(["aircoolerop"]) == [hb.CardQuery("air_cooler", "aircoolerop", "review")]
 
 
@@ -60,6 +60,8 @@ def test_topics_hold_the_five_of_the_rows_and_the_basis_decisions():
         assert row.slot in hb.TOPICS
     assert {"property_package", "feed_stage", "stage_count"} <= set(hb.TOPICS)
     assert all(hb.FIELD_SHAPE.match(topic) for topic in hb.TOPICS)
+    # the last group: the topics that no wired agent decides (amendment 125, section 6)
+    assert tuple(hb.TOPICS)[-3:] == hb.UNDECIDED_TOPICS == ("sizing", "structure", "general")
 
 
 def test_each_table_names_only_listed_values():
@@ -69,8 +71,10 @@ def test_each_table_names_only_listed_values():
             assert hb.FIELD_SHAPE.match(decision), (agent, decision)
             assert entry.topic is None or entry.topic in hb.TOPICS, (agent, decision)
             assert entry.unit_kind is None or entry.unit_kind in hb.UNIT_KINDS, (agent, decision)
+            assert entry.topic not in hb.UNDECIDED_TOPICS, (agent, decision)
+            assert set(entry.leave_out) <= set(hb.TOPICS), (agent, decision)
     assert set(hb.TABLES["basis"]) == {"property_package", "stage_count", "feed_stage"}
-    assert dict(hb.TABLES["reviewer"]) == {"review": hb.Decision(None)}
+    assert dict(hb.TABLES["reviewer"]) == {"review": hb.Decision(None, leave_out=hb.UNDECIDED_TOPICS)}
     assert set(hb.A1_SLOT_NAMES) <= set(hb.TABLES["a1"])
 
 
@@ -86,6 +90,7 @@ def test_settings_are_fixed_numbers():
     assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
     assert hb.MAX_CARDS_IN_FILE == hb.MAX_CARDS_PER_CALL  # a call over the whole file never passes the cap
     assert hb.MAX_SENTENCE_CHARS == 300
+    assert hb.MAX_LABEL_CHARS == 3 * 64  # K-S2's checker: a quantity name and a unit of at most 64 characters
     assert hb.EMBED_DEADLINE_S == 60.0
     assert hb.EMBED_DEADLINE_S >= 3 * hb.LONGEST_MEASURED_EMBED_S
     assert hb.EMBED_BATCH == 256
@@ -115,12 +120,13 @@ def test_a_query_resolves_by_its_agents_table(agent, query, expected):
 @pytest.mark.parametrize(
     ("agent", "query", "words"),
     [
-        ("basis", ("column", "distillation", "reflux_ratio"), "not in the table"),
-        ("a1", ("heater", "heaterop", "spec_goal"), "not in the table"),
+        ("basis", ("column", "distillation", "reflux_ratio"), "not in the agent's table"),
+        ("a1", ("heater", "heaterop", "spec_goal"), "not in the agent's table"),
         ("builder", (None, "heaterop", "Heater E-1 outlet"), "not an identifier"),
         ("builder", ("heater", "heater op", "duty"), "not an identifier"),
         ("builder", (None, "heaterop", None), "no decision"),
-        ("A1", ("heater", "heaterop", "outlet_temperature"), "no wired agent"),
+        ("A1", ("heater", "heaterop", "outlet_temperature"), "not a wired agent"),
+        (None, ("heater", "heaterop", "outlet_temperature"), "not a wired agent"),
         ("a1", ("heater", "heaterop"), "three fields"),
     ],
 )
@@ -139,6 +145,10 @@ def test_stage_one_matches_the_kind_or_any_and_the_topic():
     assert [c.card_id for c in hb.exact_matches(cards, "any", "outlet_temperature")] == ["SI-06"]
     every_topic = [c.card_id for c in hb.exact_matches(cards, "column", None)]
     assert every_topic == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06", "SI-07"]
+    decided = [c.card_id for c in hb.exact_matches(cards, "column", None, hb.UNDECIDED_TOPICS)]
+    assert decided == ["SI-01", "SI-02", "SI-03", "SI-04", "SI-06"]  # SI-07 is of the topic sizing
+    (review,) = hb.exact_returned(cards, "reviewer", [("column", "distillation", "review")])
+    assert [card.card_id for card, _, _ in review.cards] == decided
 
 
 def test_the_stand_in_returns_the_shape_of_a_retrieval():
@@ -256,6 +266,21 @@ def test_an_exact_card_is_never_cut(monkeypatch):
     assert hb.over_caps(two_exact) == [True] and hb.over_caps(returned) == [False, False]
 
 
+def test_a_partial_cut_takes_the_lowest_scores_first_then_the_card_id():
+    cards = {card.card_id: card for card in hb.STAND_IN_CARDS}
+    column = hb.Resolved("column", None, None)
+    returned = [
+        hb.Returned(column, ((cards["SI-02"], "exact", None), (cards["SI-04"], "nearest", 0.3), (cards["SI-03"], "nearest", 0.8))),
+        hb.Returned(column, ((cards["SI-07"], "nearest", 0.3), (cards["SI-06"], "nearest", 0.5))),
+    ]
+    got, cut = hb.assemble(
+        returned, mode="embedding", seqs=(1, 2), card_file_sha256="x", embedding_model="m", max_cards_per_call=3
+    )
+    assert got.ids == ("SI-02", "SI-03", "SI-06")  # the order of first sight is kept
+    assert cut == [["SI-04"], ["SI-07"]]  # 0.3 and 0.3, SI-04 before SI-07
+    assert got.by_query == (("SI-02", "SI-03"), ("SI-06",))
+
+
 def test_the_cap_per_decision_bounds_the_nearest_cards_only(monkeypatch):
     assert hb.nearest_budget(0) == hb.K_NEAREST
     monkeypatch.setattr(hb, "MAX_CARDS_PER_DECISION", 2)
@@ -264,15 +289,19 @@ def test_the_cap_per_decision_bounds_the_nearest_cards_only(monkeypatch):
     assert hb.over_caps(over_one_query) == [True]
 
 
-def test_the_caps_hold_three_times_the_bounds_of_the_commits_card_file():
+def test_the_caps_and_the_label_limit_hold_three_times_the_bounds_of_the_commits_card_file():
     """RULES.md rule 24 on the real card file: it runs in every build that holds K-S2's cards."""
     if not hb.CARDS_CSV.is_file():
         pytest.skip("K-S2's card file is not in this tree")
     loaded = hb.load_cards()
     assert loaded.error is None, loaded.error
     assert hb.cap_margin_problems(loaded.cards) == [], hb.cap_bounds(loaded.cards)
+    assert hb.label_margin_problem(loaded.cards) is None
 
 
-def test_the_self_check_passes(capsys):
+def test_the_self_check_passes(capsys, monkeypatch, tmp_path):
+    import tempfile
+
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))  # its made-up files stay in the test's folder
     assert hb.self_check() == 0
     assert "FAIL" not in capsys.readouterr().out
