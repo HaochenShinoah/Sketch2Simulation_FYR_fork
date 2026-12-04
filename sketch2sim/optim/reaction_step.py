@@ -72,6 +72,17 @@ or met short of it; each bed also carries its own ``met``
 from its last sizing (``sizing_met``), which a caller with one pass reads, and that
 sizing's ``search_end`` and ``short_of_band``.
 
+With the caller's ``loop_guard`` (X1 of the panel's page of 4 Dec, as amended in
+amendment 115, 115.4, and the advising session's word of 16:58 UTC on 4 Dec), mode
+``closed_loop`` judges the loop after each trial's release (``block.loop_state()``): a
+trial that reads it not whole enters no test, the bed's last whole length is written back,
+and the bed ends ``loop_bound`` (the loop whole again: the bed stands there, not met, and
+writes nothing more in the call) or ``loop_fell`` (not whole: nothing more is written for
+any bed, and no bed is met). With the caller's ``previous`` (X3), a bed that reads as the
+last call of its part left it, met short of its band, is met so again with no write
+(``held_short``); with its ``move_ceiling_doublings`` (X2), no step of a bed's search is
+longer than the ceiling given. Each of the three acts on its own.
+
 The step holds no write of its own: every COM call goes through the door's block,
 ``block.call(label, fn, record)``, with the registry id of the member as its label, and
 the solver is held and released only through ``block.hold()`` and ``block.release()``.
@@ -125,9 +136,25 @@ BED-VOLUME-MAX-RATIO multiplies for the bed's volume cap (:data:`VOLUME_RATIO_RO
 the bed, the same in every call, so that no call that starts where an earlier one grew a bed compounds the cap
 (the review of the cap, finding 2). A bed that it does not name is capped at the row times its volume at the start
 of the step."""
-CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY)
+GUARD_KEY = "loop_guard"
+"""The parameter of mode ``closed_loop`` by which the caller, never the builder, turns on the guard on a whole loop
+(X1 of the panel's page of 4 Dec, as amended in amendment 115, 115.4, and the advising session's word of 16:58 UTC on
+4 Dec): true or false (:data:`LOOP_BOUND`, :data:`LOOP_FELL`). With it true, the block must give its reads of the loop
+(``loop_state()``), else the step stops before any write."""
+CEILING_KEY = "move_ceiling_doublings"
+"""The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the move ceiling that an earlier call
+of its part left (X2): no step of the bed's search moves its length by more than this many doublings (the write of
+the kept length after the search is no step of it); a number from 2**-H to 1, H the row BED-LOOP-HALVINGS-MAX
+(:data:`HALVINGS_ROW`), or None. It acts with or without the guard (:data:`GUARD_KEY`)."""
+PREVIOUS_KEY = "previous"
+"""The parameter of mode ``closed_loop`` by which the caller gives, per bed name, the bed as the last call of its part
+on a whole loop left it (X3): its ``volume_m3``, ``outlet_temperature_C``, ``conversion``, ``short_of_band`` and
+``met`` (a bed that call reported off is never held); other keys of the bed are not read (:data:`HELD_SHORT`). It acts
+with or without the guard: that the loop was whole is the caller's to know."""
+CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY, GUARD_KEY, CEILING_KEY, PREVIOUS_KEY)
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget; the caller
-gives :data:`REFERENCE_KEY`."""
+gives :data:`REFERENCE_KEY`, :data:`GUARD_KEY`, :data:`CEILING_KEY` and :data:`PREVIOUS_KEY`. Mode ``build`` takes
+none of the caller's keys (:data:`PARAM_KEYS`)."""
 PASSES_ROW = "BED-PASSES-MAX"
 PASS_TIME_ROW = "BED-PASS-TIME-MARGIN"
 """The row of step_defaults.csv that gives how many times its longest pass so far the time left must hold before mode
@@ -142,19 +169,32 @@ a later call does, unless the caller gives the reference); a number above 1. The
 ends ``volume_cap`` before the first doubling above the cap, so that its longest trials lie a doubling apart, as
 the tests of a levelled exit read them: a search from the first volume reaches the largest power of two not above
 the row, and a search from below the cap more than half of it."""
-PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left", "no_bed_moved")
+PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left", "no_bed_moved", "loop_fell")
 """How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
 pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
-passes reached with a bed off; the time left (the caller's door's ``time_left``) did not hold a further pass; or a
-pass after which no bed stands at another length, no bed that is off at the snapshot ran without a search
-(``NO_SEARCH``, ``converted_at_start``), and the loop reads whole after the step's last release (``block.loop_state()``,
-:func:`_loop_whole`), or the call has made no release at all (item 4 of the advising session's word of 16:26 UTC on 4
-Dec, item 6 of its word of 16:31 and its word of 16:58 on finding 7). A block that gives no reads of the loop, as the
-helpers' stand-in block, never reads it whole: there the passes go on, as before item 4."""
+passes reached with a bed off; the time left (the caller's door's ``time_left``) did not hold a further pass; a pass
+after which no bed stands at another length, no bed that is off at the snapshot ran without a search (``NO_SEARCH``,
+``converted_at_start``, ``held_short``), and the loop reads whole after the step's last release
+(``block.loop_state()``, :func:`_loop_whole`), or the call has made no release at all (item 4 of the advising
+session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31 and its word of 16:58 on finding 7); or, with the
+guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`, after which nothing more is written. A block
+that gives no reads of the loop, as the helpers' stand-in block, never reads it whole: there the passes go on, as
+before item 4."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
 FIRST_STEP_ROW = "BED-FIRST-STEP-DOUBLINGS"
+HALVINGS_ROW = "BED-LOOP-HALVINGS-MAX"
+"""The row of step_defaults.csv that gives H, so that a bed's move ceiling in mode ``closed_loop`` (:data:`CEILING_KEY`,
+and the ceiling that a fall leaves, :data:`LOOP_BOUND`) is never below 2**-H doublings of its length: a whole number
+from 0 to :data:`HALVINGS_MAX` (X2 of the panel's page of 4 Dec), a placeholder set from no measurement (the advising
+session's word of 16:58 UTC on 4 Dec, item 4). ``check_params`` refuses a bad row only where the guard is on or a move
+ceiling is given (:func:`_reads_halvings`; a good row also bounds a given ceiling from below); a call reads it only
+with the guard on, for the ceiling that a fall leaves (the review of 5deffe2, nit 2)."""
+HALVINGS_MAX = 29
+"""The largest H that the row BED-LOOP-HALVINGS-MAX may hold: a move of 2**-29 of a doubling changes a length by about
+1.3e-9 of it, more than :data:`READ_BACK_REL_TOL`; one of 2**-30 by about 6.5e-10, which a read-back cannot tell from
+no move."""
 USED_UP = "used_up_by_an_earlier_bed"
 NO_BASE = "no_base_component_reaches_the_reactor"
 FIRST_BASE_ABSENT = "first_base_component_absent"
@@ -192,6 +232,27 @@ at least BED-CONV-FULL of each distinct base component, or its inlet and its out
 (the row BED-BASE-TRACE; item 3 of the word of 16:26 UTC) (:func:`_all_converted`), with its exit and its inlet short
 of the band. No length is written; the bed is met short of
 its band, ``base_component_converted``, by the test that meets any bed so, at its start."""
+LOOP_BOUND = "loop_bound"
+"""The search end, in mode ``closed_loop`` with the guard on (:data:`GUARD_KEY`), where a trial of the bed read the loop
+not whole and the write of the bed's last whole length made it whole again (X1 as amended in amendment 115, 115.4; the
+advising session's word of 16:58 UTC on 4 Dec, item 2): the bed stands at that length, the last at which a trial of
+the bed in the call read the loop whole and the bed known (in a bracket it may lie past the limit), and is not met. It
+writes nothing more in the call (a later pass reads it and holds it, with this end again), so it makes at most two
+releases beyond its search (the trial that fell and the write-back). Its move ceiling becomes half the move that fell,
+never more than the ceiling it was given (:data:`CEILING_KEY`, else one doubling) and never less than 2**-H
+(:data:`HALVINGS_ROW`); the caller's part takes it to the next call."""
+LOOP_FELL = "loop_fell"
+"""The search end, in mode ``closed_loop`` with the guard on, where a trial of the bed read the loop not whole and the
+write of the bed's last whole length did not make it whole again (X1 as amended; the word of 16:58 UTC on 4 Dec,
+item 2): nothing more is written for any bed (a later bed of the pass is read with no write and ends so too; no
+further pass runs: ``passes_end`` ``loop_fell``), and no bed is met. Its move ceiling is set as at
+:data:`LOOP_BOUND`."""
+HELD_SHORT = "held_short"
+"""The search end, in mode ``closed_loop`` with :data:`PREVIOUS_KEY` given for the bed, where the bed's start read holds
+it as the last call of its part left it, met short of its band (X3 of the panel's page of 4 Dec; the word of 16:58 UTC
+on 4 Dec, item 3): the same volume, its exit within BED-SIZE-TOL-K of it, its conversion lower by at most
+1 - BED-CONV-FULL, its exit and its inlet short of the band (:func:`_held`). Nothing is written; the bed is met short
+of its band for the same reason (``short_of_band``)."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
@@ -219,7 +280,8 @@ or falls, by a measurable step at each doubling has not levelled off); or
 of the base component (the inlet plus the rise over the conversion), the three agree within BED-SIZE-TOL-K and lie
 short of the band (a feed that holds little of the base component)."""
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
-               USED_UP, NO_BASE, FIRST_BASE_ABSENT, VOLUME_CAP, EXIT_LEVELLED, PAST_LIMIT_BOUND, CONVERTED_AT_START)
+               USED_UP, NO_BASE, FIRST_BASE_ABSENT, VOLUME_CAP, EXIT_LEVELLED, PAST_LIMIT_BOUND, CONVERTED_AT_START,
+               LOOP_BOUND, LOOP_FELL, HELD_SHORT)
 """Each bed's ``search_end``, why its sizing by trial ended: a trial's exit lay inside the band next to the limit (the
 search stopped on that trial, or the bed ends at it); the trial budget was used first; two trials in a row that read
 known brought the exit no closer to its target; a trial inside the bracket and the trial halfway back towards its
@@ -238,7 +300,11 @@ are doublings, so the same tests read them). In mode ``closed_loop`` only, ``exi
 already levelled where the call found it (:data:`EXIT_LEVELLED`); ``past_limit_bound``: a length that the same call
 read past the limit bounds the search, and no length is left below it (:data:`PAST_LIMIT_BOUND`); and
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
-(:data:`CONVERTED_AT_START`)."""
+(:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
+not whole, and the write of the bed's last whole length made it whole again or did not (:data:`LOOP_BOUND`,
+:data:`LOOP_FELL`), also for a bed read with no write after such an end earlier in the call (its own search's, or
+the fall of the loop); and, with the caller's ``previous``, ``held_short``: the bed reads as the last call left it,
+met short of its band, and nothing is written (:data:`HELD_SHORT`)."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -691,6 +757,28 @@ def _first_step(rows: Mapping[str, Mapping[str, str]]) -> float:
     return value
 
 
+def _halvings(rows: Mapping[str, Mapping[str, str]]) -> int:
+    """The row BED-LOOP-HALVINGS-MAX: a whole number from 0 to :data:`HALVINGS_MAX`, H, so that a bed's move ceiling in
+    mode ``closed_loop`` is never below 2**-H doublings of its length; a named stop where it holds none."""
+    try:
+        value = float(rows[HALVINGS_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {HALVINGS_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(value) and value == int(value) and 0 <= value <= HALVINGS_MAX):
+        raise ReactionStepError(f"step_defaults.csv row {HALVINGS_ROW}: {value!r} is not a whole number from 0 to "
+                                f"{HALVINGS_MAX}")
+    return int(value)
+
+
+def _reads_halvings(params: Mapping[str, Any]) -> bool:
+    """Mode ``closed_loop``: whether ``check_params`` refuses a bad row BED-LOOP-HALVINGS-MAX, as it does where the
+    guard is on (:data:`GUARD_KEY`) or a move ceiling is given for a bed (:data:`CEILING_KEY`). A call reads the row
+    only with the guard on (the review of 5deffe2, nit 2)."""
+    ceilings = params.get(CEILING_KEY)
+    return params.get(GUARD_KEY) is True or (isinstance(ceilings, Mapping)
+                                             and any(value is not None for value in ceilings.values()))
+
+
 def _all_converted(read: Mapping[str, Any], laws: Sequence[Law], trace: float, full: float) -> bool:
     """Mode ``closed_loop`` (N5): whether a bed's read shows every reaction's base component converted. For each distinct
     base component (every law's, not only the first one's, as :func:`_conversion` reads), the bed converted at least
@@ -728,12 +816,13 @@ def _bound_lapse(earlier: Sequence[Mapping[str, Any]], start: Mapping[str, Any],
     unknown, or where no known read of that length came since (then nothing is compared, and the bound stays).
     Only reads inside the limit are compared (``limit``, its value; None compares every read): a read past it since
     that pass lies at U or beyond, so it holds the start's length, below U, only within the tolerance, as two reads
-    on either side of a jump do, which is no drift of the loop (the review of a1fc60b, finding 1)."""
+    on either side of a jump do, which is no drift of the loop (the review of a1fc60b, finding 1). A trial that read
+    the loop not whole (``loop_whole`` False, with the guard on) is not compared either."""
     length, now = start["length_m"], start["outlet_temperature_C"]
     if not start["known"] or length is None or now is None:
         return None
     same = [t for t in earlier if t["known"] and t["length_m"] is not None and t["outlet_temperature_C"] is not None
-            and abs(t["length_m"] - length) <= READ_BACK_REL_TOL * length
+            and t.get("loop_whole") is not False and abs(t["length_m"] - length) <= READ_BACK_REL_TOL * length
             and (since is None or t.get("pass") is None or t["pass"] >= since)
             and (limit is None or sign * (t["outlet_temperature_C"] - limit) <= 0.0)]
     if not same:
@@ -762,12 +851,38 @@ def _loop_whole(state: Any, hold: Any) -> bool:
 
 
 def _read_past(trials: Sequence[Mapping[str, Any]], target: Limit | None) -> list[float]:
-    """Mode ``closed_loop``: the lengths at which a bed's trials so far in the call read its exit past its limit."""
+    """Mode ``closed_loop``: the lengths at which a bed's trials so far in the call read its exit past its limit. A
+    trial that read the loop not whole (``loop_whole`` False, with the guard on) is not read."""
     if target is None:
         return []
     sign = 1.0 if target.bound == "max" else -1.0
     return [t["length_m"] for t in trials if t["known"] and t["length_m"] is not None
+            and t.get("loop_whole") is not False
             and t["outlet_temperature_C"] is not None and sign * (t["outlet_temperature_C"] - target.value) > 0.0]
+
+
+def _held(previous: Any, start: Mapping[str, Any], inlet_T: float | None, target: Limit, tol: float,
+          full: float) -> str | None:
+    """Mode ``closed_loop`` with the caller's ``previous`` (X3 of the panel's page of 4 Dec): the reason for which the
+    last call of the part met the bed short of its band (``short_of_band``), where the bed's start read now holds it so
+    with no write; else None. These are the conditions of the snapshot's test in :func:`_execute_closed_loop`, against
+    that call's bed: a reason that is not ``used_up_by_an_earlier_bed``, from a call that did not report the bed off
+    its band (its ``met`` not False: a bed met short at its sizing whose exit had moved by the snapshot was off, and
+    its record holds the snapshot's reads); the same volume, within READ_BACK_REL_TOL; the bed reads known and
+    reacting; its exit within ``tol`` of that call's; its conversion lower than that call's by at most 1 - ``full``;
+    its exit and its inlet short of the band."""
+    if not isinstance(previous, Mapping):
+        return None
+    why, volume = previous.get("short_of_band"), previous.get("volume_m3")
+    T_then, x_then = previous.get("outlet_temperature_C"), previous.get("conversion")
+    now, T_now, x_now = start.get("volume_m3"), start.get("outlet_temperature_C"), start.get("conversion")
+    if why in (None, USED_UP) or previous.get("met") is False or any(v is None for v in (volume, now, T_then, T_now)):
+        return None
+    if not (start["known"] and abs(now - volume) <= READ_BACK_REL_TOL * volume and (x_now or 0.0) > 0.0
+            and abs(T_now - T_then) <= tol and (x_now or 0.0) >= (x_then or 0.0) - (1.0 - full)
+            and _short(T_now, target, tol) and _short(inlet_T, target, tol)):
+        return None
+    return why
 
 
 def check_params(
@@ -780,10 +895,12 @@ def check_params(
     ``segments``, each optional) and ``trial_budget``; a value left out keeps HYSYS's own
     or takes the first-volume rule. Mode ``closed_loop``: ``params`` holds only
     ``trial_budget`` (each bed keeps its geometry) and, from the caller, ``volume_reference_m3``
-    (bed name to a number above 0, :data:`REFERENCE_KEY`); ``max_passes``, set by the caller's
+    (bed name to a number above 0, :data:`REFERENCE_KEY`) and the keys of the guard on a whole loop
+    (:func:`_guard_problems`); ``max_passes``, set by the caller's
     part, is a whole number from 1 to the row BED-PASSES-MAX; the row BED-PASS-TIME-MARGIN
-    must hold a number of at least 3 (rule 24). In both modes the row BED-VOLUME-MAX-RATIO must hold a number
-    above 1. A ``trial_budget`` from 1 to
+    must hold a number of at least 3 (rule 24), the row BED-FIRST-STEP-DOUBLINGS its own and, where the guard is on
+    or a move ceiling is given, the row BED-LOOP-HALVINGS-MAX its own. In both modes the row BED-VOLUME-MAX-RATIO
+    must hold a number above 1. A ``trial_budget`` from 1 to
     the row BED-TRIALS-MAX is valid; one below the row BED-TRIALS-MIN is raised to it when
     the step runs (:func:`_budget`)."""
     rows = load_defaults() if defaults is None else defaults
@@ -805,7 +922,8 @@ def check_params(
                 problems.append(f"max_passes: {max_passes!r} is not a whole number from 1 to {cap} (row {PASSES_ROW})")
         except ReactionStepError as error:
             problems += list(error.problems)
-        for row_reader in (_pass_time_margin, _first_step):  # rows that mode closed_loop alone reads
+        guarded = (_halvings,) if _reads_halvings(params) else ()  # the row of the guard and the ceiling
+        for row_reader in (_pass_time_margin, _first_step, *guarded):  # rows that mode closed_loop alone reads
             try:
                 row_reader(rows)
             except ReactionStepError as error:
@@ -829,6 +947,8 @@ def check_params(
         elif value is not None and (isinstance(value, bool) or not isinstance(value, int | float)
                                     or not math.isfinite(value) or not value > 0):
             problems.append(f"{where}: not a number above 0")
+    if mode == "closed_loop":
+        problems += _guard_problems(params, beds, rows)
     for name, values in ((params.get("beds") or {}) if mode == "build" else {}).items():
         if name not in beds:
             problems.append(f"beds.{name}: not a plug-flow bed of the D0 record")
@@ -864,6 +984,58 @@ def check_params(
         missing = [n for n in reaction.stoichiometry if n not in order]
         if missing:
             problems.append(f"{reaction.name}: species {missing} are not in the D0 record's components")
+    return problems
+
+
+def _guard_problems(params: Mapping[str, Any], beds: set[str], rows: Mapping[str, Mapping[str, str]]) -> list[str]:
+    """Mode ``closed_loop``: the problems of the caller's keys of the guard on a whole loop (X2 of the panel's page of
+    4 Dec). :data:`GUARD_KEY` is true or false; :data:`CEILING_KEY` maps beds of the D0 record to a number from 2**-H
+    to 1 (H the row BED-LOOP-HALVINGS-MAX) or None; :data:`PREVIOUS_KEY` maps beds of the D0 record to None or to an
+    object whose ``volume_m3`` is a number above 0, whose ``outlet_temperature_C`` and ``conversion`` are numbers (a
+    conversion may lie below 0 where a bed makes its base component, so no range is asked), whose ``short_of_band`` is
+    one of :data:`SHORT_OF_BAND` and whose ``met`` is true or false, each where given and not None."""
+    problems: list[str] = []
+    guard = params.get(GUARD_KEY)
+    if guard is not None and not isinstance(guard, bool):
+        problems.append(f"{GUARD_KEY}: not true or false")
+    try:
+        floor = 2.0 ** -_halvings(rows)
+    except ReactionStepError:
+        floor = None  # the row's own problem is named by check_params, where the call reads it
+    ceilings = params.get(CEILING_KEY)
+    if ceilings is not None and not isinstance(ceilings, Mapping):
+        problems.append(f"{CEILING_KEY}: not an object of bed name to doublings")
+    for name, value in (ceilings.items() if isinstance(ceilings, Mapping) else ()):
+        where = f"{CEILING_KEY}.{name}"
+        if name not in beds:
+            problems.append(f"{where}: not a plug-flow bed of the D0 record")
+        elif value is not None and (isinstance(value, bool) or not isinstance(value, int | float)
+                                    or not math.isfinite(value) or not value <= 1.0
+                                    or not value >= (floor or 0.0) * (1.0 - READ_BACK_REL_TOL) or not value > 0):
+            problems.append(f"{where}: not a number from 2**-H to 1 (H the row {HALVINGS_ROW})")
+    previous = params.get(PREVIOUS_KEY)
+    if previous is not None and not isinstance(previous, Mapping):
+        problems.append(f"{PREVIOUS_KEY}: not an object of bed name to the bed as the last call left it")
+    for name, then in (previous.items() if isinstance(previous, Mapping) else ()):
+        where = f"{PREVIOUS_KEY}.{name}"
+        if name not in beds:
+            problems.append(f"{where}: not a plug-flow bed of the D0 record")
+            continue
+        if then is None:
+            continue
+        if not isinstance(then, Mapping):
+            problems.append(f"{where}: not an object")
+            continue
+        for key in ("volume_m3", "outlet_temperature_C", "conversion"):
+            value = then.get(key)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int | float)
+                                      or not math.isfinite(value) or (key == "volume_m3" and not value > 0)):
+                problems.append(f"{where}.{key}: not a number" + (" above 0" if key == "volume_m3" else ""))
+        why = then.get("short_of_band")
+        if why is not None and why not in SHORT_OF_BAND:
+            problems.append(f"{where}.short_of_band: not None and not one of {SHORT_OF_BAND}")
+        if then.get("met") is not None and not isinstance(then.get("met"), bool):
+            problems.append(f"{where}.met: not true or false")
     return problems
 
 
@@ -1349,8 +1521,24 @@ def _execute_closed_loop(
     closed. The last snapshot is the result; ``passes_end`` (:data:`PASSES_ENDS`) says how the passes ended, and
     ``time_stop`` names the seconds left and needed where the time left ended them; no other reading of the clock
     goes into the result, so the same calls give the same result through any door. Each finished pass, and each
-    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step."""
+    trial as it is made, also goes into ``progress``, which the record keeps when an error ends the step.
+
+    With the caller's :data:`GUARD_KEY` true (X1 of the panel's page of 4 Dec, as amended in amendment 115, 115.4, and
+    the advising session's word of 16:58 UTC on 4 Dec), each trial is guarded on the whole loop (:func:`_size`), and
+    the block must give its reads of the loop (``loop_state()``), else the step stops before any write. A bed whose
+    search ended :data:`LOOP_BOUND` writes nothing more in the call: later passes read it and hold it there, so it makes
+    at most two releases beyond its search (the trial that fell and its write-back). Where a bed's search ends
+    :data:`LOOP_FELL`, nothing more is written for any bed: the later beds of the pass are read with no write, the
+    snapshot is read, every bed is reported not met, none with a ``short_of_band`` (a bed sized earlier in that pass
+    keeps its own ``search_end``), and the passes end ``loop_fell``, with the error None. Each bed's
+    result then carries :data:`GUARD_FIELDS`, and the result ``loop``: the guard, how the call ended (``whole`` or
+    ``loop_fell``), the falls, the write-backs and the loop's reads after the step's last release (``at_end``, None
+    where the call made none). The caller's :data:`CEILING_KEY` and :data:`PREVIOUS_KEY` go to each bed's sizing, with
+    or without the guard."""
     progress = {"passes": [], "trials": []} if progress is None else progress
+    if params.get(GUARD_KEY) is True and not callable(getattr(io.block, "loop_state", None)):
+        raise ReactionStepError(f"{GUARD_KEY}: the block gives no reads of the loop (loop_state()), so no trial can be "
+                                "guarded on the whole loop; nothing is written")
     margin = _pass_time_margin(rows)
     time_left = _time_left(io)
     unit_id, beds = _one_reactor(d0_record)
@@ -1360,6 +1548,10 @@ def _execute_closed_loop(
     budget = _budget(params, rows)
     ratio = _volume_ratio(rows)
     reference = params.get(REFERENCE_KEY) or {}
+    guard = params.get(GUARD_KEY) is True
+    ceilings = params.get(CEILING_KEY) or {}
+    previous = params.get(PREVIOUS_KEY) or {}
+    floor = 2.0 ** -_halvings(rows) if guard else 0.0  # the floor of the ceiling that a fall leaves
     tol = _number(rows, "BED-SIZE-TOL-K")
     full = _number(rows, CONV_ROW)
     trace = _trace(rows)
@@ -1391,6 +1583,8 @@ def _execute_closed_loop(
     start: dict[str, Any] = {}
     snapshot: list[dict[str, Any]] = []
     passes_end, time_stop, longest = "max_passes", None, 0.0
+    bound: dict[str, dict[str, Any]] = {}  # X1: each bed whose search a fall ended, with its GUARD_FIELDS
+    fell, falls = False, 0  # X1: a write-back that did not make the loop whole again; the falls of the call
     for k in range(1, cap + 1):
         if k > 1 and time_left is not None:  # the passes count in the caller's clock
             left = _seconds_left(time_left)
@@ -1418,11 +1612,20 @@ def _execute_closed_loop(
             start.setdefault(bed.name, L * geom["area_m2"])
             base = reference.get(bed.name)
             base = start[bed.name] if base is None else float(base)  # the caller's reference, else this call's start
+            hold_as = LOOP_BOUND if bed.name in bound else LOOP_FELL if fell else None  # X1: held, with no write
             one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, full=full,
                         sink=progress["trials"], tag={"pass": k}, trace=trace, reacted_before=reacted,
                         most_length=ratio * base / geom["area_m2"], levelled_end=True, first_step=first_step,
                         past=[length for length, _ in remembered[bed.name]], earlier=list(trials[bed.name]),
-                        since=min(remembered[bed.name])[1] if remembered[bed.name] else None)  # the pass that read U
+                        since=min(remembered[bed.name])[1] if remembered[bed.name] else None,  # the pass that read U
+                        guard=guard, ceiling=ceilings.get(bed.name), floor=floor, previous=previous.get(bed.name),
+                        no_write=hold_as)
+            if bed.name in bound:  # the fields of its fall, earlier in the call
+                one.update(bound[bed.name])
+            elif hold_as is None and one["search_end"] in (LOOP_BOUND, LOOP_FELL):  # a fall in this search
+                falls += 1
+                bound[bed.name] = {key: one[key] for key in GUARD_FIELDS}
+                fell = one["search_end"] == LOOP_FELL
             if one["bound_lapsed"] is not None:  # (B): the loop moved away, so the lengths read past before lapse
                 remembered[bed.name] = []
             remembered[bed.name] += [(length, k) for length in _read_past(one["trials"], target)]
@@ -1441,14 +1644,20 @@ def _execute_closed_loop(
                     and abs(b["outlet_temperature_C"] - one["outlet_temperature_C"]) <= tol
                     and (b["conversion"] or 0.0) >= (one["conversion"] or 0.0) - (1.0 - full)):
                 b["met"] = True
-        off = [b["name"] for b in snapshot if target is not None and not (b["met"] or (  # in its band, and reacting
-            b["solved"] and _within(b["outlet_temperature_C"], target, tol) and b["conversion"] is not None))]
+        for b in snapshot:  # X1 as amended: a bed that a fall bound is not met, nor any bed once the loop fell
+            if fell or b["name"] in bound:
+                b["met"] = False
+        off = [b["name"] for b in snapshot if target is not None and (fell or b["name"] in bound or not (b["met"] or (
+            b["solved"] and _within(b["outlet_temperature_C"], target, tol) and b["conversion"] is not None)))]
         passes.append({
             "pass": k, "beds": sized, "trials": sum(s["trial_count"] for s in sized), "off": off,
             "after": [{key: b[key] for key in ("name", "volume_m3", "outlet_temperature_C", "solved", "met")} for b in snapshot],
         })
         progress["passes"].append(passes[-1])
         longest = max(longest, clock() - began)
+        if fell:
+            passes_end = LOOP_FELL  # X1 as amended: a write-back left the loop not whole, so nothing more is written
+            break
         if not off:
             passes_end = "settled"
             break
@@ -1459,15 +1668,18 @@ def _execute_closed_loop(
                     and abs(s["volume_m3"] - s["first_volume_m3"]) <= READ_BACK_REL_TOL * s["first_volume_m3"]
                     for s in sized)
         unsearched = [s["name"] for s in sized  # the word of 16:58 on finding 7: off, and no search ran in it
-                      if s["name"] in off and s["search_end"] in (*NO_SEARCH, CONVERTED_AT_START)]
+                      if s["name"] in off and s["search_end"] in (*NO_SEARCH, CONVERTED_AT_START, HELD_SHORT)]
         if stood and not unsearched and (io.releases == 0 or io.loop_whole()):
             passes_end = "no_bed_moved"  # items 4 and 6 of the advising session's words of 16:26 and 16:31 on 4 Dec
             break  # no bed stands at another length, none off ran without a search, and the loop reads whole
-    out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]],
-            "search_end": last[b["name"]]["search_end"], "trial_budget": last[b["name"]]["trial_budget"],
-            "short_of_band": last[b["name"]]["short_of_band"], "volume_cap_m3": last[b["name"]]["volume_cap_m3"]}
+    out = [{**b, "sizing_met": last[b["name"]]["met"] and not fell, "start_volume_m3": start[b["name"]],
+            "trials": trials[b["name"]], "search_end": last[b["name"]]["search_end"],
+            "trial_budget": last[b["name"]]["trial_budget"],
+            "short_of_band": None if fell else last[b["name"]]["short_of_band"],  # the review of 5deffe2, nit 1
+            "volume_cap_m3": last[b["name"]]["volume_cap_m3"],
+            **({key: last[b["name"]][key] for key in GUARD_FIELDS} if guard else {})}
            for b in snapshot]
-    return {
+    result = {
         "mode": "closed_loop",
         "set_name": set_name,
         "target": None if target is None else asdict(target),
@@ -1481,6 +1693,10 @@ def _execute_closed_loop(
         "sizings_met": bool(out) and all(b["sizing_met"] for b in out),
         "met": bool(out) and all(b["met"] for b in out),
     }
+    if guard:  # X1: how the call ended on the loop, its falls and write-backs, and the loop's last reads
+        result["loop"] = {"guard": True, "end": LOOP_FELL if fell else "whole", "falls": falls, "write_backs": falls,
+                          "at_end": io.last_loop}
+    return result
 
 
 def _target(limits: Sequence[Limit], unit_id: str) -> Limit | None:
@@ -1763,12 +1979,27 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
     return gap(trials[0]) + s3 * r / (1.0 - r) <= tol
 
 
+class _Fell(Exception):
+    """Raised by a trial of :func:`_size` whose release read the loop not whole, with the guard on (X1 of the panel's
+    page of 4 Dec): it ends the bed's search at once."""
+
+
+GUARD_FIELDS = ("fell_at", "restored", "last_whole_length_m", "move_ceiling_doublings", "loop_reads")
+"""With the guard on a whole loop (:data:`GUARD_KEY`), the keys that each bed's result adds (:func:`_size`): the trial
+that fell (``pass``; ``trial``, its place among the bed's trials of that pass, the start read 0; ``length_m``;
+``move_doublings``, the move of the write that fell; ``search_end``, the search's end where the write of the kept
+length after it fell, else None), whether the write-back made the loop whole again, the length written back, the bed's
+move ceiling after the call (the ceiling given where no trial fell), and the loop's reads after the fall and after
+the write-back; each None where no trial fell."""
+
+
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
           held: Mapping[str, Any], *, full: float | None = None, sink: list[dict[str, Any]] | None = None,
           tag: Mapping[str, Any] | None = None, trace: float | None = None, reacted_before: bool = False,
           most_length: float | None = None, levelled_end: bool = False, first_step: float | None = None,
           past: Sequence[float] = (), earlier: Sequence[Mapping[str, Any]] | None = None,
-          since: int | None = None) -> dict[str, Any]:
+          since: int | None = None, guard: bool = False, ceiling: float | None = None, floor: float = 0.0,
+          previous: Mapping[str, Any] | None = None, no_write: str | None = None) -> dict[str, Any]:
     """One bed sized by trial. Each trial also goes to ``sink`` (with the bed's name and ``tag``) as it is made, so
     that a record ended by an error keeps it. The bed ends at the trial inside its limit whose exit lies nearest its
     band. Where every known trial is short of the band and the exit cannot come closer at this feed
@@ -1788,7 +2019,21 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     :func:`_search`. ``earlier`` (mode ``closed_loop``: the bed's trials earlier in the call) decides whether ``past``
     lapses (:func:`_bound_lapse`, against the earliest read since the pass ``since`` that read U); the result then names
     it (``bound_lapsed``: the length, its two reads and the earlier one's pass, or None).
-    Mode ``build`` gives none of them, and its search doubles as before."""
+    Mode ``build`` gives none of them, and its search doubles as before.
+
+    With ``guard`` (mode ``closed_loop``, the caller's :data:`GUARD_KEY`; X1 of the panel's page of 4 Dec, as amended
+    in amendment 115, 115.4, and the advising session's word of 16:58 UTC on 4 Dec), the loop's reads after each
+    trial's own release are judged (:func:`_loop_whole`, against the number of the trial's own hold; ``loop_whole`` on
+    the trial's row). A trial that reads the loop not whole ends the search at once and enters none of the tests
+    above; the bed's last whole length is written back and the loop judged again: whole, :data:`LOOP_BOUND`, else
+    :data:`LOOP_FELL`, and the bed is not met either way. The write of the kept length after a search is guarded so
+    too. After a fall the bed's ceiling becomes half the move that fell, at most ``ceiling`` (else one doubling) and at
+    least ``floor`` (2**-H). The result then adds :data:`GUARD_FIELDS`. With ``no_write`` (:data:`LOOP_BOUND`: the
+    bed's search ended so earlier in the call; :data:`LOOP_FELL`: the loop fell earlier in the call), the bed is read
+    and held, with no write, and that is its ``search_end``. With or without ``guard``, ``ceiling`` (the caller's
+    :data:`CEILING_KEY` for this bed) bounds each step of the search (:func:`_search`), and with ``previous`` (the
+    caller's :data:`PREVIOUS_KEY` for this bed; X3) a bed whose start read holds it as that call left it, met short of
+    its band, is met so again with no write (:data:`HELD_SHORT`, :func:`_held`)."""
     if full is None:
         full = _number(load_defaults(), CONV_ROW)
     if trace is None:
@@ -1798,13 +2043,22 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     inlets: list[float | None] = []
     held_in: list[Mapping[str, Any]] = []  # the inlet each trial read
     reads: list[Mapping[str, Any]] = []  # each trial's read of the bed
+    loops: list[Any] = []  # with the guard: the loop's reads after each trial's release (None for a read alone)
     sign = 1.0 if target is None or target.bound == "max" else -1.0
+    fall: dict[str, Any] = {"fell_at": None, "restored": None, "last_whole_length_m": None,
+                            "move_ceiling_doublings": ceiling, "loop_reads": None}
 
-    def trial(length: float | None) -> float | None:
+    def write(length: float | None) -> float | None:
+        """One trial: the length written and released (none for a read alone), the bed read, and with the guard the
+        loop's reads after the step's own release (``io.last_loop``), judged against the number of its own hold."""
+        state, whole = None, None
         if length is not None:
-            io.hold()
+            number = io.hold()
             io.put(op, "pfr", "TubeLengthValue", length, source="rule", ref="bed_sizing_by_trial", unit="m", name=bed.name)
             io.release()
+            if guard:
+                state = io.last_loop
+                whole = _loop_whole(state, number)
         read = _read_bed(io, bed, order)
         current = _known(io.call("pfr.TubeLengthValue.get", lambda: op.TubeLengthValue, name=bed.name))
         row = {"length_m": current, "volume_m3": None if current is None else current * geom["area_m2"],
@@ -1812,20 +2066,52 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         conversion = _conversion(read, laws, trace)
         if conversion is not None:
             row["conversion"] = conversion
+        if whole is not None:
+            row["loop_whole"] = whole
         trials.append(row)
         inlets.append(read["inlet"]["T_C"])
         held_in.append(read["inlet"])
         reads.append(read)
+        loops.append(state)
         if sink is not None:
             sink.append({"bed": bed.name, **(tag or {}), **row})
         if not read["known"] or target is None:
             return None
         return sign * (read["outlet"]["T_C"] - (target.value - sign * tol))
 
+    def trial(length: float | None) -> float | None:
+        f = write(length)
+        if trials[-1].get("loop_whole") is False:
+            raise _Fell  # X1: a trial that reads the loop not whole ends the search, and its read enters no test
+        return f
+
+    def fall_back(before: str | None) -> str:
+        """X1 as amended (the word of 16:58 UTC on 4 Dec, item 2): after the trial that fell, the bed's last whole
+        length is written back (one release) and the loop judged again; ``before`` is the search's end where the write
+        of the kept length fell, else None."""
+        fallen, prior = trials[-1], trials[-2]
+        whole = [t for t in trials[:-1]
+                 if t["known"] and t["length_m"] is not None and t.get("loop_whole") is not False]
+        back = whole[-1]["length_m"] if whole else prior["length_m"]
+        move = (abs(math.log2(fallen["length_m"] / prior["length_m"]))
+                if fallen["length_m"] and prior["length_m"] else None)  # the move of the write that fell, in doublings
+        given = 1.0 if ceiling is None else ceiling
+        fall.update(fell_at={"pass": (tag or {}).get("pass"), "trial": len(trials) - 1, "length_m": fallen["length_m"],
+                             "move_doublings": move, "search_end": before},
+                    last_whole_length_m=back,
+                    move_ceiling_doublings=max(floor, min(given, (given if move is None else move) / 2.0)))
+        fell_state = loops[-1]
+        write(back)
+        fall.update(restored=trials[-1].get("loop_whole") is True,
+                    loop_reads={"fell": fell_state, "after_write_back": loops[-1]})
+        return LOOP_BOUND if fall["restored"] else LOOP_FELL
+
     f0 = trial(None)
     kind = _no_reaction(held_in[0], laws, trace)
-    lapsed = None
-    if kind == "none":
+    lapsed, why_held = None, None
+    if no_write is not None:
+        end = no_write  # X1: a fall ended its search, or the loop's, earlier in the call; it is held, with no write
+    elif kind == "none":
         end = USED_UP if reacted_before else NO_BASE
     elif kind == "first_absent":
         end = FIRST_BASE_ABSENT
@@ -1833,6 +2119,8 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         end = "no_limit"
     elif f0 is None:
         end = "unknown_at_start"
+    elif (why_held := _held(previous, trials[0], inlets[0], target, tol, full)) is not None:
+        end = HELD_SHORT  # X3: met short of its band as the last call left it, so nothing is written
     elif (levelled_end and _short(trials[0]["outlet_temperature_C"], target, tol) and _short(inlets[0], target, tol)
           and _all_converted(reads[0], laws, trace, full)):
         end = CONVERTED_AT_START  # N5: every base component converted at the start, so nothing is written
@@ -1846,13 +2134,19 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
             every = latest is not None and _all_converted(latest, laws, trace, full)
             return _levelled_at_start(trials, target, sign, tol, full, inlets, closer, every)
 
-        end = _search(trial, geom["length_m"], f0, tol, budget, most=most_length,
-                      levelled=levelled_now if levelled_end else None, first_step=first_step, past=past)
+        try:
+            end = _search(trial, geom["length_m"], f0, tol, budget, most=most_length,
+                          levelled=levelled_now if levelled_end else None, first_step=first_step, past=past,
+                          ceiling=ceiling)
+        except _Fell:
+            end = fall_back(None)
     usable = [t for t in trials if t["known"]]
     why, levelled = None, None
     if end == CONVERTED_AT_START:  # met short of its band at its start by the test below, no length written
         why, levelled = "base_component_converted", trials[0]["outlet_temperature_C"]
-    elif end not in NO_SEARCH and target is not None and usable:
+    elif end == HELD_SHORT:  # met short of its band again by the test below, for the same reason, no length written
+        why, levelled = why_held, previous["outlet_temperature_C"]
+    elif end not in NO_SEARCH and end not in (LOOP_BOUND, LOOP_FELL) and target is not None and usable:
         inside = [t for t in usable if sign * (t["outlet_temperature_C"] - target.value) <= 0]
         best = max(inside, key=lambda t: sign * t["outlet_temperature_C"]) if inside else None
         if best is not None and all(_short(t["outlet_temperature_C"], target, tol) for t in usable):
@@ -1864,12 +2158,17 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
                         and sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"]) <= tol]
                 best = min(near, key=lambda t: t["length_m"]) if near else best
         if best is not None and best is not trials[-1]:
-            trial(best["length_m"])
+            try:
+                trial(best["length_m"])
+            except _Fell:
+                end = fall_back(end)  # the write of the kept length is guarded like any trial
     last = trials[-1]
     solved = bool(last["known"])
     met = _met(solved, last.get("conversion"), last["outlet_temperature_C"], target, tol)
     short_of_band = None
-    if end in NO_SEARCH:  # no reaction to read: met with no sizing target only where an earlier bed used it up
+    if end in (LOOP_BOUND, LOOP_FELL):
+        met = False  # X1 as amended: a bed whose trial read the loop not whole, or held after a fall, is not met
+    elif end in NO_SEARCH:  # no reaction to read: met with no sizing target only where an earlier bed used it up
         T = last["outlet_temperature_C"]
         met = end == USED_UP and solved and (target is None or (T is not None and sign * (T - target.value) <= 0))
         short_of_band = USED_UP if met and target is not None and _short(T, target, tol) else None
@@ -1895,12 +2194,13 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         "short_of_band": short_of_band,
         "trial_budget": budget,
         **({"bound_lapsed": lapsed} if earlier is not None else {}),
+        **(fall if guard else {}),
     }
 
 
 def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int,
             *, most: float | None = None, levelled: Callable[[bool], bool] | None = None,
-            first_step: float | None = None, past: Sequence[float] = ()) -> str:
+            first_step: float | None = None, past: Sequence[float] = (), ceiling: float | None = None) -> str:
     """f < 0: the exit is short of its target, and a longer bed moves it closer. Bracket from the start length by
     doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
     from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
@@ -1932,6 +2232,12 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
       call read past the limit): a step that would reach U goes to the geometric middle of the longest short length
       and U, and where that middle would not lie below U, the search ends :data:`PAST_LIMIT_BOUND`. A length that
       read unknown bounds the next step as before.
+    - With ``ceiling`` (the bed's move ceiling, :data:`CEILING_KEY`), no step before a bracket moves the length by more
+      than ``ceiling`` doublings from the trial it starts from: the reach, the secant step and the geometric middle
+      are clipped to it (a bracket's steps lie between two trials that are already at most that far apart). Where the
+      ceiling lies below one doubling, no step is a full doubling, so N6 counts at each full doubling moved instead:
+      once the steps on the start's side since the last count add up to a doubling, the exit is no closer unless it
+      gains more than ``tol`` on the best trial as of that count (the review of the guard, medium 1).
     Returns why it ended: ``in_band``, ``two_steps_no_closer``, ``unknown_twice``, ``trial_budget_used``,
     ``volume_cap``, ``exit_levelled`` or ``past_limit_bound``."""
     lo, f_lo, used = start, f_start, 0
@@ -1942,6 +2248,8 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
     away = 0
     bound = min(past) if first_step is not None and up and past else None  # U: nothing at or beyond it
     reach, prev, f_best = first_step, None, f_lo  # mode closed_loop: the reach in doublings, the trial before lo, the best
+    by_travel = ceiling is not None and ceiling < 1.0 - READ_BACK_REL_TOL  # N6 counts the doublings moved, not steps
+    travel, f_mark = 0.0, f_lo  # with ``by_travel``: the doublings moved since the last count of N6, and the best then
 
     def ahead() -> float:
         """The next length of the bracket, before a length that read unknown or U bounds it."""
@@ -1955,16 +2263,21 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
                 want = -f_lo / slope  # the secant step in doublings, signed: up where positive
                 if math.isfinite(want) and want != 0.0 and (want > 0.0) == up:
                     size = min(abs(want), reach)
+        if ceiling is not None:
+            size = min(size, ceiling)
         return lo * 2.0 ** (size if up else -size)
 
     def bounded(x: float) -> float | None:
-        """``x`` after a length that read unknown and after U; None where no length below U lies above lo."""
+        """``x`` after a length that read unknown, after U and within the ceiling; None where no length below U lies
+        above lo."""
         if cap is not None and (x >= cap if up else x <= cap):
             x = (lo + cap) / 2.0
         if bound is not None and x >= bound * (1.0 - READ_BACK_REL_TOL):
             x = math.sqrt(lo * bound)  # the geometric middle of the longest short length and U
             if x >= bound * (1.0 - READ_BACK_REL_TOL):
                 return None
+        if ceiling is not None:  # the move ceiling: at most ``ceiling`` doublings from lo
+            x = min(max(x, lo * 2.0 ** -ceiling), lo * 2.0 ** ceiling)
         return x
 
     while used < budget and abs(f_lo) > tol:
@@ -1987,9 +2300,15 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             else:
                 doubling = abs(math.log2(x / lo)) >= 1.0 - READ_BACK_REL_TOL
                 gain = f - f_best if up else f_best - f  # how much closer to the band than the best trial so far
+                if by_travel:  # under a ceiling below a doubling, N6 counts at each full doubling moved (medium 1)
+                    travel += abs(math.log2(x / lo))
+                    doubling = travel >= 1.0 - READ_BACK_REL_TOL
+                    gain = f - f_mark if up else f_mark - f  # how much closer than the best as of the last count
                 if doubling:  # N6: a full doubling is no closer unless it gains more than tol on the best
                     away = 0 if gain > tol else away + 1  # a shorter step never counts (the word of 16:31, item 3)
                 f_best = max(f_best, f) if up else min(f_best, f)
+                if by_travel and doubling:
+                    travel, f_mark = 0.0, f_best
                 prev, reach = (lo, f_lo), min(2.0 * reach, 1.0)
             lo, f_lo = x, f
             if levelled is not None and up and levelled(away == 0 and (doubling or first_step is None)):
