@@ -1425,7 +1425,8 @@ def last_result(last: Any) -> Any:
     """What the builder sees of the last action's result (``STRUCTURE.md`` section 5:
     "the result of the last action, the failed writes"; R-S1's request, line 5). A
     step's record: ``step``, ``n``, ``ok``, its error (:data:`ERROR_VIEW`: the class,
-    the problems that name the next parameters, ``fatal`` and ``case_changed``) and its
+    the problems that name the next parameters, ``fatal`` and ``case_changed``, the last
+    as :func:`_error_view` gives it) and its
     result: R-S1's record read whole under ``result`` (no merge; H4, question 2), the
     reaction step's ``met``, ``sizings_met`` and each bed's :data:`BED_VIEW`, the
     recycle step's :data:`RECYCLE_VIEW`, any other step's result as it is. A write's
@@ -1445,7 +1446,11 @@ def last_result(last: Any) -> Any:
             "step": last.get("step"),
             "n": last.get("n"),
             "ok": last.get("ok"),
-            "error": _view(error, ERROR_VIEW) if isinstance(error, Mapping) else error,
+            "error": (
+                _error_view(error, wrote=bool(last.get("write_seq")))
+                if isinstance(error, Mapping)
+                else error
+            ),
             "result": _result_view(
                 last.get("step"), own.get("result") if own is not None else result
             ),
@@ -1469,6 +1474,24 @@ def last_result(last: Any) -> Any:
 
 def _view(entry: Mapping[str, Any], keys: Sequence[str]) -> dict[str, Any]:
     return {k: entry[k] for k in keys if k in entry}
+
+
+def _error_view(error: Mapping[str, Any], *, wrote: bool) -> dict[str, Any]:
+    """A step's error as the builder sees it (:data:`ERROR_VIEW`), with ``case_changed``
+    as the step says it (true: code has reset the case to the part's checkpoint). Where
+    the step does not say it, false when its record holds no write of the door
+    (``wrote`` False): a refused call that left the case as it was says so, and no reset
+    is owed for it (B-S1's answer to amendment 73, 73.4, item 9); and left out when the
+    step wrote (a column step's stop after its preparation's writes, a step that
+    raised after a write), since the case then changed and code made no reset for it:
+    neither value would be true (the review's point 1)."""
+    shown = _view(error, ERROR_VIEW)
+    said = shown.pop("case_changed", None)
+    if said is not None:
+        shown["case_changed"] = bool(said)
+    elif not wrote:
+        shown["case_changed"] = False
+    return shown
 
 
 def _result_view(step: Any, result: Any) -> Any:

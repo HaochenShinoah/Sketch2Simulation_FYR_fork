@@ -396,3 +396,59 @@ def test_the_prompt_stays_json_with_the_record(tmp_path):
     assert world.engine.run([_reaction_part(world)]).solved
     for made in harness.made:
         assert json.loads(json.dumps(made["prompt"])) == made["prompt"]
+
+
+def test_a_steps_error_shows_case_changed_false_when_the_step_does_not_say_it():
+    """B-S1's answer to amendment 73, 73.4, item 9: a refused call that left the case as
+    it was shows ``case_changed`` false, so the builder sees that no reset is owed; a
+    step that says it changed the case shows it true."""
+    refused = {
+        "step": "reaction",
+        "n": 2,
+        "ok": False,
+        "error": {"class": "refused", "problems": ["a made-up problem"], "extra": 1},
+        "result": None,
+    }
+    assert fr.last_result(refused)["error"] == {
+        "class": "refused",
+        "problems": ["a made-up problem"],
+        "case_changed": False,
+    }
+    changed = dict(refused, error={"class": "step_failed", "case_changed": True})
+    assert fr.last_result(changed)["error"] == {
+        "class": "step_failed",
+        "case_changed": True,
+    }
+    assert fr.last_result(dict(refused, error="a text"))["error"] == "a text"
+
+
+def test_a_step_that_wrote_without_saying_case_changed_shows_no_value_of_it():
+    """The review's point 1: a step whose error does not say ``case_changed`` but
+    whose record holds writes of the door (a column step's stop after its
+    preparation's writes) changed the case, and code made no reset for it: the view
+    shows neither false (the case as it was) nor true (code has reset it). A value
+    the step gives is shown as it is, writes or not."""
+    refused = {
+        "step": "column",
+        "n": 4,
+        "ok": False,
+        "error": {"class": "stop", "code": "a_made_up_stop"},
+        "result": {},
+        "write_seq": [3, 9],
+    }
+    shown = fr.last_result(refused)["error"]
+    assert shown == {"class": "stop", "code": "a_made_up_stop"}
+    assert fr.last_result(dict(refused, write_seq=None))["error"] == {
+        "class": "stop",
+        "code": "a_made_up_stop",
+        "case_changed": False,
+    }
+    said = dict(refused, error={"class": "refused", "case_changed": False})
+    assert fr.last_result(said)["error"] == {"class": "refused", "case_changed": False}
+    said = dict(refused, error={"class": "step_failed", "case_changed": 1})
+    assert fr.last_result(said)["error"]["case_changed"] is True
+
+
+def test_the_builders_instructions_say_that_no_reset_is_owed_without_case_changed():
+    text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert "`case_changed` is false left the case as it was: no reset" in text
