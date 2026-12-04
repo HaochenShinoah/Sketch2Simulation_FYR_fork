@@ -53,6 +53,7 @@
   - The numbers are Haochen's. `run_search.py` and `record_check.py` are A-S1's files; `run_case.py` is C-R's.
 - NEXT FOR A-S1 (no marker stands on machine A at 09:13):
   - A-S1's own set: `test_record_check.py` at A-S1's tip, then `test_run_search.py` on an export of a build with 2de0a96's two files, with the failing-first checks. These are stand-in tests only, and nothing starts on HYSYS.
+  - DONE: 250 passed, 09:17:22 to 09:20:54; and the ten new tests fail on the old code (the block under "Pushed without a test run on machine A").
 
 ## Amendment 81, 81.4: the four questions on `record_check` against a search started through the chain, ANSWERED (the advising session's message of about 08:40; Fri 4 Dec, written from 08:53 by the clock; read only: `record_check.py` at cb9f1fd, blob 702bcff, whose item 1 differs from A-S1's tip only in the initial design's part (2de0a96); `run_search.py`, `plain_base.py`, `agents/_harness.py` and `agents/a3_tradeoff.py`, `tools/sprint/run_case.py` and `tools/paper/audit_no_cs4.py` at cb9f1fd; `RULES.md` and `briefs/AMENDMENTS.md` at `sprint/dec7`'s tip e63bfcb; the git status of two trees on machine A, read with `--no-optional-locks`; one scratch repository for git's ignore order; no code change, nothing started on HYSYS; the bench search runs on)
 
@@ -127,7 +128,7 @@
   - The command line has no switch for the rule. If Haochen's word is no, one revert of 2de0a96 takes it out of both files.
 - It is the profile of NO RUN OF RECORD before Haochen's word. A development run may use it once a build that holds it has its suite reading.
 - OWED:
-  - A-S1's own set on machine A after the marker falls, with the failing-first checks;
+  - DONE: A-S1's own set on machine A, 250 passed (09:17:22 to 09:20:54), and the failing-first check, 10 of 10 failing on the old code (the block under "Pushed without a test run on machine A");
   - the suite on machine C, on the night build that holds it.
 - THE DEADLINE NUMBERS: proposed after the bench search ends, from the higher of cs4 and the Oracle-3 estimate. Nothing changes before Haochen's word.
 
@@ -2253,17 +2254,26 @@ OWED:
 - on machine A after the marker falls: A-S1's own set (`test_record_check.py`, and `test_run_search.py` in a build), and the failing-first check of the new tests (each fails on the tree without the code);
 - on machine C: the suite on the night build that holds it.
 
+**RUN GREEN ON MACHINE A, Fri 4 Dec, 09:17:22 to 09:20:54 by the clock (A-S1's own set, after the bench search's marker fell at 09:10:54; no marker stood at 09:13 and 09:17; two other sessions' pytest runs went on beside it; no HYSYS):**
+- THE SET: `tests/optim/test_record_check.py` and `tests/optim/test_run_search.py` on an export of the build cb9f1fd with 2de0a96's four files laid over it, each blob checked (`run_search.py` 9011f78, `record_check.py` 6411354, the test files 9a38690 and 2b6f895). The build's four files differ from 2de0a96's by exactly 2de0a96's own change. 250 passed in 209.2 s.
+- THE FAILING-FIRST CHECK (ended at 09:18:00): the ten new tests on an export of cb9f1fd with only the two new test files: 10 failed in 7.3 s.
+  - Six fail as the old `run()` has no `init_rule`.
+  - `test_the_rule_s_value_stays_inside_the_workbook_row_s_range` fails as the old launcher has no `initial_design_factor`.
+  - `test_the_command_line_takes_the_rule_and_its_dry_run_shows_it` fails on its first assertion: the old dry run prints no initial-design line.
+  - The two of `test_record_check.py` fail as the old check has no `F1_MIN_PAIRS` and no `INIT_RULE_PROVENANCE`.
+- STILL OWED: machine C's suite on the night build that holds 2de0a96. Proposal (A) is still the profile of no run of record before Haochen's word.
+
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53 and 09:15; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15 and 09:21; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 09:10:54 ON FRI 4 DEC: THE BENCH SEARCH HAS ENDED, EXIT 10, BY A4'S STOP AT ITS THIRD CLUSTER TRIGGER (the section at the top): 158 of 220 budget rows, F1, F2 and A3 not run, the end clean. HYSYS SLOT FREE. Nothing resumed and nothing started: the advising session's word decides the next HYSYS run on machine A.
-  - NOW: A-S1's own set (no marker at 09:13; look again before each pytest start), then the note and one line.
+  - DONE at 09:20:54: A-S1's own set, green (250 passed), and the failing-first check (10 of 10 fail on the old code); then the note and one line.
   - The deadline numbers are proposed in the section at the top (1010, 995, 255, 645), from one estimate and one extrapolation; nothing changes before Haochen's word.
 - FROM 07:39:39 TO 09:10:54 ON FRI 4 DEC: THE AGENTS-ON BENCH SEARCH RAN (amendment 77; the section on the agents-on search). Run id `20261204T073940Z-0f9d57`, launcher PID 15632 (interpreter 48012), HYSYS PID 34716; the marker `logs\notes_A\HYSYS_IN_USE_A-S1.md`, its deadline 2026-12-05 09:34:40. Expected end: about 11:00 to 11:30.
   - WHILE IT RUNS: no pytest on machine A, A-S1's own included. Look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand, and never stop the background shell of the start script (it holds the launcher's output pipe).
   - AT ITS END (DONE from 09:15, the section at the top; F1 did not run, so it has no records `recycle`): the end checks as for the check's runs; F1's records `recycle` (their count, `opens` 25, `killed` false; the review's finding 4); T and F measured; then the deadline numbers proposed from the higher of cs4 and the Oracle-3 estimate (the section on C-R's timing search, item 4), with A3 at its 30 minutes, the reserve of 15 once, the old profile's 599 minutes superseded, and nothing measured through the chain's `--stop-after search` (81.3, items 5 and 12). One line to the advising session.
-  - PROPOSAL (A): BUILT AND PUSHED as 2de0a96 at 08:37:37, without a test run on machine A (the section at the top; the block under "Pushed without a test run on machine A"; its conditions in "Decisions received"). One review agent: no blocker, six points fixed once. AFTER THE MARKER FALLS: A-S1's own set (`test_record_check.py`; `test_run_search.py` in a build) with the failing-first checks. It is the profile of no run of record before Haochen's word.
+  - PROPOSAL (A): BUILT AND PUSHED as 2de0a96 at 08:37:37, without a test run on machine A (the section at the top; the block under "Pushed without a test run on machine A"; its conditions in "Decisions received"). One review agent: no blocker, six points fixed once. A-S1's OWN SET RAN GREEN at 09:20:54 (250 passed, on the build cb9f1fd with 2de0a96's files), and the ten new tests fail on the old code. Machine C's suite on the night build that holds it is still owed. It is the profile of no run of record before Haochen's word.
   - 81.4, THE FOUR QUESTIONS ON `record_check` AGAINST A SEARCH STARTED THROUGH THE CHAIN: ANSWERED from 08:53, read only, no code change (the section at the top; question 3's reading also in the section on 70.7, item 3). One line to the advising session after the push. Nothing to build unless the advising session asks for the switch `--test`.
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
