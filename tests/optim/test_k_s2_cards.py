@@ -379,6 +379,12 @@ def test_the_command_leaves_sys_path_as_it_was(tmp_path, monkeypatch, capsys):
     assert sys.path == before
 
 
+def test_a_card_file_with_no_card_is_refused(tmp_path):
+    """K-S1's loader refuses a card file with a header and no rows as a whole, so the checker does too."""
+    sources = [row[:3] + ("0", "0", check.NOTE_NONE) for row in SOURCES]
+    _one_problem(_report(tmp_path, cards=[], sources=sources, left_out=[]), "no card in the file")
+
+
 def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
     cards, sources, left_out = _files(tmp_path)
     cards.write_text("row_id,unit_kind,slot\n", encoding="utf-8")
@@ -422,8 +428,10 @@ def test_the_trees_card_files_pass(capsys):
     """The tree's own three files with K-S1's lists (a build that holds both heads)."""
     if not HANDBOOK_PY.exists():
         pytest.skip("K-S1's handbook.py is not in this tree")
-    import sketch2sim.optim.agents.handbook  # noqa: F401 - a broken module fails here, not as a skip
+    import sketch2sim.optim.agents.handbook as handbook  # a broken module fails here, not as a skip
 
+    # the lists come from this tree's module, not from another checkout's package (f_lists-4)
+    assert Path(handbook.__file__).resolve() == HANDBOOK_PY.resolve()
     code = check.main([])
     out = capsys.readouterr().out
     assert code == 0, out
