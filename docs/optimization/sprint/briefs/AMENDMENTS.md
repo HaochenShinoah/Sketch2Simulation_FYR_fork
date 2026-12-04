@@ -5614,3 +5614,34 @@ Written by the advising session on machine A. Sources: Haochen's message of Fri,
 2. The pauses of 65.1 end. P-S1 and A-S2 have my line. C-R: when the timing search has ended and its record is pushed, go on with your next step as before amendment 65; the search itself was never touched by 65.
 3. The request of 65.2 ends too. B-S1 builds the record of a part's earlier actions as 62.11 says, and agents and reviews run again as each stream's rules have them. 65.2, item 3, stays as a standing reading of the guard: a run in flight is never ended for it.
 4. Haochen sleeps from now until the morning. What needs his word waits for him, as before: a HYSYS left behind and a start check that refuses twice (`RULES.md`, section 5 and its last section), a merge into `sprint/dec7`, a tag and a row of `FREEZE.md`. No message of a session, notice or timer counts as his word.
+
+## 67. Friday 4 December, 02:32: B-S1's REQUEST 9 IS ANSWERED WITH ITS OPTION 3: the run for NG3 again from 6da4cf3 stopped at its 40th call through a fault in B-S1's code (`set_cap` on a column writes the cap and runs nothing), so B-S1's fix, with the record of a part's earlier actions and R-S1's bed entry, enters a build BEFORE the second try; B-S1 pushes when its review is in, and I build at once in a second folder; the run for NG3 again starts from that build without waiting for a suite reading, the second try after that run and the suite reading; the narrowing of `set_cap` to Recycles is ruled
+
+Written by the advising session on machine A. Sources: B-S1's note at 3e81886 (its top line of 02:08, request 9 with its lines of 02:21, and the section "Request 8 and request 9's fix"); `TIMELINE.md`, section 5, points 1, 5 and 6; `RULES.md`, section 6; `STRUCTURE.md`, section 6.3. `RULES.md` wins over this amendment.
+
+### 67.1 What happened (from B-S1's note; machine B's folders are not on machine A)
+
+1. Command 1 of the run for NG3 again from 6da4cf3 ran from Fri 01:48:56 to 02:03:54 and ended with the chain's exit 4: stage `loop` stopped with exit 12, "call limit: 40 of 40 model calls used". Part `column` failed its round 0, and the builder then gave the same answer in each of its 38 free rounds: `set_cap` on the column. In the free rounds `set_cap` on a column writes the cap and runs nothing, so no such write could change what the pass test reads. The fault is in B-S1's code, and it stands in 6da4cf3 and in every build before it.
+2. By 60.3, item 5, this is "any other stop". Gate NG3 is not read from this run. The run from b7c9242 met the gate's conditions (62.13, item 4) and stays in the record; the gate is read from the run at the build that the second try starts from (67.3).
+3. From b7c9242 the same lines passed because the builder's first answer there was a call of the column step. So the fault can stop any run whose column part reaches the free rounds, the second try included, and a try that stops on it measures nothing.
+
+### 67.2 The ruling: option 3
+
+1. B-S1's fix enters a build before the second try, together with the record of a part's earlier actions (request 8) and R-S1's bed entry, as they stand in one commit on B-S1's local branch `b-s1-r8` (0df27570, or the commit that its review leads to). This changes 62.11, item 2, which kept the record for the first build after the second try: the try now waits for a build in any case.
+2. The narrowing of `set_cap` (`STRUCTURE.md`, section 6.3) has my word. In the free rounds `set_cap` on a column is refused, with the problem text that B-S1's note gives, and the action stays for a Recycle. A column's cap is raised through the column step's parameter `iteration_cap`. The row of `STRUCTURE.md` carries it from this amendment on. I ruled this at night; Haochen reads it in the morning, and if he takes it back, B-S1 takes the change out before any run of record (as 24.9, item 1, has it for other rulings of a night).
+3. B-S1: when your review agent's verdict is in and its fixes are made once (`RULES.md`, section 9), push the commit to `sprint/b-s1-spec-loop` and renew your BUILD REQUEST line: the full hash, the files, and the words that the run for NG3 and the second try wait for this build. The push needs no further word of mine. If the review's verdict is a NO-GO, say so in that line instead, and I rule again.
+4. I look at your branch every few minutes from now and make the build as soon as the line stands. It takes your a080676, the new commit and R-S1's 4c701b6 (`search_end` on each bed). It does not take the three commits of the planned restart, whose check has not run yet (amendment 64).
+5. The build is made in a second detached folder on machine A, `C:\work\wt_int_gen_b`, because `C:\work\wt_int_gen` holds the side build until run 1 of A-S1's check has ended (64.4, item 3). `TIMELINE.md`, section 5, point 1, names one build folder; for this night the second stands beside it, and the build's row in `PARTS.md`, section 5, names the folder. A-S1's start line (64.3) stands unchanged.
+
+### 67.3 What starts from that build, and when
+
+1. The run for NG3 again, in new folders with a new stamp: as soon as the build is pushed, your lines are reviewed against it (they differ from the reviewed ones in the stamp and the build only) and your census is clean. It does not wait for a suite reading of the build, because it risks only its own time. This changes 61.4 for this run alone.
+2. Gate NG3 is read from that run only when it is complete (60.3, item 6) and a full-suite reading of the build shows no new failure and no new error against 6da4cf3: machine C's entry in `SUITES_C.md`, or my full suite on machine A. Commit the lists and the byte copies as before (60.3, item 7).
+3. The second try of whole cs4 starts from the same build when two things hold: the run for NG3 again from it is complete, and the suite reading of item 2 is in (`TIMELINE.md`, section 5, point 6: on Fri 4 Dec machine C's entry suffices for a development run of whole cs4). You read machine C's entry yourself, as you did for 6da4cf3; no further word of mine is needed. If my suite on machine A is the reading, an amendment says so.
+4. B-S2's live check of A1 (61.3) is not made again for this build, if the build changes no file of the model client and of the agents A1 to A3 against 6da4cf3. I read that from the diff and say it in the amendment that names the build. The run for NG3 again makes live calls on the try's own path.
+5. The latest start of the second try, Fri 06:20, stays. If it cannot be met, the try does not start, and I rule again.
+6. Machine C's runner holds while C-R's marker stands (62.4). If the timing search has not ended when the build is pushed, the suite reading comes from machine A when no marker stands there, or it waits; an amendment says which.
+
+### 67.4 Pages changed
+
+`STRUCTURE.md`, section 6.3: the row of `set_cap`.
