@@ -2,6 +2,62 @@
 
 BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
+## Amendment 119, 119.5: how the sheet's reactor temperature limit reaches the search, A PROPOSAL, NOT BUILT; and a finding: THE REHEARSAL AND THE EARLIER AGENTS-ON BENCH SEARCH RUN WITH NO CONSTRAINT AT ALL, AND MOST OF THEIR POINTS BREAK THE SHEET'S LIMIT (Fri 4 Dec, written from 17:56 by the clock, while the rehearsal's densify phase ran; read only: A-S1's tip; `reaction_step.py` and `step_defaults.csv` at the tip of `sprint/int-gen-1`, a3db70d4; the bench sheet at that tip; the records of the rehearsal and of `runs/cs4_agents_220_1`; nothing built, nothing started)
+
+**THE FINDING (read from the records between 17:57 and 18:02).**
+- The rehearsal's `variables.json` holds 13 variables, 1 structural variable, 3 objectives and NO CONSTRAINT.
+  - A1 answered from the model with no skeleton: the profile gives no `--variables`.
+  - The bench base adds no outlet entry: it has no `acceptance.json`.
+  - So every row's gate record has empty `slacks`, and every converged row is marked feasible.
+- The bench sheet (`dev_cases/cs4/reactions.json`) gives one limit: a maximum temperature on the reactor unit. The two beds' exits are read into `raw.bed_T_out_C` on every row and compared with nothing.
+- In the rehearsal, up to row 227: 183 of the 225 rows that read the bed exits have one past the limit. Among them are every backbone row (98) and every densify row so far (8). The highest is 45 K past.
+- The earlier agents-on bench search, `runs/cs4_agents_220_1` (its resume ended at 12:33:27), is the same: 0 constraints and no skeleton; 262 of 308 rows past the limit; ALL 85 VERIFIED FRONT POINTS are past it, the highest by 51 K.
+- So the last sentence of 119.5, item 1 does not hold for the agents-on bench profile: no skeleton enters it. The bench fronts of 4 Dec are fronts without the user's reactor temperature limit.
+- The base row itself reads both bed exits 2.3 and 2.5 mK past the limit. The bench base was sized to the limit, and a re-solve lands a few mK off. A strict entry judges the bench's base row infeasible by that much (point 7 below).
+
+**THE PROPOSAL (built only after the advising session's yes, with stand-in tests; no new key of `handover.json`; no value of any case in code).**
+1. THE INPUT: a flag `--reactions PATH` on the search command.
+   - A chain base: `handover.json` carries `chain.user_sheet.reactions_sha256`. The file's SHA-256 must equal it, or the run is refused before A1 (exit 6).
+   - The handover names a sheet and the flag is missing: refused (exit 6), so a missing flag never drops a limit. The handover's value is null and the flag is given: refused.
+   - A bench base (no `handover.json`): the flag is taken, and the record says that its SHA-256 is not checked against the base. Whether the bench profile takes `--reactions` is the advising session's choice, since it changes the profile's fixed flags (question (b)).
+   - The chain command forwards its own `--reactions` to the search child (C-R's part). A-S1's flag is pushed first, the same order rule as for `--cards`. The refusal of a missing flag hits every chain run whose case has a reactions sheet, so A-S1's push and C-R's forwarding go into one build (question (c)).
+   - The limits are read in the format of `USER_SHEET.md` 2.2 (`s2s-reactions-1`), with the checks of R-S1's `read_reactions`: quantity temperature or pressure, bound max or min, location kind unit. A-S1's branch does not hold `reaction_step.py`, so the reader is a small function in A-S1's module.
+   - Why not a copy of the sheet in the base folder: the base folder holds a closed list of files with their hashes in `plain_base.json`, so a copy would change the base's format and every reader of it.
+2. THE BEDS come from the base's `d0_record.json`: `completion.substitute_units`, per unit id its plug-flow objects in flow order (the rule of R-S1's `reactor_beds`). Each must be a bed of `physical.json` with the same name and outlet, on a stream that the lookup serves; otherwise the run is refused (exit 6).
+3. THE ENTRIES are formed before A1 is asked, as the outlet entries are, so that a refusal costs no model call. One entry per bed of each reactor unit that a temperature limit names:
+   - id `sheet_limit_<limit id>_<bed>`, a reserved prefix;
+   - type `upper_limit` for `max`, `lower_limit` for `min`;
+   - read: the bed outlet's `Temperature` in C, the read of `raw.bed_T_out_C`;
+   - limit: the sheet's value in C, with a note naming the limit's id and unit; source: the sheet's line and the file's SHA-256, written by code (119.5);
+   - scale: the settings' `sizing.dT_min_C` in K, by plan section 7.1's rule for temperature margins (their scale is the minimum approach temperature).
+   - They are added at the end of `constraints` after A1's answer, as `with_outlet_entries` does, and recorded in A1's record beside `outlet_entries`.
+4. NEVER TWICE: an entry of A1's answer or of the skeleton on the same bed outlet's `Temperature`, with the same bound and at least as tight as the sheet's, is kept, and none is added for that bed. A looser one is refused (exit 2). An entry with the reserved prefix that is not the entry written here is refused (exit 2), as for `outlet_`.
+5. AGENTS OFF (the `--variables` file used as it is): nothing is added. Each bed without an entry at least as tight is named not applied, with the reason, as the outlet entries are handled today.
+6. NOT APPLIED, NEVER SILENT (119.5, item 3): the launcher record of `run_manifest.json` gets `sheet_limits`:
+   - the file's path and SHA-256;
+   - `applied`: limit id, unit, kind, bound, value and entry ids;
+   - `not_applied`: limit id, unit, kind and why (a pressure limit; a unit with no plug-flow bed; agents off with no entry).
+   The launcher prints one line. In `record_check`, the file's SHA-256 joins the `same` tuple, and a note line lists the limits not applied, as information that never fails an item.
+7. THE BASE ROW AT THE LIMIT: the base's build sizes a bed's exit to at most 2 K inside the limit and never past it, by its own read (`BED-SIZE-TOL-K`, 1 K). A re-solve can land a few mK past it: the bench base, 2.3 to 2.5 mK. The catalogue's rule is strict (met at a slack of zero or more), so such a base row is judged infeasible.
+   - RECOMMENDED: keep the sheet's value exactly, with no allowance, and say so in the record.
+   - The other way, an allowance on the limit, needs a value with a source, and the code has none today.
+8. TESTS (stand-ins, no HYSYS):
+   - a chain base with a limit on a reactor of two beds gives two entries, with the right read, type, limit and scale;
+   - `min` gives `lower_limit`;
+   - a skeleton entry at least as tight: none added for that bed; a looser one: exit 2; a changed reserved entry: exit 2;
+   - a sheet whose SHA-256 differs from the handover's, a missing flag where the handover names a sheet, and a flag where it names none: each exit 6;
+   - a bed of D0's record missing from `physical.json`, or an outlet that the lookup does not serve: exit 6;
+   - a pressure limit and a temperature limit on a unit with no bed: named not applied;
+   - agents off: nothing added, the beds named not applied;
+   - a bench base: the flag taken, the record says unchecked;
+   - `record_check`: a resume with another sheet fails `same`, and the note line lists the limits not applied.
+9. TIME: about 2.5 hours after the yes. The tests run after the marker falls, or the push goes as a night build without a test run on machine A.
+
+**QUESTIONS FOR THE ADVISING SESSION (sent by message):**
+- (a) yes or no to the proposal;
+- (b) the bench profile: does it take `--reactions` with the bench sheet, so that the bench search judges the limit?
+- (c) the refusal of a missing flag: in the same build as C-R's forwarding (recommended), or a not-applied line until then?
+
 ## 98.3, item 2 (an unclaimed case after a kill): BUILT AND PUSHED as 9a5c281c, tests GREEN on machine A (the verification records an unclaimed case, moves it aside and solves its point again; Fri 4 Dec, built from 14:38 by the clock, pushed by 15:13:34; nothing started on HYSYS)
 
 - WHAT IT DOES (`pareto_verification.py`, which A-S1 may edit, and its test file; nothing else):
@@ -2785,9 +2841,9 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07 and 17:24; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55 and 18:03; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
-- SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
+- SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section "The dress rehearsal on the bench base", "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
   - NEVER STOP IT BY HAND. No pytest on machine A, by anyone, while the marker stands. Nobody moves, switches or cleans `C:\work\wt_a_runs` (at 69fe5dea since 14:55:04).
   - In the background:
@@ -2796,6 +2852,12 @@ OWED:
   - Report to the advising session and here at each of these: the drill at row 110 with A4's decision; the backbone's end; the search's end; F1's end; A3's result; each item of `record_check` on the finished record.
   - No new row for 40 min: tell the advising session at once.
   - A successor session starts the watch and the copies again. It never restarts or resumes the run without the advising session's word.
+  - DENSIFY'S PACE (read at 17:54): rows 220 to 227 came in 21 min, one row about every 3 min, with a gap of 13.5 min between rows 225 and 226 (17:29:19 to 17:42:53). In that gap HYSYS opened no case, so the time went to proposals. A proposal that lands on a point already solved is served without a new row, so a long gap is not a stall by itself. The interpreter was alive; HYSYS was recycled from PID 37892 to 39156 at 17:26:29, after 25 opens. The search's end comes later than the 18:45 first expected.
+- AMENDMENT 119 (the advising session's message of 17:50; "Decisions received"). After the rehearsal's stations, and with no pytest on machine A while the marker stands:
+  1. 119.4: tell the advising session the record check's result AS SOON AS THE RUN HAS ENDED. It is one of the two conditions of the NG3 merge of 69fe5de tonight.
+  2. 119.5: the proposal in this note, how the sheet's reactor temperature limit reaches the search as one outcome entry per bed with no new key of `handover.json`. Build only after the advising session's yes, with stand-in tests.
+     - WRITTEN from 17:56 (the section at the top), with a finding: the rehearsal and the earlier agents-on bench search run with no constraint at all, and most of their points, all 85 verified points of the earlier one among them, break the sheet's reactor temperature limit. Three questions went to the advising session by message. NOT BUILT; it waits for the yes.
+  3. A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md`: `--cards` (only `a1`), the key `cards` in the launcher record and in `record_check`'s `same` tuple, the note line of the retrievals, the paper log's line. Pushed before C-R forwards `--cards`.
 - BEFORE THE START, from 15:10: the rehearsal was prepared and waited for the start word. The bullets below are kept from then.
   - Item 2 of 98.3 is BUILT AND PUSHED as `9a5c281c`, by 15:13:34 (the section at the top; the BUILD REQUEST line names it).
   - A-S1's full suite of item 2 on machine A was stopped by A-S1 at 15:13:17, to free machine A for the start word's conditions. A-S1 runs no pytest on machine A from now until the rehearsal ends.
@@ -2812,7 +2874,7 @@ OWED:
       - (e) the deadline test of `test_record_check.py` now also shows item 1 failing 729, 731 and 1000 min.
     - (a) and (b) NOT MADE: they change the checker's verdicts, so they would need a new `CHECKER_VERSION` and an entry of `ACCEPTANCE.md`. They wait for an order.
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
-  - DONE by 16:32, after the start (the section third from the top): every clause of row B3 and entry 9 is true of the code at 69fe5de, so nothing is to be corrected. One precision for entry 9: the old M2 harness wrote the term's limit for its one isolated E1 point and never judged a base. The order was: AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
+  - DONE by 16:32, after the start (the section "Row B3 and entry 9 of `ACCEPTANCE.md`"): every clause of row B3 and entry 9 is true of the code at 69fe5de, so nothing is to be corrected. One precision for entry 9: the old M2 harness wrote the term's limit for its one isolated E1 point and never judged a base. The order was: AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
   - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
   - AFTER THE REHEARSAL, may follow, none holds anything (amendment 113, 113.3, 15:59; the reader found `9a5c281c` sound):
     - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
@@ -3345,6 +3407,23 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 17:50 (Fri 4 Dec): amendment 119 (the handbook cards; the NG3 merge tonight; a gap on the user's limits in the search).**
+- All three of A-S1's tasks come after the rehearsal's stations, with no pytest on machine A while A-S1's marker stands.
+- 119.4: the NG3 merge is made tonight, of build 69fe5de, without the cards. Haochen's merge word is given in advance on two conditions:
+  - the rehearsal's record check passes: A-S1 tells the advising session its result as soon as the run has ended (expected about 22:00);
+  - the advising session's own full suite on machine A on the merged tree is clean (run once no marker stands).
+- A-S1's row of section 7 of `briefs/HANDBOOK_RAG_2026-12-04.md` (no new files for A-S1):
+  - `--cards` on the search command, accepting only `a1`;
+  - the key `cards` in the launcher record;
+  - `cards` in `record_check`'s `same` tuple;
+  - the note line of `record_check` with the retrievals per agent and by mode, `exact_only` printed beside the fallbacks and never failing an item;
+  - the paper log's line.
+  - A-S1's flag is pushed before C-R forwards `--cards` (119.3, the order of the pushes).
+- 119.5: the advising session's readers found that a search on a new case does not check the user's reactor temperature limit. Each point's bed exits are read and compared with nothing; only the outlet entries are added by code.
+  - A-S1 proposes in this note how the sheet's limit reaches the search as one outcome entry per bed, with no new key of `handover.json`. It builds only after the advising session's yes, with stand-in tests.
+  - A limit that neither the base's build nor the search applies is named, by unit and kind, as not applied: in the search's manifest (A-S1) and in the base's record (R-S1).
+  - It is an entry of the rule 19 list. No value of any case enters code.
 
 **The advising session's message of 16:24 (Fri 4 Dec): THE START WORD for the dress rehearsal from 69fe5de.**
 - All four conditions held:
