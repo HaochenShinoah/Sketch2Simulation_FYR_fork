@@ -161,9 +161,9 @@ on a whole loop left it (X3): its ``volume_m3``, ``outlet_temperature_C``, ``con
 (:data:`PREVIOUS_FIELDS`; a bed that call reported off is never held); other keys of the bed are not read
 (:data:`HELD_SHORT`). It acts with or without the guard: that the loop was whole is the caller's to know."""
 PREVIOUS_FIELDS = ("volume_m3", "outlet_temperature_C", "conversion", "short_of_band", "met")
-"""The keys of each bed's object in :data:`PREVIOUS_KEY` that mode ``closed_loop`` reads, the first three are numbers
-(:func:`_guard_problems`, :func:`_held`); a tuple that a caller's test can pin against (amendment 133, 133.7, item 2
-(b): B-S1's, 133.6, item 5)."""
+"""The keys of each bed's object in :data:`PREVIOUS_KEY` that mode ``closed_loop`` reads (:func:`_guard_problems`,
+:func:`_held`, :func:`_size`), the first three of them numbers; a tuple that a caller's test can pin against (amendment
+133, 133.7, item 2 (b): B-S1's, 133.6, item 5)."""
 CLOSED_LOOP_KEYS = ("trial_budget", REFERENCE_KEY, GUARD_KEY, CEILING_KEY, PREVIOUS_KEY)
 """Mode ``closed_loop`` keeps each bed's geometry and its set: the agent chooses only the trial budget; the caller
 gives :data:`REFERENCE_KEY`, :data:`GUARD_KEY`, :data:`CEILING_KEY` and :data:`PREVIOUS_KEY`. Mode ``build`` takes
@@ -260,7 +260,8 @@ past the limit, bounds every trial of the bed in the call, and a step that would
 of the longest short length and U. The end comes where such a step finds the longest short length within 2**-H doublings
 of U, or at or above it (log2 of U over that length at most 2**-H; H the row BED-LOOP-HALVINGS-MAX,
 :data:`HALVINGS_ROW`): the advising session's word of 20:05 UTC on 4 Dec (amendment 127, 127.4, item 1), in place of the
-1e-9 of before and of the secant and the gain per doubling of item 4 of its word of 16:31, neither of which remains. The
+1e-9 of before and of the secant and the gain per doubling of item 4 of its word of 16:31, neither of which remains. At
+H = 29 the end comes also where the middle would lie within READ_BACK_REL_TOL of U (the review of 1f729a3, low 1). The
 record names how close to U the search came (:data:`BOUND_GAP_KEY`). The stated limit: a band narrower than 2**-H
 doublings directly below U may be taken for a jump (one that a secant step reaches short of U is not: the review of
 1f729a3, nit 2).
@@ -1615,7 +1616,7 @@ def _execute_closed_loop(
     guard = params.get(GUARD_KEY) is True
     ceilings = params.get(CEILING_KEY) or {}
     previous = params.get(PREVIOUS_KEY) or {}
-    finest = 2.0 ** -_halvings(rows)  # 2**-H: a ceiling's floor, and how close to U the middles go (127.4, item 1)
+    finest = 2.0 ** -_halvings(rows)  # 2**-H: a ceiling's floor, and the gap to U that ends the middles (127.4, item 1)
     floor = finest if guard else 0.0  # the floor of the ceiling that a fall leaves
     tol = _number(rows, "BED-SIZE-TOL-K")
     full = _number(rows, CONV_ROW)
