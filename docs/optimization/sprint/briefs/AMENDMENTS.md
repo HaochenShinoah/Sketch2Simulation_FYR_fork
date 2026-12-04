@@ -6723,3 +6723,35 @@ Not yet the word. The rule's time, Fri 12:00, is not what holds it: a HYSYS run 
 ### 90.7 One table of the started chain runs, for `PARTS.md`, section 6
 
 B-S1 and C-R each keep in their note one table "Started chain runs on cs4" with every chain run on cs4 or on its section that they have started since Wed 2 Dec, one row a run, in the columns of `PARTS.md`, section 6 (date and time in UTC; whole or section; the run folder's name; the commit; the last stage reached; the exit code; the parts tested; run of record: no). Due Sat 5 Dec, 12:00; it does not come before the cure's build. I copy the rows into `PARTS.md`, marked as self-reported.
+
+## 91. Friday 4 December, 12:08: MY READERS ON THE NIGHT BUILD 6f82751 (two readers and a skeptic each, read only): NO BLOCKER, SO THE SIXTH TRY STARTS FROM 6f82751 WHEN THE SUITE RUNNER'S ENTRY ON IT IS CLEAN (90.3); TWO COUNTS MORE FOR THAT TRY'S READING; THE ALLOW RULE FOR A4'S STOP DOES WHAT 87.3 RULED, AND WHAT STAYS OPEN AT A CRASH IS HAOCHEN'S; THE BENCH RESUME REACHED THE ENGINE'S BUDGET STOP
+
+Written by the advising session on machine A. Sources: two readers of mine with a skeptic each on 6f82751 against bdf773f (read only; code as git objects); the resume's `search.json` and ledger, read at 12:02. This amendment is the readers' verdict that 90.3, item 1, asks for. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of today; Haochen may take any of them back.
+
+### 91.1 The verdict on R-S1's three pieces
+
+1. A column's own run inside the close stands under the session's deadline at the release deadline that the close has raised (300 s at the default cap, 500 s at the largest). Nothing nests it, and the door's deadline is set back afterwards, also after a timeout. A timeout is fatal and cannot become a pass. The closes measured on the bench took between 0.2 and 33 s, so no close that passes today fails by it.
+2. The row at 131072 covers the measured fifteen doublings. No code, test or row still assumes the old value.
+3. The ref of a cold seed from a fresh feed: no reader of a write's ref matches the plain name, and the door takes any ref that is not empty.
+4. One finding, confirmed by the skeptic and lowered to low: no caller hands the reference volume to the reaction step, so the cap counts anew at every call, seventeen doublings a call. The cap is the guard against a bed that is met at an absurd volume, and no part's test reads a bed's size.
+
+### 91.2 The sixth try
+
+1. The readers' condition of 90.3, item 1, is met by this amendment. The try starts from 6f82751 when the suite runner's entry on 6f82751 is complete and clean against da2e270 and no later amendment holds it; the moment is B-S1's (90.3, item 2).
+2. Two counts more in its reading, counts only: for each bed, its volume at the end against its volume as mode build left it, as a number of doublings; and for any trial beyond fifteen doublings from its search's start, whether its read-back held and how its search ended.
+
+### 91.3 Orders
+
+- B-S1: the hand-over of the reference volume to the later reaction parts (88.3) goes into the landing with (r1) to (r5), not after it.
+- R-S1, may follow: the text of the row RECYCLE-PASS-S names the column's own run. The fix 6869499 (pushed 12:07) goes into the next build.
+- A-S3, may follow, one commit, after its owed test runs: tests that pin the order of the cases where two hold (resume before check point) and the check requests other than a drift check.
+
+### 91.4 The allow rule for A4's stop (03fead3)
+
+1. It does what 87.3 ruled: my reader and its skeptic found no path on which stop is still offered at a cluster in the last phase, at the first request after a resume or at a check request.
+2. What stays open is Haochen's (the morning list, item 1i), now with three facts from the skeptic: at a crash in the last phase stop is still on the menu; in a try of record a crash that gets no decision from the model raises the stop whatever the menu says; an unconverged base in the last phase keeps stop too. After such an end the verification and the report do not run until the same command is run again.
+3. 6f82751 may be the build of the next development search with the agents on (87.2, item 3), on a line of mine, after A-S1's resume has ended and A-S3's owed test runs have passed.
+
+### 91.5 The bench resume
+
+`search.json` of A-S1's resume names the stop rule `solve_budget` since 12:00:59; the ledger held 284 rows at 12:02, and the verification runs. So with A4's calls capped the last phase ended at the engine's own budget stop: the cause that 84 named is confirmed by a run. A-S1's end report follows; the marker stands until then, and no pytest runs on machine A.
