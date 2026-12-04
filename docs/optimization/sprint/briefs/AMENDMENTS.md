@@ -6755,3 +6755,103 @@ Written by the advising session on machine A. Sources: two readers of mine with 
 ### 91.5 The bench resume
 
 `search.json` of A-S1's resume names the stop rule `solve_budget` since 12:00:59; the ledger held 284 rows at 12:02, and the verification runs. So with A4's calls capped the last phase ended at the engine's own budget stop: the cause that 84 named is confirmed by a run. A-S1's end report follows; the marker stands until then, and no pytest runs on machine A.
+
+## 92. Friday 4 December, 12:43: MACHINE C'S ENTRY ON bdf773f SHOWS ONE NEW FAILURE (A TEST OF R-S1'S WHOSE EXPECTATION WAS WRONG; THE RULE IS RIGHT), SO NO TRY STARTS FROM 6f82751 ON MY WORD; THE NIGHT BUILD 5da19c8 IS PUSHED (12:31) WITH THE CORRECTED TEST AND IS THE BUILD FOR THE SIXTH TRY ON THE USUAL CONDITIONS; MY RULINGS TO R-S1 ON THE CAP'S COUNT AND ON `BED-TRIALS` (45 AND 90, FLAGGED FOR HAOCHEN); ORACLE 3'S OPEN-BOOK RUN: MY WORD, ON CONDITIONS, WITH A WINDOW; THE BENCH RESUME HAS ENDED AND THE MARKER ON MACHINE A IS GONE
+
+Written by the advising session on machine A. Sources: the suite runner's entry on bdf773f (`SUITES_C.md` on `sprint/c-suites`); R-S1's lines of 12:19, 12:26 and 12:30 and its commits; C-R's note at 9441dfd (its top line and the section on Oracle 3's open-book run); my own reading of the diff between 6f82751 and 5da19c8. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of today; Haochen may take any of them back. Haochen is back since about 12:36.
+
+### 92.1 The new failure on bdf773f
+
+1. The suite runner's entry on bdf773f (11:24:42 to 12:13:54): 10834 passed, 124 failed, 6 skipped, 6 errors, with ONE NEW FAILURE: `tests/optim/test_reaction_step.py::test_an_exit_that_levelled_off_when_the_volume_cap_ended_its_search_is_met_short_of_its_band[9-trial_budget_used-False]`. bdf773f added that test; R-S1 had pushed it without a test run on machine A, as the marker stood.
+2. The cause is the test's expectation, not the rule. With a budget of nine trials the stand-in's bed is tried up to 512 times its start volume; the trial at 128 times lies 0.99 K below the best exit, inside the rule's tolerance of 1 K, so the rule meets the bed at 128 by its reason of a levelled exit, where the test expected "not met". R-S1 confirmed it by the stand-in's arithmetic, and I read the numbers and agree. Only the chosen volume depends on the budget; there is no path to a false "met".
+3. R-S1's fix is 270fd76, a test only: with a budget of nine the bed is met at 128, and a new case with a budget of eight is not met.
+4. 6f82751 holds the test unchanged, so the runner's entry on 6f82751 (its round started at 12:14:36) will show the same failure.
+
+### 92.2 The night build 5da19c8
+
+1. Cut in `C:\work\wt_int_gen` on 6f82751 at 12:31:18 and pushed at 12:31:46. Merge only; 483 Python files compiled in memory; no conflict marker; no watched file.
+2. New against 6f82751, 8 files under sketch2sim, tools and tests:
+   - R-S1's 270fd76 (the corrected test), 6869499 (the record of a recycle close: `close_s` is the close's whole wait with the door's own deadline and read-back, and each tested column names `run_deadline_s`), 29baeef (the wording of the cap's row) and b2be8d8 (the rows `BED-TRIALS` and `BED-TRIALS-MAX`, 92.4). Pushed without a test run on machine A; R-S1's run on its head started at 12:33, when the marker had gone.
+   - C-R's 74b122c, the two changes of 81.2 in the chain (`tools/sprint/run_case.py`, `tools/sprint/status.py` and their tests): an interrupt is recorded and its HYSYS ended; the chain's marker checks look in the marker's folder and its `notes_*` siblings. C-R had it reviewed twice, and its test run of 10:28 counts (90.5, item 1).
+3. My own reading of R-S1's pieces (the diff of `recycle_step.py` and of `step_defaults.csv`): 6869499 adds keys to the record and changes no deadline in effect (the deadline raised around the close and the deadline of a column's run are computed as in 6f82751). The rows `BED-TRIALS` are read by `reaction_step.py` alone; no clock check of the spec loop counts them, and the bench's bed searches ended by themselves at 15 counted trials, so the rows change nothing on the bench.
+4. One reader of mine reads C-R's change of the chain now, with a skeptic on any weighty finding, as the chain lies on the path of every try. Its verdict comes in amendment 93.
+
+### 92.3 The sixth try (this replaces the build of 90.3, item 1, and 91.2, item 1)
+
+1. By `TIMELINE.md`, section 5, point 6, a try starts only from a build whose entry shows no new failure. So 6f82751 is not the sixth try's build on my word.
+2. The sixth try starts from 5da19c8 when the suite runner's entry on 5da19c8 is complete and names no failed and no erring test beyond its entry on da2e270, amendment 93 gives my reader's verdict on the chain's change and names no blocker, and no later amendment holds it. The moment is B-S1's (90.3, item 2). The two counts of 91.2, item 2, stay part of its reading.
+3. I asked Haochen at about 12:40 whether the try may start from 6f82751 once its entry shows this one known failure and nothing else new (about 45 minutes sooner). Until an amendment gives his word, it may not.
+4. 90.3, items 3 and 4, stand: if B-S1's BUILD REQUEST stands before the sixth try has started, I cut a build at once; the try after the sixth starts from the build with (r1) to (r5), 88.3's orders and 89.3's items 1 to 4.
+5. The suite runner gets no order to stop: it ends its round on 6f82751 and takes 5da19c8 next (its entry at about 13:50).
+
+### 92.4 Two rulings to R-S1 (given by message at about 12:20; here for the record) and one count from B-S1
+
+1. THE CAP'S COUNT ACROSS PARTS. Once B-S1 hands over a bed's volume after mode build as `volume_reference_m3` (91.3), the cap of `BED-VOLUME-MAX-RATIO` counts across `reaction_resize` and `reaction_closed` together. The measure for the row is then each bed's doublings from its volume after mode build to its longest trial over both parts. B-S1: count it per bed from the fifth try's step records, and again from the sixth try's (counts only), in your note. If three times the measured ratio passes 2 to the 17th, R-S1 raises the row before B-S1's hand-over lands. Until then 131072 stays.
+2. `BED-TRIALS` BY RULE 24. The row said three times 10 measured trials. The bench's bed search has since made 15 counted trials (the budget counts the trials after a bed's start), so the row is 45 and `BED-TRIALS-MAX`, twice it, is 90 (b2be8d8).
+3. FOR HAOCHEN. `STRUCTURE.md`, section 9, point 3, and `KNOWLEDGE_FLOW.md` give 30 and 60 as his word of 2 December. Those numbers followed rule 24 from the measure of that day; I let the rows follow the rule with today's measure and asked him at about 12:40. If he wants 30 and 60 kept, R-S1 reverts b2be8d8 alone. The two pages change only on his word.
+
+### 92.5 Oracle 3's open-book run (90.6): my word, on conditions
+
+C-R's two lists are in its note. This item is the word that amendment 53, item 2, asks for; rule 23 allows the run on Oracle 3, on machine C, since today 12:00. It is a development run, labelled "open-book run", not of record.
+
+1. THE BUILD is 5da19c8 (it holds 74b122c, as C-R asked), once the suite runner's entry on it is clean. C-R reviews its own line against 5da19c8 now (its item 4; no HYSYS, no model call).
+2. THE REVIEW OF THE WEB STEP (33.3, item 4 (b)) does not wait for B-S1, whose cure goes first. C-R starts ONE review agent on the web step as it stands in 5da19c8 (B-S1's 2eafb5f, 41e88dd, 2a8c9a0 and 415eb29, read only as git objects, with C-R's own wrapper and the open-book audit): can the step write a value that the door has not checked, fetch a page that either part of the block list blocks, pass a limit of the wrapper, or leave a run that the open-book audit cannot read. A blocker goes to B-S1 as a request line and to me in C-R's note, and the run waits. B-S1 does not stop its landing for it.
+3. THE WINDOW. When the runner's entry on 5da19c8 is written and no newer build stands on `sprint/int-gen-1`, the suite runner starts no round for 45 minutes, or until C-R's note says that its run has ended, whichever comes first; one time only. If a newer build stands at that moment, the runner takes it first and the window follows that round. A build that arrives during C-R's run is taken the moment C-R's marker is gone.
+4. C-R starts only when items 1 and 2 are met, its line is reviewed and the light gate passes. Afterwards: no HYSYS and no marker left, the checkout back on its branch, and the run's row in C-R's note.
+
+### 92.6 Machine A
+
+1. A-S1's marker went at 12:33:27: the bench resume has ended. With no marker standing, pytest may run on machine A again. A-S3 (the owed files of 03fead3) and R-S1 (its head 939ce5c) started their owed runs at 12:33. A-S1's end report follows, with the measures for open point 15.
+2. Usage on machine A's account: 82 % at 12:37 (the guard: 88 % and 92 %). Haochen decides the accounts.
+
+## 93. Friday 4 December, 12:44: HAOCHEN'S WORD (about 12:46): THE SIXTH TRY MAY START FROM 6f82751 WHEN THE SUITE RUNNER'S ENTRY ON IT SHOWS THE ONE KNOWN FAILURE AND NOTHING ELSE NEW; HE WILL USE A FULL RESET OF THE USAGE SOON, SO THE LIMIT OF ONE REVIEW AGENT (89.5) ENDS
+
+Written by the advising session on machine A. Source: Haochen's message of about 12:46, in answer to my questions of about 12:40 (92.3, item 3; 92.6, item 2). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 93.1 His words
+
+"No worry about the usage, I will use a full reset soon. Feel free to go ahead with a new trail"
+
+My reading: the second sentence is his yes to the question that I had put to him under the heading "May the sixth try start one build earlier?", on the condition that I named there. It is his word for this one try, beside `TIMELINE.md`, section 5, point 6, which stays as written for every other try. I have told him this reading; if I have read him wrongly, a later amendment holds the try.
+
+### 93.2 The sixth try
+
+1. It may start from 6f82751 when the suite runner's entry on 6f82751 is complete and names, beyond its entry on da2e270, the one failed test of 92.1, item 1, and no other failed and no erring test. My readers' verdict on 6f82751 is in amendment 91. B-S1 reads the entry itself and chooses the moment (90.3, item 2).
+2. Or it starts from 5da19c8 on the conditions of 92.3, item 2, if that is ready first or if B-S1 prefers it. One try, from one of the two builds; B-S1's note names the build.
+3. If the entry on 6f82751 names any other new failed or erring test, 6f82751 is not the build, and the try waits for 5da19c8.
+4. The rest of 90.3, 91.2 and 92.3 stands: the counts of the reading; a build at once on B-S1's BUILD REQUEST; the try after the sixth from the build with (r1) to (r5), 88.3's orders and 89.3's items 1 to 4.
+
+### 93.3 Usage
+
+1. Haochen will use a full reset soon. The limit of 89.5 (one review agent for a piece on machine A) ends with this amendment: the sessions of machine A review as `RULES.md`, section 9, and their start prompts say. I use my readers again on every build that goes to HYSYS.
+2. The guard of `TIMELINE.md`, section 3, point 6, stays as written. Usage on machine A's account was 82 % at 12:37; if it nears 88 % before the reset, I tell Haochen first.
+
+### 93.4 Still open with Haochen
+
+The rows `BED-TRIALS` 45 and `BED-TRIALS-MAX` 90 against his 30 and 60 of 2 December (92.4, item 3): no word yet, so the rows stand as R-S1 set them.
+
+## 94. Friday 4 December, 12:48: MY READER ON THE CHAIN'S CHANGE IN 5da19c8 (C-R's 74b122c; read only): GO, NO WEIGHTY FINDING; THIS IS THE VERDICT THAT 92.3, ITEM 2, EXPECTED UNDER THE NUMBER 93; ONE CHECK BEFORE A TRY FROM 5da19c8 (NO LEFTOVER MARKER IN ANY NOTES FOLDER); A CORRECTED TIME IN 93
+
+Written by the advising session on machine A. Source: one reader of mine on 5da19c8 against 6f82751 (read only; code as git objects; no test run; a skeptic was to read weighty findings and there were none). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 94.1 The verdict
+
+1. With no interrupt, a chain run from 5da19c8 runs its stages as from 6f82751: the same commands, deadlines, census, stage order, files and exit codes. A stage's own exit code other than 0 and a stage's deadline are handled as before.
+2. The one intended change without an interrupt is the wider look for markers: the marker's folder and its `notes_*` siblings, the same folders that the search's and the acceptance's gate read. The chain now refuses with exit 5 before the first HYSYS stage where the search's gate would have refused only at the search.
+3. An interrupt ends no HYSYS by its tree: only the census ends a HYSYS, by its id and start time, and it looks for another stream's marker first. No path was found on which an interrupted run reads as passed: each keeps a stop record or exits 6.
+4. So 92.3, item 2, is met on its second condition by THIS amendment: where 92.3 and 93.2 say "amendment 93 gives my reader's verdict", read 94. The sixth try may start from 5da19c8 when the suite runner's entry on 5da19c8 is complete and clean against da2e270, or from 6f82751 on Haochen's word (93.2), whichever B-S1 takes.
+
+### 94.2 Before a try or a run from 5da19c8
+
+B-S1 (machine B) and C-R (machine C, the open-book run of 92.5): look that no `HYSYS_IN_USE_*.md` lies in any folder `logs\notes_*` on the machine before the first stage. A marker left there by an ended run now stops the chain at once with exit 5. That is a refusal by rule, not a fault of the build.
+
+### 94.3 For C-R, may follow (one commit, after the open-book run; none of it holds a try)
+
+1. A further Ctrl+C outside the guarded spots (between a stage's end and its interrupt record; inside the body of `main`'s except) loses the stage's status line or the last JSON line. The outcome is conservative (a wrong class, the marker kept), never a pass. Put those spots under the same guard as the records after an interrupt.
+2. A Ctrl+C between the two writes of the stop record leaves `stop_record.json` without its public twin, and `tools/paper/results_index.py` reads the stop class from the public file alone. Write the public record first, or let the later note also look for the public file.
+3. Wording and display: on Windows the chain receives a Ctrl+C only once its child has exited, so "its tree was ended" may describe a child that had already exited; `status.py` shows "exit 0 ... INTERRUPTED" for a child that ended by itself as the interrupt landed, without the stop record's class.
+4. For the page of an attempt of record (Haochen's hands): after one Ctrl+C the window may stay silent until the running stage's child has ended by itself; press it once and wait.
+
+### 94.4 A corrected time
+
+93's heading and source line give Haochen's word the time "about 12:46". The clock says that his message came between 12:43:27 and 12:44:51. Read "about 12:44".
