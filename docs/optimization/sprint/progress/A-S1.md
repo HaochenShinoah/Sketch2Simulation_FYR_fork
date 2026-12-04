@@ -1,6 +1,8 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
-BUILD REQUEST: `b98582d3` on `sprint/a-s1-launcher`: amendment 126, items 1, 2 and 4 (the readers' changes to push 1). `record_check`'s link 2 holds each launcher's `sheet_limits.sha256` to `handover.json`'s `chain.user_sheet.reactions_sha256`. `--cards` is refused (exit 2) for an agent outside the harness's `WIRED_CARD_AGENTS`, a missing tuple included. A1's record stores the sheet's SHA-256 and the cards switch, and a resume that differs in either is refused (exit 2). A `--variables` file holding the sheet's entries without a sheet is refused (exit 2). `LAUNCHER_VERSION` is `a-s1-4`. Pushed by 19:57:44 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, with no marker standing: 506 passed, 0 failed, in seven files. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. The prepared bench search does not need it: it runs from c1e710a as prepared. Item 3 (the key `cards` of A1's record) is owed after a build holds B-S2's step 2.
+BUILD REQUEST: `371eeb49` on `sprint/a-s1-launcher`, which holds `b98582d3`: 126.7, the readers' low points. a1_limits-8: the base row's slack lines run inside the try, with every error caught, so the search goes on. a1_limits-6: `record_check` item 7 names a set-aside line's verifying run by `run_id` where the line predates `verifying_run_id`. New tests of a1_limits-7 and flags-7 (a) and (d). Pushed by 20:18:44 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, with no marker standing: 515 passed, 0 failed, in six files. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. The prepared bench search does not need it: it runs from c1e710a as prepared.
+
+BUILD REQUEST (earlier, kept; in `371eeb49`): `b98582d3` on `sprint/a-s1-launcher`: amendment 126, items 1, 2 and 4 (the readers' changes to push 1). `record_check`'s link 2 holds each launcher's `sheet_limits.sha256` to `handover.json`'s `chain.user_sheet.reactions_sha256`. `--cards` is refused (exit 2) for an agent outside the harness's `WIRED_CARD_AGENTS`, a missing tuple included. A1's record stores the sheet's SHA-256 and the cards switch, and a resume that differs in either is refused (exit 2). A `--variables` file holding the sheet's entries without a sheet is refused (exit 2). `LAUNCHER_VERSION` is `a-s1-4`. Pushed by 19:57:44 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, with no marker standing: 506 passed, 0 failed, in seven files. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`. The prepared bench search does not need it: it runs from c1e710a as prepared. Item 3 (the key `cards` of A1's record) is owed after a build holds B-S2's step 2.
 
 BUILD REQUEST (earlier, kept; in the build c1e710a): `53ff7b67` on `sprint/a-s1-launcher`, which holds `1b816c12` and `04e70245`. `1b816c12`: amendment 121, push 1 of 119.5: `--reactions PATH` on the search command; the user sheet's temperature limits as one outcome entry per bed outlet, added after A1's answer before HYSYS starts; the launcher record's `sheet_limits`; `record_check` with the sheet in items 1, 3 and 7. `53ff7b67`: the low points of 113.3 (a) to (c) and 107.1, item 3 (c) to (e). Pushed by 18:58:58 UTC (Fri 4 Dec) WITH A TEST RUN ON MACHINE A, after A-S1's marker fell at the rehearsal's end: first run 688 passed and 5 failed of 693 tests in seven files; after the one fix round, `test_run_search.py` and `test_record_check.py` again: 310 passed, 0 failed; the one failure left, `test_acceptance_bench.py`'s light-gate test, fails on any export without `.git`, not on this branch. QUICK FILES: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_pareto_verification.py`, `tests/optim/test_acceptance.py`. The advising session's readers read push 1 before a bench search runs with it (amendment 121). Push 2, the refusal of a missing flag (exit 7), waits for the build that holds C-R's forwarding.
 
@@ -66,9 +68,43 @@ Everything else is as the bench profile has it (the rehearsal's line). That incl
    - exit 0, with an end "done: engine search, stop ...";
    - `pareto_front.json`, `verified/`, `report.md`, `pareto/`, `recommended.hsc` and `a3_tradeoff.json` are in the search folder.
 
-**WAITS FOR:** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
+**THE START WORD CAME AT 20:05, WITH ITS CONDITION (amendment 127; "Decisions received"; the hand-over block in RESUME):** the search starts at the first of two events: R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest, or 22:30 UTC by the clock. Then the dry run, the start, the watch and the marker's copies as prepared.
+
+**WAITED FOR (until 20:05):** THE READERS' GO ON PUSH 1 CAME AT 19:40 (GO WITH CHANGES, none of which blocks the start; amendment 126). Still to come: the end of the advising session's full suite of the NG3 merge (until about 20:00), then its start word. The line and the marker stay as prepared.
 
 Before the readers' GO, it waited for: the readers' GO on push 1 (their rulings come to A-S1 by message), the advising session's full suite of the NG3 merge, then its start word. If the merge's conditions do not hold by 21:30, the advising session rules then whether the search goes first. A-S1 starts nothing before that word, the dry run included.
+
+## 126.7, the readers' low points (section 2 of their file on A-S1's builds): BUILT AND PUSHED as `371eeb49`, with a test run on machine A; each point TAKEN or LEFT with its reason (Fri 4 Dec, built from 20:10 by the clock, pushed by 20:18:44; nothing started on HYSYS; the prepared bench search above is untouched: it runs from c1e710a)
+
+**THE TEST RUN (20:14:45 to 20:18:30 by the clock, with no marker standing; machine A; the export of c1e710a with this branch's four files laid over it): 515 passed, 0 failed**, in `test_run_search.py`, `test_run_search_strict.py`, `test_run_search_recycle.py`, `test_record_check.py`, `test_chain_report.py` and `test_acceptance.py`.
+- The two fixes failed first, on the code of `b98582d3`: the new test of a1_limits-8 ended with exit 5 after the first row, and the new test of a1_limits-6 found no verifying run. The other seven new tests passed there too: they pin behaviour that was already right.
+- Ruff: nothing new.
+
+**EACH POINT:**
+- flags-4 (low): TAKEN in `b98582d3` (amendment 126, item 4). A resume whose `--cards` differs from the stored switch is refused at launch with exit 2, and A1 is not asked again. The test resumes a folder started without `--cards` with `--cards a1`, and one started with it without it.
+- flags-5 (low): LEFT. It asks for a sentence in the handbook page's section 4, item 1, and no code change. The page is the advising session's file, not A-S1's.
+- flags-6 (note): LEFT, as the readers say: no change now. The stop-time amendment names the push that adds `cards` to item 1's want.
+- flags-7 (note):
+  - (a) TAKEN: a run without `--cards` and `--reactions` writes the launcher record of a-s1-3 (its 30 keys, read from the record's dict in the build 69fe5dea) with two keys more, `cards` and `sheet_limits`, both null.
+  - (d) TAKEN: an older folder whose launcher records lack both keys is the same command on a resume, and item 8 prints no handbook line.
+  - (b) and (c) LEFT for the owed item 3: they need A1's real call site with the cards, which comes with B-S2's step 2.
+  - (e) and the test of `test_agents_cards.py` LEFT: those are B-S2's and K-S1's files.
+- flags-8 (note): TAKEN in `b98582d3`: `LAUNCHER_VERSION` is `a-s1-4`.
+- a1_limits-4 (low): LEFT. It is a wording of amendment 121.3, which amendment 126, item 6, has corrected (exit 7).
+- a1_limits-5 (low): LEFT. It is a wording of amendment 121.3, which amendment 126, item 6, has corrected (the sheet as a whole not applied, limit null). The record's entry already gives the note's SHA-256 in its why, and `against` names it.
+- a1_limits-6 (low): TAKEN. `record_check` item 7 reads a set-aside line's verifying run from `verifying_run_id`, else from `run_id`, the key of a build that holds 9a5c281c but not 53ff7b67. The report does not list set-asides; `record_check` item 7 does.
+- a1_limits-7 (low): TAKEN IN PART.
+  - New tests: a min limit is held only by a lower_limit at least as high (an equal one included); beside a lower one the sheet's entry is added with its pair; an upper_limit does not stand for it.
+  - New tests: a sheet with an id given twice, a value that is not finite (inf, NaN), or two ids that give one entry id once `.` and `:` are written as `_`, is refused with exit 2.
+  - New test: the launcher record without `--reactions` (flags-7 (a)).
+  - Already in `b98582d3`: a resume that gains, drops or changes the sheet is refused, with A1 asked only once.
+  - LEFT: an A1 answer with a stray `sheet_limit_` id (a1_limits-9 below; the refusal itself has been tested at the function level since push 1).
+  - LEFT: a missing `dT_min_C`. The launcher already refuses it with exit 2, as any value that is not a number above 0 (read in code); no test added.
+  - LEFT: that F1's front and the verification respect a sheet entry. The bench search with `--reactions` shows it on HYSYS (item 4 of what its folder must show).
+- a1_limits-8 (note): TAKEN. The base row's slack lines and their record are inside the try, and every error is caught there (`noqa: BLE001`), so the search goes on whatever happens. The line names the error's type.
+- a1_limits-9 (note, optional): LEFT. Renaming a stray `sheet_limit_` id of A1's answer would change the model's answer under a new id that the record must then carry. A1 is never shown the prefix, so the case is unlikely, and the refusal names the entry. Built on the advising session's word if it wants it.
+
+**QUICK FILES:** `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`.
 
 ## Amendment 126, items 1, 2 and 4 (the readers' changes to push 1): BUILT AND PUSHED as `b98582d3`, with a test run on machine A (Fri 4 Dec, built after the advising session's message of 19:40, pushed by 19:57:44; nothing started on HYSYS; the prepared bench search above is untouched: it runs from c1e710a, which holds none of this)
 
@@ -3019,8 +3055,38 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40 and 19:58; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09 and 20:20; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- SINCE 20:05 (amendment 127; "Decisions received"): THE START WORD FOR THE FIRST BENCH SEARCH WITH `--reactions`, WITH ITS CONDITION. NOT STARTED at 20:09.
+  - IT STARTS AT THE FIRST OF TWO EVENTS: (i) R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; (ii) 22:30 UTC by the clock. Haochen's own word wins over both.
+  - 126.7 (the readers' low points) IS BUILT AND PUSHED as `371eeb49` by 20:18:44, with a test run on machine A: 515 passed, 0 failed. Each point is taken or left with its reason (the section "126.7").
+  - At the start, before anything: no `HYSYS_IN_USE_*` marker anywhere, and no pytest of A-S1. It is no run of record. The start time goes into this note, pushed.
+- **HAND-OVER FOR A NEW ACCOUNT (amendment 127, item 4): what a successor needs to take up this search from this note alone.** Machine A's account may be used up at about midnight UTC, perhaps before the search ends.
+  - THE RUN FOLDER: `C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`. Its logs are in `runs\cs4_limits_1_logs`: `line.json` (the stored line), `checks.txt`, `started_by.txt` (the start time and the launcher's PID, written only at the start), `run.out.txt` and `run.err.txt` (the launcher's output), `watch_state.json` and `marker_copy.txt`.
+  - THE CODE: the build c1e710a, detached in `C:\work\wt_a_runs`. Nobody moves it until the run has ended.
+  - THE LINE: the code block in the section at the top, stored once by the dry run in `line.json`. A resume takes exactly that line, and only on the advising session's word.
+  - THE MARKER: `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_A-S1.md`, the launcher's own (`--marker`). The launcher writes it at its start and removes it itself after F1, when its HYSYS work is over (the line "marker removed: ..." in `run.out.txt`). While it stands, nobody starts a pytest on machine A.
+  - THE PROCESS: the start script starts the launcher with `Start-Process`, as a process of its own. When the script ends, no shell lives above it, so the launcher does not depend on A-S1's turn: the rehearsal's launcher ran on the same way across A-S1's turns. The Windows job of A-S1's shell does not kill its processes when it closes (no kill-on-close, read at 20:06). The watch and the marker's copies only report; the run needs neither.
+  - THE SCRIPTS, in the shared notes folder (read only): `A-S1_limits_dry.ps1` (SHA-256 76daebc5...), `A-S1_limits_start.ps1` (0a7bc34b...), `A-S1_limits_watch.ps1` (aaef0953...) and `A-S1_limits_show.py` (884e7888...). The PowerShell ones run as `powershell -NoProfile -ExecutionPolicy Bypass -File <script> ...`. The Python one runs as `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -I -B <script> C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1`.
+  - IF NOT YET STARTED (no `started_by.txt`), on the first of the two events:
+    1. the dry script with `-Build c1e710a -Code C:\work\wt_a_runs` (about 2 min; it must end with the dry run's exit 0);
+    2. the start script with the same arguments and `-StartNow` (it returns within 5 min, once the marker names the run);
+    3. in the background: the start script with `-Build c1e710a -Code C:\work\wt_a_runs -Copies`, and the watch with no argument.
+  - IF RUNNING:
+    - Never stop it by hand. Never restart or resume it without the advising session's word.
+    - Start the watch again after each of its events. Start the copies again once if they have ended while the launcher lives.
+    - Report to the advising session and here at each station: the backbone's end, the search's end, F1's end, A3's result and the run's end.
+    - Report at once: a converged row that the sheet's entries do not judge, no new row for 40 min, HYSYS left behind, or the launcher's deadline passed.
+  - HOW TO TELL THAT THE SEARCH HAS ENDED: all four of these hold:
+    - (a) the launcher's PID in `started_by.txt` no longer names a running python process started at that time;
+    - (b) `run.out.txt` ends with the launcher's summary line, a JSON object that begins `{"run_id":`, after the line "marker removed: ...";
+    - (c) `run_manifest.json`'s last invocation has its `ended` set (with exit 0 it reads "done: engine search, stop ...");
+    - (d) the marker is gone.
+  - THE MARKER IS REMOVED ONLY AFTER THE END, by the launcher. If the launcher's process is gone and the marker still stands, or a HYSYS of the run is left behind: remove nothing and end no process. Tell the advising session, and remove the marker only on its word.
+  - AFTER THE END, report each item to the advising session and here:
+    - `A-S1_limits_show.py` on the run folder: items 1 to 5 of "WHAT THE RUN FOLDER MUST SHOW"; exit 0 only where each holds;
+    - the record check, run from the code folder: `$env:PYTHONPATH = 'C:\work\wt_a_runs'; Set-Location C:\work\wt_a_runs; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -B -m sketch2sim.optim.record_check C:\work\Sketch2Simulation_FYR_fork\runs\cs4_limits_1 --fork-root C:\work\Sketch2Simulation_FYR_fork --chain-run <a path that is no folder>`. A bench base has no chain run, so its link fails, as in the rehearsal; item 1 waits for the tag.
+  - THE EXPECTED TIME: about 2.5 h from the start, up to about 4.5 h. For a start at 22:30, the end comes by about 01:00, at the latest by about 03:00. The launcher's own deadline is 730 min (exit 6, resumable; F1 is not started after it).
 - SINCE 19:15 (amendment 122.4; the advising session's message 125.5, item 3): THE FIRST BENCH SEARCH WITH `--reactions` IS PREPARED AND NOT STARTED (the section at the top: the exact line, the three changes from the rehearsal's line for the advising session's ruling, the expected time, and what the run folder must show).
   - `C:\work\wt_a_runs` has been at c1e710a since 19:15:05.
   - The scripts, in the shared notes folder: `A-S1_limits_dry.ps1`, `A-S1_limits_start.ps1`, `A-S1_limits_watch.ps1` and `A-S1_limits_show.py`.
@@ -3033,7 +3099,7 @@ OWED:
     - item 2: `--cards a1` refused (exit 2) while the harness's `WIRED_CARD_AGENTS` does not hold a1, a missing tuple included;
     - item 4: the sheet's SHA-256 and the cards switch stored in A1's record at a new run, and a resume refused (exit 2) where either differs; with the agents off, a `--variables` file holding the sheet's entries refused without a sheet.
   - OWED (amendment 126, item 3): the key `cards` of `a1_outcome.json`, in the first push after a build holds B-S2's step 2, with a test that an off call writes today's bytes.
-  - LATER (amendment 126, item 7): the readers' low points of section 2 of their file, each taken or left with a reason in this note.
+  - DONE (amendment 126, item 7): the readers' low points, pushed as `371eeb49` (the section "126.7").
   - Push 2 (exit 7 for a missing flag) waits for the build with C-R's forwarding.
 - THE DRESS REHEARSAL HAS ENDED (amendment 106, 106.3): exit 0, its last line at 18:40:02. F1's end, A3's result, the run's end and each item of the record check went to the advising session at about 18:42, in one message, and are in the section "The dress rehearsal on the bench base", "THE RUN SO FAR". Its front is a front without the user's limit, and no number of it is used as a result. A-S1's marker fell at F1's end; the watch and the marker's copies have ended. The sub-bullets below are kept from the run.
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -3605,6 +3671,14 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message of 20:05 (Fri 4 Dec; amendment 127): the start word for the first bench search with `--reactions`, with its condition.**
+- Its full suite on machine A ended at 20:03:34 (the merged tree, the same 24 known failures, no new one). Nothing of it runs under pytest now.
+- The search starts at the first of two events, and the message is the word for both: R-S1's message to A-S1 that the tests of its push for the seventh try have ended and that it runs no pytest; or 22:30 UTC by the clock. Why it waits: A-S1's marker stops every pytest on machine A for about 2.5 hours, and R-S1's push holds the seventh try, the plan's longest open item. The bench search has room until Saturday morning.
+- At the start, as prepared: the build c1e710a in the code folder, the line and the marker as written, the run folder `runs\cs4_limits_1`. First look that no other marker stands and that no pytest of A-S1 runs. It is no run of record. The start time goes into the note, pushed.
+- Until then A-S1 works on 126.7 with pytest as usual. What is not pushed at the start waits for the marker's fall.
+- The account: machine A's weekly usage stood at 49 % at 20:03 and rises by about 13 points an hour, so it may be used up at about midnight UTC, perhaps before the search ends. Before the start, the RESUME block must let a new account take up the search from the note alone: the run folder, the line, the marker's file name, how to tell that the search has ended, and that the marker is removed only after that. The search's process must not depend on A-S1's turn.
+- Haochen's own word wins over it.
 
 **The advising session's message of 19:40 (Fri 4 Dec): the readers' rulings on push 1; amendment 126 repeats it.**
 - The readers say GO on push 1 for the bench search's start: GO WITH CHANGES, none of which blocks the start. This message is not the start word. The advising session's full suite on the merged tree runs under pytest on machine A until about 20:00; the start word follows its end.

@@ -979,7 +979,8 @@ def _set_aside_lines(search: Path) -> list[str]:
     that no ledger row claimed was moved aside, unchanged, before its point was solved again
     (``pareto_verification._set_aside_unclaimed``); this record and the moved file are its
     only trace. Nothing when the record does not exist; a line that cannot be read (a stop
-    in the middle of a line) is named as such."""
+    in the middle of a line) is named as such. A line written by a build before the key
+    ``verifying_run_id`` names the run ``run_id`` (the readers' a1_limits-6)."""
     path = search / UNCLAIMED_RECORD
     if not path.is_file():
         return []
@@ -1004,7 +1005,8 @@ def _set_aside_lines(search: Path) -> list[str]:
             f"{line.get('case')} to {line.get('moved_to')}"
             + (f", {line.get('bytes')} bytes" if "bytes" in line else "")
             + (f", sha256 {line.get('sha256')}" if "sha256" in line else "")
-            + f", verifying run {line.get('verifying_run_id')}, at {line.get('at_utc')}"
+            + f", verifying run {line.get('verifying_run_id', line.get('run_id'))}, "
+            f"at {line.get('at_utc')}"
             + (f", error: {line.get('error')}" if "error" in line else "")
         )
     return out

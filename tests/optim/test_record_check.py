@@ -686,6 +686,29 @@ def test_a_resume_with_another_handbook_switch_is_not_the_same_command(tmp_path)
         assert "invocation 2 is not the same command: cards differ" in details(result, 1)
 
 
+def test_an_older_folder_without_the_keys_cards_and_sheet_limits_is_the_same_command(tmp_path):
+    """The readers' flags-7 (d): launcher records written before the keys cards and
+    sheet_limits (an older run, as the stand-in record is) read both as null. A resume whose
+    first record lacks them and whose second holds them null is the same command, and item 8
+    prints no handbook line."""
+    record = Record(tmp_path)
+    assert {"cards", "sheet_limits"}.isdisjoint(record.launcher())
+
+    def resume(data):
+        first = data["invocations"][0]
+        data["invocations"][0] = {
+            **first, "run_id": "r0", "ended": "stop: wall deadline reached (240.0 min); resumable",
+        }
+        data["invocations"].append(
+            {**first, "launcher": {**first["launcher"], "cards": None, "sheet_limits": None}}
+        )
+
+    record.edit("run_manifest.json", resume)
+    result = record.check()
+    assert "not the same command" not in details(result, 1)
+    assert "handbook retrievals" not in details(result, 8)
+
+
 def test_a_resume_with_another_sheet_is_not_the_same_command(tmp_path):
     """Amendment 119, 119.5, point 6: the SHA-256 of the user sheet (the launcher record's
     sheet_limits) joins item 1's comparison, so a resume with another sheet, or with none,
@@ -1549,6 +1572,30 @@ def test_item_7_lists_each_set_aside_of_f1_as_information(tmp_path):
     plain = Record(tmp_path / "plain").check()
     assert "F1 set aside" not in details(plain, 7)
     assert statuses(plain)[7] == "pass"
+
+
+def test_item_7_names_the_verifying_run_of_a_set_aside_line_written_before_the_key(tmp_path):
+    """The readers' a1_limits-6: a line of F1's record written by a build before the key
+    verifying_run_id names the verifying run run_id, and item 7 prints it as for the newer
+    key. Failing first: item 7 printed 'verifying run None'."""
+    record = Record(tmp_path)
+    older = {
+        "event": "unclaimed_case_set_aside",
+        "subject": 41,
+        "case": "verified/41.hsc",
+        "moved_to": "verified_unclaimed/41.1.hsc",
+        "run_id": "r-1",
+        "at_utc": "2026-12-04T15:00:00+00:00",
+    }
+    (record.search / rc.UNCLAIMED_RECORD).write_text(json.dumps(older) + "\n", encoding="utf-8")
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 1): unclaimed_case_set_aside, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, verifying run r-1, "
+        "at 2026-12-04T15:00:00+00:00"
+    ) in details(result, 7)
+    assert "verifying run None" not in details(result, 7)
 
 
 # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------

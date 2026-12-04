@@ -4107,6 +4107,130 @@ def test_a_bench_search_judges_the_sheet_and_a_base_row_just_past_it_does_not_st
     assert len([r for r in case.rows() if r["origin"] in SEARCH_ORIGINS]) > 1
 
 
+def test_an_error_while_the_base_rows_slack_is_read_does_not_stop_the_search(
+    tmp_path, chooser_hook, observer_hook, monkeypatch
+):
+    """The readers' a1_limits-8: the search goes on whatever happens while the base row's
+    slack at the sheet's limits is recorded, an error of the slacks' own reading included;
+    the launcher says so in one line and the record keeps no slack. Failing first: the run
+    ended with exit 5 after its first row."""
+
+    def broken(record, row):
+        raise TypeError("stand-in")
+
+    monkeypatch.setattr(rs, "sheet_base_slacks", broken)
+    case = Case(tmp_path, budget=12)
+    sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
+    case.base = sheet_base(tmp_path)
+    code = case.run(arm="engine", reactions=sheet, **agents_on(SheetAgents()))
+    assert code == 0, case.output
+    assert any(
+        "the base row's slack at the sheet's limits could not be recorded: TypeError: stand-in"
+        in o
+        for o in case.output
+    ), case.output
+    record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
+    assert record["applied"][0]["entries"] == BED_IDS
+    assert "base_row_slack" not in record["applied"][0]
+    search = json.loads((case.search_dir() / "search.json").read_text(encoding="utf-8"))
+    assert search.get("stop_rule"), search
+
+
+def test_a_min_limit_is_held_by_a_lower_limit_at_least_as_high_only(tmp_path):
+    """The readers' a1_limits-7: a min bound gives lower_limit entries, and only a lower_limit
+    on the same read at a limit at least as high stands for the sheet's at its bed (an equal
+    one included); beside a lower one the sheet's entry is added and the record names the
+    pair; an upper_limit does not stand for it."""
+    base = pb.check_folder(sheet_base(tmp_path))
+    plan = rs.sheet_limits_due(
+        base,
+        write_sheet(tmp_path, sheet_limit(bound="min", value=500.0)),
+        None,
+        settings_data(tmp_path),
+    )
+    bed1, bed2 = plan.beds
+    assert bed1.entry["type"] == bed2.entry["type"] == "lower_limit"
+
+    def own(bed, entry_id, value, kind="lower_limit"):
+        entry = json.loads(json.dumps(bed.entry))
+        return {
+            **entry,
+            "id": entry_id,
+            "type": kind,
+            "limit": {"value": value, "unit": "C"},
+            "source": "A1",
+        }
+
+    answer = {"constraints": [own(bed1, "T_bed1_min", 510.0), own(bed2, "T_bed2_min", 490.0)]}
+    data, added = rs.with_sheet_entries(answer, plan)
+    assert [e["id"] for e in added] == [bed2.entry["id"]]
+    [item] = rs.sheet_check(data, plan, source="fresh")["applied"]
+    assert item["beds"] == {bed1.bed: ["T_bed1_min"], bed2.bed: [bed2.entry["id"]]}
+    assert item["pairs"] == [
+        {"bed": bed2.bed, "entry": "T_bed2_min", "limit": 490.0, "sheet_entry": bed2.entry["id"]}
+    ]
+    _, added = rs.with_sheet_entries({"constraints": [own(bed1, "T_bed1_eq", 500.0)]}, plan)
+    assert [e["id"] for e in added] == [bed2.entry["id"]]
+    high = own(bed1, "T_bed1_max", 900.0, kind="upper_limit")
+    _, added = rs.with_sheet_entries({"constraints": [high]}, plan)
+    assert [e["id"] for e in added] == [bed1.entry["id"], bed2.entry["id"]]
+
+
+@pytest.mark.parametrize(
+    "limits, words",
+    [
+        (
+            (sheet_limit("lim01"), sheet_limit("lim01", value=600.0)),
+            "the id 'lim01' is given twice",
+        ),
+        ((sheet_limit("lim01", value=float("inf")),), "is not a finite number"),
+        ((sheet_limit("lim01", value=float("nan")),), "is not a finite number"),
+        (
+            (sheet_limit("lim.1"), sheet_limit("lim:1", value=600.0)),
+            r"give the entry id\(s\) .*sheet_limit_lim_1_R-101 Bed 1.* twice",
+        ),
+    ],
+)
+def test_a_sheet_with_an_id_given_twice_or_a_value_not_finite_is_refused(tmp_path, limits, words):
+    """The readers' a1_limits-7: a limit id given twice, a value that is not a finite number,
+    and two ids that give one entry id once '.' and ':' are written as '_', are each refused
+    with the exit of settings, before A1 is asked."""
+    base = pb.check_folder(sheet_base(tmp_path))
+    sheet = write_sheet(tmp_path, *limits)
+    with pytest.raises(rs._Refused, match=words) as caught:
+        rs.sheet_limits_due(base, sheet, None, settings_data(tmp_path))
+    assert caught.value.code == rs.EXIT_SETTINGS == 2
+
+
+A_S1_3_LAUNCHER_KEYS = frozenset(
+    {
+        "arm", "seed", "overrides", "code_commit", "code_dirty", "launcher_version",
+        "plain_base", "plain_base_sha256", "base_sha256", "workbook", "workbook_sha256",
+        "variables", "variables_sha256", "deadline_min", "verify_front", "costing", "dry_run",
+        "agents", "live_llm", "try_of_record", "agent_outcomes", "outlet_check",
+        "a4_observer", "crash_drill", "restart_limit", "restart_wait_step_s", "a4_max_calls",
+        "a4_wall_cap_s", "command", "marker",
+    }
+)
+"""The keys of the launcher record that LAUNCHER_VERSION a-s1-3 writes, read from the record's
+dict in the build 69fe5dea; the initial design rule's key, which only a design writes, aside."""
+
+
+def test_without_cards_and_reactions_the_launcher_record_gains_only_two_null_keys(tmp_path):
+    """The readers' flags-7 (a) and a1_limits-7: a run without --cards and --reactions writes
+    the launcher record of a-s1-3 with two keys more, cards and sheet_limits, both null, under
+    LAUNCHER_VERSION a-s1-4."""
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="random") == 0, case.output
+    launcher = case.manifest()["invocations"][-1]["launcher"]
+    assert launcher[rs.CARDS_KEY] is None and launcher[rs.SHEET_LIMITS_KEY] is None
+    assert set(launcher) - {rs.INIT_RULE_KEY} == A_S1_3_LAUNCHER_KEYS | {
+        rs.CARDS_KEY,
+        rs.SHEET_LIMITS_KEY,
+    }
+    assert launcher["launcher_version"] == rs.LAUNCHER_VERSION == "a-s1-4"
+
+
 def test_with_the_agents_off_nothing_is_added_and_the_file_decides_each_bed(tmp_path):
     """119.5, point 5: the --variables file is used as it is. The stand-in file's own limits
     on both bed outlets (655 C) are at least as tight as a sheet at 5000 C and apply it there;
