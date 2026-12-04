@@ -25,6 +25,13 @@ from openpyxl.utils import get_column_letter
 from . import catalogue as cat
 
 __all__ = [
+    "RULES",
+    "RULE_COLUMN_ROW",
+    "RULE_DEFAULT_VALUE",
+    "RULE_LIMITS",
+    "RULE_QUESTION",
+    "RULE_RANGE_NOTE",
+    "RULE_VERSION",
     "TEXT_LIMIT",
     "Problem",
     "Table",
@@ -41,10 +48,37 @@ TEXT_LIMIT = 32767
 _ESCAPE = re.compile(r"_x[0-9A-Fa-f]{4}_|x005F_")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\r\ud800-\udfff\ufffe\uffff]")
 
+RULES: dict[str, str] = {
+    "not_in_list": "a cell with a list holds one of the words of its list, which are the formats' words",
+    "duplicate": (
+        "an id, a reaction's name, a question's id, a limit's id and a column's label appear once; a"
+        " component, a set, a constant and a range's quantity appear once in their record"
+    ),
+    "empty_text": "a text is not empty: an empty cell means an absent key",
+    "blank_text": "a text is not spaces alone",
+    "spaces": "a name or a reference has no space at either end",
+    "text": (
+        "a text holds no control character, no carriage return, no character that XML cannot hold,"
+        " no escape _xHHHH_, and at most 32767 characters"
+    ),
+    "order": "the keys of an object stand in the order of the formats, which the workbook writes",
+    "not_held": "a workbook is written only when it holds the content of the files exactly",
+}
+"""The rule of the formats or of the workbook that a problem's code names. A problem's line
+carries it under the key ``rule``, unless the problem names a rule of its own."""
+
+RULE_VERSION = "the reactions file counts its own version (USER_SHEET.md 2.2)"
+RULE_LIMITS = "the reactions file has its list of limits: an empty limits sheet reads back as an empty list"
+RULE_DEFAULT_VALUE = "a DEFAULT entry has its key value: an empty value cell reads back as null"
+RULE_QUESTION = "an answered question has its id and its answer (ANSWERS_FORMAT.md)"
+RULE_COLUMN_ROW = "a stage count, a feed stage or a condenser type under values belongs to the column that names it"
+RULE_RANGE_NOTE = "a fitted range's note stands only on a set whose fitted range is ranges"
+
 
 @dataclass(frozen=True)
 class Problem:
-    """One problem: a code and a place (sheet and cell, or file and key path, or both)."""
+    """One problem: a code and a place (sheet and cell, or file and key path, or both), and
+    the rule that it breaks, where it names one (``rule``, else the rule of its code)."""
 
     code: str
     sheet: str | None = None
@@ -52,15 +86,19 @@ class Problem:
     file: str | None = None
     where: str | None = None
     extra: tuple[tuple[str, str], ...] = ()
+    rule: str | None = None
 
     def line(self) -> dict[str, str]:
-        """The output line: ``code`` first, then the place, in a fixed order."""
+        """The output line: ``code`` first, then the place, in a fixed order, then the rule."""
         out = {"code": self.code}
         for key in ("sheet", "cell", "file", "where"):
             value = getattr(self, key)
             if value is not None:
                 out[key] = value
         out.update(self.extra)
+        rule = self.rule if self.rule is not None else RULES.get(self.code)
+        if rule is not None:
+            out["rule"] = rule
         return out
 
 
@@ -130,10 +168,10 @@ class Table:
         """The address of a cell, such as ``G7``."""
         return f"{self.letters[column]}{row}"
 
-    def problem(self, code: str, row: int, column: str | None = None) -> Problem:
+    def problem(self, code: str, row: int, column: str | None = None, rule: str | None = None) -> Problem:
         """A problem at a cell, or at the row's first cell when no column is named."""
         name = column if column is not None else self.sheet.columns[0].name
-        return Problem(code, sheet=self.sheet.name, cell=self.cell(row, name))
+        return Problem(code, sheet=self.sheet.name, cell=self.cell(row, name), rule=rule)
 
 
 def make_table(sheet: cat.Sheet, rows: Iterable[Mapping[str, Any]]) -> Table:

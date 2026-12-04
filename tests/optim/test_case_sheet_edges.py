@@ -1,6 +1,7 @@
 """Stand-in tests of the case workbook at its edges: paths, files that are not workbooks,
 texts that a cell cannot hold, keys given twice, rows that nothing names, and the places
-that a problem names (the findings of the three readers of W-S1's review).
+that a problem names (the findings of the three readers of W-S1's review); and the
+refusals that the advising session's ruling of 20:36 keeps, each with its place and rule.
 
 Made-up values only, from the package's examples; no file of a development case is read
 or copied here. Each test writes only into its own tmp_path.
@@ -22,10 +23,11 @@ import pytest
 from openpyxl.styles.numbers import BUILTIN_FORMATS
 from openpyxl.utils import get_column_letter
 
-from sketch2sim.optim import design_basis
+from sketch2sim.optim import design_basis, reaction_step
 from sketch2sim.optim.case_sheet import __main__ as cli
 from sketch2sim.optim.case_sheet import catalogue as cat
 from sketch2sim.optim.case_sheet import commands, examples, reader, tables
+from sketch2sim.optim.spec_loop import answers as spec_answers
 
 MARK = "Zq-mark-6613"
 
@@ -304,7 +306,7 @@ def test_from_json_refuses_a_text_that_a_cell_cannot_hold(tmp_path, capsys, text
     a = _write(tmp_path / "answers.json", answers)
     book = tmp_path / "case.xlsx"
     assert _run(capsys, "from-json", "--answers", str(a), str(book)) == (
-        3, [{"code": code, "file": "answers", "where": "values[0].location.label"}])
+        3, [{"code": code, "file": "answers", "where": "values[0].location.label", "rule": tables.RULES[code]}])
     assert not book.exists()
 
 
@@ -313,7 +315,7 @@ def test_from_json_refuses_a_text_that_xml_cannot_hold_in_an_id(tmp_path, capsys
     answers["columns"][0]["stages"]["id"] = "a\uffff"
     a = _write(tmp_path / "answers.json", answers)
     assert _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx")) == (
-        3, [{"code": "text", "file": "answers", "where": "columns[0].stages.id"}])
+        3, [{"code": "text", "file": "answers", "where": "columns[0].stages.id", "rule": tables.RULES["text"]}])
 
 
 def test_from_json_names_both_the_cell_and_the_key_of_a_space_at_the_end_of_an_id(tmp_path, capsys):
@@ -322,7 +324,8 @@ def test_from_json_names_both_the_cell_and_the_key_of_a_space_at_the_end_of_an_i
     a = _write(tmp_path / "answers.json", answers)
     code, lines = _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx"))
     assert code == 3
-    assert lines == [{"code": "spaces", "sheet": "values", "cell": "L2", "file": "answers", "where": "values[0].id"}]
+    assert lines == [{"code": "spaces", "sheet": "values", "cell": "L2", "file": "answers", "where": "values[0].id",
+                      "rule": tables.RULES["spaces"]}]
 
 
 def test_check_refuses_spaces_at_the_end_of_a_reference_and_an_escape_in_a_text(tmp_path, capsys):
@@ -334,8 +337,8 @@ def test_check_refuses_spaces_at_the_end_of_a_reference_and_an_escape_in_a_text(
     wb.save(book)
     code, lines = _run(capsys, "check", str(book))
     assert code == 3
-    assert {"code": "spaces", "sheet": "columns", "cell": "D2"} in lines
-    assert {"code": "text", "sheet": "values", "cell": "C3"} in lines
+    assert {"code": "spaces", "sheet": "columns", "cell": "D2", "rule": tables.RULES["spaces"]} in lines
+    assert {"code": "text", "sheet": "values", "cell": "C3", "rule": tables.RULES["text"]} in lines
     # a prose cell (the rate law's form) may hold spaces at its ends
     assert not [line for line in lines if line.get("sheet") == "reactions"]
 
@@ -368,7 +371,7 @@ def test_check_names_a_limit_a_question_and_a_column_given_twice(tmp_path, capsy
     code, lines = _run(capsys, "check", str(book))
     assert code == 3
     for sheet in ("limits", "answers_to_questions", "columns"):
-        assert {"code": "duplicate", "sheet": sheet, "cell": "A3"} in lines
+        assert {"code": "duplicate", "sheet": sheet, "cell": "A3", "rule": tables.RULES["duplicate"]} in lines
 
 
 def test_check_names_a_stage_count_that_no_column_names(tmp_path, capsys):
@@ -378,7 +381,8 @@ def test_check_names_a_stage_count_that_no_column_names(tmp_path, capsys):
     wb = openpyxl.load_workbook(book)
     wb["columns"]["B2"].value = "not given"
     wb.save(book)
-    assert _run(capsys, "check", str(book)) == (3, [{"code": "orphan", "sheet": "values", "cell": f"A{row}"}])
+    assert _run(capsys, "check", str(book)) == (
+        3, [{"code": "orphan", "sheet": "values", "cell": f"A{row}", "rule": tables.RULE_COLUMN_ROW}])
 
 
 def test_check_names_a_question_without_its_id_or_its_answer(tmp_path, capsys):
@@ -391,8 +395,9 @@ def test_check_names_a_question_without_its_id_or_its_answer(tmp_path, capsys):
     wb.save(book)
     code, lines = _run(capsys, "check", str(book))
     assert code == 3
-    assert {"code": "empty", "sheet": "answers_to_questions", "cell": "A2"} in lines
-    assert {"code": "empty", "sheet": "answers_to_questions", "cell": "B3"} in lines
+    rule = tables.RULE_QUESTION
+    assert {"code": "empty", "sheet": "answers_to_questions", "cell": "A2", "rule": rule} in lines
+    assert {"code": "empty", "sheet": "answers_to_questions", "cell": "B3", "rule": rule} in lines
 
 
 def test_a_reactions_file_needs_its_version(tmp_path, capsys):
@@ -400,13 +405,14 @@ def test_a_reactions_file_needs_its_version(tmp_path, capsys):
     wb = openpyxl.load_workbook(book)
     wb["case"][f"{_letter('case', 'reactions_version')}2"].value = None
     wb.save(book)
-    assert _run(capsys, "check", str(book)) == (3, [{"code": "empty", "sheet": "case", "cell": "C2"}])
+    assert _run(capsys, "check", str(book)) == (
+        3, [{"code": "empty", "sheet": "case", "cell": "C2", "rule": tables.RULE_VERSION}])
     reactions = examples.reactions_full()
     del reactions["version"]
     a = _write(tmp_path / "answers.json", examples.answers_full())
     r = _write(tmp_path / "reactions.json", reactions)
     assert _run(capsys, "roundtrip", "--answers", str(a), "--reactions", str(r)) == (
-        3, [{"code": "shape", "file": "reactions", "where": "version"}])
+        3, [{"code": "shape", "file": "reactions", "where": "version", "rule": tables.RULE_VERSION}])
 
 
 def test_a_loader_problem_at_an_empty_cell_names_that_cell(tmp_path, capsys):
@@ -435,3 +441,146 @@ def test_a_negative_zero_comes_back_as_zero_and_is_named_by_its_place(tmp_path, 
     a = _write(tmp_path / "answers.json", answers)
     assert _run(capsys, "roundtrip", "--answers", str(a)) == (
         0, [{"code": "number_type", "file": "answers", "where": "values[2].value"}])
+
+
+# -- the refusals that stay, each with its place and its rule (ruling of 20:36, A.20) -------
+
+
+def _reversed(mapping: dict[str, Any]) -> dict[str, Any]:
+    return dict(reversed(list(mapping.items())))
+
+
+def test_keys_in_another_order_are_refused_and_named_by_their_object(tmp_path, capsys):
+    # A.9 as it reads: the order of an object's keys is compared (W-S1's note, Requests, item 2)
+    answers = examples.answers_example()
+    answers["values"][0] = _reversed(answers["values"][0])
+    reactions = examples.reactions_full()
+    reactions["reactions"][0]["kinetics"] = _reversed(reactions["reactions"][0]["kinetics"])
+    argv = ["--answers", str(_write(tmp_path / "answers.json", answers)),
+            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
+    order = tables.RULES["order"]
+    found = [{"code": "order", "file": "answers", "where": "values[0]", "rule": order},
+             {"code": "order", "file": "reactions", "where": "reactions[0].kinetics", "rule": order}]
+    book = tmp_path / "case.xlsx"
+    assert _run(capsys, "from-json", *argv, str(book)) == (
+        3, [{"code": "not_held", "rule": tables.RULES["not_held"]}, *found])
+    assert not book.exists()
+    assert _run(capsys, "roundtrip", *argv) == (4, found)
+
+
+def test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences(tmp_path):
+    # amendment 128's condition (A.9), on made-up files: read_reactions reads shuffled keys
+    # and a file without limits as the formats' forms; load_answers hands each object's keys
+    # on in the file's order and keeps an absent value apart from null; the basis stage
+    # writes the files as it reads them into its prompt (W-S1's note, Requests, items 2, 3)
+    read = reaction_step.read_reactions
+    shuffled = _reversed(examples.reactions_full())
+    shuffled["reactions"][0] = _reversed(shuffled["reactions"][0])
+    shuffled["reactions"][0]["kinetics"] = _reversed(shuffled["reactions"][0]["kinetics"])
+    shuffled["limits"][1] = _reversed(shuffled["limits"][1])
+    assert read(_write(tmp_path / "r0.json", examples.reactions_full())) == read(_write(tmp_path / "r1.json", shuffled))
+    no_limits = examples.reactions_full()
+    del no_limits["limits"]
+    empty = examples.reactions_full()
+    empty["limits"] = []
+    assert read(_write(tmp_path / "r2.json", no_limits)) == read(_write(tmp_path / "r3.json", empty))
+    load = spec_answers.load_answers
+    moved = examples.answers_example()
+    moved["values"][0] = _reversed(moved["values"][0])
+    first = load(_write(tmp_path / "a0.json", examples.answers_example())).data
+    second = load(_write(tmp_path / "a1.json", moved)).data
+    assert first == second
+    assert list(second["values"][0]) == list(moved["values"][0]) != list(first["values"][0])
+    no_value = examples.answers_example()
+    del no_value["values"][4]["value"]
+    third = load(_write(tmp_path / "a2.json", no_value)).data
+    assert third != first
+    assert "value" not in third["values"][4] and first["values"][4]["value"] is None
+
+
+def test_the_order_of_a_mapping_of_names_is_kept(tmp_path, capsys):
+    # a composition's and a reaction's components are rows, and rows keep their order
+    answers = examples.answers_example()
+    answers["values"][1]["value"] = _reversed(answers["values"][1]["value"])
+    reactions = examples.reactions_full()
+    reactions["reactions"][0]["stoichiometry"] = _reversed(reactions["reactions"][0]["stoichiometry"])
+    argv = ["--answers", str(_write(tmp_path / "answers.json", answers)),
+            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
+    assert _run(capsys, "roundtrip", *argv) == (0, [])
+
+
+def test_a_reactions_file_without_limits_is_refused_with_its_rule(tmp_path, capsys):
+    reactions = examples.reactions_full()
+    del reactions["limits"]
+    argv = ["--answers", str(_write(tmp_path / "answers.json", examples.answers_full())),
+            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
+    book = tmp_path / "case.xlsx"
+    assert _run(capsys, "from-json", *argv, str(book)) == (
+        3, [{"code": "shape", "file": "reactions", "where": "limits", "rule": tables.RULE_LIMITS}])
+    assert not book.exists()
+
+
+def test_a_default_entry_without_its_value_key_is_refused_with_its_rule(tmp_path, capsys):
+    answers = examples.answers_example()
+    assert answers["values"][4]["source"] == "DEFAULT"
+    del answers["values"][4]["value"]
+    a = _write(tmp_path / "answers.json", answers)
+    assert _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx")) == (
+        3, [{"code": "shape", "file": "answers", "where": "values[4].value", "rule": tables.RULE_DEFAULT_VALUE}])
+
+
+def test_a_limits_unit_outside_the_formats_units_is_named_with_its_rule(tmp_path, capsys):
+    reactions = examples.reactions_full()
+    reactions["limits"][0]["unit"] = MARK
+    argv = ["--answers", str(_write(tmp_path / "answers.json", examples.answers_full())),
+            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
+    assert _run(capsys, "from-json", *argv, str(tmp_path / "case.xlsx")) == (
+        3, [{"code": "not_in_list", "sheet": "limits", "cell": f"{_letter('limits', 'unit')}2",
+             "file": "reactions", "where": "limits[0].unit", "rule": tables.RULES["not_in_list"]}])
+
+
+def test_two_reactions_of_one_name_and_two_limits_of_one_id_are_named_with_their_rule(tmp_path, capsys):
+    reactions = examples.reactions_full()
+    reactions["reactions"][1]["name"] = reactions["reactions"][0]["name"]
+    reactions["limits"][1]["id"] = reactions["limits"][0]["id"]
+    argv = ["--answers", str(_write(tmp_path / "answers.json", examples.answers_full())),
+            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
+    code, lines = _run(capsys, "from-json", *argv, str(tmp_path / "case.xlsx"))
+    assert code == 3
+    rule = tables.RULES["duplicate"]
+    assert {"code": "duplicate", "sheet": "reactions", "cell": "A3", "file": "reactions",
+            "where": "reactions[1].name", "rule": rule} in lines
+    assert {"code": "duplicate", "sheet": "limits", "cell": "A3", "file": "reactions",
+            "where": "limits[1].id", "rule": rule} in lines
+
+
+def test_from_json_names_a_stage_count_that_no_column_holds_with_its_rule(tmp_path, capsys):
+    answers = examples.answers_example()
+    answers["values"].append({"id": "a20", "quantity": "stage_count", "location": {"kind": "column", "label": "COL-1"},
+                              "value": 20, "unit": "", "stage_basis": "theoretical", "source": "answer"})
+    a = _write(tmp_path / "answers.json", answers)
+    assert _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx")) == (
+        3, [{"code": "orphan", "sheet": "values", "cell": "A7", "file": "answers", "where": "values[5].quantity",
+             "rule": tables.RULE_COLUMN_ROW}])
+
+
+def test_from_json_names_a_question_without_its_id_or_its_answer_with_its_rule(tmp_path, capsys):
+    answers = examples.answers_full()
+    del answers["answers_to_questions"][0]["id"]
+    del answers["answers_to_questions"][1]["answer"]
+    a = _write(tmp_path / "answers.json", answers)
+    rule = tables.RULE_QUESTION
+    assert _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx")) == (
+        3, [{"code": "shape", "file": "answers", "where": "answers_to_questions[0].id", "rule": rule},
+            {"code": "shape", "file": "answers", "where": "answers_to_questions[1].answer", "rule": rule}])
+
+
+def test_every_rule_is_plain_text_without_a_value():
+    rules = [*tables.RULES.values(), tables.RULE_VERSION, tables.RULE_LIMITS, tables.RULE_DEFAULT_VALUE,
+             tables.RULE_QUESTION, tables.RULE_COLUMN_ROW, tables.RULE_RANGE_NOTE]
+    for rule in rules:
+        assert rule.isascii() and rule == rule.strip() and "\n" not in rule
+    line = tables.Problem("duplicate", sheet="limits", cell="A3", rule=tables.RULE_QUESTION).line()
+    assert line == {"code": "duplicate", "sheet": "limits", "cell": "A3", "rule": tables.RULE_QUESTION}
+    assert tables.Problem("reference", sheet="limits", cell="A3").line() == {
+        "code": "reference", "sheet": "limits", "cell": "A3"}

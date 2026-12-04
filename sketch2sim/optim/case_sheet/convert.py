@@ -24,6 +24,12 @@ from typing import Any
 
 from . import catalogue as cat
 from .tables import (
+    RULE_COLUMN_ROW,
+    RULE_DEFAULT_VALUE,
+    RULE_LIMITS,
+    RULE_QUESTION,
+    RULE_RANGE_NOTE,
+    RULE_VERSION,
     Problem,
     Table,
     check_cells,
@@ -81,8 +87,8 @@ class _ToRows:
 
     # helpers
 
-    def bad(self, code: str, file: str, where: str) -> None:
-        self.problems.append(Problem(code, file=file, where=where or "file"))
+    def bad(self, code: str, file: str, where: str, rule: str | None = None) -> None:
+        self.problems.append(Problem(code, file=file, where=where or "file", rule=rule))
 
     def mark(self, row: dict[str, Any], column: str, file: str, where: str) -> None:
         """Note the key path that a cell holds, for a problem found in the tables."""
@@ -154,7 +160,7 @@ class _ToRows:
         if value is ABSENT:
             if default:
                 # an empty value cell on a DEFAULT row reads back as null
-                self.bad("shape", file, _at(where, "value"))
+                self.bad("shape", file, _at(where, "value"), RULE_DEFAULT_VALUE)
             return
         if kind == cat.COUNT:
             self.put_count(cells, column, value, file, _at(where, "value"))
@@ -391,7 +397,7 @@ class _ToRows:
         row: dict[str, Any] = {}
         if "id" not in item:
             # ANSWERS_FORMAT.md: each answered question has its id and its answer
-            self.bad("shape", file, _at(where, "id"))
+            self.bad("shape", file, _at(where, "id"), RULE_QUESTION)
         self.put(row, "question_id", item.get("id", ABSENT), file, _at(where, "id"))
         answer = item.get("answer", ABSENT)
         if isinstance(answer, dict):
@@ -402,6 +408,8 @@ class _ToRows:
         elif answer == cat.NOT_GIVEN:
             row["answer"] = cat.NOT_GIVEN
             self.mark(row, "answer", file, _at(where, "answer"))
+        elif answer is ABSENT:
+            self.bad("shape", file, _at(where, "answer"), RULE_QUESTION)
         else:
             self.bad("shape", file, _at(where, "answer"))
         if not row:
@@ -425,7 +433,7 @@ class _ToRows:
         version = data.get("version", ABSENT)
         if version is ABSENT:
             # USER_SHEET.md 2.2: the file counts its own version (ruling N14)
-            self.bad("shape", f, "version")
+            self.bad("shape", f, "version", RULE_VERSION)
         else:
             self.put_count(self.case_row, "reactions_version", version, f, "version")
         reactions = data.get("reactions", ABSENT)
@@ -435,7 +443,10 @@ class _ToRows:
         else:
             for i, reaction in enumerate(reactions):
                 self.reaction(reaction, f, f"reactions[{i}]")
-        if not isinstance(limits, list):
+        if limits is ABSENT:
+            # the limits sheet, empty, reads back as an empty list
+            self.bad("shape", f, "limits", RULE_LIMITS)
+        elif not isinstance(limits, list):
             self.bad("shape", f, "limits")
         else:
             for i, limit in enumerate(limits):
@@ -703,8 +714,9 @@ class _FromRows:
         self.refs: dict[str, tuple[str, str]] = {}
         self.singles: dict[str, tuple[int, dict[str, Any]] | None] = {}
 
-    def bad(self, table: Table, code: str, number: int, column: str | None = None) -> None:
-        self.problems.append(table.problem(code, number, column))
+    def bad(self, table: Table, code: str, number: int, column: str | None = None,
+            rule: str | None = None) -> None:
+        self.problems.append(table.problem(code, number, column, rule))
 
     def single(self, name: str) -> tuple[int, dict[str, Any]] | None:
         """The one row of a single sheet, row 2; any other row is named once."""
@@ -981,7 +993,7 @@ class _FromRows:
             if row.get("quantity") in COLUMN_QUANTITIES:
                 # a column's stage count, feed stage or condenser type belongs to the row
                 # of sheet columns that names it; no column names this one
-                self.bad(table, "orphan", number, "quantity")
+                self.bad(table, "orphan", number, "quantity", RULE_COLUMN_ROW)
             place = f"values[{len(out)}]"
             self.places[place] = ("values", table.cell(number, "quantity"))
             self.refs[place] = ("values", table.cell(number, "source_ref"))
@@ -1001,7 +1013,7 @@ class _FromRows:
                 self.unique(table, number, row, "question_id", ids)
             else:
                 # ANSWERS_FORMAT.md: each answered question has its id and its answer
-                self.bad(table, "empty", number, "question_id")
+                self.bad(table, "empty", number, "question_id", RULE_QUESTION)
             given = [c for c in _ENTRY_CELLS if c in row]
             if row.get("answer") == cat.NOT_GIVEN:
                 if given:
@@ -1011,7 +1023,7 @@ class _FromRows:
                 item["answer"] = self.entry(row)
                 self.refs[f"{place}.answer"] = ("answers_to_questions", table.cell(number, "source_ref"))
             else:
-                self.bad(table, "empty", number, "answer")
+                self.bad(table, "empty", number, "answer", RULE_QUESTION)
             out.append(item)
         return out
 
@@ -1028,7 +1040,7 @@ class _FromRows:
             out["version"] = self.count(self.case_cells["reactions_version"])
         else:
             # USER_SHEET.md 2.2: reactions.json counts its own version (ruling N14)
-            self.bad(self.t["case"], "empty", self.case_number, "reactions_version")
+            self.bad(self.t["case"], "empty", self.case_number, "reactions_version", RULE_VERSION)
         self.index_reactions()
         out["reactions"] = self.reactions()
         out["limits"] = self.limits()
@@ -1089,7 +1101,7 @@ class _FromRows:
                 if row.get("fitted_range") == cat.RANGES_WORD:
                     ranged.add((name, row["set_id"]))
                 elif "fitted_range_note" in row:
-                    self.bad(sets_table, "orphan", number, "fitted_range_note")
+                    self.bad(sets_table, "orphan", number, "fitted_range_note", RULE_RANGE_NOTE)
         self.constants = self.grouped("constants", ("reaction", "set_id"), "constant", set_keys,
                                       ("reaction", "set_id", "constant"))
         self.ranges = self.grouped("fitted_ranges", ("reaction", "set_id"), None, ranged, ("reaction", "set_id"))

@@ -93,9 +93,14 @@ Messages
 
 A command prints one JSON line per problem: a code, then the sheet and the cell, or the
 file and the key path, or both (``from-json`` names the cell that it would write and the
-key that the cell would hold). It never prints a value, an id or a label of the sheet, and
-never a traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ,
-5 an internal error of the converter.
+key that the cell would hold). Where the code stands for a rule of the formats or of the
+workbook, the line ends with that rule in words (key ``rule``): a value outside a list, a
+key given twice, a text that a cell cannot keep, a space at an end of a name, a row that
+no column names, a question without its id or its answer, a reactions file without its
+version or its limits, a DEFAULT entry without its value key, keys in another order than
+the formats'. It never prints a value, an id or a label of the sheet, and never a
+traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ, 5 an
+internal error of the converter.
 
 Known limits
 ------------

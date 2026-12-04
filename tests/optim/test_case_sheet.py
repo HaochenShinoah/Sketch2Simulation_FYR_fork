@@ -19,7 +19,7 @@ from openpyxl.utils import get_column_letter
 from sketch2sim.optim import reaction_step
 from sketch2sim.optim.case_sheet import __main__ as cli
 from sketch2sim.optim.case_sheet import catalogue as cat
-from sketch2sim.optim.case_sheet import commands, examples
+from sketch2sim.optim.case_sheet import commands, examples, tables
 
 MARK = "Zq-mark-5521"
 
@@ -195,8 +195,8 @@ def test_check_names_the_cell_and_never_the_content(tmp_path, capsys):
     for line in (
         {"code": "number_text", "sheet": "values", "cell": "G2"},
         {"code": "not_text", "sheet": "values", "cell": "C3"},
-        {"code": "not_in_list", "sheet": "values", "cell": "B4"},
-        {"code": "not_in_list", "sheet": "reactions", "cell": "H2"},
+        {"code": "not_in_list", "sheet": "values", "cell": "B4", "rule": tables.RULES["not_in_list"]},
+        {"code": "not_in_list", "sheet": "reactions", "cell": "H2", "rule": tables.RULES["not_in_list"]},
         {"code": "not_whole", "sheet": "case", "cell": "B2"},
         {"code": "formula", "sheet": "compositions", "cell": "C2"},
         {"code": "number_format", "sheet": "values", "cell": "G5"},
