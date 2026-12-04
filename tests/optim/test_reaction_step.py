@@ -899,6 +899,10 @@ TRIALS_PUT = {
     # the band, and the bed ends at the earlier trial nearest the limit, tried again (computed by hand)
     "a budget of one, raised to three": (312, "AAAA", (
         1.73345111381, 3.46690222761, 3.41412068759, 3.46690222761)),
+    # a budget of 3 that the bracket uses up (the review of item 2, J1): the start and three doublings, the last in
+    # the band, where the bed ends (read from the fixture in the run after A-S1's marker fell, Fri 4 Dec)
+    "the bracket on the budget's last trial, in the band": (312, "AAAA", (
+        0.433362778452, 0.866725556903, 1.73345111381, 3.46690222761)),
     "closed loop": (1838, "ABAAAAAAABBBBBBBAAABBBAAABBAABB", (
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
