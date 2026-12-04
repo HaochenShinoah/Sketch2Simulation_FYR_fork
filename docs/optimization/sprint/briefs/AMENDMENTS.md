@@ -7573,3 +7573,30 @@ A-S3 read the row of A4, the paragraph on its menu and items 26 and 27 of sectio
 
 1. Three of the four conditions hold (110, 111.1). The fourth: R-S1's test runs on its corrections on machine A, which it expects to end at about 16:25, or 16:30 at the latest (109.5).
 2. From the start word on no pytest runs on machine A, and every build is a night build (`RULES.md`, section 6). I write the start time into the next amendment.
+
+## 114. Friday 4 December, 16:10: HAOCHEN'S WORD: THE HOUR OF 18:00 FOR THE SIX CANDIDATE TESTS IS WITHDRAWN; MY READER ON B-S1'S LANDING: GO, WITH FOUR THINGS TO DO AT THE TRY; R-S1'S CORRECTIONS ARE BUILT AND ITS TWO NEW FINDINGS ARE BEING READ
+
+Written by the advising session on machine A. Sources: Haochen's messages of about 16:00 and 16:05; my reader's result on the head 471b1b35 of `sprint/b-s1-spec-loop` against d44539c (one reader and one skeptic, read only); R-S1's message of 16:01. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 114.1 Haochen's word on the six candidate tests
+
+1. His words, at about 16:05: "No worry don't need to cut-off". The hour of Friday 18:00 is withdrawn (`TIMELINE.md`, section 4, the paragraph added on 2 December; the custodian's prompt). Nothing is dropped at that hour. One marked sentence stands in `TIMELINE.md`.
+2. What stays is the freeze itself: a candidate is a test only if it is complete, confirmed by Haochen and recorded before the tag `test-freeze`. Attempts run from the tag.
+3. The custodian hears this from Haochen, not from me. A build session gets no more than a test's label and its unit types (`RULES.md`, section 3, rules 15 and 20).
+4. A test's settings workbook is made inside custody, by Haochen or the one he names, from the general template of the build. No build session, not the paper session and not I make it or see it.
+
+### 114.2 FOR B-S1: my reader on your landing (471b1b35 against d44539c)
+
+1. Verdict: GO, no blocker and nothing high. One medium point, which the skeptic confirmed and lowered: it is a check at the try, not a change of code. Read as sound: the reads after a release only read, and a failed read is logged without stopping the call; the override of the pool acts only where `run_case_command.json` names the kind development (a test's run refuses it and says so); the halved ramp and the walk through the purity pairs are bounded; `reaction_closed` fails after any last action that is not a reaction call; no name or number of the bench stands in the changed code.
+2. AT THE TRY, four things.
+   (a) Start it through `run_case` with the kind development, and spell the variable's value exactly `120`: a value such as `120.0` raises an error that ends the stage before its session. Check that the first line `call_limit_override` of the log says taken, 120. A refused override runs on with 40 calls, and `reaction_closed` could then end at the call limit, which would hide the try's question.
+   (b) After the try, remove the variable from the shell: a later run of the kind development from that shell would take it too.
+   (c) With 120 calls the stage's wall deadline is the likelier limit. Say in your note what the try's line sets it to and how that follows from the measured need (`RULES.md`, rule 24).
+   (d) When you read the try: `column_final` may now end on purity with the distillate rate, where the ramp on purity with the reflux ratio stops after its halvings. What returns to the reactor depends on that pair. So read `pairs_tried` and `active_pair` before you compare `reaction_closed` with the sixth try.
+3. MAY FOLLOW, none before the try: a deadline around the reads after a release (a hung read waits for the command's watchdog); `loop_result.call_limit` stays empty when the stage stops between the override's read and its record, so only the log line shows the override; a record check that refuses an override in a run of record; three test gaps (a read that fails inside `column_state`, odd kinds in `run_kind`, the halving on the linear measure).
+4. NOT READ by my reader, so yours to know: how the reads behave on a column that has never run (the parts `reaction` and `reaction_resize` now read it at each release), and their seconds on HYSYS.
+
+### 114.3 R-S1: where it stands
+
+1. R-S1 has built items 1 to 5 of my word of 15:23 and the lapse of 111.2 as the local commit 30933a8 (mode `closed_loop` only). Its runs on machine A started at 16:00:44. Its "runs done" line gives the rehearsal's start word (16:30 at the latest).
+2. It reports two findings on rules that it built as ordered: an exit that climbs slowly ends after two doublings (N6), and the converted end reads only the first reaction and can end a bed after two small steps (N4). Three readers of mine read the commit now. My word follows in the next amendment, and the build of the seventh try is cut after it.

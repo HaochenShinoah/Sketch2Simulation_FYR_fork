@@ -95,7 +95,7 @@ The one evaluation of NG3. B-S1 runs it on machine B right after the section's c
 
 `FREEZE.md` rule 8 names machine B for test 1. Machine B is full with whole cs4 from Fri 20:00. Where test 1's attempt 1 runs is not decided; Haochen decides at the tag (section 7).
 
-Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.6; Haochen accepted the plan at about 18:14): six candidate tests. A candidate becomes a test only when the custodian of test inputs has completed it and Haochen has confirmed it by Fri 4 Dec 18:00; what is not complete then is dropped. The two frozen tests keep their places and get attempt 1 from the tag. The new tests follow them in the order of the list, as machine time allows, one whole attempt at a time on a machine (B, C, and A after the cs4 run of record).
+Added on 2 Dec, about 18:40 (`briefs/AMENDMENTS.md`, amendment 20, 20.6; Haochen accepted the plan at about 18:14): six candidate tests. A candidate becomes a test only when the custodian of test inputs has completed it and Haochen has confirmed it by Fri 4 Dec 18:00; what is not complete then is dropped. The two frozen tests keep their places and get attempt 1 from the tag. The new tests follow them in the order of the list, as machine time allows, one whole attempt at a time on a machine (B, C, and A after the cs4 run of record). (amendment 114) THE HOUR OF 18:00 IS WITHDRAWN on Haochen's word of 4 December, about 16:05. His words: "No worry don't need to cut-off". Nothing is dropped at that hour. The freeze itself stays: a candidate is a test only if it is complete, confirmed by Haochen and recorded before the tag `test-freeze`.
 
 ### Machine C (C-R)
 
