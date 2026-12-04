@@ -1123,7 +1123,8 @@ LOOP_BED_KEYS = {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diame
 def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_other_key() -> None:
     """Condition (b), additive: each bed gains ``search_end`` and, since the rule "met short of its band",
     ``short_of_band``, since the reader's item 2, ``trial_budget``, and since 85.4, item 5, ``volume_cap_m3``; the
-    result's other keys stay as they were.
+    result's other keys stay as they were. Since the advising session's word of 20:05 UTC on 4 Dec, item 1, each bed of
+    a closed loop and each pass's record of it name ``bound_gap_doublings``.
     The step lists the values as ``SEARCH_ENDS`` and ``SHORT_OF_BAND``."""
     added = {"search_end", "short_of_band", "trial_budget", "volume_cap_m3"}
     assert rs.SEARCH_ENDS == SEARCH_ENDS
@@ -1137,12 +1138,13 @@ def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_o
     result = loop["result"]
     assert set(result) == {"mode", "set_name", "target", "limits_not_applied", "band_K", "max_passes", "passes",
                            "passes_end", "time_stop", "settled", "beds", "sizings_met", "met"}
-    assert all(set(b) == LOOP_BED_KEYS | added for b in result["beds"])
+    assert all(set(b) == LOOP_BED_KEYS | added | {rs.BOUND_GAP_KEY} for b in result["beds"])  # 127.4, item 1
     for p in result["passes"]:
         assert set(p) == {"pass", "beds", "trials", "off", "after"}
         # since (B) of the advising session's word of 15:32 UTC on 4 Dec each pass's bed entry says whether the
         # lengths read past the limit in earlier passes lapsed (``bound_lapsed``: None, or the length and its reads)
-        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "bound_lapsed"} | added for s in p["beds"])
+        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "bound_lapsed", rs.BOUND_GAP_KEY} | added
+                   for s in p["beds"])
         assert all(set(a) == {"name", "volume_m3", "outlet_temperature_C", "solved", "met"} for a in p["after"])
 
 
@@ -2876,17 +2878,17 @@ def test_a_closed_loop_bed_flat_within_its_noise_ends_after_two_doublings_whatev
 
 
 def test_a_closed_loop_search_writes_nothing_at_or_beyond_a_length_that_the_call_read_past_the_limit() -> None:
-    """(a) and N2 of the advising session's word of 15:23 UTC on 4 Dec, with item 4 of its word of 16:31: the search
-    (``rs._search``) on a reading that rises by 12 at each doubling from -10 at 1.0 (its band 1 on each side: its safe
-    edge at 2**0.75, its target at 2**0.833). Given the lengths 3.0 and 2**0.8 read past the limit earlier in the call
-    (U = 2**0.8), it steps to 2**0.125 and 2**0.375; each later step would reach U, and the secant puts the band's safe
-    edge below U, so it goes to the geometric middle of the longest short length and U, four times, and reaches its
-    band at 2**0.7734, with no length written at or beyond U. Under U = 1.5 the secant through its first two trials
-    puts the band's safe edge beyond U while the gain per doubling holds at 12, so the search ends
-    ``past_limit_bound`` after them, with no middle (before item 4 it went on by middles until its budget of six
-    ended). A length read past at the start (U = 1.0) leaves no length below U above the start: the search ends
-    ``past_limit_bound`` at once, with nothing written. Mode build (no ``first_step``) reads no such length and
-    doubles as before."""
+    """(a) and N2 of the advising session's word of 15:23 UTC on 4 Dec, with item 1 of its word of 20:05 (127.4): the
+    search (``rs._search``) on a reading that rises by 12 at each doubling from -10 at 1.0 (its band 1 on each side: its
+    safe edge at 2**0.75, its target at 2**0.833). Given the lengths 3.0 and 2**0.8 read past the limit earlier in the
+    call (U = 2**0.8), it steps to 2**0.125 and 2**0.375; each later step would reach U, so it goes to the geometric
+    middle of the longest short length and U, four times, and reaches its band at 2**0.7734, with no length written at
+    or beyond U. Under U = 1.5 the band lies beyond U, as past a jump: the middles go on, four of them, until the
+    longest short length lies within 2**-6 doublings of U (H = 6, the row BED-LOOP-HALVINGS-MAX), and the search ends
+    ``past_limit_bound`` at 2**0.5718, 0.0131 doublings below U, which ``ended`` names (under item 4 of the word of
+    16:31 its secant ended the search after the first two trials). A length read past at the start (U = 1.0) leaves
+    no length below U above the start: the search ends ``past_limit_bound`` at once, with nothing written, 0 doublings
+    below U. Mode build (no ``first_step``) reads no such length and doubles as before."""
     written = []
 
     def trial(length):
@@ -2900,21 +2902,29 @@ def test_a_closed_loop_search_writes_nothing_at_or_beyond_a_length_that_the_call
     assert end == "in_band" and written == pytest.approx([2**0.125] + middles, rel=1e-12)
     assert all(x < 2.0**0.8 for x in written) and math.log2(written[-1]) == pytest.approx(0.7734375)
     written.clear()
-    assert rs._search(trial, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 1.5]) == rs.PAST_LIMIT_BOUND
-    assert written == pytest.approx([2**0.125, 2**0.375], rel=1e-12)
+    ended = {}
+    assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[3.0, 1.5], ended=ended) == rs.PAST_LIMIT_BOUND
+    middles = [2**0.375]
+    for _ in range(4):
+        middles.append(math.sqrt(middles[-1] * 1.5))
+    assert written == pytest.approx([2**0.125] + middles, rel=1e-12) and all(x < 1.5 for x in written)
+    gap = ended[rs.BOUND_GAP_KEY]
+    assert gap == pytest.approx(math.log2(1.5 / written[-1]), rel=1e-12) and 2.0**-7 < gap <= 2.0**-6
     written.clear()
-    assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[1.0]) == rs.PAST_LIMIT_BOUND
-    assert written == []
+    ended = {}
+    assert rs._search(trial, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[1.0], ended=ended) == rs.PAST_LIMIT_BOUND
+    assert written == [] and ended == {rs.BOUND_GAP_KEY: 0.0}
     assert rs._search(trial, 1.0, -10.0, 1.0, 45, past=[1.5]) == "in_band" and written[0] == 2.0
 
 
 def test_the_middles_below_u_go_on_where_the_response_speeds_up_and_end_where_the_budget_runs_out_there() -> None:
-    """Item 4 of the advising session's word of 16:31 UTC on 4 Dec: under U = 1.5, a reading that speeds up (-10 at
-    1.0, then 12 per doubling plus 8 times the square of the doublings: its gain per doubling grows, 13 on the first
-    step and 16 on the second) goes on towards U by geometric middles, although the secant through its first two
-    trials puts the band's safe edge beyond U, and reaches its band at 2**0.5587, below U (its safe edge lies at
-    2**0.549). A reading that rises by 12 at each doubling ends ``past_limit_bound`` where its budget of two trials
-    runs out at a step that the rule ends: a larger budget would try no length below U, as at the volume cap."""
+    """The advising session's word of 20:05 UTC on 4 Dec, item 1: under U = 1.5, a reading that speeds up (-10 at 1.0,
+    then 12 per doubling plus 8 times the square of the doublings) goes on towards U by geometric middles and reaches
+    its band at 2**0.5587, below U (its safe edge lies at 2**0.549), as under item 4 of its word of 16:31. A reading
+    that rises by 12 at each doubling, whose budget of two trials runs out first, ends ``trial_budget_used``, as before
+    item 4: its next step, a middle, would start 0.21 doublings below U, further than 2**-6 (item 4's secant ended it
+    ``past_limit_bound``). Where the budget runs out at a step that the rule ends, the end is ``past_limit_bound``: a
+    budget of six, the four middles of the test above; a larger budget would try no length below U."""
     written = []
 
     def speeding(length):
@@ -2933,8 +2943,11 @@ def test_the_middles_below_u_go_on_where_the_response_speeds_up_and_end_where_th
         written.append(length)
         return 12.0 * math.log2(length) - 10.0
 
-    assert rs._search(linear, 1.0, -10.0, 1.0, 2, first_step=0.125, past=[3.0, 1.5]) == rs.PAST_LIMIT_BOUND
+    assert rs._search(linear, 1.0, -10.0, 1.0, 2, first_step=0.125, past=[3.0, 1.5]) == "trial_budget_used"
     assert written == pytest.approx([2**0.125, 2**0.375], rel=1e-12)
+    written.clear()
+    assert rs._search(linear, 1.0, -10.0, 1.0, 6, first_step=0.125, past=[3.0, 1.5]) == rs.PAST_LIMIT_BOUND
+    assert len(written) == 6
 
 
 @pytest.mark.parametrize("value", ["0", "1.5", "nan"])
@@ -3078,28 +3091,28 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
     times its start, so no pass meets it (a budget of four trials), and nothing else moves in this one-bed loop.
     Each later pass starts where the one before left the bed and reads it as before, within BED-SIZE-TOL-K, so the
     length that the first pass read past the limit stays a bound: the later passes write lengths below it (a step
-    that would reach it goes to the geometric middle, or, since item 4 of the advising session's word of 16:31 UTC on
-    4 Dec, ends ``past_limit_bound`` where the secant puts the band's safe edge beyond it and the response does not
-    speed up), none at or beyond it, and no pass records a lapse. The sixth to ninth passes end so after fewer
-    middles, and the eleventh pass finds the bed within 1e-9 of that bound (the ninth before item 4), so its search
-    ends ``past_limit_bound`` before any trial and the pass makes no release; every earlier pass makes one. Since
+    that would reach it goes to the geometric middle, and since the advising session's word of 20:05 UTC on 4 Dec,
+    item 1, the search ends ``past_limit_bound`` once the longest short length lies within 2**-6 doublings of the
+    bound), none at or beyond it, and no pass records a lapse. The first two passes end ``trial_budget_used``, and
+    the third finds the bed 0.0051 doublings below the bound, so its search ends ``past_limit_bound`` before any
+    trial, which its record and the bed's name (``bound_gap_doublings``), and the pass makes no release. Since
     amendment 121, item 2 (a pass with no release in it ends the passes, on any block), the passes end
-    ``no_bed_moved`` after the eleventh pass on a block whose reads show the loop whole after the step's last release,
-    on one that gives no
-    reads of the loop (the helpers' stand-in block) and on one whose reads leave a member unknown: a later pass with
-    no release ends them on a block that never reads whole (before item 2 those two went on to the cap of twelve).
-    The first green run on machine A pins eleven passes and 35 releases on each of the three blocks (118.2, item
-    4 (f)), since the review of 5a1a936 (its low 2: the tie of item 4 scaled by the span): the sixth to ninth passes
-    make two releases each and the tenth five (before item 4 the sixth to eighth made four, four and five, and the
-    ninth none), so the call's releases stay 35."""
+    ``no_bed_moved`` after the third pass on a block whose reads show the loop whole after the step's last release,
+    on one that gives no reads of the loop (the helpers' stand-in block) and on one whose reads leave a member
+    unknown. The first green run on machine A of the word of 20:05 pins three passes and eight releases on each of the
+    three blocks (118.2, item 4 (f)); before it, under the secant of item 4 of the word of 16:31 as before item 4,
+    eleven passes and 35 releases, as the middles went on to within 1e-9 of the bound."""
     for block_class in (_LoopBlock, None, _UnknownLoop):
         _built, record, releases = _closed_from(_Jump, V0, params={"trial_budget": 4}, block_class=block_class)
         result = record["result"]
-        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 11, block_class
-        assert releases == 35, block_class  # the first green run's count (118.2, item 4 (f)); 35 before item 4 too
+        assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 3, block_class
+        assert releases == 8, block_class  # the first green run's count since the word of 20:05 (118.2, item 4 (f))
         counts = [p["beds"][0]["trial_count"] for p in result["passes"]]
-        assert counts[-1] == 1 and all(n > 1 for n in counts[:-1]), counts  # the last: its start read alone
+        assert counts == [5, 5, 1], counts  # the last: its start read alone
         assert result["passes"][-1]["beds"][0]["search_end"] == rs.PAST_LIMIT_BOUND
+        gaps = [p["beds"][0][rs.BOUND_GAP_KEY] for p in result["passes"]]  # how close to U each search came
+        assert gaps[:2] == [None, None] and 2.0**-8 < gaps[2] <= 2.0**-6, gaps  # 0.0051 doublings below U
+        assert result["beds"][0][rs.BOUND_GAP_KEY] == gaps[2]
         assert not result["settled"]
         writes, past = _later_writes(record)
         assert writes and all(t["volume_m3"] < past for t in writes)
@@ -3108,27 +3121,26 @@ def test_a_closed_loop_that_does_not_move_writes_nothing_beyond_a_length_read_pa
 
 @pytest.mark.parametrize("offset", [1e-12, -1e-12, 5e-12, -5e-12])
 def test_the_jumps_counts_hold_under_an_offset_of_its_readings_at_the_rounding(offset) -> None:
-    """The review of 5a1a936, low 2: in the jump's later passes the spans between trials shrink to some 1e-8 of a
-    doubling, where the rounding of two reads, divided by the span, outgrows a tie of STEP_TIE_REL times
-    BED-SIZE-TOL-K on a slope per doubling. With the tie divided by the shorter span (at most one doubling), the test
-    of a response that speeds up reads the jump's linear reading below the jump as linear, so an offset of every
-    reading by a few times 1e-12 K, far below the tolerance, changes no count: the same passes and releases as the
-    jump's test (before the fix an offset of 1e-12 K gave nine passes and 32 releases)."""
+    """The review of 5a1a936, low 2, and the advising session's word of 20:05 UTC on 4 Dec, item 1: an offset of every
+    reading of the jump by a few times 1e-12 K, far below the tolerance, changes no count: the same passes and
+    releases as the jump's test. No test of slopes remains under U, and the middles end 2**-6 doublings from U, far
+    above the rounding (item 4's test of a response that speeds up read the rounding of spans of some 1e-8 of a
+    doubling; before the review's fix an offset of 1e-12 K gave nine passes and 32 releases)."""
     jump = type("_JumpOffset", (_Jump,), {"shift": offset, "warm_from": 0})
     _built, record, releases = _closed_from(jump, V0, params={"trial_budget": 4}, block_class=_LoopBlock)
     result = record["result"]
-    assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 11
-    assert releases == 35
+    assert result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 3
+    assert releases == 8
 
 
 def test_a_dip_below_u_goes_on_towards_u_and_reaches_its_band() -> None:
-    """The review of 5a1a936, the part of its medium that is R-S1's own choice: under U = 2**0.8, a reading that rises
-    by 12 at each doubling from -10 at 1.0, but lies 5 lower between 0.3 and 0.45 doublings, dips at its second trial
-    (2**0.375). Its last step falls, so the secant through its last two known trials puts the band's safe edge behind
-    the longest short length, not beyond U: the search goes on by middles towards U, and the reading recovers and
-    reaches its band at 2**0.7676 (item 3 of the advising session's word of 16:31 UTC on 4 Dec: a dip that recovers
-    reaches its band), as before item 4: its third trial is the geometric middle of 2**0.375 and U. Before this fix
-    the search ended ``past_limit_bound`` after the dip."""
+    """The review of 5a1a936, the part of its medium that was R-S1's own choice, and the advising session's word of
+    20:05 UTC on 4 Dec, item 1: under U = 2**0.8, a reading that rises by 12 at each doubling from -10 at 1.0, but lies
+    5 lower between 0.3 and 0.45 doublings, dips at its second trial (2**0.375). The search goes on by middles towards
+    U, as no secant test remains, and the reading recovers and reaches its band at 2**0.7676 (item 3 of the advising
+    session's word of 16:31 UTC on 4 Dec: a dip that recovers reaches its band), as before item 4: its third trial is
+    the geometric middle of 2**0.375 and U. Under item 4 as first built, the search ended ``past_limit_bound`` after
+    the dip."""
     written = []
 
     def dipping(length):
@@ -3139,6 +3151,25 @@ def test_a_dip_below_u_goes_on_towards_u_and_reaches_its_band() -> None:
     assert rs._search(dipping, 1.0, -10.0, 1.0, 45, first_step=0.125, past=[3.0, 2.0**0.8]) == "in_band"
     assert all(x < 2.0**0.8 for x in written) and math.log2(written[2]) == pytest.approx(0.5875)  # a middle
     assert math.log2(written[-1]) == pytest.approx(0.76763245, abs=1e-8)
+
+
+def test_the_reviews_example_that_speeds_up_below_u_reaches_its_band() -> None:
+    """The advising session's word of 20:05 UTC on 4 Dec, item 1 (the review of 5a1a936, its medium): under U = 2**0.5,
+    a reading -9 + 2k + 200 max(0, k - 0.45) (k in doublings, a tolerance of 1 K) speeds up between the longest short
+    length and U, where its band lies. The secant of item 4 of the word of 16:31 ended its search ``past_limit_bound``
+    after 2**0.125 and 2**0.375; with the middles going on until 2**-6 doublings of U, it reaches its band at
+    2**0.4901 after six trials, as the code before item 4 did, none at or beyond U."""
+    written = []
+
+    def light_off(length):
+        written.append(length)
+        k = math.log2(length)
+        return -9.0 + 2.0 * k + 200.0 * max(0.0, k - 0.45)
+
+    assert rs._search(light_off, 1.0, -9.0, 1.0, 45, first_step=0.125, past=[2.0**0.5]) == "in_band"
+    assert [math.log2(x) for x in written[:5]] == pytest.approx([0.125, 0.375, 0.4375, 0.46875, 0.484375])
+    assert len(written) == 6 and math.log2(written[-1]) == pytest.approx(0.4901, abs=1e-4)
+    assert all(x < 2.0**0.5 for x in written)
 
 
 def test_the_bound_stays_where_the_start_reads_closer_to_the_limit_and_lapses_only_where_further() -> None:
@@ -4048,10 +4079,11 @@ def test_check_params_names_a_bad_key_of_the_guard_and_mode_build_takes_none(par
 
 
 @pytest.mark.parametrize("value", ["6.5", "-1", "30", "x", "nan"])
-def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_only_with_the_guard_or_a_ceiling(value) -> None:
+def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_in_every_closed_loop_call(value) -> None:
     """X2: the row BED-LOOP-HALVINGS-MAX holds 6, a placeholder; any value that is not a whole number from 0 to 29 is a
-    named stop, which check_params names in mode closed_loop where the guard is on or a ceiling is given, and nowhere
-    else (a call that needs no floor reads no row of it)."""
+    named stop, which check_params names in every call of mode closed_loop, and in mode build nowhere: since the
+    advising session's word of 20:05 UTC on 4 Dec, item 1, H also ends a search under U, which any closed-loop call
+    may make (before, only a call with the guard on or a ceiling given read the row)."""
     rows = rs.load_defaults()
     assert rs._halvings(rows) == 6 and rs.HALVINGS_MAX == 29
     assert rs._halvings({**rows, rs.HALVINGS_ROW: {**rows[rs.HALVINGS_ROW], "value": "29"}}) == 29
@@ -4059,8 +4091,7 @@ def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_only_with_the_guar
     with pytest.raises(rs.ReactionStepError, match=rs.HALVINGS_ROW):
         rs._halvings(bad)
     d0, reactions = h.d0_record(ONE_BED), [h.reaction()]
-    for params in ({rs.GUARD_KEY: True}, {rs.CEILING_KEY: {"Bed-A": 0.5}}):
+    for params in ({rs.GUARD_KEY: True}, {rs.CEILING_KEY: {"Bed-A": 0.5}}, {}, {rs.GUARD_KEY: False}):
         problems = rs.check_params(params, d0, reactions, mode="closed_loop", defaults=bad)
         assert any(rs.HALVINGS_ROW in p for p in problems), (params, problems)
-    for params, mode in (({}, "closed_loop"), ({rs.GUARD_KEY: False}, "closed_loop"), ({}, "build")):
-        assert not any(rs.HALVINGS_ROW in p for p in rs.check_params(params, d0, reactions, mode=mode, defaults=bad))
+    assert not any(rs.HALVINGS_ROW in p for p in rs.check_params({}, d0, reactions, mode="build", defaults=bad))
