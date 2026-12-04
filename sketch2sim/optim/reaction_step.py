@@ -2233,10 +2233,14 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         """X1 as amended (the word of 16:58 UTC on 4 Dec, item 2): after the trial that fell, the bed's last whole
         length inside its limit (the limit itself, not the band), else its last whole length, is written back (one
         release, whatever its size; the advising session's word of 19:40 UTC on 4 Dec, item 1) and the loop judged
-        again; ``before`` is the search's end where the write of the kept length fell, else None."""
+        again. The length whose write fell is never the length written back (ruling 2 after the advising session's
+        readers of build 7b4d6b8, h_r_fall-1): a whole trial at that length, within ``READ_BACK_REL_TOL``, is not
+        chosen. ``before`` is the search's end where the write of the kept length fell, else None."""
         fallen, prior = trials[-1], trials[-2]
+        gone = fallen["length_m"]  # the length whose write fell (ruling 2 after the readers of build 7b4d6b8)
         whole = [t for t in trials[:-1]
-                 if t["known"] and t["length_m"] is not None and t.get("loop_whole") is not False]
+                 if t["known"] and t["length_m"] is not None and t.get("loop_whole") is not False
+                 and (gone is None or abs(t["length_m"] - gone) > READ_BACK_REL_TOL * gone)]
         inside = [t for t in whole if sign * (t["outlet_temperature_C"] - target.value) <= 0.0]  # the limit itself
         back = (inside or whole)[-1]["length_m"] if whole else prior["length_m"]
         move = (abs(math.log2(fallen["length_m"] / prior["length_m"]))

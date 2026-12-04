@@ -3942,6 +3942,27 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
 
 
+def test_the_length_whose_write_fell_is_never_the_length_written_back() -> None:
+    """Ruling 2 after the advising session's readers of build 7b4d6b8 (h_r_fall-1): the light-off exit under 400 C with
+    the guard and a budget of three. Its three trials, 2**0.125, 2**0.375 and 2**0.5625 times its start (390.25 C,
+    395.25 C and 406.875 C), end ``trial_budget_used`` past the limit; the write of its kept length, 2**0.375 (the
+    stand-in's fifth armed release), fells the loop. The last whole trial inside the limit in trial order is the one at
+    that same length, so before the ruling the write-back went there again, a write of an unchanged value. Now it goes
+    to the last whole length inside the limit other than the fallen one, 2**0.125, and the loop reads whole again: the
+    bed ends ``loop_bound``. Stand-in numbers, not HYSYS results."""
+    falls = type("_FallsOnTheKeptWrite", (_FallsOnce,), {"fall_on": 5})
+    _built, record, _n = _closed_from(_LightOff, V0, params={rs.GUARD_KEY: True, "trial_budget": 3}, block_class=falls)
+    [bed] = record["result"]["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    start = first[0]["length_m"]
+    assert [_k(t["volume_m3"]) for t in first] == pytest.approx([0.0, 0.125, 0.375, 0.5625, 0.375, 0.125], abs=1e-9)
+    fell = bed["fell_at"]
+    assert fell["search_end"] == "trial_budget_used" and fell["length_m"] == pytest.approx(start * 2 ** 0.375)
+    assert bed["last_whole_length_m"] == pytest.approx(start * 2 ** 0.125)
+    assert bed["last_whole_length_m"] != pytest.approx(fell["length_m"])
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True
+
+
 _QUARTER = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}
 _WALK_LADDER = [0.0] + [0.125 + 0.25 * n for n in range(9)] + [2.125 - 0.25 * n for n in range(1, 9)] + [0.0]
 
