@@ -1041,6 +1041,7 @@ class Door:
         by: str,
         call_id: str | None = None,
         held: bool = False,
+        after_release: Callable[[], Mapping[str, Any]] | None = None,
     ) -> Iterator[LoggedBlock]:
         """``logged_block``: a step's verified sequence of calls (for example a reaction
         set built inside one basis change). Each ``block.call(label, fn, record)`` is
@@ -1051,10 +1052,20 @@ class Door:
         ``read_back_ok`` (amendment 12, 12.2, item 1); the lines go into the write log in
         their order. A block that ends by an error releases a held solver and writes its
         lines without a read-back. While a block is open, the door takes no other write
-        and no other block (:class:`SessionError`); after its end the block takes no call."""
+        and no other block (:class:`SessionError`); after its end the block takes no
+        call. ``after_release``: reads that the opener asks for after each release of
+        the block, logged as ``block_after_release`` (:meth:`LoggedBlock.release`;
+        amendment 107, 107.2, item 5); reads only."""
         self._no_open_block("a block")
         block = LoggedBlock(
-            self, label, part=part, round_=round_, by=by, call_id=call_id, hold=0
+            self,
+            label,
+            part=part,
+            round_=round_,
+            by=by,
+            call_id=call_id,
+            hold=0,
+            after_release=after_release,
         )
         self.open_block = block
         try:
@@ -1151,6 +1162,7 @@ class LoggedBlock:
         by: str,
         call_id: str | None,
         hold: int,
+        after_release: Callable[[], Mapping[str, Any]] | None = None,
     ) -> None:
         self.door, self.label, self.part, self.round_, self.by = (
             door,
@@ -1160,6 +1172,8 @@ class LoggedBlock:
             by,
         )
         self.call_id, self.hold_no, self.calls = call_id, hold, 0
+        self.after_release = after_release
+        """The reads made after each release (:meth:`release`); None: none."""
         self.pending: list[dict[str, Any]] = []
         """The block's write-log lines not yet in the log, in seq order: each with the
         ``proposal`` to read back (None when the line needs none) and its ``obj`` and
@@ -1198,13 +1212,43 @@ class LoggedBlock:
         idle (``solver.IsSolving`` False); then read back the values written before it
         (``read`` False only when the block ends by an error). Returns ``seconds`` and
         ``settle_reads``. :class:`SessionTimeout` when the solve has not settled; the
-        lines are then written without a read-back."""
+        lines are then written without a read-back. Where the block's opener asked for
+        reads after a release (``after_release``), they follow the read-back, except
+        where the block ends by an error (:meth:`_read_after_release`)."""
         if not self.hold_no:
             raise SessionError(f"block {self.label!r} holds no solver to release")
         hold, self.hold_no = self.hold_no, 0
-        return self._settle_and_flush(
+        timing = self._settle_and_flush(
             release=True, event="block_release", hold=hold, read=read
         )
+        if read and self.after_release is not None:
+            self._read_after_release(hold, self.after_release)
+        return timing
+
+    def _read_after_release(
+        self, hold: int, reads: Callable[[], Mapping[str, Any]]
+    ) -> None:
+        """The reads that the block's opener asked for after a release
+        (``after_release``; amendment 107, 107.2, item 5: the column's and each
+        Recycle's state after each release inside a call of ``reaction``), logged as
+        ``block_after_release`` with the label, the hold whose release they follow (the
+        hold that the write-log lines written under it carry) and the seconds they took.
+        Reads only: a read that raises is logged by its error and the block goes on.
+        Nothing is read while a basis change of the block is open."""
+        door = self.door
+        record: dict[str, Any] = {"label": self.label, "hold": hold}
+        if self.basis_open:
+            door.log(
+                "block_after_release", {**record, "not_read": "a basis change is open"}
+            )
+            return
+        begun = door.clock()
+        try:
+            record.update(reads())
+        except Exception as error:  # noqa: BLE001 - reads only: logged, never raised
+            record["error"] = f"{type(error).__name__}: {error}"
+        record["seconds"] = round(door.clock() - begun, 3)
+        door.log("block_after_release", record)
 
     def wait_idle(self) -> dict[str, Any]:
         """Wait, under the door's release deadline, until a solve that a write with the

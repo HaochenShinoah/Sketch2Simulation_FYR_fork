@@ -91,7 +91,8 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
    (``recycle_<id>.hsc`` for a Recycle's part); a limit of 6.4 (the wall deadline less
-   the end reserve, 40 calls, a release past its own deadline) ends the build unsolved.
+   the end reserve, 40 calls or a development try's override (amendment 96, 96.4), a
+   release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
    ``base_reads.json``: ``STRUCTURE.md`` 4.6, the forms of ``BASE_FOLDER.md``), read from
@@ -110,6 +111,7 @@ import base64
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import time
@@ -139,12 +141,14 @@ from .case import (
     ids_of,
 )
 from .free_rounds import (
+    CALL_LIMIT_ENV,
     FreeRounds,
     Part,
     Slots,
     StepTable,
     WriteTally,
     call_limit,
+    call_limit_override,
     pass_column,
     pass_column_start,
     pass_open_loop,
@@ -165,6 +169,7 @@ from .templates import (
     calls_per_part,
     column_cap,
     load_defaults,
+    purity_halvings,
     purity_steps,
     release_deadline_s,
     slot_for,
@@ -1387,17 +1392,22 @@ HALF_HELP = {
     " is not known or differs from the product stream's fraction, that fraction; where"
     f" neither is known the call stops as {column_step.RAMP_NO_START}), then in steps"
     " to the sheet's purity, each run from the last converged state; a step that"
-    " does not converge stops the call"
-    f" as {column_step.RAMP_STOPPED}, the column set back on its last converged state"
-    " and run once more; the result says whether it converged there; the final"
+    " does not converge sets the column back on its last converged state, runs it once"
+    " more and is tried again at half its size, a few times in all (the result's"
+    " ramp.halved lists each halving), and after a halved step has converged the ramp"
+    " goes on in steps of that size; a step of the last halved size that does not"
+    f" converge stops the call as {column_step.RAMP_STOPPED}, set back and run once"
+    " more; the result says whether it converged there; the final"
     " pair's other specification keeps the goal that the start half gave it; the"
     " result's ramp shows the purity it started from (from) and the goals planned for"
-    " its steps (goals), or why it made none (skipped: the column stands on a pair with"
-    " the purity at the sheet's goal already); on a column that has not converged the"
-    " call is refused as"
+    " its steps (goals), or why it made none (skipped: the column stands on the call's"
+    " final pair with the purity at the sheet's goal already; on another pair that"
+    " holds the purity at the sheet's goal the ramp starts from that goal, and a switch"
+    " that does not converge is set back on the pair and the goal that stood); on a"
+    " column that has not converged the call is refused as"
     f" {column_step.FINAL_ON_UNCONVERGED}: call both; where a step's set back does not"
-    " converge either, the stop says case_changed and the case goes back to the part's"
-    " checkpoint",
+    " converge either, or a switch did not take after some of its writes, the stop says"
+    " case_changed and the case goes back to the part's checkpoint",
     "both": "puts the column on the start pair and the start goals of this call, clears"
     " the column's estimates, runs it and, once it has converged, switches it to the"
     " final pair as final does: a way back to an easy pair that ends on the final pair;"
@@ -1892,6 +1902,57 @@ def _one(value: Any) -> Any:
     return value[0] if isinstance(value, (list, tuple)) and len(value) == 1 else value
 
 
+def recycles_closed(
+    reads: Sequence[Mapping[str, Any]],
+) -> tuple[bool, dict[str, Any]]:
+    """Whether every Recycle read (:func:`recycle_reads`) is converged and not ignored,
+    with what was read: the closed loop that part ``reaction_closed`` needs (6.1;
+    amendment 88, 88.3 (b): its test also reads whether a Recycle is ignored, and an
+    unread ``IsIgnored`` fails it)."""
+    states = {str(r.get("recycle")): r.get("state") for r in reads}
+    ignored = {str(r.get("recycle")): r.get("ignored") for r in reads}
+    ok = all(s == step_calls.CONVERGED for s in states.values()) and all(
+        v is False for v in ignored.values()
+    )
+    return ok, {"recycles": states, "recycles_ignored": ignored}
+
+
+def kept_beds_off_band(
+    last: Any, detail: Mapping[str, Any]
+) -> list[dict[str, Any]] | None:
+    """A reaction part's entry of ``beds_off_band`` (``loop_result.json``) from its pass
+    test on ``last``: the beds that the test names off their band, each with the round
+    and the step number of the call (``round``, ``n``: a part's fixed action carries the
+    round of the part before it, so the round alone does not tell two calls apart),
+    where ``last`` is a call of step ``reaction`` that ran
+    (:func:`step_calls.reaction_ran`); else None, and the part's entry stands as it
+    was, so that a later call of another step, a refused call or one that raised does
+    not write over it (amendment 99, 99.3, item 3). An empty entry is that of a call
+    that named no bed; it names no call, since a field for it would be one more of
+    ``STRUCTURE.md`` 4.6."""
+    if "beds_off_band" not in detail or not step_calls.reaction_ran(last):
+        return None
+    return [
+        {**dict(b), "round": last.get("round"), "n": last.get("n")}
+        for b in detail["beds_off_band"]
+    ]
+
+
+def run_kind(run_folder: Path) -> str | None:
+    """The kind of the run (``development`` or ``test``) as the run folder's
+    ``run_case_command.json`` names it, or None where that file is missing or does not
+    name one: only a development try takes the override of the call limit (amendment
+    96, 96.4)."""
+    try:
+        command = json.loads(
+            (run_folder / "run_case_command.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    kind = command.get("kind") if isinstance(command, Mapping) else None
+    return kind if isinstance(kind, str) else None
+
+
 def recycle_reads(
     lookup: Callable[[str, str], Any],
     places: Mapping[str, Mapping[str, Any]],
@@ -2293,9 +2354,31 @@ def run_loop_stage(
         # the calls of each part for the call limit (29.3): a bad row ends the stage
         # here, before its session
         per_part = calls_per_part(defaults)
+        # a development try's override of the call limit (amendment 96, 96.4), read
+        # only where the run folder names the kind development: there a bad value ends
+        # the stage here too. A run of another kind keeps its build's default, and its
+        # record says that the override was refused, with the value as it was given
+        # (96.4, item 2); the log says either (the review of 96.4, nit 3)
+        kind = run_kind(Path(folder.path))
+        pool: int | None = None
+        pool_refused: dict[str, Any] | None = None
+        if kind == "development":
+            pool = call_limit_override(os.environ)
+        elif str(os.environ.get(CALL_LIMIT_ENV) or "").strip():
+            pool_refused = {
+                "value": str(os.environ[CALL_LIMIT_ENV]).strip(),
+                "kind": kind,
+                "why": "a test and a run of record take their build's default",
+            }
+        if pool is not None or pool_refused is not None:
+            log(
+                "call_limit_override",
+                {"from": CALL_LIMIT_ENV, "taken": pool, "refused": pool_refused},
+            )
         # the steps of the ramp of the purity goal (80.3, item 3): a bad row ends the
         # stage here too; the column step reads the row from the door's defaults
         purity_steps(defaults)
+        purity_halvings(defaults)  # its halvings too (89.3, item 3)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -2431,7 +2514,7 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
-    limit_terms: dict[str, int] | None = None  # the run's call limit, once known
+    limit_terms: dict[str, Any] | None = None  # the run's call limit, once known
     # the accepted values: the fill's, and every value the door writes (26.4, item 7)
     accepted: list[Proposal] = []
     written: list[Proposal] = []
@@ -2557,7 +2640,11 @@ def run_loop_stage(
         web_slots = {i.proposal.slot for i in web_items}
         # the run's call limit (29.3, capped at 40 by 31.5): the calls made so far (the
         # fill's and the web step's) and CALLS_PER_PART for each part of the order
-        limit_terms = call_limit(len(calls_made), len(plan.parts), per_part)
+        limit_terms = call_limit(
+            len(calls_made), len(plan.parts), per_part, override=pool
+        )
+        if pool_refused is not None:
+            limit_terms["override_refused"] = pool_refused
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
@@ -2594,8 +2681,10 @@ def run_loop_stage(
         # keeps the one of the part where the run ended, though it ended on another
         # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
         first_column_stops: dict[str, dict[str, Any]] = {}
-        # each reaction part's beds off their band at its last pass test, for
-        # loop_result.json, so that the report states them (amendment 85, 85.3, (r4))
+        # each reaction part's beds off their band at its last call of step reaction
+        # that ran, with that call's round and n, for loop_result.json, so that the
+        # report states them (amendment 85, 85.3, (r4); 99.3, item 3:
+        # kept_beds_off_band)
         beds_off_band: dict[str, list[dict[str, Any]]] = {}
 
         def note_column_stop(error: Any, part: str) -> None:
@@ -2932,6 +3021,9 @@ def run_loop_stage(
                     product_fraction=lambda: read_feed(
                         lookup, product_stream, component, case.component_order
                     )[1],
+                    # the rule's calls take the purity pairs in the brief's order; the
+                    # builder's call keeps the pair it names (89.3, item 4)
+                    in_order=by_rule,
                 )
                 error = record.get("error")
                 refused = isinstance(error, Mapping) and error.get("class") == "refused"
@@ -3184,9 +3276,22 @@ def run_loop_stage(
             return ok and column_ok, {**detail, **column_detail}
 
         # -- R-S1's steps in their parts (step_calls; STRUCTURE.md 6.1) ---------------------
+        def loop_state() -> dict[str, Any]:
+            # the column's state as column_state reads it, without the purity goal (a
+            # call of reaction writes no specification), and each Recycle's as the
+            # pass tests read it, after each release inside a call of reaction, for
+            # the door's log: reads only (amendment 107, 107.2, item 5)
+            return {
+                "column": (
+                    column_step.column_state(lookup, case) if case.column else None
+                ),
+                "recycles": read_recycles(),
+            }
+
         def opener(part: str) -> Callable[[str], Any]:
             # one block of the door per call: by step:<name> (STRUCTURE.md 4.5), the
-            # builder's call id when a free round calls it
+            # builder's call id when a free round calls it; a call of reaction reads
+            # the loop's state after each release (107.2, item 5)
             def open_block(step: str) -> Any:
                 return door.block(
                     step,
@@ -3194,6 +3299,7 @@ def run_loop_stage(
                     round_=rounds.round_,
                     by=f"step:{step}",
                     call_id=rounds.calling.get("call_id"),
+                    after_release=(loop_state if step == step_calls.REACTION else None),
                 )
 
             return open_block
@@ -3258,19 +3364,31 @@ def run_loop_stage(
         def reaction_passed(part: str) -> Callable[[Any], tuple[bool, dict[str, Any]]]:
             def passed(last: Any) -> tuple[bool, dict[str, Any]]:
                 ok, detail = pass_reaction(last, part=part)
-                if "beds_off_band" in detail:
-                    beds_off_band[part] = [dict(b) for b in detail["beds_off_band"]]
+                kept = kept_beds_off_band(last, detail)
+                if kept is not None:
+                    beds_off_band[part] = kept
                 if part != "reaction_closed":
                     return ok, detail
-                # part 9 also reads the column and every Recycle converged (6.1), the
-                # column on its final pair at the sheet's purity (column_holds)
-                column_ok, column_detail = column_holds(part)
-                states = {r["recycle"]: r["state"] for r in read_recycles()}
-                detail = {**detail, **column_detail, "recycles": states}
-                closed = column_ok and all(
-                    s == step_calls.CONVERGED for s in states.values()
+                # part 9 passes only on a call of step reaction that is its last action
+                # (amendment 88, 88.3 (b)): not on an older record after the fixed
+                # menu's raise of the caps, or after any other action
+                latest = (
+                    last is rounds.acted
+                    and isinstance(last, Mapping)
+                    and last.get("step") == step_calls.REACTION
                 )
-                return ok and closed, detail
+                # it also reads the column and every Recycle converged and not ignored
+                # (6.1; 88.3 (b)), the column on its final pair at the sheet's purity
+                # (column_holds)
+                column_ok, column_detail = column_holds(part)
+                loops_ok, loops = recycles_closed(read_recycles())
+                detail = {
+                    **detail,
+                    **column_detail,
+                    **loops,
+                    "last_action_is_reaction": latest,
+                }
+                return ok and column_ok and loops_ok and latest, detail
 
             return passed
 
@@ -3508,8 +3626,9 @@ def run_loop_stage(
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
             "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
-            # the beds met short of their band, or out of it at reaction_resize, by
-            # part (amendment 85, 85.3, (r4))
+            # the beds met short of their band or outside it, or off it after the last
+            # pass at reaction_resize, by part, each with the round and n of its call
+            # of reaction (amendment 85, 85.3, (r4); 99.3, items 2 and 3)
             "beds_off_band": {p: list(b) for p, b in beds_off_band.items()},
         }
         if free.solved:

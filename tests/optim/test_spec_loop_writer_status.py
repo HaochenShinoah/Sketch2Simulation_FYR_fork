@@ -1325,6 +1325,88 @@ def test_a_held_blocks_values_are_read_back_after_its_release(tmp_path):
     assert session.releases == 1
 
 
+def test_a_block_reads_what_its_opener_asks_after_each_release(tmp_path):
+    """Amendment 107, 107.2, item 5: a block opened with ``after_release`` makes those
+    reads after each release, once the solve has settled and the lines are read back,
+    and logs them as ``block_after_release`` with the hold whose lines they follow and
+    the seconds they took. A read that raises is logged by its error and the block goes
+    on; nothing is read while a basis change of the block is open, nor after the
+    release of a block that ends by an error; a block opened without them reads
+    nothing more."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    asked: list[int] = []
+
+    def reads():
+        asked.append(len(asked) + 1)
+        if len(asked) == 2:
+            raise RuntimeError("a made-up E_FAIL")
+        return {"column": {"converged": True}, "recycles": [{"recycle": "RCY-1"}]}
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    with door.block("reaction", **opened, after_release=reads) as block:
+        for length in (2.0, 3.0):
+            block.hold()
+            block.call(
+                "pfr.TubeLengthValue.put",
+                lambda v=length: setattr(bed, "TubeLengthValue", v),
+                {"name": "Bed 1", "value": length, "unit": "m"},
+            )
+            block.release()
+        block.hold()
+        block.basis_open = True  # made up: a basis change of the block stands open
+        block.release()
+        block.basis_open = False
+    with pytest.raises(RuntimeError, match="the step's own error"):
+        with door.block("reaction", **opened, held=True, after_release=reads):
+            raise RuntimeError("the step's own error")
+    with door.block("recycle", **opened, held=True):
+        pass
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [
+        (r["hold"], r.get("column"), r.get("error"), r.get("not_read")) for r in after
+    ] == [
+        (1, {"converged": True}, None, None),
+        (2, None, "RuntimeError: a made-up E_FAIL", None),
+        (3, None, None, "a basis change is open"),
+    ]
+    assert after[0]["recycles"] == [{"recycle": "RCY-1"}] and asked == [1, 2]
+    assert all(r["label"] == "reaction" and r["seconds"] >= 0 for r in after[:2])
+    lines = _jsonl(tmp_path / "loop" / "r1" / "write_log.jsonl")
+    assert [(x["hold"], x["value"]) for x in lines] == [(1, 2.0), (2, 3.0)]
+    names = [e for e, _ in events]
+    assert names.index("block_release") < names.index("block_after_release")
+    assert session.releases == 5
+
+
+def test_a_held_block_that_ends_normally_reads_after_its_last_release(tmp_path):
+    """The review of the reads, should-fix 1: a call of ``reaction`` that returns while
+    it still holds the solver is released at the block's normal end, and that release
+    is read after too, once its lines are read back and before ``block_end``."""
+    events, session = [], _ReleasingSession()
+    bed = _Bed(session)
+    door = _block_door(tmp_path, session, {("operation", "Bed 1"): bed}, events)
+    asked: list[int] = []
+
+    def reads():
+        asked.append(1)
+        return {"column": {"converged": True}, "recycles": []}
+
+    opened = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    with door.block("reaction", **opened, held=True, after_release=reads) as block:
+        block.call(
+            "pfr.TubeLengthValue.put",
+            lambda: setattr(bed, "TubeLengthValue", 2.0),
+            {"name": "Bed 1", "value": 2.0, "unit": "m"},
+        )
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [r["hold"] for r in after] == [1] and asked == [1]
+    names = [e for e, _ in events]
+    assert names.index("block_read_back") < names.index("block_after_release")
+    assert names.index("block_after_release") < names.index("block_end")
+
+
 def test_a_call_that_writes_no_value_keeps_a_null_read_back_and_goes_in_at_once(
     tmp_path,
 ):

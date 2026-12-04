@@ -564,7 +564,12 @@ PURITY_STEPS = "COLUMN-PURITY-STEPS"
 """The row of ``defaults.csv`` that gives the steps of the column step's ramp of the
 purity goal (amendment 80, 80.3, item 3; ``column_step.ramp_goals``)."""
 
-RUN_ROWS = frozenset({CALLS_PER_PART, PURITY_STEPS})
+PURITY_HALVINGS = "COLUMN-PURITY-HALVINGS"
+"""The row of ``defaults.csv`` that gives how many times the column step's ramp of the
+purity goal may halve its step where a step does not converge (amendment 89, 89.3, item
+3; ``column_step``'s ``_ramp_steps``)."""
+
+RUN_ROWS = frozenset({CALLS_PER_PART, PURITY_STEPS, PURITY_HALVINGS})
 """The rows of ``defaults.csv`` that set the run and are no value of a flowsheet: no
 model's prompt shows them (amendment 34, 34.2, item 4; the ramp's steps are how the
 column step runs, not a value of the column)."""
@@ -584,6 +589,25 @@ def purity_steps(defaults: Mapping[str, DefaultRow]) -> int:
     if value is None or not float(value).is_integer() or value < 1:
         raise ValueError(
             f"defaults.csv row {PURITY_STEPS} must be a whole number of at least 1,"
+            f" not {value!r}"
+        )
+    return int(value)
+
+
+def purity_halvings(defaults: Mapping[str, DefaultRow]) -> int:
+    """The row ``COLUMN-PURITY-HALVINGS``: a whole number of at least 0. Any other
+    value, or no row, is :class:`ValueError`; the stage reads it with ``defaults.csv``,
+    before its session, as it reads ``COLUMN-PURITY-STEPS``."""
+    row = defaults.get(PURITY_HALVINGS)
+    if row is None:
+        raise ValueError(
+            f"defaults.csv has no row {PURITY_HALVINGS}: it must be a whole number of"
+            " at least 0"
+        )
+    value = row.value
+    if value is None or not float(value).is_integer() or value < 0:
+        raise ValueError(
+            f"defaults.csv row {PURITY_HALVINGS} must be a whole number of at least 0,"
             f" not {value!r}"
         )
     return int(value)

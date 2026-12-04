@@ -405,3 +405,6 @@ def _pinned_config(monkeypatch):
     monkeypatch.setattr(config, "LLM_REASONING_EFFORT", "medium")
     monkeypatch.setattr(config, "IMAGE_DETAIL", "high")
     monkeypatch.setattr(config, "PYTHON_EXECUTABLE", "")
+    # a development try's pool of model calls (spec_loop.free_rounds.CALL_LIMIT_ENV,
+    # amendment 96, 96.4): never taken from the shell or .env that runs the tests
+    monkeypatch.delenv("S2S_LOOP_CALL_LIMIT", raising=False)

@@ -890,6 +890,37 @@ def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
     assert world.objects["C-1 Column"].MaximumIterations == 10000
 
 
+def test_the_fixed_menus_cap_write_is_the_parts_last_action_not_its_result(tmp_path):
+    """Amendment 88, 88.3 (b): in a part with no raise of its own, the fixed menu's cap
+    write keeps the part's last result (``last``) but is its last action (``acted``), so
+    a test that needs its own call last can tell the two apart; the part's own action,
+    again after the reset, is both."""
+    world = _make(tmp_path, agent=None)
+    record = {"step": "made up", "met": True}
+    seen = []
+
+    def passed(last):
+        seen.append((last is record, world.engine.acted is last, world.engine.acted))
+        return False, {}
+
+    result = world.engine.run([fr.Part("round0", lambda: record, passed)])
+    assert not result.solved
+    # the action, the reset and the action again, the cap write
+    assert [s[:2] for s in seen] == [(True, True), (True, True), (True, False)]
+    assert seen[-1][2] is not None and seen[-1][2] is not record
+    assert world.objects["C-1 Column"].MaximumIterations == 10000
+
+
+def test_the_builders_reset_bullet_says_that_the_answer_names_the_checkpoint():
+    """Amendment 88, 88.3 (c): the bullet of ``reset`` in ``builder.md`` says that the
+    answer names the checkpoint in ``checkpoint``, and that an answer that names none,
+    or another one, is refused."""
+    text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
+    [bullet] = [line for line in text.splitlines() if line.startswith("- `reset`:")]
+    assert "your answer names it in `checkpoint`" in bullet
+    assert "an answer that names no checkpoint, or another one, is refused" in bullet
+
+
 def test_a_step_gives_its_own_error_and_sees_who_calls_it(tmp_path):
     world = _make(tmp_path, agent=None)
     seen = []
