@@ -775,7 +775,8 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
 
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
                "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent",
-               "volume_cap", "exit_levelled", "past_limit_bound", "converted_at_start")
+               "volume_cap", "exit_levelled", "past_limit_bound", "converted_at_start", "loop_bound", "loop_fell",
+               "held_short")
 
 
 class _UnsolvedBetween(h.StepFakeHysys):
@@ -2395,7 +2396,8 @@ def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = 
     """One bed built from ``volume`` with a budget of three trials, set back to ``volume`` and called in mode
     closed_loop with the default rows (or ``defaults``), no parameters (or ``params``) and the helpers' one reaction
     (or ``reactions``, in both calls), on the helpers' stand-in block, which gives no reads of the loop (or on
-    ``block_class``): the build's record, the closed loop's record and the call's releases."""
+    ``block_class``; a block with ``armed`` is armed before the call's start release): the build's record, the closed
+    loop's record and the call's releases."""
     reactions = reactions or [h.reaction()]
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
                        feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
@@ -2405,6 +2407,8 @@ def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = 
     assert built["error"] is None, built["error"]
     op = hysys.step_case.Flowsheet.Operations.items["Bed-A"]
     op.TubeLengthValue *= volume / op.volume  # the call finds the bed at ``volume``
+    if hasattr(block, "armed"):
+        block.armed = True  # a stand-in loop may fall from here on: in the call under test only
     block.hold()
     block.release()
     releases = hysys.step_releases
@@ -2418,19 +2422,25 @@ class _LoopBlock(h.FakeBlock):
     """The helpers' stand-in block with reads of the loop as B-S1's door keeps them (``LoggedBlock.loop_state()``: a
     copy of the reads after the block's last release, None before the first), carrying ``members`` (one entry per
     column of the loop and per Recycle, by the object's name, true, false or null; amendment 117, 117.4, item 2, until
-    B-S1 names the entries): here one Recycle that reads ``member`` after every release. Stand-in reads, not HYSYS
+    B-S1 names the entries): here one Recycle that reads ``member`` after every release, or false where the loop has
+    fallen. Once ``armed`` (``_closed_from`` arms it before the call's start release), the loop falls after a release
+    that leaves the bed above ``falls_above`` (m3) and, with ``sticky``, stays fallen. Stand-in reads, not HYSYS
     results."""
 
     member: bool | None = True
+    falls_above, sticky = math.inf, False
 
     def __init__(self, hysys) -> None:
         super().__init__(hysys)
-        self.last = None
+        self.armed, self.fallen, self.last = False, False, None
 
     def release(self):
         out = super().release()
+        above = (self.armed and math.isfinite(self.falls_above)
+                 and self.hysys.step_case.Flowsheet.Operations.items["Bed-A"].volume > self.falls_above)
+        self.fallen = self.armed and ((self.fallen and self.sticky) or above)
         self.last = {"label": "fake", "hold": self.holds, "column": None, "recycles": [], "seconds": 0.0,
-                     "members": {"Rec-A": self.member}}
+                     "members": {"Rec-A": False if self.fallen else self.member}}
         return out
 
     def loop_state(self):
@@ -3226,3 +3236,282 @@ def test_the_stated_limits_of_n6_on_slow_climbs(rise0, per, light, passes, why, 
     [bed] = result["beds"]
     assert len(result["passes"]) == passes and result["settled"] and bed["met"] and bed["short_of_band"] == why
     assert math.isclose(_k(bed["volume_m3"]), k_kept, abs_tol=1e-9) and n == releases
+
+
+# -- the guard on a whole loop (X1 as amended in amendment 115, 115.4; X2; X3 of the panel's page of 4 Dec; the advising
+# session's word of 16:58 UTC on 4 Dec) --------------------------------------------------------------------------------
+
+
+class _FallsAbove(_LoopBlock):
+    """The loop falls where the bed's volume lies above 2**0.45 times 64 m3. Stand-in reads, not HYSYS results."""
+
+    falls_above = V0 * 2.0**0.45
+
+
+class _FallsAndStays(_FallsAbove):
+    """As ``_FallsAbove``, but the loop once fallen stays fallen: no write-back makes it whole again."""
+
+    sticky = True
+
+
+class _FallsOnce(_LoopBlock):
+    """The loop falls after the armed release numbered ``fall_on`` alone (the call's start release is the first) and
+    reads whole after every other. Stand-in reads, not HYSYS results."""
+
+    fall_on = 7
+
+    def __init__(self, hysys) -> None:
+        super().__init__(hysys)
+        self.armed_releases = 0
+
+    def release(self):
+        out = super().release()
+        if self.armed:
+            self.armed_releases += 1
+            if self.armed_releases == self.fall_on:
+                self.last["members"] = {"Rec-A": False}
+        return out
+
+
+class _GuardClimb(_Shaped):
+    """The exit rises by 4 K at each doubling from 390 C at 64 m3, its base component half converted: under a limit of
+    400 C its band (398 to 400 C) lies 2 to 2.5 doublings above. Stand-in numbers, not HYSYS results."""
+
+    def shape(self, V):
+        return 0.5, 90.0 + 4.0 * _k(V)
+
+
+def test_a_guard_on_a_loop_that_stays_whole_changes_no_trial_and_adds_its_fields() -> None:
+    """X1: with the guard on and the loop whole after every release, the search is the one without the guard (eighth,
+    quarter and half doublings, a doubling, then the secant's 0.375 of a doubling to 399 C, in band: five releases),
+    each trial's row reads ``loop_whole`` true, and the record adds the guard's fields with no fall. Without the guard
+    (absent, or false on a block whose loop would fall) the record is the same, with none of those fields."""
+    _b0, off, n_off = _closed_from(_GuardClimb, V0)
+    _b1, on, n_on = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
+    _b2, unguarded, n_un = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: False}, block_class=_FallsAbove)
+    assert n_off == n_on == n_un == 5 and unguarded["result"] == off["result"] and "loop" not in off["result"]
+    [bed_off], [bed] = off["result"]["beds"], on["result"]["beds"]
+    assert not set(rs.GUARD_FIELDS) & set(bed_off) and not any("loop_whole" in t for t in bed_off["trials"])
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.375, 0.875, 1.875, 2.25])
+    assert [{k: v for k, v in t.items() if k != "loop_whole"} for t in bed["trials"]] == bed_off["trials"]
+    assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, True, True, True]
+    assert bed["search_end"] == "in_band" and bed["met"] and on["result"]["settled"]
+    assert {key: bed[key] for key in rs.GUARD_FIELDS} == dict.fromkeys(rs.GUARD_FIELDS)
+    assert on["result"]["loop"] == {"guard": True, "end": "whole", "falls": 0, "write_backs": 0,
+                                    "at_end": on["result"]["loop"]["at_end"]}
+    assert on["result"]["loop"]["at_end"]["members"] == {"Rec-A": True}
+
+
+def test_a_guarded_bed_whose_move_fells_the_loop_is_written_back_and_bound() -> None:
+    """X1 as amended in amendment 115, 115.4, with the word of 16:58 UTC on 4 Dec, item 2: the third trial (half a
+    doubling, to 2**0.875 times the start) fells the loop. It enters no test; the bed's last whole length (2**0.375
+    times the start) is written back, the loop reads whole again, and the search ends ``loop_bound``: the bed stands
+    there, not met, its record holds the trial that fell, the loop's two reads and its move ceiling, half the move that
+    fell (a quarter of a doubling). The next pass reads it and writes nothing, so the passes end ``no_bed_moved``: four
+    releases, two of them beyond a search that the fall cut short (the fallen trial and the write-back), and the bed
+    reported off its band."""
+    _built, record, releases = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_FallsAbove)
+    result = record["result"]
+    [bed] = result["beds"]
+    assert bed["search_end"] == rs.LOOP_BOUND and not bed["met"] and not bed["sizing_met"]
+    assert bed["short_of_band"] is None and not record["ok"]
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.375, 0.875, 0.375, 0.375])
+    assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, False, True, None]
+    assert [t["pass"] for t in bed["trials"]] == [1, 1, 1, 1, 1, 2] and releases == 4
+    fell = bed["fell_at"]
+    assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 3, None)
+    assert fell["move_doublings"] == pytest.approx(0.5)
+    assert fell["length_m"] == pytest.approx(bed["trials"][3]["length_m"])
+    assert bed["restored"] is True and bed["last_whole_length_m"] == pytest.approx(bed["trials"][2]["length_m"])
+    assert bed["move_ceiling_doublings"] == pytest.approx(0.25)
+    assert bed["loop_reads"]["fell"]["members"] == {"Rec-A": False}
+    assert bed["loop_reads"]["after_write_back"]["members"] == {"Rec-A": True}
+    assert [p["off"] for p in result["passes"]] == [["Bed-A"], ["Bed-A"]]
+    assert [p["beds"][0]["search_end"] for p in result["passes"]] == [rs.LOOP_BOUND, rs.LOOP_BOUND]
+    assert result["passes_end"] == "no_bed_moved" and not result["settled"] and not result["met"]
+    assert result["loop"] == {"guard": True, "end": "whole", "falls": 1, "write_backs": 1,
+                              "at_end": bed["loop_reads"]["after_write_back"]}
+
+
+def test_a_guarded_bed_whose_write_back_leaves_the_loop_fallen_ends_the_call_with_no_more_writes() -> None:
+    """X1 as amended: as above, but the loop stays fallen after the write-back, so the bed's search ends ``loop_fell``
+    and so do the passes, at once: nothing more is written (four releases), no bed is met, and the error is None."""
+    _built, record, releases = _closed_from(_GuardClimb, V0, params={rs.GUARD_KEY: True}, block_class=_FallsAndStays)
+    result = record["result"]
+    [bed] = result["beds"]
+    assert bed["search_end"] == rs.LOOP_FELL and bed["restored"] is False and not bed["met"] and not bed["sizing_met"]
+    assert releases == 4 and len(result["passes"]) == 1 and result["passes_end"] == rs.LOOP_FELL
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.375, 0.875, 0.375])
+    assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, False, False]
+    assert result["loop"]["end"] == rs.LOOP_FELL and result["loop"]["falls"] == 1 and not result["met"]
+    assert result["loop"]["at_end"]["members"] == {"Rec-A": False}
+    assert result["passes"][0]["off"] == ["Bed-A"] and not result["settled"] and record["error"] is None
+
+
+def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_and_bound() -> None:
+    """X1 as amended: the write of the kept length after a search is guarded like any trial. The falling exit's search
+    ends two steps no closer at 2**2.875 times its start, and the write of its kept length, its start, fells the loop
+    (the stand-in's seventh armed release). The bed's last whole length, 2**2.875 times its start, is written back and
+    the loop reads whole again, so the bed ends ``loop_bound`` there, not met; its record names the search's end
+    before the fall and the move that fell (2.875 doublings), and its ceiling stays one doubling (half the move is
+    more). The next pass reads it and writes nothing: seven releases, ``no_bed_moved`` after two passes."""
+    _built, record, releases = _closed_from(_Falling, V0, params={rs.GUARD_KEY: True}, block_class=_FallsOnce)
+    result = record["result"]
+    [bed] = result["beds"]
+    assert bed["search_end"] == rs.LOOP_BOUND and not bed["met"] and bed["restored"] is True
+    ladder = [0.0, 0.125, 0.375, 0.875, 1.875, 2.875, 0.0, 2.875, 2.875]
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx(ladder, abs=1e-9)
+    assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, True, True, True, False, True, None]
+    fell = bed["fell_at"]
+    assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 6, "two_steps_no_closer")
+    assert fell["move_doublings"] == pytest.approx(2.875) and bed["move_ceiling_doublings"] == 1.0
+    assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
+
+
+def test_a_guarded_call_on_a_block_that_gives_no_reads_of_the_loop_stops_before_any_write() -> None:
+    """X1 (the review of the guard, low 4): with the guard on, a block with no ``loop_state()`` (the helpers' stand-in
+    block) could judge no trial, so the call stops at its start, before any read, write or release, naming the key."""
+    hysys = _GuardClimb(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
+                        feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    block = h.FakeBlock(hysys)
+    built = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], _given(V0, trial_budget=3), limits=(limit(400.0),))
+    assert built["error"] is None, built["error"]
+    releases, entries = hysys.step_releases, len(block.log)
+    record = rs.run(block, h.d0_record(ONE_BED), [h.reaction()], {rs.GUARD_KEY: True}, limits=(limit(400.0),),
+                    mode="closed_loop")
+    error = record["error"]
+    assert error["class"] == "stop" and any(p.startswith(rs.GUARD_KEY) for p in error["problems"])
+    assert error["case_changed"] is False and record["result"] is None
+    assert hysys.step_releases == releases and len(block.log) == entries
+
+
+@pytest.mark.parametrize(("params", "block_class"), [
+    ({rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}, _LoopBlock),
+    ({rs.CEILING_KEY: {"Bed-A": 0.25}}, None),
+])
+def test_a_move_ceiling_given_for_a_bed_clips_each_step_of_its_search_with_or_without_the_guard(
+        params, block_class) -> None:
+    """X2: the caller gives the bed a ceiling of a quarter of a doubling, with the guard or without it (each key acts on
+    its own). The search's first step (an eighth) lies within it; every later step is clipped to it, so the exit climbs
+    1 K per step to 398.5 C, in band, at 2**2.125 times the start: nine releases, where the same search without the
+    ceiling takes five."""
+    _built, record, releases = _closed_from(_GuardClimb, V0, params=params, block_class=block_class)
+    [bed] = record["result"]["beds"]
+    assert bed["search_end"] == "in_band" and bed["met"] and releases == 9
+    ladder = [0.0, 0.125] + [0.125 + 0.25 * i for i in range(1, 9)]
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx(ladder, abs=1e-9)
+    if rs.GUARD_KEY in params:
+        assert bed["move_ceiling_doublings"] == 0.25 and bed["fell_at"] is None
+    else:
+        assert not set(rs.GUARD_FIELDS) & set(bed) and "loop" not in record["result"]
+
+
+def test_the_move_ceiling_clips_the_reach_and_the_secant_step_of_the_search() -> None:
+    """X2: on an exit that climbs 4 K per doubling from 9 K short of the band's centre, the search with a ceiling of a
+    quarter of a doubling steps an eighth, then a quarter at every step (the reach and the secant step asked for more),
+    and its budget of six ends it; without the ceiling it reaches the band in five steps."""
+    tried = []
+
+    def trial(x):
+        tried.append(x)
+        return -9.0 + 4.0 * math.log2(x)
+
+    assert rs._search(trial, 1.0, -9.0, 1.0, 6, first_step=0.125, ceiling=0.25) == "trial_budget_used"
+    assert [math.log2(x) for x in tried] == pytest.approx([0.125, 0.375, 0.625, 0.875, 1.125, 1.375])
+    tried.clear()
+    assert rs._search(trial, 1.0, -9.0, 1.0, 6, first_step=0.125) == "in_band"
+    assert [math.log2(x) for x in tried] == pytest.approx([0.125, 0.375, 0.875, 1.875, 2.25])
+
+
+def test_under_a_ceiling_below_a_doubling_n6_counts_each_full_doubling_moved() -> None:
+    """The review of the guard, medium 1: under a ceiling below one doubling no step is a full doubling, so N6 counts at
+    each doubling moved. On a flat exit 9 K short of the band's centre the search steps an eighth, a quarter, a half,
+    then half a doubling at a time; its steps add up to a doubling at 2**1.375 and again at 2**2.375 times the start,
+    neither closer, so it ends two steps no closer after six trials (without the count it would run to its budget).
+    An exit that climbs 2 K per doubling under a ceiling of a quarter gains more than BED-SIZE-TOL-K at each count and
+    reaches its band at 2**4.125 times the start (17 trials)."""
+    tried = []
+
+    def flat(x):
+        tried.append(x)
+        return -9.0
+
+    assert rs._search(flat, 1.0, -9.0, 1.0, 45, first_step=0.125, ceiling=0.5) == "two_steps_no_closer"
+    assert [math.log2(x) for x in tried] == pytest.approx([0.125, 0.375, 0.875, 1.375, 1.875, 2.375])
+    tried.clear()
+
+    def climb(x):
+        tried.append(x)
+        return -9.0 + 2.0 * math.log2(x)
+
+    assert rs._search(climb, 1.0, -9.0, 1.0, 45, first_step=0.125, ceiling=0.25) == "in_band"
+    assert len(tried) == 17 and math.log2(tried[-1]) == pytest.approx(4.125)
+
+
+PREVIOUS = {"volume_m3": V0, "outlet_temperature_C": 396.0, "conversion": 0.5, "short_of_band": "exit_no_closer"}
+"""The bed of ``_SlowClimb`` as a call met it short of its band at its start (64 m3, 396 C, half converted)."""
+
+
+@pytest.mark.parametrize(("then", "held"), [
+    (PREVIOUS, True),  # the same state: held, no write
+    ({**PREVIOUS, "met": True}, True),  # that call reported it met
+    ({**PREVIOUS, "outlet_temperature_C": 394.5}, False),  # its exit moved by more than BED-SIZE-TOL-K since
+    ({**PREVIOUS, "conversion": 0.6}, False),  # its conversion fell by more than 1 - BED-CONV-FULL since
+    ({**PREVIOUS, "short_of_band": rs.USED_UP}, False),  # met as used up: no search ran there
+    ({**PREVIOUS, "volume_m3": V0 * 1.01}, False),  # another volume
+    ({**PREVIOUS, "met": False}, False),  # that call reported it off its band
+    (None, False),  # nothing given for the bed
+])
+def test_x3_a_bed_met_short_that_reads_as_the_last_call_left_it_is_held_with_no_write(then, held) -> None:
+    """X3 of the panel's page of 4 Dec (the word of 16:58 UTC on 4 Dec, item 3), here without the guard (each key acts
+    on its own): the caller gives the bed as the last call left it, met short of its band. Where the bed reads the same
+    (its volume, its exit within BED-SIZE-TOL-K, its conversion lower by at most 1 - BED-CONV-FULL, its exit and its
+    inlet short), it is met short again for the same reason with no write (``held_short``); otherwise, or where that
+    call reported it off its band, its search runs as without it (six releases, met short at its start)."""
+    _built, record, releases = _closed_from(_SlowClimb, V0, params={rs.PREVIOUS_KEY: {"Bed-A": then}})
+    [bed] = record["result"]["beds"]
+    assert bed["met"] and bed["sizing_met"] and bed["short_of_band"] == "exit_no_closer" and record["result"]["settled"]
+    if held:
+        assert bed["search_end"] == rs.HELD_SHORT and releases == 0 and len(bed["trials"]) == 1
+    else:
+        assert bed["search_end"] != rs.HELD_SHORT and releases == 6
+
+
+@pytest.mark.parametrize(("params", "part"), [
+    ({rs.GUARD_KEY: "yes"}, "loop_guard: not true or false"),
+    ({rs.CEILING_KEY: {"Bed-A": 2.0}}, "move_ceiling_doublings.Bed-A: not a number from 2**-H to 1"),
+    ({rs.CEILING_KEY: {"Bed-A": 2.0**-7}}, "move_ceiling_doublings.Bed-A: not a number from 2**-H to 1"),
+    ({rs.CEILING_KEY: {"Bed-Z": 0.5}}, "move_ceiling_doublings.Bed-Z: not a plug-flow bed"),
+    ({rs.CEILING_KEY: [0.5]}, "move_ceiling_doublings: not an object"),
+    ({rs.PREVIOUS_KEY: {"Bed-A": {"volume_m3": 0.0}}}, "previous.Bed-A.volume_m3: not a number above 0"),
+    ({rs.PREVIOUS_KEY: {"Bed-A": {"short_of_band": "why_not"}}}, "previous.Bed-A.short_of_band: not None and not one"),
+    ({rs.PREVIOUS_KEY: {"Bed-A": 3}}, "previous.Bed-A: not an object"),
+    ({rs.PREVIOUS_KEY: {"Bed-A": {"met": "yes"}}}, "previous.Bed-A.met: not true or false"),
+])
+def test_check_params_names_a_bad_key_of_the_guard_and_mode_build_takes_none(params, part) -> None:
+    """X2: the caller's three keys of the guard, with their type checks, in mode closed_loop only."""
+    d0, reactions = h.d0_record(ONE_BED), [h.reaction()]
+    problems = rs.check_params(params, d0, reactions, mode="closed_loop")
+    assert any(part in p for p in problems), problems
+    assert any("unknown key" in p for p in rs.check_params(params, d0, reactions, mode="build"))
+    good = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 2.0**-6}, rs.PREVIOUS_KEY: {"Bed-A": None}}
+    assert rs.check_params(good, d0, reactions, mode="closed_loop") == []
+
+
+@pytest.mark.parametrize("value", ["6.5", "-1", "30", "x", "nan"])
+def test_the_halvings_row_is_a_whole_number_from_0_to_29_read_only_with_the_guard_or_a_ceiling(value) -> None:
+    """X2: the row BED-LOOP-HALVINGS-MAX holds 6, a placeholder; any value that is not a whole number from 0 to 29 is a
+    named stop, which check_params names in mode closed_loop where the guard is on or a ceiling is given, and nowhere
+    else (a call that needs no floor reads no row of it)."""
+    rows = rs.load_defaults()
+    assert rs._halvings(rows) == 6 and rs.HALVINGS_MAX == 29
+    assert rs._halvings({**rows, rs.HALVINGS_ROW: {**rows[rs.HALVINGS_ROW], "value": "29"}}) == 29
+    bad = {**rows, rs.HALVINGS_ROW: {**rows[rs.HALVINGS_ROW], "value": value}}
+    with pytest.raises(rs.ReactionStepError, match=rs.HALVINGS_ROW):
+        rs._halvings(bad)
+    d0, reactions = h.d0_record(ONE_BED), [h.reaction()]
+    for params in ({rs.GUARD_KEY: True}, {rs.CEILING_KEY: {"Bed-A": 0.5}}):
+        problems = rs.check_params(params, d0, reactions, mode="closed_loop", defaults=bad)
+        assert any(rs.HALVINGS_ROW in p for p in problems), (params, problems)
+    for params, mode in (({}, "closed_loop"), ({rs.GUARD_KEY: False}, "closed_loop"), ({}, "build")):
+        assert not any(rs.HALVINGS_ROW in p for p in rs.check_params(params, d0, reactions, mode=mode, defaults=bad))
