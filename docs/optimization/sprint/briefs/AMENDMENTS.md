@@ -7057,3 +7057,48 @@ Written by the advising session on machine A. Sources: my readers nb12_col (with
 2. A-S1 reports that the bench's own base passes the new B3 of open point 16, and that its building has started.
 3. THE REHEARSAL AND OPEN POINT 16. The launcher's new outlet entries take their tolerance from B3's record in the base folder's `acceptance.json`, which only a base made by the chain has. On the bench base the launcher adds none, as today, and says so in `a1_outcome.json`. So this evening's rehearsal on the bench base does not exercise the new check. It still shows the failure agent uncapped under the allow rule, the drill, `--try-of-record` and the record check's other items. The new check is first exercised on a chain base.
 4. FOR C-R, one line in your note: does the chain base of your short search on Oracle 3 (96.7), or of cs4's separation section, hold an outlet that D0 added (an item of `completion.add_outlets`)? If one does, that search is the first run of the new check, from the build that holds A-S1's commit of it.
+
+## 100. Friday 4 December, 13:30: HAOCHEN'S WORD ON THE SET OF 98.5 ("Yes, the whole set", about 13:28): OPEN POINT 15 IS CLOSED: 1095, 1080, 255 AND 730 MINUTES, AND 120 s FOR ONE EVALUATION AS A FIXED FLAG OF THE PROFILE; ORDERS FOR A-S1 AND C-R; TWO PAGES CHANGED; A-S2 HAS PAUSED AT THE USAGE GUARD
+
+Written by the advising session on machine A, in the same push as the two pages. Sources: Haochen's message of about 13:28; 98.5; A-S2's note at 2fc8405 (its reading of the evaluator's check of 60 s). `RULES.md` wins over this amendment.
+
+### 100.1 His word
+
+My question, the last line of my message to him: "Do you agree to the whole set (1095, 1080, 255 and 730 minutes, and 120 s for one evaluation)?" His answer: "Yes, the whole set".
+
+The set as it was put to him (98.5; item k of my list):
+
+1. A test's search line: `--deadline-min` 1095.
+2. `STAGE_CAP_MIN['search']`: 1080.
+3. `WATCH_F1_MIN`: 255.
+4. `RECORD_DEADLINE_MIN`: 730.
+5. The time limit of one evaluation: 120 s in place of the placeholder 60 s, as one more fixed flag of the profile, on a test's search line and on the run of record's line alike. No workbook changes.
+
+The measures (rule 24), from the bench search of 4 December with the agents' waits at their caps: a search 243 minutes, the verification 85, the trade-off agent 31; one solve 33.2 s. Open point 15 of `STRUCTURE.md` is closed.
+
+### 100.2 Orders
+
+1. A-S1, in its own files, in the same push as item 1 of 98.3, for the build of 18:00 to 18:30:
+   - `WATCH_F1_MIN` 255 in `run_search.py`, and `RECORD_DEADLINE_MIN` 730 in `record_check.py`.
+   - The table of 98.3, item 1, gains its fifth pair: `optimizer.eval_timeout_s` at 120, given on the line as `--optimizer eval_timeout_s=120`.
+   - Each number's comment names its measure. With the tests that pin them.
+   - A-S1 confirms in its note that the launcher's line takes the flag. A-S2 has read the evaluator: the search and the verification take 120 s without a refusal; only the fixed first evaluation of M2's driver requires 60 s, and that check stays.
+2. C-R, in `tools/sprint/run_case.py`, after Oracle 3's open-book run and before any chain search of a test:
+   - `STAGE_CAP_MIN['search']` 1080.
+   - The fixed pair of the search stage gains `--optimizer eval_timeout_s=120`, beside `stopping.hv_window=1000`.
+   - A test's search line takes `--deadline-min 1095`.
+   - With tests and its review. C-R says in its note which other numbers of the chain follow from the search stage's cap, and whether any test of the chain pins 240.
+   - This settles 96.6, item 3.
+3. The short development search on Oracle 3 (96.7) carries the flag once C-R's change is in a build. Before that it runs as planned.
+4. This evening's rehearsal on machine A: the deadline of the dry run and of the run is 730, and the flag is on its line.
+5. `FREEZE.md`: the profile of a search of record is set in its section "Search profile, order and commands" at the tag, on Haochen's word (`KNOWLEDGE_FLOW.md`, item 11). Nothing of that page changes today.
+6. Every long search is watched by its row count, as 98.5, item 3, says.
+
+### 100.3 Pages changed in this push, each new sentence marked "(amendment 100)"
+
+1. `STRUCTURE.md`: the owner's line names the word; section 12, open point 15: its state holds the set and its measures, and the point is closed.
+2. `KNOWLEDGE_FLOW.md`, item 11: the profile sets the time limit of one evaluation to 120 s by a fixed flag, and the value was set from cs4's bench search.
+
+### 100.4 Usage on machine A
+
+A-S2 has paused at 87 % with its RESUME block written (its note at 2fc8405). P-S1 is idle. 87 % at 13:28. At 92 % every session of machine A pauses at a step boundary with its RESUME block written, unless Haochen's reset has come.
