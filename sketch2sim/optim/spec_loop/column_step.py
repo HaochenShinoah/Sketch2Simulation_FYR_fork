@@ -526,6 +526,31 @@ def _start_half(
     return column_state(lookup, case), 1, every
 
 
+NOT_WRITTEN_BY_FINAL = ("start_pair", "start_goals", "condenser_temperature_C")
+"""The values of a call that the step's final half does not write: it runs the column
+from where it stands (:func:`run`, ``half`` ``final``)."""
+FINAL_HALF_WRITES = (
+    "the final half writes only the call's cap and the switch to the final pair, with"
+    " the sheet's purity as its goal, and runs the column from where it stands: these"
+    " values of the call were not written"
+)
+
+
+def not_written_by_final(params: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The values of a call that the final half does not write, by name, with why
+    (:data:`FINAL_HALF_WRITES`); None when the call gives none of them. The step's
+    result carries it as ``not_written``, so that the builder sees that such a call
+    moves only the pair and the cap (request 13, item (3); amendment 80, 80.3, item
+    2): in the third try 37 calls gave start goals and a condenser temperature that
+    this half never wrote."""
+    names = [
+        name
+        for name in NOT_WRITTEN_BY_FINAL
+        if params.get(name) is not None and params.get(name) not in ({}, [], "")
+    ]
+    return {"names": names, "why": FINAL_HALF_WRITES} if names else None
+
+
 def run(
     door: Door,
     session: Any,
@@ -569,7 +594,9 @@ def run(
     ``start``, the start pair and one run, never the switch (part ``column_start`` of
     the long order); ``final``, on the column as part ``column_start`` left it: the
     call's cap with the solver free, the switch to the final pair with the sheet's
-    purity, one run (part ``column_final``); no reset and no start goal written again.
+    purity, one run (part ``column_final``); no reset and no start goal written again,
+    and its result names under ``not_written`` the values of the call that it did not
+    write (:func:`not_written_by_final`), whether the half converged or stopped.
     ``result.runs`` counts this call's runs. Another value raises :class:`ValueError`
     before any call."""
     from .stage import LoopStop, stop_on_failed
@@ -715,6 +742,10 @@ def run(
             "text": str(error),
             "fatal": False,
         }
+    # a refused call returned above, before any write
+    skipped = not_written_by_final(params) if half == "final" else None
+    if skipped is not None:
+        record["result"] = {**(record["result"] or {}), "not_written": skipped}
     record["seconds"] = round(clock() - begun, 3)
     last_seq = door.seq
     record["write_seq"] = [first_seq, last_seq] if last_seq >= first_seq else None

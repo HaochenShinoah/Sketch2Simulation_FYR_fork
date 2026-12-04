@@ -156,7 +156,7 @@ from .loop import (
     wanted_specs,
 )
 from .proposals import Proposal, check_proposal
-from .status import UnsolvedReport, make_lookup, read_status
+from .status import CasePlan, Lookup, UnsolvedReport, make_lookup, read_status
 from .templates import (
     TEMPLATES,
     calls_per_part,
@@ -254,7 +254,8 @@ class RoundDeadlines:
     the round's calls run under: ``write_s``, one write or block of the door (the release,
     ``release_deadline_s``, then the read-backs, ``writer.READ_BACK_S``); ``io_s``, one save,
     close or open (:data:`OPEN_S`); ``steps``, the longest step that a free round may call
-    in each part; ``actions``, each part's own action. A free round makes one action (a
+    in each part; ``actions``, each part's own action, which a part runs first (kind
+    ``fixed``; amendment 76, 76.4, item 2 (d)). A free round makes one action (a
     write, a cap, a step or a reset); the fixed menu resets and runs the part's action, or
     raises a cap (a write, or the part's own raise, which is no longer than a reset and the
     action); a passed part then saves its checkpoint. A sum of the deadlines of single
@@ -270,7 +271,9 @@ class RoundDeadlines:
     def __call__(self, part: str, kind: str) -> float:
         reset = 2 * self.io_s  # a reset's close and open
         action = self.actions.get(part, 0.0)
-        if kind == "reset_and_run":
+        if kind == "fixed":  # the part's own action, before any round (76.4, 2 (d))
+            work = action
+        elif kind == "reset_and_run":
             work = reset + action
         elif kind == "raise_cap_once":
             work = max(self.write_s, reset + action)
@@ -1013,6 +1016,28 @@ def basis_errors(case_basis: Any) -> tuple[type[BaseException], ...]:
     return (error,) if isinstance(error, type) and issubclass(error, Exception) else ()
 
 
+COLUMN_FEED_UNKNOWN = "column_feed_unknown"
+"""The code of the column step's record when the column feed is not known as a column part
+starts: the part fails with it, and the free rounds (or the fixed menu) take the part
+(amendment 74, 74.6, item 1); it once ended the stage as a named stop."""
+
+NOT_SOLVED_AT_SAVE = "not_solved_at_save"
+"""The stop reason when every part passed but the case's own status does not read solved
+just before ``built.hsc`` would be saved (amendment 74, 74.6, item 1)."""
+
+
+def unsolved_at_save(lookup: Lookup, plan: CasePlan) -> dict[str, Any] | None:
+    """The case's own status, read just before ``built.hsc`` is saved: None when it reads
+    solved (every stream known, every column converged with no degree of freedom left),
+    else what it read, or the read's error (amendment 74, 74.6, item 1: the parts' pass
+    tests alone do not show that)."""
+    try:
+        report = read_status(lookup, plan)
+    except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
+        return {"read_error": f"{type(error).__name__}: {error}"}
+    return None if report.solved else report.record()
+
+
 def tee_products(case: CaseObjects) -> dict[str, tuple[str, ...]]:
     """Each tee's products in the order of D0's record (``UnitObjects.products``), the
     order in which the fill and the builder are shown a tee's ``splits``: the door checks
@@ -1275,6 +1300,64 @@ def keys_of(
             " has no heavy key",
         )
     return component, heavier[0][1]
+
+
+HALF_HELP = {
+    "start": "puts the column on the start pair and the start goals of this call and"
+    " runs it: a way back to an easy pair",
+    "final": "switches the column to the final pair from where it stands",
+    "both": "puts the column on the start pair and the start goals of this call, runs"
+    " it and, once it has converged, switches it to the final pair and runs it again:"
+    " a way back to an easy pair that ends on the final pair",
+}
+"""What the builder's prompt shows of each half of step ``column`` where the step takes
+``half`` (:func:`column_halves_offered`; amendment 76, 76.4, item 2 (b))."""
+
+
+def column_halves_offered(order: Sequence[str]) -> dict[str, tuple[str, ...]]:
+    """The halves of step ``column`` that each part of the long order offers the builder
+    (``STRUCTURE.md`` 6.1 and 6.3): ``column_start`` its start half; each later part
+    before ``column_final`` the start half too, since the column stands on its start
+    pair until then; ``column_final`` and each part after it the final half and
+    ``both``, the final first (the half of a call that names none). So wherever the
+    column can stop converging after ``column_start``, a call can put it back on an easy
+    pair (amendment 76, 76.4, item 2 (b)). From ``column_final`` on that way back is
+    ``both``, which ends on the final pair, and never the start half alone: the parts
+    after ``column_final`` pass on a converged column, and a column left on its start
+    pair holds no purity (the review of ``b-s1-a74-6``, must-fix 1). The parts before
+    ``column_start`` offer none, and an order without ``column_start`` (the short one)
+    none here."""
+    if "column_start" not in order:
+        return {}
+    after = list(order[list(order).index("column_start") + 1 :])
+    final_at = after.index("column_final") if "column_final" in after else len(after)
+    offered: dict[str, tuple[str, ...]] = {"column_start": ("start",)}
+    for i, name in enumerate(after):
+        offered[name] = ("start",) if i < final_at else ("final", "both")
+    return offered
+
+
+def with_column(own: StepTable | None, column: StepTable) -> StepTable:
+    """A part's own steps (R-S1's) with step ``column`` beside them; the column's table
+    alone where the part has none."""
+    if own is None:
+        return column
+    return StepTable(
+        {**own.steps, **column.steps},
+        {**own.checks, **column.checks},
+        {**own.forms, **column.forms},
+        {**own.help, **column.help},
+    )
+
+
+def filled_top_pressure(proposals: Sequence[Proposal], column: str) -> float | None:
+    """The column's top pressure as round 0's fill gave it (its slot
+    ``<column>:top_pressure``), or None when the fill gave none: the start rule's
+    relative volatility is taken at it."""
+    return next(
+        (float(p.value) for p in proposals if p.slot == f"{column}:top_pressure"),
+        None,
+    )
 
 
 def _in_feed(fraction: Any) -> bool:
@@ -2492,6 +2575,37 @@ def run_loop_stage(
 
         def column_action(part: str = "column") -> Any:
             feed = case.plan.unit(case.column).feeds
+
+            def cannot_start(
+                code: str, text: str, questions: Sequence[Mapping[str, Any]] = ()
+            ) -> Any:
+                # the column step cannot start on the rule: the part fails with a
+                # step record of that name, with what the status read, so that the
+                # free rounds (or the fixed menu) take the part, where this once
+                # ended the stage (amendment 74, 74.6, item 1; amendment 76, 76.4,
+                # item 2 (a)); the builder's own call of the step needs no rule
+                result: dict[str, Any] = {
+                    "feed": feed[0] if feed else None,
+                    "unsolved": read_status(lookup, case.plan).record(),
+                }
+                if questions:
+                    result["questions"] = [dict(q) for q in questions]
+                # the stop's own name in the run's log, beside its step record (the
+                # review of b-s1-a74-6, should-fix 3)
+                log(
+                    "column_cannot_start",
+                    {"part": part, "code": code, "feed": result["feed"]},
+                )
+                return rounds.note_step(
+                    "column",
+                    {},
+                    (result, False, {"class": "stop", "code": code, "text": text}),
+                    by="rule",
+                    call_id=None,
+                    write_seq=None,
+                    seconds=0.0,
+                )
+
             flow, z, feed_z = (
                 read_feed(lookup, feed[0], component, case.component_order)
                 if feed
@@ -2509,18 +2623,11 @@ def run_loop_stage(
             # the heavy key is taken among the feed's components (R35), so the feed's
             # fractions, one per component, are needed as much as its flow and z
             if flow is None or z is None or not feed_z:
-                report = read_status(lookup, case.plan)
-                raise LoopStop(
-                    "column_feed_unknown",
-                    "the column feed is not solved after round 0",
-                    [
-                        {
-                            "id": "q_column_feed",
-                            "about": label,
-                            "asked": "what leaves the upstream units unsolved",
-                            "unsolved": report.record(),
-                        }
-                    ],
+                return cannot_start(
+                    COLUMN_FEED_UNKNOWN,
+                    "the column feed is not known (its flow, its fraction of the"
+                    " product's component or its fractions): the column step cannot"
+                    " start; what leaves it unknown is upstream",
                 )
             # a product drawn at the bottom is the heavy key of start_rule's rule (H6),
             # on the feed's whole composition; a stop of that rule is named by its code
@@ -2532,18 +2639,16 @@ def run_loop_stage(
                     else keys_of(component, boiling, feed_z)
                 )
             except start_rule.StartRuleError as error:
-                raise start_rule_stop(label, component, error) from error
-            top = next(
-                (
-                    float(p.value)
-                    for p in first.proposals
-                    if p.slot == f"{label}:top_pressure"
-                ),
-                None,
-            )
+                stop = start_rule_stop(label, component, error)
+                return cannot_start(stop.code, str(stop), stop.questions)
+            except LoopStop as stop:  # no_heavy_key
+                return cannot_start(stop.code, str(stop), stop.questions)
+            top = filled_top_pressure(first.proposals, label)
             if top is None:
-                raise LoopStop(
-                    "no_top_pressure", "the column's top pressure is not filled"
+                return cannot_start(
+                    "no_top_pressure",
+                    "the column's top pressure is not filled, so the start rule has no"
+                    " relative volatility to start from",
                 )
             if case_basis is None:
                 # after round 0, written and read back: the start pair needs it
@@ -2590,10 +2695,11 @@ def run_loop_stage(
                 )
             except start_rule.StartRuleError as error:
                 # a ValueError too: caught before case_basis's errors (H6)
-                raise start_rule_stop(label, component, error) from error
+                stop = start_rule_stop(label, component, error)
+                return cannot_start(stop.code, str(stop), stop.questions)
             except (*basis_errors(case_basis), ValueError) as error:
                 # SeparationError, VolatilityError and their kind: review 3, should-fix 6
-                raise LoopStop(
+                return cannot_start(
                     "start_pair_basis",
                     f"the start pair cannot be computed: {type(error).__name__}: {error}",
                     [
@@ -2603,7 +2709,7 @@ def run_loop_stage(
                             "asked": "the column's separation (keys, purity, pressure)",
                         }
                     ],
-                ) from error
+                )
             # the bottom side's record names its own terms (H6): z_light and
             # x_distillate would name the heavy key's fraction and the bottoms' purity
             # wrongly
@@ -2656,7 +2762,9 @@ def run_loop_stage(
                 # round)
                 by_rule = rounds.calling.get("by") in ("rule", "fallback")
                 call_id = rounds.calling.get("call_id")
-                if half == "start":  # part column_final runs on what this call gives
+                # part column_final runs on what this call gives while the column stands
+                # on its start pair (start_params); half both puts it there too
+                if half in ("start", "both"):
                     start_call.update(
                         params=dict(params), pair=list(params.get("start_pair") or [])
                     )
@@ -2724,9 +2832,88 @@ def run_loop_stage(
                 {"column": column_step.flat_help(case, defaults)},
             )
 
+        def column_after(part: str, part_halves: tuple[str, ...]) -> StepTable:
+            """Step ``column`` in a part of the long order after ``column_start``
+            (amendment 76, 76.4, item 2 (b)): the builder's flat parameter ``half``
+            names the half, one of ``part_halves``, the first when it is left out. ``start``
+            puts the column on the start pair and goals that the call gives and runs it,
+            as in part ``column_start``; ``final`` switches it to the final pair from
+            where it stands, as part ``column_final``'s action does; ``both`` makes the
+            start half and, once the column has converged, the final half. Where
+            ``final`` is offered, a call's ``final_pair`` holds the purity (the review
+            of ``b-s1-a74-6``, must-fix 1)."""
+            calls = {half: column_call(half, part) for half in part_halves}
+            wrong = f"half is one of {list(part_halves)} in part {part}"
+            # from column_final on, every call ends on a pair that holds the purity
+            # (the review of b-s1-a74-6, must-fix 1)
+            no_purity = (
+                f"final_pair holds purity in part {part}: from column_final on the"
+                " column ends on the pair that holds the product's purity"
+            )
+
+            def without_half(params: Mapping[str, Any]) -> dict[str, Any]:
+                return {k: v for k, v in params.items() if k != "half"}
+
+            def own_problems(params: Mapping[str, Any]) -> list[str]:
+                problems = (
+                    [] if params.get("half", part_halves[0]) in calls else [wrong]
+                )
+                final = params.get("final_pair")
+                if (
+                    "final" in part_halves
+                    and isinstance(final, (list, tuple))
+                    and "purity" not in final
+                ):
+                    problems.append(no_purity)
+                return problems
+
+            def call(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool, Any]:
+                problems = own_problems(params)
+                if problems:
+                    return (
+                        {},
+                        False,
+                        {
+                            "class": "refused",
+                            "problems": problems,
+                            "case_changed": False,
+                        },
+                    )
+                return calls[params.get("half", part_halves[0])](without_half(params))
+
+            def check(params: Mapping[str, Any]) -> list[str]:
+                return own_problems(params) + column_check(without_half(params))
+
+            shown = dict(column_step.flat_help(case, defaults))
+            shown["half"] = {
+                "one of": list(part_halves),
+                "when left out": part_halves[0],
+                **{half: HALF_HELP[half] for half in part_halves},
+            }
+            return StepTable(
+                {"column": call},
+                {"column": check},
+                {"column": column_step.from_flat},
+                {"column": shown},
+            )
+
+        def start_params() -> dict[str, Any] | None:
+            # the start half's last call, only while the column stands on its pair: a
+            # call that failed, or that a reset took back, drives nothing (the review of
+            # b-s1-a74-6, should-fix 2); None sends the caller to the rule's parameters
+            given = start_call.get("params")
+            if not given:
+                return None
+            active = column_step.column_state(lookup, case).get("active_pair")
+            pair = start_call.get("pair") or []
+            if active is None or sorted(active) != sorted(pair):
+                return None
+            return dict(given)
+
         def column_final_action() -> Any:
-            # the final half on the parameters of the start half's last call
-            params = dict(start_call.get("params") or column_params)
+            # the final half on the parameters of the start half's last call where the
+            # column stands on its pair, else on the rule's
+            params = start_params() or dict(column_params)
             return rounds.call_step(
                 "column", params, "column_final", by="rule", call_id=None
             )
@@ -2734,7 +2921,7 @@ def run_loop_stage(
         def column_raise_cap(part: str = "column") -> Callable[[], Any]:
             def raise_cap() -> Any:
                 # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
-                given = start_call.get("params") if part == "column_final" else None
+                given = start_params() if part == "column_final" else None
                 if not (given or column_params):
                     return None
                 raised = {
@@ -2962,17 +3149,25 @@ def run_loop_stage(
 
         order = plan.parts
         # each part's own steps: R-S1's in theirs, the column's halves in the long
-        # order; round 0 and open_loop of the long order offer none (the short order
-        # offers step column, both halves, in each part of its own)
+        # order; round 0 and the parts before column_start offer no column step (the
+        # short order offers step column, both halves, in each part of its own); from
+        # column_start on each part of the long order offers step column beside its
+        # own: a way back to an easy pair (76.4, item 2 (b); column_halves_offered)
         part_steps = {
             name: r_s1_table(name)
             for name in order
             if name in step_calls.REACTION_PARTS
             or name.startswith(step_calls.RECYCLE_PART)
         }
-        if long:
-            part_steps["column_start"] = column_table("start", "column_start")
-            part_steps["column_final"] = column_table("final", "column_final")
+        r_s1_parts = frozenset(part_steps)
+        offered = column_halves_offered(order) if long else {}
+        for name, part_halves in offered.items():
+            if name == "column_start":  # its own table, as before
+                part_steps[name] = column_table("start", name)
+            else:
+                part_steps[name] = with_column(
+                    part_steps.get(name), column_after(name, part_halves)
+                )
         both = column_table("both", "column")
         default = StepTable({}) if long else both
         # each round's own HYSYS deadlines, by the same tables (24.8, item 1)
@@ -2980,8 +3175,9 @@ def run_loop_stage(
         halves = {"column_start": "start", "column_final": "final"}
 
         def step_s(name: str) -> float:
-            if name in halves:
-                return column_call_s(halves[name], write_s)
+            if name in offered:  # the longest half of step column it offers
+                longest = max(column_call_s(h, write_s) for h in offered[name])
+                return max(longest, write_s) if name in r_s1_parts else longest
             if name in part_steps:  # R-S1's step: one block of the door
                 return write_s
             return 0.0 if long else column_call_s("both", write_s)
@@ -3078,18 +3274,30 @@ def run_loop_stage(
                 "checkpoints": free.checkpoints,
             },
         )
-        if not free.solved:
+        if free.solved:
+            # every part passed its pass test; the case's own status must read solved
+            # too before built.hsc is saved (amendment 74, 74.6, item 1)
+            not_solved = unsolved_at_save(lookup, case.plan)
+            if not_solved is not None:
+                loop_result["solved"] = False
+                loop_result["stop_reason"] = NOT_SOLVED_AT_SAVE
+                loop_result["unsolved"] = not_solved
+        else:
             try:
                 loop_result["unsolved"] = read_status(lookup, case.plan).record()
             except Exception as error:  # noqa: BLE001 - HYSYS may be gone: recorded
                 loop_result["unsolved"] = {
                     "read_error": f"{type(error).__name__}: {error}"
                 }
+        if not loop_result["solved"]:
             loop_result["seconds"] = round(time.monotonic() - started, 3)
             _dump(out / "loop_result.json", loop_result)
             log(
                 "loop_unsolved",
-                {"stop_reason": free.stop_reason, "last_part": free.last_part},
+                {
+                    "stop_reason": loop_result["stop_reason"],
+                    "last_part": free.last_part,
+                },
             )
             return "unsolved"
         built = out / "built.hsc"

@@ -40,7 +40,9 @@ from sketch2sim.optim.hysys import HysysSession
 from sketch2sim.optim.settings import loader
 from sketch2sim.optim.spec_loop import __main__ as command
 from sketch2sim.optim.spec_loop import answers as fmt
-from sketch2sim.optim.spec_loop import d0_driver
+from sketch2sim.optim.spec_loop import d0_driver, start_rule
+from sketch2sim.optim.spec_loop import stage as loop_stage
+from sketch2sim.optim.spec_loop.status import UnsolvedReport
 
 from .fake_spec_flowsheet import FakeSpecFlowsheet
 from .standin_fork_build import (
@@ -810,14 +812,19 @@ def test_a_condenser_goal_hysys_does_not_know_ends_the_build_unsolved(tmp_path):
 
 def test_a_product_with_nothing_boiling_above_it_is_the_stop_no_heavy_key(tmp_path):
     """Rule: ``stage.keys_of``: the heavy key is the component that boils next above the
-    product's; when none boils above it, the start pair has no heavy key and the stage
-    stops by name, ``no_heavy_key``. Here the product of W3 is Beta, the heavier of the
-    two (70 C against Alpha's 20 C)."""
+    product's; when none boils above it, the start pair has no heavy key and the column
+    part fails with a step record named ``no_heavy_key`` (amendment 76, 76.4, item
+    2 (a); the stage once stopped by name). Here the product of W3 is Beta, the heavier
+    of the two (70 C against Alpha's 20 C)."""
     chain = neutral_chain(tmp_path, product="Beta")
     code, out = _run_loop(chain)
-    assert code == command.EXIT["named_stop"]
-    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
-    assert stop["stage"] == "loop" and stop["stop"] == "no_heavy_key"
+    assert code == command.EXIT["unsolved"]
+    assert not (chain.folder / "questions.json").exists()
+    steps = [
+        json.loads(p.read_text("utf-8")) for p in sorted((out / "steps").iterdir())
+    ]
+    column = [s for s in steps if s["step"] == "column"]
+    assert column and {s["error"]["code"] for s in column} == {"no_heavy_key"}
     # the stop comes in the column part, after round 0 and before the start pair
     assert not (out / "start_pair.json").exists()
     assert chain.basis.calls == []
@@ -967,3 +974,169 @@ def test_d0_arguments_choose_the_heaters_utility_by_its_outlet(
     column = arguments.columns["Q1"]
     assert [s["name"] for s in column["specs"]] == ["Alpha Purity", "Alpha Recovery"]
     assert (column["stages"], column["feed_stage"]) == (12, 6)
+
+
+def test_a_build_whose_status_does_not_read_solved_at_the_end_is_not_saved(
+    chain, monkeypatch
+):
+    """Rule (amendment 74, 74.6, item 1): every part passed, but the case's own status,
+    read just before the save, does not read solved: the build ends unsolved, with the
+    stop ``not_solved_at_save`` and what the status read, and no ``built.hsc``."""
+    seen = []
+
+    def not_solved(lookup, plan):
+        seen.append(plan)
+        return {"unknown_streams": ["a made-up stream"]}
+
+    monkeypatch.setattr(loop_stage, "unsolved_at_save", not_solved)
+    code, out = _run_loop(chain)
+    assert code == command.EXIT["unsolved"] and len(seen) == 1
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert (
+        not result["solved"] and result["stop_reason"] == loop_stage.NOT_SOLVED_AT_SAVE
+    )
+    assert result["unsolved"] == {"unknown_streams": ["a made-up stream"]}
+    assert not (out / "built.hsc").exists()
+    (end,) = _events(chain, "loop_end")
+    assert end["solved"] is True  # the parts' own view, kept in the event log
+
+
+def test_the_status_at_the_save_is_none_when_solved_else_what_it_read(monkeypatch):
+    """``stage.unsolved_at_save``: None on a status that reads solved; else the status's
+    record; a read that raises gives its error."""
+    solved = UnsolvedReport(
+        streams={"S1": {"temperature": True}},
+        columns={"C-1": {"converged": True, "degrees_of_freedom": 0}},
+    )
+    unknown = UnsolvedReport(streams={"S1": {"temperature": False}})
+    unconverged = UnsolvedReport(columns={"C-1": {"converged": False}})
+    for report, want in (
+        (solved, None),
+        (unknown, unknown.record()),
+        (unconverged, unconverged.record()),
+    ):
+        monkeypatch.setattr(loop_stage, "read_status", lambda lookup, plan, r=report: r)
+        assert loop_stage.unsolved_at_save(None, None) == want
+
+    def gone(lookup, plan):
+        raise RuntimeError("the server is gone")
+
+    monkeypatch.setattr(loop_stage, "read_status", gone)
+    assert loop_stage.unsolved_at_save(None, None) == {
+        "read_error": "RuntimeError: the server is gone"
+    }
+
+
+def test_a_column_feed_not_known_fails_the_column_part_by_its_name(chain, monkeypatch):
+    """Rule (amendment 74, 74.6, item 1): a column feed that is not known as the column
+    part starts no longer ends the stage with a named stop; the part fails with a step
+    record named ``column_feed_unknown``, which says what the status read, and the fixed
+    menu (the agents off) takes the part: the build ends unsolved."""
+    monkeypatch.setattr(
+        loop_stage, "read_feed", lambda *args, **kwargs: (None, None, {})
+    )
+    code, out = _run_loop(chain)
+    assert code == command.EXIT["unsolved"], _log(chain.folder)[-6:]
+    assert not (chain.folder / "questions.json").exists()
+    steps = [
+        json.loads(p.read_text("utf-8")) for p in sorted((out / "steps").iterdir())
+    ]
+    column = [s for s in steps if s["step"] == "column"]
+    assert column and all(
+        not s["ok"]
+        and s["error"]["class"] == "stop"
+        and s["error"]["code"] == loop_stage.COLUMN_FEED_UNKNOWN
+        and "unsolved" in s["result"]
+        for s in column
+    )
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert [r["action"] for r in rounds if r["part"] == "column"] == [
+        "fixed",
+        "reset_and_run",
+        "raise_cap_once",
+        "stop",
+    ]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and not (out / "built.hsc").exists()
+
+
+def _raises(error: Exception):
+    def call(*args, **kwargs):
+        raise error
+
+    return call
+
+
+# each stop of the column's start rule, made by one stand-in: (its code, the name stood
+# in, the stand-in, the id of the question its step record keeps, or None)
+RULE_STOPS = {
+    # the feed holds the product's component alone: no component boils above it
+    "no_heavy_key": (
+        "read_feed",
+        lambda *args, **kwargs: (100.0, 1.0, {"Alpha": 1.0, "Beta": 0.0}),
+        None,
+    ),
+    "no_top_pressure": ("filled_top_pressure", lambda *args, **kwargs: None, None),
+    "start_pair_basis": (
+        "start_pair",
+        _raises(ValueError("a stand-in's error of the start pair")),
+        "q_start_pair",
+    ),
+    # a stop of the rule for a product at the bottom, raised where the keys are taken
+    "pure_distillate": (
+        "keys_of",
+        _raises(start_rule.StartRuleError("pure_distillate", "a stand-in's stop")),
+        "q_bottom_start_Q1",
+    ),
+}
+
+
+@pytest.mark.parametrize("code", sorted(RULE_STOPS))
+def test_a_stop_of_the_column_start_rule_fails_the_column_part_by_its_name(
+    chain, monkeypatch, code
+):
+    """Rule (amendment 76, 76.4, item 2 (a)): a stop of the column's start rule (no heavy
+    key in the feed, no filled top pressure, a start pair that cannot be computed, a stop
+    of the rule for a product at the bottom) no longer ends the stage: the part fails with
+    a step record named by the stop's code, which says what the status read and keeps
+    the stop's question, and the fixed menu (the agents off) takes the part; the build
+    ends unsolved. The builder's own call of the step needs no rule (its flat form gives
+    the start pair and its goals)."""
+    name, stand_in, question = RULE_STOPS[code]
+    monkeypatch.setattr(loop_stage, name, stand_in)
+    out_code, out = _run_loop(chain)
+    assert out_code == command.EXIT["unsolved"], _log(chain.folder)[-6:]
+    assert not (chain.folder / "questions.json").exists()
+    steps = [
+        json.loads(p.read_text("utf-8")) for p in sorted((out / "steps").iterdir())
+    ]
+    column = [s for s in steps if s["step"] == "column"]
+    assert column and all(
+        not s["ok"]
+        and s["error"]["class"] == "stop"
+        and s["error"]["code"] == code
+        and "unsolved" in s["result"]
+        for s in column
+    )
+    asked = [[q["id"] for q in s["result"].get("questions", [])] for s in column]
+    assert asked == [[question] if question else []] * len(column)
+    rounds = _jsonl(out / "rounds.jsonl")
+    assert [r["action"] for r in rounds if r["part"] == "column"] == [
+        "fixed",
+        "reset_and_run",
+        "raise_cap_once",
+        "stop",
+    ]
+    result = json.loads((out / "loop_result.json").read_text(encoding="utf-8"))
+    assert not result["solved"] and not (out / "built.hsc").exists()
+    assert not (out / "start_pair.json").exists()
+
+
+def test_the_fills_top_pressure_is_read_by_the_columns_slot():
+    proposals = [
+        SimpleNamespace(slot="Q1:bottom_pressure", value=265.0),
+        SimpleNamespace(slot="Q1:top_pressure", value="250"),
+    ]
+    assert loop_stage.filled_top_pressure(proposals, "Q1") == 250.0
+    assert loop_stage.filled_top_pressure(proposals, "Q2") is None
+    assert loop_stage.filled_top_pressure([], "Q1") is None

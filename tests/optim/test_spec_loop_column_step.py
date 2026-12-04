@@ -621,6 +621,7 @@ def test_the_start_half_runs_the_start_pair_and_does_not_switch():
         "Condenser Temperature",
     }
     assert column.specs["A Purity"].GoalValue is None
+    assert "not_written" not in result  # the start half writes what it is given
 
 
 def test_the_final_half_switches_to_the_final_pair_and_runs_once():
@@ -650,6 +651,39 @@ def test_the_final_half_switches_to_the_final_pair_and_runs_once():
     assert not [x for x in lines if x["member"] == "Reset"]
     goals = [(x["member"], x["object_name"]) for x in lines if "Goal" in x["member"]]
     assert goals == [("GoalValue", f"{case.column}/A Purity")]  # no start goal again
+    # request 13, item (3) (amendment 80, 80.3, item 2): the result names the values
+    # of the call that this half did not write
+    assert result["not_written"] == {
+        "names": ["start_pair", "start_goals", "condenser_temperature_C"],
+        "why": cs.FINAL_HALF_WRITES,
+    }
+
+
+def test_a_final_half_that_stops_still_names_what_it_did_not_write():
+    """Request 13, item (3): where the final half stops (here its run raises a made-up
+    COM error), its result still names the values of the call that it did not
+    write; a call that gives none of them names nothing; the builder's instructions
+    name the key."""
+    column, lookup, case, door, events, out = _setup()
+    cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+
+    def run():
+        raise RuntimeError("a made-up COM error of the run")
+
+    column.Run = run
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="final")
+    assert record["ok"] is False and record["error"] is not None
+    assert record["result"]["not_written"]["names"] == [
+        "start_pair",
+        "start_goals",
+        "condenser_temperature_C",
+    ]
+    assert cs.not_written_by_final({"iteration_cap": 1500}) is None
+    assert cs.not_written_by_final({"start_goals": {}, "start_pair": None}) is None
+    text = (Path(cs.__file__).parent / "instructions" / "builder.md").read_text(
+        encoding="utf-8"
+    )
+    assert "`not_written`" in text
 
 
 def test_an_unknown_half_is_refused_before_any_call():
