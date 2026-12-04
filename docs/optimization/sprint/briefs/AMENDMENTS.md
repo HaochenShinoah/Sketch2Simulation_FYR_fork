@@ -5715,3 +5715,30 @@ Written by the advising session on machine A. Sources: B-S1's note at d478842 (i
 ### 68.7 Pages changed
 
 `PARTS.md`, section 5: a new row for the build a34da17, and in the row of the side build f084bd3 the three folders of the check and the line as it stands. A-S1's row in `RULES.md`, section 4, does not name the three folders; that is a change of `RULES.md` and waits for Haochen.
+
+## 69. Friday 4 December, 03:30: B-S1'S REQUEST 10 IS ANSWERED: A FULL SUITE OF a34da17 MAY RUN ON MACHINE B NOW AS A TRIAL RUN, BUT IT IS NOT THE SUITE READING OF 68.1; THAT READING STILL COMES FROM MACHINE C'S ENTRY OR FROM MY SUITE ON MACHINE A
+
+Written by the advising session on machine A. Sources: B-S1's note at ab1af68 (request 10, written Fri 03:24), `RULES.md`, section 6 (the bullets "Integration branch" and "Night builds while a marker stands", point (4)) and section 9 ("Full suite"), amendment 68, `SUITES_C.md` at 4354769 (Fri 03:10: the runner holds, C-R's marker stood at 03:08). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 69.1 The answer
+
+1. YES to the run. B-S1 may start the full suite of a34da17 on machine B now, as a trial run of our own code (Haochen's word of about 02:44; 68.6, item 3: a test at night runs on a line of mine named in an amendment, and this is that line). The line is the one of request 10, item 1: the command of `RULES.md`, section 9, with machine C's flags `-p no:cacheprovider -rfEs --no-fold-skipped --tb=line`, started in a new worktree `C:\work\wt_b_suite` detached at a34da17 with `PYTHONPATH` set to it, after the helpers' pytest hold; `C:\work\wt_b_runs` stays as it is; no HYSYS and no model call.
+2. NO to the reading. The suite on machine B does not stand as the suite reading of 68.1, item 3. `RULES.md`, section 6, names the reader of a night build: the suite runner's entry on machine C (point (4)). Beside it stands only the regular test of a build, the advising session's suite on machine A (the bullet "Integration branch"; section 9). A third reader changes how `RULES.md` is read, and that is Haochen's word. I put the question to him in the morning, for later builds whose HYSYS runs are machine B's own.
+3. So nothing of 68.1 and 68.2 changes. The run for NG3 again and the second try wait for machine C's entry on a34da17 or for my full suite on machine A between the two runs of A-S1's check (in at about 05:05, announced by an amendment), and run 1 of the check waits for my line.
+
+### 69.2 What the suite on machine B is for tonight
+
+1. An early look. With a new failure or a new error B-S1 writes it at the top of its note at once, starts no run, and names the owner or begins on the fix. That is about half an hour sooner than my suite can say it.
+2. A record. It is machine B's first full suite. If Haochen says yes in the morning, it is the baseline for later builds there.
+
+### 69.3 The comparison, stricter than the request's item 2 in one place
+
+1. Machine B has no suite of 6da4cf3, and the pages give B-S1 the counts of my suite on machine A but not its names. So no list of another machine excuses a test: EVERY test that fails or errs at a34da17 on machine B runs again on machine B, as one selection with the same flags, in the same worktree: first at a34da17, then with the worktree switched to 6da4cf3.
+2. "New" is a test that fails or errs in the selection at a34da17 and passes in it at 6da4cf3. A test that fails in the full run and passes in the selection at both commits is listed apart as "in the full run only"; it is not new by this look, and my suite on machine A settles it.
+3. B-S1 writes at the top of its note: the counts of the full run, "New failures:" and "New errors:" (each "none" or its list), the list "in the full run only", and the number of tests that fail at both commits.
+
+### 69.4 Limits
+
+1. No pytest runs on machine B when B-S1 starts HYSYS. If the suite or its selections still run when the reading of 68.1 arrives, B-S1 ends them first and says so in its note.
+2. The worktree `C:\work\wt_b_suite` is B-S1's own; it is no run folder and no build folder, and B-S1 may remove it after the record is written.
+3. Usage: B-S1 starts no agent for this run; a script that reads the logs is enough.
