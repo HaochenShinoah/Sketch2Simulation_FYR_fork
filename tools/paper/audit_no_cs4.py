@@ -64,13 +64,17 @@ What it does:
    that the walk reaches, and an agent's text, are left to the string audit). Both are
    counted and printed.
 
-Output fields (STRUCTURE.md section 10): ``format``, ``code_commit`` (``+dirty`` when the
-tree has changes), ``method``, ``modules``, ``import_hits`` (each: ``file``, ``line``,
+Output fields (STRUCTURE.md section 10): ``format``, ``code_commit`` (``+dirty`` when a
+tracked file has changes or git cannot read the status; an untracked file leaves it clean,
+the launcher's own rule), ``method``, ``modules``, ``import_hits`` (each: ``file``, ``line``,
 ``module``, ``place``, ``what``, ``token``, ``class``), ``string_hits`` (each: ``file``,
 ``line``, ``token``, ``class``, ``place``), ``comment_mentions``, ``listed``, ``allowed``,
 ``hits`` (a number), ``token_list_sha256``, ``registry_mentions`` (each: ``file``,
 ``line``, ``token``, ``class``, ``key``), ``fork_text_mentions`` (each: ``file``, ``line``,
-``token``, ``class``, and ``member`` in a workbook). An ``allowed`` entry has ``place``
+``token``, ``class``, and ``member`` in a workbook). One field more, which section 10 does
+not name (the advising session's order of 4 December, 2026): ``untracked_code_files`` (a
+number: the files that git does not track whose names end in ``.py`` under the packages
+that the walk follows; null where git cannot say; it fails nothing). An ``allowed`` entry has ``place``
 "hash only" or "the audit's own name" (then ``at``: code, comment or docstring). In the file a token is named by its line number
 in the token list and its class; an import hit also names the module or input path that it
 reached, which is a bench path. In what is printed every token is masked as
@@ -833,24 +837,52 @@ def agent_texts(root: Path) -> list[str]:
 # -- the audit ----------------------------------------------------------------------------------
 
 
-def _code_commit(root: Path) -> str | None:
-    def git(*args: str) -> str | None:
-        try:  # --no-optional-locks: the audited tree's index is not refreshed (nothing written)
-            done = subprocess.run(
-                ["git", "--no-optional-locks", "-C", str(root), *args],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        except OSError:
-            return None
-        return done.stdout.strip() if done.returncode == 0 else None
+GIT_TIMEOUT_S = 30
+"""The most seconds one git call may take, as the launcher allows (``plain_base.code_identity``)."""
 
-    head = git("rev-parse", "HEAD")
-    if head is None:
+
+def _git(root: Path, *args: str) -> str | None:
+    """What ``git -C <root> <args>`` prints, or None when git cannot say (no repository, no
+    git, no answer within ``GIT_TIMEOUT_S``). Read as UTF-8, so that a file's name never
+    stops the audit."""
+    try:  # --no-optional-locks: the audited tree's index is not refreshed (nothing written)
+        done = subprocess.run(
+            ["git", "--no-optional-locks", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GIT_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
         return None
-    status = git("status", "--porcelain")
-    return f"{head}+dirty" if status else head
+    return done.stdout if done.returncode == 0 else None
+
+
+def _code_commit(root: Path) -> str | None:
+    """The audited tree's commit, with ``+dirty`` when a tracked file differs from it or git
+    cannot read the status: the launcher's own rule (``plain_base.code_identity``, ``git
+    status --porcelain --untracked-files=no``). An untracked file, such as the protected
+    copy that a main checkout keeps, leaves it clean; ``_untracked_code_files`` counts the
+    untracked code. None when git cannot say."""
+    head = (_git(root, "rev-parse", "HEAD") or "").strip()
+    if not head:
+        return None
+    status = _git(root, "status", "--porcelain", "--untracked-files=no")
+    return f"{head}+dirty" if status is None or status.strip() else head
+
+
+def _untracked_code_files(root: Path) -> int | None:
+    """How many files that git does not track, with names that end in ``.py``, lie under the
+    packages that the walk follows (``SEARCHED``: ``sketch2sim/`` and ``tools/``): code that
+    could be imported, which ``code_commit`` does not mark (a staged file marks it). Git's
+    own ignore rules apply, as in ``git status``. None when git cannot say. The audit fails
+    nothing on this number."""
+    names = _git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *SEARCHED)
+    if names is None:
+        return None
+    return sum(1 for name in names.split("\0") if name.endswith(".py"))
 
 
 def _strings(value: Any, key: str) -> Iterator[tuple[str, str]]:
@@ -1011,6 +1043,7 @@ def audit(root: Path, tokens: list[Token], token_sha: str, run_folder: Path | No
     return {
         "format": FORMAT,
         "code_commit": _code_commit(root),
+        "untracked_code_files": _untracked_code_files(root),
         "method": METHOD,
         "modules": sorted(walk.reached),
         "import_hits": import_hits,
@@ -1264,6 +1297,12 @@ def main(argv: list[str] | None = None) -> int:
         f"allowed: {len(result['allowed']) - own} hash only, {own} the audit's own name; listed, not hits: "
         f"{len(result['registry_mentions'])} registry mention(s), "
         f"{len(result['fork_text_mentions'])} fork text mention(s)"
+    )
+    untracked = result["untracked_code_files"]
+    folders = " and ".join(f"{name}/" for name in SEARCHED)
+    print(
+        f"untracked code files (names ending in .py under {folders}): "
+        f"{'not known (git cannot say)' if untracked is None else untracked}"
     )
     for hit in result["import_hits"]:
         where = f"{hit['file']}:{hit['line']}" if hit["line"] is not None else hit["file"]

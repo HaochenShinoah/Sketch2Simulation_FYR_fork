@@ -114,7 +114,7 @@ def test_planted_import_and_string_hits_are_found(tree, tmp_path, capsys):
     assert code == ac.EXIT_HITS
     result = json.loads(out_file.read_text(encoding="utf-8"))
     assert set(result) == {
-        "format", "code_commit", "method", "modules", "import_hits", "string_hits",
+        "format", "code_commit", "untracked_code_files", "method", "modules", "import_hits", "string_hits",
         "comment_mentions", "listed", "allowed", "hits", "token_list_sha256",
         "registry_mentions", "fork_text_mentions",
     }
@@ -648,3 +648,119 @@ def test_the_extract_of_verified_calls_is_an_agents_text(tree, tmp_path, capsys)
     strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
     assert ("sketch2sim/optim/spec_loop/verified_calls.csv", 3, LINE["zork7"], "agent text") in strings
     assert not any(h["file"].endswith("verified_calls.csv") and h["line"] == 2 for h in result["string_hits"])
+
+
+def _git(repo: Path, *args: str) -> str:
+    """git in a made-up repository: a stand-in author, no signing, no change of line ends."""
+    done = subprocess.run(
+        [
+            "git",
+            "-c", "user.name=stand-in",
+            "-c", "user.email=stand-in@example.invalid",
+            "-c", "commit.gpgsign=false",
+            "-c", "core.autocrlf=false",
+            "-C", str(repo),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+def _committed_clean_tree(root: Path) -> str:
+    """A made-up clean tree, committed once in a new repository; returns its HEAD."""
+    files = {
+        "sketch2sim/__init__.py": "",
+        "sketch2sim/optim/__init__.py": "",
+        "sketch2sim/optim/run_search.py": "X = 1\n",
+        ".gitignore": "tools/ignored_helper.py\n",
+    }
+    for rel, text in files.items():
+        _write(root, rel, text)
+    _git(root, "init", "-q")
+    _git(root, "add", *files)
+    _git(root, "commit", "-q", "-m", "made-up tree")
+    return _git(root, "rev-parse", "HEAD")
+
+
+def test_the_commit_is_marked_by_tracked_changes_only_as_the_launcher_marks_it(tmp_path, monkeypatch):
+    """``code_commit`` follows the launcher's rule (``plain_base.code_identity``: ``git status
+    --porcelain --untracked-files=no``): an untracked file, such as the protected copy that a
+    main checkout keeps, leaves the commit clean; a changed or staged tracked file marks it;
+    a status that git does not give (here: no answer within the time limit) marks it too.
+    Every file here is made up."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))  # no repository above is found
+    root = tmp_path / "repo"
+    head = _committed_clean_tree(root)
+    assert len(head) == 40 and ac._code_commit(root) == head
+    _write(root, "tools/probe_results/kept_copy.hsc", "a made-up copy that stays untracked\n")
+    _write(root, "tools/new_helper.py", "Y = 2\n")  # untracked code: counted apart, not marked here
+    assert ac._code_commit(root) == head
+    _write(root, "sketch2sim/optim/run_search.py", "X = 2\n")  # a tracked file changes
+    assert ac._code_commit(root) == f"{head}+dirty"
+    _git(root, "checkout", "--", "sketch2sim/optim/run_search.py")
+    assert ac._code_commit(root) == head
+    _git(root, "rm", "-q", "--cached", "sketch2sim/optim/run_search.py")  # a staged change
+    assert ac._code_commit(root) == f"{head}+dirty"
+    _git(root, "reset", "-q")
+    assert ac._code_commit(root) == head
+    real_run = subprocess.run
+    limits = []
+
+    def status_times_out(command, *args, **kwargs):
+        limits.append(kwargs.get("timeout"))
+        if "status" in command:
+            raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+        return real_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", status_times_out)
+    assert ac._code_commit(root) == f"{head}+dirty"  # the status is not known: marked
+    monkeypatch.setattr(subprocess, "run", real_run)
+    assert limits == [ac.GIT_TIMEOUT_S, ac.GIT_TIMEOUT_S] == [30, 30]  # each git call, as the launcher
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert ac._code_commit(plain) is None  # no repository: git cannot say
+
+
+def test_untracked_code_under_sketch2sim_and_tools_is_counted_and_printed(tmp_path, capsys, monkeypatch):
+    """``untracked_code_files``: the files that git does not track whose names end in ``.py``
+    under ``sketch2sim/`` and ``tools/`` (code that could be imported), by git's own ignore
+    rules; a staged file is not counted (it marks the commit); the number is written and
+    printed, null where git cannot say, and it fails nothing. Every file here is made up."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    root = tmp_path / "repo"
+    head = _committed_clean_tree(root)
+    tokens = tmp_path / "tokens.txt"
+    tokens.write_text(TOKENS, encoding="utf-8")
+    out_file = tmp_path / "result.json"
+    label = "untracked code files (names ending in .py under sketch2sim/ and tools/): "
+
+    def audit_of(where: Path) -> tuple[dict, str]:
+        code, printed, _ = _run(capsys, "--root", str(where), "--tokens", str(tokens), "--out", str(out_file))
+        assert code == ac.EXIT_CLEAN
+        return json.loads(out_file.read_text(encoding="utf-8")), printed
+
+    result, printed = audit_of(root)
+    assert result["untracked_code_files"] == 0 and result["code_commit"] == head
+    assert f"{label}0\n" in printed
+    _write(root, "tools/new_helper.py", "Y = 2\n")  # counted
+    _write(root, "sketch2sim/optim/stray/extra.py", "Z = 3\n")  # counted, in a folder git does not know
+    _write(root, "tools/probe_results/kept_copy.hsc", "a made-up copy that stays untracked\n")  # no code
+    _write(root, "tools/probe_results/notes.py.txt", "not code\n")  # its name does not end in .py
+    _write(root, "docs/example.py", "W = 4\n")  # outside sketch2sim/ and tools/
+    _write(root, "tools/ignored_helper.py", "V = 5\n")  # ignored by .gitignore, as git status ignores it
+    result, printed = audit_of(root)
+    assert result["untracked_code_files"] == 2 and result["code_commit"] == head
+    assert f"{label}2\n" in printed
+    _git(root, "add", "tools/new_helper.py")  # staged: in no commit, but no longer untracked
+    result, printed = audit_of(root)
+    assert result["untracked_code_files"] == 1 and result["code_commit"] == f"{head}+dirty"
+    plain = tmp_path / "plain"
+    for pkg in ("sketch2sim", "sketch2sim/optim"):
+        _write(plain, f"{pkg}/__init__.py", "")
+    _write(plain, "sketch2sim/optim/run_search.py", "X = 1\n")
+    result, printed = audit_of(plain)
+    assert result["untracked_code_files"] is None and result["code_commit"] is None
+    assert f"{label}not known (git cannot say)\n" in printed
