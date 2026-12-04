@@ -236,7 +236,7 @@ def test_two_cards_without_an_id_refuse_only_themselves(files):
     rewrite_cards(files[0], change)
     loaded = hb.load_cards(*files)
     assert loaded.error is None and len(loaded.cards) == 7
-    assert sum("(no id)" in problem for problem in loaded.problems) == 2
+    assert sum("(no id of the id shape)" in problem for problem in loaded.problems) == 2
 
 
 def test_a_line_of_the_fixed_list_without_a_prefix_covers_nothing(files):
@@ -439,17 +439,43 @@ def test_the_log_line(files, ctx, capsys):
     assert first["embedded_texts"] == 11
     assert first["card_file_sha256"] == hashlib.sha256(files[0].read_bytes()).hexdigest()
     assert (first["card_file_error"], first["cards_refused"]) == (None, 2)
-    # the refused cards' lines, as the loader writes them: no source, no locator
-    assert first["cards_refused_lines"] == second["cards_refused_lines"] == [
-        f"{hb.CARDS_CSV.name} line 11 (SI-10): the source and the locator are not on the fixed list",
-        f"{hb.CARDS_CSV.name} line 12 (SI-11): the rule stands in the file of rules left out",
-    ]
-    assert not any(book[c].source in line or book[c].locator in line for c in ("SI-10", "SI-11") for line in first["cards_refused_lines"])
-    assert hb.load_cards(*files).refused_lines == (11, 12)
+    # the refused cards: the file name and the line number of each, no value of the file (e_ktool1)
+    refused = [f"{hb.CARDS_CSV.name} line 11", f"{hb.CARDS_CSV.name} line 12"]
+    assert first["cards_refused_lines"] == second["cards_refused_lines"] == refused
+    assert hb.load_cards(*files).refused_lines == tuple(refused)
     assert capsys.readouterr().err.count(
-        "handbook: the card file: loaded; 2 card(s) or line(s) refused (card file lines 11, 12);"
+        f"handbook: the card file: loaded; 2 card(s) or line(s) refused ({', '.join(refused)});"
         " a refused card is shown to no agent (the log names each)\n"
     ) == 1
+
+
+def test_refused_lines_are_bounded_and_hold_no_value(files, ctx):
+    """The readers' e_ktool1: the log names a refused card or line by its file and its line
+    only; ``cards_refused`` counts every refusal, ``cards_refused_lines`` keeps the first
+    MAX_REFUSED_LINES."""
+    def change(rows):
+        made_up = [{**rows[0], "card_id": f"SI-{60 + index}", "unit_kind": "made_up_free_text"} for index in range(48)]
+        return [*rows, *made_up, {**rows[0], "card_id": "made up id!"}]
+
+    rewrite_cards(files[0], change)
+    loaded = hb.load_cards(*files)
+    assert len(loaded.problems) == len(loaded.refused_lines) == 51  # the fixture's two and 49 made-up rows
+    assert sum("(no id of the id shape)" in problem for problem in loaded.problems) == 1
+    assert not any("made up id" in problem for problem in loaded.problems)
+    make_tool(files)(ctx, "a1", [HEATER_OUT])
+    (line,) = log_lines(ctx)
+    assert line["cards_refused"] == 51 and len(line["cards_refused_lines"]) == hb.MAX_REFUSED_LINES == 50
+    assert line["cards_refused_lines"] == [f"{hb.CARDS_CSV.name} line {number}" for number in range(11, 61)]
+    raw = (ctx.log_dir / hb.LOG_FILE).read_text(encoding="utf-8")
+    assert "made_up_free_text" not in raw and "made up id" not in raw
+
+
+def test_a_line_of_the_fixed_list_that_covers_no_card_is_named_by_its_file_and_line(files):
+    with open(files[1], "a", encoding="utf-8", newline="") as handle:
+        handle.write(",,11,9,1,made up for tests\n")
+    assert hb.load_cards(*files).refused_lines == (
+        f"{hb.SOURCES_CSV.name} line 3", f"{hb.CARDS_CSV.name} line 11", f"{hb.CARDS_CSV.name} line 12"
+    )
 
 
 def test_the_log_is_written_in_ascii(files, ctx):
@@ -738,6 +764,8 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     assert all(line["error"] == "the tool failed: RuntimeError" for line in lines)
     assert all(line["error_class"] == "RuntimeError" for line in lines)
     assert all(line["card_file_sha256"] == sha256 and line["returned"] == [] for line in lines)
+    # the card file as the failing call loaded it: its refusals too
+    assert all((line["card_file_error"], line["cards_refused"], len(line["cards_refused_lines"])) == (None, 2, 2) for line in lines)
     assert "the retrieval failed" in capsys.readouterr().err
     monkeypatch.setattr(hb, "load_cards", broken)  # the loader itself fails: no SHA-256 to keep
     again = embedding_tool(files)(ctx, "a1", [HEATER_OUT])
@@ -745,6 +773,21 @@ def test_a_retrieval_never_raises(files, ctx, monkeypatch, capsys):
     assert again.seqs == (3,) and log_lines(ctx)[-1]["card_file_sha256"] is None
     assert log_lines(ctx)[-1]["error_class"] == "RuntimeError"
     assert hb.HandbookTool()(ctx, "a1", None).by_query == ()
+
+
+def test_the_failure_branch_survives_an_error_that_cannot_be_printed(files, ctx, monkeypatch, capsys):
+    class Unprintable(Exception):
+        def __str__(self):
+            raise RuntimeError("a made-up error of str")
+
+    def broken(*args, **kwargs):
+        raise Unprintable()
+
+    monkeypatch.setattr(hb, "exact_matches", broken)
+    got = make_tool(files)(ctx, "a1", [HEATER_OUT])
+    assert got.ids == () and got.mode == "exact_only" and got.record["error_class"] == "Unprintable"
+    assert got.seqs == (1,) and log_lines(ctx)[0]["error_class"] == "Unprintable"
+    assert "handbook: the retrieval failed (Unprintable); no card is shown" in capsys.readouterr().err
 
 
 def test_queries_that_raise_when_read_give_no_card(files, ctx):
