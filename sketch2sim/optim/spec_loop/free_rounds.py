@@ -50,13 +50,20 @@ import re
 import shutil
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ..hysys import SessionError, SessionTimeout
 from .proposals import SOURCES, Proposal
-from .step_calls import REACTION_PARTS, RECYCLE_PART, StepCallError, step_ok
+from .step_calls import (
+    REACTION_PARTS,
+    RECYCLE,
+    RECYCLE_PART,
+    StepCallError,
+    step_ok,
+)
 from .values_agent import answer_conflict, citation_problems
 from .writer import Door, DoorItem
 
@@ -488,6 +495,16 @@ class FreeRounds:
     builder in a free round), so the build ends by its own end, unsolved with the
     reason, and not by the wall. The stage gives ``stage.RoundDeadlines``, read from
     the constants the calls run under; 0 for a stand-in."""
+    loop_deadline: (
+        Callable[[str, str, tuple[str, int] | None], AbstractContextManager[Any]] | None
+    ) = None
+    """The raised release deadline while a Recycle iterates (amendment 87, 87.3;
+    amendment 85, 85.4, item 3): the stage's context manager (``stage.LoopDeadline``),
+    entered with what is done (``write``, ``set_cap`` or the step's name) and the part,
+    and for a ``set_cap`` its object and new cap, around each write of the door (the
+    builder's, a cap's, the fixed menu's raise of the columns' caps) and each call of a
+    step other than R-S1's close (``recycle``), which raises its own (:meth:`iterating`).
+    None: no raise (the short order, a stand-in)."""
     images_b64: tuple[str, ...] = ()
     """The drawing for the builder's calls: only in an open-book run with
     ``--drawing-to-builder`` (``STRUCTURE.md`` section 9; the harness refuses an image for
@@ -900,17 +917,29 @@ class FreeRounds:
             ]
         return answer, call_id, refused
 
+    def iterating(
+        self, what: str, part: str, cap: tuple[str, int] | None = None
+    ) -> AbstractContextManager[Any]:
+        """The raised release deadline around one write or one call of a step while a
+        Recycle iterates (:attr:`loop_deadline`); none around R-S1's close, which raises
+        the door's deadline for its own cap (``recycle_step.close``), or where the stage
+        gives no :attr:`loop_deadline`."""
+        if self.loop_deadline is None or what == RECYCLE:
+            return nullcontext()
+        return self.loop_deadline(what, part, cap)
+
     def apply(self, answer: Mapping[str, Any], part: str, call_id: str | None) -> Any:
         """The effect of one checked action (6.3)."""
         action = answer["action"]
         if action == "write":
-            return self.door.write(
-                list(answer["items"]),
-                part=part,
-                round_=self.round_,
-                by=BUILDER,
-                call_id=call_id,
-            )
+            with self.iterating("write", part):
+                return self.door.write(
+                    list(answer["items"]),
+                    part=part,
+                    round_=self.round_,
+                    by=BUILDER,
+                    call_id=call_id,
+                )
         if action == "call_step":
             return self.call_step(
                 answer["step"], answer["params"], part, by=BUILDER, call_id=call_id
@@ -933,18 +962,27 @@ class FreeRounds:
                 call_id or "set_cap",
                 "cap",
             )
-            return self.door.write(
-                [
-                    DoorItem(
-                        cap, None, answer.get("reason", ""), by=BUILDER, call_id=call_id
-                    )
-                ],
-                part=part,
-                round_=self.round_,
-                by=BUILDER,
-                call_id=call_id,
-                held=recycle,
-            )
+            # its release under the raised deadline for the new cap where the Recycle
+            # iterates (87.3; 85.4, item 3)
+            with self.iterating(
+                "set_cap", part, (str(answer["object"]), int(answer["value"]))
+            ):
+                return self.door.write(
+                    [
+                        DoorItem(
+                            cap,
+                            None,
+                            answer.get("reason", ""),
+                            by=BUILDER,
+                            call_id=call_id,
+                        )
+                    ],
+                    part=part,
+                    round_=self.round_,
+                    by=BUILDER,
+                    call_id=call_id,
+                    held=recycle,
+                )
         raise Stop(f"the builder stopped: {answer.get('reason')}")
 
     def call_step(
@@ -974,7 +1012,8 @@ class FreeRounds:
         fatal: BaseException | None = None
         self.calling = {"by": by, "call_id": call_id, "part": part}
         try:
-            out = (fn or self.table(part).steps[step])(params)
+            with self.iterating(step, part):  # 87.3: none around R-S1's close
+                out = (fn or self.table(part).steps[step])(params)
         except SessionError as exc:
             fatal = exc
             error = {"class": type(exc).__name__, "text": str(exc)[:300], "fatal": True}
@@ -1168,10 +1207,16 @@ class FreeRounds:
                 for c in columns
             ]
             if items:
-                # the part's last action, though its last result stays (88.3 (b))
-                self.acted = self.door.write(
-                    items, part=part.name, round_=self.round_, by="fallback", held=False
-                )
+                # the part's last action, though its last result stays (88.3 (b)); its
+                # release under the raised deadline where a Recycle iterates (87.3)
+                with self.iterating("write", part.name):
+                    self.acted = self.door.write(
+                        items,
+                        part=part.name,
+                        round_=self.round_,
+                        by="fallback",
+                        held=False,
+                    )
         return kind
 
     # -- the run --------------------------------------------------------------------------

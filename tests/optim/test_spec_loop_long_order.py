@@ -18,11 +18,14 @@ column, ``RCY-2``'s through it. Every number is made up. No HYSYS, no model call
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import inspect
 import json
+import math
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -61,6 +64,8 @@ CAP_ROWS = {  # made up: the rows of R-S1's step_defaults.csv that the stage rea
     "RECYCLE-CAP-MIN": {"value": "5"},
     "RECYCLE-CAP-MAX": {"value": "200"},
     "RECYCLE-CAP-DEFAULT": {"value": "30"},
+    "RECYCLE-PASS-S": {"value": "1"},
+    "RECYCLE-PASS-MARGIN": {"value": "3"},
 }
 SEED = (  # made up: the stand-in's seed of each estimate stream
     ("T_C", "Temperature", "C", "material_stream.Temperature.SetValue.call.3", 40.0),
@@ -282,6 +287,73 @@ class RecycleSteps:
             {"name": name},
         )
         return self.STATES[int(code)]
+
+    def columns(self, d0_record):
+        """R-S1's ``columns``: the HYSYS name of every column of the D0 record."""
+        return [
+            str(c["hysys_name"])
+            for c in (d0_record.get("columns") or {}).values()
+            if isinstance(c, dict) and c.get("hysys_name")
+        ]
+
+    def recycle_release_deadline(
+        self,
+        cap=None,
+        *,
+        pass_s=None,
+        columns=0,
+        defaults=None,
+        door_s=None,
+        read_back_s=None,
+    ):
+        """R-S1's ``recycle_release_deadline`` (``c1e710a``), on the stand-in's rows: the
+        cap (None: RECYCLE-CAP-DEFAULT) times RECYCLE-PASS-S (or the margin times a
+        measured pass where longer); ``call_s`` never below the door's own; ``close_s``
+        = (2 + 2 x ``columns``) x ``call_s`` + ``read_back_s``."""
+        rows = self.load_defaults() if defaults is None else defaults
+        per_pass = float(rows["RECYCLE-PASS-S"]["value"])
+        margin = float(rows["RECYCLE-PASS-MARGIN"]["value"])
+        if cap is None:
+            cap = float(rows["RECYCLE-CAP-DEFAULT"]["value"])
+        if pass_s is not None:
+            per_pass = max(per_pass, margin * float(pass_s))
+        seconds = float(cap) * per_pass
+        call_s = seconds if door_s is None else max(seconds, float(door_s))
+        back = None if read_back_s is None else float(read_back_s)
+        return {
+            "seconds": seconds,
+            "call_s": call_s,
+            "close_s": (2 + 2 * columns) * call_s + (back or 0.0),
+            "waits": 2 + columns,
+            "runs": columns,
+            "read_back_s": back,
+            "per_pass_s": per_pass,
+            "cap": float(cap),
+            "pass_s": pass_s,
+            "columns": columns,
+            "rule": "recycle_step.recycle_release_deadline",
+        }
+
+    @contextlib.contextmanager
+    def raised_release_deadline(self, door, seconds):
+        """R-S1's ``raised_release_deadline``: the door's deadline raised to ``seconds``
+        inside, never lowered, set back after, also after an error."""
+        before = getattr(door, "release_deadline_s", None)
+        if not isinstance(before, (int, float)) or not math.isfinite(before):
+            yield {"door_s": None, "in_effect_s": None, "applied": False}
+            return
+        if not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
+            yield {"door_s": before, "in_effect_s": before, "applied": False}
+            return
+        door.release_deadline_s = max(float(before), float(seconds))
+        try:
+            yield {
+                "door_s": before,
+                "in_effect_s": door.release_deadline_s,
+                "applied": True,
+            }
+        finally:
+            door.release_deadline_s = before
 
     def close(self, block, d0_record, params, *, defaults=None, clock=time.monotonic):
         self.calls.append(("close", {"params": params}))
@@ -1340,6 +1412,9 @@ def _real(name: str) -> Any:
                 "check_params",
                 "seed",
                 "close",
+                "columns",
+                "recycle_release_deadline",
+                "raised_release_deadline",
             ),
         ),
         (
@@ -1371,6 +1446,11 @@ def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
 ):
     from sketch2sim.optim.spec_loop import templates, writer
 
+    # the stand-in's row RECYCLE-PASS-S at 10 s here: with the row RELEASE-S at 240 s
+    # (127.3, item 5 (c)) a pass of 1 s puts the door's own deadline above the cap
+    # times a pass at both caps, and the close at the default cap and at
+    # RECYCLE-CAP-MAX would not tell apart
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "10"})
     seen = stage_tests.round_deadlines_seen(monkeypatch)
     code, out = _run(long_chain)
     assert code == command.EXIT["ok"]
@@ -1382,21 +1462,29 @@ def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
     assert deadlines.write_s == w and deadlines.io_s == stage.OPEN_S
     start, final = stage.column_call_s("start", w), stage.column_call_s("final", w)
     both = stage.column_call_s("both", w)
-    # R-S1's parts: one block of the door per step call (their own deadlines inside a
-    # step are R-S1's, not on this branch: a stated limit); a call in a part of mode
-    # closed_loop waits first for an idle solver under the release deadline (the
-    # guard's settle: the review of X4 of 4 Dec, must-fix 1)
+    # R-S1's reaction parts: one block of the door per step call (their own deadlines
+    # inside a step are R-S1's: a stated limit); a call in a part of mode closed_loop
+    # waits first for an idle solver under the release deadline (the guard's settle:
+    # the review of X4 of 4 Dec, must-fix 1)
     g = w + release_s
+    # R-S1's close: its whole wait (amendment 87, 87.3), each of its release, wait
+    # after it, column's run and wait after that under the larger of the cap times a
+    # pass (the row RECYCLE-PASS-S, 10 s above) and the door's own, then the
+    # release's read-back; the part's action at the default cap (30), a free round's
+    # call and the fixed menu's raise at RECYCLE-CAP-MAX (200)
+    close = 4 * max(30 * 10.0, release_s) + writer.READ_BACK_S
+    close_top = 4 * max(200 * 10.0, release_s) + writer.READ_BACK_S
+    assert close_top > close > w
     assert deadlines.actions == {
         "round0": stage.ROUND0_WRITES * w,
         "reaction": w,
         "column_start": start,
         "open_loop": 0.0,
-        "recycle:RCY-1": w,
+        "recycle:RCY-1": close,
         "reaction_resize": g,
         # its action runs both where the column has not converged (89.3, item 1)
         "column_final": both,
-        "recycle:RCY-2": w,
+        "recycle:RCY-2": close,
         # the cure (115.3, item 4): its switch (a start half with no reset of the
         # column's estimates), its ramp (the final half) and two calls of reaction
         "reaction_closed": stage.column_call_s("start", w, reset=False) + final + 2 * g,
@@ -1408,12 +1496,24 @@ def test_the_long_order_gives_the_engine_each_rounds_hysys_deadlines(
         "reaction": w,
         "column_start": start,
         "open_loop": start,
-        "recycle:RCY-1": max(w, start),
+        "recycle:RCY-1": max(close_top, start),
         "reaction_resize": max(g, start),
         "column_final": max(final, both),
-        "recycle:RCY-2": max(w, final, both),
+        "recycle:RCY-2": max(close_top, final, both),
         "reaction_closed": max(g, final, both),
     }
+    assert deadlines.raises == {"recycle:RCY-1": close_top, "recycle:RCY-2": close_top}
+    # the fixed menu's raise in a part recycle:<id> counts a reset and the close at the
+    # top cap; elsewhere a reset and the part's action, as before
+    reset = 2 * stage.OPEN_S
+    assert deadlines("recycle:RCY-2", "raise_cap_once") == (
+        reset + close_top + stage.OPEN_S
+    )
+    assert deadlines("recycle:RCY-2", "reset_and_run") == reset + close + stage.OPEN_S
+    assert deadlines("recycle:RCY-2", "fixed") == close + stage.OPEN_S
+    assert deadlines("column_final", "raise_cap_once") == (
+        max(w, reset + both) + stage.OPEN_S
+    )
 
 
 # -- a way back to an easy pair (amendment 76, 76.4, item 2 (b)) --------------------------
@@ -2794,6 +2894,84 @@ def test_a_call_after_one_that_ended_whole_on_the_same_column_gets_previous(
     assert _verdicts(long_chain) == [("fixed", False), ("call_step", True)]
 
 
+def test_a_builders_call_that_gives_loop_guard_is_refused_and_opens_no_block(
+    long_chain, monkeypatch
+):
+    """Amendment 126, 126.6, item 1: the cure's last call ends whole with its bed short
+    of its band (made up), so the part fails at its fixed action; the builder's call of
+    reaction in free round 1 gives ``loop_guard`` true among its flat params. The
+    builder's form refuses it (the stage gives that key), with its own line and not the
+    check's, so the round calls no step: no block of the door opens in it, no step
+    record is its, and the fixed menu takes the part on in the next round."""
+    _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {"result": {"loop": WHOLE}},
+        {
+            "result": {"met": False, "loop": WHOLE},
+            "bed": {
+                "met": False,
+                "search_end": "trial_budget",
+                "short_of_band": "a made-up reason: short of its band",
+                "move_ceiling_doublings": 0.5,
+            },
+        },
+    )
+    harness = stage_tests.Harness(
+        free=[
+            {
+                **stage_tests.STOP,
+                "action": "call_step",
+                "reason": "the beds again, with the guard on",
+                "expect": "the beds met",
+                "step": "reaction",
+                "params": [{"name": "loop_guard", "value": True}],
+            }
+        ]
+    )
+    seen: list[list[str]] = []
+
+    def run_agent(**kwargs):
+        # the builder's answer as the engine validates it (the harness keeps no
+        # problem lines of its own)
+        if kwargs["schema_name"] == "free_round_action":
+            validate = kwargs["validate"]
+
+            def recording(answer):
+                value, problems = validate(answer)
+                seen.append(list(problems))
+                return value, problems
+
+            kwargs = {**kwargs, "validate": recording}
+        return harness(**kwargs)
+
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": run_agent}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert seen == [
+        [
+            "loop_guard: only the stage gives this key, to the calls of reaction in"
+            " the parts of mode closed_loop where it applies; the builder never"
+            " gives it"
+        ]
+    ]
+    [refused] = [
+        r["round"]
+        for r in stage_tests._jsonl(out / "rounds.jsonl")
+        if r["part"] == "reaction_closed" and r["action"] == "refused"
+    ]
+    assert refused >= 1
+    assert [e for e in log if e.get("event") == "switched_back"]
+    assert not [
+        e for e in log if e.get("event") == "block_begin" and e.get("round") == refused
+    ]
+    steps = _steps(out)
+    assert not [s for s in steps if s["round"] == refused or s["by"] == "builder"]
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
 def test_after_a_call_that_ends_loop_fell_the_part_repairs_the_column_then_reaction(
     long_chain, monkeypatch
 ):
@@ -3018,6 +3196,101 @@ def test_a_sizing_call_that_falls_at_the_floor_stops_before_the_ramp_writes(
     )
 
 
+def _bed(name: str, **keys: Any) -> dict[str, Any]:
+    """A made-up bed of R-S1's record of a call, with the keys of the stand-in's own bed
+    (its outlet temperature made up too)."""
+    return {
+        "name": name,
+        "inlet": BED_IN,
+        "outlet": BED_OUT,
+        "volume_m3": 2.5,
+        "diameter_m": 0.05,
+        "tubes": 400,
+        "void_fraction": 1.0,
+        "outlet_temperature_C": 500.0,
+        "conversion": 0.5,
+        "solved": True,
+        "met": True,
+        "sizing_met": True,
+        **keys,
+    }
+
+
+def test_a_bed_held_after_anothers_fall_at_the_floor_is_not_floored(
+    long_chain, monkeypatch
+):
+    """Amendment 130, 130.5, item 7 (a): X4's stop at the floor counts only the beds
+    whose own search or write fell (``step_calls.beds_that_fell``: R-S1 gives their
+    ``fell_at`` as a mapping). Made up, a record of two beds: the cure's first call
+    leaves the stand-in's bed the ceiling 0.5 and a second bed the floor, 2^-H; the last
+    call is handed both, falls in the first bed (its ``fell_at`` a mapping, not
+    restored) and holds the second with ``search_end`` ``loop_fell`` and no
+    ``fell_at``, at the floor that it was handed, as R-S1's step does after a fall. No
+    bed fell at the floor: the pass test raises no ``loop_bound`` stop, X4 does not
+    refuse the repair's call of reaction, and that call passes the part."""
+    floor = 2.0**-6
+    other = "R-2 Bed"  # made up: a second bed, in R-S1's records only
+    read: dict[str, dict[str, float]] = {}
+
+    def written_back():
+        read["lengths"][BED] = 1.0  # the first bed's last whole length
+
+    fell_at = {"pass": 1, "trial": 1, "length_m": 2.5, "move_doublings": 0.5}
+    read["lengths"] = _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {
+            "result": {
+                "loop": WHOLE,
+                "beds": [
+                    _bed(BED, move_ceiling_doublings=0.5),
+                    _bed(other, move_ceiling_doublings=floor),
+                ],
+            }
+        },
+        {
+            "result": {
+                "met": False,
+                "passes_end": "loop_fell",
+                "loop": FELL,
+                "beds": [
+                    _bed(
+                        BED,
+                        met=False,
+                        search_end="loop_fell",
+                        fell_at=fell_at,
+                        restored=False,
+                        last_whole_length_m=1.0,
+                        move_ceiling_doublings=0.25,
+                    ),
+                    _bed(
+                        other,
+                        met=False,
+                        search_end="loop_fell",
+                        fell_at=None,
+                        move_ceiling_doublings=floor,
+                    ),
+                ],
+            },
+            "then": written_back,
+        },
+    )
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert len(runs) == 5  # reaction, reaction_resize, the cure's two, the repair's
+    assert runs[3]["params"]["move_ceiling_doublings"] == {BED: 0.5, other: floor}
+    assert runs[4]["params"]["move_ceiling_doublings"] == {BED: 0.25, other: floor}
+    fallen = [s for s in _steps(out) if s["step"] == "reaction"][-2]
+    assert step_calls.fallen_beds(fallen) == [BED, other]  # as it was
+    assert step_calls.beds_that_fell(fallen) == [BED]
+    assert [e["refused"] for e in _starts(log)] == [None, None, None]
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
 def test_the_floor_reads_h_up_to_r_s1s_own_bound():
     """The floor 2^-H is armed for H a whole number from 0 to R-S1's own bound: its
     module's ``HALVINGS_MAX`` where it names one, else 29 (``reaction_step`` at
@@ -3169,6 +3442,175 @@ def test_a_cure_whose_sizing_call_is_refused_is_repaired_on_the_start_pair_first
     assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
 
 
+def _purity_start_call(chain, calls):
+    """A builder's answer (made up) in part ``column_start``'s free rounds: a call of
+    step ``column``'s start half on purity with the reflux ratio, the purity goal the
+    sheet's and the reflux ratio inside the stand-in's range, which the stand-in column
+    converges on. Each prompt it is shown goes into ``calls``."""
+
+    def answer(prompt):
+        calls.append(json.loads(prompt))
+        argv = chain.argv
+        sheet = json.loads(
+            Path(argv[argv.index("--answers") + 1]).read_text(encoding="utf-8")
+        )
+        return {
+            **stage_tests.STOP,
+            "action": "call_step",
+            "reason": "the column goes on the purity pair",
+            "expect": "the column converges on it",
+            "step": "column",
+            "params": [
+                {"name": "start_pair", "value": "purity+reflux_ratio"},
+                {"name": "final_pair", "value": "purity+reflux_ratio"},
+                {
+                    "name": "start_goal_purity",
+                    "value": float(sheet["product"]["purity"]["value"]),
+                },
+                {"name": "start_goal_reflux_ratio", "value": 2.0},
+                {"name": "iteration_cap", "value": 1000.0},
+                {"name": "condenser_temperature_C", "value": 40.0},
+            ],
+        }
+
+    return answer
+
+
+# a builder's answer (made up) that the free round refuses (a parameter that no step
+# has), so that the round runs the fixed menu's action as its fallback
+_REFUSED = {
+    **stage_tests.STOP,
+    "action": "call_step",
+    "reason": "made up: an answer that the round refuses",
+    "expect": "the fixed menu's action runs",
+    "step": "column",
+    "params": [{"name": "made_up", "value": 1.0}],
+}
+
+
+def _builder_then_fixed_menu(chain, calls):
+    """The stand-in harness with the builder's start call on purity
+    (:func:`_purity_start_call`) as its first answer, and every later answer refused,
+    so that every later round runs the fixed menu's action as its fallback."""
+    return stage_tests.Harness(
+        free=[_purity_start_call(chain, calls), *[_REFUSED] * 60]
+    )
+
+
+def _after_the_switch(out: Path) -> list[dict[str, Any]]:
+    """The step records after the cure's switch that read no value."""
+    steps = _steps(out)
+    at = max(
+        i
+        for i, s in enumerate(steps)
+        if s["step"] == "column"
+        and (s.get("error") or {}).get("code") == stage.SWITCH_UNREAD
+    )
+    return steps[at + 1 :]
+
+
+def test_the_repair_after_a_switch_unread_makes_no_start_half_on_a_purity_pair(
+    long_chain, monkeypatch
+):
+    """Amendment 130, 130.5, item 7 (b): the repair's start-pair branch runs only on
+    parameters on the start pair. Made up: the column's start rule stops (no filled top
+    pressure), so the column's own parameters stay empty, and a builder's start half on
+    purity with the reflux ratio passes part ``column_start``, the column converged on
+    it; the builder's later answers are refused, so that the fixed menu runs; the
+    cure's switch reads no value (``switch_unread``). No call of the part has
+    sized the beds on the start pair, so the repair wants that pair, and no parameters
+    on it are known: it logs ``column_switch_unread`` with its reason and ``repair``
+    true and takes the other branch with no parameters, which the column step refuses.
+    The repair makes no column call with a purity start pair, and no call of reaction
+    opens in the part."""
+    monkeypatch.setattr(stage, "filled_top_pressure", lambda *args, **kwargs: None)
+    monkeypatch.setattr(stage, "kept_start_goals", lambda values, units: None)
+    calls: list[Any] = []
+    harness = _builder_then_fixed_menu(long_chain, calls)
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["unsolved"], log[-8:]
+    assert [c["part"] for c in calls] == ["column_start"]
+    mine = [s for s in _steps(out) if s["by"] == "builder"]
+    assert [(s["step"], s["ok"]) for s in mine] == [("column", True)]
+    assert sorted(mine[0]["params"]["start_pair"]) == sorted(("purity", "reflux_ratio"))
+    unread = [e for e in log if e.get("event") == "column_switch_unread"]
+    assert [(e["part"], e.get("repair")) for e in unread] == [
+        ("reaction_closed", None),  # the switch
+        ("reaction_closed", True),  # the repair
+    ]
+    assert unread[1]["why"] == "no parameters of the column on the start pair are known"
+    after = _after_the_switch(out)
+    assert [(s["step"], s["by"], s["ok"]) for s in after[:1]] == [
+        ("column", "fallback", False)  # the other branch, with no parameters
+    ]
+    # refused before any write (130.5's review, nit 3)
+    assert after[0]["error"]["class"] == "refused"
+    assert after[0].get("write_seq") is None
+    assert not [
+        s
+        for s in after
+        if s["step"] == "column" and "purity" in (s["params"].get("start_pair") or [])
+    ]
+    assert not [s for s in after if s["step"] == "reaction"]
+    blocks = [
+        e
+        for e in log[log.index(unread[0]) :]
+        if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
+    ]
+    assert not blocks
+
+
+def test_the_repair_after_a_switch_unread_takes_the_columns_start_pair_parameters(
+    long_chain, monkeypatch
+):
+    """Amendment 130, 130.5, item 7 (b), its second case: the column's own parameters
+    are on the start pair (the rule's start call made them and did not end ok: made up,
+    a stop of each of the rule's calls in part ``column_start``), and the start call
+    that the column stands on is a builder's on purity with the reflux ratio; the
+    builder's later answers are refused, so that the fixed menu runs. After the
+    cure's switch reads no value, the repair's start-pair branch takes the column's
+    parameters: its column call carries the start pair, no call of reaction opens before
+    it, and the cure's order goes on from there and passes the part."""
+    monkeypatch.setattr(stage, "kept_start_goals", lambda values, units: None)
+    real = column_step.run
+
+    def run(*args, **kwargs):
+        if kwargs.get("part") == "column_start" and kwargs.get("source") == "rule":
+            return {
+                "result": {},
+                "ok": False,
+                "error": {
+                    "class": "stop",
+                    "code": "made_up_stop",
+                    "problems": ["made up: the rule's start call stopped"],
+                },
+            }
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "run", run)
+    calls: list[Any] = []
+    harness = _builder_then_fixed_menu(long_chain, calls)
+    long_chain.hooks.loop = {**long_chain.hooks.loop, "run_agent": harness}
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert [c["part"] for c in calls] == ["column_start"]
+    mine = [s for s in _steps(out) if s["by"] == "builder"]
+    assert sorted(mine[0]["params"]["start_pair"]) == sorted(("purity", "reflux_ratio"))
+    after = _after_the_switch(out)
+    assert [(s["step"], s["by"], s["ok"]) for s in after] == [
+        ("column", "fallback", True),  # the start half on the start pair
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp
+        ("reaction", "fallback", True),  # the last action
+    ]
+    assert sorted(after[0]["params"]["start_pair"]) == sorted(stage.START_PAIR)
+    unread = [e for e in log if e.get("event") == "column_switch_unread"]
+    assert [e.get("repair") for e in unread] == [None]  # the switch's only
+
+
 def test_the_column_step_in_the_cure_keeps_one_call_of_reaction_on_the_clock(
     long_chain, monkeypatch
 ):
@@ -3263,6 +3705,76 @@ def test_the_cures_last_call_starts_only_where_the_clock_holds_it(
     ]
     runs = [c for c in long_chain.reaction_steps.calls if c[0] == "run"]
     assert len(runs) == 3  # reaction, reaction_resize and the cure's first call
+
+
+def test_the_repairs_other_branch_calls_reaction_only_where_the_clock_holds_it(
+    long_chain, monkeypatch
+):
+    """Amendment 130, 130.5, item 7 (c): in the repair's other branch the clock check
+    of 127.3, item 4, comes before its call of reaction, the part's last action. Made
+    up: the cure's last call ends ``loop_fell`` with the column on purity and the reflux
+    ratio, after the cure's first call ran on the start pair, so the repair takes the
+    other branch; a clock that passes the deadline less one call of reaction's need
+    during the repair's column call (10 s before the deadline once it has run). The
+    build ends unsolved with the reason "wall deadline (less the end reserve): " naming
+    that need as the rows give it, and no block of step reaction opens after that
+    column call."""
+    from sketch2sim.optim.spec_loop import writer
+
+    shift = [0.0]
+    made: list[Any] = []
+
+    class Shifted(stage.FreeRounds):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            kwargs["clock"] = lambda: time.monotonic() + shift[0]
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    monkeypatch.setattr(stage, "FreeRounds", Shifted)
+    read: dict[str, dict[str, float]] = {}
+
+    def written_back():
+        read["lengths"][BED] = 1.0  # the bed's last whole length
+
+    read["lengths"] = _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {"result": {"loop": WHOLE}},
+        {**_fell(move_ceiling_doublings=0.25), "then": written_back},
+    )
+    steps = long_chain.reaction_steps
+    real = column_step.run
+
+    def run(*args, **kwargs):
+        record = real(*args, **kwargs)
+        if kwargs.get("part") == "reaction_closed" and steps.closed_n >= 3:
+            rounds = made[-1]  # the repair's column call, after the fallen call
+            shift[0] += rounds.deadline_at - rounds.clock() - 10.0
+        return record
+
+    monkeypatch.setattr(column_step, "run", run)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["unsolved"], log[-8:]
+    release_s = _release_s(long_chain)
+    need = release_s + writer.READ_BACK_S + release_s  # one settle and one block
+    reason = stage_tests._loop_end(long_chain)["stop_reason"]
+    assert reason.startswith("wall deadline (less the end reserve): "), reason
+    assert f"({need:g} s)" in reason
+    assert [(s["step"], s["by"]) for s in _steps(out)[-2:]] == [
+        ("reaction", "rule"),  # ended loop_fell
+        ("column", "fallback"),  # the repair's other branch: no call of reaction
+    ]
+    repair = max(i for i, e in enumerate(log) if e.get("event") == "column_step")
+    assert not [
+        e
+        for e in log[repair:]
+        if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
+    ]
+    runs = [c for c in steps.calls if c[0] == "run"]
+    assert len(runs) == 4  # reaction, reaction_resize and the cure's two calls
 
 
 def test_a_ramp_that_stops_ends_the_cure_without_its_last_call_of_reaction(
@@ -3539,10 +4051,429 @@ def test_a_changed_case_takes_the_menus_reset_and_run_in_place_of_the_repair(
     )
 
 
-def test_the_builders_form_carries_a_stage_only_key_to_its_refusal():
-    """X2: the builder's flat form passes a stage-only key as it is (a flat
-    ``volume_reference_m3`` too), and the part's check refuses it by name."""
+def test_the_builders_form_refuses_each_key_that_the_stage_gives():
+    """Amendment 126, 126.6, item 1: the builder's flat form refuses each key that the
+    stage alone gives (the four of 126.5, item 6, with no R-S1 tuple; R-S1's
+    ``CALLER_KEYS`` added where its step holds one), by name, and leaves it out of the
+    form, so the part's check never sees it; every other name passes as before."""
     for key in step_calls.STAGE_ONLY_KEYS:
         form, problems = stage.reaction_form({"trial_budget": 2, key: 2})
-        assert problems == [] and form[key] == 2
-        assert [p for p in step_calls.stage_only_problems(form) if key in p]
+        assert form == {"trial_budget": 2}
+        assert problems == [
+            f"{key}: only the stage gives this key, to the calls of reaction in the"
+            " parts of mode closed_loop where it applies; the builder never gives it"
+        ]
+        assert step_calls.stage_only_problems(form) == []
+    assert step_calls.caller_keys() == step_calls.STAGE_ONLY_KEYS
+    # R-S1's tuple (made up): its keys join the four, once each; no tuple adds nothing
+    step = SimpleNamespace(CALLER_KEYS=("loop_guard", "made_up_key", "", 3))
+    keys = step_calls.caller_keys(step)
+    assert keys == (*step_calls.STAGE_ONLY_KEYS, "made_up_key")
+    assert step_calls.caller_keys(SimpleNamespace(CALLER_KEYS="loop_guard")) == (
+        step_calls.STAGE_ONLY_KEYS
+    )
+    form, problems = stage.reaction_form(
+        {"made_up_key": 1, "beds.R-1.volume_m3": 2.5}, refused=keys
+    )
+    assert form == {"beds": {"R-1": {"volume_m3": 2.5}}}
+    assert [p.split(":")[0] for p in problems] == ["made_up_key"]
+
+
+# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ---------------------------
+
+
+def _loop_deadline(ops, *, parts=frozenset({"p"}), module=None):
+    """A :class:`stage.LoopDeadline` over made-up Recycles (``ops``: id to the object
+    that the lookup gives, or an error it raises), a door with the door's two own
+    deadlines, and the stand-in's R-S1 functions."""
+    events: list[tuple[str, dict[str, Any]]] = []
+    door = SimpleNamespace(
+        release_deadline_s=120.0, read_back_s=60.0, loop_deadline_s=None
+    )
+    places = {uid: {"hysys_name": f"{uid} op"} for uid in ops}
+
+    def lookup(word, name):
+        assert word == "recycle"
+        op = ops[name[: -len(" op")]]
+        if isinstance(op, Exception):
+            raise op
+        return op
+
+    loop = stage.LoopDeadline(
+        door,
+        lookup,
+        places,
+        RecycleSteps() if module is None else module,
+        lambda e, r: events.append((e, r)),
+        parts=parts,
+    )
+    return loop, door, events
+
+
+def test_the_raised_deadline_counts_the_caps_of_the_recycles_that_iterate(monkeypatch):
+    """While Recycles iterate (``IsIgnored`` false), the door's release deadline stands
+    at least at the sum of their caps times a pass (R-S1's rule, the stand-in's row at
+    10 s), and the column step's own deadlines with it (``loop_deadline_s``); an ignored
+    Recycle counts nothing; a ``set_cap`` on an iterating one counts its new cap in
+    place of its own; both deadlines are set back after, also after an error; the
+    door's own is never lowered. Each raise is logged."""
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "10"})
+    ops = {
+        "A": SimpleNamespace(IsIgnored=False, MaximumIterationsValue=30.0),
+        # HYSYS gives a one-element tuple for some reads (R-S1's try P9-1)
+        "B": SimpleNamespace(IsIgnored=(False,), MaximumIterationsValue=(20.0,)),
+        "C": SimpleNamespace(IsIgnored=True, MaximumIterationsValue=50.0),
+    }
+    loop, door, events = _loop_deadline(ops)
+    with loop("write", "p") as record:
+        assert door.release_deadline_s == door.loop_deadline_s == 500.0
+        # the door's own, which the column step's clock checks count (the review of
+        # 87.3, must-fix 1)
+        assert door.own_release_deadline_s == 120.0
+    assert (door.release_deadline_s, door.loop_deadline_s) == (120.0, None)
+    assert door.own_release_deadline_s is None
+    assert record["caps"] == {"A": 30.0, "B": 20.0} and record["applied"] is True
+    assert (record["seconds"], record["door_s"], record["in_effect_s"]) == (
+        500.0,
+        120.0,
+        500.0,
+    )
+    assert events == [(stage.LOOP_DEADLINE, record)]
+    with loop("set_cap", "p", ("A op", 50)) as record:
+        assert door.release_deadline_s == 700.0 and record["caps"]["A"] == 50.0
+    with loop("set_cap", "p", ("C op", 50)) as record:
+        assert door.release_deadline_s == 500.0 and "C" not in record["caps"]
+    with pytest.raises(RuntimeError, match="the call fails"):
+        with loop("column", "p"):
+            raise RuntimeError("the call fails")
+    assert (door.release_deadline_s, door.loop_deadline_s) == (120.0, None)
+    assert door.own_release_deadline_s is None
+    # a log that raises sets both back too (the review of 87.3, nit 4)
+    failing = stage.LoopDeadline(
+        door,
+        loop.lookup,
+        loop.places,
+        loop.recycle,
+        lambda e, r: (_ for _ in ()).throw(OSError("the log fails")),
+        parts=loop.parts,
+    )
+    with pytest.raises(OSError, match="the log fails"):
+        with failing("write", "p"):
+            pass
+    assert (door.release_deadline_s, door.loop_deadline_s) == (120.0, None)
+    assert door.own_release_deadline_s is None
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "1"})
+    with loop("write", "p") as record:  # 50 s: the door's own 120 s stands
+        assert door.release_deadline_s == door.loop_deadline_s == 120.0
+
+
+def test_no_raise_where_no_recycle_iterates_or_outside_its_parts():
+    """No Recycle iterating, a part before the order's first close, or R-S1's module
+    without its deadline functions (a stand-in): nothing changes, nothing is logged;
+    before the first close no Recycle is even read."""
+    op = SimpleNamespace(IsIgnored=True, MaximumIterationsValue=30.0)
+    loop, door, events = _loop_deadline({"A": op})
+    with loop("write", "p") as record:
+        assert record is None and door.release_deadline_s == 120.0
+    op.IsIgnored = False
+    with loop("write", "q") as record:
+        assert record is None and door.release_deadline_s == 120.0
+    loop, door, events_2 = _loop_deadline({"A": op}, module=SimpleNamespace())
+    with loop("write", "p") as record:
+        assert record is None and door.loop_deadline_s is None
+    assert events == events_2 == []
+    gone = RuntimeError("no Recycle read here")
+    loop, door, events = _loop_deadline({"A": gone}, parts=frozenset())
+    with loop("write", "p") as record:
+        assert record is None
+    assert events == []
+
+
+def test_a_recycle_that_reads_no_cap_is_named_and_left_out(monkeypatch):
+    """A Recycle whose read raises, or whose cap reads no number above 0, is left out of
+    the sum and named with what was read; with none left, nothing is raised and the read
+    is logged with ``applied`` false."""
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "10"})
+    ops = {
+        "A": SimpleNamespace(IsIgnored=False, MaximumIterationsValue=30.0),
+        "B": RuntimeError("the read fails"),
+        "C": SimpleNamespace(IsIgnored=False, MaximumIterationsValue=-32767.0),
+    }
+    loop, door, events = _loop_deadline(ops)
+    with loop("write", "p") as record:
+        assert door.release_deadline_s == 300.0
+    assert record["caps"] == {"A": 30.0} and set(record["unread"]) == {"B", "C"}
+    assert "the read fails" in record["unread"]["B"]
+    # C iterates (IsIgnored false): a set_cap on it counts its new cap; B's IsIgnored
+    # was not read, so one on B counts nothing (the review of 87.3, nit 3)
+    with loop("set_cap", "p", ("C op", 40)) as record:
+        assert door.release_deadline_s == 700.0
+    assert record["caps"] == {"A": 30.0, "C": 40.0} and set(record["unread"]) == {"B"}
+    with loop("set_cap", "p", ("B op", 40)) as record:
+        assert door.release_deadline_s == 300.0 and "B" not in record["caps"]
+    ops["A"] = RuntimeError("this one too")
+    loop, door, events = _loop_deadline(ops)
+    with loop("write", "p") as record:
+        assert record is None and door.release_deadline_s == 120.0
+    ((event, logged),) = events
+    assert event == stage.LOOP_DEADLINE and logged["applied"] is False
+    assert logged["caps"] == {} and set(logged["unread"]) == {"A", "B", "C"}
+
+
+def test_a_recycle_whose_cap_read_raises_iterates(monkeypatch):
+    """The confirmation of the 87.3 port, nit 1: a Recycle whose ``IsIgnored`` reads
+    false and whose ``MaximumIterationsValue`` read raises iterates. It is named with
+    :data:`stage.CAP_UNREAD` and the error, and a ``set_cap`` on it counts its new
+    cap."""
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "10"})
+
+    class CapRaises:
+        IsIgnored = False
+
+        @property
+        def MaximumIterationsValue(self):
+            raise RuntimeError("the cap read fails")
+
+    ops = {
+        "A": SimpleNamespace(IsIgnored=False, MaximumIterationsValue=30.0),
+        "D": CapRaises(),
+    }
+    loop, door, events = _loop_deadline(ops)
+    with loop("write", "p") as record:
+        assert door.release_deadline_s == 300.0
+    assert record["caps"] == {"A": 30.0} and set(record["unread"]) == {"D"}
+    assert record["unread"]["D"].startswith(stage.CAP_UNREAD)
+    assert "the cap read fails" in record["unread"]["D"]
+    with loop("set_cap", "p", ("D op", 40)) as record:
+        assert door.release_deadline_s == 700.0
+    assert record["caps"] == {"A": 30.0, "D": 40.0} and "unread" not in record
+
+
+def test_the_close_counts_its_whole_wait():
+    """``close_wait_s``: R-S1's ``close_s`` for the cap (None: the default row), the
+    columns of the D0 record and the door's own two deadlines; None where R-S1's module
+    gives no such functions or refuses."""
+    steps = RecycleSteps()
+    record = {"columns": {"T-1": {"hysys_name": "T-1 Column"}}}
+
+    def wait(cap, module=steps, rec=record):
+        return stage.close_wait_s(module, rec, cap, door_s=120.0, read_back_s=60.0)
+
+    assert wait(None) == 4 * 120.0 + 60.0  # 30 x 1 s: the door's own stands
+    assert wait(200) == 4 * 200.0 + 60.0
+    assert wait(200, rec={}) == 2 * 200.0 + 60.0  # no column: no run, no wait
+    assert wait(None, module=SimpleNamespace()) is None
+
+    class Refusing(RecycleSteps):
+        def recycle_release_deadline(self, cap=None, **kwargs):
+            raise ValueError("a row is no number")
+
+    assert wait(None, module=Refusing()) is None
+
+
+def test_the_raise_has_an_event_of_its_own():
+    """The review of 87.3, should-fix 2: the raise's event is not the fatal event
+    ``loop_deadline`` of a call past its deadline before the parts."""
+    assert stage.LOOP_DEADLINE == "release_deadline_raised" != "loop_deadline"
+
+
+def test_the_column_steps_clock_counts_the_doors_own_deadline():
+    """The review of 87.3, must-fix 1: ``column_step.clock_write_run_s``, one write and
+    one run as the column step's own clock checks count them: the door's own release
+    deadline while the stage raises it (``own_release_deadline_s``), its read-backs and
+    ``RUN_S``; the door's deadline where no own one is kept."""
+    run_s = column_step.RUN_S
+    raised = SimpleNamespace(
+        release_deadline_s=600.0,
+        read_back_s=60.0,
+        loop_deadline_s=600.0,
+        own_release_deadline_s=120.0,
+    )
+    assert column_step.clock_write_run_s(raised) == 120.0 + 60.0 + run_s
+    for own in (None, float("nan"), True):
+        door = SimpleNamespace(
+            release_deadline_s=600.0, read_back_s=60.0, own_release_deadline_s=own
+        )
+        assert column_step.clock_write_run_s(door) == 600.0 + 60.0 + run_s
+    plain = SimpleNamespace(release_deadline_s=120.0, read_back_s=60.0)
+    assert column_step.clock_write_run_s(plain) == 120.0 + 60.0 + run_s
+
+
+def test_the_column_steps_own_deadlines_stand_as_long_as_the_raised_one():
+    """``column_step.own_deadline_s``: the larger of the fixed deadline and the door's
+    raised one (``loop_deadline_s``) while it stands; the fixed one otherwise."""
+    for raised, own in (
+        (None, 120.0),
+        (60.0, 120.0),
+        (600.0, 600.0),
+        (float("inf"), 120.0),
+        (float("nan"), 120.0),
+    ):
+        door = SimpleNamespace(loop_deadline_s=raised)
+        assert column_step.own_deadline_s(120.0, door) == own
+    assert column_step.own_deadline_s(120.0, SimpleNamespace()) == 120.0
+
+
+def test_every_call_while_a_recycle_iterates_stands_under_the_raised_deadline(
+    long_chain, monkeypatch
+):
+    """From the first part ``recycle:<id>`` on, each call of a step other than R-S1's
+    close stands under the door's release deadline raised to the sum of the caps of
+    the Recycles that iterate times a pass (amendment 87, 87.3; 85.4, item 3; the
+    stand-in's row at 10 s): RCY-1's cap (30) in ``reaction_resize`` and
+    ``column_final``, both caps in ``reaction_closed`` (the cure's switch, its two calls
+    of reaction and its ramp), each logged; the column step's own deadlines stand as
+    long; nothing is raised before the first close or around a close, and the door's
+    deadlines are set back after each call. The door's ``time_left`` gives R-S1's step
+    the seconds left before the free rounds' deadline."""
+    monkeypatch.setitem(CAP_ROWS, "RECYCLE-PASS-S", {"value": "10"})
+    steps = long_chain.reaction_steps
+    plain = steps.run
+    seen: list[tuple[Any, ...]] = []
+    doors: list[Any] = []
+
+    def run(block, *args, **kwargs):
+        door = block.door
+        doors.append(door)
+        seen.append(
+            (
+                kwargs.get("mode"),
+                door.release_deadline_s,
+                door.loop_deadline_s,
+                door.time_left(),
+            )
+        )
+        return plain(block, *args, **kwargs)
+
+    steps.run = run
+    own: list[tuple[float, float]] = []
+    real = column_step.own_deadline_s
+
+    def spy(fixed, door):
+        value = real(fixed, door)
+        own.append((fixed, value))
+        return value
+
+    monkeypatch.setattr(column_step, "own_deadline_s", spy)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    raised = [
+        (e["what"], e["part"], e["caps"], e["in_effect_s"])
+        for e in log
+        if e.get("event") == stage.LOOP_DEADLINE
+    ]
+    one, both = {"RCY-1": 30.0}, {"RCY-1": 30.0, "RCY-2": 30.0}
+    assert raised == [
+        ("reaction", "reaction_resize", one, 300.0),
+        ("column", "column_final", one, 300.0),
+        ("column", "reaction_closed", both, 600.0),  # the cure's switch
+        ("reaction", "reaction_closed", both, 600.0),
+        ("column", "reaction_closed", both, 600.0),  # its ramp
+        ("reaction", "reaction_closed", both, 600.0),  # the last action
+    ]
+    release_s = doors[0].release_deadline_s
+    assert [s[:3] for s in seen] == [
+        ("build", release_s, None),
+        ("closed_loop", 300.0, 300.0),
+        ("closed_loop", 600.0, 600.0),
+        ("closed_loop", 600.0, 600.0),
+    ]
+    # a number: the seconds left, within the long chain's 150 minutes less the end
+    # reserve: the free rounds' deadline, not the wall (127.3, item 5; the
+    # confirmation of the 87.3 port, nit 3)
+    assert all(0.0 < s[3] < 150 * 60.0 - stage.END_RESERVE_S for s in seen)
+    assert {value for _, value in own} == {column_step.RUN_S, 300.0, 600.0}
+    assert (doors[0].release_deadline_s, doors[0].loop_deadline_s) == (release_s, None)
+
+
+@pytest.mark.parametrize("menu", [False, True])
+def test_no_close_starts_inside_a_session_deadline(long_chain, monkeypatch, menu):
+    """Amendment 87, 87.3: no close runs inside a shorter deadline of the session. The
+    stage opens a session's deadline only around a save, a close or an open of the case
+    and around the column step's own reset and run, so when R-S1's close starts no
+    deadline of the session is open: its release and waits stand under the deadline
+    in effect alone. With ``menu`` (made up: RCY-1 needs more passes than its default
+    cap, the free rounds off), RCY-1's close runs three times, at its fixed action, at
+    the fixed menu's reset and run, and at its raise of the cap after its reset (the
+    review of 87.3, nit 5), each with no deadline of the session open."""
+    if menu:
+        long_chain.fake.recycle_needs["RCY-1"] = 100
+        long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    from sketch2sim.optim.hysys import session as hysys_session
+
+    opened: list[float] = []
+    real = hysys_session.HysysSession.deadline
+
+    @contextlib.contextmanager
+    def tracked(self, seconds):
+        opened.append(seconds)
+        try:
+            with real(self, seconds):
+                yield
+        finally:
+            opened.pop()
+
+    monkeypatch.setattr(hysys_session.HysysSession, "deadline", tracked)
+    steps = long_chain.recycle_steps
+    plain = steps.close
+    at_close: list[list[float]] = []
+
+    def close(block, *args, **kwargs):
+        at_close.append(list(opened))
+        return plain(block, *args, **kwargs)
+
+    steps.close = close
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"], stage_tests._log(long_chain.folder)[-8:]
+    # RCY-1's close (three times with the fixed menu, the last at the top cap) and RCY-2's
+    assert at_close == [[]] * (4 if menu else 2)
+    if menu:
+        caps = [
+            s["params"].get("max_iterations")
+            for s in _steps(out)
+            if s["step"] == "recycle" and s["params"].get("recycle") == "RCY-1"
+        ]
+        assert caps == [None, None, 200]
+
+
+def test_a_close_whose_whole_wait_outlasts_the_time_left_is_refused(
+    long_chain, monkeypatch
+):
+    """Amendment 87, 87.3: where the door's time left before the free rounds' deadline
+    is shorter than the close's whole wait, the call of ``recycle`` is refused by
+    ``close_past_deadline`` before its block opens: R-S1's close never runs, the part
+    fails its test and the build ends unsolved, not by the wall in the close."""
+    from sketch2sim.optim.spec_loop import writer
+
+    monkeypatch.setattr(writer.Door, "time_left", lambda self: 100.0)
+    code, out = _run(long_chain)
+    assert code == command.EXIT["unsolved"], stage_tests._log(long_chain.folder)[-8:]
+    # the calls of mode close (round 0's seed is a record of step recycle too)
+    closes = [
+        s
+        for s in _steps(out)
+        if s["step"] == "recycle" and (s.get("result") or {}).get("mode") == "close"
+    ]
+    assert closes and {s["result"]["params"]["recycle"] for s in closes} == {"RCY-1"}
+    for record in closes:
+        error = record["error"]
+        assert error["code"] == step_calls.CLOSE_PAST_DEADLINE
+        assert "100 s left" in error["problems"][0]
+    assert [c for c in long_chain.recycle_steps.calls if c[0] == "close"] == []
+    log = stage_tests._log(long_chain.folder)
+    # round 0's seed holds a block of label recycle too (part round0): only a
+    # close's block (part recycle:<id>) must never open
+    assert [
+        e
+        for e in log
+        if e.get("event") == "block_begin"
+        and e.get("label") == "recycle"
+        and e.get("part") == "round0"
+    ]
+    assert not [
+        e
+        for e in log
+        if e.get("event") == "block_begin"
+        and str(e.get("part") or "").startswith("recycle:")
+    ]

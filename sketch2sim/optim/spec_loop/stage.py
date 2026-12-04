@@ -115,7 +115,8 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -276,25 +277,37 @@ class RoundDeadlines:
     in each part; ``actions``, each part's own action, which a part runs first (kind
     ``fixed``; amendment 76, 76.4, item 2 (d)). A free round makes one action (a
     write, a cap, a step or a reset); the fixed menu resets and runs the part's action, or
-    raises a cap (a write, or the part's own raise, which is no longer than a reset and the
-    action); a passed part then saves its checkpoint. A sum of the deadlines of single
-    calls, not a forecast; no cap and no deadline changes. Stated limits: the reads between
-    the calls have no deadline and are not counted; R-S1's steps count as one block of the
-    door each, since their own deadlines inside a step are R-S1's. So part
-    ``reaction_closed``'s action deadline holds the cure's two column halves and, for each
-    of its two calls of reaction, one settle and one block; R-S1's further releases inside
-    a call are not counted and are bounded only by the wall watchdog until L3 (amendment
-    127, 127.3, item 5 (a)). The stage's wall less its end reserve must hold round 0's
-    fixed action before round 0 starts: with the row ``RELEASE-S`` at 240 s that action
-    counts 1620 s (the short order's part ``column`` 1680 s), so a loop stage on less than
-    about 45 minutes stops before round 0 with "wall deadline (less the end reserve)"; no
-    line of the plan gives the loop stage less than the chain's 90 minutes (amendment
-    129, 129.2, item 4)."""
+    raises a cap (a write, or the part's own raise: a reset and the part's ``raises``,
+    else its action); a passed part then saves its checkpoint. A sum of the deadlines of
+    single calls, not a forecast; no cap and no deadline changes. R-S1's close counts its
+    whole wait (amendment 87, 87.3; :func:`close_wait_s`): a part ``recycle:<id>``'s
+    action at the default cap, its free round's call and the fixed menu's raise at
+    RECYCLE-CAP-MAX. Stated limits: the reads between the calls have no deadline and are
+    not counted; R-S1's other steps count as one block of the door each, since their own
+    deadlines inside a step are R-S1's; a write or a block made while a Recycle iterates
+    counts the door's own deadline, not the raised one that it stands under
+    (:class:`LoopDeadline`). So part ``reaction_closed``'s action deadline holds the cure's
+    two column halves and, for each of its two calls of reaction, one settle and one
+    block; R-S1's further releases inside a call are not counted and are bounded only by
+    the wall watchdog until L3 (amendment 127, 127.3, item 5 (a)); since 87.3 that holds
+    within a pass, as between R-S1's passes its own check reads the door's time left
+    (:meth:`.writer.Door.time_left`: the free rounds' deadline less the clock) and
+    stops a further pass that the time left does not hold (the row
+    ``BED-PASS-TIME-MARGIN``; the confirmation of the 87.3 port, should-fix 1). The
+    stage's wall less its end reserve must hold round 0's fixed action before round 0
+    starts: with the row
+    ``RELEASE-S`` at 240 s that action counts 1620 s (the short order's part ``column``
+    1680 s), so a loop stage on less than about 45 minutes stops before round 0 with
+    "wall deadline (less the end reserve)"; no line of the plan gives the loop stage less
+    than the chain's 90 minutes (amendment 129, 129.2, item 4)."""
 
     write_s: float
     io_s: float
     steps: Mapping[str, float]
     actions: Mapping[str, float]
+    raises: Mapping[str, float] = field(default_factory=dict)
+    """Each part's own raise of the fixed menu where it is not its action run again: a
+    part ``recycle:<id>``'s close at RECYCLE-CAP-MAX (87.3)."""
 
     def __call__(self, part: str, kind: str) -> float:
         reset = 2 * self.io_s  # a reset's close and open
@@ -304,7 +317,7 @@ class RoundDeadlines:
         elif kind == "reset_and_run":
             work = reset + action
         elif kind == "raise_cap_once":
-            work = max(self.write_s, reset + action)
+            work = max(self.write_s, reset + self.raises.get(part, action))
         else:  # a free round
             work = max(self.write_s, reset, self.steps.get(part, 0.0))
         return work + self.io_s  # the checkpoint's save after a pass
@@ -936,7 +949,8 @@ def start_column(
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
     if reset:
-        with session.deadline(COLUMN_S):
+        # while a Recycle iterates, at least the door's raised deadline (87.3)
+        with session.deadline(column_step.own_deadline_s(COLUMN_S, door)):
             with door.block(
                 "reset after the pre-round",
                 part=part,
@@ -1918,6 +1932,198 @@ def _one(value: Any) -> Any:
     return value[0] if isinstance(value, (list, tuple)) and len(value) == 1 else value
 
 
+# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ----------------------------
+
+
+def close_wait_s(
+    recycle: Any,
+    record: Mapping[str, Any],
+    cap: Any = None,
+    *,
+    door_s: float,
+    read_back_s: float,
+) -> float | None:
+    """The whole wait of one close of R-S1's mode ``close`` (amendment 87, 87.3: the
+    clock check before a close counts it, not one block of the door): the ``close_s`` of
+    R-S1's ``recycle_release_deadline``, each release, wait and column's run of the close
+    under the deadline in effect (the larger of the cap times the seconds one pass may
+    take and the door's own, ``door_s``) for each column of the D0 record (R-S1's
+    ``columns``), plus the release's read-back (``read_back_s``). ``cap`` None: R-S1's
+    row RECYCLE-CAP-DEFAULT, the cap that the close writes when its call gives none.
+    None where R-S1's module gives no such functions (a stand-in), or where they refuse
+    the cap or R-S1's rows (R-S1's close then refuses by its own check)."""
+    deadline = getattr(recycle, "recycle_release_deadline", None)
+    columns = getattr(recycle, "columns", None)
+    if not callable(deadline) or not callable(columns):
+        return None
+    try:
+        close_s = float(
+            deadline(
+                cap,
+                columns=len(columns(record)),
+                door_s=door_s,
+                read_back_s=read_back_s,
+            )["close_s"]
+        )
+    except Exception:  # noqa: BLE001 - R-S1's own check refuses the close by its name
+        return None
+    return close_s if math.isfinite(close_s) and close_s > 0 else None
+
+
+def iterating_caps(
+    lookup: Callable[[str, str], Any], places: Mapping[str, Mapping[str, Any]]
+) -> tuple[dict[str, float], dict[str, str]]:
+    """Each Recycle of ``places`` that iterates now, by id, with its cap: ``IsIgnored``
+    reads false, and ``MaximumIterationsValue`` gives the cap (registry
+    ``recycle.IsIgnored.get`` and ``recycle.MaximumIterationsValue.get``, both verified;
+    amendment 87, 87.3). A Recycle that is left out is named with what was read in the
+    second mapping: where its lookup or its ``IsIgnored`` read raises, with the error;
+    where ``IsIgnored`` reads false and its cap reads no number above 0 or its cap read
+    raises, with :data:`CAP_UNREAD` first (it iterates: the confirmation of the 87.3
+    port, nit 1)."""
+    caps: dict[str, float] = {}
+    unread: dict[str, str] = {}
+    for uid, place in places.items():
+        name = str(place.get("hysys_name") or uid)
+        try:
+            op = lookup("recycle", name)
+            if bool(_one(op.IsIgnored)):
+                continue
+        except Exception as error:  # noqa: BLE001 - unread: named, left out
+            unread[uid] = f"{type(error).__name__}: {error}"
+            continue
+        try:
+            cap = _one(op.MaximumIterationsValue)
+        except Exception as error:  # noqa: BLE001 - it iterates, its cap unread
+            unread[uid] = f"{CAP_UNREAD} an error: {type(error).__name__}: {error}"
+            continue
+        number = isinstance(cap, (int, float)) and not isinstance(cap, bool)
+        if not (number and math.isfinite(cap) and cap > 0):
+            unread[uid] = f"{CAP_UNREAD} {cap!r}"
+            continue
+        caps[uid] = float(cap)
+    return caps, unread
+
+
+CAP_UNREAD = "MaximumIterationsValue reads"
+"""How :func:`iterating_caps` names a Recycle whose ``IsIgnored`` read false and whose
+cap read no number above 0, or whose cap read raised (the confirmation of the 87.3 port,
+nit 1): it iterates, so a ``set_cap`` on it counts its new cap."""
+
+LOOP_DEADLINE = "release_deadline_raised"
+"""The event of :class:`LoopDeadline`'s entry around a write or a call of a step where
+a Recycle iterates or reads unread; not the fatal event ``loop_deadline`` of a call past
+its deadline before the parts (the review of 87.3, should-fix 2). It is logged on each
+such entry, also where nothing is raised (the confirmation of the 87.3 port, nit 2):
+with ``applied`` false (a Recycle unread and none iterating, or an error in R-S1's
+rule); with ``applied`` true where the caps times a pass fall below the door's own
+deadline, so that ``in_effect_s`` equals ``door_s``; and for a call that a check then
+refuses with no release. A raise is a record with ``applied`` true and ``in_effect_s``
+above ``door_s``."""
+
+
+@dataclass
+class LoopDeadline:
+    """The raised release deadline while a Recycle iterates (amendment 87, 87.3;
+    amendment 85, 85.4, item 3; R-S1's ``recycle_release_deadline`` and
+    ``raised_release_deadline``). A call gives the context manager that
+    :class:`.free_rounds.FreeRounds` enters around each write of the door (the
+    builder's, a cap's, the fixed menu's) and each call of a step other than R-S1's
+    close, in the parts where a Recycle may iterate (:attr:`parts`). It reads which
+    Recycles iterate and their caps (:func:`iterating_caps`); a ``set_cap`` on one of
+    them counts its new cap in place of its own. Where at least one iterates, every
+    release and wait inside stands under at least the sum of their caps times the
+    seconds one pass may take (R-S1's ``seconds`` for that sum: the loops are solved one
+    after another; a loop nested in another may need more, which the rule does not
+    bound, as R-S1's note says. R-S1's close stands outside it
+    (:meth:`.free_rounds.FreeRounds.iterating`): it raises the door's deadline for its
+    own cap only, so a later Recycle's close while an earlier one iterates counts its
+    own cap times a pass, not the sum with the caps of those that iterate: R-S1's rule,
+    a stated limit; the confirmation of the 87.3 port, nit 5), and the column step's own
+    deadlines at least as long
+    (``door.loop_deadline_s``); both are set back after, also after an error. Each raise
+    is logged (:data:`LOOP_DEADLINE`). Where none iterates, or R-S1's module gives no
+    such functions (a stand-in), nothing changes and nothing is logged."""
+
+    door: Door
+    lookup: Callable[[str, str], Any]
+    places: Mapping[str, Mapping[str, Any]]
+    recycle: Any
+    log: Callable[[str, dict], None]
+    parts: frozenset[str] = frozenset()
+    """The parts in which a Recycle may iterate: from the order's first part
+    ``recycle:<id>`` on (none in the short order)."""
+
+    @contextmanager
+    def __call__(
+        self, what: str, part: str, cap: tuple[str, int] | None = None
+    ) -> Iterator[dict[str, Any] | None]:
+        release = getattr(self.recycle, "recycle_release_deadline", None)
+        raised = getattr(self.recycle, "raised_release_deadline", None)
+        if part not in self.parts or not (callable(release) and callable(raised)):
+            yield None
+            return
+        caps, unread = iterating_caps(self.lookup, self.places)
+        if cap is not None:
+            names = {str(p.get("hysys_name") or u): u for u, p in self.places.items()}
+            uid = names.get(cap[0])
+            # a Recycle whose IsIgnored read false iterates though its cap read no
+            # number: the known new cap counts (the review of 87.3, nit 3)
+            cap_unread = str(unread.get(uid, "")).startswith(CAP_UNREAD)
+            if uid in caps or cap_unread:
+                caps[uid] = float(cap[1])
+                unread.pop(uid, None)
+        record: dict[str, Any] = {"what": what, "part": part, "caps": dict(caps)}
+        if unread:
+            record["unread"] = unread
+        if not caps:
+            if unread:
+                self.log(LOOP_DEADLINE, {**record, "applied": False})
+            yield None
+            return
+        try:
+            deadline = release(
+                sum(caps.values()),
+                door_s=self.door.release_deadline_s,
+                read_back_s=self.door.read_back_s,
+            )
+            seconds = float(deadline["seconds"])
+        except Exception as error:  # noqa: BLE001 - logged; the door's own stands
+            self.log(
+                LOOP_DEADLINE,
+                {
+                    **record,
+                    "applied": False,
+                    "error": f"{type(error).__name__}: {error}",
+                },
+            )
+            yield None
+            return
+        before = self.door.loop_deadline_s
+        before_own = getattr(self.door, "own_release_deadline_s", None)
+        with raised(self.door, seconds) as in_effect:
+            # the door's attributes are set and the raise logged inside the try, so that
+            # both are set back after, also where the log raises (the review of 87.3,
+            # nit 4)
+            try:
+                record.update(
+                    seconds=seconds,
+                    per_pass_s=deadline.get("per_pass_s"),
+                    rule=deadline.get("rule"),
+                    door_s=in_effect.get("door_s"),
+                    in_effect_s=in_effect.get("in_effect_s"),
+                    applied=bool(in_effect.get("applied")),
+                )
+                if record["applied"]:
+                    self.door.loop_deadline_s = in_effect.get("in_effect_s")
+                    self.door.own_release_deadline_s = in_effect.get("door_s")
+                self.log(LOOP_DEADLINE, record)
+                yield record
+            finally:
+                self.door.loop_deadline_s = before
+                self.door.own_release_deadline_s = before_own
+
+
 def recycle_closed(read: Mapping[str, Any]) -> bool | None:
     """One Recycle read (:func:`recycle_reads`) by the test of part ``reaction_closed``:
     True where its state reads converged and ``IsIgnored`` False; False where its state
@@ -2053,6 +2259,27 @@ def kept_start_goals(
     return goals
 
 
+def start_pair_params(*candidates: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The parameters of the repair's start-pair branch at part ``reaction_closed``
+    (amendment 130, 130.5, item 7 (b)): the first of ``candidates`` (the cure's
+    switch's, the start call's, the column's, in that order) whose ``start_pair``, a
+    list of two roles, sorted, is :data:`START_PAIR`, sorted; None where none is. A
+    recorded call's parameters hold lists (the builder's flat form passes
+    ``column_step.from_flat``), and a pair in any other form is not taken, so that a
+    later candidate is (130.5's review, nit 1). So the branch never runs the column's
+    start half on a purity pair, as a builder's start call may hold one (119.6, item
+    4)."""
+    for given in candidates:
+        if not given:
+            continue
+        pair = given.get("start_pair")
+        if isinstance(pair, list | tuple) and sorted(map(str, pair)) == sorted(
+            START_PAIR
+        ):
+            return dict(given)
+    return None
+
+
 def kept_beds_off_band(
     last: Any, detail: Mapping[str, Any]
 ) -> list[dict[str, Any]] | None:
@@ -2174,14 +2401,28 @@ def _whole(value: Any) -> Any:
     return value
 
 
-def reaction_form(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def reaction_form(
+    params: Mapping[str, Any], *, refused: Sequence[str] | None = None
+) -> tuple[dict[str, Any], list[str]]:
     """The builder's flat parameters of step ``reaction`` in R-S1's form:
     ``trial_budget`` as it is (a whole number), and ``beds.<bed>.<key>`` (``volume_m3``,
     ``diameter_m``, ``pressure_drop_kPa``, ``segments``) gathered into ``beds``, a bed
-    name to its values. R-S1's check judges each name and value."""
+    name to its values. R-S1's check judges each name and value. A name of ``refused``,
+    the keys that the stage alone gives (the stage passes
+    :func:`step_calls.caller_keys` of R-S1's step; None: those of no step,
+    :data:`step_calls.STAGE_ONLY_KEYS`), is refused here and left out of the form
+    (amendment 126, 126.6, item 1): a builder's call that gives one opens no block."""
     out: dict[str, Any] = {}
     problems: list[str] = []
+    stage_keys = step_calls.caller_keys() if refused is None else tuple(refused)
     for name, value in params.items():
+        if name in stage_keys:
+            problems.append(
+                f"{name}: only the stage gives this key, to the calls of reaction in"
+                " the parts of mode closed_loop where it applies; the builder never"
+                " gives it"
+            )
+            continue
         if name.startswith("beds."):
             bed, sep, key = name[len("beds.") :].rpartition(".")
             if not sep or not bed or not key:
@@ -2217,7 +2458,9 @@ def reaction_help(part: str, beds: Sequence[str]) -> dict[str, Any]:
     """What the builder's prompt shows of step ``reaction``'s parameters in ``part``."""
     help_ = {
         "trial_budget": "the trials of one bed's sizing: a whole number from 1 to the"
-        " row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default)",
+        " row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default);"
+        " the write of the kept length, and under a move ceiling the walk to it, lie"
+        " outside the budget",
     }
     if step_calls.REACTION_PARTS.get(part, ("build",))[0] == "build":
         for bed in beds:
@@ -3659,14 +3902,17 @@ def run_loop_stage(
             return dict(given) if isinstance(given, Mapping) else {}
 
         def floored(call: Mapping[str, Any]) -> list[str]:
-            # the beds of a noted call of reaction that fell given their ceiling at the
-            # floor 2^-H (X4, fourth point); none where the floor is not armed
+            # the beds of a noted call of reaction whose own search or write fell given
+            # their ceiling at the floor 2^-H (X4, fourth point); a bed that R-S1 held
+            # after another's fall did not fall, though it may stand at the floor
+            # (amendment 130, 130.5, item 7 (a): step_calls.beds_that_fell); none where
+            # the floor is not armed
             if ceiling_floor is None:
                 return []
             given = call.get("keys", {}).get("move_ceiling_doublings") or {}
             return [
                 bed
-                for bed in step_calls.fallen_beds(call["record"])
+                for bed in step_calls.beds_that_fell(call["record"])
                 if isinstance(given.get(bed), int | float)
                 and given[bed] <= ceiling_floor * (1.0 + REL_TOL)
             ]
@@ -3789,6 +4035,26 @@ def run_loop_stage(
 
         recycle_caps = recycle_cap_range(recycle_mod) if long else None
 
+        def close_guard(params: Mapping[str, Any]) -> tuple[str, list[str]] | None:
+            # no close starts where its whole wait (the cap that it writes, the door's
+            # own deadlines) outlasts the time left before the free rounds' deadline,
+            # the wall less the end reserve (amendment 87, 87.3)
+            need = close_wait_s(
+                recycle_mod,
+                record,
+                params.get("max_iterations"),
+                door_s=door.release_deadline_s,
+                read_back_s=door.read_back_s,
+            )
+            left = door.time_left()
+            if need is None or math.isnan(left) or left >= need:
+                return None
+            return step_calls.CLOSE_PAST_DEADLINE, [
+                f"the close's whole wait ({need:g} s, R-S1's close_s for the cap that it"
+                f" writes) is longer than the {left:.0f} s left before the free rounds'"
+                " deadline (the wall less the end reserve)"
+            ]
+
         def r_s1_table(part: str) -> StepTable:
             uid = (
                 part[len(step_calls.RECYCLE_PART) :]
@@ -3806,6 +4072,7 @@ def run_loop_stage(
                 closed=plan.earlier(uid) if uid is not None else None,
                 stage_keys=stage_keys(part),
                 guard=guard(part),
+                close_guard=close_guard,
             )
             if step_calls.REACTION in made:
                 made[step_calls.REACTION] = noting(part, made[step_calls.REACTION])
@@ -3817,7 +4084,14 @@ def run_loop_stage(
                 part=part,
             )
             if uid is None:
-                forms = {step_calls.REACTION: reaction_form}
+                # the builder's form refuses the keys that the stage alone gives
+                # (amendment 126, 126.6, item 1), R-S1's CALLER_KEYS among them
+                refused = step_calls.caller_keys(reaction_mod)
+                forms = {
+                    step_calls.REACTION: lambda params: reaction_form(
+                        params, refused=refused
+                    )
+                }
                 shown = {step_calls.REACTION: reaction_help(part, plan.beds)}
             else:
                 forms = {step_calls.RECYCLE: recycle_form}
@@ -4044,10 +4318,14 @@ def run_loop_stage(
             # end ok, or a sizing call that X4 refused); else the rule's half by the
             # column's state (89.3, items 1 and 5); then a call of reaction. Both on
             # the cure's switch's parameters where it made one, else on those of the
-            # start half's last call or the rule's; where none is known, the other
-            # branch, its reason logged as column_switch_unread (a stated limit: the
-            # column step then refuses the call for its missing parameters, and the
-            # part fails). On the start pair the cure's order goes on from there
+            # start half's last call or the rule's; on the start pair only the first of
+            # these that is on it (130.5, item 7 (b)); where none is known, or none on
+            # the start pair where that pair is wanted, the other branch with no
+            # parameters, its reason logged as column_switch_unread (a stated limit:
+            # the column step then refuses the call for its missing parameters, and the
+            # part fails). The other branch's call of reaction, the last action, starts
+            # only where the clock holds it (130.5, item 7 (c); clock_before_last_call).
+            # On the start pair the cure's order goes on from there
             # (the ramp, then the last call: ramp_then_last_call), so that a call of
             # reaction is the last action on a pair that holds the sheet's purity
             # (117.5, item 4). A column call that did not end ok stops it (a named
@@ -4063,31 +4341,53 @@ def run_loop_stage(
             # call sizes the beds under a purity goal before one has sized them on the
             # start pair): where the column held the start pair at the fallen call's
             # start, or where no call of the part has sized the beds on the start pair,
-            # the column's parameters known. The other branch only after a call that
-            # ran on the start pair, or where no parameters of the column are known.
-            # A stated limit: every noted call of the part since the stage's start
-            # counts, also across a case reset, as X4's memory of fallen calls does (the
-            # review of 127.3, nit 7)
+            # the column's parameters on the start pair known (130.5, item 7 (b):
+            # start_pair_params, the first of the switch's, the start call's and the
+            # column's that are on it). The other branch only after a call that ran on
+            # the start pair, or where no parameters of the column are known. A stated
+            # limit: every noted call of the part since the stage's start counts, also
+            # across a case reset, as X4's memory of fallen calls does (the review of
+            # 127.3, nit 7)
             on_start = any(
                 sorted((c["digest"].get("column") or {}).get("pair") or [])
                 == sorted(START_PAIR)
                 for c in calls
             )
+            wants_start = (
+                held is not None and sorted(held) == sorted(START_PAIR)
+            ) or not on_start
+            # the start call's parameters (a read of the column) only where the
+            # switch's are not on the start pair (130.5's review, nit 2)
+            on_pair = (
+                start_pair_params(dict(switch_params))
+                or start_pair_params(start_params())
+                or start_pair_params(dict(column_params))
+            )
             if not given:
+                # nothing known at all: 127.3's reason, which holds for the start pair
+                # too, is logged (130.5's review, nit 4)
                 why = (
                     "no parameters of the column are known (the rule's, or those of a"
                     " call of its start half)"
                 )
                 log("column_switch_unread", {"part": part, "why": why, "repair": True})
-            elif (held is not None and sorted(held) == sorted(START_PAIR)) or not (
-                on_start
-            ):
+            elif wants_start and on_pair is None:
+                # the start pair wanted and no parameters on it known (130.5, item 7
+                # (b)): after a switch_unread the parameters known may be a builder's
+                # start call on a purity pair. The other branch, with no parameters, as
+                # where none is known: the column step refuses the call for its missing
+                # parameters and the part fails, so no call of reaction opens on a
+                # purity goal before one has sized the beds on the start pair
+                why = "no parameters of the column on the start pair are known"
+                log("column_switch_unread", {"part": part, "why": why, "repair": True})
+                given = {}
+            elif wants_start and on_pair is not None:
                 # the start half with the reset of the column's estimates, as the
                 # rule's start call makes it: after a fall the column may read
                 # unconverged, where the switch keeps a column that stands converged
                 column = rounds.call_step(
                     "column",
-                    given,
+                    on_pair,
                     part,
                     by="fallback",
                     call_id=None,
@@ -4118,6 +4418,9 @@ def run_loop_stage(
             )
             if column.get("ok") is not True:
                 return column
+            # the clock before this branch's call of reaction, the part's last action,
+            # as before the cure's last call (130.5, item 7 (c); 127.3, item 4)
+            clock_before_last_call(part)
             return reaction_call(part, by="fallback")
 
         def recycle_action(uid: str, part: str) -> Callable[[], Any]:
@@ -4272,7 +4575,9 @@ def run_loop_stage(
             # stated limit (amendment 127, 127.3, item 5 (a)): this holds, for each
             # call of reaction, one settle and one block; R-S1's further releases
             # inside a call are not counted and are bounded only by the wall watchdog
-            # until L3
+            # until L3: within a pass, as between R-S1's passes its own check on the
+            # door's time left stops a further pass (87.3; the confirmation of the
+            # 87.3 port, should-fix 1)
             return write_s + (release_s if name in guarded else 0.0)
 
         def column_time_left(part: str) -> float:
@@ -4282,12 +4587,32 @@ def run_loop_stage(
             left = rounds.deadline_at - rounds.clock()
             return left - reaction_s(part) if part == "reaction_closed" else left
 
+        def close_s(cap: int | None) -> float | None:
+            # R-S1's close counts its whole wait, not one block of the door (amendment
+            # 87, 87.3); None for a stand-in without R-S1's deadline: one block
+            if not long:
+                return None
+            return close_wait_s(
+                recycle_mod, record, cap, door_s=release_s, read_back_s=door.read_back_s
+            )
+
+        top_cap = recycle_caps[1] if recycle_caps else None
+
+        def r_s1_step_s(name: str) -> float:
+            # a free round's call of R-S1's step: in a part recycle:<id> the close at
+            # RECYCLE-CAP-MAX, the highest cap that the call may give (87.3)
+            if name.startswith(step_calls.RECYCLE_PART):
+                return close_s(top_cap) or reaction_s(name)
+            return reaction_s(name)
+
         def step_s(name: str) -> float:
             if name in offered:  # the longest half of step column it offers
                 longest = max(column_call_s(h, write_s) for h in offered[name])
-                return max(longest, reaction_s(name)) if name in r_s1_parts else longest
-            if name in part_steps:  # R-S1's step: one block of the door
-                return reaction_s(name)
+                return (
+                    max(longest, r_s1_step_s(name)) if name in r_s1_parts else longest
+                )
+            if name in part_steps:  # R-S1's step
+                return r_s1_step_s(name)
             return 0.0 if long else column_call_s("both", write_s)
 
         def action_s(name: str) -> float:
@@ -4303,13 +4628,34 @@ def run_loop_stage(
                 # it holds the cure's two column halves and, for each of its two
                 # calls of reaction, one settle and one block; R-S1's further releases
                 # inside a call are not counted and are bounded only by the wall
-                # watchdog until L3 (amendment 127, 127.3, item 5 (a))
+                # watchdog until L3 (amendment 127, 127.3, item 5 (a)): within a pass,
+                # as between R-S1's passes its own check on the door's time left stops
+                # a further pass (87.3; the confirmation of the port, should-fix 1)
                 return (
                     column_call_s("start", write_s, reset=False)
                     + column_call_s("final", write_s)
                     + 2 * reaction_s(name)
                 )
-            return reaction_s(name)  # R-S1's parts: one block of the door
+            if name.startswith(step_calls.RECYCLE_PART):  # the close at the default cap
+                return close_s(None) or reaction_s(name)
+            return reaction_s(name)  # R-S1's other parts: one block of the door
+
+        # the fixed menu's raise in a part recycle:<id>: the close at RECYCLE-CAP-MAX
+        raises = {
+            name: wait
+            for name in order
+            if name.startswith(step_calls.RECYCLE_PART)
+            and (wait := close_s(top_cap)) is not None
+        }
+        # a Recycle may iterate from the order's first part recycle:<id> on (87.3)
+        first_close = next(
+            (
+                i
+                for i, name in enumerate(order)
+                if name.startswith(step_calls.RECYCLE_PART)
+            ),
+            None,
+        )
 
         rounds = FreeRounds(
             session=session,
@@ -4359,8 +4705,22 @@ def run_loop_stage(
                 io_s=OPEN_S,
                 steps={name: step_s(name) for name in order},
                 actions={name: action_s(name) for name in order},
+                raises=raises,
+            ),
+            loop_deadline=LoopDeadline(
+                door,
+                lookup,
+                plan.places,
+                recycle_mod,
+                log,
+                parts=frozenset(order[first_close:])
+                if first_close is not None
+                else frozenset(),
             ),
         )
+        # the door's clock for R-S1's passes of mode closed_loop and the stage's check
+        # before a close: the seconds left before the free rounds' deadline (87.3)
+        door.time_source = lambda: rounds.deadline_at - rounds.clock()
 
         def keeping(part: Part) -> Part:
             # each pass saves a checkpoint: where no reset has come since the start
