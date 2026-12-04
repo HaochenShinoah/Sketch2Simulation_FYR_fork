@@ -7,7 +7,11 @@ holds or releases its solver, saves it, quits, kills only its own process when a
 outlasts its deadline, and restarts with the case reopened, ending the run after three
 consecutive restarts with no completed solve (A9b; a constant in code, not a workbook
 row). What a solve is and how a point is evaluated are E1's (M2); this module owns the
-process and the case.
+process and the case. It counts the cases opened in its process (``opens_since_start``)
+and makes the planned restart, :meth:`HysysSession.recycle`, a new process while its own
+one still runs (Haochen's word of 4 December 2026, amendment 60, 60.9; the design in
+amendment 59, 59.4): each reopen in one HYSYS process takes longer than the one before,
+and a new process starts it again. When to recycle is E1's.
 
 Decision 16 is the rule for the processes: an entry with at least one thread is running,
 an entry with no thread has ended, and an entry whose thread count cannot be read makes
@@ -83,7 +87,8 @@ class SessionTimeout(SessionError):
 
 
 class RestartLimit(SessionError):
-    """Three consecutive restarts with no completed solve: the run ends in the error exit (A9b)."""
+    """The session's limit of consecutive restarts with no completed solve (three by
+    default) is reached: the run ends in the error exit (A9b)."""
 
 
 def _dispatch_ex(prog_id: str) -> Any:
@@ -196,7 +201,32 @@ class HysysSession:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         timer: TimerFactory = threading.Timer,
+        max_restarts_without_solve: int = MAX_RESTARTS_WITHOUT_SOLVE,
+        restart_wait_step_s: float = 0.0,
+        restart_wait_max_s: float = 120.0,
     ) -> None:
+        if (
+            isinstance(max_restarts_without_solve, bool)
+            or not isinstance(max_restarts_without_solve, int)
+            or max_restarts_without_solve < 1
+        ):
+            raise ValueError(
+                "max_restarts_without_solve must be a positive integer, got "
+                f"{max_restarts_without_solve!r}"
+            )
+        for name, value in (
+            ("restart_wait_step_s", restart_wait_step_s),
+            ("restart_wait_max_s", restart_wait_max_s),
+        ):
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value < float("inf")
+            ):
+                raise ValueError(
+                    f"{name} must be a finite number of seconds, not negative, "
+                    f"got {value!r}"
+                )
         for name, value in (
             ("quit_wait_s", quit_wait_s),
             ("start_timeout_s", start_timeout_s),
@@ -231,7 +261,12 @@ class HysysSession:
         # the own process's start time, a Windows FILETIME in UTC (:mod:`.processes`)
         self.own_started: int | None = None
         self.held = False
+        # the cases opened (Activate returned) in the own process since its start
+        self.opens_since_start = 0
         self.restarts_without_solve = 0
+        self.max_restarts_without_solve = max_restarts_without_solve
+        self.restart_wait_step_s = float(restart_wait_step_s)
+        self.restart_wait_max_s = float(restart_wait_max_s)
         self._before: frozenset[int] = frozenset()
         self._start_refusal: str | None = None
         self._ended_at_start: frozenset[int] = frozenset()
@@ -355,7 +390,7 @@ class HysysSession:
 
     def _end_own_process(
         self, quit_first: bool, event: str, *, killed: bool = False, **extra: Any
-    ) -> None:
+    ) -> dict[str, Any]:
         """End the session's own process and write the record ``event`` in a finally
         block. ``Quit`` the application (when asked and possible) under the Quit
         watchdog, which kills the own process when ``Quit`` has not returned within
@@ -365,7 +400,8 @@ class HysysSession:
         recorded, nothing is. ``killed`` in the record is True when a kill by the session,
         the watchdog's included (``by``), preceded the end. Raises SessionError when the
         own process still runs, or cannot be told to have stopped, after the kill; the
-        PID is then kept, so that :meth:`quit` can try again."""
+        PID is then kept, so that :meth:`quit` can try again. Returns the record as
+        written."""
         app, pid, started = self.app, self.own_pid, self.own_started
         self.app = self.case = None
         self.held = False
@@ -412,6 +448,7 @@ class HysysSession:
                 record["killed"] = None
                 record["termination_status"] = _ENDED_OR_GONE
             self._log(event, **record)
+        return record
 
     # ------------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -422,7 +459,8 @@ class HysysSession:
         :class:`SessionTimeout`. An error writes the record
         ``start_failed`` and is raised again. An error of that clean-up itself, above all
         a SessionError because the process still runs after the kill, takes its place;
-        the first stays attached as its context."""
+        the first stays attached as its context. Once the own process is identified, the
+        count ``opens_since_start`` is 0."""
         if self.app is not None:
             raise SessionError("HYSYS is already started")
         before = census(self.processes)
@@ -482,6 +520,8 @@ class HysysSession:
                 raise StartRefused(self._start_refusal)
             self._start_refusal = None  # the application returned before the deadline
             self._identify_own_process()
+            # a new process of its own: no case opened in it yet
+            self.opens_since_start = 0
             self.app.Visible = self.visible
             self._log(
                 "start",
@@ -595,7 +635,8 @@ class HysysSession:
         """Open a case and activate it; the handle that ``Open`` returns is the one to use
         (facts file section 1: a handle from ``SimulationCases.Item(0)`` after a reopen
         raised E_FAIL). The path is made absolute first: HYSYS would read a relative one
-        against its own working directory, not this process's."""
+        against its own working directory, not this process's. Once ``Activate`` has
+        returned, the open counts in ``opens_since_start``."""
         self._require_app()
         if self.case is not None:
             self.close()
@@ -603,6 +644,7 @@ class HysysSession:
         case = self.app.SimulationCases.Open(str(full))
         case.Activate()
         self.case, self.case_path, self.held = case, full, False
+        self.opens_since_start += 1
         self._log("open", path=str(full))
         return case
 
@@ -713,21 +755,93 @@ class HysysSession:
         reopen the case that was open, under a deadline of ``open_timeout_s``. The restart
         is counted before the old process is ended, so a restart that fails on the way (a
         kill that fails, a start that is refused or times out, a reopen that times out)
-        counts too. The fourth consecutive restart with no completed solve in between is
-        refused: the run ends in the error exit (A9b), as it does on a SessionError that
-        says the own process could not be ended."""
-        if self.restarts_without_solve >= MAX_RESTARTS_WITHOUT_SOLVE:
+        counts too. The restart after ``max_restarts_without_solve`` consecutive restarts
+        with no completed solve in between (3 by default: the fourth) is refused: the run
+        ends in the error exit (A9b), as it does on a SessionError that says the own process
+        could not be ended. The n-th restart in a row waits ``restart_wait_step_s`` times
+        (n - 1) seconds, at most ``restart_wait_max_s``, between ending the old process and
+        the start (no wait by default), logged as ``restart_wait``."""
+        if self.restarts_without_solve >= self.max_restarts_without_solve:
             self._log("restart_limit", restarts=self.restarts_without_solve)
             raise RestartLimit(
                 f"{self.restarts_without_solve} consecutive restarts with no completed solve"
             )
         path = self.case_path
+        wait_s = min(
+            self.restart_wait_max_s,
+            self.restart_wait_step_s * self.restarts_without_solve,
+        )
         self.restarts_without_solve += 1
         self._end_own_process(
             quit_first=True, event="restart", count=self.restarts_without_solve
         )
+        if wait_s > 0:
+            self._log(
+                "restart_wait", count=self.restarts_without_solve, wait_s=wait_s
+            )
+            self._sleep(wait_s)
         self.start()
         if path is None:
             return None
         with self.deadline(self.open_timeout_s):
             return self.open(path)
+
+    def recycle(self) -> bool:
+        """The planned restart: end the session's own process and start HYSYS again, so
+        that the reopens of the case start again in a new process (Haochen's word of 4
+        December 2026, amendment 60, 60.9; the design in amendment 59, 59.4). E1 calls
+        it where it opens the case anyway, outside a :meth:`deadline`, and opens the
+        case itself afterwards.
+
+        First the census: the recycle goes on only while it shows the own process
+        running with its start time (as the crash drill reads it). Otherwise (no process
+        of its own, or one that has ended, whose PID is another process's now, or that
+        the census cannot tell) nothing is ended, nothing is started, no record is
+        written, and it returns False. A HYSYS that died between two rows is then met by
+        E1's next COM call as a crash, with its row, G1's count and A4's question.
+
+        Otherwise it ends the own process as :meth:`restart` does and writes the record
+        ``recycle`` in the restart's shape (the old PID, ``quit``, ``killed``, and
+        ``opens``, the cases opened in that process), starts HYSYS through :meth:`start`
+        (its record ``start`` names the new process), and returns True. The case is left
+        closed and ``case_path`` is kept. No limit is checked, nothing is waited, and
+        neither ``restarts_without_solve`` nor :meth:`completed_solve` is touched.
+
+        A process whose ``Quit`` raised, or that the Quit watchdog had to kill (``by``
+        in the record), did not quit cleanly: it was not healthy, a crash that the
+        census did not show yet or a hang. It is ended, no new HYSYS is started, and
+        SessionTimeout is raised, with ``app`` None, so that E1 sends it down G1's path
+        (its counted restart, which reopens the case) as it sends a start that timed
+        out. It raises what :meth:`restart` raises: SessionError when the own process
+        could not be ended (the error exit, A9b), and StartRefused, SessionTimeout or
+        SessionError from the start, with ``app`` None."""
+        if not self._own_runs():
+            return False
+        ended = self._end_own_process(
+            quit_first=True, event="recycle", opens=self.opens_since_start
+        )
+        if ended["quit"] is not True or ended.get("by") == "watchdog":
+            how = (
+                f"Quit had not returned within {self.quit_wait_s} s: killed by the "
+                "watchdog"
+                if ended.get("by") == "watchdog"
+                else f"Quit raised {ended['quit']}"
+            )
+            raise SessionTimeout(
+                f"the planned restart: the session's own HYSYS (PID "
+                f"{ended['pid']}) did not quit cleanly ({how}); it is ended, and "
+                "no new HYSYS was started"
+            )
+        self.start()
+        return True
+
+    def _own_runs(self) -> bool:
+        """Whether the session holds an application and the census shows its own process
+        running with the recorded start time; a census that cannot tell is False."""
+        pid, started = self.own_pid, self.own_started
+        if self.app is None or pid is None or started is None:
+            return False
+        now = census(self.processes)
+        return (
+            now.error is None and pid in now.running and now.started.get(pid) == started
+        )

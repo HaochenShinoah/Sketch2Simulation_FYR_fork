@@ -8,10 +8,12 @@ single-objective harness keeps its qLogNEI algorithm.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -103,6 +105,26 @@ STOP_COLLAPSE = "collapse with no new row"
 DRIFT_EVERY = 25
 """A drift check after every 25th newly stored optimization row (plan 7.1, "Warm-start drift")."""
 
+UNRESOLVED_BACKBONE_RUN = "numerical_identity_unresolved"
+"""The one reason of an incomplete backbone run after which phase 3 may still start (the
+advising session's word of 2 December 2026, about 20:54), for a caller that opts in
+(``densify_after_unresolved``). Such a run ends where the solver re-read a point that the
+backbone cannot tie to one measured request, and the runs after it never start. A run
+that ends for any other reason, a cap held for review among them, still ends the search
+before phase 3; without the opt-in every incomplete backbone does, as before."""
+
+DENSIFY_AFTER_UNRESOLVED = "densify_after_unresolved_backbone"
+"""The key of ``search.json`` written when phase 3 starts after such a backbone: the reason,
+each run that ended on it (its subproblem number, name, calls, and the identity's context,
+candidate rows and own reason) and the subproblem numbers of the runs that never started.
+A resume compares it with the replayed backbone and stops by name on a difference."""
+
+UNAUTHENTICATED_SOLVER = "unauthenticated source for the "
+"""The start of the identity's own reason when the solver is not the audited SciPy: the
+backbone ties a re-read to a measured row only for its native solver. The opt-in never
+applies to it, so a search on another solver stops before phase 3 as before (the advising
+session's reviewer, 2 December 2026)."""
+
 _MISSING = object()
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -139,6 +161,125 @@ def _named(missing: Any, metric: str) -> list[str]:
     return [str(m) for m in missing if str(m).split(":", 1)[0].strip() == metric]
 
 
+SPEC_EDITS = "spec_edits.jsonl"
+"""A4's bound shrinks of one search (stream A-S3, tier 2): ``<search folder>/
+spec_edits.jsonl``, written before E4 and applied to every phase after it. The variables
+file is never edited (its hash is part of the search identity)."""
+
+SPEC_EDITS_SHA256 = "spec_edits_sha256"
+"""The key of ``search.json`` that freezes the bound shrinks E4 applied: the SHA-256 of
+``spec_edits.jsonl`` as E4 read it, written with ``e4``, and only when the file held a
+shrink. After E4 the file must stay as it was: a change is refused, never applied to the
+rest of the search (delta review of 2 December, should-fix 2)."""
+
+SHRINK_MIN_WIDTH = 0.5
+"""A shrink keeps at least half of a variable's interval (``BRIEF_A-S3_self_correction``,
+step 3; A4's own check, ``agents.a4_correction.MIN_SHRUNK_WIDTH``, is the same rule)."""
+
+
+def _spec_edits(record: SearchRecord) -> tuple[dict[str, Any], ...]:
+    """The bound shrinks stored beside the record, checked; () without a folder or file."""
+    return _spec_edits_read(record)[0]
+
+
+def _spec_edits_read(
+    record: SearchRecord,
+) -> tuple[tuple[dict[str, Any], ...], str | None]:
+    """The checked bound shrinks stored beside the record, and the SHA-256 of the file's
+    bytes when it holds at least one (else None)."""
+    folder = record.folder
+    if folder is None or not (folder / SPEC_EDITS).exists():
+        return (), None
+    edits: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    data = (folder / SPEC_EDITS).read_bytes()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ConfigError(f"{SPEC_EDITS}: {error}") from None
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            edit = json.loads(line)
+        except ValueError as error:
+            raise ConfigError(f"{SPEC_EDITS}, line {number}: {error}") from None
+        new = edit.get("new_u") if isinstance(edit, dict) else None
+        if (
+            not isinstance(edit, dict)
+            or edit.get("boundary") != "after_screening"
+            or not isinstance(edit.get("variable_id"), str)
+            or not isinstance(new, list)
+            or len(new) != 2
+            or not all(
+                isinstance(u, (int, float)) and not isinstance(u, bool) for u in new
+            )
+            or not 0.0 <= new[0] < new[1] <= 1.0
+        ):
+            raise ConfigError(f"{SPEC_EDITS}, line {number}: not a bound shrink")
+        if edit["variable_id"] in seen:
+            raise ConfigError(
+                f"{SPEC_EDITS}, line {number}: {edit['variable_id']} is shrunk twice"
+            )
+        seen.add(edit["variable_id"])
+        edits.append(edit)
+    return tuple(edits), (hashlib.sha256(data).hexdigest() if edits else None)
+
+
+def _shrunk(spec: SearchSpec, edits: Sequence[Mapping[str, Any]]) -> SearchSpec:
+    """A copy of ``spec`` whose shrunk candidates have their new bounds, each a fraction
+    of the original interval (0 and 1 keep the original bound exactly); ``spec`` itself
+    when there is no edit. A shrink keeps at least half of the width and the base point
+    strictly inside, as A4's check does (a variable's class is not in the spec: A4's
+    check refuses a hard one)."""
+    if not edits:
+        return spec
+    by_id = {edit["variable_id"]: edit["new_u"] for edit in edits}
+    candidates = []
+    for c in spec.candidates:
+        if c.id in by_id:
+            if not c.searched:
+                raise ConfigError(f"{SPEC_EDITS}: {c.id} is not a searched candidate")
+            lo, hi = by_id.pop(c.id)
+            span = c.upper - c.lower
+            if hi - lo < SHRINK_MIN_WIDTH:
+                raise ConfigError(
+                    f"{SPEC_EDITS}: {c.id} keeps {hi - lo:.3f} of its interval; at "
+                    f"least {SHRINK_MIN_WIDTH} of its width must stay"
+                )
+            base_u = (c.initial - c.lower) / span
+            if not lo < base_u < hi:
+                raise ConfigError(
+                    f"{SPEC_EDITS}: the new interval of {c.id} must hold the base point "
+                    "strictly inside"
+                )
+            c = replace(
+                c,
+                lower=c.lower if lo == 0 else c.lower + lo * span,
+                upper=c.upper if hi == 1 else c.lower + hi * span,
+            )
+        candidates.append(c)
+    if by_id:
+        raise ConfigError(f"{SPEC_EDITS}: {sorted(by_id)} are not candidates")
+    return replace(spec, candidates=tuple(candidates))
+
+
+def _chosen_e4(e4: Any) -> E4Fields:
+    """An ``e4_chooser``'s fields as a resume will read them back from ``search.json``,
+    refused before any write when they are not E4's two fields in readable form."""
+    if not isinstance(e4, E4Fields):
+        raise ConfigError(
+            f"the E4 chooser returned {type(e4).__name__}, not E4's fields"
+        )
+    try:
+        data = e4.as_json()
+    except (TypeError, ValueError) as error:
+        raise ConfigError(
+            f"the E4 chooser's fields are not readable: {error}"
+        ) from error
+    return E4Fields.from_json(data)
+
+
 @dataclass
 class SearchResult:
     """How a search ended, and what it recorded."""
@@ -173,6 +314,9 @@ class Search:
         acquire: Callable[..., tuple[np.ndarray, float]] | None = None,
         proposer: Callable[[Search, int], tuple[dict[str, float], dict[str, Any]]]
         | None = None,
+        e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields]
+        | None = None,
+        densify_after_unresolved: bool = False,
     ) -> None:
         if objective is not None and objective.id not in [
             o.id for o in spec.objectives
@@ -198,6 +342,8 @@ class Search:
         self.clock = clock
         self.acquire = acquire
         self.proposer = proposer
+        self.e4_chooser = e4_chooser
+        self.densify_after_unresolved = densify_after_unresolved is True
         self.space = Space(spec)
         self.e4: E4Fields | None = None
         self.reference: ReferencePoint | None = None
@@ -279,16 +425,22 @@ class Search:
         return self._choose_kept(result)
 
     def _choose_kept(self, result: ScreeningResult | None) -> E4Fields:
-        """Persist E4, screening and the config only after the shape and variables validate."""
+        """Persist E4, screening and the config only after the shape and variables validate.
+
+        A stored ``e4`` always wins, so a resume and F1's replay reuse the first choice.
+        Otherwise the ``e4_chooser`` (agent A2 through the launcher) chooses, and without
+        one ``default_e4`` does, as before the keyword existed."""
         stored = self.record.get("e4", _MISSING)
         e4 = (
-            default_e4(result, self.spec)
+            (self.e4_chooser or default_e4)(result, self.spec)
             if stored is _MISSING
             else E4Fields.from_json(stored)
         )
+        if stored is _MISSING and self.e4_chooser is not None:
+            e4 = _chosen_e4(e4)
         config = self._config(e4)
         space = Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -296,6 +448,25 @@ class Search:
         self._write_design(e4, screening, config)
         self.space, self.e4 = space, e4
         return e4
+
+    def post_e4_spec(self) -> SearchSpec:
+        """The spec of every phase after E4: the variables file's, with A4's bound
+        shrinks of ``spec_edits.jsonl`` applied (stream A-S3, tier 2). The Morris design
+        and its replay keep the original spec. Once the record holds ``e4``, the file
+        must be the one E4 applied (``SPEC_EDITS_SHA256``; none when it applied none):
+        a line added or removed since, or the file removed, is refused before anything
+        is written, on a resume and in F1's replay alike."""
+        edits, digest = _spec_edits_read(self.record)
+        if self.record.get("e4", _MISSING) is not _MISSING:
+            frozen = self.record.get(SPEC_EDITS_SHA256)
+            if digest != frozen:
+                raise ConfigError(
+                    f"{SPEC_EDITS} differs from the bound shrinks that E4 applied "
+                    f"({'none' if frozen is None else 'SHA-256 ' + str(frozen)[:12]}; "
+                    f"now {'none' if digest is None else 'SHA-256 ' + digest[:12]}): "
+                    "a shrink changes the search only at E4"
+                )
+        return _shrunk(self.spec, edits)
 
     def _write_design(self, e4: E4Fields, screening: dict, config: dict) -> None:
         if (
@@ -305,7 +476,12 @@ class Search:
             self.record.set("search_id", self.search_id)
         if self.record.get("seed") != self.settings.seed:
             self.record.set("seed", self.settings.seed)
-        self.record.set("e4", e4.as_json())
+        fields: dict[str, Any] = {"e4": e4.as_json()}
+        if "e4" not in self.record.data:  # E4's first write freezes the shrinks it applied
+            digest = _spec_edits_read(self.record)[1]
+            if digest is not None:
+                fields[SPEC_EDITS_SHA256] = digest
+        self.record.update(fields)
         # A retry can rebuild screening once the archived algorithm identifies these fields.
         self.record.write_config(config)
         self.record.write_screening(screening)
@@ -748,7 +924,7 @@ class _FourPhaseSearch(Search):
             return False, False
         e4 = E4Fields.from_json(stored_e4)
         Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -847,7 +1023,7 @@ class _FourPhaseSearch(Search):
 
         e4 = E4Fields.from_json(self.record.get("e4"))
         space = Space(
-            self.spec,
+            self.post_e4_spec(),
             kept=e4.active_variables,
             log=frozenset(k for k, v in e4.scaling.items() if v == "log"),
         )
@@ -1385,7 +1561,29 @@ class _FourPhaseSearch(Search):
                 ),
             )
             self._report_backbone(backbone_result)
-            if backbone_result.completed:
+            stored = self.record.get(DENSIFY_AFTER_UNRESOLVED, _MISSING)
+            unresolved = (
+                _unresolved_backbone(backbone_result)
+                if self.densify_after_unresolved or stored is not _MISSING
+                else None
+            )
+            if stored is not _MISSING and not _same_unresolved(stored, unresolved):
+                raise ConfigError(
+                    f"the stored {DENSIFY_AFTER_UNRESOLVED} "
+                    + (
+                        "is not reproduced: the replayed backbone allows no phase 3 "
+                        "(it completed, a run ended for another reason, or the solver "
+                        "is not the audited one)"
+                        if unresolved is None
+                        else "differs from the replayed backbone"
+                    )
+                    + "; the search stops before phase 3"
+                )
+            if unresolved is not None and stored is _MISSING:
+                # No {"backbone": "incomplete"} event: its readers take it for a search
+                # that stopped after its backbone (base_store_evidence, search_evidence).
+                self.record.set(DENSIFY_AFTER_UNRESOLVED, unresolved)
+            if backbone_result.completed or unresolved is not None:
                 archive = backbone_result.archive
                 required = backbone.required_slack_ids(archive, self.space)
                 densify_frame = backbone.archive_frame(
@@ -1440,6 +1638,81 @@ class _FourPhaseSearch(Search):
             backbone_result,
             densify_frame,
         )
+
+
+def _unresolved_backbone(result: backbone.BackboneResult) -> dict[str, Any] | None:
+    """The record of an incomplete backbone whose only incomplete runs ended on
+    ``UNRESOLVED_BACKBONE_RUN`` with an identity of the audited solver, or None (a
+    completed backbone, or one that phase 3 must not follow). The runs after such a run
+    never started: ``run_backbone`` returns there."""
+    if result.completed:
+        return None
+    ended = [
+        (index, run) for index, run in enumerate(result.runs, 1) if not run.completed
+    ]
+    if not ended or any(
+        run.reason != UNRESOLVED_BACKBONE_RUN
+        or run.unsupported_caps
+        or run.numerical_identity is None
+        or run.numerical_identity.reason.startswith(UNAUTHENTICATED_SOLVER)
+        for _, run in ended
+    ):
+        return None
+    if not _audited_solver():
+        # another solver can also end on another identity reason first (a nonfinite or
+        # wrong-dimensional re-read is checked before the solver's audit)
+        return None
+    runs = []
+    for index, run in ended:
+        identity = run.numerical_identity
+        runs.append(
+            {
+                "subproblem": index,
+                "name": run.name,
+                "reason": run.reason,
+                "objective_calls": run.objective_calls,
+                "context": identity.context,
+                "candidate_eval_ids": [
+                    int(eval_id) for eval_id in identity.candidate_eval_ids
+                ],
+                "identity_reason": identity.reason,
+            }
+        )
+    return {
+        "reason": UNRESOLVED_BACKBONE_RUN,
+        "runs": runs,
+        # five subproblems, as BackboneResult.completed counts them
+        "not_started": list(range(len(result.runs) + 1, 6)),
+    }
+
+
+def _audited_solver() -> bool:
+    """Whether this process's COBYQA is the audited SciPy driver, asked as
+    ``backbone._solve`` asks it: only then does the backbone tie a re-read to a measured
+    row, and only then may phase 3 follow an unresolved run."""
+    from scipy.optimize import NonlinearConstraint, minimize
+
+    return backbone._authenticated_native(minimize, NonlinearConstraint)
+
+
+def _same_unresolved(stored: Any, replayed: dict[str, Any] | None) -> bool:
+    """Whether a stored ``DENSIFY_AFTER_UNRESOLVED`` equals the replayed backbone's. A key
+    written before the identity's own reason was stored (``eb53977``) is compared without
+    that field, so that such a search can resume."""
+    if replayed is None or not isinstance(stored, dict):
+        return False
+    runs = stored.get("runs")
+    if isinstance(runs, list) and any(
+        isinstance(run, dict) and "identity_reason" not in run for run in runs
+    ):
+        replayed = {
+            **replayed,
+            "runs": [
+                {k: v for k, v in run.items() if k != "identity_reason"}
+                for run in replayed["runs"]
+            ],
+        }
+    return stored == replayed
 
 
 @dataclass(frozen=True)
@@ -1520,6 +1793,8 @@ def run_search(
     missing: Any = None,
     search_identity: SearchIdentity | None = None,
     _vehicle_constraint_witness: backbone.VehicleConstraintWitness | None = None,
+    e4_chooser: Callable[[ScreeningResult | None, SearchSpec], E4Fields] | None = None,
+    densify_after_unresolved: bool = False,
 ) -> SearchResult:
     """Run E3 against E1's sequential ports, or return its previously verified stop.
 
@@ -1527,6 +1802,12 @@ def run_search(
     through a bound E1 or ``search_identity``, plus the full frozen settings
     digest. E2's sparse ``missing_by_objective`` map goes in ``missing``. Conditional gaps
     depend on an individual point and are resolved when E1 returns its result.
+    ``e4_chooser`` replaces ``default_e4`` once, after the Morris rows, while the record
+    holds no ``e4``; a stored ``e4`` is reused on a resume and never chosen again.
+    ``densify_after_unresolved`` (an opt-in, off by default) lets phase 3 follow a
+    backbone whose only incomplete runs ended on ``UNRESOLVED_BACKBONE_RUN``; the
+    record then holds ``DENSIFY_AFTER_UNRESOLVED``, and a resume of that record goes
+    the same way with or without the opt-in.
     """
     return _FourPhaseSearch(
         evaluate,
@@ -1542,6 +1823,8 @@ def run_search(
         clock=clock,
         acquire=acquire,
         proposer=proposer,
+        e4_chooser=e4_chooser,
+        densify_after_unresolved=densify_after_unresolved,
     ).run(
         missing,
         search_identity,
