@@ -367,26 +367,64 @@ def test_a_development_command_below_its_least_deadline_is_refused_before_any_st
     assert run_case.main(argv, hooks=setup.hooks) == 0
 
 
-def test_basis_and_the_reviewer_get_the_client_limit_from_the_harness_pin(tmp_path, monkeypatch):
+def test_basis_the_reviewer_and_a_live_search_get_the_client_limit_from_the_harness_pin(tmp_path, monkeypatch):
     """Item 16: S2S_LLM_TIMEOUT of the basis child and of the reviewer child is that agent's
-    deadline per try from the harness's pin, never a number of the chain's own; every other
-    child keeps the session's value."""
+    deadline per try from the harness's pin, never a number of the chain's own. Way (a) of
+    C-R's request 4 (amendment 52, 52.7): a search that runs live with the agents on gets the
+    longest deadline per try of the whole pin ("*"), the bound to which the launcher holds a
+    live run's client limit. Every other child keeps the session's value."""
     monkeypatch.setenv("S2S_LLM_TIMEOUT", "3600")
     asked = []
 
     def pin(agents, timeout_s):
         asked.append((list(agents), timeout_s))
-        return {"basis": 432.0, "reviewer": 123.0}
+        return {"basis": 432.0, "reviewer": 123.0, "*": 777.0}
 
     setup = Setup(tmp_path, pin_reader=pin)
     assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search") == 0
     limits = {c["child"]: c["client_timeout_env"] for c in setup.children()}
-    assert limits.pop("basis") == "432.0" and limits.pop("reviewer") == "123.0"
-    assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "search", "audit"}
+    assert limits.pop("basis") == "432.0" and limits.pop("reviewer") == "123.0" and limits.pop("search") == "777.0"
+    assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "audit"}
     assert set(limits.values()) == {"3600"}
-    assert asked == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
+    assert asked[:2] == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
+    assert len(asked) == 3 and asked[2][0] == ["*"] and 0 < asked[2][1] <= 240 * 60
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
-    assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0)]
+    assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0), ("search", "*", 777.0)]
+
+
+@pytest.mark.parametrize("flags", [("--agents", "off"), ("--agents", "off", "--live-llm")])
+def test_a_search_that_does_not_run_live_with_the_agents_keeps_the_session_client_limit(tmp_path, monkeypatch, flags):
+    """Way (a) acts only on a search that calls the model: with the agents off, with or
+    without --live-llm, the search child keeps the session's S2S_LLM_TIMEOUT and the pin is
+    not read for it. (--agents on without --live-llm is refused: amendment 27, 27.2, item 5.)"""
+    monkeypatch.setenv("S2S_LLM_TIMEOUT", "3600")
+    asked = []
+
+    def pin(agents, timeout_s):
+        asked.append(list(agents))
+        return {"basis": 432.0, "reviewer": 123.0, "*": 777.0}
+
+    setup = Setup(tmp_path, pin_reader=pin)
+    assert setup.main(*flags, "--stop-after", "search") == 0
+    limits = {c["child"]: c["client_timeout_env"] for c in setup.children()}
+    assert limits["search"] == "3600"
+    assert ["*"] not in asked
+
+
+def test_a_live_search_is_not_started_when_the_pin_cannot_be_read(tmp_path):
+    """As basis: a pin that cannot be read stops the chain before the search child starts."""
+
+    def pin(agents, timeout_s):
+        if list(agents) == ["*"]:
+            raise run_case.ChainError("the harness's pin could not be read (exit 1, ImportError)")
+        return {"basis": 600.0, "reviewer": 300.0}
+
+    setup = Setup(tmp_path, pin_reader=pin)
+    assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search") == run_case.EXIT["stopped"]
+    assert "search" not in [c["child"] for c in setup.children()]
+    assert setup.json("stop_record_public.json")["stage"] == "search"
+    assert setup.json("stop_record_public.json")["error_class"] == "child_not_started"
+    assert "ImportError" in setup.json("stop_record.json")["note"]
 
 
 def test_basis_is_not_started_when_its_pin_cannot_be_read(tmp_path):
@@ -447,6 +485,25 @@ def test_the_pin_is_read_from_pin_entry_for_in_a_child_process(tmp_path):
         "print('a line the reader skips')\n",
     )
     assert run_case.read_agent_pin(["basis", "reviewer"], 120.0, root=root) == {"basis": 432.0, "reviewer": 123.0}
+
+
+def test_the_longest_deadline_of_the_whole_pin_is_read_in_a_child_process(tmp_path):
+    """Way (a): "*" asks for the longest deadline per try over every entry of AGENT_PIN, the
+    launcher's own bound; a harness without AGENT_PIN is a chain error that quotes no output."""
+    root = _stand_in_harness(
+        tmp_path / "tree",
+        "import collections\n"
+        "Entry = collections.namedtuple('Entry', 'deadline_s')\n"
+        "AGENT_PIN = {'A1': Entry(600.0), 'A4': Entry(120.0), 'basis': Entry(650.0)}\n"
+        "def pin_entry_for(agent):\n"
+        "    return AGENT_PIN[agent]\n",
+    )
+    assert run_case.read_agent_pin(["*"], 120.0, root=root) == {"*": 650.0}
+    assert run_case.read_agent_pin(["A1", "*"], 120.0, root=root) == {"A1": 600.0, "*": 650.0}
+    bare = _stand_in_harness(tmp_path / "bare", "def pin_entry_for(agent):\n    return None\n")
+    with pytest.raises(run_case.ChainError) as caught:
+        run_case.read_agent_pin(["*"], 120.0, root=bare)
+    assert "ImportError" in str(caught.value)
 
 
 @pytest.mark.parametrize(

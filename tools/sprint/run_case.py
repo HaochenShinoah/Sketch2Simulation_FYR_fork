@@ -161,10 +161,14 @@ and --search-only have no such least deadline.
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
 pin_entry_for(agent).deadline_s of sketch2sim/optim/agents/_harness.py (today 600 s and
-300 s), never a number of the chain's own. The chain reads it in a child process of its
-own (the chain itself loads nothing of the pipeline), within the stage's deadline, and logs
-it ("client_timeout"). When the pin cannot be read, basis is not started (exit 4) and the
-reviewer is skipped. Every other child keeps the session's S2S_LLM_TIMEOUT.
+300 s), never a number of the chain's own. The search child, when it runs live with the
+agents on, gets the longest deadline per try over the whole pin (AGENT_PIN; today 600 s):
+the bound to which the launcher holds a live run's client limit (it refuses a longer one
+with exit 2); way (a) of C-R's request 4, amendment 52, 52.7. The chain reads it in a
+child process of its own (the chain itself loads nothing of the pipeline), within the
+stage's deadline, and logs it ("client_timeout"). When the pin cannot be read, basis and
+a live search are not started (exit 4) and the reviewer is skipped. Every other child
+keeps the session's S2S_LLM_TIMEOUT.
 
 HYSYS: around fork (when it runs), d0, loop, accept and search the chain takes a process
 census (sketch2sim.optim.hysys.processes.census). Before the stage it goes on only when no
@@ -325,6 +329,15 @@ AGENT_CHILDREN = ("loop", "search")
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
 
 
+def sets_client_timeout(args: argparse.Namespace, child: str) -> bool:
+    """Whether the chain sets the child's model client limit from the harness's pin: basis
+    and the reviewer always (22.4, item 16), search only when it runs live with the agents
+    on (way (a) of C-R's request 4; amendment 52, 52.7)."""
+    if child not in CLIENT_TIMEOUT_AGENTS:
+        return False
+    return child not in AGENT_CHILDREN or runs_live(args, child)
+
+
 def runs_live(args: argparse.Namespace, child: str) -> bool:
     """Whether a child gets --live-llm and the live switch."""
     if not args.live_llm or child not in LIVE_CHILDREN:
@@ -359,14 +372,25 @@ RESERVE_MIN = 15.0
 GRACE_S = 300.0
 """A child that keeps its own --deadline-min gets this much more before the chain ends it."""
 CLIENT_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
-CLIENT_TIMEOUT_AGENTS = {"basis": "basis", "reviewer": "reviewer"}
-"""The children whose model client's limit is their agent's deadline per try in the
-harness's pin (amendment 22, 22.4, item 16), and that agent's name in the pin."""
+PIN_LONGEST = "*"
+"""The pin reader's name for the longest deadline per try over every entry of the
+harness's pin (AGENT_PIN): the bound to which the launcher holds a live run's client
+limit (run_search.py refuses a longer one with exit 2)."""
+CLIENT_TIMEOUT_AGENTS = {"basis": "basis", "reviewer": "reviewer", "search": PIN_LONGEST}
+"""The children whose model client's limit the chain sets from the harness's pin
+(amendment 22, 22.4, item 16), and the name it asks the pin for: basis and the reviewer
+their agent's deadline per try; search the longest of the whole pin, and only when it runs
+live with the agents on (way (a) of C-R's request 4; amendment 52, 52.7)."""
 PIN_SCRIPT = (
     "import json, sys\n"
     "try:\n"
     "    from sketch2sim.optim.agents._harness import pin_entry_for\n"
-    "    answer = {agent: pin_entry_for(agent).deadline_s for agent in sys.argv[1:]}\n"
+    "    def deadline(agent):\n"
+    "        if agent == '*':\n"
+    "            from sketch2sim.optim.agents._harness import AGENT_PIN\n"
+    "            return max(float(entry.deadline_s) for entry in AGENT_PIN.values())\n"
+    "        return pin_entry_for(agent).deadline_s\n"
+    "    answer = {agent: deadline(agent) for agent in sys.argv[1:]}\n"
     "except Exception as error:\n"
     "    print(json.dumps({'error': type(error).__name__}))\n"
     "    sys.exit(1)\n"
@@ -2328,7 +2352,7 @@ class Chain:
             env = {key: value for key, value in env.items() if key.upper() not in ASK_ENV_DROP}
             env.update(ASK_ENV)
         try:
-            if child in CLIENT_TIMEOUT_AGENTS:
+            if sets_client_timeout(self.args, child):
                 env[CLIENT_TIMEOUT_ENV] = str(self.client_timeout_s(child, deadline_s))
             return run_child(child, self.command(child, deadline_s / 60.0, search_run), folder=self.folder, deadline_s=outer, env=env)
         finally:
@@ -2343,9 +2367,10 @@ class Chain:
         agent = CLIENT_TIMEOUT_AGENTS[child]
         reader = self.hooks.pin_reader if self.hooks is not None and self.hooks.pin_reader is not None else read_agent_pin
         value = pin_deadline_s(reader([agent], timeout_s), agent)
+        source = "max(AGENT_PIN[*].deadline_s)" if agent == PIN_LONGEST else "pin_entry_for(agent).deadline_s"
         self.log(
             "client_timeout",
-            {"child": child, "agent": agent, "env": CLIENT_TIMEOUT_ENV, "value_s": value, "source": "pin_entry_for(agent).deadline_s"},
+            {"child": child, "agent": agent, "env": CLIENT_TIMEOUT_ENV, "value_s": value, "source": source},
         )
         return value
 
