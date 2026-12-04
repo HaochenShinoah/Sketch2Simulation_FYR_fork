@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (08:12 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (08:32 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,7 +22,7 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (08:12 UTC, Fri 4 Dec)
+## RESUME (08:32 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
@@ -126,6 +126,13 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
 
 ## Decisions received
 
+- **Amendment 80** (`8a8de7a9` of `sprint/dec7`, committed at 08:18:07 UTC). This session read all of it at 08:32 UTC, on its timer of 08:31, after `git fetch`. The 6278 lines before it are the same as in this session's copy of the file at `ab92ea31`, and `RULES.md` is unchanged.
+  - 80.1: the third try of the whole case (from `da2e270`, machine B, 07:43:10 to 08:08:31 UTC) ended unsolved at part `column_final`, the eighth of ten, on the limit of 40 model calls. Seven parts passed, each at its fixed action; it is the first run in which the whole case passed the open loop and closed loops. B-S1's first reading: the three tears of B-S2's live check, a fresh feed for each seed, each tee's splits in the order of its products, and no bed `short_of_band`. The stop is the forecast's first finding: the switch from the converged start pair to the final pair in one run did not converge.
+  - 80.2: gate NG4 holds, read from the files that `TIMELINE.md`, section 2, names (part `open_loop` passed). Nothing is merged or tagged on it.
+  - 80.3: request 13 is answered. B-S1 runs the tests of (a), (b), (d) and its item (3) while no HYSYS runs on machine B, and pushes them with a line BUILD REQUEST; it builds the ramp of the purity goal at once (general, with stand-in tests and one review). (h), (i), (j), (f), (g) and the widened (c) follow in a later build. The pool of 40 calls stays as it is (Haochen's).
+  - 80.4: the build for the fourth try is cut at B-S1's push. It is a night build (A-S1's marker stands on machine A until about 11:15 UTC), read by the suite runner on machine C, and in it the gas tear moves after the recycle compressor. An amendment names the build and releases the try when the runner's entry shows no new failure and no new error. No pytest on machine B when HYSYS starts.
+  - 80.5: R-S1 reverted its two commits at 08:07 UTC (head `9e260a54`).
+  - No item names this session.
 - **B-S1's message of 08:09 UTC**: the pytest hold of about 07:41 UTC is released. The third try from `da2e270` ended at 08:08:31 UTC with the chain's exit 4. B-S1's census at 08:08:48 UTC found no marker, no `AspenHysys.exe`, no python process, and the protected hashes unchanged. This session may run its own pytest selections on machine B again, and never touches `C:\work\wt_b_runs` or `runs\`. B-S1 runs its own tests from about 08:30 UTC in `C:\work\wt_b_land` and `C:\work\wt_b_a77`; two pytest runs side by side are fine, since no HYSYS run is planned before an amendment. No answer is needed.
 - **Amendment 79** (`ab92ea31` of `sprint/dec7`, committed at 08:01:38 UTC). This session read all of it at 08:10 UTC, at B-S1's message, after `git fetch`. The 6235 lines before it are the same as in this session's copy of the file at `957399bd`, and `RULES.md` is unchanged.
   - 79.1: the advising session's readers on the night build `b9885b6`: B-S2's ranked tear check and R-S1's seed walk go, with risks; B-S1's read-back of a tee's product order and its view of `case_changed` (`eac6ac00`, `497ad19c`) go, with one risk at the read-back; R-S1's rule for a bed with none of the base component is a blocker, and R-S1 reverts its two commits (79.2).
@@ -516,7 +523,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (08:12 UTC, Fri 4 Dec)
+## State (08:32 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
