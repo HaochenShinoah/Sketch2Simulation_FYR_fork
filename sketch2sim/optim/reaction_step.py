@@ -140,7 +140,7 @@ a later call does, unless the caller gives the reference); a number above 1. The
 ends ``volume_cap`` before the first doubling above the cap, so that its longest trials lie a doubling apart, as
 the tests of a levelled exit read them: a search from the first volume reaches the largest power of two not above
 the row, and a search from below the cap more than half of it."""
-PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left")
+PASSES_ENDS = ("settled", "no_base_component", "max_passes", "time_left", "no_bed_moved")
 """How the passes of mode ``closed_loop`` ended (the result's ``passes_end``): no bed off its band after a pass; a
 pass in which every bed ended ``no_base_component_reaches_the_reactor`` or ``first_base_component_absent``; the cap of
 passes reached with a bed off; or the time left (the caller's door's ``time_left``) did not hold a further pass."""
@@ -683,20 +683,24 @@ def _first_step(rows: Mapping[str, Mapping[str, str]]) -> float:
 
 def _all_converted(read: Mapping[str, Any], laws: Sequence[Law], trace: float, full: float) -> bool:
     """Mode ``closed_loop`` (N5): whether a bed's read shows every reaction's base component converted. For each distinct
-    base component (every law's, not only the first one's, as :func:`_conversion` reads), its inlet holds at most a
-    trace (a mole fraction at most ``trace``), or the bed converted at least ``full`` of it. False where the bed reads
-    unknown, its inlet has no known flow, or the conversion of a base component above the trace cannot be read."""
+    base component (every law's, not only the first one's, as :func:`_conversion` reads), the bed converted at least
+    ``full`` of it, or its inlet and its outlet each hold at most a trace of it (a mole fraction at most ``trace``; item
+    3 of the advising session's word of 16:26 UTC on 4 Dec: a base component at a trace in the inlet that forms in the
+    bed, as where one reaction makes another's base component, is not converted). False where the bed reads unknown,
+    its inlet has no known flow, or a flow that this needs at the outlet cannot be read."""
     if not read["known"]:
         return False
     fed_flows, left_flows = read["inlet"].get("flows") or {}, read["outlet"].get("flows") or {}
     total = sum(v for v in fed_flows.values() if v is not None)
     if not total > 0:
         return False
+    left_total = sum(v for v in left_flows.values() if v is not None)
     for base in dict.fromkeys(law.base for law in laws):
-        fed = fed_flows.get(base) or 0.0
-        if not fed > trace * total:
-            continue  # at most a trace of it reaches the bed
-        left = left_flows.get(base)
+        fed, left = fed_flows.get(base) or 0.0, left_flows.get(base)
+        if not fed > trace * total:  # at most a trace of it reaches the bed: converted only where none forms in it
+            if left is None or not left_total > 0 or left > trace * left_total:
+                return False
+            continue
         if left is None or not 1.0 - left / fed >= full:
             return False
     return True
@@ -1391,6 +1395,10 @@ def _execute_closed_loop(
         if all(s["search_end"] in (NO_BASE, FIRST_BASE_ABSENT) for s in sized):
             passes_end = "no_base_component"
             break  # no bed could be read reacting, and this pass wrote nothing: none after it reads otherwise
+        if all(s["volume_m3"] is not None and s["first_volume_m3"]
+               and abs(s["volume_m3"] - s["first_volume_m3"]) <= READ_BACK_REL_TOL * s["first_volume_m3"] for s in sized):
+            passes_end = "no_bed_moved"  # item 4 of the advising session's word of 16:26 UTC on 4 Dec (111.2, item 4)
+            break  # no bed stands at another length after this pass: the next pass would start where this one did
     out = [{**b, "sizing_met": last[b["name"]]["met"], "start_volume_m3": start[b["name"]], "trials": trials[b["name"]],
             "search_end": last[b["name"]]["search_end"], "trial_budget": last[b["name"]]["trial_budget"],
             "short_of_band": last[b["name"]]["short_of_band"], "volume_cap_m3": last[b["name"]]["volume_cap_m3"]}
@@ -1641,8 +1649,9 @@ def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | N
 
 
 def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign: float, tol: float, full: float,
-                       inlets: Sequence[float | None], closer: bool = True) -> bool:
-    """Mode ``closed_loop`` (amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec, as amended at 15:23 and 15:32): whether a bed's search may end now
+                       inlets: Sequence[float | None], closer: bool = True, every_converted: bool = False) -> bool:
+    """Mode ``closed_loop`` (amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec, as amended at
+    15:23, 15:32 and 16:26): whether a bed's search may end now
     (:data:`EXIT_LEVELLED`). Where every known trial so far lies inside its limit and short of its band and the rule of
     a levelled exit (:func:`_why_short`) names ``base_component_converted`` on them, yes, after any known trial on the
     start's side, closer or not (N4). Otherwise only where it names ``exit_levelling_off`` after a doubling that came
@@ -1660,8 +1669,13 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
     best = max(known, key=lambda t: sign * t["outlet_temperature_C"])
     inlet_of = {id(t): t_in for t, t_in in zip(trials, inlets)}
     why = _why_short(known, best, EXIT_LEVELLED, sign, tol, full, target, inlet_of)
-    if why == "base_component_converted":
-        return True  # N4: as soon as the rule names it, after any known trial on the start's side
+    if why == "base_component_converted":  # N4, after any known trial on the start's side, where (ii) holds:
+        placed = sorted(known, key=lambda t: t["length_m"])
+        first = next(t for t in placed if sign * (best["outlet_temperature_C"] - t["outlet_temperature_C"]) <= tol)
+        rise = sign * (best["outlet_temperature_C"] - first["outlet_temperature_C"])
+        # (A) the exit rose by at most tol per doubling of the span from the first trial within tol of the best to the
+        # longest known trial, or (B) every reaction's base component reads converted on the latest known trial
+        return rise <= tol * math.log2(placed[-1]["length_m"] / first["length_m"]) or every_converted
     if why != "exit_levelling_off" or not closer or len(trials) < 4 or len(known) < len(trials):
         return False
 
@@ -1758,7 +1772,9 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
             past = () if lapsed is not None else past
 
         def levelled_now(closer: bool) -> bool:
-            return _levelled_at_start(trials, target, sign, tol, full, inlets, closer)
+            latest = next((r for r in reversed(reads) if r["known"]), None)  # (ii), (B): the latest known trial's read
+            every = latest is not None and _all_converted(latest, laws, trace, full)
+            return _levelled_at_start(trials, target, sign, tol, full, inlets, closer, every)
 
         end = _search(trial, geom["length_m"], f0, tol, budget, most=most_length,
                       levelled=levelled_now if levelled_end else None, first_step=first_step, past=past)
