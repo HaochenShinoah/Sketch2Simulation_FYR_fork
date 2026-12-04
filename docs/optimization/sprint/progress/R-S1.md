@@ -1,5 +1,193 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
+## FOR THE NEXT BUILD: A BED THAT CANNOT REACH ITS BAND AT ITS PRESENT FEED IS MET SHORT OF IT, AND SAYS WHY (the advising session's request of Fri 4 Dec, its heading "about 05:47", its clock 05:38, received at 05:40 by machine A's clock, points 1 and 2; its answer headed 05:48; point 3 unchanged; written 06:39 UTC; the code `23041be`)
+
+**For the next build: `23041be` on `sprint/r-s1-steps`.** Tests come first, on stand-ins, with no HYSYS and no model call. The tested commit `39f3714` was pushed at 06:15:43. The final code is `23041be`. It adds the advising session's must of Fri 4 Dec (a levelled exit that the trial budget ended: `exit_levelling_off`), the replay of the second try's two beds, the refusal's text (point 2), and the review's one fix. This note is in the commit after it.
+
+Three files:
+- `sketch2sim/optim/reaction_step.py`;
+- `sketch2sim/optim/step_defaults.csv`: one new row, `BED-CONV-FULL`. No row is renamed or removed (70.7, item 1 (f));
+- `tests/optim/test_reaction_step.py`.
+
+**The rule. It is the step's own, and it is the same in both modes.**
+1. A temperature limit is one that no bed's exit passes. It is also the bed's sizing target only where the exit can reach its band. The band is never past the limit, and at most 2 x `BED-SIZE-TOL-K` inside it.
+2. A bed is met short of its band when all of the following hold:
+   - every known trial lies inside its limit but short of its band;
+   - its last reading is solved, and its base component reacts;
+   - its exit has levelled off. At least two trials are longer than the shortest one whose exit lies within `BED-SIZE-TOL-K` of the exit nearest the band, and every such trial also lies within `BED-SIZE-TOL-K` of that exit;
+   - except where the base component is used up, its exit came closer at least once: its nearest trial is not its first;
+   - its inlet, the exit at no volume, also lies short of its band;
+   - one of three reasons holds:
+     - a trial inside the limit converted at least `BED-CONV-FULL` (0.999) of the base component;
+     - its search ended `two_steps_no_closer`. That is, two trials in a row, each doubling the volume, read known and brought the exit no closer by any amount;
+     - or the trial budget ended its search while the exit still crept closer, slowing down. Its three longest trials span at least a fourfold volume (two doublings, as in the search's own stop), and its last step towards the band is no larger than the one before. This is the advising session's must of Fri 4 Dec.
+3. So the following are not met short of their band:
+   - an exit that fell back after rising (a peak may lie between two trials, inside the band);
+   - an exit that moved away from the band as the bed grew (a reaction of the opposite heat may lead, and one that brings the exit closer may follow);
+   - an exit that still came closer by more than `BED-SIZE-TOL-K` at its last trial (the base component is used up, and another reaction is still heating);
+   - where the budget ended the search, an exit whose rise grew at its last doubling, as before a light-off;
+   - an exit that only held or dipped from its first trial, unless its base component is used up (a light-off may come later);
+   - a bed whose inlet lies in or past its band (the band then lies at a smaller volume than the trials).
+   Each such bed is not met, as before the change, and its `short_of_band` is None.
+4. A bed met short of its band ends at the smallest length tried whose exit lies within `BED-SIZE-TOL-K` of the exit nearest the band. Its trial there must read within `BED-SIZE-TOL-K` of that exit again; otherwise the bed is not met. On a lean feed, whose whole rise lies within the tolerance, that is its first volume.
+5. These are tests on the trials, not a proof: the exit comes no closer within the volumes tried. Item 4 below names what can escape them.
+6. These stay as before the change:
+   - a bed past its limit is never met;
+   - a bed short of its band whose search the budget cut, with no full conversion, is not met.
+
+**What a bed's record says: the named reason.** One key is added to each bed, beside `search_end`: `short_of_band`.
+- It is None on every bed that is not met short of its band.
+- On a bed met short of its band, it names why its exit cannot come closer. The values are listed in `reaction_step.SHORT_OF_BAND`:
+  - `base_component_converted`: a trial inside the limit converted at least `BED-CONV-FULL` of the base component. Where both reasons hold, this one is named;
+  - `exit_no_closer`: the search ended `two_steps_no_closer`, on a levelled exit;
+  - `exit_levelling_off`: the trial budget ended the search while the exit still crept closer, by no more at its last doubling than at the one before.
+- Such a bed reads `met` true. Its `search_end` keeps its meaning, why the search ended: `two_steps_no_closer` or `trial_budget_used`. `in_band` still means inside the band.
+- What the builder and a reader can act on:
+  - `base_component_converted`: the feed carries too little of the base component to bring the exit to the limit. More of it (the closed loop, a richer feed) or a hotter inlet moves the exit; more volume does not.
+  - `exit_no_closer`: the bed's conversion has levelled off, at an equilibrium or where the rate has died away. More volume does not help; a hotter or cooler inlet moves the exit.
+  - `exit_levelling_off`: the same, approached slowly. More volume brings the exit closer only by a little at each doubling, so a larger trial budget would size a much larger bed for little. A hotter or cooler inlet moves the exit.
+- In mode `closed_loop`:
+  - each bed of the result carries its last sizing's `short_of_band`, next to its `sizing_met` and `search_end`;
+  - each bed of every pass carries its own;
+  - after an error, the passes that ended carry theirs, in `error.progress.passes`.
+
+**Mode `build` after the change (part 2, `reaction`).**
+- Before the loop is closed, the beds' feed holds the base component only at the cold seed, so no volume brings their exits to the band. Each bed whose exit levels off, after its search ends `two_steps_no_closer` or after it converts its base component fully, is met short of its band, with its reason. The result's `met` is then true. Part `reaction` passes at its first call, with no free round.
+- The second try's round 0, from B-S1's section on the second try:
+  - both beds ended `two_steps_no_closer`;
+  - bed 1 converted fully (`base_component_converted`), and its whole rise, about 0.3 K, lies within the tolerance. So it would have been met short of its band at its smallest volume tried, not at 236 m3;
+  - bed 2 reached a conversion of 0.616. It is met short (`exit_no_closer`) if its exit rose at least once and its trials after the first one near its highest exit stayed within 1 K of that exit. It is not met if they fell back.
+  - Both depend on each bed's re-trial at its chosen volume reading as before. They are read from B-S1's summary, not from the step records.
+  - The advising session read the diff of `39f3714` the same way (its message after 06:15). A stand-in test replays the pattern, not the numbers: two beds on a lean feed, the first using up its base component within the tolerance and the second levelling off at a conversion of 0.6. Both searches end `two_steps_no_closer`; the beds name `base_component_converted` and `exit_no_closer`; each ends at its first volume, and the step's first call passes (`test_two_beds_on_a_cold_seed_pass_short_of_their_band_at_the_first_call`).
+- On a flowsheet without a Recycle (the short order), mode `build` is the only sizing.
+  - A bed whose exit can reach its band is sized into it, as before.
+  - A bed whose exit levels off short of the limit is met short of it, and names why.
+
+**Mode `closed_loop` after the change (parts 6 and 9).**
+- Each bed is sized by the same rule. On the closed loop's feed, a bed whose exit can reach its band is sized into it, as before.
+- At each pass's snapshot, a bed met short of its band at its sizing counts as met only while all of these hold:
+  - it is solved and reacts;
+  - it still lies inside its limit and short of its band;
+  - its exit lies within `BED-SIZE-TOL-K` of its sizing's exit;
+  - its base component's conversion has not fallen by more than 1 - `BED-CONV-FULL` below its sizing's. A richer feed lowers it, and may let more volume reach the band.
+  If a later bed's sizing has moved it further, it is off, and the next pass sizes it again.
+- The passes end once every bed is in its band or met short of it. Before the change, a bed short of its band repeated the passes to the cap.
+- Part 6 reads `sizings_met`, and part 9 reads `met` from the end snapshot. Both now count a bed met short of its band.
+
+**The advising session's question (its answer of 05:48, item 4): can a bed whose exit could reach the band at a larger volume end `two_steps_no_closer`, and so pass short of it?**
+- An earlier version of the rule, never pushed, guarded only a peak. Answering this question found a second case that it would have passed: a response that moves away first and rises later. So the commit `39f3714` asks for a levelled exit in every case. Two tests show the two cases. Each fails on the earlier version (2 failed, 117 passed, 06:14:28 to 06:14:31 UTC) and passes on `39f3714`.
+- **A response that rises and then falls (a reaction of the opposite heat follows).** The bed is not met.
+  - Its exit fell back by more than `BED-SIZE-TOL-K` after its best, so it has not levelled off.
+  - Test: the exit rises to about 360.5 C near 11.5 m3 and falls after. The trials at 8 and 16 m3 read about 358.3 and 358.7 C, below the band of 360 to 362 C.
+- **A response that falls first and rises later (a reaction of the opposite heat leads).** The bed is not met.
+  - Its exit moved away from the band by more than the tolerance at the longer trials.
+  - Test: from 1 m3, the exit falls by about 4 K over two doublings, and the search ends `two_steps_no_closer`. A larger bed passes the limit of 340 C.
+- **A response flat at first that rises later (a light-off).** It does not end `two_steps_no_closer`, because the test is strict: any rise, of a thousandth of a kelvin or less, counts as closer.
+  - With forward power laws, every conversion grows with the volume. Before a light-off, the exit rises a little at each doubling, so the search keeps doubling to the band, to a levelled exit, or to the budget.
+  - A budget-cut search with no full conversion is not met.
+  - It could end so only where the change over a fourfold volume lies below the reading's resolution. Even then, an exit that never came closer from its first trial is not met, unless its base component is used up. Before an Arrhenius light-off the rise grows about linearly with the volume, and a light-off comes once the rise reaches about R T^2 / E (some 10 to 30 K). So such a light-off would lie orders of magnitude beyond the volumes tried. This is an argument from the laws, and it has not been shown on HYSYS.
+- **A response that keeps heating after the base component is used up (a consecutive reaction).** The bed is not met.
+  - Its exit still came closer by more than the tolerance at its last trial.
+  - Test: the base component is used up at 32 m3; the exit rises 6.4 K to the trial at 64 m3, where the budget ends the search.
+- **A plateau (the base component used up, or an equilibrium).** The bed is met short of its band, which is right: no larger volume brings the exit closer.
+- **A plateau that the trial budget cut (the advising session's must of Fri 4 Dec).** The search counts a step away only when the exit comes no closer at all, so an exit that creeps closer by hundredths of a kelvin per doubling doubles to the trial budget. `39f3714` left such a bed not met unless its base component was used up.
+  - The form chosen: the bed is met short of its band (`exit_levelling_off`) when its exit has levelled off (every trial after the first one near its highest lies within the tolerance of it) and has slowed. Its three longest trials span at least a fourfold volume, and its last step towards the band is no larger than the one before. The size kept is the smallest volume tried near the highest exit, as for the other two reasons. No new row: the tolerance is `BED-SIZE-TOL-K`, and the span of two doublings is the search's own stop.
+  - The critic's form tests the conversion's change across two trials against a new row, and names the end `limit_not_binding`. I did not take it. On a lean feed the conversion still grows while the exit cannot move, so a conversion test would refuse the second try's bed 2. And a small change in a small conversion is just what a slow reaction gives before it lights off. The exit's own steps tell a plateau from a rise that is still growing. `search_end` keeps its meaning (`trial_budget_used`), and the reason goes into `short_of_band`, beside the other two.
+  - Why the levelled test alone is not enough: before a light-off the rise grows about linearly with the volume, so over a short span of trials it can lie within the tolerance. Test: with a budget of 4, five trials from 1 m3 to 16 m3 lie within 0.3 K of each other, and a bed of some 2700 m3 would reach the band. The slowing test refuses it: the rise doubles at each doubling (`test_a_rise_that_grows_with_the_volume_is_not_met_short_when_the_budget_ends_its_search`).
+  - So a response flat at first that rises later fails the test while its rise is still growing. It could pass only once its rise had begun to slow within the trials, which is a plateau's sign, or with a rise below the reading's resolution (the argument above).
+  - Test: an exit that creeps towards 348 C, never still within 12 trials, by about half as much at each doubling. It is met short of its band at 256 m3, the first trial within the tolerance of its highest (`test_a_bed_whose_exit_still_creeps_closer_when_the_budget_ends_is_met_short_of_its_band`).
+- **A trial budget of 1** (the advising session's message after 06:15, item 3).
+  - The search then makes one trial after its start, so a trial longer than the first exists. A bed whose base component is used up, with its exit within the tolerance over that doubling, is met short of its band (`test_a_fully_converted_bed_short_of_its_band_is_met_when_the_budget_ends_its_search`).
+  - Neither `exit_no_closer` nor `exit_levelling_off` can hold with one trial, because each needs two trials after the first one near the highest.
+- **The review's five shapes (06:30), and what now guards each.**
+  - A shallow dip within the tolerance, then a rise (and its mirror under a minimum): the exit never came closer, so it is not met. Test: the exit falls by about 0.1 K from 1 to 4 m3, and a larger bed passes the limit.
+  - A light-off after a start that reads a little lower twice: not met, for the same reason.
+  - A slow second heating after the base component is used up, with a budget of one trial: not met, because levelling needs two trials after the first one near the highest.
+  - A narrow hot spot between two trials that read within the tolerance of each other (in the review's shape, 3 K between 8 and 16 m3, after the base component is used up): **not guarded.**
+- **What the rule does not guard.** An exit that came closer and levelled off within the tolerance over the trials, and then moves strongly where no trial looks:
+  - a peak narrower than the gap between two trials;
+  - a second light-off beyond the longest trial, as an autocatalytic law could give;
+  - a rise below the reading's resolution.
+- **The cost of the guards.** A limit on the side away from which the bed's heat moves the exit is not met. Examples are a minimum on an exothermic bed, or a maximum on an endothermic one.
+  - Where the inlet lies past that limit, a smaller bed reaches the band, and not meeting it is right. The case "a min limit on the other side" of the tests is one: a feed of 300 C under a minimum of 330 C.
+  - Where the inlet lies short of the band, the limit holds at every volume, but the exit moves away by more than the tolerance, so the bed is not met either.
+  - In both cases its record reads `search_end` `two_steps_no_closer` with `short_of_band` None, as before the change.
+
+**What B-S1 must change: nothing.**
+- Its pass tests read `met` (part 2), `sizings_met` (part 6) and `met` (part 9). Its order is unchanged.
+- `builder.md` at its head holds no sentence on the band.
+- `BED_VIEW` shows `met` and `search_end` as before. Whether it also shows `short_of_band` is B-S1's choice: a part whose beds are met short of their band passes, so the builder does not need it to go on.
+- The review read B-S1's readers at `d84b70b`. `step_calls.last_beds` checks only that a subset of keys is present, `beds_from_steps` copies chosen keys, `step_ok` reads only `met`, `sizings_met` and `solved`, and B-S1's tests compare only the signatures of `run` and `check_params`: nothing breaks. `BED_VIEW` (`free_rounds.py`) has no `short_of_band`, so the builder sees `met` true beside `two_steps_no_closer` or `trial_budget_used` with no reason. Adding the key there is one line on B-S1's side, for the advising session to put to B-S1.
+
+**Point 3, a call after a build: unchanged.** It was accepted in the answer of 05:48, item 5. The call stays refused and names the next step.
+- With the rule, part `reaction` passes at its first call on the cold seed wherever its beds level off. So the second try's 9 refused calls would not have come.
+- A resize inside mode `build` would be a third path, never run on HYSYS (the ruling on 59.2, proposal 3).
+- The reset to round 0 after a refused call lies in B-S1's loop.
+- The refusal's text (the advising session's finding of Fri 4 Dec, point 2, left to my judgement): it said "reset to the part's last checkpoint first", and the second try made ten resets on it, though a refusal leaves the case as it was. It now says what a reset takes back, and orders none: "A reset to the part's last checkpoint takes the case back to that checkpoint: where it came before the earlier build, the set is gone after it, and one call of mode build, after any write the new build needs, builds it again with every bed value it gives."
+  - Its sentence on the sizing now also names the end of a bed met short of its band.
+  - Only `tests/optim/test_reaction_step.py` quotes the text. B-S1's code at `d84b70b` has its own sentences on a reset (`free_rounds.py`, `stage.py`, `builder.md`), and none quotes this one.
+
+**`STRUCTURE.md`, part P7: the sentences whose meaning changes, for the advising session's amendment.** Read from `origin/sprint/dec7` at `6b302c0`.
+1. Section 8, point 3: "It repeats the bed-by-bed sizing on the set and beds that exist, in passes, until no bed is off its band." Proposed: add "A bed whose exit cannot reach its band at its present feed is met short of it, and is not off while its exit stays within `BED-SIZE-TOL-K` of where its sizing left it."
+2. Section 8, point 3: "The step's result is read from its end snapshot: `met` is true only when, at the end, every bed is within its band." Proposed: "... every bed is within its band or met short of it."
+3. Section 8, the table, the reaction step's row "What the code does", after "Then sizes by trial towards the sheet's limit: one trial is hold, write the length, release, wait, read." Proposed: add "A bed whose every trial lies inside its limit but short of its band, and whose exit has levelled off, is met short of its band at the smallest length tried near its highest exit, and says why (`short_of_band`): its base component used up, its exit no closer over two doublings, or its exit still creeping closer, by less at each doubling, when the trial budget ended the search (the rows `BED-SIZE-TOL-K` and `BED-CONV-FULL`)."
+4. The same table, the row "`result`": "...; every trial; `met`". Proposed: "...; every trial; `met`; `search_end` (why the search ended) and `short_of_band` (why a bed met short of its band cannot come closer)".
+5. Section 11, item 3, after "An exit-temperature limit then shortens the adiabatic bed, and the bed still reads met." Proposed: add "Where a bed's exit cannot reach its band at its present feed, the limit holds but sizes nothing. The bed reads met short of its band, at the smallest volume tried whose exit lies within `BED-SIZE-TOL-K` of its highest, and names why. Only an exit that has levelled off counts: one that fell back, moved away from the band as the bed grew, still came closer at its last trial, or whose rise still grew when the budget ended the search is not met so."
+- The pass tests of parts 2, 6 and 9 (section 6.1) read `met`, and need no new words.
+
+**The search's calls.**
+- They are unchanged wherever a bed ends in its band, past its limit, or short of it and not met. 20 of the 21 recorded cases (`TRIALS_PUT`) pass unchanged.
+- In "a limit the exit cannot reach", the step makes the same 392 log entries and puts the same lengths except the last one, the re-trial. That re-trial now puts the start's length, whose exit lies within the tolerance of the highest, in place of the first length of the highest exit.
+
+**Tests of `39f3714`.** No marker stood on machine A at any start.
+- Failing-first: its tests on the old step, 34 failed, 84 passed, 1 skipped (06:14:31 to 06:14:34 UTC).
+  - The old step is HEAD `684aef9`: the step's blob `f3a6150` and the rows' blob `e4cd3dc`, both equal in the builds `a34da17` and `d84b70b`.
+  - Each failure came at the new key, the new rule, the new row, or the one changed length.
+- The two tests of the levelled exit, on the version before it: 2 failed, 117 passed (06:14:28 to 06:14:31).
+- The step's test file: 118 passed, 1 skipped (06:14:14 to 06:14:17).
+- R-S1's stand-in set: 245 passed, 4 skipped (06:14:48 to 06:15:19).
+- An export of the build `d84b70b` with the three files of `39f3714` on top: 902 passed, 2 failed, 45 errors (06:14:49 to 06:24:02 UTC). These are the same 2 failures and 45 errors as on plain `d84b70b` (889 passed; 06:04 to 06:13). The export holds no sprint pages: 45 fixtures refuse an image path under `docs/optimization/sprint/` at setup, and 2 tests find no `STRUCTURE.md` or `RULES.md` there. None is new with the change. The run took R-S1's tests; B-S1's step-call, long-order, free-rounds, free-rounds-history, stage and composition-wiring tests; the run-case, run-search and start-rule tests; and P-S1's audit test.
+- ruff check: clean. P-S1's token list (109 tokens): no hit in the added lines.
+- The commit `39f3714` holds the blobs that were tested: the step `b46b4d2`, the rows `1beff49` and the tests `3d20cca`.
+
+**The review (`RULES.md`, section 9): one agent, read only, on `39f3714`.**
+- The review was started at 06:16 and reported at 06:30, read only, with no marker and no HYSYS. It ran `tests/optim/test_reaction_step.py` (118 passed, 1 skipped) and scripts on the stand-ins.
+- Item 4: yes, a bed that could reach its band could be met short of it, in five shapes:
+  - a shallow dip within the tolerance with a rise later, and its mirror under a minimum;
+  - a light-off after a start that reads 1e-4 K lower twice;
+  - a narrow hot spot between two trials;
+  - a slow second heating after the base component is used up, cut by a budget of one trial.
+  - In its words, "met short" means "no closer within the volumes tried": it is not a proof.
+- Its findings, and what the fix does with each:
+  1. Mode `closed_loop`: a bed met short at the knee of its plateau stayed met after a richer feed lowered its conversion from 0.998 to 0.959, its exit within the tolerance. A larger bed would then have reached the band. **Fixed:** a bed met short is also off at the snapshot when its conversion has fallen by more than 1 - `BED-CONV-FULL`. Test: a loop of two beds, in which the first bed is off after the first pass and the passes end met.
+  2. The re-trial at the volume kept was not checked. **Fixed:** it must read within `BED-SIZE-TOL-K` of the exit the search levelled off at. Test: a re-trial that reads 10 K lower.
+  3. A feed below a minimum was met short of its band, though a smaller bed than the search tried reaches the band. **Fixed:** the inlet, the exit at no volume, must lie short of the band too. The case "a min limit on the other side" is not met, as before the change. The docstrings now say "no closer within the volumes tried" and "away by more than the tolerance".
+  4. `full` was a required keyword, and three HYSYS probe drivers under `tools/hysys_probes/` call `_size` without it. **Fixed:** `full` defaults to the row.
+  5. The test of a budget-cut bed did not test the conversion condition. **Fixed:** a levelled fixture is added (one trial after the first near one: not met).
+  6. A nit: in mode `closed_loop`, a result bed keeps its sizing's `short_of_band` even when the snapshot finds it in its band. Kept, as `search_end` is: the key tells how its sizing ended.
+  7. A pre-existing nit: the re-trial adds one release beyond `trial_budget`, now on every bed met short of its band. Kept.
+- The review's two smallest fixes for item 4 are in:
+  - at least two trials after the first one near the highest (the budget-1 case);
+  - except where the base component is used up, the exit must have come closer at least once (the dip, its mirror, and the light-off after a flat start). Tests: the shallow dip, and the budget-1 case.
+- The narrow hot spot and a change beyond the longest trial stay as residual risk (item 4 above).
+- Generality:
+  - The fixtures used 0.6 and 1.5, which are in `r_s1_helpers.CS4_NUMBER_TOKENS`; they now use 0.55 and 1.6. No line added since `684aef9` carries one of those tokens. A "1.5" in a case of `_search`, from `4c701b6`, is older than this change and stays.
+  - The row's words now give the basis of 0.999: the 0.001 left adds at most 1 K where a whole conversion would add up to 1000 K. They also say that the levelling is checked on the trials.
+- Downstream readers: the section "What B-S1 must change" above.
+
+**Tests of `23041be`.** No marker stood on machine A at any start.
+- Failing-first:
+  - the final tests on the step and rows of `39f3714`: 10 failed, 116 passed, 1 skipped (06:36:07 to 06:36:10 UTC). Each failure came at a change of this commit: the must, the values' test, the fix, or the refusal's text;
+  - on the old step (`f3a6150`, rows `e4cd3dc`): 43 failed, 83 passed, 1 skipped (06:36:23 to 06:36:31).
+- The step's test file: 126 passed, 1 skipped (06:36:49 to 06:36:53).
+- R-S1's stand-in set: 253 passed, 4 skipped (06:36:53 to 06:37:24).
+- An export of the build `d84b70b` with the three final files on top: 910 passed, 2 failed, 45 errors (06:36:49 to 06:46:09 UTC). These are the same 2 failures and 45 errors as on plain `d84b70b` (889 passed), from the export's missing sprint pages. None is new with the change; the same set of test files was run as for `39f3714`.
+- ruff check: clean.
+- Tokens: P-S1's token list gives no hit in the added lines, and `r_s1_helpers.CS4_NUMBER_TOKENS` no hit in any line added since `684aef9`.
+- The commit `23041be` holds the blobs that were tested: the step `430dff7`, the rows `61d1122` and the tests `b22e187`.
+
+**FINAL.** The code `23041be` and this note were pushed together to `sprint/r-s1-steps`, with the line "R-S1 FINAL" to the advising session naming both commits.
+
 ## FOR THE NEXT BUILD: EACH BED NOW SAYS WHY ITS SEARCH ENDED (`search_end`; the ruling on 59.2, proposal 2; written 01:50 UTC, Fri 4 Dec; the code `4c701b6`, pushed)
 
 **For the next build: `4c701b6` on `sprint/r-s1-steps`.** Tests first, on stand-ins, with no HYSYS and no model call. It changes only what the reaction step reports. The search's calls stay the same.
@@ -264,9 +452,31 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 
 ## RESUME (a fresh session, under any account, starts here)
 
+**06:39 UTC, Fri 4 Dec: FOR THE NEXT BUILD: A BED THAT CANNOT REACH ITS BAND AT ITS PRESENT FEED IS MET SHORT OF IT** (`23041be`, pushed; the section at the top; the advising session's request of 05:38 by its clock, points 1 and 2; point 3 unchanged). In short:
+- The rule is the same in both modes. A temperature limit is one that no bed passes, and it sizes a bed only where the exit can reach its band.
+  - A bed is met short of its band when every known trial lies inside its limit but short of its band and its exit has levelled off. One of three reasons must hold: its base component is used up (`BED-CONV-FULL`, 0.999); its search ended `two_steps_no_closer`; or the trial budget ended its search while the exit crept closer by less at each doubling (the advising session's must of Fri 4 Dec). Its key `short_of_band` names which.
+  - An exit that fell back, moved away first, only held or dipped, still came closer at its last trial, or still rose faster when the budget ended the search is not met so, nor is a bed whose inlet lies in or past its band. This covers item 4 of the answer of 05:48 and the review of `39f3714`.
+  - In mode `closed_loop`, a bed met short is off at the snapshot when its exit moved by more than the tolerance or its conversion fell by more than 1 - `BED-CONV-FULL`.
+  - The bed ends at the smallest length tried whose exit lies within `BED-SIZE-TOL-K` of its highest.
+- Part `reaction` (mode `build`) passes at its first call on the cold seed wherever its beds level off. Mode `closed_loop` sizes into the band wherever the closed loop's feed reaches it.
+- The refusal of a second build now says what a reset takes back, and orders none (the advising session's point 2).
+- B-S1 changes nothing. Five sentences of `STRUCTURE.md` (sections 8 and 11) are proposed for the advising session's amendment.
+- Machine A: no marker stands until the build that holds this commit has been read by the advising session's suite (about 08:00), and until its line pytest is free on machine A. No HYSYS; no third try before an amendment names its build.
+
+**05:14 UTC, Fri 4 Dec: PYTEST ON MACHINE A IS FREE AGAIN WHILE NO MARKER STANDS, UNTIL A-S1'S MARKER OF ABOUT 06:15. THE CHECK OF THE PLANNED RESTART HAS PASSED, AND THE SPAN OF 68.2 HAS ENDED** (amendment 72, 72.3; `5398cdf` on `sprint/dec7`, Fri 05:10; the advising session's message, received at 05:11 by machine A's clock; under the Decisions).
+- The order of 02:40 has ended. `RULES.md`, section 6, holds again as written: pytest on machine A only while no marker stands in `logs\notes_A`, looked for before each pytest.
+- The next marker on machine A is A-S1's, for the agents-on search on the bench, at about 06:15. From that marker on, no pytest runs on machine A, and the night-build rule holds again (`RULES.md`, section 6).
+- R-S1 owes no test run on machine A, so it runs none now (72.3, item 2, asks each stream that owes one to make it now and say so in its note).
+  - Nothing was owed at the entry of 21:37, Thu 3 Dec, and nothing is owed for 59.2 (the entry of 01:50).
+  - `4c701b6` was tested before its push (row A59-2). The advising session's full suite of the build `a34da17`, which holds it, found no new failure against `6da4cf3` (amendment 71). Its 24 failed tests are those of the old M2 check, none of R-S1's.
+- Gate NG3 holds at `a34da17`, with `search_end` in the build (72.5). The NG3 merge and the tag wait for Haochen.
+- B-S1's commit `aac28b3` (05:06) says that the second try of whole cs4 from `a34da17` ended at 05:03:59 with the chain's exit 4: the loop's exit 12, not solved; the builder stopped at its 40th call of 40, in part reaction. Amendment 72 (05:10; 72.5, item 4) still says that the try runs. Nothing about the try is asked of R-S1. If the builder called the reaction step there, the step's records hold each bed's `search_end`; R-S1 reads them only when the advising session asks.
+- Amendment 70, 70.7, item 1 (f), asks B-S1 that no row id of `defaults.csv` or `step_defaults.csv` is renamed or removed until the tests have ended; a new row is free. `step_defaults.csv` holds R-S1's step rows, so R-S1 keeps to it too.
+- Mended in this commit: in the two entries of 02:40 (here and under the Decisions), a line break had cut the folder name `logs\notes_A`. The script that wrote them had read the backslash and the n of `\notes_A` as a line break.
+- No answer was asked, so none was sent.
+
 **02:40 UTC, Fri 4 Dec: NO PYTEST AND NO HYSYS ON MACHINE A UNTIL THE ADVISING SESSION'S LINE THAT A-S1'S CHECK OF THE PLANNED RESTART HAS ENDED, WHETHER OR NOT A MARKER STANDS** (the advising session's message, received at 02:40 by machine A's clock; under the Decisions).
-- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs
-otes_A`, and a pytest started in that gap would run beside run 1.
+- The check is two runs on HYSYS, about three hours. Between the two runs no marker stands in `logs\notes_A`, and a pytest started in that gap would run beside run 1.
 - Reading, notes and pushes are free.
 - `4c701b6` goes into the build that machine B waits for tonight, with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67). No answer was asked.
 
@@ -901,6 +1111,7 @@ P7's pass rule: every bed's outlet known, `result.met` true, toluene's conversio
 | OT | R-S1's owed tests of `2d001f3` and `f3def06`, in the test window of Thu 3 Dec (the advising session's word of about 08:18): the failing-first check, the stand-in set and ruff (the RESUME block of 08:26). | failing-first: the 7 named tests failed, 64 passed, 2 skipped (08:18:13 to 08:18:17 UTC); the stand-in set: 166 passed, 4 skipped (08:18:27 to 08:19:02); ruff check clean on the six files | (this commit) |
 | PF | The package write's field (the advising session's ruling of 09:25 UTC, Thu 3 Dec; 40.5, item 4; 46.7, item 4): `BasisChange.record()` in `sketch2sim/optim/completion_exec.py` adds `package_write_outcome`, in plain words, right after `writes`, and only when `writes["package"]` holds an error text (the new function `_package_write_outcome`). A record whose write went through stays byte-identical. `tests/optim/test_r_s1_package_write.py` (new, 4 stand-in tests). Held local from 09:34 until the line of 20:01 that the build of Thu 20:00 is made (49.2, item 3). | failing-first: 3 failed, 1 passed (09:40); R-S1's stand-in set: 347 passed (09:40 to 09:42); at a scratch export of `2ee713c` with the two files on top: 905 passed (16:33:37 to 16:35:44); ruff check and ruff format clean (20:03); no pytest by R-S1 after 16:35:44 (A-S1's smoke marker stands since 19:30) | `7d0fbec` |
 | A59 | Amendment 59, 59.2: (a) a call of mode `build` after a build stays refused, not resized; the try's loop is traced to the builder's prompt (no earlier round, no result after its own reset), with two proposals; (b) the refusal's text in `_execute` names the next step (reset to the part's last checkpoint first, then any write, then one call) and what a given volume does; (c) `ReactionSets.Add` counts as a write before its call, so an error in or after it and before the first put says `case_changed` true. Five new stand-in tests (seven cases) in `tests/optim/test_reaction_step.py`. The section at the top. | failing-first on the old code (`91e950dd`, the blob of `b7c9242` and of this branch before the change): 4 failed, 3 passed (00:39:07 to 00:39:10 UTC); R-S1's stand-in set: 177 passed, 4 skipped (00:39:31 to 00:40:00); on an export of the build `b7c9242` with the two files on top (R-S1's tests, B-S1's step-call, long-order and free-rounds tests, P-S1's audit test): 209 passed, none skipped (00:40:01 to 00:40:25), so P-S1's token list finds nothing on the step's code path; ruff check clean (ruff format is not applied to these two files, before or after); no marker stood on machine A at any start; one review agent, read only, in three rounds (about 00:20 to 00:41 UTC): the `case_changed` count correct from the first round. The first text had two statements false on some path (a given volume is kept where the bed does not solve; "the same conversion call after call" needs earlier rounds, which the builder does not see) and an order that loses a write in the reset; the second had one (a search stopped early does not move the volume towards the limit); the third had two narrow ones (no other volume when the start already lies in the band; one trial over the budget after an unknown reading). Each was reworded. Its last answer: every claim holds on every path | `4cae3c5` |
+| R-P7S | The advising session's request of Fri 4 Dec (its clock 05:38, received at 05:40), points 1 and 2, and its answer of 05:48: a bed that cannot reach its band at its present feed is met short of it. In `sketch2sim/optim/reaction_step.py`: `_short`, `_why_short` and `SHORT_OF_BAND`; in `_size`, a bed whose every known trial lies inside its limit but short of its band, whose exit has levelled off, and whose base component a trial converted to `BED-CONV-FULL`, whose search ended `two_steps_no_closer`, or whose search the trial budget ended while the exit crept closer by less at each doubling, is met short of it at the smallest length tried whose exit lies within `BED-SIZE-TOL-K` of its highest, and its key `short_of_band` says why (`base_component_converted`, `exit_no_closer`, `exit_levelling_off`); in mode `closed_loop` such a bed is met at the snapshot only while its exit stays within `BED-SIZE-TOL-K` of its sizing's; the refusal of a second build says what a reset takes back and orders none. `step_defaults.csv`: the row `BED-CONV-FULL` (0.999). In `tests/optim/test_reaction_step.py`: the tests of the rule and of item 4 (a peak, an exit that moves away first, a bed still heating after its base component is used up, a plateau the budget cut, a rise that still grows), the replay of the second try's two beds by their pattern, two tests changed to the rule, the refusal's test changed to its text, one recorded length changed. Point 3 unchanged. The section at the top. | tested commit `39f3714`: its tests on the old step 34 failed, 84 passed, 1 skipped; step file 118 passed, 1 skipped; R-S1's set 245 passed, 4 skipped; export of `d84b70b` with its files 902 passed, the same 2 failed and 45 errors as plain `d84b70b`. One review agent (06:16 to 06:30), fixed once. Final code `23041be`: its tests on `39f3714`'s step 10 failed, 116 passed, 1 skipped (06:36:07 to 06:36:10 UTC), on the old step 43 failed, 83 passed, 1 skipped; step file 126 passed, 1 skipped; R-S1's set 253 passed, 4 skipped (06:36:53 to 06:37:24); export of `d84b70b` with the final files 910 passed, the same 2 failed and 45 errors as plain `d84b70b` (06:36:49 to 06:46:09); ruff clean; no token hit; no marker stood on machine A at any start | `39f3714`, `23041be` |
 | A59-2 | The ruling on 59.2, proposal 2: each bed of the reaction step's result says why its search ended. In `sketch2sim/optim/reaction_step.py`: `_search` returns its reason; `_size` adds `search_end` (`no_limit`, `unknown_at_start`, or the search's reason, with `in_band` wherever the bed ends inside its band); mode `closed_loop` gives each bed its last sizing's value; `SEARCH_ENDS` lists the six values. In `tests/optim/test_reaction_step.py`: 21 cases pin the step's calls as they were (`TRIALS_PUT`), 20 pin each bed's value, 11 direct cases of `_search`, a closed loop whose last pass's value differs from its first's, a closed loop ended by an error, and the key sets. The section at the top. | failing-first on the old step (`5cf0c79`): 34 failed, 71 passed, 1 skipped (01:45:20 to 01:45:25 UTC), each failure at the new key or return value, the 21 same-calls tests among the passed; R-S1's stand-in set: 232 passed, 4 skipped (01:48:25 to 01:48:54); an export of the build `6da4cf3` with the two files on top (R-S1's tests, B-S1's step-call, long-order and free-rounds tests, P-S1's audit test): 264 passed (01:48:54 to 01:49:13); ruff check clean; P-S1's token list: no new hit; no marker stood on machine A at any start; one review agent, read only, in two rounds (about 01:31 to 01:47 UTC). It found no bug in the new code. Its fuzz of 200,000 invented searches, the old `_search` against the new, found no call that differs and no reason false on its path. Its points were taken: `in_band` is worded as how the search ended, since on HYSYS the repeat of the best trial could read otherwise; five more cases, not three; a closed-loop case whose last pass's value differs from its first's; and four wording points. Its second round found one sentence false (in mode `closed_loop` the bed's end state is `met`, read from the snapshot; `sizing_met` is how its last sizing ended), and it was fixed in the review's own words. | `4c701b6` |
 | NG1bR-r | The light gate's review of the rehearsal of NG1 (b)'s rerun (`RULES.md` section 5, first box; section 9; amendment 30, 30.3, item 7): **one review agent over the two exact commands of the RESUME block of 06:00 (the basis call and stage d0, into `runs\cs4_r-s1_chain_20261203T060204Z`) at `325d136` and at `748bc54`, read only, about 06:03 to 06:19 UTC, Thu 3 Dec: GO for both builds (`325d136` once its entry is read clean), no blocker.** Its answers:<br>(1) Command (1) runs as written. It reads the sheet's two files, F62-1's `step7_unit_view.json`, `step9_topology.json` and build script (parsed, never run) and the hash of `fork_input.json`. It writes only under the new folder (`agents\`, and `basis\<run_id>\basis_block.json` or `questions.json`). It makes one harness call, at most three tries of 600 s within the budget of 1500 s, on the one configured model `gpt-6.2-astra`; a stray `S2S_FIXER_MODEL` would end it with `PinMismatch` (exit 8) before any try. It can end without a block (exit 6, 2 or 8), never with a fallback block: the fallback returns None, and a block is written only when its source is `llm` (`basis_agent.py` line 1827 at `325d136`).<br>(2) The basis agent's named stops on whole cs4 with F62-1's fork: neither `drawn_reflux_return` nor `drawn_boilup_return` (T-101's one feed S10 traces back to V-103, which has two outlets); no `unit_type`; no `column_count` (one column); `two_column_feeds` is absent at `748bc54` and does nothing at `325d136` (no `d0_driver.check_column_feeds` in the build); no `reactor_form` before the call (the walk S9, E-102, V-102 ends at V-102's two outlets); no `stage_range` (the sheet gives no stage count). Two depend on the model's answer: `agent_fallback`, and `reactor_form` after the call, which fires only if the answer names both S6 and S7 as cold shots (R-101 takes S6 and S7 and gives S9: one cold shot, S7, fits, and so does none).<br>(3) Command (2) runs as written (`spec_loop/__main__.py` and `hysys/session.py` are the same at both builds). It takes the block with the greatest run id under `basis\`, which is command (1)'s; `inputs.basis` in `d0_driver_<run_id>.json` shows which. It opens only the folder's copy `fork\outputs\Toluene_Hydrodealkylation.hsc`, saves `d0\<run_id>\completed.hsc` and closes without saving. The code writes the marker exclusively and refuses while another marker stands; it hashes the protected files before and after; it arms the wall deadline of 3000 s, which ends only its own process; it refuses to start while any HYSYS runs (exit 3); it quits in a `finally`, and on a failed quit it gives exit 9 with `hysys_left.json` and keeps the marker.<br>(4) No named stop of stage d0 fires on F62-1's build at either build: no fold (`prepare_fold` returns None), no reflux return, no `fork_skipped` (no `skip()` call), no `drawn_recycle` (`325d136` only; no unit of type recycle), no `unsupported_unit`, no `two_column_feeds` (one feed). `d0_floor` (2830 s) is only logged.<br>(5) Not blocking:<br>(a) The model's answer is the main difference from Wednesday's run (the package, the tears, the stage count, or one plug-flow unit with both feeds): R-S1 writes the fields that differ (30.3, item 3).<br>(b) Expected to differ: the system prompt's hash (not `c1af468e...`), the schema's hash, the block's hash, a new key `fold` in the block ("no return found"), a new line `d0_floor` in the log.<br>(c) Command (2) runs only after command (1) prints its block written with exit 0; otherwise it stops with `no_basis_block` (exit 6) after writing the marker and before HYSYS.<br>(d) The `$env:` values stay set in the shell: R-S1 clears `S2S_OPTIM_LIVE_LLM` and the six model variables after command (1).<br>(e) `RULES.md`, section 5, points to `session.py:417` for the start check; at both builds the check is at `session.py:446-468` (owner: the advising session).<br>(f) A gap in the freeze for the gate rerun: 30.2, items 2 and 3, protect `docs/optimization/sprint/oracle2/`, but these commands read `docs/optimization/sprint/dev_cases/cs4/` (`answers.json`, `reactions.json`, `setting_cs4.xlsx`). A merge of `docs/` alone after 18:10 could change them unseen by item 3's diff, and item 4's byte-for-byte condition would then fail. R-S1 hashes the three files at the gate build and at the build of 20:00 (owner of the rule: the advising session; no head holds such a change now).<br>(g) For the gate build: B-S1's `5c817c5` makes `two_column_feeds` run in the basis stage before the call; it passes on cs4 (one feed).<br>(h) The suite entry's box was left to R-S1, done at 06:20 (the RESUME block of 06:20).<br>Forecast for both builds: command (1) exits 0 with a block, most likely on try 1; command (2) exits 0 in about 40 s. | none (no code; the review read code only) | (this commit) |
 | NG2a-r | The light gate's review of gate NG2 (a)'s two reaction tries (`RULES.md` section 5, first box; section 9): **one review agent over the two prepared commands, the frozen driver probe 23c at `0f76395` and the diff of `reaction_step.py` and `step_defaults.csv` from `6f365bd` to `0f76395`, about 00:05 to 00:19 UTC, Thu 3 Dec: GO, no blocker.** Its answers:
@@ -1116,9 +1327,52 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's request on the second try** (headed "about 05:47 UTC", Fri 4 Dec; its clock read 05:38, as its answer of 05:48 corrects, item 7; received at 05:40 by machine A's clock). The second try of whole cs4 stopped at its 40th call in part `reaction`, not solved. B-S1's note at `581c72b` gives three points for R-S1's step (part P7):
+  - (1) The band: should part `reaction` judge its beds against the band before the loop that carries the base component is closed? Or should it pass when they are solved and react, and leave the band to mode `closed_loop`?
+  - (2) A bed whose exit stays below the maximum with the base component fully converted: should it pass, or stop the step at once with a named question?
+  - (3) A call after a build: should it size the beds in the set it built, rather than refuse?
+  - Asked of R-S1:
+    - (a) within about 15 minutes, one line: which of the three, in which files, and the time by the clock at which a commit with its stand-in tests run could be pushed;
+    - (b) then the proposal in the note and the build: what the step does in both modes after the change, and what B-S1 must change, if anything. It must be general for any process: no value or name of the bench case in code, prompts or fixtures. Name the sentences of `STRUCTURE.md` on part P7 that change;
+    - (c) machine A and its markers;
+    - (d) `RULES.md`, section 9: one review agent before the first HYSYS use, and one fix. No HYSYS. No third try before an amendment names its build.
+  - Done:
+    - the line at 05:45: points 1 and 2 as one rule, and point 3 unchanged;
+    - the tested commit `39f3714`, pushed at 06:15:43, with its line;
+    - the review, the fix, and the section at the top, in `23041be`.
+- **The advising session's answer** (headed 05:48 UTC, Fri 4 Dec): "go with your rule for points 1 and 2".
+  - The hold is granted and is longer than asked: no marker stands on machine A until the build that holds R-S1's commit has been read by the advising session's suite (about 08:00). Until its line, pytest is free on machine A.
+  - The times:
+    - the tested commit pushed by 06:45, with one line;
+    - the review agent reads it; one fix, tested;
+    - the FINAL push by 07:15, with one line that begins "R-S1 FINAL" and names the commit.
+  - The build is cut at 07:15, and the advising session waits until 07:30 at the latest. Without the final line by then, the bench search starts from `d84b70b`.
+  - The note must state, before the final push:
+    - the rule in full for both modes;
+    - what a met-short bed's record says;
+    - the new row;
+    - the sentences of `STRUCTURE.md` that change.
+  - Item 4: can a bed that could reach its band at a larger volume end `two_steps_no_closer` and pass short of it? Answered in the section at the top. It led to the levelled-exit condition in `39f3714`.
+  - Point 3 stays as it is for this build (accepted). The reset to round 0 after a refused call is put to B-S1.
+  - Four readers of the advising session read the step, the spec loop and the seed from the code (read only).
+- **The advising session's readers' findings** (received after 06:15 UTC, Fri 4 Dec; three readers and a critic, the code read at `d84b70b`):
+  - (1) A MUST for this commit: "cannot come closer" must also cover a plateau that ends `trial_budget_used`. The search counts no step away while the exit comes closer by any amount, so it doubles to the budget. Take the form judged right; say in the note which, and why it holds for a response flat at first that rises later. Done in `23041be`: `exit_levelling_off` (the section at the top, item 4).
+  - (2) For judgement: the refusal text ordered a reset; a text that says what a reset takes back, and orders none, is the least change. Done in `23041be`.
+  - (3), (4) Not for this commit. (3): `first_volume` stops when the base component is absent at the first bed's inlet. (4): the cold-seed walk follows each unit's first product only.
+  - The deeper cause, not R-S1's to mend: the tear's place may starve the open loop. B-S2 builds a check at stage basis: with every tear cut, each unit must still be reached from a fresh feed. R-S1's bench runs give no reason against it.
+- **The advising session's reading of the diff of `39f3714`** (received after 06:15 UTC, Fri 4 Dec):
+  - (1) By its reading, the second try's two beds now read met short of their band. A stand-in test should replay the two beds. Done: `test_two_beds_on_a_cold_seed_pass_short_of_their_band_at_the_first_call`, by the pattern and not the numbers.
+  - (2) The open case, a levelled exit that ended `trial_budget_used`: decide in the review round. Done, as (1) of the findings above.
+  - (3) Not for this commit: with a trial budget of 1 a bed cannot be met short of its band, and B-S1's bed view shows neither `short_of_band` nor the band. It is put to B-S1. One correction, in the section at the top: with a budget of 1, a bed whose base component is used up can still be met short of its band.
+- **The advising session's message received at 05:11 UTC, Fri 4 Dec** (by machine A's clock, read at 05:11:12 in the first step after it came; it cites amendment 72, `5398cdf` on `sprint/dec7`, Fri 05:10; no answer needed):
+  - (1) The check's runs are over, and the span of 68.2 has ended (72.3). Pytest on machine A is free again while no marker stands. This ends the order of 02:40.
+  - (2) The check of the planned restart passed. Its three commits enter the next build, which the advising session makes and tests now.
+  - (3) The next marker on machine A, A-S1's for the agents-on search on the bench, comes at about 06:15. A test run that R-S1 owes on machine A is made before it. From that marker on, the night-build rule holds again (`RULES.md`, section 6).
+    - R-S1 owes none (the RESUME entry of 05:14).
+  - (4) Gate NG3 holds at `a34da17` (72.5), with R-S1's bed entry (`search_end`, `4c701b6`) in the build.
+  - Amendment 72 was read at `5398cdf`. For R-S1 it holds only 72.3, item 2, which (3) restates. Amendment 70 was read, and amendments 68, 69 and 71 were searched at the same head for R-S1, its steps and its files: nothing in them is asked of R-S1. 70.7, item 1 (f), bounds `step_defaults.csv` (the RESUME entry of 05:14).
 - **The advising session's message received at 02:40 UTC, Fri 4 Dec** (by machine A's clock; no answer needed):
-  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs
-otes_A`.
+  - (1) From now until the advising session's line that A-S1's check of the planned restart has ended (two runs on HYSYS, about three hours), R-S1 runs no pytest and starts no HYSYS on machine A, whether or not a marker stands in `logs\notes_A`.
     - Why: between the two runs no marker stands, and a pytest started in that gap would run beside run 1.
     - Reading, notes and pushes are free.
   - (2) For the record: `4c701b6` goes into the build that machine B waits for tonight, together with B-S1's fix of the free rounds and its bed entry in the builder's view (amendment 67).
