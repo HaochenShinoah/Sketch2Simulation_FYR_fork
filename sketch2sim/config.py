@@ -173,17 +173,18 @@ def _env_optional_float(name: str, default: float | None) -> float | None:
 # ---------------------------------------------------------------------------
 # Models (OpenAI platform defaults; override per agent through the environment)
 # ---------------------------------------------------------------------------
-# Every agent runs on GPT-6 Astra ("gpt-6-astra", the id listed by openai SDK
-# 3.35 in October 2026); the four roles below are kept so that a cheaper or
-# different model can still be assigned per role through the environment.
+# Every agent runs on GPT-6.2 Astra ("gpt-6.2-astra", in the model list of the
+# OpenAI API on 2 December 2026, when it replaced "gpt-6-astra" as the default);
+# the four roles below are kept so that a cheaper or different model can still
+# be assigned per role through the environment.
 # Interpretation layer (sketch + text; needs image input).
-DEFAULT_VISION_MODEL = "gpt-6-astra"
+DEFAULT_VISION_MODEL = "gpt-6.2-astra"
 # Code synthesis for the simpler agents (basis, instantiation).
-DEFAULT_CODE_MODEL = "gpt-6-astra"
+DEFAULT_CODE_MODEL = "gpt-6.2-astra"
 # Harder code reasoning (configuration, fixer).
-DEFAULT_REASONING_CODE_MODEL = "gpt-6-astra"
+DEFAULT_REASONING_CODE_MODEL = "gpt-6.2-astra"
 # Auxiliary description validator (text only).
-DEFAULT_LIGHT_MODEL = "gpt-6-astra"
+DEFAULT_LIGHT_MODEL = "gpt-6.2-astra"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
 
 DESCRIPTOR_MODEL = _env_str("S2S_DESCRIPTOR_MODEL", DEFAULT_VISION_MODEL)
