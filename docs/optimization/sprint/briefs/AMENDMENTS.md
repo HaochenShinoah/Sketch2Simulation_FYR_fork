@@ -5742,3 +5742,123 @@ Written by the advising session on machine A. Sources: B-S1's note at ab1af68 (r
 1. No pytest runs on machine B when B-S1 starts HYSYS. If the suite or its selections still run when the reading of 68.1 arrives, B-S1 ends them first and says so in its note.
 2. The worktree `C:\work\wt_b_suite` is B-S1's own; it is no run folder and no build folder, and B-S1 may remove it after the record is written.
 3. Usage: B-S1 starts no agent for this run; a script that reads the logs is enough.
+
+## 70. Friday 4 December, 03:35: THE FIRST-ATTEMPT RISKS OF A TEST (56.1, item 8): MY CHECK'S RESULTS BY OWNER; NO RULE, GATE OR FROZEN FILE CHANGES; WHAT NEEDS HAOCHEN'S WORD WAITS
+
+Written by the advising session on machine A. Sources: the journal of my check of Fri 4 Dec (six agents on the thirteen known points, three finders, a refuter each), read against the code at 6da4cf3; the thirteen points as I first wrote them; `briefs/FIRST_ATTEMPT_RISKS.md`. No file of a test was read and `FREEZE.md` was not opened. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 70.1 What the check was and what it found
+
+1. All thirteen known points still hold: 9 fully and 4 partly (points 3, 11, 12 and 13). The finders gave 36 new points: 12 on the test kind's own path (F1 to F12), 14 on operations and environment (E1 to E14), 10 on generality for an unseen flowsheet (F3-1 to F3-10). The refuters confirmed 35 of the 36, many with a correction; F2 was not confirmed (70.9).
+2. F3 alone is the first finder's third point; F3-1 to F3-10 are the third finder's. I use a refuter's corrected form where there is one. The full texts, each finding with its refuter's verdict and reason, stand in `briefs/FIRST_ATTEMPT_RISKS.md`, under the ids used below.
+3. This amendment changes no rule, no gate and no frozen file. Whatever needs Haochen's word is listed for him (70.3 to 70.5) and waits. He is asleep until about 09:30.
+
+### 70.2 The points that can cost an attempt after HYSYS time, in one view
+
+1. E2: the chain holds no marker of its own; another HYSYS started during basis, export, dry_run or between the two commands stops the next HYSYS stage (exit 5, an attempt).
+2. E5 (corrects point 12): a marker in any sibling `logs\notes_*` folder stops stage accept of the first command, after fork, d0 and loop have run.
+3. E3 with F4: any stop of a `--search-only` command after its argument checks makes the attempt folder unsearchable for good; only a new attempt folder remains (a refusal inside those checks writes nothing).
+4. E4: the chain's own stage search and the `--search-only` mode have never run on HYSYS.
+5. F5: the search checks its wall deadline only before each evaluation and before F1 starts; F1, A3 and the search's own audit are not bounded, and the chain kills the tree 300 s after the deadline. This holds for every chain search.
+6. Point 10: `--deadline-min 300` lies below 370, the chain's own least deadline for checks to dry_run; a stage can start with less than its cap.
+7. F6 with F3-7: the build stage has one pool of 40 model calls and 90 minutes whatever the flowsheet's size; cs4's order of 3 parts already meets the cap.
+8. E6: unlike every live development run, the test lines set no model variables; a `.env` with other model ids, or with `S2S_LLM_TIMEOUT=600`, changes the model or cancels fork and loop calls.
+9. E10: a test runs 11 to 17 hours in a console started by hand; a closed console, a Ctrl+C or an overnight restart leaves HYSYS and the marker behind.
+10. F3-1 to F3-4: a sheet's package, kinetics law, unit type or product outside the limits of 70.8 stops the attempt after the fork.
+11. Also of this kind, listed with their owners below: F8 (70.7), E7, E11 and E12 (70.3).
+
+### 70.3 For Haochen: his own hands and his own words before the tag
+
+His own hands, on the machines:
+
+1. E6: on A, B and C, read the `S2S_` lines of the main checkout's `.env`: no model line, or only the default id `gpt-6.2-astra`; no `S2S_LLM_TIMEOUT`; no `S2S_OPTIM_LIVE_LLM`. `Get-ChildItem env:S2S_*` in his window prints nothing.
+2. E7: list `sketch2sim\RAG\cache` on B and C; copy the embeddings file from A where it is missing. C has run the fork twice (refuter), so the risk is B's. If he wants it (paid calls): one development fork without `--fork-from`, from the tag commit and the main checkout, on the machine of test 1.
+3. E10: pause Windows Update on B and C for the weekend; start each command in its own non-elevated PowerShell window that nobody touches; once before the tag, start a development chain the same way.
+4. E11: read the licence seat count, open no HYSYS by hand during a test, make sure the VPN reconnects by itself. A HYSYS opened by hand on the test machine is also a census refusal (E2).
+5. E12: read `LongPathsEnabled` on B and C and turn it on where it is 0 (his own admin action). A margin risk (refuter): 250 of 259 characters on the deepest path seen.
+6. Point 8: set the tag once and never move it; if it moves, every machine runs point 8's forced fetch (its step 3) before any attempt.
+7. F3: the tag goes on a commit of the first-parent line of `origin/sprint/dec7`, as `RULES.md` plans; 6da4cf3 is not on it. It matters only to `record_check` (refuter).
+
+Decisions that are his:
+
+8. Point 13 with F12: whether a try that ends with exit 2 (no folder made) or with exit 3 or 5 (folder used, no HYSYS) counts as an attempt. F12 proposes: exit 2 no, exit 3 and later yes. Point 4's checker reads PLAN.md rule 10 as counting an exit 3.
+9. F6 with F3-7: whether the pool of 40 model calls stays for a test whose order has more parts than cs4's (`RULES.md`, section 9). The custodian can answer F6's question, yes or no: more than three columns, recycles or reactors?
+10. F4 with E3: whether a search that stopped before HYSYS started, or at its wall deadline, may be started again in the same folder, and how such a stop is counted.
+11. F5: the deadline of the search-only line, from a measured time. C-R already sizes it at about 599 minutes or more (refuter).
+12. E2: the hold. No HYSYS start by any other session on the test machine from the start of an attempt's command to the end of its `--search-only`, and no suite round on C while a test's folder has no audit line after search. I propose it; it binds on his word.
+13. Whether the custodians' checks of 70.4 run at all. They look at the form of a test's inputs against the method's limits before an attempt is spent. If they run, a line under the heading "Disclosures" of `FREEZE.md` says which ran, and what follows from an answer (the test stays and the limit is reported, or a step that his own rules for the tests allow) is his decision and is disclosed too.
+
+### 70.4 For the custodians of the test inputs, through Haochen
+
+The custodians are Haochen's own two sessions; I never message them. He passes these on, and each runs only on his word. Each check answers yes or no, or gives counts, and never a value of a test. The answers stay with Haochen and his custodians: none goes to a build session, he tells me only what I need for the page, and no code changes on account of an answer. A limit that a test meets stays a limit and is reported as one.
+
+1. Point 4: `--case` equals the case field of both sheets exactly, letter case included. The command of point 4 prints four lines; expected True, True, True, 0.
+2. Point 5: check 1 passes on the files and paths of the literal line, on the test machine, after the last copy of the inputs; the source sheet's SHA-256 equals its row in `FREEZE.md`.
+3. Point 6: the count of DEFAULT rows and the count of rules missing (expected 0), at the tag candidate with a clean status, and again before attempts 2 and 3 if they run from a newer commit. For my rename guard (a git diff that opens no test file) the custodian names only the commit at which the sheets were written.
+4. Point 7 with F10: the workbook check and the loader check give exit 0; the hashes stand where point 7, step 3, says. Two runs make a run folder, so Haochen first rules whether each may run and whether it counts as an attempt: point 7's held-marker run (expected exit 5 at fork), and F10's `--kind development --stop-after checks` on the test files (no HYSYS, no model; its freeze check reads FAILED by design; only the result lines of `answer_check.txt` are reported).
+5. F7 with E8's path rule: each test's drawing stays at the exact path of its literal line, unchanged, until its search-only command has ended; the search line is never re-pointed to a copy.
+6. F9: on each test workbook, yes or no: every scope cell is the general scope; no key cell equals the test label or a unit tag; the min and max of the optimizer rows admit hv_window 1000, morris_r 4, backbone_evals_per_run 24 and the line's solve budget; those rows are the template's (refuter: the first two matter only to `record_check`).
+7. F11: does either test use a reactions file; if yes, its SHA-256 stands above `## Development cases` and its format key is `s2s-reactions-1`.
+8. F3-1: does the sheet give a property package; if yes, is it, after lower-casing, one of the six keys of `d0_driver.py`.
+9. F3-2: if a reactions file is used: `read_reactions` and then `build_law` on each reaction, pass or fail.
+10. F3-3: does the drawing hold a unit outside heater, cooler, pump, compressor, valve, flash drum, tank, mixer, tee, one distillation column, conversion reactor and fired heater.
+11. F3-4: does the product stream leave the column directly or only through units with one inlet.
+12. F3-5: is every feed label of the answer sheet a plain integer. (Refuter: another label works only if it equals the fork's stream id exactly.)
+13. F3-6: for each feed label, does the workbook hold a prices row `feed_<label>`, transformed as F3-6 says.
+14. F3-8: does the sheet answer condenser_type at all.
+15. F3-9: is the drawing a PNG of a few MB at most, about cs4's size.
+16. F3-10: does every sheet value lie inside the slot ranges of `templates.py`.
+
+### 70.5 Before the tag, on the page
+
+The page is `FREEZE.md`. I prepare the text and the counting script; the page changes, and the script runs, only on Haochen's word. The custodians' parts go through him as in 70.4.
+
+1. Points 1 to 3: the counting script, for the candidate commit and again for `test-freeze`: one heading per label above `## Development cases` (repeats counted), at least two SHA-256 strings in its section, and the SHA-256 strings above the table against the files the page should hold. It prints counts only. Point 3's correction: a sheet hash may stand under a heading that holds a label.
+2. Point 9: per test exactly two lines; the base line holds one `--stop-after dry_run` and no `--search-only`; the search line is the same with `--search-only` in its place and its own `--deadline-min`.
+3. Point 10: the base line's deadline against C-R's measure (70.6, item 5); Haochen sets it to at least 370, or keeps 300 knowingly. Point 13: a `Set-Location` to the checkout or absolute paths, that checkout's interpreter, quotes, a new attempt folder for each try, the marker's name and folder, the flags.
+4. F11 and F12: a reactions row if a test uses reactions; the counting rule of 70.3, item 8, written into the custodians' procedure.
+5. E1: three git lines in Haochen's start list before each command (`TIMELINE.md`, section 7): HEAD equals the tag, the status, the worktree list. E14: where the untracked probe16 copy lies, the expected status is exactly that one line, not empty as point 8, step 3, asked.
+6. E5 with E2: before each command, no `HYSYS_IN_USE_*.md` anywhere under the checkout's `logs` and no AspenHysys process; the marker folder is the running machine's own.
+7. E3, beside the lines: the search line starts once, after the checks of E2 and E5; nobody opens or copies anything under the attempt's base folder before it.
+8. E13: the go rule for the search is dry_run exit 0 in `status.jsonl` and no stop record, whatever the audit's exit code.
+9. F5: the search-only line's `--deadline-min`, from Haochen's word (70.3, item 11).
+
+### 70.6 For C-R
+
+1. Its first step after the record of its timing search: review this list and `briefs/FIRST_ATTEMPT_RISKS.md`: what is wrong in them, what is missing (56.1, item 8).
+2. Then a stand-in test for the tag branch of `freeze_page` (point 8, step 1).
+3. Then stand-in tests for the refusals after a `--search-only` command that stopped (F4, E3): a stand-in search child that exits 2, then 6, then a marker present; the second command is refused.
+4. E4: C-R writes into its note the exact lines for Oracle 3 through the chain to dry_run, and then the same line with `--search-only` in place of `--stop-after dry_run` and without `--fork-from`, on HYSYS, from the candidate commit, with a small solve budget. Point 11's checks (2) to (4) are written beside them. None of it runs before I release it by an amendment, and that amendment says whether check (4), which needs a second fresh base attempt on HYSYS, is part of it.
+5. Point 10's measure: from `use_beside_limits.json` of every finished development run (cs4, its separation section, Oracle 3) through dry_run, the largest sum of use from checks to export (reviewer included) and the largest single use of each stage.
+6. The kind-test rehearsal of E8 is NOT made: it would need a changed copy of a frozen page.
+
+### 70.7 For B-S1, A-S2 and A-S1
+
+Requests for general changes only, each small. Each stream answers in its progress note by Fri 4 Dec 10:00 which ones it takes for the build of Fri 12:00 and which it leaves, with one line of reason.
+
+1. B-S1 is busy with the second try of whole cs4; its items come after the try has started. (a) F3-1: a check of the property package in stage checks, before the fork. (b) F3-2: the kinetics law built before HYSYS, as a named stop. (c) F3-5: feed answers matched as other streams are. (d) F3-8: the same fallback for an answered condenser type as for the stage count. (e) E9: a row in its section "Rehearsals" in the form that the reader on machine B checks. (f) Point 6: until the tests have ended, no row id of `defaults.csv` or `step_defaults.csv` is renamed or removed; a new row is free.
+2. A-S2: F8, the list of unit types that the screening costing prices in general scope.
+3. A-S1: F1, F3 and E14, one paragraph in its note on how `record_check` reads a test's chain folder. No code change: `record_check` is the check of the runs of record, and no test level uses it.
+
+### 70.8 Limits of the method that the checks showed
+
+A later amendment puts them into `STRUCTURE.md`, section 11, and the paper's limits; here they are only listed.
+
+1. F3-1: two property packages (SRK, Peng-Robinson) in six spellings; a risk only when a sheet gives one.
+2. F3-2: only gas-phase forward power laws per bed or reactor volume; another law becomes free rounds, not the named stop of section 11, item 3.
+3. F3-3: a closed list of unit types; others, a drawn PFR among them, stop at basis as `unit_type` (not as limit 19 says).
+4. F3-4: the product comes from the one column, through units with one inlet.
+5. F3-5: feed answers map only by literal label; an unmatched one is only listed as unused.
+6. F3-6: a feed's price row is `feed_` plus the fork's label, or the feed is unpriced, with a flag.
+7. F6 with F3-7: 40 model calls and 90 minutes per build stage, whatever the size.
+8. F3-8: an answered condenser type is ignored when the column label fails `match_unit`.
+9. F3-9: the reader call sends the drawing's raw bytes labelled as JPEG.
+10. F3-10: fixed slot ranges refuse sheet values outside them.
+
+### 70.9 What is not a fault, and what the check did not cover
+
+1. F2 is no fault: `sprint-freeze` (runs of record) and `test-freeze` (tests) are two tags by design.
+2. Not read by design: `FREEZE.md` (literal lines, test file paths, order and machine of test 1), any `.env`, the paper scripts (the no-cs4 audit on a test's own tokens).
+3. Not seen (Haochen's to check): long paths and the RAG cache on B and C, the licence seat count, the HEAD of B's and C's main checkouts. No code was run.
+4. Partly traced: the fork pipeline (a fresh fork; it runs from the main checkout's working tree, not the tag), the inside of fork, d0 and loop, acceptance and the reviewer, component names, and whether any chain run passed `record_check` at 6da4cf3.
+5. Out of scope: the search cap of 240 minutes against the tests' profile. Each finder's full list ends its part of `briefs/FIRST_ATTEMPT_RISKS.md`.
