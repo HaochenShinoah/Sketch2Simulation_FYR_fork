@@ -19,6 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / "tools" / "sprint" / "check_handbook_cards.py"
+HANDBOOK_PY = ROOT / "sketch2sim" / "optim" / "agents" / "handbook.py"
 
 
 def _load_checker():
@@ -347,6 +348,27 @@ def test_an_entry_stands_once_and_covers_no_other(tmp_path):
     _one_problem(_report(tmp_path, sources=sources), "stands twice")
 
 
+def test_one_book_under_two_source_strings_is_one_book(tmp_path):
+    """A book stands plain and with "(adapted from ...)" at the end; an entry or a prefix that
+    covers another is checked across both strings (the advising session's readers, k2_cards-5)."""
+    adapted = BOOK + " (adapted from Elder 1990)"
+    sources = [*SOURCES, (adapted, "Table 1.11", "2", "0", "0", "not yet carded")]
+    _one_problem(_report(tmp_path, sources=sources), "'Table 1.11' of this book stands twice")
+    sources = [*SOURCES, (adapted, "Table 1.1(a)", "2", "0", "0", "not yet carded")]
+    _one_problem(_report(tmp_path, sources=sources), "line 5: the prefix 'Table 1.1' of line 2 covers 'Table 1.1(a)'")
+    sources = [*SOURCES, (adapted, "Table 1.2", "2", "0", "0", "not yet carded")]
+    assert _report(tmp_path, sources=sources).problems == []
+
+
+def test_the_command_leaves_sys_path_as_it_was(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if Path(p or ".").resolve() != ROOT])
+    before = list(sys.path)
+    cards, sources, left_out = _files(tmp_path)
+    check.main(["--cards", str(cards), "--sources", str(sources), "--left-out", str(left_out)])
+    capsys.readouterr()
+    assert sys.path == before
+
+
 def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
     cards, sources, left_out = _files(tmp_path)
     cards.write_text("row_id,unit_kind,slot\n", encoding="utf-8")
@@ -358,12 +380,14 @@ def test_a_file_with_other_columns_or_none_is_refused(tmp_path):
 
 
 def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)
     # An earlier test of the same run may have imported K-S1's module, which leaves the attribute
     # ``handbook`` on the package; ``from sketch2sim.optim.agents import handbook`` reads that
-    # attribute before ``sys.modules`` (K-S1's note, Requests to K-S2, item 7). monkeypatch puts
-    # the attribute back after the test.
-    monkeypatch.delattr(importlib.import_module("sketch2sim.optim.agents"), "handbook", raising=False)
+    # attribute before ``sys.modules`` (amendment 126, 126.8, item 3 (a)). monkeypatch puts the
+    # attribute and the entry back after the test.
+    import sketch2sim.optim.agents as agents_package
+
+    monkeypatch.delattr(agents_package, "handbook", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.handbook", None)
     cards, sources, left_out = _files(tmp_path)
     code = check.main(["--cards", str(cards), "--sources", str(sources), "--left-out", str(left_out)])
     assert code == 2
@@ -371,7 +395,10 @@ def test_the_command_refuses_without_k_s1s_module(tmp_path, monkeypatch, capsys)
 
 
 def test_the_command_takes_k_s1s_lists(tmp_path, capsys):
-    handbook = pytest.importorskip("sketch2sim.optim.agents.handbook")
+    if not HANDBOOK_PY.exists():
+        pytest.skip("K-S1's handbook.py is not in this tree")
+    import sketch2sim.optim.agents.handbook as handbook
+
     assert {"column", "heater", "any"} <= set(handbook.UNIT_KINDS)
     assert {"stage_count", "outlet_temperature", "general"} <= set(handbook.TOPICS)
     cards, sources, left_out = _files(tmp_path)
@@ -383,7 +410,10 @@ def test_the_command_takes_k_s1s_lists(tmp_path, capsys):
 
 def test_the_trees_card_files_pass(capsys):
     """The tree's own three files with K-S1's lists (a build that holds both heads)."""
-    pytest.importorskip("sketch2sim.optim.agents.handbook")
+    if not HANDBOOK_PY.exists():
+        pytest.skip("K-S1's handbook.py is not in this tree")
+    import sketch2sim.optim.agents.handbook  # noqa: F401 - a broken module fails here, not as a skip
+
     code = check.main([])
     out = capsys.readouterr().out
     assert code == 0, out

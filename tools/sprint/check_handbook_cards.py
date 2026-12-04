@@ -8,8 +8,8 @@ It reads ``sketch2sim/optim/agents/handbook_cards.csv`` (the cards),
 ``handbook_sources.csv`` (the fixed list of tables and lists a card may come from) and
 ``handbook_left_out.csv`` (the rules of a listed table or list that hold no card, with their
 reasons); by default the three files of the tree it stands in. It prints one line per problem
-and a last line with the counts, and exits 0 when it finds no problem, 1 when it finds one,
-and 2 when it cannot run.
+and a last line with the counts, and exits 0 when it finds no problem, 1 when it finds one
+(a missing file is a problem), and 2 when K-S1's module cannot be imported.
 
 What it checks:
 
@@ -125,6 +125,8 @@ LOCATOR_END = re.compile(r"^(?P<body>.+); PDF p\. (?P<page>[1-9][0-9]{0,3})$")
 REMARK = re.compile(r"^(?P<label>.+?)(?: \((?P<remark>[^()]+)\))?$")
 SECOND_SENTENCE = re.compile(r"[.!?][\"')\]]*\s+[A-Z]")
 AUTHOR = re.compile(r"(?:^|adapted from )([A-Z][A-Za-z\-]+)")
+ADAPTED_END = re.compile(r" \(adapted from [^()]*\)$")
+"""The end of a source string that names a table's own source (cut off by :func:`_book`)."""
 LOCATOR_WORDS = re.compile(r"\b(?:Tables?|Sections?|Figures?|Chapters?|Examples?|Problems?|Appendix) (?:[A-Z]\.?)?[0-9]+")
 """A table, a section, a figure, a chapter, an example, a problem or an appendix named with
 its number: a locator, which a card's sentence never holds."""
@@ -240,6 +242,13 @@ def _covers(prefix: str, other: str) -> bool:
     return not (following.isalnum() or following == ".")
 
 
+def _book(source: str) -> str:
+    """The book of a source: one book may stand under two source strings, plain and with the
+    table's own source at the end ("(adapted from ...)"), so an entry is the same entry under
+    both."""
+    return ADAPTED_END.sub("", source)
+
+
 def read_entries(
     rows: Iterable[tuple[int, dict[str, str]]], report: Report, name: str = SOURCES_CSV.name
 ) -> list[Entry]:
@@ -265,14 +274,14 @@ def read_entries(
         expected = NOTE_NONE if cards + left_out == 0 else NOTE_WHOLE if cards + left_out == rules else NOTE_PART
         if note != expected:
             report.problems.append(f"{where}: the note must be {expected!r} for these counts, not {note!r}")
-        if (source, prefix) in seen:
-            report.problems.append(f"{where}: {prefix!r} of this source stands twice")
+        if (_book(source), prefix) in seen:
+            report.problems.append(f"{where}: {prefix!r} of this book stands twice")
             continue
-        seen.add((source, prefix))
+        seen.add((_book(source), prefix))
         entries.append(Entry(line, source, prefix, rules, cards, left_out, note))
     for entry in entries:
         for other in entries:
-            if entry.source == other.source and _covers(entry.prefix, other.prefix):
+            if _book(entry.source) == _book(other.source) and _covers(entry.prefix, other.prefix):
                 report.problems.append(
                     f"{name} line {other.line}: the prefix {entry.prefix!r} of line {entry.line} covers {other.prefix!r}"
                 )
@@ -488,7 +497,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--sources", type=Path, default=SOURCES_CSV, help="the fixed list")
     parser.add_argument("--left-out", type=Path, default=LEFT_OUT_CSV, help="the rules left out")
     args = parser.parse_args(argv)
-    if str(REPO) not in sys.path:
+    added = str(REPO) not in sys.path
+    if added:  # taken out again below, so that a caller's sys.path is left as it was
         sys.path.insert(0, str(REPO))
     try:  # lazy: K-S1's module, so that the closed lists are the tree's own
         from sketch2sim.optim.agents import handbook
@@ -505,6 +515,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    finally:
+        if added and str(REPO) in sys.path:
+            sys.path.remove(str(REPO))
     report = check_files(
         args.cards,
         args.sources,
