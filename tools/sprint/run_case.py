@@ -39,7 +39,8 @@ this order:
   dry_run  python -m sketch2sim.optim.plain_base check <run folder>/base (the folder check)
   search   only with --kind test, or with --kind development --stop-after search (a
            rehearsal, never a run of record): python -m sketch2sim.optim.run_search --base
-           <run folder>/base --workbook XLSX --run-folder <run folder>/search/<run_id>
+           <run folder>/base --workbook XLSX [--reactions JSON]
+           --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
            --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
            --optimizer eval_timeout_s=120 [--solve-budget N] [--morris-r N]
@@ -105,7 +106,9 @@ Flags:
   --answers            the answer sheet (ANSWERS_FORMAT.md; the package may be "not given")
   --source-sheet       the machine-readable source sheet (required for both kinds)
   --reactions          reactions.json (USER_SHEET.md, section 2.2), when the drawing has a
-                       reactor; passed to basis, loop and export
+                       reactor; passed to basis, loop, export and search (the search forms
+                       its constraint entries of the sheet's limits from it: amendment 121,
+                       121.3, item 3)
   --run-folder         a new run folder: one that does not exist yet, or an empty one. One
                        command per run folder (amendment 117, 117.6, item 2 (d)): a command
                        takes a new folder by creating its run_case_log.jsonl, which may not
@@ -2706,6 +2709,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             python, "-m", "sketch2sim.optim.run_search",
             "--base", str(args.run_folder / "base"),
             "--workbook", str(args.workbook),
+            *reactions,  # the sheet's limits as the search's entries, when the case has a reactions sheet (121.3, item 3)
             "--run-folder", str(search_run),
             "--arm", "engine",
             "--seed", str(args.seed),

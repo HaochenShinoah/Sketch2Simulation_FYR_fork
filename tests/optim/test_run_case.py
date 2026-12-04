@@ -556,6 +556,42 @@ def test_the_child_commands_are_those_of_structure_3_1(tmp_path):
                         ("--agents", "on"), ("--seed", "1"), ("--solve-budget", "80"), ("--morris-r", "4"), ("--backbone-evals", "15")):
         assert s[s.index(flag) + 1] == value, flag
     assert a("audit")[1:] == [str(run_case.REPO / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run]
+    assert s[s.index("--reactions") + 1] == reactions  # amendment 121, 121.3, item 3
+
+
+def test_the_search_child_gets_the_reactions_sheet_when_the_case_has_one_and_nothing_when_not(tmp_path):
+    """Amendment 121, 121.3, item 3: the chain passes its own --reactions path on to the search
+    child as --reactions PATH when the case has a reactions sheet (the launcher forms one
+    constraint entry per bed of each reactor unit that a temperature limit of the sheet names,
+    and checks the file's SHA-256 against the handover's), and passes nothing when it has
+    none. The recorded command holds the path and its SHA-256: run_case_command.json for the
+    attempt, run_case_command_search.json for a --search-only line, whose search child gets
+    the same file. A stopped search's stop_record.json holds the child's line, with the
+    flag."""
+    setup = Setup(tmp_path / "sheet", reactions=True)
+    assert setup.main("--stop-after", "search") == 0
+    reactions = setup.case["reactions"].resolve()
+    search = setup.argv_of("search")
+    assert search.count("--reactions") == 1 and search[search.index("--reactions") + 1] == str(reactions)
+    recorded = setup.json("run_case_command.json")
+    assert recorded["inputs"]["reactions"] == {"path": str(reactions), "sha256": run_case.sha256_file(reactions)}
+    assert recorded["argv"][recorded["argv"].index("--reactions") + 1] == str(setup.case["reactions"])
+
+    none = Setup(tmp_path / "none")
+    assert none.main("--stop-after", "search") == 0
+    assert "--reactions" not in none.argv_of("search") and "reactions" not in none.json("run_case_command.json")["inputs"]
+
+    attempt = _attempt(tmp_path / "attempt", reactions=True)
+    assert _search_only(attempt) == 0
+    sheet = attempt.case["reactions"].resolve()
+    child = attempt.argv_of("search")
+    assert child[child.index("--reactions") + 1] == str(sheet)
+    assert attempt.json(run_case.SEARCH_RECORD)["inputs"]["reactions"]["sha256"] == run_case.sha256_file(sheet)
+
+    stopped = Setup(tmp_path / "stopped", {"search": {"exit": 9}}, reactions=True)
+    assert stopped.main("--stop-after", "search") == run_case.EXIT["stopped"]
+    command = stopped.json("stop_record.json")["command"]  # the search child's line as the chain records it
+    assert command[command.index("--reactions") + 1] == str(stopped.case["reactions"].resolve())
 
 
 def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_rule_off(tmp_path):
@@ -577,7 +613,7 @@ def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
                       "--drawing-to-builder") == 0
     names = {c["child"]: c["argv"] for c in setup.children()}
     reach = {
-        "--reactions": {"basis", "loop", "export"},
+        "--reactions": {"basis", "loop", "export"},  # and search (121.3, item 3), which a run without --stop-after search skips
         "--live-llm": {"basis", "loop", "reviewer"},
         "--free-rounds": {"loop"},
         "--web": {"loop"},
