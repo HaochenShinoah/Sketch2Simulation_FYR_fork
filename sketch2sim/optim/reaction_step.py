@@ -147,6 +147,8 @@ passes reached with a bed off; or the time left (the caller's door's ``time_left
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
+FIRST_STEP_ROW = "BED-FIRST-STEP-DOUBLINGS"
+CLOSER_ROW = "BED-CLOSER-MIN-K"
 USED_UP = "used_up_by_an_earlier_bed"
 NO_BASE = "no_base_component_reaches_the_reactor"
 FIRST_BASE_ABSENT = "first_base_component_absent"
@@ -160,12 +162,22 @@ longer, so no bed is met in its band at an absurd volume. Also where the trial b
 larger budget would try no longer bed."""
 EXIT_LEVELLED = "exit_levelled"
 """The search end, in mode ``closed_loop`` only, where a bed's exit had already levelled where the call found it
-(amendment 98, 98.4): after a doubling that came closer, the rule of a levelled exit holds on the trials so far as
-where a budget ends a search (:func:`_why_short`), the shortest trial within BED-SIZE-TOL-K of the best is the reading
-at the start, the last three steps towards the band shrink, the shrink not slowing, and the start lies within
-BED-SIZE-TOL-K of the level they point to (:func:`_levelled_at_start`). The bed is then met as where a budget ends a
-search (``exit_levelling_off``), at its start. Equal steps, a steady climb, never end a search so, nor do steps that
-shrink too slowly or whose shrink slows; an exit that speeds up again only after its last three steps is not seen."""
+(amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec): the rule of a levelled exit holds on
+the trials so far as where a budget ends a search (:func:`_why_short`), and the shortest trial within BED-SIZE-TOL-K
+of the best is the reading at the start (:func:`_levelled_at_start`). Where the rule names the base component
+converted, that is enough, checked after every step of the search, closer or not: two steps after the start end it.
+Otherwise (``exit_levelling_off``) only after a doubling that came closer, where the last three steps are doublings
+that shrink, the shrink not slowing, and the start lies within BED-SIZE-TOL-K of the level they point to. The bed is
+then met as where a budget ends a search, at its start. Equal steps, a steady climb, never end a search so, nor do
+steps that shrink too slowly or whose shrink slows; an exit that speeds up again only after its last three steps is
+not seen."""
+PAST_LIMIT_BOUND = "past_limit_bound"
+"""The search end, in mode ``closed_loop`` only, where a bed short of its band cannot step up without writing a
+length beyond one that the same call read past the limit ((a) of the advising session's word of 15:00 UTC on 4 Dec):
+the shortest such length bounds every trial of the bed in the call, a step that would reach it goes halfway there
+instead, and the search ends here where the bed's length already lies within the first step (the row
+BED-FIRST-STEP-DOUBLINGS) of it, or at or above it. The bed is then not met unless its exit lies in its band or the
+rule of a bed met short of its band holds (a converted base component, or the tests of :func:`_why_flat`)."""
 NO_SEARCH = (USED_UP, NO_BASE, FIRST_BASE_ABSENT)
 """The search ends for which no search runs because no reaction can be read in the bed (each also a ``search_end``)."""
 PREVIOUS_VOLUME_RULE = "first_volume_of_the_bed_before"
@@ -193,7 +205,7 @@ or falls, by a measurable step at each doubling has not levelled off); or
 of the base component (the inlet plus the rise over the conversion), the three agree within BED-SIZE-TOL-K and lie
 short of the band (a feed that holds little of the base component)."""
 SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
-               USED_UP, NO_BASE, FIRST_BASE_ABSENT, VOLUME_CAP, EXIT_LEVELLED)
+               USED_UP, NO_BASE, FIRST_BASE_ABSENT, VOLUME_CAP, EXIT_LEVELLED, PAST_LIMIT_BOUND)
 """Each bed's ``search_end``, why its sizing by trial ended: a trial's exit lay inside the band next to the limit (the
 search stopped on that trial, or the bed ends at it); the trial budget was used first; two trials in a row that read
 known brought the exit no closer to its target; a trial inside the bracket and the trial halfway back towards its
@@ -209,7 +221,9 @@ the sizing ends in is the bed's ``met`` in mode ``build`` and its ``sizing_met``
 ``volume_cap``: the search reached the bed's volume cap (:data:`VOLUME_RATIO_ROW`) with its exit still short of its
 band; the bed is not met there, unless its exit levelled off as where the trial budget ends a search (its trials
 are doublings, so the same tests read them). In mode ``closed_loop`` only, ``exit_levelled``: the bed's exit had
-already levelled where the call found it, and three doublings or more showed it (:data:`EXIT_LEVELLED`)."""
+already levelled where the call found it, and two steps (a converted bed) or three doublings or more showed it
+(:data:`EXIT_LEVELLED`); and ``past_limit_bound``: a length that the same call read past the limit bounds the search
+(:data:`PAST_LIMIT_BOUND`)."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -647,6 +661,40 @@ def _trace(rows: Mapping[str, Mapping[str, str]]) -> float:
     if not (math.isfinite(value) and 0.0 <= value < 1.0):
         raise ReactionStepError(f"step_defaults.csv row {TRACE_ROW}: {value!r} is not a mole fraction from 0 up to 1")
     return value
+
+
+def _first_step(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-FIRST-STEP-DOUBLINGS: a number above 0 and at most 1, the first step of a bed's search in mode
+    ``closed_loop`` in doublings; a named stop where it holds none."""
+    try:
+        value = float(rows[FIRST_STEP_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {FIRST_STEP_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(value) and 0.0 < value <= 1.0):
+        raise ReactionStepError(f"step_defaults.csv row {FIRST_STEP_ROW}: {value!r} is not a number above 0 and at "
+                                "most 1")
+    return value
+
+
+def _closer_min(rows: Mapping[str, Mapping[str, str]]) -> float:
+    """The row BED-CLOSER-MIN-K: a number of at least 0, the K by more than which a doubling of a bed's search in mode
+    ``closed_loop`` must bring its exit closer to its band to count as closer; a named stop where it holds none."""
+    try:
+        value = float(rows[CLOSER_ROW]["value"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ReactionStepError(f"step_defaults.csv row {CLOSER_ROW}: no number ({type(error).__name__})") from error
+    if not (math.isfinite(value) and value >= 0.0):
+        raise ReactionStepError(f"step_defaults.csv row {CLOSER_ROW}: {value!r} is not a number of at least 0")
+    return value
+
+
+def _read_past(trials: Sequence[Mapping[str, Any]], target: Limit | None) -> list[float]:
+    """Mode ``closed_loop``: the lengths at which a bed's trials so far in the call read its exit past its limit."""
+    if target is None:
+        return []
+    sign = 1.0 if target.bound == "max" else -1.0
+    return [t["length_m"] for t in trials if t["known"] and t["length_m"] is not None
+            and t["outlet_temperature_C"] is not None and sign * (t["outlet_temperature_C"] - target.value) > 0.0]
 
 
 def check_params(
@@ -1216,6 +1264,8 @@ def _execute_closed_loop(
     tol = _number(rows, "BED-SIZE-TOL-K")
     full = _number(rows, CONV_ROW)
     trace = _trace(rows)
+    first_step = _first_step(rows)
+    closer_min = _closer_min(rows)
     target = _target(limits, unit_id)
     density = any(law.basis == "concentration" for law in laws)
     # 1. the start reads, solver free: the set and its reactions, each bed's set
@@ -1270,7 +1320,8 @@ def _execute_closed_loop(
             base = start[bed.name] if base is None else float(base)  # the caller's reference, else this call's start
             one = _size(io, bed, laws, order, density, geom, target, tol, budget, held, full=full,
                         sink=progress["trials"], tag={"pass": k}, trace=trace, reacted_before=reacted,
-                        most_length=ratio * base / geom["area_m2"], levelled_end=True)
+                        most_length=ratio * base / geom["area_m2"], levelled_end=True, first_step=first_step,
+                        closer_min=closer_min, past=_read_past(trials[bed.name], target))
             reacted = reacted or _reacted(one["conversion"], full)
             trials[bed.name] += [{**t, "pass": k} for t in one["trials"]]
             last[bed.name] = one
@@ -1550,25 +1601,31 @@ def _bed_now(io: _Steps, bed: Bed, laws: Sequence[Law], order, target: Limit | N
 
 
 def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign: float, tol: float, full: float,
-                       inlets: Sequence[float | None]) -> bool:
-    """Mode ``closed_loop`` (amendment 98, 98.4): whether a bed's search may end now (:data:`EXIT_LEVELLED`), its exit
-    already levelled where the call found it. Every trial so far reads known, with a length, inside its limit and
-    short of its band; the rule of a levelled exit holds on them as where a budget ends a search (:func:`_why_short`
-    names ``exit_levelling_off``); the shortest trial within ``tol`` of the best is the reading at the start
-    (``trials[0]``), so a bed that still climbs from its start searches on; and the last three steps towards the band
-    shrink, each by a ratio no larger than the one before (``0 < s3 < s2 < s1`` and ``s3 * s1 <= s2 * s2``), with the
-    start within ``tol`` of the level they point to, read as a geometric series: the best plus ``s3 * r / (1 - r)``,
-    where ``r = s3 / s2``. So equal steps (a steady climb, which the tests of a budget's end accept), steps that shrink
-    too slowly, and steps whose shrink slows (a steady climb under a transient or a noisy reading, a slow reaction
-    taking over from a fast one) end no search here: the search carries such a bed further up, as before. The guard
-    reads three steps: an exit that speeds up again only further up (a light-off) is not seen."""
-    if len(trials) < 4 or any(not t["known"] or t["length_m"] is None for t in trials):
+                       inlets: Sequence[float | None], closer: bool = True) -> bool:
+    """Mode ``closed_loop`` (amendment 98, 98.4; (b1) of the advising session's word of 15:00 UTC on 4 Dec): whether a
+    bed's search may end now (:data:`EXIT_LEVELLED`), its exit already levelled where the call found it. Every trial so
+    far reads known, with a length, inside its limit and short of its band; the rule of a levelled exit holds on them
+    as where a budget ends a search (:func:`_why_short`); and the shortest trial within ``tol`` of the best is the
+    reading at the start (``trials[0]``), so a bed that still climbs from its start searches on. Where the rule names
+    ``base_component_converted`` (a trial converted the base component, and at least two trials longer than the start
+    lie within ``tol`` of the best), that is enough, whether the last step came ``closer`` or not: the exit of a
+    converted bed moves by its noise. Where it names ``exit_levelling_off``, only after a doubling that came
+    ``closer``, and only where the last three steps are doublings (the shorter first steps of mode ``closed_loop``
+    are not read here): they shrink, each by a ratio no larger than the one before (``0 < s3 < s2 < s1`` and
+    ``s3 * s1 <= s2 * s2``), with the start within ``tol`` of the level they point to, read as a geometric series: the
+    best plus ``s3 * r / (1 - r)``, where ``r = s3 / s2``. So equal steps (a steady climb, which the tests of a
+    budget's end accept), steps that shrink too slowly, and steps whose shrink slows (a steady climb under a transient
+    or a noisy reading, a slow reaction taking over from a fast one) end no search here: the search carries such a
+    bed further up, as before. The guard reads three steps: an exit that speeds up again only further up (a
+    light-off) is not seen."""
+    if len(trials) < 3 or any(not t["known"] or t["length_m"] is None for t in trials):
         return False
     if not all(_short(t["outlet_temperature_C"], target, tol) for t in trials):
         return False
     best = max(trials, key=lambda t: sign * t["outlet_temperature_C"])
     inlet_of = {id(t): t_in for t, t_in in zip(trials, inlets)}
-    if _why_short(trials, best, EXIT_LEVELLED, sign, tol, full, target, inlet_of) != "exit_levelling_off":
+    why = _why_short(trials, best, EXIT_LEVELLED, sign, tol, full, target, inlet_of)
+    if why not in ("base_component_converted", "exit_levelling_off"):
         return False
 
     def gap(t: Mapping[str, Any]) -> float:
@@ -1577,6 +1634,12 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
     placed = sorted(trials, key=lambda t: t["length_m"])
     if [t for t in placed if gap(t) <= tol][0] is not trials[0]:
         return False
+    if why == "base_component_converted":
+        return True  # (b1): converted where the call found it
+    if not closer or len(trials) < 4:
+        return False
+    if any(y["length_m"] < 2.0 * x["length_m"] * (1.0 - READ_BACK_REL_TOL) for x, y in zip(placed[-4:-1], placed[-3:])):
+        return False  # the guard reads doublings
     s1, s2, s3 = (sign * (y["outlet_temperature_C"] - x["outlet_temperature_C"])
                   for x, y in zip(placed[-4:-1], placed[-3:]))
     if not (0.0 < s3 < s2 < s1 and s3 * s1 <= s2 * s2):  # three steps that shrink, the shrink not slowing
@@ -1588,7 +1651,8 @@ def _levelled_at_start(trials: Sequence[Mapping[str, Any]], target: Limit, sign:
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
           held: Mapping[str, Any], *, full: float | None = None, sink: list[dict[str, Any]] | None = None,
           tag: Mapping[str, Any] | None = None, trace: float | None = None, reacted_before: bool = False,
-          most_length: float | None = None, levelled_end: bool = False) -> dict[str, Any]:
+          most_length: float | None = None, levelled_end: bool = False, first_step: float | None = None,
+          closer_min: float = 0.0, past: Sequence[float] = ()) -> dict[str, Any]:
     """One bed sized by trial. Each trial also goes to ``sink`` (with the bed's name and ``tag``) as it is made, so
     that a record ended by an error keeps it. The bed ends at the trial inside its limit whose exit lies nearest its
     band. Where every known trial is short of the band and the exit cannot come closer at this feed
@@ -1600,8 +1664,10 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     ``used_up_by_an_earlier_bed`` (``reacted_before``: an earlier bed of its reactor reacted in this pass), where it
     solves and its exit does not pass its limit. ``full`` and ``trace`` are the rows BED-CONV-FULL and BED-BASE-TRACE,
     read from the rows when not given. ``most_length``, the bed's volume cap as a length (:data:`VOLUME_RATIO_ROW`),
-    bounds every trial. With ``levelled_end`` (mode ``closed_loop``), the search also ends :data:`EXIT_LEVELLED` after
-    a doubling that came closer, where :func:`_levelled_at_start` holds on the trials so far."""
+    bounds every trial. With ``levelled_end`` (mode ``closed_loop``), the search also ends :data:`EXIT_LEVELLED` where
+    :func:`_levelled_at_start` holds on the trials so far. ``first_step``, ``closer_min`` and ``past`` (mode
+    ``closed_loop``: the rows BED-FIRST-STEP-DOUBLINGS and BED-CLOSER-MIN-K, and the lengths that the call read past
+    the limit) go to :func:`_search`; mode ``build`` gives none of them, and its search doubles as before."""
     if full is None:
         full = _number(load_defaults(), CONV_ROW)
     if trace is None:
@@ -1644,11 +1710,12 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     elif f0 is None:
         end = "unknown_at_start"
     else:
-        def levelled_now() -> bool:
-            return _levelled_at_start(trials, target, sign, tol, full, inlets)
+        def levelled_now(closer: bool) -> bool:
+            return _levelled_at_start(trials, target, sign, tol, full, inlets, closer)
 
         end = _search(trial, geom["length_m"], f0, tol, budget, most=most_length,
-                      levelled=levelled_now if levelled_end else None)
+                      levelled=levelled_now if levelled_end else None, first_step=first_step,
+                      closer_min=closer_min, past=past)
     usable = [t for t in trials if t["known"]]
     why, levelled = None, None
     if end not in NO_SEARCH and target is not None and usable:
@@ -1697,28 +1764,65 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
 
 
 def _search(trial: Callable[[float | None], float | None], start: float, f_start: float, tol: float, budget: int,
-            *, most: float | None = None, levelled: Callable[[], bool] | None = None) -> str:
+            *, most: float | None = None, levelled: Callable[[bool], bool] | None = None,
+            first_step: float | None = None, closer_min: float = 0.0, past: Sequence[float] = ()) -> str:
     """f < 0: the exit is short of its target, and a longer bed moves it closer. Bracket from the start length by
     doubling or halving (a length that read unknown bounds the next step; two steps in a row that move the exit away
     from its target end the search: the limit lies on the other side); then the Illinois rule, its stop test on the
     true value of the last trial; a trial that reads unknown inside the bracket is bisected towards the known end.
-    With ``most`` (the bed's volume cap as a length), the doubling tries no length above it, and none at it between
+    With ``most`` (the bed's volume cap as a length), the bracket tries no length above it, and none at it between
     two doublings: where the next step would pass it with the exit still short of its target, :data:`VOLUME_CAP`,
     also where the trial budget runs out there (a larger budget would try no longer bed). So the longest trials stay
     a doubling apart, as the tests of a levelled exit read them. With ``levelled`` (mode ``closed_loop``:
-    :func:`_levelled_at_start` on the trials so far), a doubling that came closer ends the search
-    :data:`EXIT_LEVELLED` where it holds. Returns why it ended: ``in_band``, ``two_steps_no_closer``,
-    ``unknown_twice``, ``trial_budget_used``, ``volume_cap`` or ``exit_levelled``."""
+    :func:`_levelled_at_start` on the trials so far, told whether the last step was a doubling that came closer), a
+    step on the same side ends the search :data:`EXIT_LEVELLED` where it holds.
+
+    With ``first_step`` (mode ``closed_loop``: the row BED-FIRST-STEP-DOUBLINGS; (a) of the advising session's word
+    of 15:00 UTC on 4 Dec), the bracket does not double from the start. Its first step moves the length by
+    ``first_step`` doublings, up where the exit is short of its target and down where it is past it. Each later step
+    is the secant step towards the target, read from the last two trials on the same side with the exit taken as
+    linear in the logarithm of the length, at most twice the step before and at most a doubling (a halving down);
+    where those two trials show no approach (the exit flat or moving away), the step is twice the step before, up to
+    a doubling. A trial that crosses the target brackets it, and the Illinois rule follows as before; where it lands
+    in the band, the search ends ``in_band`` there. A doubling counts as closer only where it brings the exit closer
+    by more than ``closer_min`` (the row BED-CLOSER-MIN-K, (b2)); a shorter step counts as closer where it brings the
+    exit closer at all. No trial is longer than the shortest of ``past`` (the lengths that the same call read past
+    the limit): a step that would reach it goes halfway there instead, and where the length already lies within
+    ``first_step`` of it, or at or above it, the search ends :data:`PAST_LIMIT_BOUND`. Returns why it ended:
+    ``in_band``, ``two_steps_no_closer``, ``unknown_twice``, ``trial_budget_used``, ``volume_cap``, ``exit_levelled``
+    or ``past_limit_bound``."""
     lo, f_lo, used = start, f_start, 0
     hi, f_hi = None, None
-    step = 2.0 if f_lo < 0 else 0.5
-    cap = None
+    up = f_lo < 0
+    step = 2.0 if up else 0.5
+    bound = min(past) if first_step is not None and up and past else None  # never beyond a length read past the limit
+    cap = bound
     away = 0
+    prev, last = None, 0.0  # mode closed_loop: the trial before lo on the same side, and the step in doublings to lo
+
+    def ahead() -> float:
+        """The next length of the bracket, before a length that read unknown or past the limit bounds it."""
+        if first_step is None:
+            return lo * step
+        if prev is None:
+            size = first_step
+        else:
+            size = min(2.0 * last, 1.0)
+            span = math.log2(lo / prev[0])
+            slope = (f_lo - prev[1]) / span if span != 0.0 else 0.0
+            if slope != 0.0 and math.isfinite(slope):
+                want = -f_lo / slope  # the secant step in doublings, signed: up where positive
+                if math.isfinite(want) and want != 0.0 and (want > 0.0) == up:
+                    size = min(abs(want), size)
+        return lo * 2.0 ** (size if up else -size)
+
     while used < budget and abs(f_lo) > tol:
-        x = lo * step
-        if cap is not None and (x >= cap if step > 1 else x <= cap):
+        x = ahead()
+        if cap is not None and (x >= cap if up else x <= cap):
+            if cap == bound and math.log2(bound / lo) < first_step:
+                return PAST_LIMIT_BOUND  # within the first step of a length the call read past the limit, or beyond it
             x = (lo + cap) / 2.0
-        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+        if most is not None and up and x > most * (1.0 + READ_BACK_REL_TOL):
             return VOLUME_CAP  # the volume cap: no trial above it, and none at it between two doublings
         f = trial(x)
         used += 1
@@ -1726,22 +1830,27 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
             cap = x
             continue
         if (f < 0) == (f_lo < 0):
-            away = away + 1 if abs(f) >= abs(f_lo) else 0
+            doubling = first_step is not None and abs(math.log2(x / lo)) >= 1.0 - READ_BACK_REL_TOL
+            away = away + 1 if abs(f) >= abs(f_lo) - (closer_min if doubling else 0.0) else 0
+            if first_step is not None:
+                prev, last = (lo, f_lo), abs(math.log2(x / lo))
             lo, f_lo = x, f
+            if levelled is not None and up and levelled(away == 0 and (doubling or first_step is None)):
+                return EXIT_LEVELLED  # mode closed_loop: the exit had levelled where the call found the bed
             if away >= 2:
                 return "two_steps_no_closer"
-            if levelled is not None and step > 1 and away == 0 and levelled():
-                return EXIT_LEVELLED  # mode closed_loop: the exit had levelled where the call found the bed
             continue
         hi, f_hi = x, f
+        if first_step is not None and abs(f) <= tol:
+            return "in_band"  # mode closed_loop: a step across the target that lands in the band
         break
     if hi is None:  # no bracket: the stop test met (at the start or after a step), the budget used, or the cap
         if abs(f_lo) <= tol:
             return "in_band"
-        x = lo * step
-        if cap is not None and (x >= cap if step > 1 else x <= cap):
+        x = ahead()
+        if cap is not None and (x >= cap if up else x <= cap):
             x = (lo + cap) / 2.0
-        if most is not None and step > 1 and x > most * (1.0 + READ_BACK_REL_TOL):
+        if most is not None and up and x > most * (1.0 + READ_BACK_REL_TOL):
             return VOLUME_CAP  # the budget ran out where the next step would pass the cap: no budget helps
         return "trial_budget_used"
     g_lo, g_hi, side = f_lo, f_hi, 0
