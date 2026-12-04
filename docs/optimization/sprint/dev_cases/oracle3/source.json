@@ -1,0 +1,1044 @@
+{
+  "format": "s2s-source-1",
+  "case": "oracle3",
+  "citation": "Oracle 3, a development case designed by stream C-R of the sprint to 7 December 2026: docs/optimization/sprint/dev_cases/oracle3/source.md. Every value is chosen by its designer; none is taken from a publication. The drawing is rendered by tools/sprint/draw_oracle3.py from the block 'drawing' of this file.",
+  "values": [
+    {
+      "id": "fig_s1_flow",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 10,
+      "unit": "t/h"
+    },
+    {
+      "id": "fig_s1_T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 35,
+      "unit": "C"
+    },
+    {
+      "id": "fig_s1_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": 1.0,
+      "unit": "bar",
+      "pressure_basis": "gauge"
+    },
+    {
+      "id": "fig_p101_Pout",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "P-101",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "gauge"
+    },
+    {
+      "id": "fig_e101_Tout",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-101",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 80,
+      "unit": "C"
+    },
+    {
+      "id": "fig_e101_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-101"
+      },
+      "class": "specification",
+      "value": 30,
+      "unit": "kPa"
+    },
+    {
+      "id": "fig_t101_Ptop",
+      "quantity": "pressure",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "top"
+      },
+      "class": "specification",
+      "value": 2.3,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_t101_Pbot",
+      "quantity": "pressure",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "bottom"
+      },
+      "class": "specification",
+      "value": 2.5,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_v101_P",
+      "quantity": "pressure",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "class": "specification",
+      "value": 2.2,
+      "unit": "bar",
+      "pressure_basis": "absolute"
+    },
+    {
+      "id": "fig_p103_Pout",
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "P-103",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 3.0,
+      "unit": "bar",
+      "pressure_basis": "gauge"
+    },
+    {
+      "id": "fig_e104_Tout",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-104",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 25,
+      "unit": "C"
+    },
+    {
+      "id": "fig_e104_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-104"
+      },
+      "class": "specification",
+      "value": 20,
+      "unit": "kPa"
+    },
+    {
+      "id": "fig_e105_Tout",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "E-105",
+        "port": "outlet"
+      },
+      "class": "specification",
+      "value": 45,
+      "unit": "C"
+    },
+    {
+      "id": "fig_e105_dP",
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "unit",
+        "label": "E-105"
+      },
+      "class": "specification",
+      "value": 0.2,
+      "unit": "bar"
+    },
+    {
+      "id": "fig_s10_purity",
+      "quantity": "purity",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 99.0,
+      "unit": "mol%",
+      "basis": "mole"
+    },
+    {
+      "id": "conv_s10_purity",
+      "quantity": "purity",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "product"
+      },
+      "class": "specification",
+      "value": 0.99,
+      "unit": "fraction",
+      "basis": "mole",
+      "converted_from": "fig_s10_purity",
+      "arithmetic": "99.0 mol% / 100 = 0.990 mole fraction"
+    },
+    {
+      "id": "fig_s10_flow",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "10",
+        "role": "product"
+      },
+      "class": "production target",
+      "value": 3500,
+      "unit": "kg/h"
+    },
+    {
+      "id": "fig_s15_flow",
+      "quantity": "flow",
+      "place": {
+        "kind": "stream",
+        "label": "15",
+        "role": "product"
+      },
+      "class": "comparison only",
+      "value": 6500,
+      "unit": "kg/h"
+    },
+    {
+      "id": "fig_s8_reflux",
+      "quantity": "reflux",
+      "place": {
+        "kind": "stream",
+        "label": "8",
+        "role": "internal"
+      },
+      "class": "comparison only",
+      "value": 8.4,
+      "unit": "t/h"
+    },
+    {
+      "id": "fig_e103_duty",
+      "quantity": "duty",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "reboiler"
+      },
+      "class": "comparison only",
+      "value": 1.2,
+      "unit": "MW"
+    },
+    {
+      "id": "fig_p101_power",
+      "quantity": "power",
+      "place": {
+        "kind": "unit",
+        "label": "P-101"
+      },
+      "class": "comparison only",
+      "value": 0.9,
+      "unit": "kW"
+    },
+    {
+      "id": "user_comp_1",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "class": "specification",
+      "value": "n-Pentane",
+      "unit": "",
+      "reading": "user"
+    },
+    {
+      "id": "user_comp_2",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "class": "specification",
+      "value": "2-Mpentane",
+      "unit": "",
+      "reading": "user"
+    },
+    {
+      "id": "user_comp_3",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "class": "specification",
+      "value": "n-Hexane",
+      "unit": "",
+      "reading": "user"
+    },
+    {
+      "id": "user_comp_4",
+      "quantity": "component_name",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "class": "specification",
+      "value": "n-Heptane",
+      "unit": "",
+      "reading": "user"
+    },
+    {
+      "id": "user_s1_composition",
+      "quantity": "composition",
+      "place": {
+        "kind": "stream",
+        "label": "1",
+        "role": "feed"
+      },
+      "class": "specification",
+      "value": {
+        "n-Pentane": 0.35,
+        "2-Mpentane": 0.25,
+        "n-Hexane": 0.25,
+        "n-Heptane": 0.15
+      },
+      "unit": "fraction",
+      "basis": "mass",
+      "reading": "user"
+    }
+  ],
+  "not_given": [
+    {
+      "quantity": "property_package",
+      "place": {
+        "kind": "case",
+        "label": "oracle3"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "stage_count",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "feed_stage",
+      "place": {
+        "kind": "column",
+        "label": "T-101"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "condenser_type",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "condenser"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure_drop",
+      "place": {
+        "kind": "column",
+        "label": "T-101",
+        "part": "reboiler"
+      },
+      "answer": "not given"
+    },
+    {
+      "quantity": "pressure",
+      "place": {
+        "kind": "unit",
+        "label": "P-102",
+        "port": "outlet"
+      },
+      "answer": "not given"
+    }
+  ],
+  "drawing": {
+    "note": "Layout of the two renderings that tools/sprint/draw_oracle3.py draws from this file: every tag, name, stream label and printed text, with its place in pixels of the clean rendering. Not a value of the case. The printed text of a line of 'values' is under 'printed', by the line's id; a line marked reading 'user' is not printed.",
+    "canvas": {
+      "width": 1600,
+      "height": 1000
+    },
+    "legend": {
+      "columns_x": [
+        40,
+        340,
+        640,
+        940,
+        1240
+      ],
+      "rows_y": [
+        22,
+        52
+      ],
+      "rule_y": 84
+    },
+    "units": [
+      {
+        "tag": "P-101",
+        "generic_tag": "U-1",
+        "name": "Feed pump",
+        "symbol": "pump",
+        "at": [
+          180,
+          540
+        ],
+        "tag_at": [
+          180,
+          582
+        ]
+      },
+      {
+        "tag": "E-101",
+        "generic_tag": "U-2",
+        "name": "Feed heater",
+        "symbol": "exchanger",
+        "at": [
+          380,
+          540
+        ],
+        "tag_at": [
+          380,
+          584
+        ]
+      },
+      {
+        "tag": "T-101",
+        "generic_tag": "U-3",
+        "name": "Distillation column",
+        "symbol": "column",
+        "at": [
+          640,
+          540
+        ],
+        "tag_at": [
+          548,
+          400
+        ]
+      },
+      {
+        "tag": "E-102",
+        "generic_tag": "U-4",
+        "name": "Condenser",
+        "symbol": "exchanger",
+        "at": [
+          860,
+          150
+        ],
+        "tag_at": [
+          860,
+          194
+        ]
+      },
+      {
+        "tag": "V-101",
+        "generic_tag": "U-5",
+        "name": "Reflux drum",
+        "symbol": "drum",
+        "at": [
+          1040,
+          250
+        ],
+        "tag_at": [
+          1150,
+          286
+        ]
+      },
+      {
+        "tag": "P-102",
+        "generic_tag": "U-6",
+        "name": "Reflux pump",
+        "symbol": "pump",
+        "at": [
+          1040,
+          360
+        ],
+        "tag_at": [
+          1040,
+          402
+        ]
+      },
+      {
+        "tag": "E-103",
+        "generic_tag": "U-7",
+        "name": "Reboiler",
+        "symbol": "exchanger",
+        "at": [
+          860,
+          905
+        ],
+        "tag_at": [
+          860,
+          949
+        ]
+      },
+      {
+        "tag": "P-103",
+        "generic_tag": "U-8",
+        "name": "Bottoms pump",
+        "symbol": "pump",
+        "at": [
+          1040,
+          905
+        ],
+        "tag_at": [
+          1040,
+          949
+        ]
+      },
+      {
+        "tag": "E-104",
+        "generic_tag": "U-9",
+        "name": "Product cooler",
+        "symbol": "exchanger",
+        "at": [
+          1240,
+          450
+        ],
+        "tag_at": [
+          1240,
+          494
+        ]
+      },
+      {
+        "tag": "E-105",
+        "generic_tag": "U-10",
+        "name": "Bottoms cooler",
+        "symbol": "exchanger",
+        "at": [
+          1240,
+          905
+        ],
+        "tag_at": [
+          1240,
+          949
+        ]
+      }
+    ],
+    "junctions": [
+      {
+        "id": "J1",
+        "at": [
+          900,
+          360
+        ]
+      }
+    ],
+    "streams": [
+      {
+        "label": "1",
+        "from": null,
+        "to": "P-101",
+        "points": [
+          [
+            30,
+            540
+          ],
+          [
+            156,
+            540
+          ]
+        ],
+        "label_at": [
+          92,
+          540
+        ],
+        "end_text": {
+          "text": "Feed",
+          "at": [
+            30,
+            506
+          ]
+        }
+      },
+      {
+        "label": "2",
+        "from": "P-101",
+        "to": "E-101",
+        "points": [
+          [
+            204,
+            540
+          ],
+          [
+            354,
+            540
+          ]
+        ],
+        "label_at": [
+          282,
+          540
+        ]
+      },
+      {
+        "label": "3",
+        "from": "E-101",
+        "to": "T-101",
+        "points": [
+          [
+            406,
+            540
+          ],
+          [
+            598,
+            540
+          ]
+        ],
+        "label_at": [
+          500,
+          540
+        ]
+      },
+      {
+        "label": "4",
+        "from": "T-101",
+        "to": "E-102",
+        "points": [
+          [
+            640,
+            230
+          ],
+          [
+            640,
+            150
+          ],
+          [
+            834,
+            150
+          ]
+        ],
+        "label_at": [
+          740,
+          150
+        ]
+      },
+      {
+        "label": "5",
+        "from": "E-102",
+        "to": "V-101",
+        "points": [
+          [
+            886,
+            150
+          ],
+          [
+            990,
+            150
+          ],
+          [
+            990,
+            224
+          ]
+        ],
+        "label_at": [
+          940,
+          150
+        ]
+      },
+      {
+        "label": "6",
+        "from": "V-101",
+        "to": "P-102",
+        "points": [
+          [
+            1040,
+            276
+          ],
+          [
+            1040,
+            336
+          ]
+        ],
+        "label_at": [
+          1040,
+          305
+        ]
+      },
+      {
+        "label": "7",
+        "from": "P-102",
+        "to": "J1",
+        "points": [
+          [
+            1016,
+            360
+          ],
+          [
+            900,
+            360
+          ]
+        ],
+        "label_at": [
+          960,
+          360
+        ]
+      },
+      {
+        "label": "8",
+        "from": "J1",
+        "to": "T-101",
+        "points": [
+          [
+            900,
+            360
+          ],
+          [
+            760,
+            360
+          ],
+          [
+            760,
+            262
+          ],
+          [
+            682,
+            262
+          ]
+        ],
+        "label_at": [
+          760,
+          318
+        ]
+      },
+      {
+        "label": "9",
+        "from": "J1",
+        "to": "E-104",
+        "points": [
+          [
+            900,
+            360
+          ],
+          [
+            900,
+            450
+          ],
+          [
+            1214,
+            450
+          ]
+        ],
+        "label_at": [
+          1060,
+          450
+        ]
+      },
+      {
+        "label": "10",
+        "from": "E-104",
+        "to": null,
+        "points": [
+          [
+            1266,
+            450
+          ],
+          [
+            1570,
+            450
+          ]
+        ],
+        "label_at": [
+          1340,
+          450
+        ],
+        "end_text": {
+          "text": "Product",
+          "at": [
+            1490,
+            416
+          ]
+        }
+      },
+      {
+        "label": "11",
+        "from": "T-101",
+        "to": "E-103",
+        "points": [
+          [
+            640,
+            850
+          ],
+          [
+            640,
+            905
+          ],
+          [
+            834,
+            905
+          ]
+        ],
+        "label_at": [
+          740,
+          905
+        ]
+      },
+      {
+        "label": "12",
+        "from": "E-103",
+        "to": "T-101",
+        "points": [
+          [
+            860,
+            879
+          ],
+          [
+            860,
+            800
+          ],
+          [
+            682,
+            800
+          ]
+        ],
+        "label_at": [
+          770,
+          800
+        ]
+      },
+      {
+        "label": "13",
+        "from": "E-103",
+        "to": "P-103",
+        "points": [
+          [
+            886,
+            905
+          ],
+          [
+            1016,
+            905
+          ]
+        ],
+        "label_at": [
+          950,
+          905
+        ]
+      },
+      {
+        "label": "14",
+        "from": "P-103",
+        "to": "E-105",
+        "points": [
+          [
+            1064,
+            905
+          ],
+          [
+            1214,
+            905
+          ]
+        ],
+        "label_at": [
+          1140,
+          905
+        ]
+      },
+      {
+        "label": "15",
+        "from": "E-105",
+        "to": null,
+        "points": [
+          [
+            1266,
+            905
+          ],
+          [
+            1570,
+            905
+          ]
+        ],
+        "label_at": [
+          1340,
+          905
+        ],
+        "end_text": {
+          "text": "Bottoms",
+          "at": [
+            1490,
+            871
+          ]
+        }
+      }
+    ],
+    "printed": {
+      "fig_s1_flow": {
+        "text": "10 t/h",
+        "at": [
+          34,
+          562
+        ]
+      },
+      "fig_s1_T": {
+        "text": "35 °C",
+        "at": [
+          34,
+          586
+        ]
+      },
+      "fig_s1_P": {
+        "text": "1.0 bar g",
+        "at": [
+          34,
+          610
+        ]
+      },
+      "fig_p101_power": {
+        "text": "0.9 kW",
+        "at": [
+          152,
+          606
+        ]
+      },
+      "fig_p101_Pout": {
+        "text": "2.5 bar g",
+        "at": [
+          214,
+          506
+        ]
+      },
+      "fig_e101_Tout": {
+        "text": "80 °C",
+        "at": [
+          416,
+          506
+        ]
+      },
+      "fig_e101_dP": {
+        "text": "dP 30 kPa",
+        "at": [
+          330,
+          480
+        ]
+      },
+      "fig_t101_Ptop": {
+        "text": "2.3 bar a",
+        "at": [
+          500,
+          222
+        ]
+      },
+      "fig_t101_Pbot": {
+        "text": "2.5 bar a",
+        "at": [
+          500,
+          836
+        ]
+      },
+      "fig_v101_P": {
+        "text": "2.2 bar a",
+        "at": [
+          1136,
+          238
+        ]
+      },
+      "fig_s8_reflux": {
+        "text": "8.4 t/h",
+        "at": [
+          772,
+          280
+        ]
+      },
+      "fig_e104_dP": {
+        "text": "dP 20 kPa",
+        "at": [
+          1130,
+          410
+        ]
+      },
+      "fig_e104_Tout": {
+        "text": "25 °C",
+        "at": [
+          1278,
+          416
+        ]
+      },
+      "fig_s10_flow": {
+        "text": "3500 kg/h",
+        "at": [
+          1380,
+          416
+        ]
+      },
+      "fig_s10_purity": {
+        "text": "purity 99.0 mol%",
+        "at": [
+          1380,
+          466
+        ]
+      },
+      "fig_e103_duty": {
+        "text": "Q 1.2 MW",
+        "at": [
+          880,
+          836
+        ]
+      },
+      "fig_p103_Pout": {
+        "text": "3.0 bar g",
+        "at": [
+          1076,
+          871
+        ]
+      },
+      "fig_e105_dP": {
+        "text": "dP 0.2 bar",
+        "at": [
+          1172,
+          849
+        ]
+      },
+      "fig_e105_Tout": {
+        "text": "45 °C",
+        "at": [
+          1278,
+          871
+        ]
+      },
+      "fig_s15_flow": {
+        "text": "6500 kg/h",
+        "at": [
+          1380,
+          871
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format": "c-r-drawing-1",
+  "case": "oracle3",
+  "source_sheet": {
+    "file": "source.json",
+    "sha256": "54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667"
+  },
+  "script": {
+    "file": "tools/sprint/draw_oracle3.py",
+    "sha256": "a67523701d20af10a0753ca338052a60b59e5c9cd39801e9aa0be6aa28465887"
+  },
+  "renderer": {
+    "pillow": "13.0.0",
+    "font": "Pillow's own font, ImageFont.load_default(size): Aileron Regular"
+  },
+  "images": {
+    "clean": {
+      "file": "oracle3_clean.png",
+      "sha256": "3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe",
+      "size": [
+        1600,
+        1000
+      ],
+      "tags": "tag",
+      "legend": true
+    },
+    "degraded": {
+      "file": "oracle3_degraded.png",
+      "sha256": "65f890ffa3d6907cb5b9bc0af4b2a2ba4138de225151ae8ec97e64a82c13bc12",
+      "size": [
+        1006,
+        644
+      ],
+      "tags": "generic_tag",
+      "legend": false
+    }
+  },
+  "degradation": {
+    "order": [
+      "generic tags, no legend",
+      "resize",
+      "rotate",
+      "JPEG round trip",
+      "PNG"
+    ],
+    "scale": 0.62,
+    "resize_resample": "LANCZOS",
+    "rotate_deg": 1.3,
+    "rotate_resample": "BICUBIC",
+    "rotate_expand": true,
+    "jpeg_quality": 35,
+    "jpeg_subsampling": "4:2:0"
+  }
+}
