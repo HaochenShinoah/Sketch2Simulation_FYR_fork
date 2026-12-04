@@ -739,6 +739,29 @@ def test_an_inlet_that_reads_unknown_is_followed_upstream_to_the_fresh_feed() ->
     assert abs(s.MolarFlow.value - fraction * 100.0) < 1e-12
 
 
+def test_the_fresh_feed_that_a_walk_upstream_chose_is_named_in_the_write_log() -> None:
+    """Amendment 85, 85.4, item 5: each write-log line of a seed that a walk upstream took from a fresh feed names
+    that feed after the rule's name; a seed copied from an inlet of a unit of the loop keeps the rule's name alone."""
+    units, record = _variant(**WARMED)
+    block = h.FakeBlock(SeedFake(units))
+    seeded = rc.seed(block, record, {"estimates": {"LOOP-1": rc.COLD_SEED}})
+    assert seeded["ok"], seeded["error"]
+    assert seeded["result"]["recycles"]["LOOP-1"]["cold_seed"]["found_by"] == "fresh_feed_upstream"
+    lines = [e for e in block.log if "source" in e and e["name"] == "Loop one guess"]
+    assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {
+        ("rule", "recycle_step.cold_seed:fresh_feed_upstream:Fresh gas")}
+    # the same loop with a known inlet at the feed mixer: the seed copies it, under the rule's name alone
+    units, record = _variant(**{**WARMED, "Feed mixer": (["Warmed gas", "Gas to mixer", "Pumped liquid", "Second gas"],
+                                                         ["Mixed feed"])})
+    hysys = SeedFake(units)
+    known(hysys.streams["Second gas"], 40.0, 1500.0, 5.0, [0.0, 0.5, 0.5])
+    block = h.FakeBlock(hysys)
+    seeded = rc.seed(block, record, {"estimates": {"LOOP-1": rc.COLD_SEED}})
+    assert seeded["ok"] and seeded["result"]["recycles"]["LOOP-1"]["cold_seed"]["found_by"] == "loop_unit_inlet"
+    lines = [e for e in block.log if "source" in e and e["name"] == "Loop one guess"]
+    assert len(lines) == 4 and {(e["source"], e["ref"]) for e in lines} == {("rule", "recycle_step.cold_seed")}
+
+
 def test_the_nearest_distance_of_the_loop_wins_and_a_known_inlet_there_comes_first() -> None:
     # a known inlet one unit further round the loop, with a larger flow: the fresh gas upstream of the nearer unit wins
     units, record = _variant(**WARMED, **{"Reactor bed": (["Mixed feed", "Late feed"], ["Hot effluent"])})

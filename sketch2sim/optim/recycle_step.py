@@ -650,9 +650,22 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                       "the Recycle keeps HYSYS's own estimate"}
 
 
+def _cold_seed_ref(seed: Mapping[str, Any]) -> str:
+    """The ``ref`` of the write-log lines of a cold seed: the rule's name, :data:`COLD_SEED_RULE`; where a walk
+    upstream chose a fresh feed (``found_by`` ``fresh_feed_upstream``), the rule's name, that word and the fresh feed's
+    name, ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``, so that the write log names the stream whose
+    temperature, pressure and composition the seed copies (amendment 85, 85.4, item 5). A seed copied from an inlet of
+    a unit of the loop keeps the rule's name alone; the step's record names that inlet (``source_stream``)."""
+    if seed.get("found_by") == FOUND_BY[1]:
+        return f"{COLD_SEED_RULE}:{FOUND_BY[1]}:{seed['source_stream']}"
+    return COLD_SEED_RULE
+
+
 def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
               defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
-    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``), reads only. The walk
+    """The rule "seed without an estimate" (origin ``rule``, ``ref`` ``recycle_step.cold_seed``, and where a walk
+    upstream chose a fresh feed ``recycle_step.cold_seed:fresh_feed_upstream:<stream>``: :func:`_cold_seed_ref`),
+    reads only. The walk
     goes downstream breadth first from the unit that the Recycle's estimate stream enters: every product of a unit, to
     every unit that takes it, each unit at most once, by distance from the estimate stream and by name among the units
     at one distance (a unit's feeds and products by name too), so that the result does not depend on the order in
@@ -710,8 +723,10 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
          defaults: Mapping[str, Mapping[str, str]] | None = None, held_by_caller: bool = False,
          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
     """Mode ``seed``. Reads every Recycle's state; for each tear whose estimate is the answer ``cold_seed``, derives
-    the seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``) or
-    derived (origin ``rule``), under one hold and reads it back; reads and logs the estimate stream of a Recycle with no
+    the seed by :func:`cold_seed` (all of them before any write); writes each estimate, given (origin ``llm``, ``ref``
+    its parameter) or derived (origin ``rule``, ``ref`` the rule's name, and where a walk upstream chose a fresh feed
+    also that feed's name, :func:`_cold_seed_ref`), under one hold and reads it back; reads and logs the estimate
+    stream of a Recycle with no
     estimate, or with a cold seed that found no inlet (HYSYS's own values are kept). No release: when it wrote, the step
     returns with the solver held (``result.held``), and the caller's writes and release follow. ``held_by_caller``:
     the caller holds the solver already (round 0 of the long order writes the seeds under its own hold); the step then
@@ -737,22 +752,23 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
             op = io.operation(place["hysys_name"])
             entry = {"estimate_stream": place["estimate"], **io.recycle_state(op, place["hysys_name"])}
             stream = io.stream(place["estimate"])
-            given, source = estimates.get(uid), "llm"
+            given, source, rule_ref = estimates.get(uid), "llm", COLD_SEED_RULE
             if given == COLD_SEED:
                 entry["cold_seed"] = derived[uid]
                 given, source = (derived[uid]["values"] if derived[uid]["found"] else None), "rule"
+                rule_ref = _cold_seed_ref(derived[uid])
             if given:
                 if not (io.held or held_by_caller):
                     io.hold()
                 written: dict[str, Any] = {}
                 for key, member, unit, label, read in STREAM_WRITES:
                     if key in given:
-                        ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.{key}"
+                        ref = rule_ref if source == "rule" else f"params.estimates.{uid}.{key}"
                         written[key] = io.set_stream(stream, member, float(given[key]), unit, label, read, source=source,
                                                      ref=ref, name=place["estimate"])
                 if "composition" in given:
                     x = [float(given["composition"].get(c, 0.0)) for c in order]
-                    ref = COLD_SEED_RULE if source == "rule" else f"params.estimates.{uid}.composition"
+                    ref = rule_ref if source == "rule" else f"params.estimates.{uid}.composition"
                     written["composition"] = dict(zip(order, io.set_fractions(
                         stream, x, source=source, ref=ref, name=place["estimate"])))
                 entry["written"] = written
