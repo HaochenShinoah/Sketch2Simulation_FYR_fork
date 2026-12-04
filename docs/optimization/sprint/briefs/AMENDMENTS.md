@@ -6855,3 +6855,111 @@ B-S1 (machine B) and C-R (machine C, the open-book run of 92.5): look that no `H
 ### 94.4 A corrected time
 
 93's heading and source line give Haochen's word the time "about 12:46". The clock says that his message came between 12:43:27 and 12:44:51. Read "about 12:44".
+
+## 95. Friday 4 December, 12:53: 5da19c8 HOLDS A SECOND RED TEST OF R-S1'S (A TEST THAT ASSUMED THE OLD UPPER END OF 60 TRIALS), SO 5da19c8 IS THE BUILD OF NO TRY AND NO RUN; THE NIGHT BUILD c55c45f IS PUSHED (12:50) WITH THE FIX AND TAKES ITS PLACE EVERYWHERE; THE STREAMS' TEST RUNS ON MACHINE A SINCE THE MARKER WENT; THE BENCH RESUME ENDED WITH A VERIFIED FRONT AND THE TRADE-OFF AGENT'S CHOICE
+
+Written by the advising session on machine A. Sources: R-S1's line of about 12:50 and its commits cfa5cf6 and f23b29c; my build's output; the lines of A-S3 (about 12:49) and of A-S1 (about 12:50) on their test runs and on the resume's end. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of today; Haochen may take any of them back.
+
+### 95.1 The red test in 5da19c8
+
+1. `tests/optim/test_reaction_step.py::test_three_trials_are_the_fewest_that_meet_a_bed_whose_exit_first_comes_closer` gave 61 as a bad value of `BED-TRIALS-MIN`, because 61 lay above the old `BED-TRIALS-MAX` of 60. With that row at 90 (b2be8d8; my ruling of 92.4, item 2) 61 is a valid value, and the test fails. No behaviour of the step is wrong. The review of b2be8d8 found it, after the build was cut.
+2. R-S1's fix is cfa5cf6, a test only: the bad value is read as one above `BED-TRIALS-MAX` from the rows. With it comes f23b29c, the one fix of the review of 270fd76 (the corrected test names its band rightly and pins the tolerance of 1 K). R-S1's own set ran on machine A at cfa5cf6: 332 passed, 4 skipped.
+3. So an entry of the suite runner on 5da19c8 would show a new failure. 5da19c8 is the build of no try and no run.
+
+### 95.2 The night build c55c45f
+
+1. Cut in `C:\work\wt_int_gen` on 5da19c8 at 12:50:35 and pushed at 12:50:53, during the suite runner's round on 6f82751. The runner takes the head when that round ends, so it reads c55c45f next (its entry at about 13:55) and does not read 5da19c8. Merge only; 483 Python files compiled in memory; no conflict marker; no watched file.
+2. New against 5da19c8, 2 files under sketch2sim, tools and tests: `tests/optim/test_reaction_step.py` (cfa5cf6, f23b29c) and two rows' wording in `sketch2sim/optim/step_defaults.csv` (no value changed). Beside them the notes of five streams and amendments 92 to 94.
+
+### 95.3 c55c45f takes the place of 5da19c8
+
+1. THE SIXTH TRY (92.3, item 2; 93.2; 94.1, item 4): from 6f82751 on Haochen's word, when the runner's entry on 6f82751 is complete and names, beyond its entry on da2e270, the one failed test of 92.1 and no other failed and no erring test; or from c55c45f, when the runner's entry on c55c45f is complete and clean against da2e270. B-S1 reads the entry, chooses the moment and names the build.
+2. My reader's verdict of 94 holds for c55c45f: between 5da19c8 and c55c45f only one test file and the wording of two rows differ, and no file of the chain. The check of 94.2 (no leftover marker in any notes folder) holds for c55c45f too. 6f82751 holds the chain as before 74b122c.
+3. ORACLE 3'S OPEN-BOOK RUN (92.5): the build is c55c45f, and the window follows the runner's entry on c55c45f. C-R's review of its own line and its review agent on the web step read c55c45f; the web step's files are the same as in 5da19c8.
+
+### 95.4 The streams' test runs on machine A since the marker went (each a stream's own report)
+
+1. A-S3, 12:33 to 12:41: `test_a4_correction.py` 213 passed, and the eight files that use its code; 1443 passed in all, no failure, skip or error, on an export of bdf773f with the three files of 03fead3 laid over it. A-S3's side of 91.4, item 3, is met.
+2. A-S1: the owed tests of its two commits of the night, 253 passed on an export of 5da19c8.
+3. R-S1: item 2 of 95.1; the rest of its owed run goes on.
+4. For every stream of machine A: while no marker stands, a changed test is run before its push. Two red tests reached builds today because they were pushed without a run; each cost the tries a round of the suite runner.
+
+### 95.5 The bench resume's end (A-S1's report; my own reading of the run's files follows)
+
+The resume ended at 12:33:27 with exit 0, by its budget (220 of 220 rows), with a clean end. To the budget stop the search took 206.2 minutes (90.0 before the stop of the morning and 116.2 in the resume). The verification re-solved 86 points in 32.6 minutes and verified 85; one point was left out after two timeouts. The trade-off agent answered from the model at its first try in 49 s, with no fallback, and names one point. The failure agent was capped as planned. It is the first verified front of a search with the agents on, on the bench. The deadline numbers of a search of record (open point 15) are Haochen's, today 20:00; A-S1 proposes two sets in its note.
+
+## 96. Friday 4 December, 13:03: HAOCHEN'S ANSWERS TO THE MORNING LIST (about 12:59), QUOTED, AND WHAT FOLLOWS: B-S1 LANDS NOW WITHOUT THE HAND-OVER OF THE REFERENCE VOLUME (I TAKE BACK THE MEASURE OF 92.4, ITEM 1; R-S1 DOES NOT RAISE THE ROW); NO LIMIT OF MODEL CALLS IN THE TRIES ON cs4; A-S1 BUILDS THE CHECK OF OPEN POINT 16; A-S3 WITHHOLDS STOP AT A CRASH AND AT AN UNCONVERGED BASE IN THE LAST PHASE; C-R BUILDS THE RETRY AND THE COUNT OF ATTEMPTS; `BED-TRIALS` 45 AND 90 CONFIRMED; PROPOSAL (A) AGREED; THE MERGE COMES LATE
+
+Written by the advising session on machine A. Sources: Haochen's message of about 12:59; B-S1's note at b50319e (its top line and request 17); A-S1's note at c00d883 (open point 16). `RULES.md` wins over this amendment. Where an item below is my reading or my decision, it says so, and Haochen may take it back.
+
+### 96.1 His words
+
+The letters are the items of section 1 ("Decide first") of my list of this morning.
+
+"1. BED-TRIALS: you can keep 45 and 90; 2. about the failure of cs4 on part 10: thank you for your solving the problem, another thing is when trialing on cs4 there is also no limit for model call, you can use as many as you can; Decide first part: a. K agree with proposal (A); b. acknowledged; c. Yes sure, merge late; d. Agree with your view; e. 1. each count as an attempt; 2. yes; 3. use the new number in 1a; f. you can use higher calls if you want, as I mentioned above; g. I will do the switch no worry; h/i. You can go with your recommendation on these two issue; j. Confrim the new 45-90"
+
+### 96.2 What each item settles
+
+1. Items 1 and j: the rows `BED-TRIALS` 45 and `BED-TRIALS-MAX` 90 are confirmed (92.4, items 2 and 3; 93.4). I change the two pages that still say 30 and 60 on this word.
+2. Items 2 and f: model calls, 96.4.
+3. Item a: proposal (A) is agreed; the profile stays 220 / 4 / 24, with (A). 96.7.
+4. Item c: no merge now. The merge comes late: the build that passes the whole bench, or the best build on Saturday morning. I ask him once more at that moment, with the full suite's result.
+5. Item d: open point 16 of `STRUCTURE.md`. My view in the list was: A-S1 builds its check if the change stays in its own files, else a stated limit. A-S1 has confirmed the files. So it is built. 96.5.
+6. Item e: the attempts of record, 96.6.
+7. Item g: he makes the account switches himself.
+8. Items h and i. For h my list gave a recommendation: the allow rule for the failure agent's stop is the cure, the engine stays frozen, the limit is stated. That holds now, also for a run of record. For i my list gave the facts and no recommendation. I take his word as leaving that decision to me and decide it in 96.5, item 3.
+
+### 96.3 B-S1's request 17
+
+1. LAND NOW, WITHOUT THE HAND-OVER OF THE REFERENCE VOLUME. I take back the measure of 92.4, item 1; the fault is mine. The longest trial of a search that nothing stops is not a need. B-S1's count shows it: the second bed is met at the eleventh doubling, and its later searches started there and doubled nine times more before two steps came no closer. A cap of 2 to the 22nd would guard nothing. So R-S1 does NOT raise the row; it stays 131072. B-S1 takes the hand-over out on its branch, runs its selection and lands the rest at once, with the line BUILD REQUEST at the top (its own offer in request 17, (1)). The cap counts per call, as in every try so far. This replaces 91.3's first order.
+2. THE HAND-OVER FOLLOWS LATER, on two conditions, neither of which needs HYSYS:
+   - R-S1 names the row's measure as the doubling of the last trial that the rule needs to call a bed met (the first trial within the tolerance of the best, and the two longer trials that the rule of a levelled exit asks for), counted from the volume after mode build. On the bench that is the thirteenth doubling, and 131072 is sixteen times it.
+   - B-S1 writes into its note, for the second bed in each call of mode `closed_loop` of the fifth try, each trial's doubling from the build volume and its exit's distance from the best in K (no other value). R-S1 shows with its rule on these trials, cut at 2 to the 17th from the build volume, that the bed is still met in each call.
+3. R-S1, may follow, a proposal in your note first: a search in mode `closed_loop` on a bed that an earlier call met short of its band doubles up to nine times again before it ends. Say how the search could end as soon as the rule can call the bed met, and what that saves in releases per call.
+4. REQUEST 17, (2): LAND IT AS BUILT (the rule's call of `both` takes the rule's own parameters where the start half's last call was the builder's; the review's should-fix 2 as built). The words of 89.3, item 1, meant the parameters that last made the start half converge. Where those were the builder's, taking them again, with the builder's call named as their source, is the more general rule: on a case whose start half converges only on the builder's parameters, the rule's own call would undo the builder's work. On the bench the two forms act alike, since the start half converges on the rule's own parameters. So B-S1 builds that form as a piece of its own, with its review, after the seventh try's first reading. It holds no landing.
+5. REQUEST 17, (3): the halved step as B-S1 describes it: YES, with the new row COLUMN-PURITY-HALVINGS at 3 as an operational limit until the bench's need is measured.
+6. REQUEST 17, (4): as written there, with c55c45f in the place of 5da19c8 (95.3).
+7. FOR THE SUITE RUNNER, one time: if a newer head appears on `sprint/int-gen-1` while your round on c55c45f has run less than 25 minutes, end that round, write that it was ended for a newer head, and start on the newer head. The newer build then takes the place of c55c45f, also for Oracle 3's open-book run. After 25 minutes, finish the round.
+
+### 96.4 Model calls in the tries on cs4 (his items 2 and f)
+
+1. In a development try of whole cs4 there is no limit of model calls. B-S1 raises the pool for a try as high as the try needs, by the try's own line or by an override that the try's record names. Every deadline and the stage's time cap stay as they are.
+2. The default of 40 in the code stays until a solved try gives the measure. Then the default is set to at least three times the calls that the solved try used (rule 24), for every case. A test and a run of record use the default of their build, never an override.
+3. B-S1 says in its note how the pool is raised for a try and that the default is unchanged.
+
+### 96.5 Machine A
+
+1. A-S1 has the start word for the check of open point 16 since 13:01, in the scope of its note: `acceptance.py` (B3 reads the flow of each outlet that D0 added and of its drawn outlet, and fails above tau or on an unknown read), `run_search.py` (one upper limit per such outlet in the search), `record_check.py` (its item 3), three test files; about four hours; pushed by about 17:00 for the build of 18:00, with its tests run on machine A first. If it is in no build by 18:00, it becomes a stated limit. A-S1 tells me at once whether the bench's own base passes the new B3.
+2. No search starts on machine A before A-S1's push. This evening, when the check is in a build with a clean entry, the full search with the agents on runs once as a dress rehearsal of the run of record: the same line, the crash drill, the failure agent not capped. My line for it comes in an amendment. This replaces 91.4, item 3.
+3. ITEM 1i, MY DECISION ON HIS WORD. In the last phase, stop is withheld at a crash and at an unconverged base as well, by the same allow rule and with the same event. A-S3 builds it in its own files with tests, run on machine A before the push, for the build of 18:00; one revert takes it out. The third case stays as it is: in a try of record a crash that gets no decision from the model ends the search, since a run of record must not go on a decision that the model did not give. That case becomes a stated limit, and such a run is repeated.
+4. ITEM 1h. The allow rule (03fead3) is the cure and may be in a run of record. The engine stays frozen: the one line in `engine/trust_region.py` and A-S1's P1 to P4 are not taken. The limit for `STRUCTURE.md`, section 11: in its last phase the engine may spend the rest of its budget on points that fail.
+
+### 96.6 C-R (his item e; 70.3, items 8, 10 and 11)
+
+1. THE COUNT OF ATTEMPTS: an exit 1, an interrupt, and a refusal that comes after HYSYS stages each count as an attempt. C-R says in its note where the chain and the level file count them today and what must change, then builds it with tests.
+2. THE RETRY: yes. A search that stopped before its child process started may be started again in the same folder. C-R builds it with tests and its review; my reader reads it in its build.
+3. THE DEADLINE OF THE SEARCH LINE is the new number that comes with the profile. Three readers of mine check A-S1's proposed numbers against rule 24 now; I name the number in an amendment after Haochen's word on the set.
+4. The order of C-R's work: Oracle 3's open-book run first (92.5; 95.3, item 3), then items 1 and 2, then 94.3.
+
+### 96.7 Proposal (A) on a case with two searched variables
+
+My list tied one short development search on Oracle 3 on machine C to his yes: about 60 budget rows, to show the verification and the trade-off agent on a case with two searched variables. C-R names in its note the build that holds (A) (A-S1 tells me the commit), the line and its expected minutes. It runs when no build waits for the suite runner, after the open-book run, and not before the build with B-S1's landing has its entry.
+
+## 97. Friday 4 December, 13:06: TWO PAGES CHANGED ON HAOCHEN'S WORD OF ABOUT 12:59 (96.1): `STRUCTURE.md` (THE TRIAL BUDGET OF A BED'S SEARCH; THE STATE OF OPEN POINTS 15 AND 16) AND `KNOWLEDGE_FLOW.md` (THE TRIAL BUDGET); WHICH PAGE CHANGES STILL COME WITH THE BUILD OF 18:00
+
+Written by the advising session on machine A, in the same push as the two pages. Source: Haochen's message of about 12:59 (96.1). `RULES.md` wins over this amendment. Every new sentence in the two pages is marked "(amendment 96)".
+
+### 97.1 What changed
+
+1. `STRUCTURE.md`, the owner's line at the top: one sentence that says on which word the sentences marked "(amendment 96)" rest.
+2. `STRUCTURE.md`, section 9, point 3: `BED-TRIALS` is 45 and `BED-TRIALS-MAX` 90 since 4 December, three times the 15 trials that a bed's search on the bench has needed (rule 24). The sentence of 2 December with 30 and 60 stays beside it, as the page's history.
+3. `STRUCTURE.md`, section 12, open point 15, its state: proposal (A) is part of the profile; the deadline numbers of a search of record follow the bench search measured today, by rule 24, on Haochen's word. The date stays Fri 20:00.
+4. `STRUCTURE.md`, section 12, open point 16, its state: A-S1 builds the check in its own files for the build of Fri 18:00; if it is in no build by then, the point becomes a stated limit in section 11.
+5. `KNOWLEDGE_FLOW.md`, the item on the rows of `step_defaults.csv` (item 9 of its list): the same sentence on `BED-TRIALS`, with the remark that these values too were set from cs4.
+
+### 97.2 What still comes, with the build of 18:00, each on the word of 96.1
+
+1. `STRUCTURE.md`, section 10, point 3: the failure agent's menu with the allow rule as built (stop offered at a cluster only at a live search request of a phase before the last one; in the last phase withheld also at a crash and at an unconverged base; the event that names the case), when A-S3's commit of 96.5, item 3, is in the build.
+2. `STRUCTURE.md`, section 11, two limits: in its last phase the engine may spend the rest of its budget on points that fail; in a try of record a crash that gets no decision from the model ends the search, and the run is repeated.
+3. `ACCEPTANCE.md`: the sentence of check B3 for an outlet that D0 added, in A-S1's wording, when its check is in the build. If the check is in no build by 18:00, section 11 of `STRUCTURE.md` gets the stated limit instead.
+4. Not covered by his word of today, so they still wait for it: the pages of section 3, item g, of my list (the tear rule in 4.3 and the basis agent's row, the sentences on "met", the state of open point 18, the field `beds_off_band` in 4.6, the sentence of section 7 on a write's ref, the other limits of section 11) and the night rulings of its section 2.
