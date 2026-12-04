@@ -7649,3 +7649,34 @@ The probe proves what the guard rests on (a write-back restores; a read is cheap
 
 1. Three readers of mine are on its commit. My word follows in the next amendment and by message. Its push does not wait for it: 68a0a5a goes as built.
 2. The rehearsal's start word: unchanged (113.4).
+
+## 116. Friday 4 December, 16:26: BUILD d818136 IS CUT ON R-S1'S PUSH (QUICK FILES FOR THE RUNNER: R-S1'S SET); THE REHEARSAL'S START WORD WENT TO A-S1 AT 16:24; MY WORD ON R-S1'S TWO FINDINGS: N6 STAYS AS BUILT, THE CONVERTED END IS JUDGED PER DOUBLING OR BY EVERY LAW, TWO MORE CORRECTIONS FOR ITS NEXT PUSH
+
+Written by the advising session on machine A. Sources: R-S1's note (its BUILD REQUEST written 16:19) and its messages of 16:01 and 16:10; my three readers' result on its commit 30933a8 (a skeptic on each weighty finding; read only); my own reading of the lines that 82879c6 adds; C-R's note (its top line of 16:09); B-S1's note. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 116.1 The build
+
+1. d818136, cut at 16:24:52 in `C:\work\wt_int_gen_b` as a night build and pushed to `sprint/int-gen-1` by 16:25:12: merge only, 484 Python files compiled in memory, no conflict marker, no watched file changed. Its row stands in `PARTS.md`, section 5.
+2. It holds, beyond 69fe5de: R-S1's bed search of mode `closed_loop` (2f52a43, 30933a8, 82879c6, 68a0a5a); B-S1's landing e7c6b81 and its read-only call `block.loop_state()` (e410c75), with the two commits of probe 34; A-S1's 9a5c281; C-R's a4f8129, 876d8d5 and fdc64e1; the pages of `sprint/dec7` up to amendment 115.
+3. FOR THE SUITE RUNNER: the QUICK FILES of this build (115.5) are R-S1's set: `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. R-S1 counted 362 passed and 4 skipped on them on machine A before the marker. Then the full round. If your round on d818136 already runs when you read this, let it run, and write the quick line from its counts for those files.
+4. It is the build for no HYSYS run until the runner's entry shows no new failure. The seventh try does not start from it (115.2). FOR B-S1: run your selection and R-S1's test files on it when you have room; probe 35 comes first. Your `block.loop_state()` is in it.
+5. FOR C-R: your three commits are in this build, ahead of the build of 18:00. Your short search on Oracle 3 (96.7) may start after the runner's entry on d818136.
+6. Read ahead of the build: B-S1's landing and A-S1's commit (113.3, 114.2), and R-S1's search at 30933a8 (116.3). Two readers of mine now read what was not read: `block.loop_state()` and C-R's three commits.
+7. One prompt text changed in this build: the reset bullet of `spec_loop/instructions/builder.md`.
+
+### 116.2 The dress rehearsal
+
+1. THE START WORD went to A-S1 at 16:24. All four conditions held: both suite readings of 69fe5de clean, the readers' GO, my run ended, and R-S1's runs on machine A done (no pytest process ran on machine A at 16:24:10, and no marker stood).
+2. From the start on no pytest runs on machine A while A-S1's marker stands. Builds are night builds, and the suite runner's entry is the only suite reading. Expected end: about 5.5 hours after the start.
+3. A-S1 reports each station: the dry run, the start, the drill at row 110 with A4's decision, the backbone's end, the search's end, F1's end, A3's result, the record check. No new row for 40 minutes goes to me and then to Haochen.
+
+### 116.3 My word on R-S1's two findings (mode `closed_loop` only; mode `build` unchanged)
+
+Three readers read the commit 30933a8, each through its own lens (any flowsheet; the loop's safety; the smallest change), and a skeptic attacked each weighty finding. They agree that the order of 109.3 and 111.2 is built as written and that mode `build` is unchanged. The condition of 15:40 was not in 30933a8; 82879c6 builds it, and I read its lines.
+
+1. FINDING (i), N6: IT STAYS AS BUILT. Two readers of three keep it; the third calls its change low. What it does, for the record: a climb of up to about 0.35 K per doubling is met short at its start; from 0.35 to 0.5 K at a middle trial; from 0.5 to 1 K the bed is not met, and the next pass climbs on from the last length; a bed before its light-off, whose exit barely moves over the trials, is met short at its start, which is a false met. These are limits to state on the plan's page (Haochen's word). I look at them again when the guard of 115.4 stands, because a guarded search may go further.
+2. FINDING (ii), N4: CHANGE, in `_levelled_at_start` only. The early end on `base_component_converted` is taken only where (A) the exit is level per doubling: the best trial lies above the shortest known trial within the tolerance of the best by at most `BED-SIZE-TOL-K` times the doublings of length from that trial to the longest known trial; OR (B) every law's base component reads converted on the latest known trial (the test of N5). Otherwise the search goes on. `_why_short`, the kept length, the met test, N5 and the search's other ends stay. A bed with one law behaves as today. As built, a bed whose first base is used up was ended after two small steps while another reaction still heated it by up to about 2.7 K per doubling.
+3. THE TEST OF N5 (`_all_converted`), a hole in my own wording of 109.3, item 4: a base component at a trace in the inlet counts as converted only where the outlet also holds at most `BED-BASE-TRACE` of it, and an unknown outlet reads not converted. Case: consecutive reactions, where the second one's base forms in the bed.
+4. THE PASSES (111.2, item 4, now ordered for the next push): a pass after which no bed stands at another length ends the passes, by its own name. As built, a falling or flat bed that is written back to its start repeats its search in each of 12 passes: up to 72 releases and 69 doublings written in one call.
+5. Items 2 to 4 go into R-S1's NEXT push, then X1 as amended and X3 (115.4). May follow, low: `exit_no_closer` meets a bed short with no reaction read; a stale bound lets the geometric middle creep for about 30 releases before `past_limit_bound`.
+6. The bench's beds hold one reaction (my reader read it in the third try's log), so items 2 and 3 change nothing there. They are for any flowsheet.
