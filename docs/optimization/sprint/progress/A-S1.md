@@ -63,6 +63,41 @@ BUILD REQUEST: `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed 
   - the reports that 106.3, item 4 lists, and at the end `record_check` on the finished record, each item reported.
 - A rehearsal on the bench base: no attempt of record. From the marker on, no pytest on machine A for anybody.
 
+## Row B3 and entry 9 of `ACCEPTANCE.md`, read against A-S1's code at 69fe5de (amendment 112): EVERY CLAUSE IS TRUE OF THE CODE, nothing to correct; one precision for entry 9 (Fri 4 Dec, read from 16:29 by the clock, after the rehearsal's start; the page at the tip of `origin/sprint/dec7`, 412f85d1, which holds 8a13d121; the code in `C:\work\wt_a_runs`, read only)
+
+- ROW B3, clause by clause (line numbers of 69fe5de; `acceptance.py` unless named):
+  - The case's operations with their type names, read by `completion_exec.read_case`: 1682 and 1712.
+  - Every unit of the fork record under the handle table's name and type, a replaced unit as its listed objects: `line_b3` from 1078 (the loop at 1081), over `places.units` from `places_from`.
+  - Both flows of each added outlet, `MolarFlow` in kgmole/h with `IsKnown` and the value: the reader adds both streams (1699); `_stream` reads them (from 1658, through `self.lookup` at 1659; `STREAM_MEMBERS` at 147).
+  - D0 writes the drawn outlet as the tolerance's stream, with the factor `completion.RELATIVE_TOLERANCE` = 1e-6: `completion.py` 1043, 1056 and 1621 to 1640 (`AddedOutlet.invariant`).
+  - B3 takes the factor from the term: `outlet_places`, 560 and 573.
+  - tau = factor x |the drawn outlet's flow|; the added outlet's |flow| at most tau: 1131 and 1140.
+  - An unknown flow fails the line:
+    - not known, -32767 (`gate.SENTINEL`, `gate.py` 204; `gate.is_sentinel`, 384) or not finite: `_known_flow`, 1103 to 1110;
+    - a stream that the case does not hold: it reads as absent (1701; `_absent_stream`, 1634), so the line fails with a verdict.
+  - tau not a finite number above 0 fails it: 1132 to 1137.
+  - The term's form is checked in two steps, in `outlet_places`:
+    - exactly one term of kind `read`, form `zero` and `when` holding `every_point`, from 541, counted at 550;
+    - then its id, its read (the item's `hysys_name`, a whole `MolarFlow` in kgmole/h) and its tolerance (relative, factor finite above 0), up to 573.
+    The problems go to B3: `places_from`, 679.
+  - `completion.add_outlets` not a list fails (532). Missing adds nothing (529). Empty adds nothing: the loop at 535 adds no place, and `read.outlets` is written only when there are outlets (1097).
+  - B3's record `read.outlets` holds, for each outlet, the term's id, both streams with their flows, the factor and tau, and also the unit and `passed`: 1145.
+  - The launcher takes tau from that record, which is the reading before the save:
+    - `run_search.b3_outlet_reader`, 1601, serves both `outlet_entries_due` (1629; called at 2148, when A1 is asked) and `outlet_check` (1696; called at 2199);
+    - the blocking B3 is `line_b3(before, ...)`, 1465; `before` is read at 1943, `after` at 1957.
+  - B5 judges the term again after the reopen: `line_b5` runs `line_b3(after, ...)`, 1199.
+  - A case that fails B3 is not accepted, exit 13: `EXIT_NOT_ACCEPTED`, 100 and 1478.
+- ENTRY 9:
+  - `CHECKER_VERSION` is `a-s1-acceptance-3` (86). Its docstring says that versions 1 and 2 did not judge this term (87 to 90).
+  - 9fd65823 is in 69fe5dea (`git merge-base --is-ancestor`).
+  - D0 adds the outlet to a vessel or reactor built with only its drawn one, with the term `no_flow`: `completion.AddedOutlet`, 1595, 1614 and 1638.
+  - "Before 9fd6582 no code of the chain judged that term, so a base whose added outlet carried flow was not refused": TRUE of the chain.
+    - At 9fd65823^, `acceptance.py` named the `add_outlets` terms only to list their reads (`d0_reads`). No file of the chain called `outlet_entries` or `check_term`.
+    - ONE PRECISION, no correction needed: the old M2 harness, `m2_first_e1_point.py` line 150 (used by `m2_driver.py`), wrote the term's `upper_limit` into the file of its one isolated first E1 point. It never judged a base.
+- TWO POINTS OUTSIDE THE ROW'S WORDS, both known, neither a false clause:
+  - A stream that the case holds but the base's lookup does not serve ends the check with no verdict (107.1, item 3 (a)): `_stream` takes it through `self.lookup`, 1659.
+  - B3 does not check that the tolerance's stream is the vessel's drawn outlet (the readers' note of 112). The `add_outlets` item names no drawn outlet; only the term's `of` does.
+
 ## Item 1 of the advising session's message of 13:22 (98.3, item 1) and A-S1's part of amendment 100: BUILT AND PUSHED as d59a44e0, tests GREEN on machine A (record_check item 1 takes the profile's five fixed flags; `RECORD_DEADLINE_MIN` 730; `WATCH_F1_MIN` 255. Fri 4 Dec, built from 13:43 by the clock, pushed at 14:36:52 with open point 16; nothing started on HYSYS)
 
 - WHAT IT DOES (A-S1's files only; no workbook changes):
@@ -2738,7 +2773,7 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58 and 16:28; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28 and 16:32; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 16:26:40 ON FRI 4 DEC: THE DRESS REHEARSAL RUNS (amendment 106, 106.3; the start word of 16:24; the section second from the top, "THE RUN SO FAR").
   - Run id 20261204T162641Z-bc2de1. Launcher PID 34244, interpreter 22440. The marker is `logs\notes_A\HYSYS_IN_USE_A-S1.md`. Deadline Sat 5 Dec, 04:36:42 UTC.
@@ -2760,7 +2795,7 @@ OWED:
     - (d) three small test cases: a factor written as text, an empty `add_outlets` list, a negative flow;
     - (e) the deadline test's name says item 1 fails another value, but the test only pins the constant.
   - Notes, no order (107.1, item 4): B5 has no absolute tolerance, so an added outlet whose flow moves at about 1e-12 kgmole/h across the reopen fails B5. If a chain run fails on that alone, propose an absolute floor of tau. With the agents off, a chain run with added outlets searches without the no-flow limit (a try of record cannot be such a run).
-  - AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
+  - DONE by 16:32, after the start (the section third from the top): every clause of row B3 and entry 9 is true of the code at 69fe5de, so nothing is to be corrected. One precision for entry 9: the old M2 harness wrote the term's limit for its one isolated E1 point and never judged a base. The order was: AFTER THE REHEARSAL'S START, NOT BEFORE (amendment 112, 15:47): read row B3 and the new entry 9 of `docs/optimization/sprint/ACCEPTANCE.md` (on `origin/sprint/dec7` since 15:46, commit 8a13d121) against A-S1's code at 69fe5de. A clause that is not true of the code goes into this note with its line of code; the advising session then corrects the page at once.
   - Two notes of the readers, no order (112): B3 does not check that the tolerance's stream is the drawn outlet of the same vessel; a stream outside the lookup ends the check with no verdict (as (a) above).
   - AFTER THE REHEARSAL, may follow, none holds anything (amendment 113, 113.3, 15:59; the reader found `9a5c281c` sound):
     - (a) `record_check` and the report say nothing of a set-aside (its only trace is `verified_unclaimed.jsonl` and the moved case): list the record's lines as information, not as a failure;
