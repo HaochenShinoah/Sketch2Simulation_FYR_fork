@@ -509,6 +509,27 @@ def test_the_search_rows_and_the_session_log(tmp_path):
     assert "F2: report.md missing" in details(record.check(), 7)
 
 
+def test_a_planned_restart_ends_its_own_process_in_the_session_log(tmp_path):
+    # the planned restart (Haochen's word of 4 Dec, about 00:34): the record recycle, in the
+    # shape of restart, names the process it ended, and the new one comes in the next start.
+    # Failing first: only exit and restart ended a process, so 200 had "no end".
+    recycled = [
+        {"event": "start", "pid": 100},
+        {"event": "restart", "pid": 100},
+        {"event": "start", "pid": 200},
+        {"event": "recycle", "pid": 200, "quit": True, "killed": False, "opens": 25},
+        {"event": "start", "pid": 300},
+        {"event": "exit", "pid": 300},
+    ]
+    record = Record(tmp_path)
+    record.edit_lines(f"work/r1/{rc.SESSION_LOG}", lambda lines: lines.__setitem__(slice(None), recycled))
+    assert "have no end" not in details(record.check(), 7)
+
+    record = Record(tmp_path / "b")  # a recycle ends its own process only
+    record.edit_lines(f"work/r1/{rc.SESSION_LOG}", lambda lines: lines.__setitem__(slice(None), recycled[:-1]))
+    assert "HYSYS process(es) [300] of the run have no end" in details(record.check(), 7)
+
+
 def test_a_missing_file_fails_its_item_by_name(tmp_path):
     record = Record(tmp_path)
     (record.search / rc.A3_FILE).unlink()  # A3 did not run
