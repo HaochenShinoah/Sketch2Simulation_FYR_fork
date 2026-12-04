@@ -163,14 +163,29 @@ def raising(error):
     [(raising(RuntimeError("a made-up failure")), "RuntimeError"), (raising(KeyError("x")), "KeyError")],
 )
 def test_a_retrieval_that_fails_gives_the_harness_failure_and_no_block(agent, handbook, name):
-    # The harness checks no shape of what the callable returns (amendment 123, section 3,
-    # item 3a), so only a raising callable is a failure here.
+    # Since B-S2's change of amendment 123, section 3, item 3a (in build 7f2b498), the harness
+    # checks no shape of what the callable returns, so only a raising callable is its failure
+    # here; a return of another shape is the next test's.
     got = ALL_QUERIES[agent](context(agent, handbook=handbook))
     assert got.error == name
     assert got.retrieval is not None and got.record == dict(got.retrieval.record)
     assert got.block == "" and got.ids == () and got.numbers == ()
     assert got.schema() is None and got.schema("package") is None
     assert got.inputs == {"handbook_cards_sha256": None, "handbook_embedding_model": None}
+
+
+@needs_hook
+@pytest.mark.parametrize("agent", hb.AGENTS)
+def test_a_return_of_another_shape_shows_no_card_or_raises_into_the_call_sites_try(agent):
+    """A callable that returns an object without a retrieval's attributes: a harness that
+    checks the shape gives its failed retrieval (no block); one that checks none (after B-S2's
+    change of amendment 123, section 3, item 3a) lets the function raise, and the call site's
+    own try catches it (the page, section 3, item 11). Either way no card is shown."""
+    try:
+        got = ALL_QUERIES[agent](context(agent, handbook=lambda ctx, agent, queries: object()))
+    except AttributeError:
+        return
+    assert got.block == "" and got.ids == () and got.error is not None
 
 
 def test_the_helpers_work_on_any_object_with_the_attributes():

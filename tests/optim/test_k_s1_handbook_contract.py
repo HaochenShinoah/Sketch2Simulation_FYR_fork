@@ -299,6 +299,72 @@ def test_the_caps_and_the_label_limit_hold_three_times_the_bounds_of_the_commits
     assert hb.label_margin_problem(loaded.cards) is None
 
 
+def block_chars(ids):
+    """The length of the block of the stand-in cards ``ids`` (a block's length does not
+    depend on the cards' order)."""
+    return len(hb.render_block([c.as_prompt() for c in hb.STAND_IN_CARDS if c.card_id in ids]))
+
+
+def test_the_widest_call_of_each_agent_asks_every_decision_of_every_hysys_type():
+    kinds = len(set(hb.UNIT_KINDS) - {hb.ANY})
+    types = len(hb.TYPE_KIND) + len(hb.EXTRA_TYPE_KIND)
+    assert {agent: len(hb.widest_queries(agent)) for agent in hb.AGENTS} == {
+        "basis": 3,
+        "a1": kinds * len(hb.TABLES["a1"]),
+        "reviewer": kinds,
+        "builder": (types + 1) * len(hb.TABLES["builder"]),
+    }
+    assert {q.decision for q in hb.widest_queries("reviewer")} == {hb.REVIEW}
+    assert {q.hysys_type for q in hb.widest_queries("builder")} == {*hb.TYPE_KIND, *hb.EXTRA_TYPE_KIND, hb.FEED_TYPE}
+    with pytest.raises(ValueError):
+        hb.widest_queries("reader")
+
+
+def test_the_longest_block_of_one_call_over_the_stand_in(monkeypatch):
+    every = block_chars({c.card_id for c in hb.STAND_IN_CARDS})
+    exact = {
+        "basis": {"SI-01", "SI-02", "SI-03"},
+        "a1": {"SI-02", "SI-04", "SI-05", "SI-06"},
+        "reviewer": {"SI-01", "SI-02", "SI-03", "SI-04", "SI-05", "SI-06"},  # SI-07 (sizing) is left out
+        "builder": {"SI-04", "SI-05", "SI-06"},
+    }
+    sizes = hb.longest_blocks(hb.STAND_IN_CARDS)
+    assert {agent: (s.exact_chars, s.most_chars) for agent, s in sizes.items()} == {
+        agent: (block_chars(ids), every) for agent, ids in exact.items()
+    }
+    assert sizes["reviewer"].exact_chars == len(hb.StandIn()(None, "reviewer", hb.widest_queries("reviewer")).block)
+    # stage 2 adds the longest other cards, at most nearest_budget per query, never past the call's cap
+    others = sorted(
+        (c for c in hb.STAND_IN_CARDS if c.card_id not in exact["basis"]),
+        key=lambda c: len(json.dumps(c.as_prompt(), ensure_ascii=False)),
+        reverse=True,
+    )
+    monkeypatch.setattr(hb, "K_NEAREST", 1)
+    longest_three = exact["basis"] | {c.card_id for c in others[:3]}
+    assert hb.longest_blocks(hb.STAND_IN_CARDS)["basis"] == hb.BlockSize(3, block_chars(exact["basis"]), block_chars(longest_three))
+    monkeypatch.setattr(hb, "MAX_CARDS_PER_CALL", 4)
+    longest_one = exact["basis"] | {others[0].card_id}
+    assert hb.longest_blocks(hb.STAND_IN_CARDS)["basis"].most_chars == block_chars(longest_one)
+    monkeypatch.setattr(hb, "K_NEAREST", 0)
+    assert all(s.exact_chars == s.most_chars for s in hb.longest_blocks(hb.STAND_IN_CARDS).values())
+    assert hb.longest_blocks([]) == {agent: hb.BlockSize(len(hb.widest_queries(agent)), 0, 0) for agent in hb.AGENTS}
+
+
+def test_the_longest_block_of_one_call_on_the_commits_card_file():
+    """The readers' item k_tool1: on the commit's card file, the longest card block that one
+    call of each wired agent can show (the note states it beside the reviewer's deadline)."""
+    if not hb.CARDS_CSV.is_file():
+        pytest.skip("K-S2's card file is not in this tree")
+    loaded = hb.load_cards()
+    assert loaded.error is None, loaded.error
+    every = len(hb.render_block([c.as_prompt() for c in loaded.cards]))
+    sizes = hb.longest_blocks(loaded.cards)
+    print({agent: tuple(size) for agent, size in sizes.items()}, "of", every, "characters for", len(loaded.cards), "cards")
+    assert all(0 <= s.exact_chars <= s.most_chars <= every for s in sizes.values())
+    decided = [c.as_prompt() for c in loaded.cards if c.topic not in hb.UNDECIDED_TOPICS]
+    assert sizes["reviewer"].exact_chars == len(hb.render_block(decided))  # every unit kind is asked
+
+
 def test_the_self_check_passes(capsys, monkeypatch, tmp_path):
     import tempfile
 
