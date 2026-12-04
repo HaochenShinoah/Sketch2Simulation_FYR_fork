@@ -2,7 +2,13 @@
 
 ## The agents-on bench search at 220 / 4 / 24 FROM THE NEW BUILD d84b70b8: the line; its deadline by rule 24 from A1's n, by the measure WITHOUT the planned restart and with the agents' caps; the review's verdict GO WITH FIXES; the code folder switched; the expected time; the dry run, PASSED (amendment 72, 72.3; the advising session's messages of 05:40 and 05:56; Fri 4 Dec, written from 05:25 by the clock, updated from 05:38 after the review, from 05:42 after the switch and from 06:04 after the dry run; nothing started on HYSYS)
 
-**THE DRY RUN PASSED: 06:00:55 TO 06:02:23 BY THE CLOCK, EXIT 0, FROM `C:\work\wt_a_runs` AT d84b70b8 (code_dirty false); A1 ANSWERED LIVE, ONE TRY, NO FALLBACK; n = 10. SO D = 1555 MIN. THE CENSUS AT 06:02:56 IS CLEAN. ACCEPTED BY THE ADVISING SESSION (its message of about 06:08). THE START WAITS FOR ITS LINE "THE BENCH SEARCH MAY START" (amendment 73, 73.3): at about 08:00, or at 07:30 if the fixes for the build of the third try are not in. Right before the start, the census again.**
+**THE DRY RUN PASSED: 06:00:55 TO 06:02:23 BY THE CLOCK, EXIT 0, FROM `C:\work\wt_a_runs` AT d84b70b8 (code_dirty false); A1 ANSWERED LIVE, ONE TRY, NO FALLBACK; n = 10. SO D = 1555 MIN. THE CENSUS AT 06:02:56 IS CLEAN. ACCEPTED BY THE ADVISING SESSION (its message of about 06:08). THE START WAITS FOR ITS LINE "THE BENCH SEARCH MAY START" (amendment 73, 73.3), NOW EXPECTED AT ABOUT 07:40 (its message of about 06:57; never before it). Right before the start, the census again.**
+
+**NOTHING HAS CHANGED SINCE THE DRY RUN (A-S1's check at 06:57:06 by the clock, on the advising session's message of about 06:57).**
+- `C:\work\wt_a_runs`: detached at d84b70b8acf0..., `git status --short --untracked-files=all` empty, the file `.env` there (existence only).
+- The run folder: no file written after 06:02:23. One invocation only, the dry run that passed (`code_commit` d84b70b8, `code_dirty` false). `variables.json` is still 8a4c5e2f..., and the F2 sources are still 2b8d5a87... and 67b4ea56....
+- The line: unchanged, with `--deadline-min 1555` as set after the dry run. The start script is still a8e71133... and the dry-run script 10b7293a.... The waiter in A-S1's session is unchanged since 05:29.
+- Machine A: no marker. Two pytest processes, started at 06:56:30 on `tests\optim tests\paper`: the advising session's suite on its build for the third try (to about 07:38). The start script refuses while any pytest runs. AspenHysys 16716 and 24848 only.
 
 **THE LINE, FROM `C:\work\wt_a_runs` AT d84b70b8, CLEAN AND HOLDING A FILE `.env` (switched by A-S1 at about 05:41:59 on the advising session's word of 05:40; d84b70b8 is the tip of `sprint/int-gen-1` at 05:14, which holds dec7 5398cdf and A-S1's 6ece0e7). F IS `C:\work\Sketch2Simulation_FYR_fork`, WRITTEN OUT IN FULL ON THE REAL LINE. ITS DEADLINE D BY RULE 24, SET AFTER THE DRY RUN FROM A1'S n = 10: 1555 MIN (it would have been 1575 at n = 9, 1645 at n = 6). IT BOUNDS THE SEARCH ONLY, BY THE MINUTES A ROW MEASURED WITHOUT THE PLANNED RESTART, WITH THE AGENTS' WAITS AT THEIR CAPS.**
 
@@ -1901,7 +1907,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04 and 06:10; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10 and 06:59; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 05:10 ON FRI 4 DEC (amendment 72; "Decisions received"): THE CHECK PASSED AND THE SPAN IS OVER. THE NEXT HYSYS RUN ON MACHINE A IS A-S1'S AGENTS-ON SEARCH, ON THE ADVISING SESSION'S LINE ONLY (at about 06:15, after its suite's reading).
   - DONE at 05:13:59: 6455bb3 picked onto `sprint/a-s1-launcher` as 6ece0e7 and pushed alone. It has the same patch id `34e5b517...` and changes three files. The one line went at about 05:14.
@@ -1912,7 +1918,8 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
   - THE DRY RUN PASSED (the section at the top), on the advising session's line of 05:56: 06:00:55 to 06:02:23 by the clock, exit 0, at d84b70b8 with `code_dirty` false. A1 answered live (`llm`, one try, no fallback), n = 10, so D = 1555 min. The census at 06:02:56 is clean.
   - THE ONE LINE went to the advising session soon after the push of 06:05:23 (174b3ca). It said: the dry run's exit 0, A1 live with n = 10, D = 1555, the expected time with the planned restart (the search about 149 min, about 3 to 3.5 h with F1), the review's fixes made once (90cb36a), and no reason to take the newer build.
   - ACCEPTED (the advising session's message of about 06:08; "Decisions received"): the dry run and the review stand, and the search stays at d84b70b8. Its plan has the marker on machine A from about 08:00 to about 11:30.
-  - THE START LINE is "THE BENCH SEARCH MAY START" (amendment 73, 73.3; its three conditions are in). It comes when the advising session's suite on the build for the third try has ended, at about 08:00, or at 07:30 if that build's fixes are not in. Until then: no HYSYS, and no pytest of A-S1's on machine A.
+  - THE START LINE is "THE BENCH SEARCH MAY START" (amendment 73, 73.3; its three conditions are in). NOW EXPECTED AT ABOUT 07:40 (the message of about 06:57): the advising session's suite runs on the build for the third try from 06:56 to about 07:38. Never start before the line. Until then: no HYSYS, and no pytest of A-S1's on machine A.
+  - CHECKED AT 06:57:06 (the section at the top): nothing has changed since the dry run, in `C:\work\wt_a_runs`, in the run folder or in the line. Anything that changes before 07:35 goes to the advising session at once.
   - 70.7, ITEM 3 (due by 10:00): written at 05:01 and RE-CHECKED from 06:08 at the tips (its section). The reading holds, none is taken, and only `record_check`'s line numbers moved.
   - AT THE START LINE: the census again, right before the start (no marker, no pytest, `C:\work\wt_a_runs` clean at d84b70b8, no HYSYS beside the two old entries). Then `A-S1_agents_220_start.ps1 -Build d84b70b8 -Code C:\work\wt_a_runs -DeadlineMin 1555 -StartNow`, then `-Copies` in the background and a waiter. If the named build is not d84b70b8, the dry run is repeated at that build first.
   - THE RUN, while it runs: look at it every 4 hours at most. A HYSYS left behind, no new row for 30 min, or a run past its deadline: stop and ask Haochen. Never stop it by hand.
@@ -2395,6 +2402,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 06:57 (Fri 4 Dec): the start comes earlier, at about 07:40.**
+- The three fixes for the third try's build were pushed by 06:55. The build da2e270 is made, and the advising session's suite runs on it on machine A from 06:56 to about 07:38. Its start line comes at about 07:40; A-S1 starts nothing before it.
+- The search stays at the build of 05:14, from the code folder, as 73.3 says; nothing of the line changes.
+- Until that message no marker stands, and pytest is free on machine A. The census comes right before the start, as planned. If anything in the code folder or the line has changed since the dry run, A-S1 says so before 07:35. A-S1's check at 06:57:06 found nothing changed (the section at the top).
 
 **The advising session's message read at about 06:08 (Fri 4 Dec): the dry run and the review are accepted; the start stays held.**
 - Accepted: the dry run's exit 0, A1's live answer with n = 10, the deadline of 1555 min by rule 24, and the review's fixes made once. The search stays at the build of 05:14 and waits for the advising session's start line.
