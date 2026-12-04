@@ -1699,3 +1699,107 @@ def test_link_3_takes_the_forks_attempt_cases_and_an_earlier_d0_attempts_fold_fo
     line = fold_link(run)
     assert line["status"] == rc.FAIL and "fold: 1 return(s) folded" in line["details"], line
     assert any(d.startswith("unrecorded files in fork/outputs: fold_20261201T000000Z-0a0a0a") for d in line["details"])
+
+
+# -- open point 16 of STRUCTURE.md: item 3 takes A1's answer plus the launcher's outlet entries -----
+# (Haochen's word of 4 Dec, through the advising session's start word of 13:01.) The launcher adds
+# one upper_limit entry per outlet that D0 added at the end of A1's constraints and lists them in
+# agents/a1_outcome.json; variables.json must be A1's answer plus exactly those.
+
+OUTLET_ENTRY = {
+    "id": "outlet_V-9_vapour",
+    "kind": "outcome",
+    "type": "upper_limit",
+    "class": "measurable",
+    "read": {"object": "stream", "name": "S16", "member": "MolarFlow", "unit": "kgmole/h"},
+    "limit": {"value": 1e-4, "unit": "kgmole/h", "note": "a stand-in tau"},
+    "source": "a stand-in item",
+    "slack_scale": {"value": 1e-4, "unit": "kgmole/h", "from": "a stand-in"},
+}
+
+
+def outlet_record(tmp_path, *, listed, in_file):
+    """The run of record with ``listed`` as the launcher's entries in a1_outcome.json and
+    ``in_file`` at the end of variables.json's constraints; the paper ledger follows the
+    file's hash, so that only the outlet rule can fail item 3."""
+    record = Record(tmp_path)
+    # the names as the launcher writes them (the last test below holds them to its constants)
+    write_json(record.agents / "a1_outcome.json", {"source": "llm", "call_id": "a1-call", "outlet_entries": listed})
+    record.edit("variables.json", lambda d: d.update(constraints=[*d.get("constraints", []), *in_file]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    return record
+
+
+def test_item_3_takes_a1s_answer_with_exactly_the_launchers_outlet_entries(tmp_path):
+    """Failing first: item 3 required variables.json to equal A1's answer, so a run whose
+    launcher added the entry of an outlet that D0 added failed."""
+    result = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY]).check()
+    assert statuses(result)[3] == "pass", result["items"][2]
+    assert "1 outlet entries added by the launcher: ['outlet_V-9_vapour']" in details(result, 3)
+
+
+@pytest.mark.parametrize(
+    ("listed", "in_file", "words"),
+    [
+        ([], [OUTLET_ENTRY], "variables.json is not the output of the A1 record"),
+        ([OUTLET_ENTRY], [], "with the 1 outlet entries of a1_outcome.json"),
+        (
+            [OUTLET_ENTRY],
+            [{**OUTLET_ENTRY, "limit": {**OUTLET_ENTRY["limit"], "value": 1.0}}],
+            "with the 1 outlet entries of a1_outcome.json",
+        ),
+        ([{**OUTLET_ENTRY, "id": "x9"}], [], "outlet_entries is not a list of outlet entries"),
+    ],
+)
+def test_item_3_fails_any_other_difference_from_a1s_answer(tmp_path, listed, in_file, words):
+    result = outlet_record(tmp_path / "r", listed=listed, in_file=in_file).check()
+    assert statuses(result)[3] == "fail" and words in details(result, 3), details(result, 3)
+
+
+def test_item_3_fails_a_search_that_ran_with_no_outlet_entry_for_d0s_outlets(tmp_path):
+    """Failing first: item 3 did not read the launcher's ``outlet_check``, so a run of record
+    whose file held no entry for the outlets that D0 added passed."""
+    record = Record(tmp_path)
+    check = {"items": 1, "entries": [], "note": "the file holds no outlet entry"}
+    record.edit(
+        "run_manifest.json",
+        lambda d: d["invocations"][-1]["launcher"].update(outlet_check=check),
+    )
+    result = record.check()
+    assert statuses(result)[3] == "fail"
+    assert "the search ran with no outlet entry for the 1 outlets that D0 added" in details(result, 3)
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(outlet_check=None))
+    assert statuses(record.check())[3] == "pass"  # a bench base, or no outlet that D0 added
+
+
+def test_item_3_holds_the_outlet_entries_to_the_launchers_check(tmp_path):
+    """Failing first (A-S1's review of 4 Dec, the launcher, point 3): item 3 held the listed
+    entries only to their prefix, so an entry that the launcher's check never judged against
+    the outlets that D0 added and B3's tau passed. Now variables.json's outlet entries are
+    those of every launcher's ``outlet_check``, each with its tau."""
+    outlet, tau = OUTLET_ENTRY["id"], OUTLET_ENTRY["limit"]["value"]
+    record = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY])
+    for check, status in (
+        ({"items": 1, "entries": [outlet], "tau": {outlet: tau}}, "pass"),
+        ({"items": 1, "entries": ["outlet_V-9_other"], "tau": {"outlet_V-9_other": tau}}, "fail"),
+        ({"items": 1, "entries": [outlet], "tau": {outlet: 2 * tau}}, "fail"),
+    ):
+        record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(outlet_check=check))
+        result = record.check()
+        assert statuses(result)[3] == status, details(result, 3)
+        if status == "fail":
+            assert "the launcher's outlet_check does not hold variables.json's outlet entries" in details(result, 3)
+
+
+def test_item_3_names_the_launchers_files_and_keys():
+    from sketch2sim.optim import variables
+
+    from . import a_s1_helpers as h
+
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
+    assert rc.A1_OUTCOME == rs.A1_RECORD_FILE and rc.OUTLET_ENTRIES == rs.OUTLET_ENTRIES_KEY
+    assert rc.OUTLET_PREFIX == variables.OUTLET_PREFIX

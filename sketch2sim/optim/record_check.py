@@ -181,6 +181,14 @@ PIN_FILE = "model_pin.json"
 PIN_FORMAT = "b-s2-pin-1"
 RECORD_FORMAT = "b-s2-agent-record-1"
 A1_INPUT = "a1_input.json"
+A1_OUTCOME = "a1_outcome.json"
+"""The launcher's record of A1 (``run_search.A1_RECORD_FILE``): under :data:`OUTLET_ENTRIES`
+it holds the entries that the launcher added to A1's answer, one per outlet that D0 added
+(open point 16 of ``STRUCTURE.md``)."""
+OUTLET_ENTRIES = "outlet_entries"
+"""``run_search.OUTLET_ENTRIES_KEY``."""
+OUTLET_PREFIX = "outlet_"
+"""``variables.OUTLET_PREFIX``: the id of an outlet's entry begins with it."""
 AGENT_SUMMARY = "summary.json"
 A3_FILE = "a3_tradeoff.json"
 FRONT_FILE = "pareto_front.json"
@@ -663,18 +671,79 @@ def _item2(f: Folder, seams: Seams, git: Any) -> Result:
     return (FAIL, problems) if problems else (PASS, [f"{len(_named_calls(f))} call ids linked"])
 
 
+def _outlet_entries(f: Folder, problems: list[str]) -> list[Any]:
+    """The entries that the launcher added to A1's answer (:data:`OUTLET_ENTRIES` of
+    :data:`A1_OUTCOME`; none in a folder written before open point 16's check), each an
+    object whose id begins with :data:`OUTLET_PREFIX`."""
+    outcome = _json_or(f.agents / A1_OUTCOME, {})
+    added = outcome.get(OUTLET_ENTRIES) if isinstance(outcome, Mapping) else None
+    if added is None:
+        return []
+    wrong = not isinstance(added, list) or not all(
+        isinstance(e, Mapping) and str(e.get("id", "")).startswith(OUTLET_PREFIX) for e in added
+    )
+    if wrong:
+        problems.append(f"{A1_OUTCOME}: {OUTLET_ENTRIES} is not a list of outlet entries")
+        return []
+    return added
+
+
 def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     problems: list[str] = []
     path = f.run / "variables.json"
     data = _json(path)
+    added = _outlet_entries(f, problems)
     a1 = f.records_of("A1")
     if len(a1) != 1:
         problems.append(f"{len(a1)} A1 records, not one: A1 is called once per folder")
     else:
         if a1[0].get("source") != "llm":
             problems.append(f"the A1 record's source is {a1[0].get('source')!r}, not llm")
-        if a1[0].get("value") != data:
-            problems.append("variables.json is not the output of the A1 record")
+        # A1's answer, with the launcher's outlet entries at the end of its constraints
+        # (open point 16): exactly those, and nothing else, beyond A1's answer
+        expected = a1[0].get("value")
+        if added and isinstance(expected, Mapping):
+            held = expected.get("constraints")
+            expected = {**expected, "constraints": [*(held if isinstance(held, list) else []), *added]}
+        if expected != data:
+            problems.append(
+                "variables.json is not the output of the A1 record"
+                + (f" with the {len(added)} outlet entries of {A1_OUTCOME}" if added else "")
+            )
+    # the file's outlet entries are those that every launcher's outlet_check judged against
+    # the outlets that D0 added and B3's tau, each with its tau (A-S1's review of 4 Dec, point 3)
+    constraints = data.get("constraints")
+    in_file = {
+        str(c.get("id")): c
+        for c in (constraints if isinstance(constraints, list) else ())
+        if isinstance(c, Mapping) and str(c.get("id", "")).startswith(OUTLET_PREFIX)
+    }
+    limits = {
+        i: c["limit"].get("value") if isinstance(c.get("limit"), Mapping) else None
+        for i, c in in_file.items()
+    }
+    for launcher in f.launchers:
+        check = launcher.get("outlet_check")
+        if not isinstance(check, Mapping):
+            continue
+        entries = check.get("entries")
+        if check.get("items") and not entries:
+            problems.append(
+                f"the search ran with no outlet entry for the {check.get('items')} outlets "
+                "that D0 added (the launcher's outlet_check)"
+            )
+        elif entries:
+            tau = check.get("tau")
+            if (
+                not isinstance(entries, list)
+                or set(map(str, entries)) != set(in_file)
+                or not isinstance(tau, Mapping)
+                or any(tau.get(i) != value for i, value in limits.items())
+            ):
+                problems.append(
+                    "the launcher's outlet_check does not hold variables.json's outlet "
+                    f"entries with their tau: {entries!r}, {tau!r}"
+                )
     digest = _sha256(path)
     papers = {line.get("variables_sha256") for line in _lines(f.search / paper_log.PAPER_LEDGER)}
     if papers != {digest}:
@@ -695,7 +764,10 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     }
     if not held <= still:
         problems.append(f"held in the skeleton but not held now: {sorted(held - still)}")
-    return (FAIL, problems) if problems else (PASS, [f"{len(held)} held variables still held"])
+    passed = [f"{len(held)} held variables still held"]
+    if added:
+        passed.append(f"{len(added)} outlet entries added by the launcher: {[e.get('id') for e in added]}")
+    return (FAIL, problems) if problems else (PASS, passed)
 
 
 def _item4(f: Folder, seams: Seams, git: Any) -> Result:

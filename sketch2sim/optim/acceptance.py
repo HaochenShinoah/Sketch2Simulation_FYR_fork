@@ -66,6 +66,7 @@ __all__ = [
     "CaseReader",
     "ChainInputs",
     "Line",
+    "OutletPlace",
     "Places",
     "Reading",
     "check_claim",
@@ -74,15 +75,19 @@ __all__ = [
     "d0_reads",
     "find_inputs",
     "judge",
+    "outlet_flows",
+    "outlet_places",
     "places_from",
     "read_key",
     "render",
 ]
 
 FORMAT = "s2s-acceptance-1"
-CHECKER_VERSION = "a-s1-acceptance-2"
-"""2 since amendment 23, R6: the claim's energy streams and extra reads are compared with the
-D0 record (``ACCEPTANCE.md``, section 8, entry 7); 1 judged P10-1 to P10-3 without them."""
+CHECKER_VERSION = "a-s1-acceptance-3"
+"""3 since open point 16 of ``STRUCTURE.md`` (Haochen's word of 4 Dec): B3 also judges the
+no-flow term of each outlet that D0 added and records both flows and tau. 2 since amendment
+23, R6: the claim's energy streams and extra reads are compared with the D0 record
+(``ACCEPTANCE.md``, section 8, entry 7); 1 judged P10-1 to P10-3 without them."""
 
 EXIT_ACCEPTED = 0
 EXIT_REFUSED = 2
@@ -340,6 +345,22 @@ class UnitPlace:
 
 
 @dataclass(frozen=True)
+class OutletPlace:
+    """An outlet that D0 added (a ``completion.add_outlets`` item of the D0 record) and its
+    no-flow term, which B3 judges at the base case (open point 16 of ``STRUCTURE.md``)."""
+
+    term: str
+    """the term's id, e.g. ``V-101:VapourProduct:no_flow``"""
+    unit_id: str
+    outlet: str
+    """the added outlet's HYSYS name: the stream of the term's ``read``"""
+    drawn: str
+    """the drawn outlet's HYSYS name: the stream of the tolerance's ``of``"""
+    factor: float
+    """tau = factor x |the drawn outlet's flow|"""
+
+
+@dataclass(frozen=True)
 class Places:
     units: tuple[UnitPlace, ...]
     columns: tuple[ColumnPlace, ...]
@@ -373,6 +394,9 @@ class Places:
     reads: tuple[tuple[Any, ...], ...] = ()
     """the D0 record's read terms (:func:`d0_reads`): the claim's ``extra_reads``
     (amendment 23, R6 (c))"""
+    outlets: tuple[OutletPlace, ...] = ()
+    """the outlets that D0 added, with their no-flow terms (:func:`outlet_places`): B3
+    reads both flows of each and judges the term"""
 
 
 def is_reactor_type(kind: Any) -> bool:
@@ -462,6 +486,92 @@ def d0_reads(d0_record: Mapping[str, Any]) -> tuple[tuple[Any, ...], ...]:
                     if key is not None and key not in found:
                         found.append(key)
     return tuple(found)
+
+
+OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
+"""(object, member, unit) of both reads of an added outlet's no-flow term: the outlet's
+flow and the drawn outlet's (``completion.AddedOutlet.invariant``; ``variables.OUTLET_READ``)."""
+
+
+def _outlet_flow_read(read: Any) -> str | None:
+    """The stream's name when ``read`` reads a stream's whole ``MolarFlow`` in kgmole/h (no
+    ``components``, as ``variables`` holds it); None otherwise."""
+    if not isinstance(read, Mapping) or read.get("components") is not None:
+        return None
+    if (read.get("object"), read.get("member"), read.get("unit")) != OUTLET_FLOW:
+        return None
+    name = read.get("name")
+    return name if isinstance(name, str) and name else None
+
+
+def _finite_above_zero(value: Any) -> bool:
+    """Whether a value is a finite number above 0 (a bool is not one, nor an integer too
+    large for a float)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value)) and value > 0
+    except OverflowError:
+        return False
+
+
+def outlet_places(d0_record: Mapping[str, Any]) -> tuple[tuple[OutletPlace, ...], tuple[str, ...]]:
+    """The outlets that D0 added, from the D0 record's ``completion.add_outlets`` items
+    (open point 16 of ``STRUCTURE.md``), and the problems of the items that B3 cannot
+    judge. Each item has exactly one term of kind ``read`` and form ``zero`` whose ``when``
+    holds ``every_point`` (the term that ``variables.outlet_entry`` writes the search's
+    entry from): it has an id, its ``read`` is the outlet's ``MolarFlow`` in kgmole/h, and
+    its tolerance is relative, with a finite factor above 0, to the ``MolarFlow`` in
+    kgmole/h of the drawn outlet (the ``of``). An item that breaks this is a problem of B3,
+    so the case is not accepted (exit 13)."""
+    completion = d0_record.get("completion") if isinstance(d0_record, Mapping) else None
+    items = completion.get("add_outlets") if isinstance(completion, Mapping) else None
+    if items is None:
+        return (), ()
+    if not isinstance(items, list):
+        return (), ("the D0 record's completion.add_outlets is not a list",)
+    found: list[OutletPlace] = []
+    problems: list[str] = []
+    for i, item in enumerate(items):
+        if not isinstance(item, Mapping):
+            problems.append(f"add_outlets.{i}: not an object")
+            continue
+        label = f"add_outlets.{i} ({item.get('unit_id')}:{item.get('port')})"
+        terms = item.get("invariant")
+        flows = [
+            t
+            for t in (terms if isinstance(terms, list) else ())
+            if isinstance(t, Mapping)
+            and t.get("kind") == "read"
+            and t.get("form") == "zero"
+            and isinstance(t.get("when"), (list, tuple))
+            and "every_point" in t["when"]
+        ]
+        if len(flows) != 1:
+            problems.append(
+                f"{label}: {len(flows)} no-flow terms (kind read, form zero, when every_point), not one"
+            )
+            continue
+        term = flows[0]
+        outlet = _outlet_flow_read(term.get("read"))
+        tolerance = term.get("tolerance")
+        relative = isinstance(tolerance, Mapping) and tolerance.get("rule") == "relative"
+        drawn = _outlet_flow_read(tolerance.get("of")) if relative else None
+        factor = tolerance.get("factor") if relative else None
+        wrong = []
+        if not (isinstance(term.get("id"), str) and term["id"]):
+            wrong.append("it has no id")
+        if outlet is None or outlet != item.get("hysys_name"):
+            wrong.append("its read is not the added outlet's MolarFlow in kgmole/h")
+        if drawn is None:
+            wrong.append("its tolerance is not relative to a stream's MolarFlow in kgmole/h")
+        if not _finite_above_zero(factor):
+            wrong.append(f"its factor {factor!r} is not a finite number above 0")
+        if wrong:
+            problems.append(f"{label}: the term {term.get('id')!r}: " + "; ".join(wrong))
+            continue
+        found.append(OutletPlace(str(term.get("id")), str(item.get("unit_id")), outlet, drawn, float(factor)))
+    return tuple(found), tuple(problems)
 
 
 def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answers: Mapping[str, Any]) -> Places:
@@ -565,6 +675,8 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
             heater_energy[name] = own[0] if len(own) == 1 else None
         elif kind in MOVER_TYPES and feeds and outs:
             movers.append((name, kind, feeds[0], outs[0]))
+    outlets, outlet_problems = outlet_places(d0_record)
+    problems["B3"].extend(outlet_problems)
     return Places(
         units=tuple(units),
         columns=tuple(columns),
@@ -585,6 +697,7 @@ def places_from(d0_record: Mapping[str, Any], unit_view: Mapping[str, Any], answ
         heater_energy=heater_energy,
         has_reaction=any(is_reactor_type(op.get("type")) for op in operations.values()),
         reads=d0_reads(d0_record),
+        outlets=outlets,
     )
 
 
@@ -973,16 +1086,77 @@ def line_b3(reading: Reading, places: Places) -> Line:
             elif got != kind:
                 missing.append(f"{unit.unit_id}: {name!r} is a {got}, not a {kind}")
     problems += missing
-    return Line(
-        "B3",
-        not problems,
-        {
-            "units": len(places.units),
-            "operations": len(reading.operations),
-            "removed_by_d0": list(places.removed_units),
-        },
-        "; ".join(problems) or "every unit of the fork record is present",
-    )
+    outlets, outlet_problems = outlet_flows(reading, places)
+    problems += outlet_problems
+    read: dict[str, Any] = {
+        "units": len(places.units),
+        "operations": len(reading.operations),
+        "removed_by_d0": list(places.removed_units),
+    }
+    passed_text = "every unit of the fork record is present"
+    if places.outlets:
+        read["outlets"] = outlets
+        passed_text += "; every outlet that D0 added flows within tau"
+    return Line("B3", not problems, read, "; ".join(problems) or passed_text)
+
+
+def _known_flow(reading: Reading, stream: str) -> float | None:
+    """A stream's ``MolarFlow`` in kgmole/h as a finite number, or None when it is not
+    known, is HYSYS's empty value (-32767) or is no finite number."""
+    known, value = _value(reading, stream, "MolarFlow")
+    if not known or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    value = float(value)
+    return None if not math.isfinite(value) or gate.is_sentinel(value) else value
+
+
+def outlet_flows(reading: Reading, places: Places) -> tuple[list[dict[str, Any]], list[str]]:
+    """B3's judgement of each outlet that D0 added (open point 16 of ``STRUCTURE.md``):
+    tau = the term's factor x |the drawn outlet's flow|, both flows in kgmole/h, and the
+    term passes when |the added outlet's flow| <= tau (its form ``zero``, as
+    ``basis_check.check_term`` judges it). The term fails when either flow is unknown
+    (not known, or -32767) or when tau is not above 0 (the drawn outlet does not flow):
+    tau is then not formed, as ``variables.outlet_tolerance`` refuses it for the search.
+    Returns the record of each outlet (B3's ``read``; the search's tau comes from it) and
+    the problems."""
+    record: list[dict[str, Any]] = []
+    problems: list[str] = []
+    for place in places.outlets:
+        flow, drawn = _known_flow(reading, place.outlet), _known_flow(reading, place.drawn)
+        tau: float | None = None
+        wrong = []
+        if drawn is None:
+            wrong.append(f"the drawn outlet {place.drawn!r} has no known flow, so tau is not formed")
+        else:
+            tau = place.factor * abs(drawn)
+            if not (math.isfinite(tau) and tau > 0):
+                wrong.append(
+                    f"tau = {place.factor!r} x |{drawn!r}| kgmole/h is not above 0: the drawn "
+                    f"outlet {place.drawn!r} does not flow"
+                )
+                tau = None
+        if flow is None:
+            wrong.append(f"the flow of {place.outlet!r} is not known")
+        elif tau is not None and abs(flow) > tau:
+            wrong.append(
+                f"{place.outlet!r} flows {flow!r} kgmole/h, above tau = {tau!r} kgmole/h "
+                f"({place.factor!r} x |{drawn!r}| of {place.drawn!r})"
+            )
+        record.append(
+            {
+                "term": place.term,
+                "outlet": place.outlet,
+                "flow": flow,
+                "drawn": place.drawn,
+                "drawn_flow": drawn,
+                "factor": place.factor,
+                "tau": tau,
+                "unit": OUTLET_FLOW[2],
+                "passed": not wrong,
+            }
+        )
+        problems += [f"{place.term}: {w}" for w in wrong]
+    return record, problems
 
 
 def line_b4(reading: Reading, places: Places) -> Line:
@@ -1521,6 +1695,8 @@ class LiveReader:
             wanted |= {s for c in places.columns for s in c.products}
             wanted |= {s for h in places.heaters for s in h[2:4] if s}
             wanted |= {s for m in places.movers for s in m[2:4]}
+            # B3: both flows of each outlet that D0 added (open point 16)
+            wanted |= {s for o in places.outlets for s in (o.outlet, o.drawn)}
             for name in sorted(wanted):
                 reading.streams[name] = self._stream(name) if name in streams else _absent_stream()
             for recycle in places.recycles:
