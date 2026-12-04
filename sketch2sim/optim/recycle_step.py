@@ -6,9 +6,11 @@ estimate (temperature, pressure, molar flow, composition) or answers ``cold_seed
 step derives the estimate by the rule :func:`cold_seed` from the inlets that the flowsheet itself holds ("seed without
 an estimate"). Mode ``close`` activates one Recycle: its settings under a hold (the cap ``max_iterations``, the
 call's or else the row RECYCLE-CAP-DEFAULT of step_defaults.csv; the six sensitivities only when given, else HYSYS's
-own, read and logged), ``IsIgnored`` false, one release under the block's deadline, the wait until the solver is
-idle, a test of every column (one more run of a column that is not converged), then the readings. A closure that ends unconverged or at its cap is a result, not an
-error: the chain decides.
+own, read and logged), ``IsIgnored`` false, one release, the wait until the solver is idle, a test of every column
+(one more run of a column that is not converged), then the readings. HYSYS may make as many passes of the loop's units
+as the cap inside that one release, so the release, the wait and a column's run before the readings have a deadline
+that grows with the cap (:func:`recycle_release_deadline`). A closure that ends unconverged or at its cap is a result,
+not an error: the chain decides.
 
 The loop test (:func:`loop_through_column`, :func:`closing_order`) tells from the D0 record's connections whether a
 Recycle's loop passes through a column, so that the builder closes the loops without a column before the column's
@@ -24,7 +26,8 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from .reaction_step import (
@@ -75,6 +78,13 @@ SEED_FRACTION_ROW = "RECYCLE-SEED-FRACTION"
 CAP_DEFAULT_ROW = "RECYCLE-CAP-DEFAULT"
 """The row of step_defaults.csv that gives the cap written by mode ``close`` when the call gives no ``max_iterations``
 (origin DEFAULT): a safety net under rule 24, not HYSYS's own cap of a new Recycle (amendment 22, 22.4, item 11)."""
+PASS_ROW = "RECYCLE-PASS-S"
+"""The row of step_defaults.csv that gives the seconds one pass of a Recycle's loop may take where the run has
+measured none (:func:`recycle_release_deadline`)."""
+PASS_MARGIN_ROW = "RECYCLE-PASS-MARGIN"
+"""The row of step_defaults.csv that gives the margin on a measured pass of the loop's units (rule 24)."""
+DEADLINE_RULE = "recycle_step.recycle_release_deadline"
+"""The ``rule`` of the deadline of a release while a Recycle iterates (a close record's ``release_deadline``)."""
 
 
 class RecycleStepError(ValueError):
@@ -232,7 +242,8 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
     optional) or to the answer ``cold_seed`` (the step derives the estimate: :func:`cold_seed`). Mode ``close``:
     ``recycle`` (one Recycle id), ``max_iterations`` (a whole number inside the rows RECYCLE-CAP-MIN and
     RECYCLE-CAP-MAX) and ``sensitivity`` (one number for all six, or a mapping by name), both optional; with no
-    ``max_iterations`` the row RECYCLE-CAP-DEFAULT must be a whole number inside the same rows."""
+    ``max_iterations`` the row RECYCLE-CAP-DEFAULT must be a whole number inside the same rows; the rows
+    RECYCLE-PASS-S and RECYCLE-PASS-MARGIN must hold the numbers of :func:`recycle_release_deadline`."""
     if mode not in MODES:
         return [f"mode {mode!r} is not one of {MODES}"]
     if not isinstance(params, Mapping):
@@ -274,6 +285,10 @@ def check_params(mode: str, params: Mapping[str, Any], d0_record: Mapping[str, A
             _default_cap(rows)
         except RecycleStepError as error:
             problems += error.problems
+    try:
+        _pass_rows(rows)
+    except RecycleStepError as error:
+        problems += error.problems
     sensitivity = params.get("sensitivity")
     if sensitivity is not None:
         values = sensitivity if isinstance(sensitivity, Mapping) else {key: sensitivity for key, _, _ in SENSITIVITIES}
@@ -407,6 +422,58 @@ def _default_cap(rows: Mapping[str, Mapping[str, str]]) -> int:
         raise RecycleStepError(f"step_defaults.csv row {CAP_DEFAULT_ROW}: {cap!r} is not a whole number from {low:g} "
                                f"to {high:g}")
     return int(cap)
+
+
+def _pass_rows(rows: Mapping[str, Mapping[str, str]]) -> tuple[float, float]:
+    """The rows RECYCLE-PASS-S (seconds above 0) and RECYCLE-PASS-MARGIN (at least 1); a named stop where they hold no
+    such number."""
+    try:
+        per_pass, margin = (float(rows[row]["value"]) for row in (PASS_ROW, PASS_MARGIN_ROW))
+    except (KeyError, TypeError, ValueError) as error:
+        raise RecycleStepError(f"step_defaults.csv rows {PASS_ROW} and {PASS_MARGIN_ROW}: no number, or no row "
+                               f"({type(error).__name__})") from error
+    problems = []
+    if not (math.isfinite(per_pass) and per_pass > 0):
+        problems.append(f"step_defaults.csv row {PASS_ROW}: {per_pass!r} is not a number of seconds above 0")
+    if not (math.isfinite(margin) and margin >= 1):
+        problems.append(f"step_defaults.csv row {PASS_MARGIN_ROW}: {margin!r} is not a number of at least 1")
+    if problems:
+        raise RecycleStepError(*problems)
+    return per_pass, margin
+
+
+def recycle_release_deadline(cap: float, *, pass_s: float | None = None,
+                             defaults: Mapping[str, Mapping[str, str]] | None = None) -> dict[str, Any]:
+    """The deadline of a release while a Recycle iterates: its close, and any later release, wait or column run
+    before it has converged or stopped. HYSYS may make up to ``cap`` passes of the loop's units inside one release, so
+    the deadline is the cap times the seconds one pass may take: the row RECYCLE-PASS-S, or, where the run has measured
+    a pass of the units inside the loop (``pass_s``: the seconds of the last release that solved them, the column and
+    the beds), RECYCLE-PASS-MARGIN times that measure where that is longer (rule 24). Reads nothing of HYSYS, so a
+    caller's clock check can count the release before it starts. Returns ``seconds``, ``per_pass_s``, ``cap``,
+    ``pass_s`` and ``rule``."""
+    per_pass, margin = _pass_rows(load_defaults() if defaults is None else defaults)
+    if pass_s is not None:
+        per_pass = max(per_pass, margin * float(pass_s))
+    return {"seconds": float(cap) * per_pass, "per_pass_s": per_pass, "cap": float(cap), "pass_s": pass_s,
+            "rule": DEADLINE_RULE}
+
+
+@contextmanager
+def _deadline(block: Any, seconds: float) -> Iterator[dict[str, Any]]:
+    """The door's release deadline raised to ``seconds`` for the releases and waits inside, never lowered, and set
+    back after, also after an error. The door's block reads that deadline at each release and wait
+    (``block.door.release_deadline_s``, B-S1's ``spec_loop/writer.py``); a block without one keeps its own deadline
+    (``applied`` false)."""
+    door = getattr(block, "door", None)
+    before = getattr(door, "release_deadline_s", None)
+    if not _finite(before):
+        yield {"door_s": None, "in_effect_s": None, "applied": False}
+        return
+    door.release_deadline_s = max(float(before), seconds)
+    try:
+        yield {"door_s": before, "in_effect_s": door.release_deadline_s, "applied": True}
+    finally:
+        door.release_deadline_s = before
 
 
 def _downstream_of_estimates(ops: Mapping[str, Mapping[str, Any]], places: Mapping[str, Mapping[str, str]]) -> set[str]:
@@ -677,18 +744,23 @@ def seed(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
 
 def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *,
           defaults: Mapping[str, Mapping[str, str]] | None = None,
-          clock: Callable[[], float] = time.monotonic) -> dict[str, Any]:
+          clock: Callable[[], float] = time.monotonic, pass_s: float | None = None) -> dict[str, Any]:
     """Mode ``close`` for one Recycle (D1's blocks ``recycle_settings`` and ``close``). The Recycle must read
     ``IsIgnored`` true at the start. Under one hold: the given sensitivities written and read back (the rest read and
     logged), the cap written and read back (the given one, origin ``repair``; else the row RECYCLE-CAP-DEFAULT, origin
-    ``DEFAULT``; the cap read before is logged), ``IsIgnored`` false and read back; one release under the block's
-    deadline; the wait until the solver is idle; every column tested (one more run of a column that is not converged); then the Recycle's
-    ``RecycleConvergence``, ``IterationNumberValue`` and ``MaximumIterationsValue`` read, and every other Recycle's
-    state. ``ok`` says the step ran; ``result.state`` says how the Recycle closed."""
+    ``DEFAULT``; the cap read before is logged), ``IsIgnored`` false and read back; one release; the
+    wait until the solver is idle; every column tested (one more run of a column that is not converged); then the
+    Recycle's ``RecycleConvergence``, ``IterationNumberValue`` and ``MaximumIterationsValue`` read, and every other
+    Recycle's state. ``ok`` says the step ran; ``result.state`` says how the Recycle closed. The release, the wait and
+    each column's run and wait run under the deadline of :func:`recycle_release_deadline` for the cap written
+    (``pass_s``: the caller's measure of one pass of the loop's units, else the row), never under less than the door's
+    own; the record's ``release_deadline`` says which deadline was in effect, also after an error."""
     begun = clock()
     record = _record("close", params)
     rows = load_defaults() if defaults is None else defaults
     problems = check_params("close", params, d0_record, defaults=rows)
+    if pass_s is not None and not (_finite(pass_s) and pass_s > 0):
+        problems.append(f"pass_s: {pass_s!r} is not a number of seconds above 0")
     if problems:
         record["error"] = {"class": "refused", "problems": problems, "fatal": False, "case_changed": False}
         record["seconds"] = round(clock() - begun, 6)
@@ -724,23 +796,29 @@ def close(block: Any, d0_record: Mapping[str, Any], params: Mapping[str, Any], *
             settings["max_iterations"] = io.put(op, "MaximumIterationsValue", float(_default_cap(rows)),
                                                 label="recycle.MaximumIterationsValue.put", source="DEFAULT",
                                                 ref=f"step_defaults.csv:{CAP_DEFAULT_ROW}", name=name)
+        # the deadline for the cap written: HYSYS may make that many passes of the loop's units inside the release
+        deadline = record["release_deadline"] = recycle_release_deadline(settings["max_iterations"], pass_s=pass_s,
+                                                                         defaults=rows)
         io.activated = True  # from here an error leaves the Recycle possibly active: the record says so
         io.put(op, "IsIgnored", False, label="recycle.IsIgnored.put", source="repair", ref=f"recycle:{uid}", name=name)
-        release = io.release()
-        idle = block.wait_idle()
-        tested: dict[str, Any] = {}
-        for column in columns(d0_record):
-            cop = io.operation(column)
-            cf = io.call("column.ColumnFlowsheet.get", lambda c=cop: c.ColumnFlowsheet, name=column)
-            converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
-            runs = 0
-            idle_after_run = None
-            if not converged:
-                io.call("column_flowsheet.Run.call.2", lambda f=cf: f.Run(), name=column)
-                runs = 1
-                idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
+        with _deadline(block, deadline["seconds"]) as in_effect:
+            deadline.update(in_effect)
+            release = io.release()
+            idle = block.wait_idle()
+            tested: dict[str, Any] = {}
+            for column in columns(d0_record):
+                cop = io.operation(column)
+                cf = io.call("column.ColumnFlowsheet.get", lambda c=cop: c.ColumnFlowsheet, name=column)
                 converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged, name=column))
-            tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run}
+                runs = 0
+                idle_after_run = None
+                if not converged:  # the run may start the Recycle's passes again: under the same deadline
+                    io.call("column_flowsheet.Run.call.2", lambda f=cf: f.Run(), name=column)
+                    runs = 1
+                    idle_after_run = block.wait_idle()  # the solve the run starts downstream ends before the readings
+                    converged = bool(io.call("column_flowsheet.CfsConverged.get", lambda f=cf: f.CfsConverged,
+                                             name=column))
+                tested[column] = {"converged": converged, "runs": runs, "idle_after_run": idle_after_run}
         end = io.recycle_state(op, name)
         iterations = _known(_unpack(io.call("recycle.IterationNumberValue.get", lambda: op.IterationNumberValue, name=name)))
         cap = _known(_unpack(io.call("recycle.MaximumIterationsValue.get", lambda: op.MaximumIterationsValue, name=name)))
