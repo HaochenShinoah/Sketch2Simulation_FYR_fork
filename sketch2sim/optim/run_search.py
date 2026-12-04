@@ -3340,11 +3340,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     def record_base_slacks(row: Mapping[str, Any]) -> None:
         """Amendment 121, change 4: the base row's slack of each entry that judges an
         applied limit of the sheet, into this invocation's launcher record, and one line
-        where the base row is past one; the search goes on, whatever happens here."""
-        updated, lines = sheet_base_slacks(sheet_record, row)
-        for line in lines:
-            echo(line)
+        where the base row is past one; the search goes on, whatever happens here (the
+        readers' a1_limits-8: an error of the slacks' own reading is caught too)."""
         try:
+            updated, lines = sheet_base_slacks(sheet_record, row)
+            for line in lines:
+                echo(line)
             manifest = folder.read_manifest() or {}
             entry = next(
                 (
@@ -3359,9 +3360,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 folder.update_invocation(
                     launcher={**launcher, SHEET_LIMITS_KEY: updated}
                 )
-        except (OSError, ValueError, RunFolderError) as error:
+        except Exception as error:  # noqa: BLE001 - the search goes on whatever happens here
             echo(
-                f"the base row's slack at the sheet's limits could not be recorded: {error}"
+                f"the base row's slack at the sheet's limits could not be recorded: "
+                f"{type(error).__name__}: {error}"
             )
 
     def after_base(row: Mapping[str, Any], *, served: bool = False) -> None:
