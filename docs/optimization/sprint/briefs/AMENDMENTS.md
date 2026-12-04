@@ -6499,3 +6499,50 @@ Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/
 ### 84.5 Usage
 
 72 per cent of the week at 09:37 (70 at 09:10). The guard of `TIMELINE.md`, section 3, point 6, stands as written: from 88 per cent C-R, P-S1 and A-S2 pause at a step boundary; from 92 per cent every session pauses with its RESUME block written. At the present rate 88 per cent comes at about noon. Every session keeps its RESUME block current.
+
+## 85. Friday 4 December, 10:02: THE FOURTH TRY OF WHOLE cs4 RUNS SINCE 09:42:30; MY READERS ON THE NIGHT BUILD 9824c1c: NO BLOCKER, THE RAMP MAKES NO FALSE PASS; A FIFTH TRY MAY START FROM 9824c1c RIGHT AFTER THE FOURTH, TO READ THE RAMP; FIVE ORDERS FOR B-S1 FOR THE BUILD AFTER (THE RAMP MUST NEVER BE SKIPPED SILENTLY); R-S1'S (q1) IS PUSHED (f2d784c) AND RULED ON; THE BENCH RESUME HAS MY START WORD
+
+Written by the advising session on machine A. Sources: B-S1's note at cd9992f7; two readers of mine with a skeptic each on 9824c1c against cb9f1fd (read only, code as git objects, the third try's committed log); R-S1's note at f2d784c; A-S1's messages of about 09:50. No page of rules changes. `RULES.md` wins over this amendment. The rulings are mine of this morning; Haochen may take any of them back.
+
+### 85.1 The fourth try, and a fifth try from 9824c1c
+
+1. B-S1 started the fourth try at 09:42:30 from cb9f1fd, on the runner's entry read at 09:41:42 (81.1, item 4). (p1) to (p3) of 82.4 are committed on B-S1's own branch, tested before the start and under one review.
+2. A FIFTH TRY MAY START FROM 9824c1c WITHOUT A FURTHER AMENDMENT (the exception of amendment 54, as in 81.1, item 4) when all three hold:
+   - the fourth try has ended and the short form of its first reading stands in B-S1's note (the part reached, the stop's name, the release seconds of 82.2, item 2);
+   - the suite runner's entry on 9824c1c is complete and names no failed and no erring test beyond its entry on da2e270;
+   - no later amendment holds it.
+3. Its purpose is the reading of the ramp at `column_final` and of every part after it. It lacks (q1), so an end at the close of the Recycle through the column, on the release deadline, is expected and is no fault of the try. The try is also the first reading of the ramp's unprobed read (85.3, (r2)): B-S1 writes whether the ramp ran or was skipped, the goal it read, and each step's goal and outcome.
+4. B-S1 may leave this try out where the fourth try's reading shows that it would teach nothing new, and says why in one line. A "solved" counts only with the four readings of 82.3.
+5. The try after it starts from the next night build (85.5), which holds (q1), on an amendment.
+
+### 85.2 What my readers found in 9824c1c
+
+1. No blocker. Both verdicts: go with risks.
+2. The ramp makes no false pass. It reads the purity that the converged start state gives, switches to the final pair at that goal after checking that the pair is active, then moves the goal to the sheet's in four geometric steps. A step that fails is a true named stop and opens the free rounds. `pass_column` and the new `column_holds` test the purity goal against the sheet's in every part after `column_final`: of the paths of 82.2, the column left on its start pair and the builder's write to the goal's slot are largely closed by 9824c1c itself, and a reset to an early checkpoint now ends in a stall, not in a pass.
+3. R-S1's six commits change nothing in what the seven parts that passed do on the bench: one reaction, two beds, the base component far above the trace at both inlets, the same seeds.
+4. Forecast for a try from 9824c1c. `column_final`: the switch converges; the four steps pass if the sheet's purity can be reached with the reflux ratio and the condenser temperature of the start state; otherwise `purity_ramp_stopped` names the step, and the builder needs a call with half both and other start goals. The close of the Recycle through the column: the likely end. `reaction_closed`, if reached: several passes, the wall deadline is the likely end.
+
+### 85.3 Orders for B-S1, for the build after the next one (small pieces; one review for the set; after (p1) to (p3))
+
+- (r1), confirmed by the skeptic, the weightiest. When a step of the ramp fails, the last converged goal is written back and run once; where that run does not converge, the stop carries no `case_changed`, so no reset follows, the next call of the final half finds the column not converged, skips the ramp and jumps to the sheet's goal in one run: the third try's loop. Ordered: such a stop carries `case_changed` true, so that the free round resets to the part's checkpoint; and a call of the final half on a column that is not converged is refused by a true name that says to run both halves. One sentence each in the step's help and in `builder.md`.
+- (r2). The ramp's first number is a read of the purity specification while it is inactive, and that read has never been probed on HYSYS. Where it is unknown or out of range the ramp is skipped silently. Ordered: where that read is unknown, out of range or away from the product stream's fraction of the same component by more than the pass test's tolerance, the ramp starts from the stream's fraction; where neither is known, the fixed action fails its part by a true name. The ramp is never skipped silently. The first reading of a try from 9824c1c gives the probe.
+- (r3). A call of the final half on a column that already holds the final pair at the sheet's goal, within the pass test's tolerance, makes no step of the ramp.
+- (r4). A bed that is met by a rule other than "in its band" must be seen outside the step's own record: the detail of the reaction parts' test (the log's `pass_test` line) names each such bed with its search end, its reason and its conversion, and at `reaction_resize` the beds that are out of their band after the pass; the bed view of the builder shows `short_of_band` and `trial_budget` (the order of amendment 79, still open); `loop_result.json` lists the same beds, so that the report states them. Nobody later in the chain judges a bed, so a bed met short of its band is a stated deviation and never a hidden one.
+- (r5). The test of `reaction_closed` reads only `met`. Ordered: it also requires at least one bed where the D0 record names a reactor, and no bed unsolved.
+- May follow: a failed step of the ramp is halved a few times before the stop (a new defaults row); the ramp's releases inside a closed loop take the deadline of 85.4; the help text of `trial_budget` says that a budget below three is raised.
+
+### 85.4 R-S1's (q1) is pushed (f2d784c: code 134ba29 and its review's fix fa08727; tested on machine A before the hold)
+
+1. What it does: in mode `close` every release and wait stands under a deadline of the Recycle's cap times the seconds one pass may take (a new row, 10 s; with a measured pass, three times the measure where that is longer). The default cap gives 300 s in place of 120 s. It goes into the next night build.
+2. The row's value stays as R-S1 set it until a try gives a measured pass.
+3. The call sites are B-S1's, as R-S1's note lists them, in this order: the measured pass handed to the close (`step_calls.py`); the column's own fixed deadline while a Recycle iterates (`column_step.py`); the change of a cap in the free rounds; the clock check before a fixed action; the closed-loop trials of the reaction step, which B-S1 wraps with the raised deadline for the sum of the caps of the Recycles that iterate. R-S1 changes nothing in `reaction_step.py` for the last one.
+4. R-S1's proposal that a release that runs out fails its part by a true name, with a new HYSYS started from the last checkpoint, is not ordered now. I decide it at the first reading of a try that reaches the close with (q1).
+5. For R-S1, in this order: (q2); `met` is never true for an empty list of beds (a named stop; with (r5)); a row that caps a bed's volume at a multiple of its first volume, with a named search end (today a slow bed can be met in its band at an absurd volume, which then goes into the cost); the reason `conversion_levelling_off` either requires a real plateau or gets a neutral name; the fresh feed that a walk upstream chose is named in the log; the six commits described in R-S1's note.
+6. Limits that my readers found and that go to Haochen for the page of limits: the reaction step takes exactly one reactor (a drawing with two reactors stops by a true name); a reactant that reaches the first bed only as a trace stops by a true name; a bed is sized by its exit temperature alone.
+
+### 85.5 The bench resume, the hold on pytest, the next build
+
+1. My start word went to A-S1 at 09:50 with three conditions: the one review of its resume script is in, the checked copy of the folder as it ended is made, and Haochen has not said no. A-S3, R-S1 and B-S2 were told at 09:52 to start no pytest on machine A until A-S1's marker has come and gone.
+2. A-S1 offers the labels of the failed regions for the report in its own files (about three hours; two without the report's section). Not ordered: it changes what the report holds, so it is Haochen's with the choice of the cure (84.4).
+3. The next night build is cut at about 10:25 from 9824c1c with (q1) and every head pushed by then, so that the suite runner takes it right after its round on 9824c1c.
+4. My full suite of e72795e on machine A (09:17:02 to 10:00:40): 10826 passed, 24 failed, 6 skipped. The 24 are the same test names as in my suite of da2e270 (10759 passed, 24 failed, 6 skipped): no new failure, none gone, 67 tests more and all of them passed; no file changed in the folder. So e72795e (cb9f1fd with A-S1's proposal (A) and B-S2's six points), which had no round on machine C, is read on machine A.
