@@ -7248,3 +7248,28 @@ Haochen reset the usage of machine A's account at about 14:20; I read 0 per cent
 1. From b19600a, 14:13:10 to 14:18:36, exit 0: every stage passed, level L2, accepted and searchable; the loop solved at round 0 with 2 of its 40 model calls; 5.4 minutes for the chain. This is C-R's report; I copy the line of part P18 into `PARTS.md` when I have read the files that C-R names.
 2. The suite runner is free again by its own page's rule (102.4, item 2): it takes the next head when it comes, and f44200a if nothing newer stands at 15:30.
 3. C-R's next: the code orders of 96.6 and of 100.2, item 2; then the short search of 96.7 at a time when no build waits for the runner; and its answers to the questions of 99.4 and 100.2 (a chain base with an added outlet; the other chain numbers; where attempts are counted).
+
+## 105. Friday 4 December, 14:36: HAOCHEN'S WORD: THE EXCEPTION OF `TIMELINE.md`, SECTION 5, POINT 6, GOES ON FOR NOW, ON SATURDAY AND SUNDAY TOO; THE REHEARSAL AND cs4'S RUN OF RECORD CARRY A4'S CAPS OF `RULES.md` (30 CALLS, 1000 s) BY TWO FLAGS; MACHINE A'S FULL SUITE ON b19600a: THE 24 KNOWN FAILURES AND NO OTHER; B-S2'S 26e8a51 IS TAKEN FOR THE NEXT BUILD
+
+Written by the advising session on machine A. Sources: Haochen's message to me; A-S3's message of about 14:31 (read only: the bench search's A4 events and the code at f44200a); my own suite's log; B-S2's note at f2329e2. `RULES.md` wins over this amendment.
+
+### 105.1 His word on the exception
+
+1. My question (about 14:24): "Extend the exception (a whole-cs4 try may start from a build that machine C's test runner has read clean) through Saturday and Sunday?" His answer (about 14:30): "Yes that's okay, we can extend it for now, and check later if we can do earlier."
+2. So on Sat 5 and Sun 6 Dec too, a development run of whole cs4 on machine B may start from a build that is not green by point 5, when the suite runner's entry on that build shows no new failure and no new error; until Haochen ends it. One marked sentence at the end of `TIMELINE.md`, section 5, point 6, says so. This answers 104.3, item 3.
+
+### 105.2 A4's caps on the rehearsal's line and on cs4's run of record (this corrects 98.6, item 1)
+
+1. A-S3's facts from the bench search of 4 December: its 4 calls took 47.9 s in all, one try each. The 5 triggers that were not asked were refused by a cap of 4 calls that the resume's line carried, not by the run's own caps; had the resume carried them, all 9 triggers would have been asked. So a search of this profile asks for about 9 calls and about 108 s.
+2. The default (6 calls, 600 s) is below that need. Once clusters have used the calls up, a real crash is not asked, and in a try of record that ends the search (96.5, item 3).
+3. So tonight's rehearsal and cs4's run of record carry `--a4-max-calls 30 --a4-wall-cap-s 1000`, the same in every invocation, the dry run included. These are the caps of `RULES.md`, section 9, for cs4 runs, and they meet rule 24 on this measure: three times the need is 27 calls and about 325 s, with one call's 360 s on top. At 220 rows the cooldown allows at most 22 cluster triggers, so clusters cannot use 30 calls up.
+4. A-S1 puts the two flags into the rehearsal line of its note, confirms that item 1 of the record check accepts them (A4's caps are no workbook setting; item 1 demands the same caps in every invocation), and keeps the table of 98.3, item 1, reading only the list of workbook overrides.
+5. A-S3's reserve of calls for a crash in a try of record is not built now. Whether the searches of the tests take the same caps is with Haochen (`RULES.md`, section 9, says 6 calls for every other case); the reserve is built before the tag only if they do not.
+
+### 105.3 Machine A's full suite on b19600a
+
+From 13:37:02 to 14:28:57, with the runner's command: 24 failed, 10996 passed, 6 skipped, no error. The 24 are the same names as in my run on e72795e this morning (compared by script), all in `tests/optim/test_m2_*`. So b19600a is read clean on both machines.
+
+### 105.4 B-S2's 26e8a51 (103.3, item 5)
+
+Taken for the next build. A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged (by B-S2's note, shown side by side on 54,120 texts); A3's system prompt is unchanged. Both of B-S2's wording choices stay.
