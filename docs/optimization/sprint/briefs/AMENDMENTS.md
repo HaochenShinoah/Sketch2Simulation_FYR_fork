@@ -6425,3 +6425,36 @@ For R-S1 (by message at about 09:00):
 1. I cut it at about 09:35, a few minutes before the suite runner's round on cb9f1fd ends, so that the runner takes it at once. I push it only when the runner's entry shows its round on cb9f1fd running; the entry on cb9f1fd is not touched by it.
 2. It takes every head pushed by 09:33: A-S1's proposal (A) (2de0a96, reviewed, pushed without a test run on machine A at 08:37), B-S2's points of 79.4, B-S1's ramp, R-S1's (q1), each only if it is pushed by then. A piece that is not reviewed is not pushed for it; it goes into the build after.
 3. It is the build for no HYSYS run until the runner's entry on it is in and an amendment names it.
+
+## 83. Friday 4 December, 09:13: THE NIGHT BUILD e72795e (cb9f1fd WITH A-S1'S PROPOSAL (A) AND B-S2'S POINTS OF 79.4; FOR NO HYSYS RUN UNTIL IT IS READ); A-S1'S ANSWERS TO 81.4: `record_check` PROVES ONLY THE MINIMUM TARGET'S RUN OF RECORD, AND A TEST IS PROVED BY ITS LEVEL; ONE SMALL ORDER FOR P-S1; B-S2 MAKES ITS ONE LIVE CHECK FROM e72795e; USAGE IS AT 70 % OF THE WEEK
+
+Written by the advising session on machine A. Sources: A-S1's note at e3e85d4 and its two lines of 08:40 and 08:55; B-S2's line of 09:10 and its note at 88b47122; the suite runner's entries. No page of rules changes. `RULES.md` wins over this amendment. The rulings are made at night; Haochen may take any of them back.
+
+### 83.1 The night build e72795e
+
+1. Made in `C:\work\wt_int_gen_b` on cb9f1fd, committed at 09:12:04 and pushed at 09:12:16, while the suite runner's round on cb9f1fd runs (since about 09:00). The runner takes it after that round. The entry on cb9f1fd and the start of the fourth try (81.1, item 4) are not touched by it: B-S1 reads the entry on cb9f1fd, not the head of the branch.
+2. It holds, beyond cb9f1fd: A-S1's 2de0a96, proposal (A) (`run_search.py`, `record_check.py`, two test files; one review; no test run on machine A); B-S2's acbaa5f6, its points (1) to (6) of 79.4 (`agents/basis_agent.py`, `agents/instructions/basis.md`, a test file; one review; no test run on machine A); the notes of B-S1 and C-R; `sprint/dec7` at d24cfc5. 483 Python files compiled in memory, no conflict marker, no watched file; 7 files under `sketch2sim`, `tools` and `tests` differ from cb9f1fd.
+3. Not in it: the ramp of the purity goal, (p1) to (p7) and (q1) of 82.4, C-R's two changes of the chain (81.2), P-S1's change (83.4). If one of them is pushed with its review before the runner's round on cb9f1fd ends (about 09:47), I cut again on top, and the runner takes the newest head.
+4. It is the build for no HYSYS run until the runner's entry on it is in and an amendment names it. Proposal (A) stays the profile of no run of record before Haochen's word; one revert of 2de0a96 takes it out.
+5. The runner's entry on b9885b6 is in: 10687 passed, 123 failed, 6 skipped, 6 errors; its entry on da2e270 read 10654, 123, 6 and 6.
+
+### 83.2 B-S2
+
+1. One live check of the basis agent from e72795e, on my word here: one call, no HYSYS, and no pytest while the marker stands on machine A.
+2. Its sentence on a unit for which the build gives no sides is taken for the list of limits of `STRUCTURE.md`, section 11 (the page changes on Haochen's word). Its option (rank no cycle that passes such a unit) is left: the joined node with the wording "may cross" stays.
+3. Its two prompt texts changed (`basis.md`, the user prompt); its note names the old and the new lines for the prompt reading.
+
+### 83.3 A-S1's answers to the four questions of 81.4
+
+1. `record_check` proves only the minimum target's run of record, which A-S1's own launcher line starts (with the crash drill). On a search started by the chain's search line all three conditions of its item 1 fail by construction, and that is meant: a test is proved by its level (`RULES.md`, 2.1, levels L3 and L4, with the chain's `level.json`), not by `record_check`. Nothing changes in code. The last sentence of 81.4 falls away: A-S1 read from the chain's code what it passes.
+2. No conflict on a fix commit. Item 1's tag is `sprint-freeze`, checked by ancestry and set last (Mon 08:00, after the fix merge); the rule of the fix commit is a test's and belongs to `test-freeze`. So 81.3, item 4, stands as a rule for a test.
+3. The mark "+dirty" of the no-cs4 audit is true for a tree that holds the untracked copy of an old probe's case. That file stays where it is: the light gate protects it and refuses every start without it. A test's exit and level do not depend on the mark; a run of record starts from a clean worktree.
+4. The deadline numbers of 77.7 count A3 at its one measured call. After the bench search A-S1's proposal counts A3 with three tries of 600 s and the reserve once.
+
+### 83.4 P-S1 (by message at about 08:58)
+
+The no-cs4 audit's mark follows the launcher's own rule (changes of tracked files only), and the audit counts the untracked Python files under the code folders under a key of its own (0 expected), so that the mark loses nothing. One test for each, one review, pushed under the block "Pushed without a test run on machine A" while the marker stands.
+
+### 83.5 Usage
+
+70 % of the week at 09:10 (66 % at 08:37, 62 % at 07:48). The guard of `TIMELINE.md`, section 3, point 6, stands as written: from 88 % C-R, P-S1 and A-S2 pause at a step boundary; from 92 % every session pauses with its RESUME block written. At the present rate that comes at about noon. Every session keeps its RESUME block current from now on. Haochen decides on the accounts when he is back.
