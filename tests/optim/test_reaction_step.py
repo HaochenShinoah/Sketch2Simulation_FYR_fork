@@ -3321,6 +3321,31 @@ def test_a_bed_whose_own_write_of_its_kept_length_reads_a_moved_state_counts_as_
     assert all(b["met"] and b["short_of_band"] == "conversion_levelling_off" for b in result["beds"])
 
 
+def test_a_bed_bound_after_a_fall_buys_no_further_pass_beside_a_bed_that_searches_and_stands() -> None:
+    """The advising session's word of 19:40 UTC on 4 Dec, item 4 (its readers' r_121-1, the second way; their r_121-2
+    (b) and r_guard-5 (b)): two beds under 340 C, the guard on. The first bed's second trial (the stand-in's third
+    armed release) fells the loop; the write-back of its first trial's length, its last whole length inside the limit,
+    makes it whole again, so the first bed ends ``loop_bound`` there, 2**0.125 times its start (three releases). The
+    second bed searches its flat exit and is met short of its band at its start (six releases). The first bed stands
+    at another length, so a second pass runs: it holds the first bed with no write, and the second bed searches again
+    (six releases) and stands. The first bed is off at the snapshot but bound, so it does not count as a bed that ran
+    no search, as no further pass could search it (118.3, item 5): the passes end ``no_bed_moved`` after the second,
+    15 releases. Before item 4 it counted, and a third pass repeated the second: 21 releases."""
+    falls = type("_FallsOnTheSecondTrial", (_FallsOnce,), {"fall_on": 3})
+    result, releases = _beside(_UsedUp, falls, (4.0, 4.0), 0.02, params={rs.GUARD_KEY: True})
+    assert [[s["search_end"] for s in p["beds"]] for p in result["passes"]] == [
+        [rs.LOOP_BOUND, "two_steps_no_closer"]] * 2
+    assert [[s["trial_count"] for s in p["beds"]] for p in result["passes"]] == [[4, 7], [1, 7]]
+    assert [p["off"] for p in result["passes"]] == [["Bed-A"]] * 2
+    first, second = result["beds"]
+    assert [math.log2(t["volume_m3"] / 4.0) for t in first["trials"]] == pytest.approx(
+        [0.0, 0.125, 0.375, 0.125, 0.125], abs=1e-9)
+    assert [t.get("loop_whole") for t in first["trials"]] == [None, True, False, True, None]
+    assert first["restored"] is True and not first["met"] and second["met"]
+    assert second["short_of_band"] == "conversion_levelling_off" and second["volume_m3"] == pytest.approx(4.0)
+    assert result["passes_end"] == "no_bed_moved" and releases == 15 and not result["settled"]
+
+
 def _sized(T, solved=True, before=None):
     """A bed's sizing as ``_moved_since`` reads it: its last read at the length it kept (``T``, ``solved``) and, with
     ``before``, a known read of that length before it."""

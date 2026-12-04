@@ -187,17 +187,19 @@ every bed ended its search as there (amendment 121, item 3: a third pass would r
 search counts as one that ran none where its exit at the snapshot lies further than BED-SIZE-TOL-K from the exit
 that its own sizing last read at the length it kept, or from the one that its search read there before the write of
 that length, or a read is unknown or not solved (:func:`_moved_since`; 118.2, item 3: another bed's trials and
-write-back, or the bed's own write, moved the loop's state after its search). A bed ran no
-search in a pass where its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of
-``NO_SEARCH``, ``unknown_at_start``, ``no_limit`` (which never counts: with no limit no bed is off; the review of
-f6db8a8, nit 3), ``converted_at_start``, ``held_short``, a bed held after a fall, and an end reached before any
-trial); a bed whose outlet reads unknown at the snapshot is off (item 4 of the
-advising session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31, its word of 16:58 on finding 7, and
-amendment 121). Or, with the guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`, after which nothing
-more is written. A block that gives no reads of the loop, as the helpers' stand-in block, never reads it whole, nor
-do reads that name no member: there the passes go on until another end (``settled``, ``no_base_component``, the time
-left), a pass that makes no release, or the cap (the review of f6db8a8, nit 2). With the guard on, such a block
-reads the loop not whole after the first trial: the bed falls there (amendment 121, item 1; the review's low 1)."""
+write-back, or the bed's own write, moved the loop's state after its search). A bed ran no search in a pass where
+its sizing made no release of its own, whatever its end (amendment 121, item 4: the ends of ``NO_SEARCH``,
+``unknown_at_start``, ``no_limit`` (which never counts: with no limit no bed is off; the review of f6db8a8, nit 3),
+``converted_at_start``, ``held_short`` and an end reached before any trial), save a bed bound after a fall
+(:data:`LOOP_BOUND`), which writes nothing more in the call, so that a further pass cannot search it (118.3, item 5;
+the advising session's word of 19:40 UTC on 4 Dec, item 4); a bed whose outlet reads unknown at the snapshot is off
+(item 4 of the advising session's word of 16:26 UTC on 4 Dec, item 6 of its word of 16:31, its word of 16:58 on
+finding 7, and amendment 121). Or, with the guard on (:data:`GUARD_KEY`), a bed's search ended :data:`LOOP_FELL`,
+after which nothing more is written. A block that gives no reads of the loop, as the helpers' stand-in block, never
+reads it whole, nor do reads that name no member: there the passes go on until another end (``settled``,
+``no_base_component``, the time left), a pass that makes no release, or the cap (the review of f6db8a8, nit 2). With
+the guard on, such a block reads the loop not whole after the first trial: the bed falls there (amendment 121, item
+1; the review's low 1)."""
 CONV_ROW = "BED-CONV-FULL"
 TRACE_ROW = "BED-BASE-TRACE"
 BUDGET_MIN_ROW = "BED-TRIALS-MIN"
@@ -1551,7 +1553,8 @@ def _execute_closed_loop(
     reads otherwise; its beds stay off), nor after any other pass that made no release, nor after a pass after
     which no bed stands at another length, where the loop reads whole after the step's last release and either no
     bed off at the snapshot ran without a search in it (made no release of its own, or its exit moved since its
-    sizing in it: 118.2, item 3, :func:`_moved_since`), or the pass before stood too, with such a bed, and every bed
+    sizing in it: 118.2, item 3, :func:`_moved_since`; a bed bound after a fall never counts so, as no further pass can
+    search it: the word of 19:40 UTC on 4 Dec, item 4), or the pass before stood too, with such a bed, and every bed
     ended its search as there (``no_bed_moved``; amendment 121, items 2 to 4; :data:`PASSES_ENDS`). The passes count
     in the caller's clock: where the caller's
     door gives the seconds left (``time_left``, :func:`_time_left`), a further pass starts only where they hold the row
@@ -1715,7 +1718,8 @@ def _execute_closed_loop(
                     and abs(s["volume_m3"] - s["first_volume_m3"]) <= READ_BACK_REL_TOL * s["first_volume_m3"]
                     for s in sized)
         unsearched = [s["name"] for s, b in zip(sized, snapshot)  # 121, item 4: by kind; 118.2, item 3: moved since
-                      if s["name"] in off and (s["name"] in quiet or _moved_since(b, last[s["name"]], tol))]
+                      if s["name"] in off and s["name"] not in bound  # the word of 19:40, item 4: never searched again
+                      and (s["name"] in quiet or _moved_since(b, last[s["name"]], tol))]
         ends = [s["search_end"] for s in sized]
         if stood and (not unsearched or ends == ends_before) and io.loop_whole():
             passes_end = "no_bed_moved"  # items 4 and 6 of the words of 16:26 and 16:31 on 4 Dec; amendment 121, item 3
