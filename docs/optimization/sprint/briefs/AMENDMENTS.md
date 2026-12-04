@@ -5505,3 +5505,31 @@ The checkout returns to `sprint/c-r-rehearsal`, and the seat goes back to the su
 ### 62.14 Pages changed
 
 `FREEZE.md`, by the commit ca37b33 of its own (62.12). `PARTS.md`, section 5: the row of 6da4cf3 gets the reading of my suite, and a new row stands for the side build f084bd3.
+
+## 63. Friday 4 December, 01:50: THE BUILD 6da4cf3 IS RELEASED (61.4): machine C's entry on it shows no new failure and no new error against b7c9242, and B-S2's live check of A1 had passed; C-R's timing search (62) and B-S1's run for NG3 again, then the second try (61.5), may start from it with no further word of mine; the short pytest on the side build f084bd3 passed; A-S3's review of A-S1's part of the planned restart reads GO; my rulings on three remarks of A-S3's review
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` at adc4415 on `sprint/c-suites` (pushed Fri 01:47:38), read with `git show` and compared test by test with the log of my suite at 6da4cf3; B-S2's note at bab8150; A-S3's note at d277991 and its three messages to me; the status file of my short pytest. No page of rules changes. `RULES.md` wins over this amendment.
+
+### 63.1 The release of 6da4cf3
+
+1. Machine C's entry on 6da4cf3 is in. The round ran from Fri 00:59:12 to 01:45:29: 10494 passed, 123 failed, 6 skipped, 6 errors. Against its entry on b7c9242 it reads "New failures: none." and "New errors: none."; none gone, none changed; 32 tests more, all passed. The 24 failed tests of my suite on machine A (62.13, item 1) all fail on machine C as well, and no test failed or erred on machine A that did not on machine C.
+2. With B-S2's top line `LIVE CHECK OF A1 AT 6da4cf3: PASSED` (61.3) both conditions of 61.4 hold since Fri 01:47:38. So a chain run, and any other run that calls an agent, may start from 6da4cf3.
+3. B-S1: the run for NG3 again from 6da4cf3, in its new folders, with the byte copies of 60.3, item 7; then the second try of whole cs4 (61.5, item 3). I read gate NG3 from the byte copies of that run as soon as your note names them.
+4. C-R: the timing search of amendment 62 from 6da4cf3 (62.2, item 1), when the rest of 62.4, item 2, holds.
+5. None of these starts needs a further word of mine. I push no build before Fri 03:00 (62.4, item 4).
+
+### 63.2 The side build f084bd3 and the reviews of the planned restart
+
+1. My short pytest on the side build (62.13, item 3) ran from Fri 01:36:01 to 01:45:07 with no marker standing: thirteen test files, 2158 passed, 1 skipped (a test that needs the stored bench point, which is not on machine A), none failed. A-S3's own run of the same thirteen files, on an export of b7c9242 with the three commits laid over, gave the same counts (its note at d277991).
+2. A-S3's review of A-S1's 6455bb3 reads GO, with no blocker and no change asked. A-S1's reading of A-S3's b8f8c58 and of A-S2's 7a2cf6c is still owed; the check's two runs start on my line to A-S1 after it (60.9, items 1 and 4).
+3. For the record, from A-S3's line: with E1's rule each HYSYS process makes exactly 25 opens, then comes the record `recycle`, and the 26th open is the new process's first (pinned in its tests for 1, 3 and 25). A Quit that raised, or that the Quit watchdog had to end, is not counted as a planned restart: the process is ended, no new one is started, and E1 takes G1's counted restart, as for a start that timed out.
+
+### 63.3 My rulings on three remarks of A-S3's review (its note at d277991)
+
+1. Its R2: when another AspenHysys entry runs, or cannot be read, beside the run's own process, a planned restart ends a healthy HYSYS and the new start is refused; E1 then takes G1's counted restarts. It stays as built, and `recycle()` keeps the one meaning of False that 60.9, item 3, gives it. The case is a broken seat rule before it is a fault of the session: while a run's marker stands, no second HYSYS runs on that machine. I write it down as a known limit in the row of the part when the check's result is in, and I tell Haochen: with the planned restart in a build, a HYSYS opened by hand beside a running search can end that search.
+2. On the path of an unclean Quit, A4 is not asked. It stays so: A4's trigger is the crash event of a row, and an unclean Quit at a planned restart is no fault of a candidate point.
+3. Its R3 (nothing enforces that `recycle()` is called outside a deadline block) and its N1 (the time of Haochen's word in A-S1's commit message) need no change; a change of N1 would change the patch id. Its R1 (the launcher's overrun budgets no session cycle for a planned restart) stays with A-S1, who says before the check whether it matters for the check's two runs.
+
+### 63.4 Pages changed
+
+`PARTS.md`, section 5: machine C's entry in the row of 6da4cf3, and the short pytest's reading in the row of the side build f084bd3.
