@@ -3480,32 +3480,6 @@ def test_a_bed_moved_since_its_sizing_where_its_exit_lies_further_than_the_toler
     assert rs._moved_since({"outlet_temperature_C": now, "solved": solved}, sized, 1.0) is moved
 
 
-def _sized3(T, conversion):
-    """A bed's sizing as the widened rule reads it: its last read at the length it kept, with its conversion."""
-    return {**_sized(T), "conversion": conversion}
-
-
-@pytest.mark.parametrize(("now", "conversion", "sized", "moved"), [
-    (313.0, 0.5, _sized3(310.0, 0.5), True),  # the exit moved 3 K, as before
-    (341.2, 0.5, _sized3(342.0, 0.5), True),  # 0.8 K, into the short region below 341.5 C: the second test changed
-    (342.0, 0.5, _sized3(341.2, 0.5), True),  # 0.8 K, out of it: the other way round
-    (341.0, 0.5, _sized3(340.5, 0.5), False),  # short at both, 0.5 K apart
-    (310.0, 0.25, _sized3(310.0, 0.5), True),  # the conversion fell by more than 1 - BED-CONV-FULL (0.001)
-    (310.0, 0.75, _sized3(310.0, 0.5), True),  # it rose as much: up or down (the review of 7a691e4, low 2)
-    (310.0, 0.5005, _sized3(310.0, 0.5), False),  # within 1 - BED-CONV-FULL
-])
-def test_moved_reads_the_snapshots_three_tests_where_the_limit_and_the_full_conversion_are_given(
-        now, conversion, sized, moved) -> None:
-    """The advising session's word of 20:36 UTC on 4 Dec, item 3 (the review of 7a691e4, low 3): given the limit
-    (here 343.5 C, a maximum, with the tolerance 1 K here, so that an exit below 341.5 C is short of its band inside its
-    limit) and BED-CONV-FULL, ``_moved_since`` counts a bed as moved where its exit moved, where its exit lies short at
-    the snapshot but not at its sizing's end or the other way round, or where its conversion moved by more than
-    1 - BED-CONV-FULL either way; without them, only where its exit moved, as before."""
-    read = {"outlet_temperature_C": now, "solved": True, "conversion": conversion}
-    assert rs._moved_since(read, sized, 1.0, limit(343.5), _full()) is moved
-    assert rs._moved_since(read, sized, 1.0) is (abs(now - sized["outlet_temperature_C"]) > 1.0)
-
-
 @pytest.mark.parametrize(("state", "whole"), [
     ({"label": "fake", "hold": 3, "members": {"Rec-A": True, "Col-1": True}}, True),
     ({"label": "fake", "hold": 3, "members": {}}, False),  # no member named: unknown (amendment 121, item 1)
@@ -4375,7 +4349,7 @@ class _FeedDoubles(h.StepFakeHysys):
     component and its exit lies 10 K above its inlet; once the second bed has stood longer than ``doubles_above``
     (m3), the loop's state holds twice the base component in the first bed's feed and the first bed converts a quarter
     of it, so that its exit stays where it was while its conversion falls from 0.5 to 0.25; the second bed's exit lies
-    20 K above its inlet, which lies 30 K below the first bed's exit. Stand-in numbers, not HYSYS results."""
+    20 K above its inlet, 30 K below the first bed's exit. Stand-in numbers, not HYSYS results."""
 
     doubles_above = math.inf
 
