@@ -6,8 +6,8 @@ a cell's content (:func:`check_cells`) are the same for both, so ``from-json`` r
 what ``check`` would refuse, naming the same cell.
 
 A :class:`Problem` is one line of a command's output. It names a code and a place: a sheet
-and a cell, or a file and a key path. It never holds a value, an id or a label of the
-sheet: a key path names a key of the two formats by its name and any other key (a
+and a cell, or a file and a key path, or both. It never holds a value, an id or a label of
+the sheet: a key path names a key of the two formats by its name and any other key (a
 component, a constant) by its position.
 """
 
@@ -25,6 +25,7 @@ from openpyxl.utils import get_column_letter
 from . import catalogue as cat
 
 __all__ = [
+    "TEXT_LIMIT",
     "Problem",
     "Table",
     "check_cells",
@@ -32,12 +33,18 @@ __all__ = [
     "is_whole",
     "make_table",
     "number_survives",
+    "text_problem",
 ]
+
+TEXT_LIMIT = 32767
+"""The most characters a cell of Excel holds."""
+_ESCAPE = re.compile(r"_x[0-9A-Fa-f]{4}_|x005F_")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\r\ud800-\udfff\ufffe\uffff]")
 
 
 @dataclass(frozen=True)
 class Problem:
-    """One problem: a code and a place (sheet and cell, or file and key path)."""
+    """One problem: a code and a place (sheet and cell, or file and key path, or both)."""
 
     code: str
     sheet: str | None = None
@@ -79,9 +86,27 @@ def number_survives(value: Any) -> bool:
     """
     if not is_number(value) or not math.isfinite(value):
         return False
-    text = "%.16g" % value
+    text = format(value, ".16g")
     back: int | float = float(text) if any(c in text for c in ".eE") else int(text)
     return back == value
+
+
+def text_problem(text: str) -> str | None:
+    """Why a text cannot be held by a cell as it is; None when it can.
+
+    An empty text reads back as an empty cell, that is an absent key (``empty_text``). A
+    text of spaces alone is lost by Excel (``blank_text``). A control character, a
+    carriage return (XML reads it back as a line feed), a character that XML cannot hold
+    (a lone surrogate, U+FFFE, U+FFFF), the escapes ``_xHHHH_`` of Excel's string tables
+    and a text longer than a cell holds do not come back unchanged (``text``).
+    """
+    if text == "":
+        return "empty_text"
+    if not text.strip():
+        return "blank_text"
+    if len(text) > TEXT_LIMIT or _CONTROL.search(text) or _ESCAPE.search(text):
+        return "text"
+    return None
 
 
 _NUMBER_TEXT = re.compile(r"[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?%?", re.ASCII)
@@ -133,7 +158,9 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
     """The code of what is wrong with a cell's value for its kind; None when it fits.
 
     ``value`` is a value of Python as the cell holds it (str, int, float or bool); an
-    empty cell is never passed.
+    empty cell is never passed. A text cell follows :func:`text_problem`, and a cell of a
+    name or a reference (``Column.trimmed``) holds no space at either end (``spaces``):
+    such a space cannot be seen, and a reference with it names no row.
     """
     if isinstance(value, _DATES):
         return "date"
@@ -142,8 +169,13 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
     if kind in (cat.TEXT, cat.WORD):
         if not isinstance(value, str):
             return "not_text"
-        if kind == cat.WORD and value not in column.choices:
-            return "not_in_list"
+        if kind == cat.WORD:
+            return None if value in column.choices else "not_in_list"
+        code = text_problem(value)
+        if code:
+            return code
+        if column.trimmed and value != value.strip():
+            return "spaces"
         return None
     # NUMBER or COUNT
     if isinstance(value, str):
@@ -157,7 +189,8 @@ def cell_problem(kind: str, column: cat.Column, value: Any) -> str | None:
 
 def check_cells(tables: Mapping[str, Table]) -> list[Problem]:
     """The problems of the cells' contents: a text where a number belongs, number text, a
-    word outside its list, a count that is not whole, a value on a composition's row."""
+    word outside its list, a count that is not whole, a value on a composition's row, a
+    text that a cell cannot hold, a space at an end of a name or a reference."""
     problems: list[Problem] = []
     for table in tables.values():
         for number, row in table.rows:

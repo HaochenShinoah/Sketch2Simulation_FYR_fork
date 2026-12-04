@@ -64,6 +64,7 @@ def _sheet(wb: Workbook, sheet: cat.Sheet, table: Table | None) -> None:
         dimension.width = column.width
         if _is_text(column):
             dimension.number_format = TEXT_FORMAT
+            head.number_format = TEXT_FORMAT
         if column.kind == cat.WORD:
             rule = DataValidation(
                 type="list",

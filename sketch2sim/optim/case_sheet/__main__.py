@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import warnings
 from typing import Any, NoReturn
@@ -19,8 +20,12 @@ USAGE, INTERNAL, INTERRUPTED = 2, 5, 130
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:  # noqa: ARG002 - the message may echo input
-        sys.stderr.write(self.format_usage())
-        _print({"code": "usage"})
+        try:
+            sys.stderr.write(self.format_usage())
+            _print({"code": "usage"})
+            sys.stdout.flush()
+        except (OSError, ValueError):
+            _silence_stdout()
         raise SystemExit(USAGE)
 
 
@@ -76,6 +81,20 @@ def _run(args: argparse.Namespace) -> tuple[int, list[dict[str, str]]]:
     return selfcheck.run()
 
 
+def _silence_stdout() -> None:
+    # standard output is closed: send what is left to the null device, so that the
+    # interpreter's last flush prints nothing either
+    try:
+        target = sys.stdout.fileno()
+        null = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(null, target)
+        finally:
+            os.close(null)
+    except (OSError, ValueError):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
@@ -85,10 +104,14 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         return INTERRUPTED
     except Exception:  # noqa: BLE001 - an error of the converter is named, never shown
-        _print({"code": "internal"})
-        return INTERNAL
-    for line in lines:
-        _print(line)
+        code, lines = INTERNAL, [{"code": "internal"}]
+    try:
+        for line in lines:
+            _print(line)
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        # the exit code alone is the answer
+        _silence_stdout()
     return code
 
 

@@ -76,6 +76,7 @@ def test_new_writes_the_catalogue_with_headers_dropdowns_and_text_columns(tmp_pa
                 assert rules.pop(cells) == '"' + ",".join(column.choices) + '"'
             if column.kind in (cat.TEXT, cat.WORD):
                 assert ws.column_dimensions[letter].number_format == "@"
+                assert ws.cell(1, index).number_format == "@"
             assert ws.cell(1, index).comment is not None
         assert rules == {}
     assert _run(capsys, "check", str(dest)) == (0, [])
@@ -142,7 +143,7 @@ def test_from_json_stops_on_a_float_that_a_cell_cannot_hold(tmp_path, capsys):
     a = _write(tmp_path / "answers.json", answers)
     book = tmp_path / "case.xlsx"
     assert _run(capsys, "from-json", "--answers", str(a), str(book)) == (
-        3, [{"code": "precision", "sheet": "values", "cell": "G4"}])
+        3, [{"code": "precision", "sheet": "values", "cell": "G4", "file": "answers", "where": "values[2].value"}])
     assert not book.exists()
 
 
@@ -250,7 +251,7 @@ def test_to_json_stops_when_a_loader_refuses_and_leaves_no_file(tmp_path, capsys
     assert code == 3
     assert {"code": "answers_loader", "sheet": "values", "cell": "A2", "file": "answers",
             "where": "values[0]", "loader_code": "comparison_only"} in lines
-    assert list(out.iterdir()) == []
+    assert not out.exists()
 
 
 def test_to_json_stops_when_the_reactions_reader_refuses(tmp_path, capsys):
@@ -263,7 +264,7 @@ def test_to_json_stops_when_the_reactions_reader_refuses(tmp_path, capsys):
     assert code == 3
     assert {"code": "reactions_loader", "sheet": "reactions", "cell": "A2", "file": "reactions",
             "where": "reactions[0]"} in lines
-    assert list(out.iterdir()) == []
+    assert not out.exists()
 
 
 def test_to_json_never_writes_over_a_file(tmp_path, capsys):

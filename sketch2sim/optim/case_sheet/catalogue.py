@@ -274,7 +274,8 @@ AUDIT = "audit"
 
 @dataclass(frozen=True)
 class Column:
-    """One column of a sheet: its header, its kind, its one-line note and its list."""
+    """One column of a sheet: its header, its kind, its one-line note and its list.
+    ``trimmed``: a name or a reference, which holds no space at either end."""
 
     name: str
     kind: str
@@ -282,6 +283,7 @@ class Column:
     choices: tuple[str, ...] = ()
     audit: bool = False
     width: int = 16
+    trimmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -319,7 +321,9 @@ def value_kind(quantity: object) -> str:
 
 def _audit(prefix: str = "") -> tuple[Column, ...]:
     return (
-        Column(f"{prefix}id", TEXT, "Audit: the entry's id, unique in the file (for example a01).", audit=True),
+        Column(
+            f"{prefix}id", TEXT, "Audit: the entry's id, unique in the file (for example a01).", audit=True, trimmed=True
+        ),
         Column(
             f"{prefix}source",
             WORD,
@@ -332,12 +336,14 @@ def _audit(prefix: str = "") -> tuple[Column, ...]:
             TEXT,
             "Audit: for drawing and answer, the id of the line of source.json the value comes from.",
             audit=True,
+            trimmed=True,
         ),
         Column(
             f"{prefix}rule",
             TEXT,
             "Audit: for DEFAULT, the name of the rule; the value cell then stays empty.",
             audit=True,
+            trimmed=True,
         ),
     )
 
@@ -345,7 +351,7 @@ def _audit(prefix: str = "") -> tuple[Column, ...]:
 _ENTRY_BODY = (
     Column("quantity", WORD, "What the value is: one quantity class of ANSWERS_FORMAT.md.", SPEC_QUANTITIES, width=18),
     Column("kind", WORD, "Where it is: a stream, a unit, a column, or the case.", PLACE_KINDS, width=10),
-    Column("label", TEXT, "The label of the stream, unit or column as the drawing prints it."),
+    Column("label", TEXT, "The label of the stream, unit or column as the drawing prints it.", trimmed=True),
     Column("role", WORD, "Streams only: feed, product or internal.", ROLES, width=10),
     Column("port", WORD, "Units only, optional: inlet or outlet.", PORTS, width=10),
     Column("part", WORD, "Columns only, optional: top, bottom, condenser or reboiler.", PARTS, width=11),
@@ -370,7 +376,7 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "case",
         (
-            Column("case", TEXT, "The case's label, the same as in source.json."),
+            Column("case", TEXT, "The case's label, the same as in source.json.", trimmed=True),
             Column("answers_version", COUNT, "The version of answers.json: 1, then 2, 3 ...", width=17),
             Column(
                 "reactions_version",
@@ -390,6 +396,7 @@ SHEETS: tuple[Sheet, ...] = (
                 TEXT,
                 "'not given' (the agent chooses), or the property package's name as HYSYS lists it.",
                 width=18,
+                trimmed=True,
             ),
             *_audit("package_"),
         ),
@@ -399,7 +406,7 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "components",
         (
-            Column("value", TEXT, "One component per row, as its HYSYS library name.", width=22),
+            Column("value", TEXT, "One component per row, as its HYSYS library name.", width=22, trimmed=True),
             *_audit(),
         ),
         single=False,
@@ -408,8 +415,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "product",
         (
-            Column("stream", TEXT, "The product stream's label on the drawing."),
-            Column("component", TEXT, "The product component, one of the components.", width=20),
+            Column("stream", TEXT, "The product stream's label on the drawing.", trimmed=True),
+            Column("component", TEXT, "The product component, one of the components.", width=20, trimmed=True),
             Column("purity", NUMBER, "The product's purity as a mole fraction (for example 0.95)."),
             *_audit("purity_"),
         ),
@@ -429,8 +436,9 @@ SHEETS: tuple[Sheet, ...] = (
                 "entry_id",
                 TEXT,
                 "The id of a row of quantity composition (sheet values or answers_to_questions).",
+                trimmed=True,
             ),
-            Column("component", TEXT, "A component of that composition.", width=22),
+            Column("component", TEXT, "A component of that composition.", width=22, trimmed=True),
             Column("fraction", NUMBER, "Its fraction; a zero is typed 0, and no cell stays empty."),
         ),
         single=False,
@@ -439,22 +447,25 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "columns",
         (
-            Column("label", TEXT, "The column's label on the drawing."),
+            Column("label", TEXT, "The column's label on the drawing.", trimmed=True),
             Column(
                 "stages",
                 TEXT,
                 "'not given', or the id of the row of sheet values that gives the stage count.",
+                trimmed=True,
             ),
             Column(
                 "feed_stage",
                 TEXT,
                 "'not given', or the id of the row of sheet values that gives the feed stage.",
+                trimmed=True,
             ),
             Column(
                 "condenser_type",
                 TEXT,
                 "'not given', or the id of the row of sheet values that gives the condenser type.",
                 width=18,
+                trimmed=True,
             ),
         ),
         single=False,
@@ -463,7 +474,12 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "answers_to_questions",
         (
-            Column("question_id", TEXT, "The question's id in the failed run's questions.json, or failure:<run folder>."),
+            Column(
+                "question_id",
+                TEXT,
+                "The question's id in the failed run's questions.json, or failure:<run folder>.",
+                trimmed=True,
+            ),
             Column(
                 "answer",
                 WORD,
@@ -480,15 +496,21 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "reactions",
         (
-            Column("name", TEXT, "The reaction's name; the other reaction sheets name it.", width=24),
+            Column("name", TEXT, "The reaction's name; the other reaction sheets name it.", width=24, trimmed=True),
             Column("type", WORD, "kinetic or conversion.", REACTION_TYPES, width=11),
-            Column("base_component", TEXT, "The reactant on which the rate or the conversion is based.", width=18),
+            Column(
+                "base_component",
+                TEXT,
+                "The reactant on which the rate or the conversion is based.",
+                width=18,
+                trimmed=True,
+            ),
             Column("form", TEXT, "The rate law in prose, naming each constant of its sets.", width=40),
             Column("regime", WORD, "The regime of the law.", REGIMES, width=22),
             Column("rate_basis", WORD, "The volume or mass the rate is per.", RATE_BASES, width=15),
-            Column("reactor_unit_id", TEXT, "The reactor's label on the drawing.", width=16),
+            Column("reactor_unit_id", TEXT, "The reactor's label on the drawing.", width=16, trimmed=True),
             Column("catalyst", WORD, "true, false or unknown.", CATALYST_WORDS, width=10),
-            Column("nominal", TEXT, "The id of the parameter set that the build uses.", width=10),
+            Column("nominal", TEXT, "The id of the parameter set that the build uses.", width=10, trimmed=True),
             Column("confidence", NUMBER, "Optional: the confidence in the law, from 0 to 1.", width=11),
             Column("policy", TEXT, "Optional: the policy of the law."),
             Column("conversion_value", NUMBER, "A conversion reaction: the reference conversion.", width=17),
@@ -525,8 +547,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "stoichiometry",
         (
-            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24),
-            Column("component", TEXT, "A species of the reaction.", width=22),
+            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24, trimmed=True),
+            Column("component", TEXT, "A species of the reaction.", width=22, trimmed=True),
             Column("number", NUMBER, "Its coefficient: negative for a reactant, positive for a product."),
         ),
         single=False,
@@ -535,8 +557,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "orders",
         (
-            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24),
-            Column("component", TEXT, "A species of the reaction.", width=22),
+            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24, trimmed=True),
+            Column("component", TEXT, "A species of the reaction.", width=22, trimmed=True),
             Column("number", NUMBER, "Its order in the rate law."),
         ),
         single=False,
@@ -545,8 +567,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "parameter_sets",
         (
-            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24),
-            Column("set_id", TEXT, "The set's id, unique in its reaction.", width=10),
+            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24, trimmed=True),
+            Column("set_id", TEXT, "The set's id, unique in its reaction.", width=10, trimmed=True),
             Column("role", WORD, "Where the constants come from.", SET_ROLES, width=20),
             Column(
                 "fitted_range",
@@ -571,9 +593,9 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "fitted_ranges",
         (
-            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24),
-            Column("set_id", TEXT, "The set's id (sheet parameter_sets, with fitted_range ranges).", width=10),
-            Column("quantity", TEXT, "temperature, pressure, or the name of another quantity.", width=14),
+            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24, trimmed=True),
+            Column("set_id", TEXT, "The set's id (sheet parameter_sets, with fitted_range ranges).", width=10, trimmed=True),
+            Column("quantity", TEXT, "temperature, pressure, or the name of another quantity.", width=14, trimmed=True),
             Column("min", NUMBER, "The lowest value of the range; empty when none is given.", width=10),
             Column("max", NUMBER, "The highest value of the range; empty when none is given.", width=10),
             Column("unit", TEXT, "The unit of min and max.", width=10),
@@ -584,9 +606,9 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "constants",
         (
-            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24),
-            Column("set_id", TEXT, "The set's id (sheet parameter_sets).", width=10),
-            Column("constant", TEXT, "The constant's name, as the form names it.", width=12),
+            Column("reaction", TEXT, "The reaction's name (sheet reactions).", width=24, trimmed=True),
+            Column("set_id", TEXT, "The set's id (sheet parameter_sets).", width=10, trimmed=True),
+            Column("constant", TEXT, "The constant's name, as the form names it.", width=12, trimmed=True),
             Column("value", NUMBER, "Its value, in the units the source gives."),
             Column("unit", TEXT, "Its unit, as the source gives it.", width=22),
         ),
@@ -596,9 +618,9 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet(
         "limits",
         (
-            Column("id", TEXT, "The limit's id (for example lim01).", width=10),
+            Column("id", TEXT, "The limit's id (for example lim01).", width=10, trimmed=True),
             Column("quantity", WORD, "temperature or pressure.", LIMIT_QUANTITIES, width=13),
-            Column("label", TEXT, "The unit's label on the drawing."),
+            Column("label", TEXT, "The unit's label on the drawing.", trimmed=True),
             Column("port", WORD, "Optional: inlet or outlet.", PORTS, width=10),
             Column("bound", WORD, "max or min.", LIMIT_BOUNDS, width=10),
             Column("value", NUMBER, "The bound's value."),

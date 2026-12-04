@@ -57,10 +57,11 @@ a date or a number. The literal ``not given`` is typed as text.
 ``columns``
     One row per column: ``label``, then ``stages``, ``feed_stage`` and ``condenser_type``,
     each ``not given`` or the id of the ``values`` row that holds that entry. Such a row
-    belongs to the column and is not written under ``values``.
+    belongs to the column and is not written under ``values``; a ``values`` row of a stage
+    count, a feed stage or a condenser type that no column names is refused.
 ``answers_to_questions``
     ``question_id``, then ``not given`` in ``answer``, or the cells of ``values`` for the
-    answer entry.
+    answer entry. Each row has its id and its answer.
 ``reactions``
     One row per reaction: ``name``, ``type``, ``base_component``, the kinetics' cells
     (``form``, ``regime``, ``rate_basis``, ``nominal``, ``confidence``, ``policy``), the
@@ -80,13 +81,29 @@ a date or a number. The literal ``not given`` is typed as text.
     ``id``, ``quantity``, ``label``, ``port``, ``bound``, ``value``, ``unit``,
     ``pressure_basis``, ``provenance``. The place's kind is always the unit.
 
+A text cell holds no formula, and no text that a cell cannot keep: an empty text, a text
+of spaces alone, a control character, a carriage return, a character that XML cannot hold,
+an escape ``_xHHHH_`` of Excel's string tables. A cell of a name or a reference (an id, a
+label, a component, a reaction's name, a set's id, a constant's name) holds no space at
+either end. An id, a reaction's name, a limit's id, a question's id and a column's label
+appear once.
+
 Messages
 --------
 
 A command prints one JSON line per problem: a code, then the sheet and the cell, or the
-file and the key path. It never prints a value, an id or a label of the sheet, and never a
-traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ, 5 an
-internal error of the converter.
+file and the key path, or both (``from-json`` names the cell that it would write and the
+key that the cell would hold). It never prints a value, an id or a label of the sheet, and
+never a traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ,
+5 an internal error of the converter.
+
+Known limits
+------------
+
+A cell keeps no mark of int or float: a whole number written as a float (``40.0``, also
+``-0.0``) comes back as an int, equal by value, and ``roundtrip`` and ``compare`` list its
+place (code ``number_type``). openpyxl drops the characters ``x005F_`` from a text of the
+workbook's string table as it reads it; such a text cannot be told from the shorter one.
 """
 
 from __future__ import annotations
