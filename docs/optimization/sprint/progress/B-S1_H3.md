@@ -2,7 +2,7 @@
 
 ## For Haochen
 
-Nothing for Haochen alone to decide from this session (12:47 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+Nothing for Haochen alone to decide from this session (12:50 UTC, Fri 4 Dec). On Haochen's message of about 02:35 UTC, it does two things about every 30 minutes, on a timer of its own: it fetches, and it reads the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
 
 This is a helper session of B-S1 on machine B. It took H3 of `B-S1.md`, section "Tasks a second or third session on machine B could take, with their interfaces": the builder's web path for open-book runs, the flag `--web`.
 
@@ -22,7 +22,7 @@ It is the third build session on machine B's account. That rests on Haochen's wo
 
 It works in B-S1's folder `C:\work\Sketch2Simulation_FYR_fork` on `sprint/b-s1-spec-loop`. It edits only its own files and this note, and commits them by path (rules 1 to 8 of that section). It makes no model call, sets no model variable (amendment 16), makes no web request (stand-ins only) and starts no HYSYS.
 
-## RESUME (12:47 UTC, Fri 4 Dec)
+## RESUME (12:50 UTC, Fri 4 Dec)
 
 - Nothing of this session is in flight. H3, H6 (its wiring landed as `fa4496b`), H8, H8b, H9 and H11 are done, and no test run of its own is going.
 - Standing duty, on Haochen's message of about 02:35 UTC on Thu 3 Dec: about every 30 minutes and at each step boundary, `git fetch` and read the end of `briefs/AMENDMENTS.md` on `origin/sprint/dec7`; record each new amendment under "Decisions received", newest first; commit this note by path and push.
@@ -608,7 +608,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - 21A.12, item 6, read this note at B-S1's head `d39f08b`. It found the note unmoved since 16:40 and no `start_rule.py`. Both moved since: question 5 at `60e8db9`, and H6 at `101319b`.
   - R14 (21A.6, item 10) asks B-S1 for stand-in tests of the stage's start on a made-up sheet with neutral names. H6's test file holds such feeds (components c1 to c6) and `StandInBasis`, which B-S1 may use (section "How B-S1 wires H6", point 8).
 
-## State (12:47 UTC, Fri 4 Dec)
+## State (12:50 UTC, Fri 4 Dec)
 
 - H6's wiring (B-S1's answer to question 8): **the patch is written, handed over and landed.** B-S1 applied it unchanged as `fa4496b` on `sprint/b-s1-spec-loop`, pushed at 20:10:09 UTC, after the advising session's line that the build of Thu 20:00 is made (amendment 49, 49.2, item 4). It is in the early build `edd73ed` (amendment 50) and goes into the build of about 22:15.
   - This session's check, read only, at 20:11 UTC: `fa4496b` is on `origin/sprint/b-s1-spec-loop`, and its 577 added and removed lines equal the patch's 577, line for line.
@@ -621,6 +621,7 @@ Questions 1 to 4 are H3's and are settled. B-S1 answered questions 1 to 3 in `B-
   - On an export of the night build `9824c1c` made the same way, the same seven files gave 273 passed (10:16:04 to 10:18:31 UTC, after B-S1's release of 10:15 UTC; no marker and no HYSYS process before, during or after; B-S1's own two pytest runs ran beside it). Against `cb9f1fd` the build adds B-S1's ramp of the purity goal (among others `stage.py`, `column_step.py`, `free_rounds.py` and `templates.py`), R-S1's six commits, A-S1's proposal (A), B-S2's points of 79.4 and P-S1's audit change (amendment 83, 83.4) in the module that two of the seven files use for their token checks. One test is new, B-S1's in `test_spec_loop_stage.py` (in the short order part `open_loop` fails where the purity goal is not the sheet's), and none is gone. A fifth try may start from this build (amendment 85, 85.1). This is no suite reading.
   - On an export of the night build `bdf773f`, the build for the try after the fifth (amendment 87, 87.4), made the same way, the same seven files gave 276 passed (11:29:53 to 11:31:58 UTC, after B-S1's release of 11:29 UTC; no marker and no HYSYS process before, during or after). Against `9824c1c` it changes four files of the spec loop with B-S1's (p1) to (p7) (`stage.py`, `column_step.py`, `free_rounds.py` and `builder.md`) and two of the seven files, `test_spec_loop_general_case.py` and `test_spec_loop_stage.py`. Three tests are new, all in `test_spec_loop_stage.py` and all of the check at the save (among them: the save fails a built case whose column has no active purity specification), and none is gone. This is no suite reading.
   - On an export of the night build `6f82751`, the build for the sixth try (amendment 90, 90.3; amendment 91, 91.2), made the same way, the same seven files gave 276 passed (12:15:58 to 12:17:47 UTC; no hold stood, and no marker and no HYSYS process before, during or after). Against `bdf773f` it changes no file of the spec loop and none of the seven files: its code changes are in `a4_correction.py`, `monitor.py`, `recycle_step.py` and `step_defaults.csv`, with three test files of theirs. The 276 test ids are the same as on `bdf773f`, and each passed there and here. This is no suite reading.
+  - On an export of the night build `5da19c8`, the other build that the sixth try may start from (amendment 92, 92.3, item 2; amendment 93, 93.2), made the same way, the same seven files gave 276 passed (12:48:04 to 12:50:10 UTC; no hold stood, and no marker and no HYSYS process before, during or after). Against `6f82751` it changes no file of the spec loop and none of the seven files: its code changes are in `recycle_step.py`, `step_defaults.csv`, `tools/sprint/run_case.py` and `tools/sprint/status.py`, with four test files of theirs. The 276 test ids are the same as on `6f82751`, and each passed there and here. This is no suite reading.
   - The patch was sent at 08:00 UTC (`date -u` read just after the send: 08:00:26), and B-S1 confirmed it received and checked at 08:22.
   - The folder, in this session's scratchpad: `C:\Users\Administrator\AppData\Local\Temp\claude\7d5047c0f11f28ee\4e9c8d0a-1686-4d85-a6f8-b4d8b0f49796\scratchpad\H6_for_B-S1`. It holds the patch `H6_bottom_start_wiring.patch` (SHA-256 `694ec6ca6a72917bbad53e354376113b329a67783a4a2cd8c2d45dea3a4d5a33`), the hand-over note `H6_handover.md`, which lists each file and function the patch touches, and three junit files.
   - The patch is made against `ff8e30c`; its base blobs are the same at `427be04`, the branch head at 07:56 UTC. It holds four files:
