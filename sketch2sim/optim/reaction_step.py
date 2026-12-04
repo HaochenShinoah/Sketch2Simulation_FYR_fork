@@ -1840,8 +1840,10 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
       otherwise the reach.
     - A known trial inside the band ends the search ``in_band`` at once, on either side of its centre; only a trial
       past the band opens the bracket, and the Illinois rule follows as before.
-    - Only a step of a full doubling counts towards two steps no closer, and it comes closer only where it brings the
-      exit closer than the best trial so far by more than ``tol`` (BED-SIZE-TOL-K); a shorter step never counts.
+    - A step of a full doubling counts towards two steps no closer unless it brings the exit closer than the best
+      trial so far by more than ``tol`` (BED-SIZE-TOL-K), which sets the count back. A shorter step counts only where
+      it reads further from the band than the best trial by more than ``tol`` (moving away is evidence at any step
+      size: the advising session's message of 15:40 UTC on 4 Dec), and never sets the count back.
     - Going up, nothing is written at or beyond U, the shortest of ``past`` (the lengths that earlier passes of the
       call read past the limit): a step that would reach U goes to the geometric middle of the longest short length
       and U, and where that middle would not lie below U, the search ends :data:`PAST_LIMIT_BOUND`. A length that
@@ -1900,8 +1902,11 @@ def _search(trial: Callable[[float | None], float | None], start: float, f_start
                 away = away + 1 if abs(f) >= abs(f_lo) else 0
             else:
                 doubling = abs(math.log2(x / lo)) >= 1.0 - READ_BACK_REL_TOL
-                if doubling:  # only a full doubling counts, against the best trial so far
-                    away = 0 if (f - f_best if up else f_best - f) > tol else away + 1
+                gain = f - f_best if up else f_best - f  # how much closer to the band than the best trial so far
+                if doubling:  # N6: a full doubling is no closer unless it gains more than tol on the best
+                    away = 0 if gain > tol else away + 1
+                elif gain < -tol:  # moving away is evidence at any step size (the message of 15:40)
+                    away += 1
                 f_best = max(f_best, f) if up else min(f_best, f)
                 prev, reach = (lo, f_lo), min(2.0 * reach, 1.0)
             lo, f_lo = x, f

@@ -2679,23 +2679,25 @@ def test_a_closed_loop_bed_steeper_than_its_secant_brackets_and_ends_in_its_band
     assert all(t["volume_m3"] < trials[3]["volume_m3"] for t in trials[4:]) and releases == len(trials) - 1
 
 
-def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_doublings_away() -> None:
-    """(a) and N6 of the advising session's word of 15:23 UTC on 4 Dec: the stand-in's exit falls by 2 K at each doubling from 390 C at
-    64 m3, under a limit of 400 C. Its first steps (an eighth, a quarter and a half of a doubling) never count towards
-    two steps no closer, so the search doubles twice more, each doubling moving the exit away, and ends
-    ``two_steps_no_closer`` at 2**2.875 times its start. Its exit fell by more than BED-SIZE-TOL-K, so the rule of a
-    levelled exit gives no reason, and the bed is not met; it ends at its start after one trial again there. Nothing
-    else moves in this one-bed loop, so each pass repeats the first, to the cap of twelve passes: 72 releases. The
-    build (a budget of three trials, doublings) does not meet it either. A finding for the advising session, pinned
-    as it stands."""
+def test_a_closed_loop_bed_whose_exit_falls_with_the_length_ends_after_two_steps_away() -> None:
+    """(a), N6 of the advising session's word of 15:23 UTC on 4 Dec and its message of 15:40: the stand-in's exit falls
+    by 2 K at each doubling from 390 C at 64 m3, under a limit of 400 C. Its first steps (an eighth and a quarter of a
+    doubling) read 0.25 and 0.75 K further from the band than the best trial (its start), within BED-SIZE-TOL-K, so
+    they do not count; the half doubling reads 1.75 K further, more than the tolerance, and counts (moving away is
+    evidence at any step size), and the first doubling, no closer, makes two: the search ends ``two_steps_no_closer``
+    at 2**1.875 times its start. Its exit fell by more than BED-SIZE-TOL-K, so the rule of a levelled exit gives no
+    reason, and the bed is not met; it ends at its start after one trial again there. Nothing else moves in this
+    one-bed loop, so each pass repeats the first, to the cap of twelve passes: 60 releases (pinned as it stands; the
+    end of the passes for a pass that moved nothing is for the next push). The build (a budget of three trials,
+    doublings) does not meet it either."""
     built, record, releases = _closed_from(_Falling, V0)
     assert not built["result"]["beds"][0]["met"]
     result = record["result"]
     [bed] = result["beds"]
     assert bed["search_end"] == "two_steps_no_closer" and not bed["met"] and bed["short_of_band"] is None
-    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.875, 0.0)
-    assert [t["volume_m3"] for t in bed["trials"][:7]] == pytest.approx([V0 * 2.0**k for k in ladder])
-    assert len(result["passes"]) == 12 and result["passes_end"] == "max_passes" and releases == 72
+    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 0.0)
+    assert [t["volume_m3"] for t in bed["trials"][:6]] == pytest.approx([V0 * 2.0**k for k in ladder])
+    assert len(result["passes"]) == 12 and result["passes_end"] == "max_passes" and releases == 60
 
 
 @pytest.mark.parametrize("noise", [0.0, 0.01])
