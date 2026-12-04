@@ -1,5 +1,61 @@
 # A-S1 progress (search launcher, machine A, branch sprint/a-s1-launcher)
 
+## THE PLANNED RESTART'S CHECK ON HYSYS: PASSED, AND ALL FIVE POINTS SHOWN (60.9, item 4; line (B); Fri 4 Dec, written from 04:58 by the clock; read only from the two run folders, nothing started on HYSYS since run 1's end)
+
+**THE VERDICT BY 60.9, ITEM 4: PASSED.**
+- Part 1: the two search ledgers are equal row by row, in every field but the left-out ones (148 of 148 rows in both ledgers). The two verified fronts are equal. The rows before the first planned restart are equal. No trigger of NEITHER, and no row of kind (c) or (d).
+- Part 2: points 1 to 5 are all SHOWN from run 1's records.
+- The full outputs are in the shared notes folder: `A-S1_recycle_check_part1.txt` (9d00ad22...), its JSON `A-S1_recycle_check_part1.json` (fcf7888d...) and `A-S1_recycle_check_part2.txt` (e4ad5f4d...). The tool is `A-S1_compare_runs.py`, 6c7746e3..., unchanged since its review.
+
+**THE TWO RUNS (line (B), the same seed, base, variables, workbook and budget; one search id `0b031ac5...`):**
+- RUN 0, the recorded build 6da4cf3 from `C:\work\wt_a_runs`, no planned restart: 02:46:58 to about 03:41:20, exit 0.
+  - One search process, 24088, made 61 opens; then F1's process made 15. 75 rows; F1 verified 15 points.
+- RUN 1, the side build f084bd3 from `C:\work\wt_int_gen`, with the planned restart: 04:23:24 to about 04:55:42, exit 0.
+  - The search ran in three processes: 12620 (25 opens), 48048 (25 opens) and 5612 (11 opens). The two records `recycle` came at 04:36:13 and 04:45:27, each after 25 opens, each a clean Quit (`killed: false`). F1's process 28692 made 15 opens.
+  - 75 rows; F1 verified 15 points.
+- Neither run had a G1 restart, a HYSYS left behind or a changed protected file. Each marker was removed by its launcher.
+- THE SLOWDOWN THAT THE PLANNED RESTART REMOVES, on the same 58 check pairs:
+  - Run 0's pairs took 39.6 min (the first ten 14.6 s each, the last ten 66.5 s each, at most 70.9 s).
+  - Run 1's took 19.7 min (the first ten 14.5 s, the last ten 12.7 s, at most 38.7 s).
+  - So the search took 49.6 min in run 0 and 28.1 min in run 1 (04:23:26 to 04:51:29). F1 took 4.1 and 3.8 min.
+
+**PART 1, RUN 0 AGAINST RUN 1 (key lines of the tool's output):**
+- Settings: the two resolved settings differ only in `read_at`, `run.run_name.value` and `sha256`, so `settings_sha256` is left out, as agreed.
+- Left out, and printed by the tool: `acq_s`, `at`, `code_commit`, `launcher_version`, `pid`, `pids`, `seconds`, `settings_sha256`, `solve_s`, `started`, `t_since_start_s` and `wall_s`; by construction also `prior_ledger_sha256` and `run_id`. These are the fields agreed at 02:02; nothing else is left out.
+- Rows: 148 and 148 in each ledger, 148 common, none in one run only. 148 of 148 common rows are equal in both ledgers.
+- Placement: the first record `recycle` falls in eval 82, as predicted from run 0 (its end 6 s after the first open after the recycle; the last row before it, eval 81, ended about 31 s before it). The second falls in eval 107, as predicted (`A-S1_first_diff_facts.py` places each record by the first open after it, on the tool's clock).
+- The fronts: 15 and 15 points, EQUAL. The names of the files in `verified/` (15) and `pareto/` (30) are equal.
+  - The tool prints three hashes apart as differing by construction. A-S1 read the differing paths of `pareto_front.json` by hand (the advising session's addition 5). They are exactly:
+    - the 16 hashes of saved HYSYS cases in `files_sha256` (the 15 points' `.hsc` and `recommended.hsc`);
+    - the 15 entries of `observed_cases_sha256`;
+    - `verification_sha256`.
+  - The 15 points' `.json` hashes, `points`, `selection`, `search_id` and `base_case_id` are equal. The saved cases differ in size and bytes (point 121: 725437 and 725389 bytes), as HYSYS saves do between any two runs.
+- Triggers: (a) none, (b) none, (e) none, (c) none, (d) none.
+- VERDICT: PASSED. The rows before run 1's first planned restart: equal.
+- THE DENSIFY ROWS (the fact told at about 03:43): all 11 (evals 123 to 133) are equal in both ledgers, the proposed vectors included. So densify repeated across the two Python processes here. The four facts asked for a FAILED (d) are not needed.
+- Design rows: every one converged but eval 45 (`column_unconverged`), which failed the same way in both runs (rows equal).
+
+**PART 2, THE FIVE POINTS (A-S1's note at ac2d962), read from run 1's records, with run 0 for point 3:**
+1. SHOWN: 2 recycles, each after 25 opens (each record says `opens: 25`), each followed by a new process: 12620, then 48048, then 5612.
+2. SHOWN: the first open after each recycle came 6 s and 7 s after the new process's start record. The run's first came after 7 s, and F1's after 8 s.
+3. SHOWN: each of the 36 pairs at or after the first recycle is no wider than run 0's same pair (0 wider, 0 missing in run 0). The front is verified (15 of 15 within epsilon), with every saved case in `verified/`.
+   - The ratio |check - subject| / epsilon is at most 2.58 (median 0.479) after the first recycle and at most 0.66 (median 0.222) before it. Run 0's same pairs have the same ratios, as the rows are equal. So the spread belongs to the design points, not to the restart.
+4. SHOWN: the summary's HYSYS restarts of this invocation are 0, and the most in a row 0 (limit 12). The session log holds 0 records `restart`, and the rows hold 0 G1 restart events. The 2 recycles are counted nowhere.
+5. SHOWN: the marker is gone, and every started process (12620, 48048, 5612, 28692) is in the marker copy. The protected files are unchanged, the marker was removed, and the exit is 0.
+
+**THE ADVISING SESSION'S ADDITIONS, READ:**
+- 3: run 1's search holds two records `recycle`, so the check is shown. F1 had 15 points, so there was no recycle in F1. For F1's records: its process made 15 opens, the first 8 s after its start.
+- 4: no NEITHER.
+- 5: the fronts are equal. The three by-construction hashes were read by hand (above). No row of kind (c).
+- 6: the design rows' convergence on base run 6b came out as expected but for eval 45, the same in both runs.
+
+**THE SHA-256 LISTS:** `docs/optimization/sprint/progress/A-S1_cs4_recycle_check_sha256.json`, SHA-256 c717b0c5d17e58be9c4def139b1e1071e05b5e8f5510cedc6f430ceb1191eddc, listed at 04:57:04.
+- It covers five folders: `runs\cs4_recycle_check_inputs` (1 file), `runs\cs4_recycle_check_0` (81) and its logs folder (7), and `runs\cs4_recycle_check_1` (80) and its logs folder (7). Nothing changed while they were hashed.
+- Run 0's folder holds one file more: the base copy of its first dry run (the script's fault of 02:41, disclosed in the line (B) section).
+- The smoke's folders still matched row P14's list at 04:57:17: 294 + 6 files, nothing missing, extra or different.
+
+**NEXT:** the advising session's ruling and its reader's reading of both folders. 6455bb3's files go up only after its line. The span holds until its line that the check's runs are over. A-S1 starts nothing on HYSYS.
+
 ## Run 0 of the check has ended: EXIT 0; run 1 waits for the advising session's line (Fri 4 Dec, written from 03:44 by the clock, updated at 03:48; read only from run 0's records; nothing started)
 
 **RUN 0 ENDED WITH EXIT 0 at about 03:41:20 by the clock** (the launcher was gone by 03:41:27). Its last line: stop `solve_budget`, 75 rows, F1's front verified with 15 points. Run id `20261204T024700Z-d8c66d`.
@@ -1712,7 +1768,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48 and 04:24; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24 and 04:59; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 02:02 ON FRI 4 DEC, THE CHECK RUNS ON LINE (B) ("Decisions received"; the section at the top of the note, which wins over the check's older sections):
   - DONE: the line (base run 6b, A1's variables copied byte for byte, budget 75, deadline 590); its review, GO WITH FIXES, fixed once; both dry runs with exit 0 and one search id `0b031ac5...`; (i), (ii) and (iii) in the pushed note.
@@ -1723,6 +1779,7 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
   - AFTER THE CHECK, BY FRI 10:00: amendment 70, 70.7, item 3: one paragraph on how `record_check` reads a test's chain folder (points F1, F3 and E14 of the first-attempt risks brief; no code change).
   - RUN 0 ENDED WITH EXIT 0 at about 03:41:20 (the section at the top): 75 rows, F1 15 points, no G1 restart, one failed row (eval 45), marker gone, no HYSYS of the run left. The one line went at about 03:42. A second message at about 03:43 told the advising session that the backbone made 5 rows and densify 11, so densify rows enter the comparison.
   - "RUN 1 MAY START" came at 04:23 (the advising session's suite ended at 04:22:40). RUN 1 STARTED at 04:23:24 by the clock: no marker stood, no HYSYS but the two old processes, no pytest or search running, `C:\work\wt_int_gen` clean at f084bd3, and the script's checks passed. Run id `20261204T042325Z-32d6a1`, launcher PID 34636 (the marker names the interpreter's pid, 59892); the marker's deadline 14:13:25. `-Copies` and the waiter run as for run 0.
+  - RUN 1 ENDED WITH EXIT 0 at about 04:55:42; the one line went at about 04:56. THE CHECK PASSED (the section at the top): part 1 PASSED (148 of 148 rows equal in both ledgers, densify included; fronts equal), and all five points SHOWN. The SHA-256 lists are in `A-S1_cs4_recycle_check_sha256.json`. The one message to the advising session went after the push. NOW: wait for its ruling and its line that the check's runs are over. Start nothing on HYSYS. Push 6455bb3's files only after its line. Then 70.7, item 3 (by 10:00).
   - AT RUN 1'S END: ONE LINE to the advising session (its exit, the time, the marker gone, no HYSYS of the run left), and start nothing further on HYSYS. The span holds until the advising session's line that the check's runs are over.
   - THE HOLD (the advising session's message read at about 03:00; the section at the top): WHEN RUN 0 HAS ENDED, SEND ONE LINE (its exit, the time, the marker gone, no HYSYS of the run left) AND START NOTHING. RUN 1 STARTS ONLY ON THE ADVISING SESSION'S LINE "RUN 1 MAY START"; it may run a full suite on machine A in the gap first (about 45 min; no HYSYS and no pytest of A-S1's meanwhile).
   - THEN, on that line only: run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, then `-Copies` and the waiter, as for run 0). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
@@ -2190,6 +2247,13 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's line read at about 04:23 (Fri 4 Dec): run 1 may start.**
+- Its full suite of machine B's night build on machine A ended at 04:22:40, with no new failure and no new error against the recorded build. No marker stood, and no pytest ran.
+- Run 1 starts by line (B) as the note has it, from the side build's folder at f084bd3, after A-S1's own start checks: the census, the folder's commit and the inputs' match.
+- At its end: one line as for run 0, and nothing further on HYSYS. Then the comparison and the five points go into the note. On a FAILED (d): the four densify facts, and nothing mended.
+- The span holds until the advising session's line that the check's runs are over.
+- DONE: run 1 started at 04:23:24 and ended with exit 0 at about 04:55:42; the one line went at about 04:56. The check PASSED, and all five points are SHOWN (the section at the top).
 
 **The advising session's two messages read at about 03:46 (Fri 4 Dec), after run 0's end.**
 - Run 0's line is received. Run 1 still waits for the advising session's line, which comes when its full suite of machine B's night build has ended, at about 04:26. The suite runs on machine A from 03:41:50, from its own build folder.
