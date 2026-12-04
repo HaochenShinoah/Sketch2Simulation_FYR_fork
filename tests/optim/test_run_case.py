@@ -610,11 +610,12 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
 def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
     setup = Setup(tmp_path, reactions=True)
     assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--web-block-case", str(setup.case_part()),
-                      "--drawing-to-builder") == 0
+                      "--drawing-to-builder", "--cards", "basis,a1,reviewer") == 0
     names = {c["child"]: c["argv"] for c in setup.children()}
     reach = {
         "--reactions": {"basis", "loop", "export"},  # and search (121.3, item 3), which a run without --stop-after search skips
         "--live-llm": {"basis", "loop", "reviewer"},
+        "--cards": {"basis", "reviewer"},  # a1's name goes to the search, which a development run without --stop-after search skips
         "--free-rounds": {"loop"},
         "--web": {"loop"},
         "--web-block-case": {"loop"},
@@ -2850,7 +2851,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     for stage in run_case.STAGES:
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
-                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
+                 "--marker", "--deadline-min", "--agents", "--live-llm", "--cards", "--fork-from", "--remark", "--account", "--free-rounds",
                  "--drawing-to-builder", "--web", "--web-block-case", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
@@ -3797,7 +3798,9 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     once, and every option that the parser requires. The parser is read from the module's
     text (``c_r_helpers.read_parser``); nothing of the child runs. Skipped where the module is
     not in this tree (this branch) or no parser can be read from its text; each build's suite
-    runs it. A tree from before 41e88dd fails here (spec_loop without --web-block-case)."""
+    runs it. A tree from before 41e88dd fails here (spec_loop without --web-block-case), and
+    one from before de072c6 (basis_agent, reviewer and run_search without --cards: the
+    handbook page, section 4, item 1; amendment 121, 121.4, item 8)."""
     relative = run_case.CHILD_MODULE[child]
     path = helpers.ROOT / relative
     if not path.is_file():
@@ -3809,7 +3812,7 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     fullest = run_case.parse(setup.argv(
         "--account", "made-up", "--free-rounds", "on", "--drawing-to-builder", "--web",
         "--web-block-case", str(tmp_path / "web_block.txt"), "--solve-budget", "10", "--morris-r", "2",
-        "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"), agents=True,
+        "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"), "--cards", ",".join(run_case.CARDS_CHILD), agents=True,
     ))
     lean_argv = setup.argv(kind="test", agents=False)
     at = lean_argv.index("--reactions")
@@ -3818,6 +3821,7 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     search_run = setup.run / "search" / "20261203T000000Z-madeup"
     most = run_case.child_command(fullest, child, 10.0, search_run)
     least = run_case.child_command(leanest, child, 10.0, search_run)
+    assert ("--cards" in most) is (child in run_case.CARDS_CHILD.values()) and "--cards" not in least
     for command in (most, least):
         problems = helpers.command_problems(parser, command, least)
         assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(command[1:])})"
@@ -4439,3 +4443,360 @@ def test_the_verdict_of_a_search_only_line_says_the_folder_counts_as_one_attempt
     assert _search_only(setup) == 0
     for attempt in (setup.json("level.json")["attempt"], setup.log()[-1]["attempt"]):
         assert attempt["counts"] is True and "the folder counts as one attempt" in attempt["why"]
+
+
+# ---------------------------------------------------------------- the handbook's switch --cards (briefs/HANDBOOK_RAG_2026-12-04.md, section 4)
+
+
+@pytest.mark.parametrize(
+    ("cards", "reach"),
+    [
+        ("basis,a1,reviewer", {"basis": "basis", "reviewer": "reviewer", "search": "a1"}),
+        (" reviewer , basis", {"basis": "basis", "reviewer": "reviewer"}),
+        ("a1", {"search": "a1"}),
+    ],
+)
+def test_each_name_of_cards_reaches_its_own_child_only(tmp_path, cards, reach):
+    """The page, section 4, item 1; amendment 121, 121.4, item 8; 122.2: the chain forwards
+    --cards child by child, each child with its own name only: basis to the basis agent,
+    reviewer to the reviewer, a1 to the search. No other child gets the flag, and no child
+    gets it without one of its own names."""
+    setup = Setup(tmp_path, reactions=True)
+    assert setup.main("--cards", cards, "--stop-after", "search", agents=True) == 0
+    given = {c["child"]: c["argv"] for c in setup.children() if "--cards" in c["argv"]}
+    assert {child: argv[argv.index("--cards") + 1] for child, argv in given.items()} == reach
+    assert all(argv.count("--cards") == 1 for argv in given.values())
+
+
+def test_without_cards_no_child_gets_the_switch_and_the_command_record_holds_null(tmp_path):
+    """The page, section 4, item 2: left out, the switch names no agent, so every child's
+    command line is today's, and run_case_command.json holds "cards": null (121.4, item 1)."""
+    setup = Setup(tmp_path, reactions=True)
+    assert setup.main("--stop-after", "search", agents=True) == 0
+    assert [c["child"] for c in setup.children() if "--cards" in c["argv"]] == []
+    assert setup.json("run_case_command.json")["cards"] is None
+
+
+def test_the_command_record_holds_the_names_of_cards_in_the_switchs_order(tmp_path):
+    """121.4, items 1 and 4: run_case_command.json holds the names of --cards in the switch's
+    order (basis, a1, reviewer, builder), whatever the order of the line, which it keeps as
+    given."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", "reviewer,a1,basis", agents=True) == 0
+    record = setup.json("run_case_command.json")
+    assert record["cards"] == ["basis", "a1", "reviewer"]
+    assert record["argv"][record["argv"].index("--cards") + 1] == "reviewer,a1,basis"
+
+
+@pytest.mark.parametrize(("extra", "recorded"), [((), None), (("--cards", "reviewer,a1,basis"), ["basis", "a1", "reviewer"])])
+def test_a_search_only_line_passes_only_a1_and_its_record_holds_its_cards(tmp_path, extra, recorded):
+    """A --search-only line may carry --cards and, by the chain's own rule (no ruling names
+    it), name the other agents too; only a1 reaches a child, the search (the page, section 4,
+    item 1: each child gets its own names only). run_case_command_search.json holds the line's
+    names as run_case_command.json holds the attempt's (121.4, item 1), null without."""
+    setup = _attempt(tmp_path)
+    before = len(setup.children())
+    assert _search_only(setup, *extra) == 0
+    children = setup.children()[before:]
+    assert [c["child"] for c in children] == ["search", "audit"]
+    search, audit = (c["argv"] for c in children)
+    assert (search[search.index("--cards") + 1] if "--cards" in search else None) == ("a1" if recorded else None)
+    assert "--cards" not in audit
+    assert setup.json(run_case.SEARCH_RECORD)["cards"] == recorded
+    assert setup.json("run_case_command.json")["cards"] is None  # the attempt's own record
+
+
+@pytest.mark.parametrize(
+    ("cards", "reason"),
+    [
+        ("builder", "refused: --cards builder: the chain does not forward this name yet"),
+        ("basis,builder", "refused: --cards builder: the chain does not forward this name yet"),
+        ("basis,made-up-agent", "refused: --cards names no agent of the switch: made-up-agent;"),
+        ("a1,basis,a1", "refused: --cards names a1 twice"),
+        ("", "refused: --cards holds an empty name"),
+        ("basis,,reviewer", "refused: --cards holds an empty name"),
+        ("reviewer,", "refused: --cards holds an empty name"),
+    ],
+)
+def test_the_refusals_of_cards_come_before_anything_is_written(tmp_path, capsys, cards, reason):
+    """The page, section 4, item 1: the chain refuses (exit 2), before it writes anything, a
+    name that is not one of the four, a name given twice, an empty list or name; and builder,
+    which it does not forward yet (122.2: B-S1's flag on stage loop is in no build), with a
+    refusal that says why."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", cards, agents=True) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert reason in err
+    assert ("B-S1's flag on python -m sketch2sim.optim.spec_loop" in err) is cards.endswith("builder")
+    assert not setup.run.exists()
+
+
+@pytest.mark.parametrize("flags", [(), ("--live-llm",), ("--agents", "off", "--live-llm")])
+def test_cards_without_the_agents_on_and_the_live_switch_is_refused_before_anything_is_written(tmp_path, capsys, flags):
+    """As the open-book switches are refused without --agents on: the cards go to the agents'
+    live calls, so --cards needs --agents on --live-llm (exit 2, nothing written)."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", "basis", *flags) == run_case.EXIT["refused"]
+    assert "refused: --cards needs --agents on --live-llm" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
+def test_a_retry_takes_up_the_cards_of_the_stopped_search_command(tmp_path, capsys):
+    """117.6, item 2 (b): --cards is one of the flags that a retry takes up from the stopped
+    search command's record, compared as parsed: the same names in another order make the
+    same line; other names, or none, are refused (exit 2) before anything is written."""
+    setup = _attempt(tmp_path)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other.write_text("in use", encoding="utf-8")
+    assert _search_only(setup, "--cards", "reviewer,a1") == run_case.EXIT["hysys_start"]  # stopped before its child
+    other.unlink()
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    for extra in (("--cards", "a1"), ()):
+        assert _search_only(setup, *extra) == run_case.EXIT["refused"]
+        assert "(run_case_command_search.json) in --cards: only --deadline-min may differ" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == before
+    assert _search_only(setup, "--cards", "a1, reviewer") == 0
+    search = setup.argv_of("search")
+    assert search[search.index("--cards") + 1] == "a1"
+
+
+# ---------------------------------------------------------------- the handbook's cards in prompt_audit.txt (the page, section 6, item 5; 121.4, item 5)
+
+
+STAND_IN_HANDBOOK = (
+    "raise RuntimeError('the chain reads this module as text and never runs it')\n"
+    "BLOCK_HEADING = (\n"
+    "    'Made-up cards (general rules in plain words, each named by its card_id;'\n"
+    "    ' no value of this case):'\n"
+    ")\n"
+    "RELATED_HEADING: str = 'Related made-up cards, for context only:'\n"
+    "BLOCK_END = 'End of the made-up cards.'\n"
+)
+"""A made-up handbook tool module: the three lines of a card block, under the names of K-S1's
+module (one an implicit concatenation, one annotated), after a line that fails if it runs."""
+CARD_HEADING = "Made-up cards (general rules in plain words, each named by its card_id; no value of this case):"
+CARD_RELATED = "Related made-up cards, for context only:"
+CARD_END = "End of the made-up cards."
+
+STAND_IN_CARD_FILES = {
+    "handbook_sources.csv": (
+        "source,locator_prefix,rules_in_the_book,cards,left_out,note\n"
+        "A Made-Up Handbook of Design (1999),Table 9.9,3,2,1,made up\n"
+    ),
+    "handbook_cards.csv": (
+        "card_id,unit_kind,topic,text,quantity,unit,low,high,typical,source,locator,marker\n"
+        'k07,vessel,hold-up,a made-up rule,time,min,5,10,,Another Made-Up Book (2001),"Fig. 8.8, note 3",DEFAULT\n'
+    ),
+    "handbook_left_out.csv": (
+        "source,locator,reason\n"
+        'A Made-Up Handbook of Design (1999),"Table 9.9, rule 7, p. 98",a made-up reason\n'
+    ),
+    "handbook_heuristics.csv": (
+        "row_id,unit_kind,slot,quantity,unit,low,high,typical,source,locator,marker\n"
+        'h01,column,stages,count,,10,20,15,A Made-Up Handbook of Design (1999),"Table 9.9, rule 2, p. 99",DEFAULT\n'
+    ),
+}
+"""Made-up card files: made-up book titles and locators, in the columns of K-S2's files and
+of A1's rows."""
+
+CARDS = "hits inside a card block, listed apart: "
+
+
+def _stand_in_cards(root: Path, module: str | None = STAND_IN_HANDBOOK, files: dict[str, str | bytes] | None = None) -> Path:
+    """A made-up tree that holds only what the prompt audit reads of the handbook's cards:
+    sketch2sim/optim/agents/handbook.py (``module``; none when None) and the card files
+    ``files`` (STAND_IN_CARD_FILES when None)."""
+    agents = root / "sketch2sim" / "optim" / "agents"
+    agents.mkdir(parents=True)
+    if module is not None:
+        (agents / "handbook.py").write_text(module, encoding="utf-8")
+    for name, body in (STAND_IN_CARD_FILES if files is None else files).items():
+        if isinstance(body, bytes):
+            (agents / name).write_bytes(body)
+        else:
+            (agents / name).write_text(body, encoding="utf-8")
+    return root
+
+
+def _audit_cards(tmp_path: Path, root: Path, prompt: str | None, *lines: dict, files: dict[str, str] | None = None) -> list[str]:
+    """The audit's lines for made-up source lines, one logged prompt (a line of
+    agents/llm_calls.jsonl; none when None) and the made-up run files ``files`` (by their path
+    in the run folder), with the handbook's cards of the made-up tree at ``root``."""
+    folder = tmp_path / "run"
+    written = dict(files or {})
+    if prompt is not None:
+        written["agents/llm_calls.jsonl"] = json.dumps({"prompt": prompt}) + "\n"
+    for rel, text in written.items():
+        (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+        (folder / rel).write_text(text, encoding="utf-8")
+    return run_case.prompt_audit({"values": list(lines)}, folder, {}, root=root)
+
+
+def test_hits_inside_a_card_block_are_listed_apart_keep_their_marks_and_count(tmp_path):
+    """The page, section 6, item 5; 121.4, item 5: a card block runs from BLOCK_HEADING or
+    RELATED_HEADING to the next BLOCK_END of the handbook tool's module, read from its text
+    (which never runs: its first line would fail). A sheet's value inside a block is listed
+    apart from the prompt's other hits, keeps its mark and counts toward the result; a
+    heading with no last line after it starts no block."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    prompt = "\n".join([
+        "the made-up cooler takes 41 kW",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up duty of 41 kW, at a feed of 47 C"}',
+        CARD_END,
+        CARD_RELATED,
+        '{"card_id": "k08", "text": "41 kW again, in a related card"}',
+        CARD_END,
+        CARD_HEADING,
+        "a heading with no last line after it: 41 kW here is prompt text",
+    ])
+    lines = _audit_cards(tmp_path, root, prompt, _line("z1", "comparison only", 41, "kW"),
+                         _line("z2", "comparison only", 47, "kW"), _line("s1", "specification", 47, "C"))
+    assert ("card blocks: 2, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/llm_calls.jsonl: 2"]
+    assert _block(lines, CARDS) == ["  z1: agents/llm_calls.jsonl: 2", "  z2: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert f"{CARDS}2" in lines and "hits: 3" in lines and "hits not also a value of the sheet: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_card_block_in_a_harness_records_prompt_is_found_in_the_form_that_the_harness_writes(tmp_path):
+    """The review of the cards' build, L4a: the harness writes a call's prompt into its record
+    agents/<agent>_<call_id>.json, under transcript.tries[].user_prompt, and into
+    agents/llm_calls.jsonl only its SHA-256. A card block in that prompt is found as in any
+    prompt: a value inside it is listed apart from the prompt's other hits."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    prompt = "\n".join([
+        "the units and streams of the made-up case: a cooler of 41 kW",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up duty of 41 kW"}',
+        CARD_END,
+    ])
+    record = helpers.harness_record("basis", "c9", prompt, '{"package": "made-up"}')
+    logged = {"call_id": "c9", "agent": "basis", "try": 1, "outcome": "accepted", "user_prompt_sha256": record["prompt_sha256"]}
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/basis_c9.json": json.dumps(record),
+        "agents/llm_calls.jsonl": json.dumps(logged) + "\n",
+    })
+    assert ("card blocks: 1, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/basis_c9.json: 1"]
+    assert _block(lines, CARDS) == ["  z1: agents/basis_c9.json: 1"]
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_hit_inside_a_card_block_of_the_readers_answer_or_the_forks_script_stays_apart(tmp_path):
+    """The page's "listed apart from other prompt text" (section 6, item 5) splits a prompt's
+    hits only, and amendment 21A, 21A.6, item 8 keeps the drawing reader's answer and the
+    fork's script apart (the review of the cards' build, L2): a hit there stays with the hits
+    reported apart, on one line with the part's other hits, inside a card block too."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    block = [CARD_HEADING, "a made-up card: 41 kW", CARD_END]
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/reader_r1.json": _reader("\n".join(["41 kW", *block])),
+        "fork/outputs/build.py": "\n".join(["e9.Duty.SetValue(41, 'kW')", *(f"# {line}" for line in block)]) + "\n",
+    })
+    assert ("card blocks: 2, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, APART) == ["  z1: agents/reader_r1.json, answer: 2", "  z1: fork/outputs/build.py: 2"]
+    assert f"{PROMPTS}0" in lines and f"{CARDS}0" in lines and "hits: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_book_title_or_a_locator_of_the_card_files_is_a_hit_named_by_file_column_and_row(tmp_path):
+    """The page, section 6, item 5: a book title or a locator found in a prompt is a hit. Each
+    text of the columns source, locator and locator_prefix of the card files is searched as
+    plain text; a hit is named by the file, the column and the row where the text stands first
+    (its card_id or row_id, else the row's number), never by its text; it takes no mark,
+    counts, and inside a card block is listed with that block's hits. The whole locator
+    counts, not its table's prefix as well (the review of the cards' build, L3)."""
+    root = _stand_in_cards(tmp_path / "tree")
+    prompt = "\n".join([
+        "as A Made-Up Handbook of Design (1999) puts it in Table 9.9, rule 2, p. 99",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up rule, after Fig. 8.8, note 3"}',
+        CARD_END,
+    ])
+    lines = _audit_cards(tmp_path, root, prompt)
+    assert "book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 6" in lines
+    for name in STAND_IN_CARD_FILES:
+        assert f"  {name}: rows 1, book titles 1, locators 1" in lines
+    assert _block(lines, PROMPTS) == [
+        "  handbook_heuristics.csv:locator of row_id h01: agents/llm_calls.jsonl: 1",
+        "  handbook_sources.csv:source of row 1: agents/llm_calls.jsonl: 1",
+    ]
+    assert _block(lines, CARDS) == ["  handbook_cards.csv:locator of card_id k07: agents/llm_calls.jsonl: 1"]
+    assert "hits: 3" in lines and "hits not also a value of the sheet and not printed on the drawing: 3" in lines
+    assert _result(lines) == "result: HITS, listed above"
+    text = "\n".join(lines)
+    for words in ("Made-Up Handbook", "Made-Up Book", "Table 9.9", "Fig. 8.8", "p. 99", "p. 98"):
+        assert words not in text, words
+
+
+def test_a_locator_counts_once_where_a_longer_one_begins_and_never_inside_a_longer_number(tmp_path):
+    """The review of the cards' build, L3: a text that ends in a digit is found only where no
+    digit, and no dot or comma before a digit, follows it, so a table's number inside a longer
+    number is no hit; and where a longer listed text begins at the same place, only it counts
+    there, so a whole locator gives one hit line, not a second one for its table's prefix."""
+    root = _stand_in_cards(tmp_path / "tree")
+    whole = _audit_cards(tmp_path / "whole", root, "the made-up rule of Table 9.9, rule 2, p. 99, and no other")
+    assert _block(whole, PROMPTS) == ["  handbook_heuristics.csv:locator of row_id h01: agents/llm_calls.jsonl: 1"]
+    longer = _audit_cards(tmp_path / "longer", root, "Table 9.95 and Table 9.9.4 are other made-up tables; Table 9.9 is ours")
+    assert _block(longer, PROMPTS) == ["  handbook_sources.csv:locator_prefix of row 1: agents/llm_calls.jsonl: 1"]
+    assert "hits: 1" in whole and "hits: 1" in longer
+
+
+def test_a_book_title_or_a_locator_outside_a_harness_records_transcript_is_a_hit(tmp_path):
+    """Amendment 121, 121.4, item 5 (the review of the cards' build, M1): K-S1's
+    Retrieval.record holds no book and no locator because the prompt audit reads every
+    agents/*.json, so the book titles and locators are searched in every string of a harness
+    record, also outside its transcript (its retrievals, value, errors): a part of its own,
+    "<file>, outside the transcript", which no other search reads, so a sheet's value there is
+    no hit. That part of the drawing reader's record is apart: its answer stands there too."""
+    root = _stand_in_cards(tmp_path / "tree")
+    record = helpers.harness_record(
+        "basis", "c9", "a made-up prompt that shows no card", "{}", cards=["basis"],
+        retrievals={"column.stage_count": {"mode": "exact_only", "ids": ["k07"], "note": "after Fig. 8.8, note 3"}},
+        value={"duty": "41 kW"},
+    )
+    reader = helpers.harness_record("reader", "r1", "list every value printed on the made-up drawing", "{}",
+                                    value={"note": "see A Made-Up Handbook of Design (1999)"})
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/basis_c9.json": json.dumps(record),
+        "agents/reader_r1.json": json.dumps(reader),
+    })
+    assert _block(lines, PROMPTS) == ["  handbook_cards.csv:locator of card_id k07: agents/basis_c9.json, outside the transcript: 1"]
+    assert _block(lines, APART) == ["  handbook_sources.csv:source of row 1: agents/reader_r1.json, outside the transcript: 1"]
+    assert not [line for line in lines if line.startswith("  z1: ")]  # a sheet's value is searched in the transcript alone
+    assert "hits: 2" in lines and _result(lines) == "result: HITS, listed above"
+
+
+@pytest.mark.parametrize(
+    ("module", "why"),
+    [
+        (None, "sketch2sim/optim/agents/handbook.py is not in this tree"),
+        (
+            "BLOCK_HEADING = 'a'\nRELATED_HEADING = 'b'\nBLOCK_END = ' '.join(['made', 'up'])\n",
+            "BLOCK_END of sketch2sim/optim/agents/handbook.py: no literal string that is not empty at the module's top level",
+        ),
+        ("def made_up(:\n", "sketch2sim/optim/agents/handbook.py cannot be read (SyntaxError)"),
+    ],
+)
+def test_a_tree_without_the_tool_or_the_card_files_says_so_and_audits_as_before(tmp_path, module, why):
+    """The page, section 6, item 5: where the module is missing, or a line of a card block
+    cannot be read from its text, one line says so and no part is taken as a card block; a
+    card file that is missing or cannot be read is said so and skipped; the hits and the
+    result are those of an audit without the cards."""
+    root = _stand_in_cards(tmp_path / "tree", module, files={"handbook_heuristics.csv": b"\xff\xfe not a text of UTF-8\n"})
+    prompt = "\n".join(["the made-up cooler takes 41 kW", CARD_HEADING, "a made-up card: 41 kW", CARD_END])
+    lines = _audit_cards(tmp_path, root, prompt, _line("z1", "comparison only", 41, "kW"))
+    assert f"card blocks: not read ({why}), so no part is taken as a card block" in lines
+    assert "book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 0" in lines
+    for name in ("handbook_sources.csv", "handbook_cards.csv", "handbook_left_out.csv"):
+        assert f"  {name}: not in this tree, skipped" in lines
+    assert "  handbook_heuristics.csv: cannot be read (UnicodeDecodeError), skipped" in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/llm_calls.jsonl: 2"]
+    assert f"{CARDS}0" in lines and "hits: 1" in lines
+    assert _result(lines) == "result: HITS, listed above"

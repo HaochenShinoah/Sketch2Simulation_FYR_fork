@@ -4,7 +4,7 @@ accepted base folder (and, for a test, searches on from it).
     python tools/sprint/run_case.py --kind {development,test} --case LABEL --image PNG
         --workbook XLSX --answers JSON --source-sheet JSON [--reactions JSON]
         --run-folder DIR --marker MD --deadline-min N [--agents {off,on}] [--live-llm]
-        [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
+        [--cards AGENTS] [--fork-from DIR] [--remark TEXT] [--account LABEL] [--free-rounds {on,off}]
         [--drawing-to-builder] [--web --web-block-case PATH]
         [--stop-after STAGE | --search-only] [--solve-budget N] [--morris-r N] [--backbone-evals N] [--seed N]
         [--variables JSON]
@@ -24,16 +24,17 @@ this order:
            --fork-from the folder is copied into <run folder>/fork/ instead (status line
            "copied")
   basis    python -m sketch2sim.optim.agents.basis_agent --run-folder DIR --answers JSON
-           [--reactions JSON] [--live-llm]
+           [--reactions JSON] [--live-llm] [--cards basis]
   d0       python -m sketch2sim.optim.spec_loop ... --stage d0 [--account LABEL]
   loop     python -m sketch2sim.optim.spec_loop ... --stage loop [--account LABEL]
            [--reactions JSON] --agents {off,on} [--live-llm] [--free-rounds {on,off}]
            [--drawing-to-builder] [--web --web-block-case PATH]  (the build stage)
   accept   python -m sketch2sim.optim.acceptance --run-folder DIR --answers JSON --marker
            MD --deadline-min N; then, whenever accept/<run_id>/acceptance.json exists,
-           python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]. The
-           stage's exit code is the checker's: 0 accepted and searchable; 13 not accepted
-           and 14 accepted, not searchable, each a stop before export
+           python -m sketch2sim.optim.agents.reviewer --run-folder DIR [--live-llm]
+           [--cards reviewer]. The stage's exit code is the checker's: 0 accepted and
+           searchable; 13 not accepted and 14 accepted, not searchable, each a stop before
+           export
   export   python -m sketch2sim.optim.plain_base export-chain --run-folder DIR --case LABEL
            --kind KIND --image PNG --answers JSON --workbook XLSX [--reactions JSON]
   dry_run  python -m sketch2sim.optim.plain_base check <run folder>/base (the folder check)
@@ -42,7 +43,7 @@ this order:
            <run folder>/base --workbook XLSX [--reactions JSON]
            --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
-           --agents {off,on} [--live-llm] --optimizer stopping.hv_window=1000
+           --agents {off,on} [--live-llm] [--cards a1] --optimizer stopping.hv_window=1000
            --optimizer eval_timeout_s=120 [--solve-budget N] [--morris-r N]
            [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
            launcher's plateau rule off, so a search ends only on its budget, amendment 19,
@@ -135,6 +136,29 @@ Flags:
                        --live-llm. --agents on needs --live-llm: without it no child gets
                        the switch and every agent call ends in llm_disabled, so the chain
                        refuses it before any stage (amendment 27, 27.2, item 5)
+  --cards              the agents whose handbook cards are on: a comma-separated list of
+                       basis, a1, reviewer and builder, each once, in any order (the switch
+                       of briefs/HANDBOOK_RAG_2026-12-04.md, sections 1 and 4; amendments
+                       119.3, 121.4, items 1, 4, 5 and 8, and 122.2). Left out, it names no
+                       agent: every child's command line is today's, and the two command
+                       records hold "cards": null. Each child gets --cards with its own names
+                       only, and only when the list holds one (CARDS_CHILD): the basis child
+                       --cards basis, the reviewer --cards reviewer, the search --cards a1
+                       (a --search-only line may name the others too, by the chain's own
+                       rule: they reach no child there). Refused (exit 2) before anything
+                       is written: a name that is not one of the four, a name given twice,
+                       an empty list or name, the switch without --agents on --live-llm (as
+                       the open-book switches without --agents on), and builder: its child,
+                       stage loop, takes --cards only by B-S1's flag on python -m
+                       sketch2sim.optim.spec_loop, which no build holds yet, so until one
+                       does the chain refuses the name and passes nothing to loop. Name an
+                       agent only once its step (the page, section 5) is in the build, not
+                       only its child's flag: before step 3 the reviewer refuses its own
+                       name (exit 2), so the chain records reviewer_exit 2 on accept's line,
+                       no review.json is written, and the run may still end 0 at dry_run;
+                       before step 2 A1's call site ignores the switch; before step 1 the
+                       basis agent refuses its own name (exit 2), and the chain stops at
+                       basis
   --fork-from         development only: a fork folder of an earlier run, with its
                        fork_input.json; copied instead of running the fork; refused when
                        its image hash differs from --image or it has no fork_input.json
@@ -300,6 +324,8 @@ table under sketch2sim), or
 Files written into the run folder:
   run_case_command.json    the command line, the commit, git status, the machine, the path of
                            the sketch2sim package, "book", "remark", "account", "fork_from",
+                           "cards" (the names of --cards in the switch's order basis, a1,
+                           reviewer, builder, or null without it; 121.4, items 1 and 4),
                            "web_block" (with --web the SHA-256 of the general and of the
                            case part of the web block list, else null), the page of the
                            bench list, and under "inputs" the path and
@@ -362,7 +388,22 @@ Files written into the run folder:
                            drawing prints (under the source sheet's drawing.printed) is
                            marked "printed on the drawing". The result line (the last line
                            that begins with "result: ") rests on the hits marked neither so
-                           nor "also a value of the sheet"
+                           nor "also a value of the sheet". The handbook's cards (the page,
+                           section 6, item 5; 121.4, item 5): a card block runs from its
+                           first line (BLOCK_HEADING or RELATED_HEADING of
+                           sketch2sim/optim/agents/handbook.py) to the next last line
+                           (BLOCK_END), read from that module's text, which never runs (a
+                           line says so where it cannot be read, and then no block is
+                           taken); hits inside a block of a prompt are listed apart under a
+                           heading of their own, keep their marks and count toward the
+                           result (in the reader's answer and the fork's script they stay
+                           with the hits reported apart). A book title (column source) or a
+                           locator (locator, locator_prefix) of the card files under
+                           sketch2sim/optim/agents/ found in a part, or in a harness
+                           record's strings outside its transcript, is a hit, named by file,
+                           column and row, never by its text, with no mark: a text that
+                           ends in a digit never inside a longer number, and at one place
+                           only the longest listed text (a missing file is said and skipped)
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it; key
@@ -435,13 +476,16 @@ Exit codes:
 
 The chain holds no path, name or value of any case; it imports nothing of the pipeline but
 the process table (sketch2sim.optim.hysys.processes; the harness's pin, the web block list
-and the launcher's figures are read in child processes of their own), and it reads no
-bench file: the bench list comes from STRUCTURE.md itself.
+and the launcher's figures are read in child processes of their own; the lines of a card
+block are read from the text of the handbook tool's module with ast, and the card files
+with csv, so nothing of them runs), and it reads no bench file: the bench list comes from
+STRUCTURE.md itself.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import csv
 import datetime as dt
@@ -496,6 +540,87 @@ def runs_live(args: argparse.Namespace, child: str) -> bool:
     if not args.live_llm or child not in LIVE_CHILDREN:
         return False
     return child not in AGENT_CHILDREN or args.agents == "on"
+
+
+CARD_AGENTS: tuple[str, ...] = ("basis", "a1", "reviewer", "builder")
+"""The names of the switch --cards, in its order, wherever names are listed: the agents whose
+handbook cards are on (briefs/HANDBOOK_RAG_2026-12-04.md, section 1, item 3, and section 4,
+item 1; amendment 121, 121.4, item 4). A2 to A4 and the drawing reader get no cards."""
+CARDS_CHILD: dict[str, str] = {"basis": "basis", "a1": "search", "reviewer": "reviewer"}
+"""The names of the switch that the chain forwards, each to the one child that takes it, as
+--cards with that child's own names only (amendment 121, 121.4, item 8; 122.2): basis and the
+reviewer by B-S2's flags on sketch2sim/optim/agents/basis_agent.py and reviewer.py, a1 by
+A-S1's on run_search.py, all three in build de072c6. A name of CARD_AGENTS that is not here is
+refused (exit 2; check_cards) until a build holds its child's flag: today builder, whose child
+is stage loop (B-S1's flag on python -m sketch2sim.optim.spec_loop). The push that forwards it
+adds the one entry "builder": "loop"; child_command already asks card_flag for the loop child.
+A child's flag is not its agent's step (the page, section 5): a name is given only once that
+step is in the build. Before step 3 the reviewer refuses its own name (exit 2), so the chain
+records reviewer_exit 2 on accept's line, no review.json is written, and the run may still end
+0 at dry_run; before step 2 A1's call site ignores the switch; before step 1 the basis agent
+refuses its own name (exit 2), and the chain stops at basis."""
+
+
+def card_list(text: str) -> tuple[str, ...]:
+    """The value of --cards as parse() keeps it: the comma-separated names, each without the
+    spaces around it, in the switch's order (CARD_AGENTS; any other name after them, as given).
+    So two lines that give one switch compare alike, as a retry's line is compared with the
+    stopped search command's (retry_line_refusal; amendment 117, 117.6, item 2 (b)). Nothing is
+    refused here: an empty name, an unknown one or one given twice stays in the tuple, and
+    check_cards refuses it with the chain's Refused (exit 2) before anything is written."""
+    names = [name.strip() for name in str(text).split(",")]
+    order = {name: at for at, name in enumerate(CARD_AGENTS)}
+    return tuple(sorted(names, key=lambda name: order.get(name, len(order))))
+
+
+def check_cards(args: argparse.Namespace) -> None:
+    """The switch --cards (the page, section 4, item 1; amendment 121, 121.4, item 8; 122.2),
+    checked with the other flags, before anything is written; left out, there is nothing to
+    check. Refused: an empty list or an empty name; a name that is not one of CARD_AGENTS; a
+    name given twice; a name that the chain does not forward yet (not in CARDS_CHILD: builder);
+    and the switch without --agents on --live-llm, as the open-book switches are refused
+    without --agents on."""
+    names = args.cards
+    if names is None:
+        return
+    if not all(names):
+        raise Refused(
+            f"--cards holds an empty name: give a comma-separated list of {', '.join(CARD_AGENTS)}, each once "
+            "(briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 1)"
+        )
+    unknown = [name for name in names if name not in CARD_AGENTS]
+    if unknown:
+        raise Refused(
+            f"--cards names no agent of the switch: {', '.join(unknown)}; it takes {', '.join(CARD_AGENTS)}, "
+            "each once (briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 1)"
+        )
+    twice = [name for name in CARD_AGENTS if names.count(name) > 1]
+    if twice:
+        raise Refused(f"--cards names {', '.join(twice)} twice: each agent once (briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 1)")
+    waiting = [name for name in names if name not in CARDS_CHILD]
+    if waiting:
+        raise Refused(
+            f"--cards {', '.join(waiting)}: the chain does not forward this name yet, since its child takes --cards in no "
+            "build so far (builder: stage loop, by B-S1's flag on python -m sketch2sim.optim.spec_loop); until a build "
+            "holds that flag the chain refuses the name and passes nothing to the child "
+            "(briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 1; amendment 121, 121.4, item 8; 122.2)"
+        )
+    if args.agents != "on" or not args.live_llm:
+        raise Refused(
+            "--cards needs --agents on --live-llm: the cards go to the agents' live calls, and the chain refuses the "
+            "switch without them as it refuses the open-book switches (briefs/HANDBOOK_RAG_2026-12-04.md, section 4, "
+            "item 1)"
+        )
+
+
+def card_flag(args: argparse.Namespace, child: str) -> list[str]:
+    """--cards for one child (the page, section 4, item 1; amendment 121, 121.4, item 8): the
+    names of the switch that CARDS_CHILD gives to ``child``, in the switch's order; nothing
+    when the switch is left out or names none of them, so that no child gets --cards without
+    one of its own names."""
+    given = getattr(args, "cards", None) or ()
+    own = [name for name in CARD_AGENTS if name in given and CARDS_CHILD.get(name) == child]
+    return ["--cards", ",".join(own)] if own else []
 
 
 REFUSED_BEFORE_HYSYS = (2, 3)
@@ -1699,6 +1824,148 @@ READER_AGENT = "reader"
 (sketch2sim/optim/spec_loop/values_agent.py, READER). Its record is
 agents/reader_<call_id>.json; each of its tries is a line of agents/llm_calls.jsonl."""
 
+CARD_FOLDER = Path("sketch2sim") / "optim" / "agents"
+"""Where the handbook tool's module and the card files lie in the chain's tree (the page
+briefs/HANDBOOK_RAG_2026-12-04.md, sections 2 and 3)."""
+HANDBOOK_MODULE = CARD_FOLDER / "handbook.py"
+"""K-S1's tool (the page, section 3, item 11): its constants of CARD_BLOCK_LINES mark a card
+block in a logged prompt (section 6, item 5; amendment 121, 121.4, item 5)."""
+CARD_BLOCK_LINES = ("BLOCK_HEADING", "RELATED_HEADING", "BLOCK_END")
+"""The first line of a card block (either heading: RELATED_HEADING heads A1's block of related
+cards) and its last line, as K-S1's module names them."""
+CARD_FILES = ("handbook_sources.csv", "handbook_cards.csv", "handbook_left_out.csv", "handbook_heuristics.csv")
+"""The card files under CARD_FOLDER whose book titles and locators the prompt audit searches
+(the page, section 2, items 1 to 3, and section 6, item 5): the fixed list (K-S2), the cards
+(K-S2; it may not exist yet), the rules left out (K-S2) and A1's handbook rows. A file that
+is missing is said in a line and skipped."""
+CARD_TEXT_COLUMNS = ("source", "locator", "locator_prefix")
+"""The columns of a card file whose texts are searched: a book title (source) and a locator."""
+CARD_ROW_KEYS = ("card_id", "row_id")
+"""The columns that name a row of a card file, where the file has one; else its number."""
+CARD_ROW_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+"""A row's id as a hit names it; a cell that is no such id (a text in the wrong column) gives
+the row's number instead, so that a hit is never named by a text."""
+
+
+def card_block_lines(root: Path = REPO) -> tuple[dict[str, str] | None, str]:
+    """The lines that mark a card block (the page, section 6, item 5; amendment 121, 121.4,
+    item 5): BLOCK_HEADING, RELATED_HEADING and BLOCK_END of HANDBOOK_MODULE in the tree at
+    ``root``, read with ast from the module's text as literal strings, each assigned at the
+    module's top level; nothing of the module runs (the chain imports nothing of the
+    pipeline). Returns them by name and None, or None and why they could not be read: the
+    module is not in the tree or does not parse, or a constant is not a literal string that is
+    not empty."""
+    rel = HANDBOOK_MODULE.as_posix()
+    path = Path(root) / HANDBOOK_MODULE
+    if not path.is_file():
+        return None, f"{rel} is not in this tree"
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+    except (OSError, SyntaxError, ValueError) as error:
+        return None, f"{rel} cannot be read ({type(error).__name__})"
+    nodes: dict[str, ast.expr] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            pairs = [(target, node.value) for target in node.targets]
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            pairs = [(node.target, node.value)]
+        else:
+            continue
+        nodes.update({target.id: value for target, value in pairs if isinstance(target, ast.Name) and target.id in CARD_BLOCK_LINES})
+    lines: dict[str, str] = {}
+    for name, node in nodes.items():
+        try:
+            value = ast.literal_eval(node)
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+            continue
+        if isinstance(value, str) and value.strip():
+            lines[name] = value
+    missing = [name for name in CARD_BLOCK_LINES if name not in lines]
+    if missing:
+        return None, f"{', '.join(missing)} of {rel}: no literal string that is not empty at the module's top level"
+    return lines, ""
+
+
+def card_blocks(text: str, block: re.Pattern[str] | None) -> list[tuple[int, int]]:
+    """The card blocks of a searched part, as (start, end): each from a first line to the end
+    of the next last line (``block``, made of card_block_lines); a first line with no last line
+    after it starts no block. None for ``block`` takes no block."""
+    return [] if block is None else [match.span() for match in block.finditer(text)]
+
+
+def _inside(at: int, blocks: Sequence[tuple[int, int]]) -> bool:
+    """Whether the place ``at`` of a part lies inside one of its card blocks."""
+    return any(start <= at < end for start, end in blocks)
+
+
+def _starts(body: str, text: str) -> list[int]:
+    """Where ``text`` begins in ``body``, each place as str.count counts it (none overlaps)."""
+    found: list[int] = []
+    at = body.find(text) if text else -1
+    while at >= 0:
+        found.append(at)
+        at = body.find(text, at + len(text))
+    return found
+
+
+def _book_pattern(text: str) -> re.Pattern[str]:
+    """A book title or a locator of the card files as the prompt audit finds it: as plain
+    text; one that ends in a digit only where no digit, and no dot or comma before a digit,
+    follows it (the tail of _pattern), so that a table's number is never found inside a
+    longer number (the review of the cards' build, L3)."""
+    return re.compile(re.escape(text) + (r"(?!\d|[.,]\d)" if text[-1:].isdigit() else ""))
+
+
+def book_places(body: str, patterns: Sequence[tuple[str, re.Pattern[str]]]) -> dict[str, list[int]]:
+    """Where each book title or locator of ``patterns`` (its name and _book_pattern) begins in
+    ``body``, as the prompt audit counts it: at one place only the longest of the listed
+    texts that begin there, so that a whole locator does not count again as its table's
+    prefix (the review of the cards' build, L3); the places of one text do not overlap."""
+    longest: dict[int, tuple[int, str]] = {}
+    for name, pattern in patterns:
+        for match in pattern.finditer(body):
+            size = match.end() - match.start()
+            if size > longest.get(match.start(), (0, ""))[0]:
+                longest[match.start()] = (size, name)
+    places: dict[str, list[int]] = {}
+    for at, (_, name) in sorted(longest.items()):
+        places.setdefault(name, []).append(at)
+    return places
+
+
+def card_file_texts(root: Path = REPO) -> tuple[list[tuple[str, str]], list[str]]:
+    """``(name, text)`` for each distinct book title and locator of the card files (CARD_FILES
+    under CARD_FOLDER in the tree at ``root``; the page, section 6, item 5): the non-empty texts
+    of the columns CARD_TEXT_COLUMNS, read with csv, each named by the file, the column and
+    the row where it stands first (its card_id or row_id where the file has one, else "row N",
+    the Nth row under the header line), never by its text; and one line per file for the
+    audit: what it holds, or that it is missing (or cannot be read) and is skipped."""
+    first: dict[str, str] = {}
+    notes: list[str] = []
+    for file_name in CARD_FILES:
+        path = Path(root) / CARD_FOLDER / file_name
+        if not path.is_file():
+            notes.append(f"  {file_name}: not in this tree, skipped")
+            continue
+        try:
+            with open(path, encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, ValueError, csv.Error) as error:
+            notes.append(f"  {file_name}: cannot be read ({type(error).__name__}), skipped")
+            continue
+        found: dict[str, set[str]] = {"title": set(), "locator": set()}
+        for number, row in enumerate(rows, start=1):
+            key = next((k for k in CARD_ROW_KEYS if CARD_ROW_ID.fullmatch(str(row.get(k) or "").strip())), None)
+            where = f"{key} {str(row[key]).strip()}" if key else f"row {number}"
+            for column in CARD_TEXT_COLUMNS:
+                text = str(row.get(column) or "").strip()
+                if text:
+                    found["title" if column == "source" else "locator"].add(text)
+                    first.setdefault(text, f"{file_name}:{column} of {where}")
+        notes.append(f"  {file_name}: rows {len(rows)}, book titles {len(found['title'])}, locators {len(found['locator'])}")
+    return [(name, text) for text, name in first.items()], notes
+
+
 _PRINTED_NUMBER = re.compile(
     r"(?<![\w.,])(?<!\w-)(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?!\d|[.,]\d)"
     r"(?:\s*([^\s\d,;()\[\]{}][^\s,;()\[\]{}]*))?"
@@ -1889,6 +2156,34 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     return parts
 
 
+def outside_transcript_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
+    """The strings of each harness record of a searched file outside its transcript (its
+    retrievals, value, errors and other keys), as one part ``("<file>, outside the
+    transcript", text, apart)``, never a string that is only a hash; none where the file
+    holds no harness record. searched_parts gives a harness record's transcript alone; only
+    the search for the card files' book titles and locators reads these parts as well
+    (amendment 121, 121.4, item 5: Retrieval.record holds no book and no locator because the
+    prompt audit reads every agents/*.json; the review of the cards' build, M1). The part of
+    the drawing reader's record agents/reader_<call_id>.json is apart, as its answer and
+    value stand there too (amendment 21A, 21A.6, item 8)."""
+    if path.suffix not in (".json", ".jsonl"):
+        return []
+    rel = path.relative_to(folder).as_posix()
+    text = path.read_text(encoding="utf-8", errors="replace")
+    record = path.suffix == ".json" and path.parent.name == "agents" and path.name.startswith(f"{READER_AGENT}_")
+    rest: list[str] = []
+    apart = False
+    for chunk in text.splitlines() if path.suffix == ".jsonl" else [text]:
+        try:
+            data = json.loads(chunk)
+        except ValueError:
+            continue
+        if isinstance(data, Mapping) and isinstance(data.get("transcript"), Mapping):
+            rest += _not_hashes(_strings({key: value for key, value in data.items() if key != "transcript"}))
+            apart = apart or (record and data.get("agent") == READER_AGENT)
+    return [(f"{rel}, outside the transcript", "\n".join(rest), apart)] if rest else []
+
+
 def logged_prompt_files(folder: Path) -> list[Path]:
     """Each llm_calls.jsonl and each agents/*.json under the run folder, and the fork's
     script."""
@@ -1898,7 +2193,10 @@ def logged_prompt_files(folder: Path) -> list[Path]:
     return files
 
 
-def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path]) -> list[str]:
+def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path], *, root: Path = REPO) -> list[str]:
+    """The lines of prompt_audit.txt. ``root`` is the tree whose handbook tool module and card
+    files give the card blocks and the book titles and locators (the chain's own; a stand-in
+    test's made-up tree)."""
     files = logged_prompt_files(folder)
     audited = [
         line
@@ -1950,6 +2248,22 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         f"marked \"{PRINTED_MARK}\": a number in a form that a number of a text under the source sheet's",
         "drawing.printed takes in the unit printed after it, or a text inside such a text. A hit in a prompt is",
         "never so marked, also in the reader's own prompt. The result rests on the hits marked neither way.",
+        "The handbook page (briefs/HANDBOOK_RAG_2026-12-04.md), section 6, item 5, and amendment 121, 121.4, item 5:",
+        "a card block is the text of a searched part from a first line (BLOCK_HEADING or RELATED_HEADING) to the next",
+        f"last line (BLOCK_END), as {HANDBOOK_MODULE.as_posix()} of the chain's tree names these lines; they are read",
+        "from the module's text, which never runs, and where they cannot be read a line says so and no part is taken",
+        "as a card block. Hits inside a card block of a prompt are listed apart from the prompt's other hits, under a",
+        "heading of their own; they keep their marks and count toward the result as the others do. In the drawing",
+        "reader's answer and in the fork's script a hit stays with the hits reported apart, inside a card block too.",
+        "Each book title (column source) and each locator (columns locator and locator_prefix) of the card files",
+        f"under {CARD_FOLDER.as_posix()}/ is searched as plain text in every part, and in the strings of each harness",
+        "record outside its transcript (\"<file>, outside the transcript\", a part that no other search reads: 121.4,",
+        "item 5 rests on this audit reading every agents/*.json); found, it is a hit, named by the file, the column",
+        "and the row where the text stands first (its card_id or row_id, else row N, the Nth row under the header",
+        "line), never by its text. A text that ends in a digit is found only where no digit, and no dot or comma",
+        "before a digit, follows it; where several of the listed texts begin at one place, only the longest counts",
+        "there. Such a hit takes neither mark and counts; inside a card block of a prompt it is listed with that",
+        "block's hits. A card file that is not in the tree, or cannot be read, is said so in a line and skipped.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
@@ -1969,34 +2283,76 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     on_drawing = printed_forms(printed)
     lines.append(f"texts printed on the drawing (drawing.printed of the source sheet): {len(printed)}")
     parts = [part for path in files for part in searched_parts(folder, path)]
-    hits: list[tuple[str, str | None, bool]] = []  # the hit's line, its mark, whether apart
+    # the handbook's cards (the page, section 6, item 5; 121.4, item 5): the card blocks of each part,
+    # and the book titles and locators of the card files
+    marked, unread = card_block_lines(root)
+    block = None
+    if marked is not None:
+        heads = "|".join(re.escape(marked[name]) for name in CARD_BLOCK_LINES[:2])
+        block = re.compile(f"(?:{heads}).*?{re.escape(marked['BLOCK_END'])}", re.DOTALL)
+    blocks = [card_blocks(text, block) for _, text, _ in parts]
+    if block is None:
+        lines.append(f"card blocks: not read ({unread}), so no part is taken as a card block")
+    else:
+        lines.append(f"card blocks: {sum(map(len, blocks))}, each from {' or '.join(CARD_BLOCK_LINES[:2])} to the next BLOCK_END of {HANDBOOK_MODULE.as_posix()}")
+    book, book_notes = card_file_texts(root)
+    lines.append(f"book titles and locators of the card files under {CARD_FOLDER.as_posix()}/, searched as plain text: {len(book)}")
+    lines += book_notes
+    # a card block splits a prompt's hits only: in the drawing reader's answer and the fork's script
+    # a hit stays with the hits reported apart, on one line, inside a card block too (amendment 21A,
+    # 21A.6, item 8; the review of the cards' build, L2)
+    listed_blocks = [[] if apart else spans for (_, _, apart), spans in zip(parts, blocks)]
+    hits: list[tuple[str, str | None, str]] = []  # the hit's line, its mark, where it is listed
 
-    def hit(name: str, where: str, count: int, mark: str | None, apart: bool) -> None:
+    def hit(name: str, where: str, count: int, mark: str | None, listed: str) -> None:
         if count:
-            hits.append((f"  {name}: {where}: {count}" + (f" ({mark})" if mark else ""), mark, apart))
+            hits.append((f"  {name}: {where}: {count}" + (f" ({mark})" if mark else ""), mark, listed))
+
+    def place(apart: bool, inside: bool) -> str:
+        return "apart" if apart else "card block" if inside else "prompt"
 
     for target, forms in searched:
         patterns = [(_pattern(form), form in sheet_forms, form in on_drawing) for form in sorted(forms)]
-        for where, text, apart in parts:
-            counts: dict[str | None, int] = {}
+        for (where, text, apart), spans in zip(parts, listed_blocks):
+            counts: dict[tuple[bool, str | None], int] = {}
             for pattern, of_sheet, of_drawing in patterns:
-                found = len(pattern.findall(text))
-                if found:
-                    mark = SHEET_MARK if of_sheet else PRINTED_MARK if apart and of_drawing else None
-                    counts[mark] = counts.get(mark, 0) + found
-            for mark in (None, SHEET_MARK, PRINTED_MARK):
-                hit(str(target.get("id")), where, counts.get(mark, 0), mark, apart)
+                mark = SHEET_MARK if of_sheet else PRINTED_MARK if apart and of_drawing else None
+                for match in pattern.finditer(text):
+                    key = (_inside(match.start(), spans), mark)
+                    counts[key] = counts.get(key, 0) + 1
+            for inside in (False, True):
+                for mark in (None, SHEET_MARK, PRINTED_MARK):
+                    hit(str(target.get("id")), where, counts.get((inside, mark), 0), mark, place(apart, inside))
     for name, text in texts_out:
-        for where, body, apart in parts:
+        for (where, body, apart), spans in zip(parts, listed_blocks):
+            # a sheet's text that the drawing prints is marked where hits are reported apart
             mark = PRINTED_MARK if apart and any(text in shown for shown in printed) else None
-            hit(name, where, body.count(text), mark, apart)
-    in_prompts = [line for line, _, apart in hits if not apart]
-    in_apart = [line for line, _, apart in hits if apart]
+            starts = _starts(body, text)
+            inside = sum(1 for at in starts if _inside(at, spans))
+            hit(name, where, len(starts) - inside, mark, place(apart, False))
+            hit(name, where, inside, mark, place(apart, True))
+    # the book titles and locators, with no mark: in every part, and in the strings of each harness
+    # record outside its transcript, which no other search reads (121.4, item 5; the review's M1)
+    outside = [part for path in files for part in outside_transcript_parts(folder, path)] if book else []
+    book_parts = [*zip(parts, listed_blocks), *((part, []) for part in outside)]
+    book_patterns = [(name, _book_pattern(text)) for name, text in book]
+    book_found = [book_places(body, book_patterns) for (_, body, _), _ in book_parts]
+    for name, _ in book:
+        for ((where, _, apart), spans), places in zip(book_parts, book_found):
+            starts = places.get(name, [])
+            inside = sum(1 for at in starts if _inside(at, spans))
+            hit(name, where, len(starts) - inside, None, place(apart, False))
+            hit(name, where, inside, None, place(apart, True))
+    in_prompts = [line for line, _, listed in hits if listed == "prompt"]
+    in_blocks = [line for line, _, listed in hits if listed == "card block"]
+    in_apart = [line for line, _, listed in hits if listed == "apart"]
     marks = [mark for mark in (SHEET_MARK, PRINTED_MARK) if any(found == mark for _, found, _ in hits)]
     counted = sum(1 for _, mark, _ in hits if mark is None)
     lines.append(f"hits: {len(hits)}")
     lines.append(f"hits in a prompt: {len(in_prompts)}")
     lines += in_prompts
+    lines.append(f"hits inside a card block, listed apart: {len(in_blocks)}")
+    lines += in_blocks
     lines.append(f"hits in the drawing reader's answer or the fork's script, reported apart: {len(in_apart)}")
     lines += in_apart
     lines.append(f"hits not {SHEET_MARK}: {sum(1 for _, mark, _ in hits if mark != SHEET_MARK)}")
@@ -2302,6 +2658,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--deadline-min", type=float, required=True)
     parser.add_argument("--agents", choices=("off", "on"), default="off")
     parser.add_argument("--live-llm", action="store_true")
+    parser.add_argument("--cards", type=card_list, default=None, metavar="AGENTS")
     parser.add_argument("--fork-from", type=Path, default=None)
     parser.add_argument("--remark", default=None)
     parser.add_argument("--account", default=None)
@@ -2381,6 +2738,7 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         # and d0; its other refusal, --web outside stage loop, cannot be met: --web goes to the
         # loop child only, which runs with --stage loop
         raise Refused("--web needs --agents on (the builder's plan and values calls)")
+    check_cards(args)  # the handbook's switch, as the open-book switches (the page, section 4, item 1)
     for name in ("image", "workbook", "answers", "source_sheet", "reactions", "variables", "web_block_case"):
         path = getattr(args, name)
         if path is None:
@@ -2644,11 +3002,13 @@ def check_fork_from(args: argparse.Namespace, bench: Sequence[Path]) -> None:
 
 
 def child_command(args: argparse.Namespace, child: str, deadline_min: float, search_run: Path | None = None) -> list[str]:
-    """The real command line of a child (STRUCTURE.md 3.1, point 7)."""
+    """The real command line of a child (STRUCTURE.md 3.1, point 7). --cards goes to a child
+    with its own names only (card_flag; the page, section 4, item 1)."""
     python = sys.executable
     folder = str(args.run_folder)
     live = ["--live-llm"] if runs_live(args, child) else []
     reactions = ["--reactions", str(args.reactions)] if args.reactions is not None else []
+    cards = card_flag(args, child)
     if child == "checks":
         return [python, "-m", "sketch2sim.optim.settings", "check", str(args.workbook)]
     if child == "loader":
@@ -2670,7 +3030,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
         if args.account is not None:  # B-S1's answer to request 2: into the marker
             command += ["--account", args.account]
         if child == "loop":
-            command += [*reactions, "--agents", args.agents, *live]
+            command += [*reactions, "--agents", args.agents, *live, *cards]  # cards: none until CARDS_CHILD holds builder
             if args.free_rounds is not None:
                 command += ["--free-rounds", args.free_rounds]
             if args.drawing_to_builder:
@@ -2679,7 +3039,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
                 command += ["--web", "--web-block-case", str(args.web_block_case)]
         return command
     if child == "basis":
-        return [python, "-m", "sketch2sim.optim.agents.basis_agent", "--run-folder", folder, "--answers", str(args.answers), *reactions, *live]
+        return [python, "-m", "sketch2sim.optim.agents.basis_agent", "--run-folder", folder, "--answers", str(args.answers), *reactions, *live, *cards]
     if child == "accept":
         return [
             python, "-m", "sketch2sim.optim.acceptance",
@@ -2689,7 +3049,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             "--deadline-min", f"{deadline_min:g}",
         ]
     if child == "reviewer":
-        return [python, "-m", "sketch2sim.optim.agents.reviewer", "--run-folder", folder, *live]
+        return [python, "-m", "sketch2sim.optim.agents.reviewer", "--run-folder", folder, *live, *cards]
     if child == "export":
         return [
             python, "-m", "sketch2sim.optim.plain_base", "export-chain",
@@ -2719,6 +3079,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             "--stream", stream,
             "--agents", args.agents,
             *live,
+            *cards,
             *SEARCH_FIXED,
         ]
         for flag, value in (
@@ -3671,6 +4032,8 @@ def command_record(args: argparse.Namespace, argv: Sequence[str] | None, hooks: 
         "fork_from": str(args.fork_from) if args.fork_from is not None else None,
         "agents": args.agents,
         "live_llm": bool(args.live_llm),
+        # the switch, its names in its order; null when left out (the page, section 4, item 2; 121.4, items 1 and 4)
+        "cards": list(args.cards) if args.cards is not None else None,
         "free_rounds": args.free_rounds,
         "drawing_to_builder": bool(args.drawing_to_builder),
         "web": bool(args.web),
