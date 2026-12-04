@@ -22,8 +22,9 @@ by :func:`default_seams` when the command runs, so that the tests use stand-ins.
 The run of record's command (item 1) is fixed by the definition of done, as amendment
 10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
 seed 1, the search profile that the run's own workbook gives (no override but the run
-folder and the seed, and no setting whose provenance is the launcher's), a wall deadline
-of 4 hours; and, for item 7's re-solves of the front, ``--verify-front``. The one setting
+folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
+no other setting whose provenance is the launcher's), a wall deadline of
+:data:`RECORD_DEADLINE_MIN` (amendment 100); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
 (:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
 the run's count of searched variables and the workbook's value, and no other. A resume is
@@ -103,10 +104,31 @@ FREEZE_TAG = "sprint-freeze"
 # the run of record (amendment 6, "The definition of done", item 1)
 RECORD_ARM = "engine"
 RECORD_SEED = 1
-RECORD_DEADLINE_MIN = 240.0
+RECORD_DEADLINE_MIN = 730.0
+"""The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
+rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
+agents' waits at their caps."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
-with the profile of its own workbook as it stands (but the initial design rule's, below)."""
+with the profile of its own workbook as it stands (but the initial design rule's, below, and
+the profile's fixed flags at their values, :data:`PROFILE_FLAGS`)."""
+PROFILE_FLAGS: dict[str, tuple[str, int]] = {
+    "optimizer.solve_budget": ("launcher:--solve-budget", 220),
+    "optimizer.morris_r": ("launcher:--optimizer morris_r", 4),
+    "optimizer.backbone_evals_per_run": ("launcher:--optimizer backbone_evals_per_run", 24),
+    "optimizer.stopping.hv_window": ("launcher:--optimizer stopping.hv_window", 1000),
+    # one evaluation's time limit, given as --optimizer eval_timeout_s=120 (amendment 100;
+    # rule 24): about 3.6 times the slowest solve, 33.2 s, measured on the bench search of
+    # 4 Dec (a recovery solve), in place of the workbook's placeholder of 60 s
+    "optimizer.eval_timeout_s": ("launcher:--optimizer eval_timeout_s", 120),
+}
+"""The profile's fixed flags of the run of record (the advising session's message of 4 Dec,
+13:22, item 1; amendments 98 and 100; the profile of amendment 96): each setting's path, the
+launcher's provenance of its flag, and the one value that the flag may give. A flag of this
+table at its value is no override beyond the profile, in the launcher's record and in
+``settings_resolved.json``; any other flag, and a flag of this table at any other value or on
+any other path, fails item 1 as before. The table does not require the flags: a run without
+one runs its workbook's value."""
 
 # the launcher's initial design rule (proposal (A) of A-S1's note; amendment 77). Defined here,
 # beside the run of record's other definitions, so that the launcher and this check use one
@@ -446,11 +468,12 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
         extra = [
-            o.get("provenance")
+            _override_shown(o)
             for o in record.get("overrides") or []
             if isinstance(o, Mapping)
             and o.get("provenance") not in OWN_OVERRIDES
             and (o.get("provenance"), o.get("path")) != (INIT_RULE_PROVENANCE, INIT_RULE_PATH)
+            and not _profile_flag(o.get("provenance"), o.get("path"), o.get("launcher"))
         ]
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
@@ -576,17 +599,43 @@ def _initial_design_problems(f: Folder) -> list[str]:
     return problems
 
 
+def _profile_flag(provenance: Any, path: Any, value: Any) -> bool:
+    """Whether a setting that the launcher set is one of the profile's fixed flags at its
+    value (:data:`PROFILE_FLAGS`): the flag's provenance, on its path, with its number."""
+    flag = PROFILE_FLAGS.get(path) if isinstance(path, str) else None
+    return (
+        flag is not None
+        and provenance == flag[0]
+        and isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and value == flag[1]
+    )
+
+
+def _override_shown(override: Mapping[str, Any]) -> Any:
+    """An override as item 1 names it: its provenance, with the value beside the profile's
+    where the flag is one of :data:`PROFILE_FLAGS` at another value."""
+    provenance = override.get("provenance")
+    flag = PROFILE_FLAGS.get(override.get("path")) if isinstance(override.get("path"), str) else None
+    if flag is not None and provenance == flag[0]:
+        return f"{provenance} {override.get('launcher')!r} (the profile's value is {flag[1]!r})"
+    return provenance
+
+
 def _launcher_settings(node: Any, where: str = "") -> list[tuple[str, str]]:
     """Every resolved setting whose provenance is the launcher's, but the run folder's
-    name and the seed: the search profile then is not the one its workbook gives. The
-    initial design rule's ``sobol_factor`` is judged by :func:`_initial_design_problems`."""
+    name, the seed and the profile's fixed flags at their values (:data:`PROFILE_FLAGS`):
+    the search profile then is not the one its workbook gives. The initial design rule's
+    ``sobol_factor`` is judged by :func:`_initial_design_problems`."""
     found: list[tuple[str, str]] = []
     if isinstance(node, Mapping):
         provenance = node.get("provenance")
         if isinstance(provenance, str) and provenance.startswith("launcher:"):
             path = where.rstrip(".")
-            if provenance not in OWN_OVERRIDES and (provenance, path) != (
-                INIT_RULE_PROVENANCE, INIT_RULE_PATH,
+            if (
+                provenance not in OWN_OVERRIDES
+                and (provenance, path) != (INIT_RULE_PROVENANCE, INIT_RULE_PATH)
+                and not _profile_flag(provenance, path, node.get("value"))
             ):
                 found.append((path, provenance))
             return found

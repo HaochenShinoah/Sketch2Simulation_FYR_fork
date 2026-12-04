@@ -125,7 +125,7 @@ class Record:
             "agents": True,
             "live_llm": True,
             "try_of_record": True,
-            "deadline_min": 240.0,
+            "deadline_min": 730.0,  # RECORD_DEADLINE_MIN (amendment 100)
             "costing": "screening",
             "verify_front": True,
             "plain_base_sha256": "p" * 64,
@@ -1803,3 +1803,84 @@ def test_item_3_names_the_launchers_files_and_keys():
     rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
     assert rc.A1_OUTCOME == rs.A1_RECORD_FILE and rc.OUTLET_ENTRIES == rs.OUTLET_ENTRIES_KEY
     assert rc.OUTLET_PREFIX == variables.OUTLET_PREFIX
+
+
+# -- the profile's fixed flags of the run of record ------------------------------------------------
+# (The advising session's message of 4 Dec, 13:22, item 1; amendment 98; the profile of amendment 96.)
+# Each flag as the launcher records it: in each invocation's overrides and in settings_resolved.json.
+
+PROFILE = [
+    {"path": "optimizer.solve_budget", "workbook": 150, "launcher": 220,
+     "provenance": "launcher:--solve-budget"},
+    {"path": "optimizer.morris_r", "workbook": 4, "launcher": 4,
+     "provenance": "launcher:--optimizer morris_r"},
+    {"path": "optimizer.backbone_evals_per_run", "workbook": 15, "launcher": 24,
+     "provenance": "launcher:--optimizer backbone_evals_per_run"},
+    {"path": "optimizer.stopping.hv_window", "workbook": 30, "launcher": 1000,
+     "provenance": "launcher:--optimizer stopping.hv_window"},
+    {"path": "optimizer.eval_timeout_s", "workbook": 60.0, "launcher": 120.0,
+     "provenance": "launcher:--optimizer eval_timeout_s"},  # the fifth pair (amendment 100)
+]
+
+
+def profile_record(tmp_path, flags):
+    """The run of record whose launcher gave ``flags`` in every invocation."""
+    record = Record(tmp_path)
+    record.edit(
+        "run_manifest.json",
+        lambda d: [e["launcher"]["overrides"].extend(dict(f) for f in flags) for e in d["invocations"]],
+    )
+
+    def settings(data):
+        for flag in flags:
+            *parents, key = flag["path"].split(".")
+            node = data
+            for part in parents:
+                node = node.setdefault(part, {})
+            node[key] = {"value": flag["launcher"], "provenance": flag["provenance"]}
+
+    record.edit("settings_resolved.json", settings)
+    return record
+
+
+def test_item_1_takes_the_profiles_fixed_flags_at_their_values(tmp_path):
+    """Failing first: item 1 failed every override but the run folder's and the seed's (and
+    the initial design rule's), so the run of record could not run with the profile's flags.
+    One table holds them, each at exactly the profile's value."""
+    assert rc.PROFILE_FLAGS == {f["path"]: (f["provenance"], f["launcher"]) for f in PROFILE}
+    result = profile_record(tmp_path, PROFILE).check()
+    assert statuses(result)[1] == "tag pending", details(result, 1)
+
+
+@pytest.mark.parametrize(
+    ("flag", "words"),
+    [
+        ({**PROFILE[0], "launcher": 150}, "launcher:--solve-budget 150 (the profile's value is 220)"),
+        ({**PROFILE[3], "launcher": 30}, "launcher:--optimizer stopping.hv_window 30 (the profile's value is 1000)"),
+        ({**PROFILE[1], "launcher": True}, "launcher:--optimizer morris_r True (the profile's value is 4)"),
+        ({**PROFILE[4], "launcher": 60.0}, "launcher:--optimizer eval_timeout_s 60.0 (the profile's value is 120)"),
+        ({"path": "optimizer.max_restarts_without_solve", "workbook": 2, "launcher": 3,
+          "provenance": "launcher:--optimizer max_restarts_without_solve"},
+         "['launcher:--optimizer max_restarts_without_solve']"),
+        ({**PROFILE[2], "provenance": "launcher:--optimizer morris_r", "launcher": 4},
+         "['launcher:--optimizer morris_r']"),
+        ({**PROFILE[2], "provenance": "launcher:--optimizer solve_budget", "path": "optimizer.solve_budget",
+          "launcher": 220}, "['launcher:--optimizer solve_budget']"),
+    ],
+    ids=["another_budget", "another_window", "a_bool", "another_limit", "another_flag", "a_table_flag_on_another_path", "another_flag_for_a_path"],
+)
+def test_item_1_fails_any_other_flag_or_value(tmp_path, flag, words):
+    """Any other flag, and a flag of the table at any other value, fails item 1 as before:
+    in the launcher's overrides and in settings_resolved.json."""
+    flags = [f for f in PROFILE if f["path"] != flag["path"]] + [flag]
+    result = profile_record(tmp_path, flags).check()
+    text = details(result, 1)
+    assert statuses(result)[1] == "fail" and "overrides beyond the run folder and the seed" in text, text
+    assert words in text, text
+    assert f"settings: {flag['path']} was set by the launcher ({flag['provenance']})" in text, text
+
+
+def test_the_run_of_records_deadline_is_three_times_the_measured_search():
+    """Pins RECORD_DEADLINE_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 730 min,
+    three times the search's 243 min on cs4's bench search of 4 Dec; item 1 fails another."""
+    assert rc.RECORD_DEADLINE_MIN == 730.0 >= 3 * 243

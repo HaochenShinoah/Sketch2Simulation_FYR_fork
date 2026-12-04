@@ -247,12 +247,14 @@ WATCH_TAIL_MIN = 120.0
 """The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
 F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
-WATCH_F1_MIN = 240.0
+WATCH_F1_MIN = 255.0
 """F1's cold verification, counted from its start: each of its re-solves is one
 evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
 session takes the run's restart limit and wait, so F1 is armed at this limit plus one
 evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
-point 2), and it only ends a hang that neither bounds (review of the launcher, S2)."""
+point 2), and it only ends a hang that neither bounds (review of the launcher, S2).
+255 min is three times the verification's 85 min, measured on the bench search of 4 Dec
+with the agents' waits at their caps (Haochen's word of 4 Dec, amendment 100; rule 24)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall

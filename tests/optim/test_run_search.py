@@ -3357,3 +3357,9 @@ def test_a_given_file_is_held_to_the_outlets_that_d0_added(tmp_path):
     assert case.run("cs4_s1_other", arm="random", standin=standin) == 2
     assert any("the outlets that D0 added" in o and "is not the writer's" in o for o in case.output)
     assert standin.sessions == []
+
+
+def test_f1s_watch_limit_is_three_times_the_measured_verification():
+    """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
+    times the verification's 85 min on cs4's bench search of 4 Dec."""
+    assert rs.WATCH_F1_MIN == 255.0 == 3 * 85
