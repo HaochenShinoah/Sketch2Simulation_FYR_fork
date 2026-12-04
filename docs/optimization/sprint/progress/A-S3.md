@@ -1,5 +1,116 @@
 # A-S3 progress: self-correction, agent A4 (machine A)
 
+**A-S3's review of B-S2's held commit `dea71f0` (amendment 57, 57.5, condition (c); the advising session's message of about 23:47, item 1; written by about 23:59): GO.** The push still waits for Haochen's word.
+- **How it was read.** By git only: `git diff 7923673 dea71f0` and `git show dea71f0:<file>`. There was no checkout in this folder and no run of its code, so this review ran no test; the tests' green state is B-S2's to show.
+  - The commit's parent is `7923673`, which is on the pushed `sprint/b-s2-agents`. It changes two files: `sketch2sim/optim/agents/_harness.py` and `tests/optim/test_agents_harness.py` (20 new cases).
+  - The fork's `sketch2sim/llm.py` and L0's `sketch2sim/optim/agents/live_check.py` are unchanged; both were read at `dea71f0`.
+  - Lines below are those at `dea71f0`. "`_harness.py`" is `sketch2sim/optim/agents/_harness.py`; a bare line number is a line of `tests/optim/test_agents_harness.py`.
+- **The conditions of 57.5 (a): each is met.**
+  1. **The wrappers are placed at the first live try, never at import, and checked at each live try.**
+     - `_ensure_answer_wrappers()` (`_harness.py` 613 to 621) has one call site, inside the loop of tries under `if live:` (`_harness.py` 801 to 802). Nothing calls it at import.
+     - It wraps only a function that does not carry the mark (620), under its own lock (617).
+     - Tests: 685 (a fresh process imports every module of the agents' package and finds the fork's two functions); 704 (a fake call places nothing; the wrappers are in place after the first live try); 720 (put back at the next live call after they were removed).
+  2. **They pass through unchanged.**
+     - `_answer_wrapper` (`_harness.py` 596 to 610) calls the function outside any guard, so it raises what the function raises and returns the same object. Only the capture is guarded (603 to 606). `functools.wraps` keeps the name and the signature.
+     - The fork's `complete` looks both functions up by their module names at call time (`llm.py` 258, 292 and 296), so the wrappers are reached.
+     - Tests: 732 (the same objects passed on and returned, the same exception raised); 959 to 960 (the fork's own `complete` with a stand-in client, on both APIs and in background mode).
+  3. **A thread with no open slot is left alone.**
+     - `_note_answer` returns before it reads the response when the thread's slot is None (`_harness.py` 584 to 586).
+     - The slot is a thread-local (576). `call_once` opens it in the try's own thread and closes it in its `finally` (806 to 821), and `_invoke` runs each try in a new thread (651 to 671).
+     - Tests: 765 (the response is not read at all); 897 (two calls in two threads keep their own values).
+  4. **Each try opens its slot empty.** `answer_slot = {} if live else None` is inside the loop (`_harness.py` 800) and is bound into `call_once` by its default argument (806). Test: 779 (a second try with no response is null, not the first try's values).
+  5. **A raising capture or a failed write changes nothing of the call or of `llm_calls.jsonl`.**
+     - A field that raises stays null (`_harness.py` 588 to 591). A capture that raises is swallowed by the wrapper (603 to 606).
+     - A failed write is named on stderr and swallowed (`_write_answer`, 629 to 645). It comes after the line of `llm_calls.jsonl` is written.
+     - Tests: 787 (a property that raises, and a `_note_answer` that raises: the value, the try's line and the record are unchanged); 807 (a refused write: no file, the line of `llm_calls.jsonl` and the record unchanged, one line on stderr).
+  6. **The new file's line is written under the same lock, after the line of `llm_calls.jsonl`.** `_harness.py` 880 to 883: inside `with _write_lock:` (a `threading.Lock`, 190), the line of `llm_calls.jsonl` comes first, then `_write_answer`. Test: 827 (the order of the writes over two tries, with the lock held for both).
+  7. **A call while `live_check.AnsweredModel` is in place, and a later call after its block.**
+     - `AnsweredModel` (`live_check.py` 116 to 159) wraps the same two functions without the mark and, on exit, puts back what it found.
+     - Inside the block, the harness wraps on top of it (once more, when its wrappers were in place before the block; R2). After the block, the next live try puts the wrappers back.
+     - Test: 931 to 932, both cases (with and without an earlier call). `AnsweredModel` still sees its models.
+  8. **Nothing new goes into `llm_calls.jsonl` or into a `*.json` of that folder.**
+     - `ANSWERS_FILE` is `llm_answers.jsonl` (`_harness.py` 111), which `*.json` does not match. `TRY_FIELDS`, the try's entry (847 to 879) and the record are unchanged.
+     - The harness's readers glob `*.json` (1041, 1114) and read `llm_calls.jsonl` by its name.
+     - Tests: 673 (the name, the fields, no overlap with `TRY_FIELDS`); 841 (the values are in neither `llm_calls.jsonl` nor any `*.json` of the folder).
+  9. **`HARNESS_VERSION` and `RECORD_FORMAT` are unchanged** (`_harness.py` 90 and 113, the same values as at `7923673`). Test: 673 pins both.
+- **Is a test missing? No: each condition has at least one test.** Two tests are optional:
+  - T1, for condition 1's "at each live try". The tests put the wrappers back at the next live call (720), but none removes them between two tries of one call. The code checks them per try (`_harness.py` 801 to 802, inside the loop). The test: remove the wrappers during the first try (as `AnsweredModel`'s exit would), have that try's answer refused, and see the second try's line carry its values.
+  - T2: in background mode, a poll that fails after the create call (`llm.py` 783 to 822) keeps the create call's model and id. The code path is that of 887 (an error after a response came back) with 732 (a wrapper raises what the function raises).
+- **Remarks. No change is asked.**
+  - **R1. A deadline try's line can carry a late response.**
+    - After a deadline, `_invoke` leaves the try's thread running with its slot open (`_harness.py` 667 to 668 and 806 to 821). The line is copied from the slot only when it is written (633), a few milliseconds later. A response that comes back in that window is in the deadline try's line.
+    - The test at 864 holds the late response back until the call has returned, so it does not see the window. The docstring of `ANSWER_FIELDS` (168 to 172) says null for a deadline.
+    - It changes nothing of the call or of `llm_calls.jsonl`. If a deadline's line is always to be null, one line at 883 does it: pass an empty slot when `kind == "deadline"`.
+  - **R2. A double capture.** Inside an `AnsweredModel` block that began with the harness's wrappers in place, the harness wraps once more, because `AnsweredModel`'s wrappers carry no mark. The slot then gets the same values twice. It is harmless, and the test at 931 (with an earlier call) shows the right lines.
+  - **R3. A null line in one race.** If an `AnsweredModel` block ends while a live try of another thread is between its check (801 to 802) and its first call into the model layer, that try's line is null. L0's live check runs one call inside its block (`live_check.py` 237 to 247), so it does not arise there.
+  - **R4, outside 57.5 (a), for the advising session.** By the fork's defaults (`S2S_OPENAI_STORE` off, `config.py` 207; background on, 218):
+    - a background response is deleted after it is read (`llm.py` 297 to 298);
+    - a Responses call outside background mode is sent with `store` false (`llm.py` 390 to 391).
+    - So the recorded id names the response, but the API cannot return it again. If the evidence of amendment 57 needs that, the setting is Haochen's to decide.
+- **Test isolation.** Only `test_agents_harness.py` switches to live mode. Its autouse fixture (578) puts both functions back after each test, so no wrapper leaks into another test file.
+
+**A-S3's answer on A-S1's planned restart of HYSYS, the "recycle" (the advising session's message of about 23:47, item 2; written by about 23:49).** This answers A-S1's note at `a202393`, section "Where F1's growing time a point goes, and one proposal". It was read against the code at `1552ec5`: `hysys/session.py`, `evaluator.py` (`_prepare`, `_open`, `_restart_base`), `monitor.py` (the drill, A4's actions) and `a4_correction.py` (check lines 1 to 3). Nothing is built, and `hysys/session.py` is not edited before the advising session's line that Haochen's word is in.
+- **(a) The design for `session.py`: AGREE, with one change that is needed and four of form.**
+  1. **NEEDED: never recycle a process that has already died.**
+     - A HYSYS that dies between rows (the crash drill, or a real crash) is seen today at the next row's first COM call. That call is `_open`'s `SimulationCases.Open`, which takes the crash path: a crash row, G1's restart with trigger `crash`, and A4 is asked.
+     - If a recycle is due at that row, it comes first. `Quit()` on the dead server raises and is caught (`_end_own_process`, session.py 413 to 418). The PID is found gone. The record `recycle` is written, a new HYSYS starts, and the row runs normally.
+     - So the crash is hidden: no crash row, no G1 count, A4 is not asked. For the drill, check lines 2 to 4 would fail.
+     - The fix: `recycle()` first checks that its own process runs with its start time (the census, as the drill does in `monitor.py` 498 to 513). If it does not, it ends nothing and starts nothing, and returns, so that `_open` meets the dead server and takes today's crash path.
+  2. **The count of reopens.** It is raised in `open()` after `Activate` returns, and set to 0 in `start()` once the own process is identified. So the first start, G1's restarts, A4's restart action and the recycle all set it to 0.
+     - It is an attribute only. No field is added to the records `open` or `start`, because the frozen `test_hysys_session.py` must pass unchanged.
+     - The launcher's `CopySession.open` and M2's start reach the base `open`, so their opens count.
+  3. **The record `recycle` keeps `restart`'s shape.** It is written by `_end_own_process(quit_first=True, event="recycle", opens=<count>)`, with the old PID, `quit` and `killed`, and the new PID comes in the next record `start`.
+     - This differs from A-S1's test line ("the record `recycle` carries the new id"). Readers that pair an end record with the next `start` then need no new rule.
+     - check line 3 takes only `restart` and `exit` as the drill's end, so a `recycle` is never read as the drill's crash.
+  4. **No limit check, no `restart_wait`, never `restarts_without_solve` and never `completed_solve()`.** The case is left closed, and `case_path` is kept, as `restart()`'s end does. The start is `self.start()`, so the launcher's override with the watchdog's start bound applies, as for `restart()`.
+  5. **Errors, as for `restart()`.**
+     - A SessionError from the end (the own process could not be ended) ends the run in the error exit (A9b).
+     - A refused or timed-out start propagates with `app` None. E1 must then go to its G1 path (point (b), E1).
+- **(b) What could break.**
+  - **G1, without change 1:** a crash between rows is hidden, as above. With it, G1 is unchanged.
+  - **G1, by design:** a recycle whose start fails falls to G1's counted path. That is one more restart in a row, and it can reach the limit (A9b) in a run that would have finished. A-S1 names this. K = 25 keeps the starts few.
+  - **E1's side (A-S2's file), five conditions:**
+    - The recycle comes after `_prepare`'s branch for `app is None` and only where `_open()` is called anyway.
+    - It comes outside `session.deadline(...)`: the alarm aims at the PID it saw at entry.
+    - Never inside `_restart_base` or M2's lazy first start.
+    - `StartRefused` and `SessionTimeout` from the recycle are caught and sent to the G1 path. A SessionError of an unended process is not.
+    - No row gets `g1_events` from it.
+  - **A4's triggers: nothing breaks, with change 1.**
+    - The crash trigger keys on `g1_events` events `crash` (`monitor.py` 650 and 697). The cluster trigger keys on failed rows. A recycle writes neither.
+    - The drill reads the own PID when it fires (`monitor.py` 488), so a recycle before it is harmless. A recycle just after its kill is change 1's case.
+    - A4's own `restart` action (`monitor.py` 1229) is untouched; its new process sets the count to 0.
+  - **The restart limit: nothing breaks.** Recycles do not count, and A4 is shown the same count and limit (`monitor.py` 1144 to 1145). The one effect is a failed recycle start, counted by G1 as above.
+  - **Readers.** `check_a4` line 3 only prints the number of session events, and its pairs read `restart`, `exit` and `start` by PID. The launcher's summary counts `restart` alone (A-S1). The paper ledger's `wall_s` grows by each recycle's time.
+- **(c) Can A-S3 build the `session.py` part tonight, tests first, if the word comes by about 01:00? YES.**
+  - About 1 to 1.5 h with a review agent; then the tests on machine A while no marker stands. Tests first:
+    - the count;
+    - the recycle ends its own process and only that one;
+    - the records;
+    - no case is left open;
+    - `restarts_without_solve` is unchanged;
+    - a refused start raises with `app` None;
+    - a dead own process is not recycled (change 1).
+  - The frozen `test_hysys_session.py` must pass unchanged. The new tests go into `test_a4_correction.py`, unless the advising session wants a new file.
+  - B-S2's review (item 1) is done first, before 01:00 if it can be. The code stays unpushed until the advising session's line. The E1 part is not A-S3's.
+
+**The no-marker line (3 December, 23:31, the advising session's message): no marker has stood on machine A since 23:10:53, when the smoke of P14 ended with exit 0.**
+- **pytest** is free on machine A until a new marker stands. A-S3 looks for a marker (`logs\notes_A\HYSYS_IN_USE_*.md`) before each pytest start. No pytest of A-S3 is owed now (block "Pushed without a test run on machine A").
+- **HYSYS** on machine A starts only on a line of the advising session that names the user. The order: first R-S1's bench try of the recycle step (probe 24), then the full agents-on bench search (P13 to P16), on Haochen's word. **A-S3 needs no HYSYS on machine A before Fri 12:00.**
+- **Two reviews are coming to A-S3:**
+  - (a) B-S2's held commit for the answered model and the response id (57.5, condition (c)), when the advising session passes on its commit and local branch;
+  - (b) A-S1's summary line of the bound, after its push (by Fri 10:00).
+- **The check of the smoke of P14 (NEXT STEP, item 5): DONE, read only, 23:33:46 to 23:33:47.**
+  - **How it ran.** `a4_correction --check` on the search folder of `runs\cs4_min_smoke_2`, with the code of the run's build `b8e6c0f`. The code came from a `git archive` export in A-S3's scratch folder, so `C:\work\wt_a_runs` was not touched. Exit 1.
+  - **Lines 2 to 6 PASS:**
+    - the drill's crash row, with its restart reopened;
+    - the session log;
+    - the crash decided by the model: `continue`, on a live accepted try with the pinned model, applied, with its outcome;
+    - no fallback, no error, and nothing not asked or not decided;
+    - the search went on to its stop rule `solve_budget`.
+  - **Line 1 FAILS, by the command's design.** The drill came after search row 25 (`--crash-drill-after 25`), outside the middle third of the budget that line 1 asks for. The launcher's start line said so and called it acceptable for a smoke (A-S1's note; 32.3).
+  - **So no A4 line failed by A4's code**, and nothing is traced or fixed. A run that is read by all six lines must put its drill in the middle third of its budget.
+  - **The output is kept as a file** (51.4, item 4): `runs\a-s3_checks\cs4_min_smoke_2_check_a4.txt`, SHA-256 `af92d45c7d41be3b2bf1210c8774cf6c8a8617e5c07053a1b282edbbda361d33`. Its stderr file beside it is empty.
+
 **Amendment 51 is recorded (3 December, 21:26, `sprint/dec7` at `6e9292d`; the advising session's message of about 21:27): GATE NG1 IS MET, and part (c) is met for the crash smoke (51.4). Its two points for A-S3 are DONE at about 21:30. Neither needed a run.**
 - **51.4, item 4: the check's output.**
   - No file keeps the output of `a4_correction --check` from 19:14:01 (the rerun) or from 09:17:36 (the rehearsal). So the sentence "lines 1 to 5 PASS, line 6 FAIL by design" rests on this note alone. The reader of amendment 51 found the facts behind lines 1 to 5 in the run's files.
@@ -121,7 +232,7 @@ When the marker is gone: the test files, then the push. A read-only watch of the
 
 ## RESUME (a fresh session, under any account, starts here)
 
-Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 21:30): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item j DONE (the rerun of NG1 (c), PASSED, 19:11:21 to 19:13:34, from `b8e6c0f`); item k DONE; item n DONE (proposal 2's review: no blocker); item o DONE (the review of A-S2's plausibility bound: no blocker; the rise `72a19b0` SETTLED, no blocker; the nit closed); item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`: no blocker; the prompt audit on machine C is owed after the push); amendments 43 to 45, 48 and 51 recorded (gate NG1 is met; 51.4, items 4 and 7, done at about 21:30); A-S1's smoke marker has stood since 19:30, with its end expected on Fri 4 Dec between 01:00 and 02:45, so no pytest runs on machine A until it is gone) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
+Kept current at every commit (amendment 10, item 11; RULES.md section 7). State at the last update (3 December, about 23:59): **PARKED under machine A's account of about 01:00** (no step can be taken now; the top of this note; item i, the rehearsal of NG1 (c), DONE, PASSED, 09:11:39 to 09:17:26; item j DONE (the rerun of NG1 (c), PASSED, 19:11:21 to 19:13:34, from `b8e6c0f`); item k DONE; item n DONE (proposal 2's review: no blocker); item o DONE (the review of A-S2's plausibility bound: no blocker; the rise `72a19b0` SETTLED, no blocker; the nit closed); item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`: no blocker; the prompt audit on machine C is owed after the push); amendments 43 to 45, 48 and 51 recorded (gate NG1 is met; 51.4, items 4 and 7, done at about 21:30); no marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0), so pytest is free until a new marker stands; HYSYS on machine A starts only on a line of the advising session that names the user, and A-S3 needs none before Fri 12:00; the check of the smoke of P14 DONE at 23:33, with no A4 line failing by A4's code; the answer on A-S1's recycle DONE at about 23:49, and nothing is built before the advising session's line that Haochen's word is in; the review of B-S2's held commit `dea71f0` DONE at about 23:59: GO, with four remarks and two optional tests) (started by the advising session's message of about 02:05; the session of the last account is retired). D1-2 has ended: its marker was gone at 08:13. The test window on machine A ran from 08:13 to 08:55, with pytest only, in A-S3's own folders, and no HYSYS. At 08:55 R-S1 sets its marker; from then no pytest runs on machine A until the advising session writes that the seat is free. Nobody moves, switches or cleans `C:\work\wt_a_runs` but A-S3, which moves it to the gate build at the rerun's step 4b on the advising session's word of about 19:00 (45.3). Tonight's order (45.3): the gate build at about 18:10; the advising session's suite run on machine A in `C:\work\wt_int_gen`, from about 18:11 to about 18:55 (no pytest of A-S3 then); its word of about 19:00; R-S1's stage d0; A-S3's crash smoke (item j); A-S1's dry run of the smoke of P14 in `C:\work\wt_a_runs`, after this note's line that the crash smoke has ended; the smoke itself on the advising session's word, not before 19:30. While the smoke's marker stands, no pytest runs on machine A (item n). From the gate build (about 18:10) until the advising session writes that the build of Thu 20:00 is made, A-S3 pushes notes only and keeps new code unpushed (34.2, item 7). Complete code is pushed without a test run, listed in the block "Pushed without a test run on machine A" (RULES.md section 6, night builds).
 
 DONE AND PUSHED (`sprint/a-s3-correction`; each code commit without a test run on machine A, its owed tests in that block):
 - `2fb561d`, `e89899a`: the reviewer's two follow-ups of the opt-in;
@@ -204,7 +315,7 @@ NEXT STEP, in this order:
 2. DONE (06:30): the review agent of the crash smoke ("HYSYS runs", "Gate NG1 (c)", step 3): no blocker; its three should-fix points taken in the scratch folder's starter and operator check (no code of the tree changes).
 3. DONE: the owed tests of item f (08:16:47 to 08:24:55, in the test window) and item g (08:27 to 08:31, read only).
 4. DONE: item i, the rehearsal (09:11:39 to 09:17:26, PASSED). On the advising session's word of about 19:00: item j, after R-S1's stage d0 (45.3: A-S3 moves `C:\work\wt_a_runs`; the line that the crash smoke has ended goes into this note at once). Item k DONE (the review of A-S1's two guards, 3 December, 11:47 to about 12:28: no blocker, no should-fix, two nits, both fixed by A-S1 and closed). Item n DONE (proposal 2's review, 17:15 to about 17:30: no blocker, no should-fix, two nits). Item o DONE (the review of A-S2's plausibility bound, about 18:50 to about 19:04: no blocker for the bound, no should-fix, one optional nit; the version's rise `b62be8b` waits on the ruling of the fifth pin, and A-S3 re-reads the amended commit). THE WORD for item j came at about 19:05 (amendment 48, the gate build `b8e6c0f`). Item j DONE: the rerun of NG1 (c) PASSED (3 December, 19:11:21 to 19:13:34, from `b8e6c0f`; "Gate NG1 (c)", "The rerun"). Open for item o: A-S1's summary line, read as a short addendum when A-S1 names its commit (pushed by Fri 10:00). The rise `72a19b0` is SETTLED (no blocker, about 19:21), and A-S2 reports it run and green; the nit is closed. Item p DONE (the review of B-S2's two additions to A3's tables, `6c86dca`, about 19:33 to about 19:48): no blocker, no should-fix, two remarks. The text given to A3's model changed, so the prompt audit on machine C is owed after the push. Amendment 51: gate NG1 is met. Its two points for A-S3 (51.4, items 4 and 7) were DONE at about 21:30.
-5. When A-S1 runs the agents-on smoke or a full agents-on search: `--check` on its search folder, its output kept as a file beside the run's console record (51.4, item 4); each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
+5. The smoke of P14: DONE (3 December, 23:33:46 to 23:33:47; the top of this note). Lines 2 to 6 pass, and line 1 fails by the command's design, so nothing is traced or fixed. When A-S1 runs a full agents-on search: `--check` on its search folder, its output kept as a file beside the run's console record (51.4, item 4); each failed A4 line traced and fixed on this branch with a stand-in test first (section "Next step", item 4).
 6. With no step left: PARKED at the top of this note.
 
 THE WATCH OF D1-2: not armed again under this account. A-S1's watcher runs, and the advising session tells A-S3 when D1-2 has ended. The script `logs\notes_A\a-s3_watch_d12.sh` stays (Monitor tool, `sh "C:/work/Sketch2Simulation_FYR_fork/logs/notes_A/a-s3_watch_d12.sh"`, at most 30 minutes per arming). What it saw up to 00:40 (from `runs\cs4_s1_design_2\work\<run id>\session_log.jsonl`): the first HYSYS start at 21:59:35 (66.5 s); 6 restarts, each after a step timeout at 60 s, at most 2 in a row, every start between 17.7 and 29.5 s (22:07:26 and 22:08:54, rows 4 and its retry; 23:27:17; 23:41:58 and 23:43:37, rows 76 and 77; 00:00:14); `g1` records for rows 4, 5, 64, 76, 77 and 88; 133 ledger lines at 00:39 (base 1, Morris 80, Sobol 14, check pairs 38). A-S1's note adds three restarts after 00:40 (00:46:49, 00:48:22, 00:56:07; counts 1, 2, 1), 9 in all, none since.
@@ -825,6 +936,29 @@ Planned and done (amendment 30, 30.3, item 8): the rerun of the crash smoke, wit
 
 ## Decisions received
 
+- **3 December, the advising session's message of about 23:47: a review now and a short answer by 00:30.** For A-S3:
+  - (1) The review of B-S2's held commit `dea71f0` on the local branch `sprint/b-s2-answers-held` (57.5, condition (c)).
+    - Read `git diff 7923673 dea71f0` by git only: no checkout in this folder, and no run of its code.
+    - Hold it against 57.5 (a), and say whether a test is missing.
+    - The verdict goes at the top of this note, as GO, GO with changes or NO, each point with file and line, with one line to the advising session. Tonight if it can be, by Fri 08:00 at the latest.
+    - The push still waits for Haochen's word.
+  - (2) By 00:30, a short answer and no build: A-S1's planned restart of HYSYS after every 25 reopens in one process (A-S1's note at `a202393`).
+    - It touches `hysys/session.py` (frozen; Haochen's word is being asked) and `evaluator.py`.
+    - A-S3 answers at the top of this note: (a) the design for `session.py`; (b) what could break in G1, A4's triggers or the restart limit; (c) whether A-S3 could build the `session.py` part tonight, tests first, if the word comes by about 01:00.
+    - Nothing is built and nothing in that file is edited before the advising session's line that his word is in.
+  - The line is not Haochen's word for anything, and the amendments stand.
+  - (2) DONE at about 23:49 (the top of this note). (1) DONE at about 23:59: GO (the top of this note), with one line to the advising session.
+- **3 December, the advising session's no-marker line of 23:31.** For A-S3:
+  - No marker has stood on machine A since 23:10:53 (the smoke of P14 ended with exit 0). pytest is free until a new marker stands; look for a marker before each pytest start. The advising session's full suite runs in `C:\work\wt_int_gen` at `1552ec5` (pytest only, about an hour).
+  - HYSYS on machine A: nobody starts it before a line of the advising session that names the user.
+    - The order: R-S1's bench try of the recycle step (probe 24), when R-S1 is ready and the advising session answers; then the full agents-on bench search (P13 to P16), on Haochen's word.
+    - If A-S3 needs HYSYS before Fri 12:00, it writes so at the top of this note. It does not.
+  - Two reviews come to A-S3:
+    - (a) B-S2's held commit for the answered model and the response id (amendment 57, 57.5, condition (c)), passed on when B-S2 names it;
+    - (b) A-S1's summary line of the bound, after its push (by Fri 10:00).
+  - The line is not Haochen's word for anything, and the amendments stand.
+  - Recorded at about 23:35 (the top of this note).
+  - Amendments 52 to 58 were searched for A-S3 at `4c10ce3`, the tip as last fetched (A-S3's own fetch of 23:31 failed: no network). 53, item 2, records A-S3's answer to 51.4, and 57.5 sets the review of B-S2's way 1. Nothing else is for A-S3.
 - **3 December, amendment 51 (21:26, `6e9292d`) with the advising session's message of about 21:27: GATE NG1 IS MET.** For A-S3:
   - 51.4: part (c) is met for the crash smoke. The run folder and both console folders equal the committed lists. The reader found, in the files, everything that 40.1, item 5, asks for.
   - 51.4, item 4: no file keeps the check's output, so the check's sentence is A-S3's alone. From now on, the check's output is kept as a file beside the console's record.
