@@ -114,7 +114,7 @@ Machine C runs only C-R, and machine C's HYSYS is C-R's alone (amendment 13, 13.
 | Sun 12:00-24:00 | C-R | Oracle 3 again from the NG5 merge's commit (`FREEZE.md` rule 9); then as above | P17 (Oracle 3) |
 | Mon 00:00-08:00 | C-R | the last start 02:00 | none |
 
-(amendment 104) Machine C is away for about one hour in the night of Fri 4 Dec, probably from 23:00 to 24:00 (Haochen's words of 4 December, about 13:33, 13:38, 13:40 and 14:20; he confirms the hour). Before the gap the suite runner starts no round that cannot end before it, and C-R ends its HYSYS runs and pushes its note with its RESUME block; after it both look for a marker left behind before any run. A build cut in the last 55 minutes before the gap, or in it, has no entry of the runner until about 50 minutes after machine C is back (amendment 104, 104.2 and 104.3).
+(amendment 104) Machine C is away for about one hour in the night of Fri 4 Dec, probably from 23:00 to 24:00 (Haochen's words of 4 December, about 13:33, 13:38, 13:40 and 14:20; he confirms the hour). Before the gap the suite runner starts no round that cannot end before it, and C-R ends its HYSYS runs and pushes its note with its RESUME block; after it both look for a marker left behind before any run. A build cut in the last 55 minutes before the gap, or in it, has no entry of the runner until about 50 minutes after machine C is back (amendment 104, 104.2 and 104.3). (amendment 111) WITHDRAWN on Haochen's word of 4 December, about 15:41: machine C is not away in that night. His words: "machine C is not leaving us tonight, it is always on". So no gap stands: the runner and C-R work through the night as in any other, and no build is bound to a gap.
 
 ## 4a If a laptop fails at Wed 15:00
 

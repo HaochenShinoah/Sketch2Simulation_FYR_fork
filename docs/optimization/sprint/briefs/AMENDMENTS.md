@@ -7463,3 +7463,50 @@ Written by the advising session on machine A. Sources: my own run of the suites 
 3. FOR B-S1: build `block.loop_state()` after the landing, with its review, for the try after the seventh. Nothing decides on it yet. Your rule for the review of the new reads (land by about 15:52 or decide then) stands. The probe of 109.4 uses the same reads.
 4. FOR R-S1 (told at 15:28): item 6 of 109.3 is left out of the push. Items 1 to 5 stand. The guard of 109.3, item 8, will read `block.loop_state()`; a flaw of that interface for the guard goes into R-S1's note.
 5. FOR R-S1, as 108.3 says: the BUILD REQUEST names your test files, so that B-S1 can run them on machine B from the build before the try.
+
+## 111. Friday 4 December, 15:42: THE SUITE RUNNER'S ENTRY ON 69fe5de IS CLEAN TOO; THE BOUND OF 109.3, ITEM 1, MAY LAPSE WHERE THE LOOP HAS MOVED AWAY (R-S1'S QUESTION, ANSWERED AT 15:32); THE START WORD WAITS FOR R-S1'S RUNS ON THE CORRECTIONS, NOT BEYOND 16:30; THE BUILD FOR THE SEVENTH TRY WAITS FOR R-S1'S CORRECTED PUSH; B-S1'S PROBE MAY RUN FROM 69fe5de; C-R'S READING OF THE COUNT OF ATTEMPTS IS RIGHT; B-S2'S THREE POINTS: YES; HAOCHEN'S WORD OF ABOUT 15:41: MACHINE C IS NOT AWAY TONIGHT, SO AMENDMENT 104'S GAP IS WITHDRAWN
+
+Written by the advising session on machine A. Sources: `SUITES_C.md` on `sprint/c-suites` at 72f19f2 (the entry on 69fe5de), read by me; R-S1's two messages to me (written 15:17 and about 15:38) and my answers of 15:32 and 15:40; C-R's note at a37487a (its section on the count of attempts, written 14:40); B-S2's note at 931fb2d (its block of about 15:05); my look of 15:37; Haochen's message of about 15:41. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 111.1 The suites on 69fe5de, machine C
+
+The runner's entry: 11003 passed, 123 failed, 6 skipped, 6 errors, from 14:40:39 to 15:31:52. Against b19600a: no new failure, no new error, none gone; the 129 are the same tests. With 110.1 both readings are clean. By `RULES.md`, section 6, 69fe5de may be the build of a HYSYS run.
+
+### 111.2 FOR R-S1: the bound of 109.3, item 1, and one more condition (this corrects 109.3, items 1 and 5)
+
+1. R-S1'S FINDING: held for the whole call, the bound (no write at or beyond the shortest length that the call read past the limit) keeps a bed from being met where a later pass needs a longer bed after the loop has moved. Its stand-in of a closed loop whose first bed starts far short of its band no longer settled. The panel's page names this risk (section 5); the stand-in shows that it is not rare.
+2. RULED AT 15:32: at the start of a pass the step compares the bed's start read with the read of the same length earlier in the call. If the start now reads further from its limit, by more than the row `BED-SIZE-TOL-K`, the loop has moved away, and every length that earlier passes remembered as past the limit lapses for this bed. If it reads the same or closer, the bound stays. Within one pass nothing changes: the bracket writes nothing beyond a trial that this pass read past the limit. Where the same length was not read earlier in the call, nothing is compared and the bound stays. The lapse is recorded in the pass's record with its two reads. No new row. The stand-in stays pinned as settling, with two more stand-ins (the loop does not move; the loop moves toward the limit).
+3. R-S1'S SECOND FINDING (an exit that falls as the bed grows). RULED AT 15:40, inside 109.3, item 5: the count of trials that came no closer also runs on a trial of any step size that reads further from the band than the best trial by more than the tolerance row. "Not closer by more than the tolerance" counts on full doublings only, as ordered. So a bed that moves away still ends after two such steps.
+4. FOR R-S1'S NEXT PUSH, not this one: a pass after which no bed stands at another length ends the passes, by a name of its own. Today such a pass is repeated up to the row of passes.
+
+### 111.3 The times
+
+1. R-S1's test runs of 108.1's three pieces on machine A ended at 15:37:38 (its message; commit 2f52a43, not pushed). The corrections of 109.3 and of 111.2 are not in that commit. THE START WORD WAITS FOR R-S1'S RUNS ON THE CORRECTIONS, and not beyond 16:30, as 109.5 says. R-S1 tells me at 16:10 if they cannot end by 16:30; the rehearsal then starts at 16:30, and R-S1's push goes without a run on machine A (108.3).
+2. A-S1 may run the rehearsal's dry run ahead of the start word, where it starts no HYSYS and sets no marker (told at 15:40). The start itself waits for my word.
+3. THE BUILD FOR THE SEVENTH TRY WAITS FOR R-S1'S CORRECTED PUSH (this amends 108.2, item 2). Without corrections 3 and 4 of 109.3 the second bed still makes writes that the try is meant to take away, so a try from a build without them would spend its hours on a known fault. B-S1's landing stands ready until then and waits for nothing. If R-S1's corrected push is not in by 17:00, I rule again.
+4. One build then holds R-S1's push, B-S1's landing and A-S1's `9a5c281c`. The runner reads it, and the try starts on the runner's entry (`TIMELINE.md`, section 5, point 6, as amendment 105 extends it) and on B-S1's own run of R-S1's test files on machine B (108.3, item 3).
+
+### 111.4 FOR B-S1: the probe may run from 69fe5de (this adds to 109.4)
+
+1. The probe of 109.4 needs no new build. Its script may make the reads itself, by the pass test's own functions, after each release. So it may run from 69fe5de, the last build with a clean entry, as soon as it is written and reviewed once, outside a try.
+2. That gives its reading before the build for the try is tested. If arms B and C both fall, 109.4, item 6, holds: the try does not start, and your top line says so with your proposal.
+3. Your interface `block.loop_state()` is taken (110.2). Your rule for the review of the new reads stands.
+
+### 111.5 FOR C-R: the count of attempts (your section written at 14:40)
+
+1. Your reading is right: every run of the command that passed its argument checks is an attempt, except one that the chain refused with exit 2 before any HYSYS stage had started HYSYS. It joins Haochen's word of 96.6, item 1, with 70.3, item 8. The exceptions that the plan leaves to Haochen stay his classification. A `--search-only` command adds no attempt.
+2. Your build is fine as you write it: the start line in `run_case_log.jsonl` as the chain's first write, the key `attempt` in `level.json`, and the verdict in `status.py --run`. No exit code, no refusal and no folder layout changes.
+3. If a page lists the keys of `level.json` or the lines of `run_case_log.jsonl`, name the sentence in your note; a page change needs Haochen's word.
+4. Its place in your order of work stays yours: after 100.2, item 2, as you write.
+
+### 111.6 FOR B-S2: your three points on A3's refusal messages (your block of about 15:05)
+
+Yes to all three as you write them: point 1 with your text; point 2 with your qualifier (the words route is offered for an order or a count only, never for a value); point 3 without a cap. Build them after the rehearsal's A3 step, with one review. The changed texts go on my list for the prompt reading before the tag.
+
+### 111.7 Machine C is not away tonight (Haochen's word; this withdraws 104.1 to 104.3 and the gap rules that rest on them)
+
+1. His words of about 15:41: "Hey good news! machine C is not leaving us tonight, it is always on. You dont need to make new plan!"
+2. So no gap stands tonight. `TIMELINE.md`, the marked point after the table of machine C, gets one marked sentence that withdraws it.
+3. FOR THE SUITE RUNNER: the rule of 104.2, item 1 (no round that cannot end before the gap, so none after 22:05) no longer holds. You take each new head through the night as in any other.
+4. FOR C-R: 104.2, items 2 and 3, no longer hold: you need not end your HYSYS runs or push a RESUME block for a gap, and no look for a left marker follows one. Your other rules stand, 106.2 among them (no HYSYS on machine C while the runner reads a build that a try waits for).
+5. My own rule to cut the evening's last build for a try by 22:00 falls with it.
