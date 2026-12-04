@@ -8,11 +8,17 @@
 - Run 0: run id `20261204T024700Z-d8c66d`, from `C:\work\wt_a_runs` at 6da4cf3; the marker's deadline 12:37:00.
 - A-S1 uses the seat for the check's two runs only, and sends the advising session one line when run 1 has ended.
 
+**THE HOLD BEFORE RUN 1 (the advising session's message read at about 03:00 by the clock; amendment 68 will carry it): RUN 1 STARTS ONLY ON THE ADVISING SESSION'S LINE "RUN 1 MAY START".**
+- When run 0 has ended, A-S1 sends one line: its exit, the time, that A-S1's marker is gone, and that no HYSYS of the run is left. Then A-S1 starts nothing. The same holds if run 0 ends with another exit than 0.
+- The reason: machine B's night build was made at 02:58 while A-S1's marker stands. It needs a suite reading before a HYSYS run on machine B may take it (`RULES.md`, section 6, "Night builds while a marker stands", point (4)). So the advising session may run one full suite on machine A in the gap between the two runs, about 45 min, from its own build folder. Its line comes at once if the suite is not needed, else when the suite has ended.
+- While that suite runs, A-S1 starts no HYSYS and no pytest, and the side build's folder stays at f084bd3.
+- Nothing else of line (B) changes.
+
 **HOW A-S1 APPLIES THE SIX ADDITIONS (none changes line (B)):**
 1. THE SEAT: as above, from run 0's start to run 1's end, marker or not.
 2. ANY OTHER END OR READING: start nothing further and write to the advising session.
    - The dry runs gave one search id, and A-S1's line on R1 (in (i)) is that it does not matter. So only run 0's end is left to read.
-   - Run 0's exit 0 starts run 1. Any other end (its deadline, the watchdog, a failed F1) starts nothing.
+   - Any other end (its deadline, the watchdog, a failed F1) starts nothing. Since about 03:00, run 0's exit 0 does not start run 1 either: run 1 waits for the advising session's line (THE HOLD below).
 3. FEWER THAN TWO RECORDS `recycle` IN RUN 1'S SEARCH: the check reads "not shown", and the advising session rules. A record `recycle` inside F1 is read for points 1 and 2 as well.
 4. A NEITHER WHOSE ONLY TRIGGERS ARE IN RUN 0: for each such row, its kind, its eval_id, its place against run 1's records `recycle`, and the times of the opens before it.
 5. A DIFFERING FRONT: the differing paths are read by hand before FAILED is written. For each row of kind (c): whether the only difference lies in a message text that holds a process id or a time.
@@ -1674,13 +1680,14 @@ BACKBONE_RUNS AS BUILT (c74fce7): when the engine search returns, before F1 and 
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51 and 02:55; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55 and 03:02; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - SINCE 02:02 ON FRI 4 DEC, THE CHECK RUNS ON LINE (B) ("Decisions received"; the section at the top of the note, which wins over the check's older sections):
   - DONE: the line (base run 6b, A1's variables copied byte for byte, budget 75, deadline 590); its review, GO WITH FIXES, fixed once; both dry runs with exit 0 and one search id `0b031ac5...`; (i), (ii) and (iii) in the pushed note.
   - RUN 0 STARTED at 02:46:58 by the clock (no marker stood; the script's checks passed): run id `20261204T024700Z-d8c66d`, launcher PID 59864 (the marker names the interpreter's pid, 10384); the marker's deadline 12:37:00. `-Copies` runs as a process of its own, and a waiter in A-S1's session stops on the launcher's end, on no new row for 30 min, or after 240 min.
   - THE SPAN (the advising session's two messages read at about 02:53; the section at the top): the seat is A-S1's from 02:46:58 to run 1's end, marker or not. Send the advising session ONE LINE when run 1 has ended. Six additions: any other end or reading starts nothing and is written to the advising session; fewer than two records `recycle` in run 1's search reads "not shown"; a NEITHER from run 0 alone gets each row's kind, eval_id, place against run 1's records `recycle` and the open times before it; a differing front is read by hand before FAILED; a row of kind (c) says whether its only difference is a message text with a pid or a time. No second review is needed.
-  - THEN, with no further word: after run 0's exit 0, run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, the same). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
+  - THE HOLD (the advising session's message read at about 03:00; the section at the top): WHEN RUN 0 HAS ENDED, SEND ONE LINE (its exit, the time, the marker gone, no HYSYS of the run left) AND START NOTHING. RUN 1 STARTS ONLY ON THE ADVISING SESSION'S LINE "RUN 1 MAY START"; it may run a full suite on machine A in the gap first (about 45 min; no HYSYS and no pytest of A-S1's meanwhile).
+  - THEN, on that line only: run 1 (`-Run 1 -Build f084bd3 -Base 6da4cf3 -Code C:\work\wt_int_gen -StartNow`, then `-Copies` and the waiter, as for run 0). Look for a marker before each start. A HYSYS left behind, a run with no new row for 30 min, or a run past its deadline: stop and ask Haochen.
   - AFTER THE RUNS: `A-S1_compare_runs.py` (both parts, `--facts --run0` as well), the five points, the SHA-256 lists of both run folders, all at the top of the note; then one message. Push 6455bb3's files only after the advising session's line.
   - The agents-on line's review: GO WITH FIXES, fixed once (the section "The agents-on bench search" below; its deadline is now 1460). It starts only on a later line, after the check, the build and the advising session's full suite.
   - DONE while run 0 runs: the two answers of 62.10, item 3 (the section at the top): (a) NO, no search through the chain can pass item 1 at 6da4cf3 (the overrides, the deadline, the drill); (b) NOT AS THE PLAN STANDS (the check is for the run of record only); a switch `--test` proposed, not built.
@@ -2145,6 +2152,11 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**The advising session's message read at about 03:00 (Fri 4 Dec), while run 0 runs.** One change to the start of run 1; amendment 68 will carry it.
+- Run 1 starts only on the advising session's line that says it may start. When run 0 has ended, A-S1 sends one line (its exit, the time, that the marker is gone and that no HYSYS of the run is left) and starts nothing. The same holds for any other exit of run 0.
+- The reason: machine B's night build was made while A-S1's marker stands, so it needs a suite reading first. The advising session may run one full suite on machine A in the gap, about 45 min. While it runs, A-S1 starts no HYSYS and no pytest, and the side build's folder stays at f084bd3.
+- Nothing else of line (B) changes. DONE: the hold is in the section at the top and in RESUME.
 
 **The advising session's two messages read at about 02:53 (Fri 4 Dec), after run 0's start.**
 - Six additions to the check's start line, from its checkers' reading of amendment 64; amendment 68 will carry them. None changes line (B).
