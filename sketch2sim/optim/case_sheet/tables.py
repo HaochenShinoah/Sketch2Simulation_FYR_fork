@@ -28,7 +28,6 @@ __all__ = [
     "RULES",
     "RULE_COLUMN_ROW",
     "RULE_DEFAULT_VALUE",
-    "RULE_LIMITS",
     "RULE_QUESTION",
     "RULE_RANGE_NOTE",
     "RULE_VERSION",
@@ -62,13 +61,13 @@ RULES: dict[str, str] = {
         " no escape _xHHHH_, and at most 32767 characters"
     ),
     "key_order": "the workbook writes the keys of an object in the order of the formats",
-    "not_held": "a workbook is written only when it holds the content of the files exactly",
+    "absent_key": "the workbook writes the limits of a reactions file as a list, an empty one when there are none",
+    "not_held": "a workbook is written only when it holds every value of the files",
 }
 """The rule of the formats or of the workbook that a problem's code names. A problem's line
 carries it under the key ``rule``, unless the problem names a rule of its own."""
 
 RULE_VERSION = "the reactions file counts its own version (USER_SHEET.md 2.2)"
-RULE_LIMITS = "the reactions file has its list of limits: an empty limits sheet reads back as an empty list"
 RULE_DEFAULT_VALUE = "a DEFAULT entry has its key value: an empty value cell reads back as null"
 RULE_QUESTION = "an answered question has its id and its answer (ANSWERS_FORMAT.md)"
 RULE_COLUMN_ROW = "a stage count, a feed stage or a condenser type under values belongs to the column that names it"

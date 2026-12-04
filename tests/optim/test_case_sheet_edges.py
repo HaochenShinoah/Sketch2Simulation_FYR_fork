@@ -1,7 +1,9 @@
 """Stand-in tests of the case workbook at its edges: paths, files that are not workbooks,
 texts that a cell cannot hold, keys given twice, rows that nothing names, and the places
-that a problem names (the findings of the three readers of W-S1's review); and the
-refusals that the advising session's ruling of 20:36 keeps, each with its place and rule.
+that a problem names (the findings of the three readers of W-S1's review); the refusals
+that the advising session's rulings keep, each with its place and rule; and the two kinds
+that a comparison lists apart with exit codes of their own (keys in another order: 6; a
+reactions file's missing limits: 7).
 
 Made-up values only, from the package's examples; no file of a development case is read
 or copied here. Each test writes only into its own tmp_path.
@@ -161,6 +163,7 @@ def test_from_json_writes_its_record_with_the_hashes_of_what_it_read_and_wrote(t
     assert _run(capsys, *argv) == (0, [])
     content = json.loads(record.read_text(encoding="ascii"))
     assert content["content_held"] is True
+    assert content["listed"] == {"key_order": 0, "absent_key": 0}
     assert content["workbook"]["sha256"] == hashlib.sha256(book.read_bytes()).hexdigest()
     assert [i["sha256"] for i in content["inputs"]] == [
         hashlib.sha256(p.read_bytes()).hexdigest() for p in (a, r)]
@@ -443,8 +446,8 @@ def test_a_negative_zero_comes_back_as_zero_and_is_named_by_its_place(tmp_path, 
         0, [{"code": "number_type", "file": "answers", "where": "values[2].value"}])
 
 
-# -- key order (exit 6), and the refusals that stay with their places and rules -----------
-# (the advising session's rulings of 20:36 and 21:04, amendment 128, A.9 and A.20)
+# -- key order (exit 6), the limits absence (exit 7), and the refusals that stay ------------
+# (the advising session's rulings of 20:36, 21:04 and 21:11, amendment 128, A.9 and A.20)
 
 
 def _reversed(mapping: dict[str, Any]) -> dict[str, Any]:
@@ -464,16 +467,34 @@ def _argv(tmp_path: Path, answers: Any, reactions: Any) -> list[str]:
             "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
 
 
-def _original_book(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
-    folder = tmp_path / "book"
+def _folder(tmp_path: Path, name: str) -> Path:
+    folder = tmp_path / name
     folder.mkdir()
-    return _book(folder, capsys, examples.answers_example(), examples.reactions_full())
+    return folder
+
+
+def _original_book(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
+    return _book(_folder(tmp_path, "book"), capsys, examples.answers_example(), examples.reactions_full())
+
+
+def _no_limits() -> dict[str, Any]:
+    reactions = examples.reactions_full()
+    del reactions["limits"]
+    return reactions
+
+
+def _empty_limits() -> dict[str, Any]:
+    reactions = examples.reactions_full()
+    reactions["limits"] = []
+    return reactions
 
 
 _KEY_ORDER = tables.RULES["key_order"]
 _FOUND = [{"code": "key_order", "file": "answers", "where": "values[0]", "rule": _KEY_ORDER},
           {"code": "key_order", "file": "reactions", "where": "reactions[0].kinetics", "rule": _KEY_ORDER}]
 _COUNTS = {"code": "counts", "key_order": 2, "absent_key": 0}
+_ABSENT = {"code": "absent_key", "file": "reactions", "where": "limits", "rule": tables.RULES["absent_key"]}
+_ONE_ABSENCE = {"code": "counts", "key_order": 0, "absent_key": 1}
 
 
 def test_identical_files_end_with_exit_0(tmp_path, capsys):
@@ -492,12 +513,50 @@ def test_keys_in_another_order_alone_end_with_exit_6_and_are_counted(tmp_path, c
     assert _run(capsys, "compare", "--workbook", str(book), *argv) == (6, [*_FOUND, _COUNTS])
 
 
-def test_from_json_writes_no_workbook_for_keys_in_another_order(tmp_path, capsys):
+def test_from_json_writes_the_twin_at_6_and_its_record_counts_the_two_kinds(tmp_path, capsys):
     argv = _argv(tmp_path, *_shuffled())
+    book, record = tmp_path / "case.xlsx", tmp_path / "sheet_conversion.json"
+    assert _run(capsys, "from-json", *argv, "--record", str(record), str(book)) == (6, [*_FOUND, _COUNTS])
+    assert json.loads(record.read_text(encoding="ascii"))["listed"] == {"key_order": 2, "absent_key": 0}
+    # the twin holds the keys in the formats' order: 6 against its files, 0 against that order
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (6, [*_FOUND, _COUNTS])
+    plain = _argv(_folder(tmp_path, "plain"), examples.answers_example(), examples.reactions_full())
+    assert _run(capsys, "compare", "--workbook", str(book), *plain) == (0, [])
+
+
+def test_a_reactions_file_without_limits_ends_with_exit_7_and_gets_its_twin(tmp_path, capsys):
+    assert commands.ABSENT_KEY == 7
+    argv = _argv(tmp_path, examples.answers_example(), _no_limits())
+    assert _run(capsys, "roundtrip", *argv) == (7, [_ABSENT, _ONE_ABSENCE])
+    book, record = tmp_path / "case.xlsx", tmp_path / "sheet_conversion.json"
+    assert _run(capsys, "from-json", *argv, "--record", str(record), str(book)) == (7, [_ABSENT, _ONE_ABSENCE])
+    assert json.loads(record.read_text(encoding="ascii"))["listed"] == {"key_order": 0, "absent_key": 1}
+    # the twin holds an empty list of limits: 7 against its file, 0 against a file that gives one
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (7, [_ABSENT, _ONE_ABSENCE])
+    given = _argv(_folder(tmp_path, "empty"), examples.answers_example(), _empty_limits())
+    assert _run(capsys, "compare", "--workbook", str(book), *given) == (0, [])
+
+
+def test_keys_in_another_order_with_the_limits_absence_end_with_exit_7(tmp_path, capsys):
+    answers, reactions = _shuffled()
+    del reactions["limits"]
+    argv = _argv(tmp_path, answers, reactions)
+    lines = [_FOUND[0], _ABSENT, _FOUND[1], {"code": "counts", "key_order": 2, "absent_key": 1}]
+    assert _run(capsys, "roundtrip", *argv) == (7, lines)
     book = tmp_path / "case.xlsx"
-    assert _run(capsys, "from-json", *argv, str(book)) == (
-        3, [{"code": "not_held", "rule": tables.RULES["not_held"]}, *_FOUND, _COUNTS])
-    assert not book.exists()
+    assert _run(capsys, "from-json", *argv, str(book)) == (7, lines)
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (7, lines)
+
+
+def test_a_null_list_of_limits_stays_refused(tmp_path, capsys):
+    # only the absence of the key is given exit 7 (the ruling of 21:11, item 2)
+    reactions = examples.reactions_full()
+    reactions["limits"] = None
+    argv = _argv(tmp_path, examples.answers_example(), reactions)
+    refused = (3, [{"code": "shape", "file": "reactions", "where": "limits"}])
+    assert _run(capsys, "roundtrip", *argv) == refused
+    assert _run(capsys, "from-json", *argv, str(tmp_path / "case.xlsx")) == refused
+    assert not (tmp_path / "case.xlsx").exists()
 
 
 def test_another_difference_wins_over_key_order(tmp_path, capsys):
@@ -513,6 +572,24 @@ def test_another_difference_wins_over_key_order(tmp_path, capsys):
     position = len(answers["values"][0]) - 1
     assert _run(capsys, "roundtrip", *_argv(tmp_path, answers, reactions)) == (
         3, [{"code": "unknown_key", "file": "answers", "where": f"values[0][{position}]"}])
+
+
+def test_another_difference_wins_over_the_limits_absence(tmp_path, capsys):
+    book = _book(_folder(tmp_path, "book"), capsys, examples.answers_example(), _empty_limits())
+    answers = examples.answers_example()
+    answers["values"][2]["value"] = 41
+    argv = _argv(tmp_path, answers, _no_limits())
+    assert _run(capsys, "compare", "--workbook", str(book), *argv) == (
+        4, [_ABSENT, {"code": "differs", "file": "answers", "where": "values[2].value"}, _ONE_ABSENCE])
+    # a refusal of the file wins too: nothing is compared, and from-json writes no twin
+    answers = examples.answers_example()
+    answers["values"][0][MARK] = 1
+    position = len(answers["values"][0]) - 1
+    argv = _argv(tmp_path, answers, _no_limits())
+    refused = (3, [{"code": "unknown_key", "file": "answers", "where": f"values[0][{position}]"}])
+    assert _run(capsys, "roundtrip", *argv) == refused
+    assert _run(capsys, "from-json", *argv, str(tmp_path / "case.xlsx")) == refused
+    assert not (tmp_path / "case.xlsx").exists()
 
 
 def test_the_two_loaders_on_shuffled_keys_and_on_the_two_absences(tmp_path):
@@ -556,24 +633,30 @@ def test_the_order_of_a_mapping_of_names_is_kept(tmp_path, capsys):
     assert _run(capsys, "roundtrip", *argv) == (0, [])
 
 
-def test_a_reactions_file_without_limits_is_refused_with_its_rule(tmp_path, capsys):
-    reactions = examples.reactions_full()
-    del reactions["limits"]
-    argv = ["--answers", str(_write(tmp_path / "answers.json", examples.answers_full())),
-            "--reactions", str(_write(tmp_path / "reactions.json", reactions))]
-    book = tmp_path / "case.xlsx"
-    assert _run(capsys, "from-json", *argv, str(book)) == (
-        3, [{"code": "shape", "file": "reactions", "where": "limits", "rule": tables.RULE_LIMITS}])
-    assert not book.exists()
-
-
-def test_a_default_entry_without_its_value_key_is_refused_with_its_rule(tmp_path, capsys):
+def test_a_default_entry_without_its_value_key_is_refused_with_its_rule_and_gets_no_twin(tmp_path, capsys):
+    # code reads the missing key otherwise than null (the ruling of 21:11, item 3)
     answers = examples.answers_example()
     assert answers["values"][4]["source"] == "DEFAULT"
     del answers["values"][4]["value"]
+    refused = (3, [{"code": "shape", "file": "answers", "where": "values[4].value",
+                    "rule": tables.RULE_DEFAULT_VALUE}])
     a = _write(tmp_path / "answers.json", answers)
-    assert _run(capsys, "from-json", "--answers", str(a), str(tmp_path / "case.xlsx")) == (
-        3, [{"code": "shape", "file": "answers", "where": "values[4].value", "rule": tables.RULE_DEFAULT_VALUE}])
+    book = tmp_path / "case.xlsx"
+    assert _run(capsys, "from-json", "--answers", str(a), str(book)) == refused
+    assert not book.exists()
+    assert _run(capsys, "roundtrip", "--answers", str(a)) == refused
+    # with keys in another order and the limits absence, the refusal still wins
+    shuffled, reactions = _shuffled()
+    del shuffled["values"][4]["value"]
+    del reactions["limits"]
+    argv = _argv(_folder(tmp_path, "both"), shuffled, reactions)
+    assert _run(capsys, "from-json", *argv, str(book)) == refused
+    assert not book.exists()
+    assert _run(capsys, "roundtrip", *argv) == refused
+    # compare converts no file: a workbook of the null form differs from it (exit 4)
+    twin = _book(_folder(tmp_path, "twin"), capsys, examples.answers_example())
+    assert _run(capsys, "compare", "--workbook", str(twin), "--answers", str(a)) == (
+        4, [{"code": "extra", "file": "answers", "where": "values[4].value"}])
 
 
 def test_a_limits_unit_outside_the_formats_units_is_named_with_its_rule(tmp_path, capsys):
@@ -623,7 +706,7 @@ def test_from_json_names_a_question_without_its_id_or_its_answer_with_its_rule(t
 
 
 def test_every_rule_is_plain_text_without_a_value():
-    rules = [*tables.RULES.values(), tables.RULE_VERSION, tables.RULE_LIMITS, tables.RULE_DEFAULT_VALUE,
+    rules = [*tables.RULES.values(), tables.RULE_VERSION, tables.RULE_DEFAULT_VALUE,
              tables.RULE_QUESTION, tables.RULE_COLUMN_ROW, tables.RULE_RANGE_NOTE]
     for rule in rules:
         assert rule.isascii() and rule == rule.strip() and "\n" not in rule

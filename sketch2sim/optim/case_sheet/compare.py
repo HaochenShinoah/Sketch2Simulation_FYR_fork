@@ -5,9 +5,10 @@ Numbers are compared by value (1 equals 1.0); a bool is not a number; an absent 
 null; a text is compared exactly; a list's items are compared in their order. Two kinds
 are no difference of value and are listed apart, each by its place, never by its value: a
 number whose type changed (a whole-valued float that came back as an int: ``number_type``)
-and an object whose keys stand in another order (``key_order``). The commands give the
-second an exit code of its own, because the basis agent's prompt shows the keys in their
-order.
+and an object whose keys stand in another order (``key_order``). One absence is listed
+apart too: a reactions file without ``limits`` against an empty list of limits
+(``absent_key``), which every reader of the key takes alike. The commands give the last
+two exit codes of their own, because the basis agent's prompt shows them.
 
 Each place is a key path of the file. A key of the formats is named; a key that names a
 component, a species or a constant is named by its position only.
@@ -18,6 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import catalogue as cat
+from .convert import REACTIONS
 from .tables import Problem, is_number
 
 __all__ = ["compare_content"]
@@ -27,6 +29,12 @@ def _child(where: str, key: Any, position: int, data: bool) -> str:
     if not data and isinstance(key, str) and key in cat.FORMAT_KEYS:
         return f"{where}.{key}" if where else key
     return f"{where}[{position}]"
+
+
+def _absence(file: str, where: str, key: Any, value: Any) -> bool:
+    """The one absence that is listed apart: a reactions file without ``limits``, against
+    an empty list of limits on the other side."""
+    return file == REACTIONS and where == "" and key == "limits" and isinstance(value, list) and not value
 
 
 def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem], kinds: list[Problem]) -> None:
@@ -45,10 +53,12 @@ def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem],
         b_keys = list(b)
         for position, key in enumerate(a_keys):
             if key not in b:
-                out.append(Problem("absent", file=file, where=_child(where, key, position, data)))
+                code, into = ("absent_key", kinds) if _absence(file, where, key, a[key]) else ("absent", out)
+                into.append(Problem(code, file=file, where=_child(where, key, position, data)))
         for position, key in enumerate(b_keys):
             if key not in a:
-                out.append(Problem("extra", file=file, where=_child(where, key, position, data)))
+                code, into = ("absent_key", kinds) if _absence(file, where, key, b[key]) else ("extra", out)
+                into.append(Problem(code, file=file, where=_child(where, key, position, data)))
         if [k for k in a_keys if k in b] != [k for k in b_keys if k in a]:
             kinds.append(Problem("key_order", file=file, where=place))
         for position, key in enumerate(a_keys):
@@ -68,7 +78,8 @@ def _walk(a: Any, b: Any, where: str, file: str, data: bool, out: list[Problem],
 
 def compare_content(original: Any, converted: Any, file: str) -> tuple[list[Problem], list[Problem]]:
     """The differences between two contents of one file, and the places listed apart: a
-    number that came back with another type, an object whose keys stand in another order."""
+    number that came back with another type, an object whose keys stand in another order,
+    a reactions file's missing ``limits`` against an empty list."""
     out: list[Problem] = []
     kinds: list[Problem] = []
     _walk(original, converted, "", file, False, out, kinds)

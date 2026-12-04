@@ -97,14 +97,19 @@ key that the cell would hold). Where the code stands for a rule of the formats o
 workbook, the line ends with that rule in words (key ``rule``): a value outside a list, a
 key given twice, a text that a cell cannot keep, a space at an end of a name, a row that
 no column names, a question without its id or its answer, a reactions file without its
-version or its limits, a DEFAULT entry without its value key, keys in another order than
-the formats'. It never prints a value, an id or a label of the sheet, and never a
-traceback. Exit codes: 0 done, 2 a usage error, 3 refused, 4 the contents differ, 5 an
-internal error of the converter, 6 (``roundtrip`` and ``compare``) equal in every value;
-the order of keys in an object differs from the file compared, so the basis agent's
-prompt would show the same content in another order. Any other difference wins over 6;
-each such object is a line ``key_order`` with its place, and the lines end with one line
-of the counts. ``from-json`` writes no workbook in that case (exit 3).
+version, a DEFAULT entry without its value key, keys in another order than the formats', a
+reactions file without its limits.
+It never prints a value, an id or a label of the sheet, and never a traceback.
+
+Exit codes: 0 done; 2 a usage error; 3 refused; 4 the contents differ; 5 an internal error
+of the converter; 6 equal in every value; the order of keys in an object differs from the
+file compared, so the basis agent's prompt would show the same content in another order;
+7 equal in every value that code reads; the reactions file's empty list of limits is
+written in the other form, which the basis agent's prompt shows. Any refusal and any other
+difference win over 7, and 7 wins over 6. ``from-json``, ``roundtrip`` and ``compare`` list
+each object of another key order as a line ``key_order`` and the missing limits as a line
+``absent_key``, each with its place, and end with one line of the two counts;
+``from-json`` writes the workbook at 6 and at 7, and its record counts them.
 
 Known limits
 ------------
@@ -113,6 +118,11 @@ A cell keeps no mark of int or float: a whole number written as a float (``40.0`
 ``-0.0``) comes back as an int, equal by value, and ``roundtrip`` and ``compare`` list its
 place (code ``number_type``). openpyxl drops the characters ``x005F_`` from a text of the
 workbook's string table as it reads it; such a text cannot be told from the shorter one.
+
+A DEFAULT entry's value is written as null: its empty value cell reads back as null. A file
+whose DEFAULT entry leaves the key ``value`` out gets no twin; ``from-json`` refuses it
+(exit 3) and names the rule, because some code of the chain reads the missing key
+otherwise than null. A new case loses nothing by this: every reader takes the null form.
 """
 
 from __future__ import annotations

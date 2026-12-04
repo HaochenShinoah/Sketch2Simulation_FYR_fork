@@ -26,7 +26,6 @@ from . import catalogue as cat
 from .tables import (
     RULE_COLUMN_ROW,
     RULE_DEFAULT_VALUE,
-    RULE_LIMITS,
     RULE_QUESTION,
     RULE_RANGE_NOTE,
     RULE_VERSION,
@@ -444,8 +443,9 @@ class _ToRows:
             for i, reaction in enumerate(reactions):
                 self.reaction(reaction, f, f"reactions[{i}]")
         if limits is ABSENT:
-            # the limits sheet, empty, reads back as an empty list
-            self.bad("shape", f, "limits", RULE_LIMITS)
+            # no key: the limits sheet stays empty and reads back as an empty list, which
+            # roundtrip and compare list apart (absent_key, exit 7; the ruling of 21:11)
+            pass
         elif not isinstance(limits, list):
             self.bad("shape", f, "limits")
         else:
