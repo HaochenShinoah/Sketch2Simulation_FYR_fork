@@ -55,6 +55,9 @@ STREAMS = [  # id, label, from unit, to unit
     ("BOT", "Bottom Cut", "CO1", "PM1"),
     ("L8", "Liquid Return", "PM1", "MX1"),
 ]
+FIRED_ROLES = {"S2": "fired_in", "S3": "fired_out", "FUEL": "fuel_in", "STACK": "flue_gas_out"}
+"""The roles of the build's connect calls at the fired heater FH1, which give its two sides
+(the process side S2 to S3, the fuel side FUEL to STACK), as a real build's calls do."""
 BUILD_MARKER = "MARKER_VALUE_WRITTEN_BY_BUILD = 4321.5"
 OVERRIDE_MARKER = 8765.25
 
@@ -245,6 +248,7 @@ UNIT_TYPES = frozenset(
 def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_stages=None, unit_types=UNIT_TYPES):
     """Made-up functions in place of B-S1's and C-CB's code."""
     built = {u: SimpleNamespace(key=u, name=label, type=type_) for u, label, type_ in units}
+    roles = [(u, s, r) for u, _, type_ in units if type_ == "dynamicfiredheaterop" for s, r in FIRED_ROLES.items()]
     seen = {}
 
     def resolve(name):
@@ -255,7 +259,7 @@ def standin_seam(units=UNITS, *, partial=False, stage_range=(5, 60), default_sta
 
     def read_build(path):
         seen["script"] = Path(path).name
-        return SimpleNamespace(units=built, column_products={})
+        return SimpleNamespace(units=built, column_products={}, connections=roles)
 
     def condenser(build, column, sheet):
         seen["condenser"] = (column, sheet.get("format"))
@@ -342,19 +346,13 @@ def test_accepted_on_try_one_writes_the_block_of_structure_4_3(tmp_path):
         "reactor_beds.RX1",
         "tear.G9",
         "tear.L8",
-        "tear_waiver.G9",
-        "tear_waiver.L8",
         "column.CO1.stages",
         "column.CO1.feed_stage",
         "column.CO1.stages_basis",
     ]
-    waivers = [c for c in block["choices"] if c["what"].startswith("tear_waiver.")]
-    assert all(c["source"] == "llm" and c["call_id"] == call_id for c in block["choices"] if c not in waivers)
-    # with the fired heater's stack the quench runs through both returns to a product (NO_STACK_STREAMS)
-    assert [(c["source"], c["call_id"], c["value"][0], c["value"][-1]) for c in waivers] == [
-        ("code", None, "Q1", "STACK"),
-        ("code", None, "Q1", "STACK"),
-    ]
+    # the build's roles split the fired heater by side, so the stack lies on its fuel side only and
+    # no path from a fresh feed runs through a loop's return to a product: no waiver, no record
+    assert all(c["source"] == "llm" and c["call_id"] == call_id for c in block["choices"])
     assert next(c for c in block["choices"] if c["what"] == "reactor_beds.RX1")["value"] == 2
     assert next(c for c in block["choices"] if c["what"] == "substitution.RX1")["value"] == "conversion_reactor_as_two_beds"
     hashes = block["inputs"]
@@ -392,6 +390,9 @@ def test_the_prompt_holds_the_structure_and_nothing_else(tmp_path):
     for unit_id, label, type_ in UNITS:
         assert f"- {unit_id} | {label} | {type_}" in prompt
     assert "S2 (MX1 -> FH1)" in prompt and "L8 (PM1 -> MX1)" in prompt
+    # code's ranking before the call (the advising session's message of about 08:00, point 1)
+    assert "\n   ranks first: G9\n" in prompt and "\n   ranks first: L8\n" in prompt
+    assert "each tear must be one of the streams that rank first on one of its cycles." in prompt
     assert "conversion_reactor_as_two_beds" in prompt and "Package-Y" in prompt
     assert "from 5 to 60" in prompt
     assert "Comp-E" in prompt  # a species of the reactions is required already
@@ -1139,9 +1140,12 @@ def test_a_tear_into_the_column_is_refused_and_one_into_a_drum_is_not():
 # -- a tear is a recycle stream: the ranking (amendment 75, 75.2; the message of about 06:46) ----
 
 
-def record_and_cycles(units, streams):
+def record_and_cycles(units, streams, roles=()):
+    """A record of the graph, with a build whose connect calls give the roles ``roles``
+    (unit, stream, role); none by default, so a unit with two sides has no side given."""
     graph = completion.ir_graph(unit_view(units, streams))
-    record = SimpleNamespace(graph=graph, types={u: t for u, _, t in units})
+    build = SimpleNamespace(connections=list(roles))
+    record = SimpleNamespace(graph=graph, types={u: t for u, _, t in units}, build=build)
     return record, tuple(completion.simple_cycles(graph))
 
 
@@ -1175,13 +1179,66 @@ def test_a_stream_into_a_replaced_unit_drops_out_of_the_ranking():
     record, cycles = record_and_cycles(TANK_UNITS, TANK_STREAMS)
     replaced = {"TK": SimpleNamespace(id="a_member")}  # RET now enters a unit that a member replaces
     problems = ba.feed_check(record, ["A"], replaced, cycles)[0]
-    assert len(problems) == 1 and "tear one of ['B']" in problems[0]  # B cuts one unit off, A two
+    # A cuts the pump and the tee off; B cuts only the tee that it alone feeds, which counts in neither
+    assert len(problems) == 1 and "tear one of ['B']" in problems[0]
     problems, choices = ba.feed_check(record, ["B"], replaced, cycles)
     assert problems == []
-    assert [(c["what"], c["value"], c["source"]) for c in choices] == [
-        ("tear_waiver.B", ["F", "A", "B", "FWD"], "code"),
-        ("tear_cuts_feed.B", ["TS"], "code"),
+    assert [(c["what"], c["value"], c["source"]) for c in choices] == [("tear_waiver.B", ["F", "A", "B", "FWD"], "code")]
+    # before the call the members are not chosen: the unit is still one that a member will replace
+    assert ba.tear_problems(record, "RET", {"TK": None}) == [
+        "the tear 'RET' enters 'TK', which a member of the closed list replaces; a tear must enter a unit that stays"
     ]
+
+
+PLANNED_UNITS = [
+    ("FH", "Furnace", "dynamicfiredheaterop"),
+    ("PU", "Feed Pump", "pumpop"),
+    ("TS", "Splitter", "teeop"),
+    ("CO", "Still", "distillation"),
+]
+PLANNED_STREAMS = [  # the tank's layout with a fired heater for the tank and a column after the tee
+    ("F", "Fresh A", None, "FH"),
+    ("A", "Heated", "FH", "PU"),
+    ("B", "Pumped", "PU", "TS"),
+    ("RET", "Pump Return", "TS", "FH"),
+    ("FWD", "Forward", "TS", "CO"),
+    ("TOP", "Top Cut", "CO", None),
+    ("BOT", "Bottom Cut", "CO", None),
+]
+PLANNED_ROLES = [("FH", "F", "fired_in"), ("FH", "RET", "fired_in"), ("FH", "A", "fired_out")]
+HEATER = dict(GOOD["substitutions"][0], unit_id="FH")
+
+
+def test_the_tear_check_counts_a_unit_replaced_though_its_substitution_is_refused(tmp_path):
+    # the review of the five points, finding 3: after the answer the tears are ranked with every unit
+    # that the prompt asks a member for, as the prompt's ranking is, even where that unit's entry is
+    # refused; so the hint names B, which the prompt ranks first, and not the return into the fired
+    # heater, RET, which no answer may tear (a fired heater that stays would take it)
+    seam, _ = standin_seam(PLANNED_UNITS)
+    read = seam.read_fork_build
+    seam = dataclasses.replace(
+        seam, read_fork_build=lambda path: SimpleNamespace(**{**vars(read(path)), "connections": PLANNED_ROLES})
+    )
+    good = with_(
+        GOOD,
+        substitutions=[HEATER],
+        tears=[{"stream_id": "B", "reason": "the pump's outlet before the tee"}],
+        column={**GOOD["column"], "unit_id": "CO"},
+    )
+    bad = with_(
+        good,
+        substitutions=[dict(HEATER, **{"from": "heaterop"})],
+        tears=[{"stream_id": "A", "reason": "the heater's outlet"}],
+    )
+    folder, fake, result = run(
+        tmp_path, bad, good, reactions=None, units=PLANNED_UNITS, streams=PLANNED_STREAMS, seam=seam
+    )
+    assert result.exit_code == 0 and result.outcome.tries == 2
+    assert "\n   ranks first: B\n" in fake.calls[0]["user_prompt"]
+    first = result.outcome.errors[0]
+    assert any("'from' must be the unit's HYSYS type" in p for p in first)
+    (line,) = [p for p in first if p.startswith("tears: the tear 'A'")]
+    assert line.endswith("tear one of ['B']")
 
 
 RECYCLE_UNITS = [
@@ -1251,15 +1308,12 @@ def test_a_forward_stream_that_loses_fewer_links_than_the_recycle_is_still_refus
     assert len(problems) == 1
     assert "the tear 'FWD' lies on the path from the fresh feed 'F1' to the product 'PROD'" in problems[0]
     assert "tear one of ['REC']" in problems[0]
-    # with the first key left out (a walk stopped at its cap), the links decide: FWD (0, 3) before REC (0, 6)
-    problems, choices = ba.feed_check(record, ["REC"], {}, cycles, cap=0)
-    assert len(problems) == 1 and "tear one of ['FWD']" in problems[0]
-    assert (
-        "the tear 'REC' cuts the fresh feed 'F2' off from the units ['T1', 'T2', 'T3', 'T4', 'T5', 'T6'],"
-        " which then only another fresh feed reaches; " + ba.FEED_RULE_CAPPED
-    ) in problems[0]
-    assert [c["what"] for c in choices] == ["tear_check.once_through"]
-    assert ba.feed_check(record, ["FWD"], {}, cycles, cap=0)[0] == []
+    # without the first key (a walk stopped at its cap) the links would put FWD (0, 3) before REC
+    # (0, 6) and refuse the true recycle: so a stopped walk ranks nothing and refuses no tear
+    # (the advising session's message of about 08:00, point 2)
+    for tear in ("REC", "FWD"):
+        problems, choices = ba.feed_check(record, [tear], {}, cycles, cap=0)
+        assert problems == [] and [c["what"] for c in choices] == ["tear_check.once_through"]
 
 
 MAKEUP_UNITS = [
@@ -1294,6 +1348,93 @@ def test_a_tear_on_a_recycle_line_lies_before_the_make_up_feed_joins():
         assert "tear one of ['REC']" in problems[0]
 
 
+SPLIT_UNITS = [
+    ("M0", "Feed Joiner", "mixerop"),
+    ("H", "Preheater", "heaterop"),
+    ("M1", "Loop Joiner", "mixerop"),
+    ("RX", "Converter", "heaterop"),
+    ("FL", "Knockout", "flashtank"),
+    ("CP", "Recycle Compressor", "compressor"),
+    ("TE", "Return Splitter", "teeop"),
+]
+SPLIT_STREAMS = [  # the compressed recycle splits at a tee and returns both before and after the preheater
+    ("F", "Fresh", None, "M0"),
+    ("A", "Joined", "M0", "H"),
+    ("B", "Preheated", "H", "M1"),
+    ("C", "Loop Feed", "M1", "RX"),
+    ("D", "Converted", "RX", "FL"),
+    ("LIQ", "Liquid Product", "FL", None),
+    ("GAS", "Knockout Gas", "FL", "CP"),
+    ("L", "Compressed Gas", "CP", "TE"),
+    ("L1", "Loop Return", "TE", "M1"),
+    ("L2", "Feed Return", "TE", "M0"),
+]
+
+
+def test_a_recycle_that_splits_at_a_tee_takes_one_tear_before_the_tee():
+    # the advising session's message of about 08:00, point 4 (R1): a tee that the torn stream alone
+    # feeds computes nothing, so it counts neither as a unit cut off nor in the links lost; without
+    # that, L would cut the tee off and rank after the two returns, and the answer would need both
+    record, cycles = record_and_cycles(SPLIT_UNITS, SPLIT_STREAMS)
+    assert [set(c) for c in cycles] == [{"A", "B", "C", "D", "GAS", "L", "L2"}, {"C", "D", "GAS", "L", "L1"}]
+    assert ba.idle_tee(record, "L") == "TE" and ba.idle_tee(record, "GAS") is None
+    ranking = ba.rank_tears(record, {}, cycles)
+    assert ranking.allowed == (("L", "L2"), ("L", "L1"))
+    assert ranking.ranks["L"].key == ranking.ranks["L1"].key == ranking.ranks["L2"].key == (False, 0, 0)
+    assert ba.feed_check(record, ["L"], {}, cycles) == ([], [])  # one tear cuts both cycles
+    assert ba.feed_check(record, ["L1", "L2"], {}, cycles) == ([], [])
+    problems = ba.feed_check(record, ["GAS"], {}, cycles)[0]  # the tee after the compressor is not GAS's alone
+    assert len(problems) == 1 and "the tear 'GAS' cuts the fresh feed off from the units ['CP', 'TE']" in problems[0]
+    assert "tear one of ['L', 'L2']" in problems[0] and "tear one of ['L', 'L1']" in problems[0]
+
+
+KEYS_UNITS = [
+    ("M0", "Joiner", "mixerop"),
+    ("T", "Splitter", "teeop"),
+    ("U", "Warmer", "heaterop"),
+    ("V", "Still", "distillation"),
+    ("W", "Flash", "flashtank"),
+]
+KEYS_STREAMS = [  # a tee sends the joined feed to a warmer and around it to a still, which a second feed enters
+    ("F1", "Feed One", None, "M0"),
+    ("J", "Joined", "M0", "T"),
+    ("X", "To Warmer", "T", "U"),
+    ("BY", "Bypass", "T", "V"),
+    ("DR", "Draw", "T", None),
+    ("WU", "Warmed", "U", "V"),
+    ("F2", "Feed Two", None, "V"),
+    ("TV", "Still Top", "V", "W"),
+    ("BT", "Still Bottom", "V", None),
+    ("LQ", "Flash Liquid", "W", None),
+    ("RT", "Flash Return", "W", "M0"),
+]
+
+
+def test_the_units_cut_off_rank_before_the_links_lost():
+    # every stream that can take a Recycle lies on a once-through path; X cuts one unit off and
+    # loses two links, RT cuts none off and loses three: the second key must come before the third
+    record, cycles = record_and_cycles(KEYS_UNITS, KEYS_STREAMS)
+    assert [set(c) for c in cycles] == [{"J", "X", "WU", "TV", "RT"}, {"J", "BY", "TV", "RT"}]
+    ranking = ba.rank_tears(record, {}, cycles)
+    assert {s: k.key for s, k in ranking.ranks.items()} == {
+        "J": (True, 1, 4),
+        "X": (True, 1, 2),
+        "TV": (True, 1, 5),
+        "RT": (True, 0, 3),
+    }
+    assert ranking.allowed == (("RT",), ("RT",))
+    problems = ba.feed_check(record, ["X"], {}, cycles)[0]
+    assert len(problems) == 1 and "tear one of ['RT']" in problems[0]
+    assert (
+        "the tear 'X' lies on the path from the fresh feed 'F1' to the product 'LQ' through the units"
+        " ['M0', 'T', 'U', 'V', 'W'], which passes no unit twice, and it cuts the fresh feed off from"
+        " the units ['U']; "
+    ) in problems[0]
+    problems, choices = ba.feed_check(record, ["RT"], {}, cycles)
+    assert problems == []
+    assert [(c["what"], c["value"]) for c in choices] == [("tear_waiver.RT", ["F2", "TV", "RT", "J", "DR"])]
+
+
 EXCHANGER_UNITS = [("HX", "Feed Effluent Exchanger", "heatexop"), ("RX", "Converter", "heaterop")]
 EXCHANGER_STREAMS = [  # the feed is warmed by the converter's effluent in one exchanger with two sides
     ("F", "Fresh", None, "HX"),
@@ -1303,40 +1444,184 @@ EXCHANGER_STREAMS = [  # the feed is warmed by the converter's effluent in one e
 ]
 
 
-def test_the_two_sides_of_an_exchanger_are_told_apart_by_the_units_cut_off():
+EXCHANGER_ROLES = [("HX", "F", "tube_in"), ("HX", "A", "tube_out"), ("HX", "B", "shell_in"), ("HX", "P", "shell_out")]
+"""The build's roles at the exchanger: the feed runs through the tube side, the effluent through
+the shell side."""
+
+
+def test_layout_c_keeps_the_return_into_the_exchanger_with_its_sides_given_or_not():
     record, cycles = record_and_cycles(EXCHANGER_UNITS, EXCHANGER_STREAMS)
     assert [set(c) for c in cycles] == [{"A", "B"}]
     marks = ba.once_through(record.graph)
-    assert "A" not in marks.paths and "B" not in marks.paths  # the graph joins the exchanger's two sides
-    assert ba.feed_check(record, ["B"], {}, cycles) == ([], [])
+    assert "A" not in marks.paths and "B" not in marks.paths  # the IR joins the exchanger's two sides
+    # no side given: the exchanger stays one node, as the IR joins it, and code records that
+    sides = [("tear_check.sides", ["HX"], "code")]
+    problems, choices = ba.feed_check(record, ["B"], {}, cycles)
+    assert problems == [] and [(c["what"], c["value"], c["source"]) for c in choices] == sides
     problems = ba.feed_check(record, ["A"], {}, cycles)[0]
-    assert len(problems) == 1 and "the tear 'A' cuts the fresh feed off from the units ['RX']" in problems[0]
+    assert len(problems) == 1 and (
+        "the tear 'A' cuts the fresh feed off from the units ['RX'] (the build does not give the side of"
+        " every stream of ['HX'], so a fresh feed's reach in these counts may cross from one side to the"
+        " other there); "
+    ) in problems[0]
     assert "tear one of ['B']" in problems[0]
+    # the sides given (the advising session's message of about 08:00, point 5): the feed runs through
+    # the tube side, the converter and the shell side to the product, a path that the IR hides
+    record, cycles = record_and_cycles(EXCHANGER_UNITS, EXCHANGER_STREAMS, EXCHANGER_ROLES)
+    assert ba.sides_of(record).order == ("HX (tube side)", "HX (shell side)", "RX")
+    problems, choices = ba.feed_check(record, ["B"], {}, cycles)
+    assert problems == []
+    assert [(c["what"], c["value"]) for c in choices] == [
+        ("tear_waiver.B", ["F", "A", "B", "P"]),
+        ("tear_cuts_feed.B", ["HX (shell side)"]),
+    ]
+    problems = ba.feed_check(record, ["A"], {}, cycles)[0]
+    assert len(problems) == 1 and "tear one of ['B']" in problems[0]
+    assert (
+        "the tear 'A' lies on the path from the fresh feed 'F' to the product 'P' through the units"
+        " ['HX (tube side)', 'RX', 'HX (shell side)'], which passes no unit twice, and it cuts the fresh"
+        " feed off from the units ['HX (shell side)', 'RX']"
+    ) in problems[0]
+
+
+INTERCHANGE_UNITS = [
+    ("MX", "Joiner", "mixerop"),
+    ("RX", "Converter", "heaterop"),
+    ("FL", "Flash", "flashtank"),
+    ("EX", "Interchanger", "heatexop"),
+]
+INTERCHANGE_STREAMS = [  # the recycle gas runs through one side of an exchanger, another feed through the other
+    ("F", "Fresh", None, "MX"),
+    ("M", "Mixed", "MX", "RX"),
+    ("RXO", "Converted", "RX", "FL"),
+    ("LIQ", "Liquid Product", "FL", None),
+    ("GAS", "Flash Gas", "FL", "EX"),
+    ("R", "Warm Return", "EX", "MX"),
+    ("G", "Other Feed", None, "EX"),
+    ("Q", "Other Product", "EX", None),
+]
+INTERCHANGE_ROLES = [("EX", "GAS", "tube_in"), ("EX", "R", "tube_out"), ("EX", "G", "shell_in"), ("EX", "Q", "shell_out")]
+
+
+def test_an_exchanger_between_a_recycle_line_and_another_feed_is_split_by_its_sides():
+    # with its sides given, the recycle line keeps to the tube side: the return into the mixer ranks
+    # first, and the gas into the exchanger cuts the tube side off
+    record, cycles = record_and_cycles(INTERCHANGE_UNITS, INTERCHANGE_STREAMS, INTERCHANGE_ROLES)
+    assert [set(c) for c in cycles] == [{"M", "RXO", "GAS", "R"}]
+    marks = ba.once_through(record.graph, sides=ba.sides_of(record))
+    assert "GAS" not in marks.paths and "R" not in marks.paths and marks.paths["G"] == ("G", "Q")
+    assert ba.feed_check(record, ["R"], {}, cycles) == ([], [])
+    problems = ba.feed_check(record, ["GAS"], {}, cycles)[0]
+    assert len(problems) == 1 and "tear one of ['R']" in problems[0]
+    assert "the tear 'GAS' cuts the fresh feed off from the units ['EX (tube side)']" in problems[0]
+    # with no side given the exchanger stays one node (the advising session's message received at
+    # 08:45, the first of three, point 3): a path through it may cross its sides, so both loop
+    # streams seem once-through, the other feed seems to reach the loop, and the gas line ranks
+    # first by the links; every line that names such a path says that it may cross
+    record, cycles = record_and_cycles(INTERCHANGE_UNITS, INTERCHANGE_STREAMS)
+    problems, choices = ba.feed_check(record, ["R"], {}, cycles)
+    assert len(problems) == 1 and "tear one of ['GAS']" in problems[0]
+    assert (
+        "the tear 'R' lies on the path from the fresh feed 'G' to the product 'LIQ' through the units"
+        " ['EX', 'MX', 'RX', 'FL'], which passes no unit twice (the build does not give the side of every"
+        " stream of ['EX'], so this path may cross from one side to the other there), and it cuts the"
+        " fresh feed 'G' off from the units ['MX', 'RX', 'FL'], which then only another fresh feed"
+        " reaches (the build does not give the side of every stream of ['EX'], so a fresh feed's reach in"
+        " these counts may cross from one side to the other there); "
+    ) in problems[0]
+    assert [(c["what"], c["value"]) for c in choices] == [("tear_check.sides", ["EX"])]
+    assert "does not give the side of every one of their streams" in choices[0]["reason"]
+    problems, choices = ba.feed_check(record, ["GAS"], {}, cycles)
+    assert problems == []
+    assert [(c["what"], c["value"]) for c in choices] == [
+        ("tear_check.sides", ["EX"]),
+        ("tear_waiver.GAS", ["F", "M", "RXO", "GAS", "Q"]),
+    ]
+    assert choices[1]["reason"].endswith(
+        "to the product 'Q' (the build does not give the side of every stream of ['EX'], so this path"
+        " may cross from one side to the other there)"
+    )
+
+
+def test_a_stream_from_one_side_of_an_exchanger_into_its_other_side_has_a_side_at_each_end():
+    # the roles are read by direction: a role that ends in _in gives the side of the end that enters
+    units = [("HX", "Interchanger", "heatexop")]
+    streams = [("F", "Fresh", None, "HX"), ("A", "Tube To Shell", "HX", "HX"), ("P", "Product", "HX", None)]
+    roles = [("HX", "F", "tube_in"), ("HX", "A", "tube_out"), ("HX", "A", "shell_in"), ("HX", "P", "shell_out")]
+    record, cycles = record_and_cycles(units, streams, roles)
+    sides = ba.sides_of(record)
+    assert (sides.out_of["A"], sides.into["A"]) == ("HX (tube side)", "HX (shell side)")
+    assert ba.once_through(record.graph, sides=sides).paths["A"] == ("F", "A", "P")
+    assert ba.fed_units(record.graph, sides=sides) == {"HX (tube side)", "HX (shell side)"}
+
+
+def test_a_unit_with_two_sides_is_split_only_where_the_build_gives_the_side_of_every_stream():
+    # the review of the five points, findings 6 and 7: with three roles of four the exchanger stays
+    # one node and is recorded; one with a single inlet, a single outlet and no role is a plain node
+    record, cycles = record_and_cycles(EXCHANGER_UNITS, EXCHANGER_STREAMS, EXCHANGER_ROLES[:3])
+    sides = ba.sides_of(record)
+    assert sides.unsided == {"HX"} and sides.order == ("HX", "RX")
+    choices = ba.feed_check(record, ["B"], {}, cycles)[1]
+    assert [(c["what"], c["value"]) for c in choices] == [("tear_check.sides", ["HX"])]
+    units = [("HX", "Warmer", "heatexop")]
+    record, _ = record_and_cycles(units, [("F", "Fresh", None, "HX"), ("P", "Product", "HX", None)])
+    sides = ba.sides_of(record)
+    assert sides.unsided == frozenset() and sides.order == ("HX",)
+    assert ba.once_through(record.graph, sides=sides).paths["F"] == ("F", "P")
 
 
 NO_STACK_STREAMS = [s for s in STREAMS if s[0] != "STACK"]
-"""The stand-in without the fired heater's stack. With the stack, the quench Q1 runs through each
-loop's return, the blender and the heater out of the stack, so every stream of both cycles lies on
-a once-through path. The returns then rank first by the units cut off against the streams inside
-the loops, and by the links lost against the blend S2, which cuts no unit off because FUEL feeds the
-heater and Q1 the converter (the good answer's test, and the test of S2 below)."""
+"""The stand-in without the fired heater's stack. Before the split by side, the stack gave the walk
+a path from the quench Q1 through each loop's return, the blender and the heater out of the stack,
+so every stream of both cycles lay on a once-through path. The build's roles (``FIRED_ROLES``,
+which the stage's stand-in seam gives) put the stack on the heater's fuel side; with or without
+it, S5 then lies on the path from F1 through the heater's process side to the bleed."""
 
 
-def test_with_no_unit_replaced_the_links_alone_refuse_the_blend_into_the_heater():
-    # with the stack every stream of both cycles is once-through and S2 cuts no unit off; it takes F1
-    # away from seven units and Q1 from the heater, while each return takes nothing away
+def test_with_no_side_given_the_heater_stays_one_node_and_every_such_path_may_cross():
+    # no side given for the heater: it stays one node, so the stack gives every stream of both
+    # cycles a path that may cross from the process side to the fuel side; S2 cuts no unit off,
+    # since FUEL still feeds the heater as one unit, but it takes F1 away from seven units and Q1
+    # from the heater, while the two streams that rank first on cycle 1 take nothing away
     record, cycles = record_and_cycles(UNITS, STREAMS)
-    problems = ba.feed_check(record, ["S2"], {}, cycles)[0]
+    problems, choices = ba.feed_check(record, ["S2"], {}, cycles)
     assert len(problems) == 1
     line = problems[0]
-    assert "the tear 'S2' lies on the path from the fresh feed 'F1' to the product 'STACK'" in line
+    assert line.startswith(
+        "tears: the tear 'S2' lies on the path from the fresh feed 'F1' to the product 'STACK' through"
+        " the units ['MX1', 'FH1'], which passes no unit twice (the build does not give the side of every"
+        " stream of ['FH1'], so this path may cross from one side to the other there), and it cuts the"
+        " fresh feed 'F1' off from the units ['FH1', 'RX1', 'CL1', 'SP1', 'TE1', 'CO1', 'PM1'], and the"
+        " fresh feed 'Q1' off from the units ['FH1'], which then only another fresh feed reaches (the"
+        " build does not give the side of every stream of ['FH1'], so a fresh feed's reach in these"
+        " counts may cross from one side to the other there); " + ba.FEED_RULE
+    )
+    assert "tear one of ['S6', 'G9']" in line and "tear one of ['L8']" in line
+    assert [(c["what"], c["value"]) for c in choices] == [("tear_check.sides", ["FH1"])]
+    # the good answer's returns take a waiver, on a path that may cross the heater's sides
+    problems, choices = ba.feed_check(record, ["G9", "L8"], {"FH1": None, "RX1": None}, cycles)
+    assert problems == []
+    assert [(c["what"], c["value"]) for c in choices] == [
+        ("tear_check.sides", ["FH1"]),
+        ("tear_waiver.G9", ["Q1", "S4", "S5", "S6", "G9", "S2", "STACK"]),
+        ("tear_waiver.L8", ["Q1", "S4", "S5", "S7", "BOT", "L8", "S2", "STACK"]),
+    ]
+    assert all(c["reason"].endswith("so this path may cross from one side to the other there)") for c in choices[1:])
+
+
+def test_with_the_sides_given_the_blend_into_the_heater_lies_on_a_once_through_path():
+    roles = [("FH1", s, r) for s, r in FIRED_ROLES.items()]
+    record, cycles = record_and_cycles(UNITS, STREAMS, roles)
+    problems, choices = ba.feed_check(record, ["S2"], {}, cycles)
+    assert len(problems) == 1 and choices == []
     assert (
-        "and it cuts the fresh feed 'F1' off from the units ['FH1', 'RX1', 'CL1', 'SP1', 'TE1', 'CO1', 'PM1'],"
-        " and the fresh feed 'Q1' off from the units ['FH1'], which then only another fresh feed reaches; "
-        + ba.FEED_RULE
-    ) in line
-    assert "cuts the fresh feed off from the units" not in line
-    assert "tear one of ['G9']" in line and "tear one of ['L8']" in line
+        "the tear 'S2' lies on the path from the fresh feed 'F1' to the product 'BLEED' through the units"
+        " ['MX1', 'FH1 (process side)', 'RX1', 'CL1', 'SP1', 'TE1'], which passes no unit twice, and it"
+        " cuts the fresh feed off from the units ['FH1 (process side)']"
+    ) in problems[0]
+    assert "tear one of ['G9']" in problems[0] and "tear one of ['L8']" in problems[0]
+    # the good answer's returns: no waiver, since no path from a fresh feed runs through them
+    assert ba.feed_check(record, ["G9", "L8"], {"FH1": None, "RX1": None}, cycles) == ([], [])
 
 
 def test_a_once_through_stream_on_two_cycles_is_refused_and_the_two_returns_accepted(tmp_path):
@@ -1374,24 +1659,31 @@ def test_a_cycle_whose_every_stream_is_once_through_ranks_them_and_records_the_t
     assert "this tear ranks first among them" in choices[0]["reason"]
 
 
-def test_a_walk_that_reaches_its_cap_ranks_without_the_first_key_and_is_recorded():
+def test_a_walk_that_reaches_its_cap_refuses_no_tear_and_records_what_each_cuts_off():
+    # the advising session's message of about 08:00, point 2: when capped the ranking only records
     record, cycles = record_and_cycles(TANK_UNITS, TANK_STREAMS)
     assert ba.once_through(record.graph).complete
     assert not ba.once_through(record.graph, cap=2).complete
+    ranking = ba.rank_tears(record, {}, cycles, cap=2)
+    assert not ranking.ranked and ranking.allowed == ranking.candidates == (("A", "B", "RET"),)
     problems, choices = ba.feed_check(record, ["A"], {}, cycles, cap=2)
-    assert len(problems) == 1 and "the tear 'A' cuts the fresh feed off from the units ['PU', 'TS']" in problems[0]
-    assert "lies on the path" not in problems[0] and "tear one of ['RET']" in problems[0]
-    assert ba.FEED_RULE_CAPPED in problems[0] and ba.FEED_RULE not in problems[0]
+    assert problems == []
     assert [(c["what"], c["value"], c["source"]) for c in choices] == [
-        ("tear_check.once_through", "not completed", "code")
+        ("tear_check.once_through", "not completed", "code"),
+        ("tear_cuts_feed.A", ["PU", "TS"], "code"),
     ]
-    assert "stopped at its cap of 2 steps; the tears are ranked without that key" in choices[0]["reason"]
+    assert "stopped at its cap of 2 steps; the cycles are not ranked" in choices[0]["reason"]
+    assert choices[1]["reason"].startswith("the cycles are not ranked (the walk stopped at its cap)")
 
 
 def test_a_stage_whose_walk_reaches_its_cap_writes_the_block_and_records_it(tmp_path, monkeypatch):
     monkeypatch.setattr(ba, "WALK_CAP", 1)
     folder, fake, result = run(tmp_path, GOOD)
     assert result.exit_code == 0 and result.outcome.tries == 1
+    prompt = fake.calls[0]["user_prompt"]
+    assert "   not ranked (the walk that finds the paths from a fresh feed to a product stopped at its cap);" in prompt
+    assert "can take a Recycle: S4, S5, S6, G9" in prompt and "ranks first:" not in prompt
+    assert "each tear must be a stream of one of its cycles that can take a Recycle." in prompt
     block = json.loads(result.path.read_text(encoding="utf-8"))
     record = [c for c in block["choices"] if c["what"] == "tear_check.once_through"]
     assert [(c["value"], c["source"], c["call_id"]) for c in record] == [("not completed", "code", None)]
@@ -1423,6 +1715,38 @@ def test_a_stream_that_takes_no_recycle_is_left_out_of_the_ranking():
     assert f"every stream of the cycle(s) [{reflux + 1}] that can take a Recycle lies on a path" in choices[0]["reason"]
 
 
+BARE_UNITS = [("CO", "Still", "distillation"), ("FH", "Reboil Furnace", "dynamicfiredheaterop")]
+BARE_STREAMS = [  # the column's bottoms run through a fired heater and back onto the column's feeds
+    ("F", "Fresh", None, "CO"),
+    ("TOP", "Top Cut", "CO", None),
+    ("BOT", "Bottoms", "CO", "FH"),
+    ("HOT", "Heated Return", "FH", "CO"),
+]
+
+
+def test_a_cycle_on_which_no_stream_can_take_a_recycle_is_a_named_stop_before_any_call(tmp_path):
+    # the advising session's message of about 08:00, point 3 (N1): a member replaces the fired
+    # heater, and the return goes onto the column's feeds, so no answer could tear the cycle
+    folder, fake, result = run(tmp_path, GOOD, units=BARE_UNITS, streams=BARE_STREAMS)
+    assert fake.calls == [] and result.outcome is None
+    assert result.exit_code == 6 and result.stop == ba.STOP_NO_TEAR == "cycle_without_tear"
+    record = json.loads(result.path.read_text(encoding="utf-8"))
+    assert record["stop"] == "cycle_without_tear"
+    assert record["message"] == (
+        "no stream of the cycle 1 ['BOT', 'HOT'] can take a Recycle: the stream 'BOT' enters 'FH', which a"
+        " member of the closed list replaces; a tear must enter a unit that stays; the stream 'HOT' enters"
+        " 'CO' (distillation) through ['Feeds']: a Recycle's product goes onto a single inlet, or onto the"
+        " feeds of a flashtank or mixerop or tankop"
+    )
+    (question,) = record["questions"]
+    assert question["id"] == "basis.tears.cycle_1" and question["about"] == ["BOT", "HOT"]
+    assert question["candidates"] == [] and question["quantity"] is None
+    # no stream of the cycle can be a tear, so the question asks for a changed flowsheet
+    assert question["asked"].startswith("a flowsheet in which a stream of this cycle can take a Recycle")
+    assert question["asked"].endswith("a new reading of the drawing or a changed case")
+    assert not (folder / "basis" / result.run_id / "basis_block.json").exists()
+
+
 def test_the_instructions_put_the_recycle_stream_rule_before_the_fewest_tears():
     text = ba.INSTRUCTIONS.read_text(encoding="utf-8")
     tears = text[text.index("**Tears.**") : text.index("**The column.**")]
@@ -1440,8 +1764,23 @@ def test_the_instructions_put_the_recycle_stream_rule_before_the_fewest_tears():
         "each tear must rank first on one of its cycles, and this comes before the fewest tears"
     )
     assert "Where a cycle has no recycle stream, its tear is still the stream that ranks first" in tears
+    assert "a tee that the tear alone feeds counts in neither" in tears
+    assert (
+        "In these paths and counts each side of an exchanger or of a fired heater is a unit of its own"
+        " where code knows the side of each of its streams; where it does not, a path through the unit"
+        " may cross from one side to the other."
+    ) in tears
+    # amendment 79.4, item 2, point (6): the page says what code takes
+    assert (
+        "through the feeds of a mixer, a two-phase separator or a tank (the types mixerop, flashtank and"
+        " tankop); a column feed, a reactor feed, the feed of a three-phase separator"
+    ) in tears
+    assert {"mixerop", "flashtank", "tankop"} == set(ba.FEED_COLLECTION_TYPES)
+    assert "The user prompt lists under each cycle the streams that rank first" in tears
+    assert "where it says that a cycle is not ranked, any of its streams that can be a tear" in tears
     assert tears.rstrip().endswith(
-        "Code records such a tear, and a tear that ranks first but leaves a unit without fresh feed."
+        "Code records such a tear, and a tear that ranks first but leaves a unit without fresh feed,"
+        " other than a tee that the tear alone feeds."
     )
 
 

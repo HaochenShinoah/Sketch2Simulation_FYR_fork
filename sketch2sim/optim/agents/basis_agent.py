@@ -10,7 +10,7 @@ it as ``STRUCTURE.md`` 4.3 lists, and writes ``basis/<run_id>/basis_block.json``
 
 There is no fallback in code. After the harness's last refused try the stage writes
 ``basis/<run_id>/questions.json`` with the harness's fallback reason, and the call record
-carries ``source`` ``fallback``: a named stop. Six named stops come before any call: a
+carries ``source`` ``fallback``: a named stop. Seven named stops come before any call: a
 drawn return of a column that the chain's fold function reports and does not fold (by
 that function's own name, as stage d0 stops; amendment 20, 20.2.2, point 11); a unit of a
 type that the chain cannot build (``unit_type``: neither a type of the build stage's
@@ -20,7 +20,10 @@ other than one feed in the folded build (``two_column_feeds``: stage d0's own te
 through the seam, with its name and question; amendment 28, 28.3, item 4); a reactor that the
 closed list turns into beds and whose outlet comes back into it through units with one
 inlet and one outlet only, as an interstage cooler does (``reactor_form``; amendment 22,
-22.9, item 2: no member of the closed list builds a loop through the reactor); and a
+22.9, item 2: no member of the closed list builds a loop through the reactor); a cycle on
+which no stream can take a Recycle (``cycle_without_tear``; the advising session's message
+of about 08:00 on Fri 4 Dec, point 3: its message says why each stream of the cycle cannot
+be a tear); and a
 stage count that the sheet gives outside the range of stage counts (``stage_range``; the
 outside review's R28): its question is the column's stage count, and the user's answer
 to it under ``answers_to_questions`` replaces the sheet's count outside the range. The
@@ -32,12 +35,15 @@ cycles, the units, the streams and the tears are those of the folded record, so 
 loop asks no tear.
 
 What the agent sees (``RULES.md`` rule 16; ``STRUCTURE.md`` 4.1, item 4): the units'
-ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph;
-the sheet with every ``provenance`` field and every book citation removed; the closed
-list; the package list; the allowed range of stage counts; ``instructions/basis.md``.
+ids, labels and HYSYS types; the streams' ids, labels and ends; the cycles of the graph,
+each with the streams that code ranks first as its tear (:func:`rank_tears`), or with its
+streams that can take a Recycle when the walk behind the ranking stopped at its cap; the
+sheet with every ``provenance`` field and every book citation removed; the closed list; the
+package list; the allowed range of stage counts; ``instructions/basis.md``.
 No image, no web, no value that the fork's build wrote. The build script
 ``fork/outputs/hysys_combined_latest.py`` is read by code only, through the seam: for
-the units' HYSYS types and for the condenser type that converts a theoretical stage
+the units' HYSYS types, for the side of each stream at a unit with two sides (the roles of
+its ``connect`` calls), and for the condenser type that converts a theoretical stage
 count into the tray section's count.
 
 The code of other streams stands behind one seam (:class:`Seam`, :func:`load_seam`):
@@ -57,8 +63,16 @@ D0's own refusals of a tear (a unit that a substitution replaces, a port that ta
 Recycle) are checked here too (:func:`tear_problems`). So is the rule that a tear is a
 recycle stream: on each cycle the tear ranks first by lying on no path from a fresh feed
 to a product that passes no unit twice, then by the fewest units cut off from the fresh
-feed, then by the fewest links of a fresh feed lost (:func:`feed_check`; amendment 75,
-75.2, and the advising session's ranking of Fri 4 Dec, about 06:46).
+feed, then by the fewest links of a fresh feed lost, where a tee that the tear alone feeds
+counts in neither (:func:`rank_tears`, :func:`feed_check`; amendment 75, 75.2, and the
+advising session's ranking of Fri 4 Dec, about 06:46, with its message of about 08:00).
+Each side of an exchanger or a fired heater is a node of its own, by the roles of the build
+script's ``connect`` calls, which code reads through the seam (:func:`sides_of`); where the
+build gives no side for a stream of such a unit, the unit stays one node, a path or a fresh
+feed's reach through it may cross from one side to the other, and code records the unit and
+says so in its lines.
+When the walk behind the first key stops at its cap, the cycles are not ranked and no tear
+is refused; code records it.
 
 Exit codes (the numbers of ``spec_loop/__main__.py``, ``EXIT``): 0 the block is written;
 2 a refused input; 6 a named stop (``questions.json``); 8 an error of this code or of the
@@ -108,6 +122,9 @@ STOP_UNIT_TYPE = "unit_type"
 STOP_AGENT = "agent_fallback"
 STOP_STAGE_RANGE = "stage_range"
 STOP_REACTOR_FORM = "reactor_form"
+STOP_NO_TEAR = "cycle_without_tear"
+"""A cycle on which no stream can take a Recycle (``tear_problems`` refuses each of them):
+the stage stops by this name before the call, since no answer could cut that cycle."""
 
 BASIS_BUDGET_S = 1500.0
 """The wall budget of the basis call (``run_agent``'s ``budget_s``). The chain command gives
@@ -161,6 +178,7 @@ QUESTION_STAGES = "basis.column.{unit}.stages"
 QUESTION_FEED_STAGE = "basis.column.{unit}.feed_stage"
 QUESTION_SUBSTITUTION = "basis.substitution.{unit}"
 QUESTION_TEARS = "basis.tears"
+QUESTION_CYCLE_TEAR = "basis.tears.cycle_{n}"
 QUESTION_COLUMN_COUNT = "basis.column_count"
 QUESTION_UNIT_TYPE = "basis.unit_type"
 QUESTION_REACTOR_FORM = "basis.reactor_form.{unit}"
@@ -996,12 +1014,18 @@ def user_prompt(plan: Plan) -> str:
         f"- {s.id} | {s.name} | {s.from_unit or 'feed'} | {s.to_unit or 'product'}"
         for s in record.graph.streams.values()
     ]
-    lines += ["", "Cycles of the graph (the streams of each, in order):"]
-    if record.cycles:
-        lines += [
-            f"{i}. " + ", ".join(_stream(record, s) for s in cycle)
-            for i, cycle in enumerate(record.cycles, 1)
-        ]
+    lines += ["", "Cycles of the graph (the streams of each, in order), each with the streams that code ranks first as its tear:"]
+    ranking = rank_tears(record, dict.fromkeys(asks.substitutions), record.cycles) if record.cycles else None
+    if ranking is not None:
+        for i, cycle in enumerate(record.cycles):
+            lines.append(f"{i + 1}. " + ", ".join(_stream(record, s) for s in cycle))
+            if ranking.ranked:
+                lines.append(f"   ranks first: {', '.join(ranking.allowed[i]) or 'none'}")
+            else:
+                lines.append(
+                    "   not ranked (the walk that finds the paths from a fresh feed to a product"
+                    f" stopped at its cap); can take a Recycle: {', '.join(ranking.candidates[i]) or 'none'}"
+                )
     else:
         lines.append("none")
     lines += ["", "The closed list of substitutions (member: from type -> to types, in order):"]
@@ -1048,7 +1072,15 @@ def user_prompt(plan: Plan) -> str:
     else:
         lines.append("- substitutions: not asked; no unit needs one.")
     if asks.tears:
-        lines.append("- tears: the streams that together cut every cycle above, each with a reason.")
+        rule = (
+            "one of the streams that rank first on one of its cycles"
+            if ranking is not None and ranking.ranked
+            else "a stream of one of its cycles that can take a Recycle"
+        )
+        lines.append(
+            "- tears: the streams that together cut every cycle above, each with a reason; each"
+            f" tear must be {rule}."
+        )
     else:
         lines.append("- tears: not asked; the graph has no cycle.")
     column = asks.column
@@ -1259,19 +1291,27 @@ def member_stream_problems(record: ForkRecord, unit: str, streams: Any) -> list[
     return problems
 
 
-def tear_problems(record: ForkRecord, stream_id: str, replaced: Mapping[str, completion.Member]) -> list[str]:
+def tear_problems(
+    record: ForkRecord,
+    stream_id: str,
+    replaced: Mapping[str, completion.Member | None],
+    noun: str = "tear",
+) -> list[str]:
     """D0's refusals of a tear that the record already shows (``completion_exec.plan_build``,
     point 1): the tear must enter a unit that stays, through a single port or through the
-    ``Feeds`` of a type that takes a Recycle's product there."""
+    ``Feeds`` of a type that takes a Recycle's product there. ``replaced`` maps each unit that
+    a member replaces to that member; before the call, when the members are not yet chosen,
+    it maps each unit of :data:`SUBSTITUTED_FROM` to None. ``noun`` names the stream in the
+    lines: "tear" for a tear of an answer, "stream" for one that no answer tore
+    (:data:`STOP_NO_TEAR`)."""
     stream = record.graph.streams.get(stream_id)
     if stream is None or stream.to_unit is None:
         return []
     unit = stream.to_unit
     if unit in replaced:
-        return [
-            f"the tear {stream_id!r} enters {unit!r}, which the member {replaced[unit].id!r}"
-            " replaces; a tear must enter a unit that stays"
-        ]
+        member = replaced[unit]
+        who = f"the member {member.id!r}" if member is not None else "a member of the closed list"
+        return [f"the {noun} {stream_id!r} enters {unit!r}, which {who} replaces; a tear must enter a unit that stays"]
     type_ = record.types[unit]
     ports = completion.PORTS.get(type_, {}).get("in", {})
     if ports and all(
@@ -1279,7 +1319,7 @@ def tear_problems(record: ForkRecord, stream_id: str, replaced: Mapping[str, com
         for p in ports
     ):
         return [
-            f"the tear {stream_id!r} enters {unit!r} ({type_}) through {sorted(ports)}: a"
+            f"the {noun} {stream_id!r} enters {unit!r} ({type_}) through {sorted(ports)}: a"
             " Recycle's product goes onto a single inlet, or onto the feeds of a"
             f" {' or '.join(sorted(FEED_COLLECTION_TYPES))}"
         ]
@@ -1288,73 +1328,168 @@ def tear_problems(record: ForkRecord, stream_id: str, replaced: Mapping[str, com
 
 WALK_CAP = 100_000
 """The most steps of the walk that marks the once-through streams (:func:`once_through`):
-flowsheets are small, and a walk that reaches the cap leaves that key out and is recorded."""
+flowsheets are small, and a walk that reaches the cap leaves the ranking out and is recorded."""
+
+TEE_TYPE = "teeop"
+"""A tee that the torn stream alone feeds only splits the Recycle's seed and computes nothing
+of its own: it counts neither as a unit cut off nor in the links lost (the advising session's
+message of about 08:00, Fri 4 Dec, point 4 (R1))."""
+
+TWO_SIDES: Mapping[str, Mapping[str, str]] = {
+    "heatexop": {"tube_in": "tube", "tube_out": "tube", "shell_in": "shell", "shell_out": "shell"},
+    "dynamicfiredheaterop": {
+        "fired_in": "process",
+        "fired_out": "process",
+        "fuel_in": "fuel",
+        "flue_gas_out": "fuel",
+    },
+}
+"""The types with two sides, and the side of each role of the build's ``connect`` calls
+(``hysys_template_base.PORTS``; the seam keeps them in ``build.connections``). The IR joins
+a unit's two sides into one node, which gives the graph paths that the plant does not have;
+:func:`sides_of` splits them again (the advising session's message of about 08:00, Fri 4
+Dec, point 5 (R2))."""
 
 FEED_RULE = (
     "a tear must be a recycle stream: on each cycle, of the streams that can take a Recycle,"
     " first one that no path from a fresh feed to a product uses without passing a unit twice,"
     " then one that cuts the fewest units off from every fresh feed, then one that cuts the"
-    " fewest links between a fresh feed and a unit that it reaches"
+    " fewest links between a fresh feed and a unit that it reaches; each side of an exchanger"
+    " or a fired heater counts as a unit of its own where the build gives the side of each of"
+    " its streams, and a tee that the tear alone feeds counts in neither"
 )
 """The rule of :func:`feed_check`, as its problem lines state it."""
 
-FEED_RULE_CAPPED = (
-    "a tear must be a recycle stream, but the walk that finds the paths from a fresh feed to a"
-    " product stopped at its cap: on each cycle, of the streams that can take a Recycle, first"
-    " one that cuts the fewest units off from every fresh feed, then one that cuts the fewest"
-    " links between a fresh feed and a unit that it reaches"
-)
-"""The rule as the problem lines state it when the walk stopped at :data:`WALK_CAP`."""
+
+@dataclass(frozen=True)
+class Sides:
+    """The nodes of the walk and of the reach. A unit with two sides (:data:`TWO_SIDES`) for
+    each of whose streams the build's ``connect`` calls give a side is one node per side,
+    named ``"<unit> (<side> side)"``; every other unit is one node, named by its id.
+    ``into`` and ``out_of`` give the node that each stream enters and leaves (None at a fresh
+    feed or a product). ``unsided`` are the units with two sides and more than one inlet or
+    outlet for some of whose streams the build gives no side: each stays one node, as the IR
+    joins it, so a path or a fresh feed's reach through one may cross from one side to the
+    other (the first of the advising session's three messages received at 08:45 on Fri 4
+    Dec, point 3). A unit with two sides, one inlet and one outlet and no side given is one
+    node too, and is not among them: a path through it crosses only where its two streams sit
+    on different sides, a unit through which nothing flows. ``order`` lists the nodes in the
+    order of the units."""
+
+    into: Mapping[str, str | None]
+    out_of: Mapping[str, str | None]
+    unsided: frozenset[str]
+    order: tuple[str, ...]
+
+
+def sides_of(record: ForkRecord) -> Sides:
+    """The :class:`Sides` of the record, from its graph, its types and its build's roles. A
+    role whose name ends in ``_in`` gives the side of a stream's end that enters the unit,
+    any other role the side of an end that leaves it; so a stream from one side of a unit
+    straight into its other side has a side at each end."""
+    graph = record.graph
+    build = getattr(record, "build", None)
+    roles: dict[tuple[str, str, bool], str] = {}  # (unit, stream, the end enters the unit): role
+    for u, s, r in getattr(build, "connections", None) or ():
+        roles[(str(u), str(s), str(r).endswith("_in"))] = str(r)
+    split: dict[str, dict[tuple[str, bool], str]] = {}  # a split unit: the side of each stream end
+    unsided: set[str] = set()
+    for unit in graph.units:
+        table = TWO_SIDES.get(str(record.types.get(unit)))
+        if table is None:
+            continue
+        ins = [s.id for s in graph.streams.values() if s.to_unit == unit]
+        outs = [s.id for s in graph.streams.values() if s.from_unit == unit]
+        ends = [(s, True) for s in ins] + [(s, False) for s in outs]
+        found = {(s, enters): table.get(roles.get((unit, s, enters), "")) for s, enters in ends}
+        if all(side is not None for side in found.values()):
+            split[unit] = {end: str(side) for end, side in found.items()}
+        elif len(ins) > 1 or len(outs) > 1:
+            unsided.add(unit)
+
+    def node(unit: str | None, stream: str, enters: bool) -> str | None:
+        if unit is None or unit not in split:
+            return unit
+        return f"{unit} ({split[unit][(stream, enters)]} side)"
+
+    order: list[str] = []
+    for unit in graph.units:
+        if unit in split:
+            used = set(split[unit].values())
+            named = dict.fromkeys(TWO_SIDES[record.types[unit]].values())
+            order += [f"{unit} ({side} side)" for side in named if side in used]
+        else:
+            order.append(unit)
+    return Sides(
+        into={s.id: node(s.to_unit, s.id, True) for s in graph.streams.values()},
+        out_of={s.id: node(s.from_unit, s.id, False) for s in graph.streams.values()},
+        unsided=frozenset(unsided),
+        order=tuple(order),
+    )
+
+
+def _whole_units(graph: IRGraph) -> Sides:
+    """Every unit one node: the graph as the IR gives it."""
+    return Sides(
+        into={s.id: s.to_unit for s in graph.streams.values()},
+        out_of={s.id: s.from_unit for s in graph.streams.values()},
+        unsided=frozenset(),
+        order=tuple(graph.units),
+    )
 
 
 @dataclass(frozen=True)
 class OnceThrough:
     """The streams that lie on a once-through path: a path from a fresh feed (a material
     stream with no source unit) to a product (a material stream with no target unit) that
-    passes no unit twice. ``paths`` maps each marked stream to the first such path that the
-    walk found through it, as stream ids from the feed to the product. ``complete`` is
-    False when the walk stopped at its cap; the marks are then a part only."""
+    passes no node twice (:class:`Sides`). ``paths`` maps each marked stream to the first such
+    path that the walk found through it, as stream ids from the feed to the product.
+    ``complete`` is False when the walk stopped at its cap; the marks are then a part only."""
 
     paths: Mapping[str, tuple[str, ...]]
     complete: bool
     steps: int
 
 
-def once_through(graph: IRGraph, cap: int | None = None) -> OnceThrough:
+def once_through(graph: IRGraph, cap: int | None = None, sides: Sides | None = None) -> OnceThrough:
     """Mark every stream of ``graph`` that lies on some once-through path: a depth-first
-    walk from each fresh feed that never enters a unit already on its own path, and that
-    marks the path's streams whenever it leaves the graph by a product. Each stream that
-    the walk follows is one step; at ``cap`` steps (:data:`WALK_CAP` when None) it stops."""
+    walk from each fresh feed that never enters a node already on its own path, and that
+    marks the path's streams whenever it leaves the graph by a product. The nodes are those
+    of ``sides`` (every unit one node when None). Each stream that the walk follows is one
+    step; at ``cap`` steps (:data:`WALK_CAP` when None) it stops."""
     cap = WALK_CAP if cap is None else cap
+    sides = _whole_units(graph) if sides is None else sides
     outlets: dict[str, list[str]] = {}
     for stream in graph.streams.values():
-        if stream.from_unit is not None:
-            outlets.setdefault(stream.from_unit, []).append(stream.id)
+        source = sides.out_of[stream.id]
+        if source is not None:
+            outlets.setdefault(source, []).append(stream.id)
     paths: dict[str, tuple[str, ...]] = {}
     steps = 0
     for feed in graph.streams.values():
         if feed.from_unit is not None or feed.to_unit is None:
             continue
-        path, units = [feed.id], [feed.to_unit]
-        todo = [iter(outlets.get(feed.to_unit, ()))]
+        first = str(sides.into[feed.id])
+        path, nodes = [feed.id], [first]
+        todo = [iter(outlets.get(first, ()))]
         while todo:
             stream_id = next(todo[-1], None)
             if stream_id is None:
                 todo.pop()
-                units.pop()
+                nodes.pop()
                 path.pop()
                 continue
             steps += 1
             if steps > cap:
                 return OnceThrough(paths, False, cap)
-            target = graph.streams[stream_id].to_unit
+            target = sides.into[stream_id]
             if target is None:  # a product: the path is once-through
                 found = (*path, stream_id)
                 for marked in found:
                     paths.setdefault(marked, found)
-            elif target not in units:
+            elif target not in nodes:
                 path.append(stream_id)
-                units.append(target)
+                nodes.append(target)
                 todo.append(iter(outlets.get(target, ())))
     return OnceThrough(paths, True, steps)
 
@@ -1364,31 +1499,48 @@ def fresh_feeds(graph: IRGraph) -> list[str]:
     return [s.id for s in graph.streams.values() if s.from_unit is None and s.to_unit is not None]
 
 
-def fed_units(graph: IRGraph, cut: Sequence[str] = (), feeds: Sequence[str] | None = None) -> set[str]:
-    """The units that the fresh feeds ``feeds`` (all by default) reach through the graph's
-    streams when the streams ``cut`` are taken out."""
+def fed_units(
+    graph: IRGraph,
+    cut: Sequence[str] = (),
+    feeds: Sequence[str] | None = None,
+    sides: Sides | None = None,
+) -> set[str]:
+    """The nodes (:class:`Sides`; every unit one node when ``sides`` is None) that the fresh
+    feeds ``feeds`` (all by default) reach through the graph's streams when the streams
+    ``cut`` are taken out."""
+    sides = _whole_units(graph) if sides is None else sides
     taken_out = set(cut)
     downstream: dict[str, list[str]] = {}
     for stream in graph.edges():
         if stream.id not in taken_out:
-            downstream.setdefault(stream.from_unit, []).append(stream.to_unit)
+            downstream.setdefault(str(sides.out_of[stream.id]), []).append(str(sides.into[stream.id]))
     sources = fresh_feeds(graph) if feeds is None else feeds
-    reached = {graph.streams[f].to_unit for f in sources if f not in taken_out}
+    reached = {str(sides.into[f]) for f in sources if f not in taken_out}
     todo = list(reached)
     while todo:
-        for unit in downstream.get(todo.pop(), ()):
-            if unit not in reached:
-                reached.add(unit)
-                todo.append(unit)
+        for node in downstream.get(todo.pop(), ()):
+            if node not in reached:
+                reached.add(node)
+                todo.append(node)
     return reached
+
+
+def idle_tee(record: ForkRecord, stream_id: str) -> str | None:
+    """The tee (:data:`TEE_TYPE`) that the stream enters and alone feeds, or None."""
+    graph = record.graph
+    unit = graph.streams[stream_id].to_unit
+    if unit is None or record.types.get(unit) != TEE_TYPE:
+        return None
+    return unit if [s.id for s in graph.streams.values() if s.to_unit == unit] == [stream_id] else None
 
 
 @dataclass(frozen=True)
 class TearRank:
     """What a cut of one stream alone does: ``path`` is one once-through path through the
     stream (None when it lies on none, or when the walk stopped at its cap), ``cut_off`` the
-    units that no fresh feed reaches any more, and ``lost`` for each fresh feed the units that
-    it reached and no longer reaches."""
+    nodes (:class:`Sides`) that no fresh feed reaches any more, and ``lost`` for each fresh
+    feed the nodes that it reached and no longer reaches. A tee that the stream alone feeds
+    is in neither."""
 
     path: tuple[str, ...] | None
     cut_off: tuple[str, ...]
@@ -1401,72 +1553,114 @@ class TearRank:
         return (self.path is not None, len(self.cut_off), sum(len(u) for u in self.lost.values()))
 
 
-def feed_check(
+@dataclass(frozen=True)
+class TearRanking:
+    """The ranking of each cycle's streams, which needs no answer. ``sides`` are the nodes,
+    ``marks`` the walk of :func:`once_through`; for each cycle, ``candidates`` are its streams
+    that can take a Recycle (:func:`tear_problems`) and ``allowed`` those of the first rank by
+    :attr:`TearRank.key`. When the walk stopped at its cap the cycles are not ranked:
+    ``allowed`` is then every candidate, so the ranking refuses nothing and only records.
+    ``ranks`` holds the :class:`TearRank` of every candidate."""
+
+    sides: Sides
+    marks: OnceThrough
+    candidates: tuple[tuple[str, ...], ...]
+    allowed: tuple[tuple[str, ...], ...]
+    ranks: Mapping[str, TearRank]
+
+    @property
+    def ranked(self) -> bool:
+        return self.marks.complete
+
+
+def rank_tears(
     record: ForkRecord,
-    tears: Sequence[str],
-    replaced: Mapping[str, completion.Member],
+    replaced: Mapping[str, completion.Member | None],
     cycles: Sequence[Sequence[str]],
     cap: int | None = None,
-) -> tuple[list[str], list[dict[str, Any]]]:
-    """A tear is a recycle stream (amendment 75, 75.2, with the ranking of the advising
-    session's message of about 06:46, item 3). On each cycle the streams that take a
-    Recycle (:func:`tear_problems`) are ranked by :attr:`TearRank.key`: first those that lie
-    on no once-through path (:func:`once_through`), then the fewest units cut off from every
-    fresh feed, then the fewest pairs of a unit and a fresh feed lost (:func:`fed_units`).
-    The streams of the first rank are the cycle's allowed tears, and a tear must be allowed
-    on one of its cycles. The once-through key comes first because a stream that carries a
-    fresh feed forward starves the units after it on the open loop; the count of units cut
-    off comes next because the IR joins the two sides of a unit (an exchanger), which the
-    walk cannot see.
-
-    An allowed tear that still lies on a once-through path is recorded by a choice
-    ``tear_waiver.<stream>`` of source ``code`` (value: one such path, as stream ids from the
-    feed to the product); one that still cuts units off by a choice
-    ``tear_cuts_feed.<stream>`` (value: those units). When the walk stops at its cap the
-    once-through key is left out for the graph, and a choice ``tear_check.once_through``
-    records that.
-
-    Each refused tear gives one problem line: what its cut does, and for each of its cycles
-    the allowed streams. ``tears`` are stream ids; a tear on no cycle, or one that takes no
-    Recycle, is left to :func:`completion.check_tears` and :func:`tear_problems`.
-    ``cycles`` are the graph's elementary cycles in the order of the user prompt. Returns
-    the problems and the choices."""
+) -> TearRanking:
+    """Rank the streams of each of ``cycles`` that can take a Recycle by
+    :attr:`TearRank.key` (amendment 75, 75.2, with the ranking of the advising session's
+    message of about 06:46, item 3): first those that lie on no once-through path
+    (:func:`once_through`), then the fewest units cut off from every fresh feed, then the
+    fewest pairs of a unit and a fresh feed lost (:func:`fed_units`). Each side of a unit with
+    two sides is a node of its own where the build gives the side of each of its streams
+    (:func:`sides_of`), and a tee that the cut stream alone feeds counts in neither
+    (:func:`idle_tee`). The ranking needs only the record and the replaced units, so the user
+    prompt states it before the call."""
     graph = record.graph
-    cap = WALK_CAP if cap is None else cap
-    marks = once_through(graph, cap)
+    sides = sides_of(record)
+    marks = once_through(graph, cap, sides)
     feeds = fresh_feeds(graph)
-    full = fed_units(graph)
-    reach = {f: fed_units(graph, feeds=[f]) for f in feeds}
+    full = fed_units(graph, sides=sides)
+    reach = {f: fed_units(graph, feeds=[f], sides=sides) for f in feeds}
     ranks: dict[str, TearRank] = {}
 
     def rank(stream: str) -> TearRank:
         if stream not in ranks:
-            kept = fed_units(graph, [stream])
+            idle = idle_tee(record, stream)
+            kept = fed_units(graph, [stream], sides=sides)
             lost: dict[str, tuple[str, ...]] = {}
             for feed in feeds:
-                still = fed_units(graph, [stream], [feed])
-                gone = tuple(u for u in graph.units if u in reach[feed] and u not in still)
+                still = fed_units(graph, [stream], [feed], sides)
+                gone = tuple(n for n in sides.order if n in reach[feed] and n not in still and n != idle)
                 if gone:
                     lost[feed] = gone
             ranks[stream] = TearRank(
                 marks.paths.get(stream) if marks.complete else None,
-                tuple(u for u in graph.units if u in full and u not in kept),
+                tuple(n for n in sides.order if n in full and n not in kept and n != idle),
                 lost,
             )
         return ranks[stream]
 
-    def takes_recycle(stream: str) -> bool:
-        return not tear_problems(record, stream, replaced)
+    candidates: list[tuple[str, ...]] = []
+    allowed: list[tuple[str, ...]] = []
+    for cycle in cycles:
+        streams = tuple(s for s in dict.fromkeys(cycle) if not tear_problems(record, s, replaced))
+        keys = {s: rank(s).key for s in streams}
+        least = min(keys.values(), default=None)
+        candidates.append(streams)
+        allowed.append(tuple(s for s in streams if keys[s] == least) if marks.complete else streams)
+    return TearRanking(sides, marks, tuple(candidates), tuple(allowed), ranks)
 
+
+def feed_check(
+    record: ForkRecord,
+    tears: Sequence[str],
+    replaced: Mapping[str, completion.Member | None],
+    cycles: Sequence[Sequence[str]],
+    cap: int | None = None,
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """A tear is a recycle stream: on each cycle the streams that take a Recycle are ranked
+    (:func:`rank_tears`), and a tear must rank first on one of its cycles. The once-through
+    key comes first because a stream that carries a fresh feed forward starves the units
+    after it on the open loop; the count of units cut off comes next because it tells the
+    tear that starves a unit from one that only takes a fresh feed away from units that
+    another fresh feed still reaches.
+
+    An allowed tear that still lies on a once-through path is recorded by a choice
+    ``tear_waiver.<stream>`` of source ``code`` (value: one such path, as stream ids from the
+    feed to the product); one that still cuts units off by a choice
+    ``tear_cuts_feed.<stream>`` (value: those nodes). A choice ``tear_check.sides`` records
+    the units with two sides for some of whose streams the build gives no side
+    (``Sides.unsided``): each stays one node, so a path or a fresh feed's reach through one
+    may cross from one side to the other, and a waiver, a ``tear_cuts_feed`` or a problem
+    line whose path or counts may cross says so. When the
+    walk stops at its cap the cycles are not ranked and no tear is refused: a choice
+    ``tear_check.once_through`` records that, and ``tear_cuts_feed.<stream>`` each tear that
+    cuts units off.
+
+    Each refused tear gives one problem line: what its cut does, the rule, and for each of
+    its cycles the allowed streams. ``tears`` are stream ids; a tear on no cycle, or one that
+    takes no Recycle, is left to :func:`completion.check_tears` and :func:`tear_problems`.
+    ``cycles`` are the graph's elementary cycles in the order of the user prompt. Returns
+    the problems and the choices."""
+    ranking = rank_tears(record, replaced, cycles, cap)
+    sides, marks, allowed = ranking.sides, ranking.marks, ranking.allowed
     on: dict[str, list[int]] = {}
-    allowed: list[list[str]] = []
     for i, cycle in enumerate(cycles):
-        streams = list(dict.fromkeys(cycle))
-        for stream in streams:
+        for stream in dict.fromkeys(cycle):
             on.setdefault(stream, []).append(i)
-        candidates = [s for s in streams if takes_recycle(s)]
-        least = min((rank(s).key for s in candidates), default=None)
-        allowed.append([s for s in candidates if rank(s).key == least])
 
     choices: list[dict[str, Any]] = []
     if not marks.complete:
@@ -1475,16 +1669,50 @@ def feed_check(
                 "tear_check.once_through",
                 "not completed",
                 f"the walk that marks the streams on a path from a fresh feed to a product that"
-                f" passes no unit twice stopped at its cap of {cap} steps; the tears are ranked"
-                " without that key",
+                f" passes no unit twice stopped at its cap of {WALK_CAP if cap is None else cap}"
+                " steps; the cycles are not ranked, and no tear that can take a Recycle is refused",
                 "code",
             )
         )
+    unsided = [n for n in sides.order if n in sides.unsided]
+    if unsided:
+        choices.append(
+            _choice(
+                "tear_check.sides",
+                unsided,
+                "these units have two sides, and the build does not give the side of every one of"
+                " their streams; each is one node in the paths and the counts, so a path from a"
+                " fresh feed to a product, or a fresh feed's reach, through one may cross from one"
+                " side to the other",
+                "code",
+            )
+        )
+
+    def crossing(path: Sequence[str]) -> str:
+        """The note on a path that enters a unit of ``unsided``."""
+        may = [n for n in dict.fromkeys(sides.into[s] for s in path[:-1]) if n in sides.unsided]
+        if not may:
+            return ""
+        return (
+            f" (the build does not give the side of every stream of {may}, so this path may cross"
+            " from one side to the other there)"
+        )
+
+    # the counts of keys 2 and 3 take each unit of ``unsided`` whole too: where a fresh feed
+    # reaches one, its reach may cross there (the review of the five points, finding 1)
+    across = [n for n in unsided if n in fed_units(record.graph, sides=sides)]
+    reach = (
+        f" (the build does not give the side of every stream of {across}, so a fresh feed's reach"
+        " in these counts may cross from one side to the other there)"
+        if across
+        else ""
+    )
+
     problems: list[str] = []
     for tear in dict.fromkeys(tears):
-        if tear not in on or not takes_recycle(tear):
+        if tear not in on or tear not in ranking.ranks:  # on no cycle, or it takes no Recycle
             continue
-        it = rank(tear)
+        it = ranking.ranks[tear]
         fit = [i + 1 for i in on[tear] if tear in allowed[i]]
         if fit:
             if it.path is not None:
@@ -1493,9 +1721,11 @@ def feed_check(
                         f"tear_waiver.{tear}",
                         list(it.path),
                         f"every stream of the cycle(s) {fit} that can take a Recycle lies on a path"
-                        " from a fresh feed to a product that passes no unit twice; this tear ranks"
-                        f" first among them, though it carries the fresh feed {it.path[0]!r} forward"
-                        f" to the product {it.path[-1]!r}",
+                        " from a fresh feed to a product that passes no unit twice (each side of an"
+                        " exchanger or a fired heater counts as a unit of its own where the build"
+                        " gives the side of each of its streams); this tear ranks first among them,"
+                        f" though it carries the fresh feed {it.path[0]!r} forward to the product"
+                        f" {it.path[-1]!r}{crossing(it.path)}",
                         "code",
                     )
                 )
@@ -1504,31 +1734,43 @@ def feed_check(
                     _choice(
                         f"tear_cuts_feed.{tear}",
                         list(it.cut_off),
-                        f"no stream of the cycle(s) {fit} that ranks as high keeps every unit fed;"
-                        " this tear cuts the fewest units off, and these units see no fresh feed"
-                        " while the Recycles are open",
+                        (
+                            f"no stream of the cycle(s) {fit} that ranks as high keeps every unit fed;"
+                            " this tear cuts the fewest units off, and these units see no fresh feed"
+                            f" while the Recycles are open{reach}"
+                        )
+                        if marks.complete
+                        else (
+                            "the cycles are not ranked (the walk stopped at its cap); this tear cuts"
+                            " these units off from every fresh feed, and they see no fresh feed while"
+                            f" the Recycles are open{reach}"
+                        ),
                         "code",
                     )
                 )
             continue
         parts = []
         if it.path is not None:
-            units = [graph.streams[s].to_unit for s in it.path[:-1]]
+            through = [sides.into[s] for s in it.path[:-1]]
             parts.append(
                 f"lies on the path from the fresh feed {it.path[0]!r} to the product"
-                f" {it.path[-1]!r} through the units {units}, which passes no unit twice"
+                f" {it.path[-1]!r} through the units {through}, which passes no unit"
+                f" twice{crossing(it.path)}"
             )
+        counts = []
         if it.cut_off:
-            parts.append(f"cuts the fresh feed off from the units {list(it.cut_off)}")
+            counts.append(f"cuts the fresh feed off from the units {list(it.cut_off)}")
         # the links lost to units that another fresh feed still reaches: the third key
-        links = {f: [u for u in units if u not in it.cut_off] for f, units in it.lost.items()}
-        gone = ", and ".join(f"the fresh feed {f!r} off from the units {u}" for f, u in links.items() if u)
+        links = {f: [n for n in nodes if n not in it.cut_off] for f, nodes in it.lost.items()}
+        gone = ", and ".join(f"the fresh feed {f!r} off from the units {n}" for f, n in links.items() if n)
         if gone:
-            parts.append(f"cuts {gone}, which then only another fresh feed reaches")
-        rule = FEED_RULE if marks.complete else FEED_RULE_CAPPED
-        hints = "; ".join(f"of the cycle {i + 1} {list(cycles[i])} tear one of {allowed[i]}" for i in on[tear])
+            counts.append(f"cuts {gone}, which then only another fresh feed reaches")
+        if counts:
+            counts[-1] += reach
+        parts += counts
+        hints = "; ".join(f"of the cycle {i + 1} {list(cycles[i])} tear one of {list(allowed[i])}" for i in on[tear])
         problems.append(
-            f"tears: the tear {tear!r} {', and it '.join(parts)}; {rule}. {hints[0].upper()}{hints[1:]}"
+            f"tears: the tear {tear!r} {', and it '.join(parts)}; {FEED_RULE}. {hints[0].upper()}{hints[1:]}"
         )
     return problems, choices
 
@@ -1660,14 +1902,17 @@ def check_answer(
             uncut = [list(verdict.cycles[i]) for i in verdict.uncut]
             problems.append(f"tears: the cycles {uncut} hold no tear; every cycle needs one")
         recycle_names = set(taken)
+        # every unit asked for a member is replaced in an accepted answer: the tear rules and the
+        # ranking take them all, as the user prompt's ranking does, with the members chosen so far
+        planned = {u: replaced.get(u) for u in asks.substitutions}
         for i, (item, stream) in enumerate(zip(items, ids)):
             reason = _reason(item, f"tears[{i}] ({stream})", problems)
-            problems.extend(f"tears[{i}]: {p}" for p in tear_problems(record, stream, replaced))
+            problems.extend(f"tears[{i}]: {p}" for p in tear_problems(record, stream, planned))
             recycle = _free_name(RECYCLE_NAME, recycle_names)
             tears.append({"stream_id": stream, "recycle_unit": recycle})
             choices.append(_choice(f"tear.{stream}", stream, reason, "llm"))
         # a tear is a recycle stream: each tear ranks first on one of its cycles
-        found, waived = feed_check(record, ids, replaced, verdict.cycles)
+        found, waived = feed_check(record, ids, planned, verdict.cycles)
         problems.extend(found)
         choices.extend(waived)
 
@@ -2043,6 +2288,47 @@ def run_basis(
         path = out_dir / QUESTIONS_FILE
         write_json_atomic(path, record_file)
         return BasisResult(EXIT["named_stop"], run_id, path, STOP_REACTOR_FORM, None)
+
+    # the advising session's message of about 08:00, Fri 4 Dec, point 3 (N1): a cycle on which no
+    # stream can take a Recycle has no answer, so the stage stops by name before the paid call
+    before = dict.fromkeys(u for u in record.graph.units if record.types[u] in SUBSTITUTED_FROM)
+    bare = [
+        i for i, found in enumerate(rank_tears(record, before, record.cycles).candidates) if not found
+    ] if record.cycles else []
+    if bare:
+        record_file = _questions_file(
+            run_id=run_id,
+            stop=STOP_NO_TEAR,
+            message=" | ".join(
+                f"no stream of the cycle {i + 1} {list(record.cycles[i])} can take a Recycle: "
+                + "; ".join(
+                    p
+                    for s in dict.fromkeys(record.cycles[i])
+                    for p in tear_problems(record, s, before, "stream")
+                )
+                for i in bare
+            ),
+            questions=[
+                {
+                    "id": QUESTION_CYCLE_TEAR.format(n=i + 1),
+                    "about": list(record.cycles[i]),
+                    "quantity": None,
+                    "asked": (
+                        "a flowsheet in which a stream of this cycle can take a Recycle (one that"
+                        " enters a unit that stays, through a single inlet or through the feeds of a"
+                        f" {' or '.join(sorted(FEED_COLLECTION_TYPES))}): a new reading of the"
+                        " drawing or a changed case"
+                    ),
+                    "candidates": [],
+                }
+                for i in bare
+            ],
+            inputs=inputs,
+            fold=fold,
+        )
+        path = out_dir / QUESTIONS_FILE
+        write_json_atomic(path, record_file)
+        return BasisResult(EXIT["named_stop"], run_id, path, STOP_NO_TEAR, None)
 
     column = columns[0]
     try:
