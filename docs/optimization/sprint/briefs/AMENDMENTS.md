@@ -7102,3 +7102,174 @@ The measures (rule 24), from the bench search of 4 December with the agents' wai
 ### 100.4 Usage on machine A
 
 A-S2 has paused at 87 % with its RESUME block written (its note at 2fc8405). P-S1 is idle. 87 % at 13:28. At 92 % every session of machine A pauses at a step boundary with its RESUME block written, unless Haochen's reset has come.
+
+## 101. Friday 4 December, 13:59: BUILD f44200a, CUT AHEAD OF THE BUILD OF 18:00, WITH A-S3'S AND B-S2'S PUSHES (STOP WITHHELD AT A CRASH AND AT AN UNCONVERGED BASE IN THE LAST PHASE; A3'S NUMBER CHECK TIED TO THE CITED CELLS); TWO STATED LIMITS ACCEPTED; DEVELOPMENT CALLS OF A3 ALLOWED NOW; THE AUDIT OF TWO CHANGED PROMPT TEXTS IS OWED; b19600a STAYS THE BUILD FOR EVERY HYSYS RUN UNTIL THIS ONE IS READ
+
+Written by the advising session on machine A. Sources: the build's own check lines; the notes of A-S3 (5dbe5ea) and B-S2 (8de7dc8), read by me at their heads; B-S2's message to me of about 13:50; the state line of the prompt reading on `sprint/c-prompt-reading`. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 101.1 The build
+
+1. f44200a (`f44200a64406864d8f4fd40554f75d1e0313cf92`), cut at 13:56:34 in `C:\work\wt_int_gen_b` on top of b19600a and pushed by 13:57:04: merge only, 483 Python files compiled in memory, no conflict marker, no watched file. Its row is in `PARTS.md`, section 5.
+2. Five files of code differ from b19600a: A-S3's three (`sketch2sim/optim/agents/a4_correction.py`, `sketch2sim/optim/monitor.py`, `tests/optim/test_a4_correction.py`; commit 23a2eba) and B-S2's two (`sketch2sim/optim/agents/a3_tradeoff.py`, `tests/optim/test_agents_a3.py`; commit 506bd45). Of A-S1, A-S2, B-S1 and C-R it takes notes only.
+3. Why now and not at 18:00: both pieces lie on the path of this evening's rehearsal (the failure agent's menu at a crash; the trade-off agent's check at the search's end). So the suite runner and my readers get them four hours earlier, and the build of 18:00 then adds only A-S1's and R-S1's pieces.
+4. It is the build for NO HYSYS run yet. Until the suite runner's entry on it names no failed and no erring test beyond its entry on da2e270, and my two readers have read the two pieces, b19600a stays the build for Oracle 3's open-book run (C-R) and for B-S1's next try (99.1).
+5. To the suite runner: no order cuts the round on b19600a short; f44200a is read by your own rule after it.
+
+### 101.2 A-S3's piece (96.5, items 3 and 4)
+
+1. Taken as pushed: in the last phase stop is withheld at a crash and at an unconverged base as well; before the last phase both keep the menu as it was. A-S3 ran its nine test files on machine A before the push (1462 passed by its note) and had one review (GO WITH FIXES, fixed once).
+2. The review's should-fix 1 stands as a STATED LIMIT by my ruling of about 13:42. A crash on the backbone's last row, or on the drift check after it, that a deadline leaves open is decided on the resume with nothing of the last phase stored, so stop stays on the menu there. It needs a deadline and a resume, and a run of record is not resumed across a stop. Its line for `STRUCTURE.md`, section 11, comes with the pages of the build of 18:00.
+
+### 101.3 B-S2's piece (98.3, item 4)
+
+1. Taken as pushed. Each number in a trade-off statement must be the value of a cell that the same statement cites. An id cell stands for no number written bare. An integer counts as an id only where it is written as a point's id, and it must then be an id of the front. The reason may write no number except ids written so. Three rule lines of A3's system prompt replace two. B-S2 ran its set on machine A before the push (442 passed, 7 skipped by its note) and had one review.
+2. The review's point 2 stands as B-S2 states it, and no rule mark is built into a record: a run is answered and checked at the same build. So the record check of a run of record runs at the build of that run, and a stored development record is not rechecked at a later build as evidence. B-S2 measured the change: of the four stored A3 answers on machine A, three (the bench search of 4 December among them) fail item 5 of the record check at 506bd45, and all four pass at its parent 9bdc3e7; every problem but one is an id written bare. That is the new rule at work, not a fault of those runs.
+3. The review's point 8 stands as a STATED LIMIT: where one statement cites two cells, the check cannot tell which written number belongs to which cell, so two values swapped within one statement pass. Its line for `STRUCTURE.md`, section 11, comes with the pages of the build of 18:00.
+4. The risk that B-S2 names is real: a fallback of A3 ends a try of record, and the check now refuses more answers than before. The rehearsal reaches A3 only at its end, so the measure is taken before it. B-S2 makes up to five DEVELOPMENT calls of A3 now (my message of about 13:56): at 506bd45 or at this build, on the rows of the bench search (read only, nothing written into its folder), with the output under `logs\notes_A\`, and no HYSYS. They are development calls as in 62.5, item 2, not B-S2's formal live check, which stays behind the audit (101.4); if the audit changes the text, nothing of them is kept as evidence. B-S2 reports for each call the try on which the answer was accepted, or the fallback, and each refusal's message. If two or more of the five need more than one try, or one ends in the fallback, B-S2 proposes one change of the three lines before it builds it.
+
+### 101.4 The changed prompt texts and their audit (49.6, item 3)
+
+1. Two prompt texts changed in f44200a: (a) A3's system prompt at 506bd45, where three rule lines replace two (word for word in B-S2's note of 13:50); (b) A4's system prompt at 23a2eba, the line for stop (old and new in A-S3's note of 13:53).
+2. The prompt reader on machine C has written nothing since its Reading 2 of 2 December (`sprint/c-prompt-reading` at ade88f0). So the audit of A3's user message (59.5) and the audit of these two texts are both owed. They fall to the prompt reading that Haochen opens on machine C before the tag (`RULES.md`, section 4). I keep the list of every prompt text changed since Reading 2 for it, from the rows of `PARTS.md`, section 5, and give it to Haochen with the steps of that reading.
+3. Until then my two readers read the changed lines for a name, a number or a unit of the bench (that reading is not the audit), and B-S2's formal live check of A3 stays open behind the audit, with the development calls of 101.3, item 4 as the measure in its place.
+
+### 101.5 What comes next
+
+1. My two readers on f44200a against b19600a, one on each piece, with a skeptic on a weighty finding; their verdict in the next amendment.
+2. My full suite on machine A on b19600a runs since 13:37:02, as machine A's baseline; its counts in the next amendment.
+3. The build of 18:00 takes A-S1's two pushes (the check of open point 16; the record check's table with the two numbers of 100.2) and R-S1's push if its three conditions are met (98.4). If they are in earlier, the build is cut earlier: the rehearsal's build must have the suite runner's entry before machine C's short absence this evening. Haochen names its hours, and an amendment gives them with what the runner and C-R park before it.
+
+## 102. Friday 4 December, 14:07: REQUEST 18 OF B-S1 ANSWERED: ITEM 5 OF 89.3 DOES NOT WAIT FOR THE THIRD STATE OF (m2); THE SIXTH TRY ENDED UNSOLVED AT `reaction_closed`, THE LAST OF TEN PARTS, ON THE 40 MODEL CALLS; THREE READINGS OF MINE FOR THE DESIGN OF ITEM 5 (B-S1 DECIDES) AND ONE QUESTION THAT THE TRY'S RECORDS ANSWER; A ONE-TIME ORDER TO THE SUITE RUNNER AND TO C-R SO THAT ORACLE 3'S OPEN-BOOK RUN GOES NOW; B-S1'S LINE FOR R-S1 IS IN
+
+Written by the advising session on machine A. Sources: B-S1's note at 38df3be (its request 18, its line on the sixth try, its line for R-S1); C-R's note at 65a2bc6; the suite runner's page at 650b649. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 102.1 The sixth try (from 6f82751; B-S1's first reading)
+
+1. It ended unsolved at `reaction_closed`, the last of ten parts, on the builder's stop at the last of its 40 model calls (13:13:59 to 13:38:38). Nine parts passed: the seven early ones at their fixed actions, `column_final` in its twelfth free round on the builder's call that named purity with recovery as start pair and as final pair, and the close of the Recycle through the column at its fixed action.
+2. At `reaction_closed` each of the four reaction calls on the closed loop met both beds, moved the first bed's volume and left the column and the Recycle through it unconverged. Before each call the column stood converged at the sheet's purity with every Recycle converged. Three calls came with the recovery held beside the purity, one with the distillate rate held.
+3. The ramps: on purity with reflux ratio, 12 of 12 stopped at the first step (27 of 27 with the fifth try); on purity with distillate rate, one of six reached the sheet's purity.
+4. No release ran past its deadline. So the cause is again the column in the closed loop: not a deadline, and not the beds' own rule.
+
+### 102.2 Request 18: does item 5 of 89.3 wait for the third state of (m2)? NO
+
+1. Item 6 of 89.3 said what the measure decides, and it has decided. The column fell with the recovery held (three of three) as well as with a flow held (one of one). So "the column falls only where a product flow is held" does not hold, no swap is proposed, and item 5's sequence is the rule that follows (89.3, item 7).
+2. The third state (the reflux ratio held beside the purity) is no reason to wait. Its ramp has never passed its first step, so the rule cannot reach it today except by a swap. And whatever it shows, a rule is needed for the case that a reaction call moves a bed in the closed loop and the column cannot follow.
+3. I order no probe. If in the seventh try a ramp on the reflux ratio reaches the sheet's purity with the halved step and a reaction call follows, that call is the measure, and B-S1 reads it in the try's first reading. If the column stands there, B-S1 proposes the swap of 90.4, item 3, as an addition to item 5 and not in its place.
+4. B-S1's plan stands as the request states it: land now, after the one review, the override of the pool (96.4), the halved step, the purity pairs' order, (b) and (c) of 88.3 and the fix of 99.3, item 1, for the seventh try; then item 5 on its own branch with its review. I cut a build at once on the BUILD REQUEST.
+
+### 102.3 For the design of item 5: one question that the try's records answer, and three readings of mine
+
+B-S1 decides on each reading and says in its note what it took and why. Nothing here is built on my word alone, and none of it may name the bench.
+
+1. THE QUESTION (no HYSYS needed). In the closed loop every trial volume of the bed search reaches the column. If the column falls at one trial and its Recycle stops converging, the later trials read the bed on a feed that is not the closed loop's, and the volume that meets the bed there meets it for a loop that does not exist. That would explain why the fourth call, with no reset since the third, moved the first bed by 1.3 doublings more. So, for each of the four reaction calls on the closed loop: at which trial did the column first read unconverged, and was the met volume found before or after that trial? B-S1 writes the answer into its note; R-S1 reads it, because it bears on R-S1's step (whether a trial counts where the loop around the bed is not converged).
+2. THE OTHER ORDER. If the answer is "after", weigh this order for the part's fixed action: first take the column off the tight purity, onto the pair and goal from which its ramp starts; then the reaction call; then the ramp back to the sheet's purity; then the reaction call again, so that a reaction call comes last. A column that is not tight may follow the beds' trials where a tight one falls, and then each trial is read on a converged loop.
+3. THE RESET LOSES THE BED'S NEW VOLUME. Item 5's last sentence puts the menu's reset to the last passed part's checkpoint first where the start half does not converge in the closed loop. In the sixth try 9 of the 20 column calls at `reaction_closed` had a start half that did not converge, and rounds 21 to 24 show the circle that a reset then makes: reset, reaction call, the same move of the bed, the same fall of the column. So the sequence needs the met volumes to survive the repair of the column: a column step that starts from the fallen state without a reset, or a reset after which the met volumes are written back before the column is run.
+4. ONE PAIR THROUGH THE WHOLE SEQUENCE. The third call moved the first bed by half a doubling with the recovery held; the fourth moved it by 1.3 doublings more with the distillate rate held. If the first item's answer does not explain that, the volume that meets a bed depends on the pair that the column holds, because the pair sets what returns to the reactor. Then item 5's pairs of calls should hold one final pair from the first call to the last, or each reaction call answers another loop and the sequence need not settle.
+5. The count of pairs of calls in item 5 is a placeholder until a solved try gives the measure (rule 24), and its row says so.
+
+### 102.4 A one-time order to the suite runner and to C-R: Oracle 3's open-book run goes now
+
+1. What happened: I cut f44200a (amendment 101) while the round on b19600a still ran. So the runner goes from that round straight to f44200a, and C-R, by the window rule of 92.5, item 3, takes no window before the entry on f44200a at about 14:56; a build with B-S1's landing may stand by then and close the window again. The open-book run has waited since 12:00. The delay is my doing, and this order mends it.
+2. To the suite runner, one time: the round on b19600a is not touched; if it still runs when you read this, it runs to its end and you write its entry. Then, or at once if the round on f44200a already runs: end that round, and write that it was ended for C-R's window and gave no result. Start no round until C-R's top line says OPEN-BOOK RUN ENDED, or until 45 minutes after you read this, whichever comes first. After that take the next head of `sprint/int-gen-1` (the build with B-S1's landing) when it comes; if no head newer than f44200a stands at 15:30, read f44200a.
+3. To C-R: your window opens as soon as the runner's entry on b19600a is complete and clean against its entry on da2e270, and the runner's page says that no round runs. Start Oracle 3's open-book run then, from b19600a (98.1, item 2; 101.1, item 4). That f44200a stands does not close this window. If the entry on b19600a is not clean, do not start, and write what it names.
+4. f44200a needs no entry of its own for this: no HYSYS run starts from it (101.1, item 4), and the next build holds its two commits.
+5. From now on I read C-R's top line before I cut a build. Where a window of C-R's is due, the build's amendment says which goes first.
+
+### 102.5 For R-S1 (98.4, item 4)
+
+B-S1's line is in its note of 13:57: nothing in the code or the prompts of `sketch2sim/optim/spec_loop` acts on the value of `search_end` or of `short_of_band` beyond showing it, and `exit_levelled` and `exit_levelling_off` are shown and listed as the old values were. So the third of R-S1's three conditions is met; its review and its set on b19600a remain.
+
+## 103. Friday 4 December, 14:14: MY TWO READERS ON BUILD f44200a: GO (A-S3'S PIECE) AND GO WITH RISKS (B-S2'S PIECE), NO BLOCKER AND NO NEW FALSE PASS; B-S2'S FIVE DEVELOPMENT CALLS OF A3: FIVE OF FIVE ACCEPTED ON THE FIRST TRY; ONE SMALL ORDER FOR B-S2 (THE MESSAGES THAT THE MODEL READS ON A REFUSAL); THE SUITE RUNNER'S ENTRY ON b19600a IS CLEAN, SO THE OPEN-BOOK WINDOW IS OPEN AND A TRY MAY START FROM b19600a; R-S1'S PUSH OF 98.4 IS TAKEN FOR THE NEXT BUILD
+
+Written by the advising session on machine A. Sources: my readers nb13_a4 and nb13_a3 (the second with a skeptic on its one weighty finding) on f44200a against b19600a, the code read as git objects, nothing run; B-S2's note at ca47c0e and its message; the suite runner's page at b72a8ae, read by me; R-S1's message on its push c7d6435. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 103.1 The suite runner's entry on b19600a, and what it opens
+
+1. The entry: 10891 passed, 123 failed, 6 skipped, 6 errors. Its comparison with da2e270, read by me on the page: the 129 are the same tests as in da2e270, with the same status and exception class.
+2. So Oracle 3's open-book run may start from b19600a (102.4, item 3): the runner ended its round on f44200a ten seconds after its start and starts none before C-R's top line says OPEN-BOOK RUN ENDED, or 14:53.
+3. And a try of whole cs4 may start from b19600a (99.1, item 3). B-S1 chooses: a try from b19600a now, or the seventh try from the build with its next landing (102.2, item 4).
+4. f44200a has no entry of the runner and gets none of its own unless nothing newer stands at 15:30 (102.4, item 2). It stays the build for no HYSYS run; the next build holds its commits.
+
+### 103.2 A-S3's piece in f44200a (23a2eba): GO
+
+1. Checked and found right: at a crash and at an unconverged base stop is withheld only where the request, the trigger's row or a stored row shows the last phase; the cluster's branch is the same as in b19600a, line for line; the menu always keeps continue and reset, so it cannot be empty; the phase is matched exactly against the label that the engine writes; the new state field is computed only when A4 is asked, never at every evaluation, and costs nothing with the agents off; no reader checks the new keys strictly; no check recomputes the menu of a stored decision, so stored decisions of both builds pass; the changed code and prompt hold no name, number or unit of the bench; the four tests read by body pin what they name.
+2. Forecast for the rehearsal: at the drill's crash at row 110, which lies in the backbone, A4 is offered continue, reset and stop. If the model chooses stop there, the search ends with the exit of a stop by A4; a run of record stopped there is spent and repeated (98.3, item 6), and the rehearsal would show it.
+3. One low finding, which is my decision of 96.5, item 3, at work and no fault: in a try of record a crash in the last phase that the model does not decide (three refused answers, a timeout, or A4's caps of calls or seconds used up) still ends the search, by the rule that a missing model decision ends a try of record. It is resumable and makes no false pass. It goes into the stated limits with the pages of the build of 18:00.
+4. Two notes for A-S3, no change before the rehearsal: the stored rows are read from the whole live ledger, so if the frozen engine ever solved a new row of an earlier phase after rows of the last phase were stored, a crash there would lose stop (the safe direction); and the prompt's new sentence says "not offered once the search has reached its last phase", which overstates the accepted edge at a resume, where stop is still offered (the menu in the user message is what the model chooses from).
+
+### 103.3 B-S2's piece in f44200a (506bd45): GO WITH RISKS, and the measure that answers the risk
+
+1. Checked and found right: the rule is built as ordered; the three prompt lines are true to the code and the user message is unchanged; the live check and the recheck of the record check run the same code on the same tables, so there is no path on which an answer accepted live fails the recheck at the same build; the reviewer agent's imports are unchanged; the changed code and prompt hold no name, number or unit of the bench, and the tests use made-up fronts; the five tests read by body pin what they name.
+2. The one weighty finding (medium, confirmed by the skeptic): natural ways to write an id or a value are refused, among them an id in parentheses, an id after "is" or after another noun, a purity written as a percentage where the table holds a fraction, and a count that no cell holds. Three refused tries make the fallback, and a fallback ends a try of record after the whole search. The reader's estimate from the code alone: about six in ten first answers pass.
+3. The measure says otherwise for the model as pinned: B-S2's five development calls on the bench search's rows (101.3, item 4) were ALL accepted on the first try, with no refusal and no fallback; every id was written in the form that the prompt names. So no change of the three prompt lines, and the number of tries stays 3 for every agent.
+4. The five calls count among the 24 calls for trying the agents without HYSYS (`RULES.md`, section 9: "A call is one agent call through the harness"): 15 are used and 9 are left, and the formal live check of A3 will be the 16th. None of the 9 is spent without my word, the formal check excepted.
+5. ONE ORDER FOR B-S2, small and bounded: the refusals were not exercised live, and both readers say that the message which the model reads on a refusal gives one generic fix. Make the messages name the fix by case, and change nothing else: (a) a bare integer that is an id of the front: say that it is an eval id and must be written as "point N" with the word right before it; (b) an integer right after a plural id word that is no id of the front: say that an id must be one of the front's, and that a count is written in words or cited; (c) any other number: say to write the value as the cited cell gives it, or to cite its cell. Message texts and their tests only; what is accepted and what is refused must not change. If anything else has to change, stop and say so. Push with a BUILD REQUEST line by 17:00 for the build of 18:00; if it is not ready by then, it waits until after the rehearsal.
+6. Known and stated, no change now: a number written with few digits is matched by rounding at the digits written, so a short integer matches any cited cell within a half; a written value may belong to any cited cell of its statement (a value of another cited point passes, not only two values swapped); a claim made in words is not checked. These go into the stated limit of 101.3, item 3, in this broader wording. Three small points may follow after the rehearsal (an id list written without spaces; a unit written with a power sign; the prompt's clause on rounding for large numbers).
+7. Known and stated: after a fallback of A3 the stored fallback record ends the try again on a resume, so only the whole search can be repeated. That is the attempts rule of 96.2 as built; with five of five on the first try I change nothing.
+
+### 103.4 R-S1's push of 98.4 (c7d6435, code 3a5db3d)
+
+1. Taken for the NEXT build, which I cut on A-S1's push (expected by about 15:00) or on B-S1's next landing, whichever comes first; a reader of mine reads it there before a try starts from that build.
+2. As built by R-S1's note: in the closed loop a bed already levelled at its start ends its search at the rule, with a guard of three shrinking steps; its one review's high finding was fixed once. R-S1's proposal of a numerical slack in the slowing-step test at a budget's end: yes, with a test, in its own push.
+
+### 103.5 Still open from 102
+
+B-S1's answer to the question of 102.3, item 1 (at which trial of the bed search the column first read unconverged). Machine A's full suite on b19600a still runs; its counts follow.
+
+## 104. Friday 4 December, 14:23: MACHINE C IS AWAY FOR ABOUT ONE HOUR TONIGHT, PROBABLY 23:00 TO 24:00 (HAOCHEN'S WORDS; HE CONFIRMS THE HOUR): WHAT THE SUITE RUNNER AND C-R PARK BEFORE IT, AND ONE MARKED POINT IN `TIMELINE.md`; THE USAGE OF MACHINE A'S ACCOUNT IS RESET; ORACLE 3'S OPEN-BOOK RUN PASSED EVERY STAGE
+
+Written by the advising session on machine A. Sources: Haochen's messages to me; C-R's note at f6ea7d1; the suite runner's page at b72a8ae; the usage reading of the app at 14:21. `RULES.md` wins over this amendment.
+
+### 104.1 His words, and my reading
+
+1. About 13:33: "One thing is tonight after 11:00 machine C will be unavailable with us and it will be back tomorrow morning (12:00) . Can you put this into our plan? Will it affect our progree?" About 13:38: "(if you think machine c is required for overnight experiment, just mention to me, i can make it absent earlier tonight for only 1-2 hours instead of overnight)". I answered that the short absence is better. About 13:40: "I will confirm exact time asap. and i will try to make things between your time slot. You can proceed with other things for now." About 14:20: "tonight's absence of machine C maybe late, like 11:00-12:00", and: "I just reset the usage".
+2. My reading: machine C is away for about one hour, probably from 23:00 to 24:00 by the machines' clock, in place of the whole night. The hour is not fixed yet, and he confirms it. The orders below hold for whichever hour he names: read "the gap's start" and "the gap's end" where 23:00 and 24:00 stand.
+3. One marked point in `TIMELINE.md`, after the table of machine C, says the same (his word "put this into our plan").
+
+### 104.2 Orders for machine C
+
+1. To the suite runner: start no round that cannot end before the gap's start. A round takes about 50 minutes, so none starts after 22:05 for a gap from 23:00. A round that still runs at the gap's start is ended and written as ended for the gap, with no result. Before the gap write your state line: the last entry, and the head not read. After the gap: look for a marker left in any `logs\notes_*` folder (94.2), then take the newest head.
+2. To C-R: start no HYSYS run that cannot end before the gap's start; end the last one cleanly, with no marker left; push your note with its RESUME block by ten minutes before the gap's start. After the gap: the same look for markers, then go on.
+3. If machine C was shut down or slept, your timers may not come back by themselves (the runner's did not after the restart of 3 December). Then Haochen says "continue" in each of the two sessions; I give him the steps at that moment.
+4. To C-R, for this evening apart from the gap: run no HYSYS on machine C between the cut of the rehearsal's build (the build of 18:00, cut by 18:15 at the latest) and the runner's entry on it, because the runner starts no round while your marker stands (the rule on the runner's own page). I name the cut in that build's amendment.
+
+### 104.3 What the gap means for builds and tries
+
+1. A build cut after about 22:05 has no entry of the runner until about 00:50. Machine A cannot read it either while the rehearsal's marker stands, to about midnight. So B-S1's tries in that time start from builds already read, and I cut the evening's last build for a try by 22:00 if a landing is ready.
+2. The rehearsal on machine A is not touched: its build has its readings hours earlier.
+3. From Sat 5 Dec 00:00 the exception of `TIMELINE.md`, section 5, point 6, ends as written: a try of whole cs4 then needs a build that is green by point 5, read by my full suite on machine A, unless Haochen says otherwise. I have put that question to him.
+
+### 104.4 The usage guard
+
+Haochen reset the usage of machine A's account at about 14:20; I read 0 per cent at 14:21. Every session of machine A works: R-S1 resumes from its RESUME line (it had paused at 91 per cent), and A-S1's item 2 of 98.3 may start after its push. The guard of `TIMELINE.md`, section 3, point 6, counts anew.
+
+### 104.5 Oracle 3's open-book run (C-R's line of 14:20)
+
+1. From b19600a, 14:13:10 to 14:18:36, exit 0: every stage passed, level L2, accepted and searchable; the loop solved at round 0 with 2 of its 40 model calls; 5.4 minutes for the chain. This is C-R's report; I copy the line of part P18 into `PARTS.md` when I have read the files that C-R names.
+2. The suite runner is free again by its own page's rule (102.4, item 2): it takes the next head when it comes, and f44200a if nothing newer stands at 15:30.
+3. C-R's next: the code orders of 96.6 and of 100.2, item 2; then the short search of 96.7 at a time when no build waits for the runner; and its answers to the questions of 99.4 and 100.2 (a chain base with an added outlet; the other chain numbers; where attempts are counted).
+
+## 105. Friday 4 December, 14:36: HAOCHEN'S WORD: THE EXCEPTION OF `TIMELINE.md`, SECTION 5, POINT 6, GOES ON FOR NOW, ON SATURDAY AND SUNDAY TOO; THE REHEARSAL AND cs4'S RUN OF RECORD CARRY A4'S CAPS OF `RULES.md` (30 CALLS, 1000 s) BY TWO FLAGS; MACHINE A'S FULL SUITE ON b19600a: THE 24 KNOWN FAILURES AND NO OTHER; B-S2'S 26e8a51 IS TAKEN FOR THE NEXT BUILD
+
+Written by the advising session on machine A. Sources: Haochen's message to me; A-S3's message of about 14:31 (read only: the bench search's A4 events and the code at f44200a); my own suite's log; B-S2's note at f2329e2. `RULES.md` wins over this amendment.
+
+### 105.1 His word on the exception
+
+1. My question (about 14:24): "Extend the exception (a whole-cs4 try may start from a build that machine C's test runner has read clean) through Saturday and Sunday?" His answer (about 14:30): "Yes that's okay, we can extend it for now, and check later if we can do earlier."
+2. So on Sat 5 and Sun 6 Dec too, a development run of whole cs4 on machine B may start from a build that is not green by point 5, when the suite runner's entry on that build shows no new failure and no new error; until Haochen ends it. One marked sentence at the end of `TIMELINE.md`, section 5, point 6, says so. This answers 104.3, item 3.
+
+### 105.2 A4's caps on the rehearsal's line and on cs4's run of record (this corrects 98.6, item 1)
+
+1. A-S3's facts from the bench search of 4 December: its 4 calls took 47.9 s in all, one try each. The 5 triggers that were not asked were refused by a cap of 4 calls that the resume's line carried, not by the run's own caps; had the resume carried them, all 9 triggers would have been asked. So a search of this profile asks for about 9 calls and about 108 s.
+2. The default (6 calls, 600 s) is below that need. Once clusters have used the calls up, a real crash is not asked, and in a try of record that ends the search (96.5, item 3).
+3. So tonight's rehearsal and cs4's run of record carry `--a4-max-calls 30 --a4-wall-cap-s 1000`, the same in every invocation, the dry run included. These are the caps of `RULES.md`, section 9, for cs4 runs, and they meet rule 24 on this measure: three times the need is 27 calls and about 325 s, with one call's 360 s on top. At 220 rows the cooldown allows at most 22 cluster triggers, so clusters cannot use 30 calls up.
+4. A-S1 puts the two flags into the rehearsal line of its note, confirms that item 1 of the record check accepts them (A4's caps are no workbook setting; item 1 demands the same caps in every invocation), and keeps the table of 98.3, item 1, reading only the list of workbook overrides.
+5. A-S3's reserve of calls for a crash in a try of record is not built now. Whether the searches of the tests take the same caps is with Haochen (`RULES.md`, section 9, says 6 calls for every other case); the reserve is built before the tag only if they do not.
+
+### 105.3 Machine A's full suite on b19600a
+
+From 13:37:02 to 14:28:57, with the runner's command: 24 failed, 10996 passed, 6 skipped, no error. The 24 are the same names as in my run on e72795e this morning (compared by script), all in `tests/optim/test_m2_*`. So b19600a is read clean on both machines.
+
+### 105.4 B-S2's 26e8a51 (103.3, item 5)
+
+Taken for the next build. A3's refusal messages name the fix by case; what is accepted and what is refused is unchanged (by B-S2's note, shown side by side on 54,120 texts); A3's system prompt is unchanged. Both of B-S2's wording choices stay.
