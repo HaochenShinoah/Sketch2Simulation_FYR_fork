@@ -3755,8 +3755,10 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     ends two steps no closer at 2**2.875 times its start, and the write of its kept length, its start, fells the loop
     (the stand-in's seventh armed release). The bed's last whole length, 2**2.875 times its start, is written back and
     the loop reads whole again, so the bed ends ``loop_bound`` there, not met; its record names the search's end
-    before the fall and the move that fell (2.875 doublings), and its ceiling stays one doubling (half the move is
-    more). The next pass reads it and writes nothing: seven releases, ``no_bed_moved`` after two passes."""
+    before the fall and the move that fell (2.875 doublings), and the ceiling halves to half a doubling: half of the
+    smaller of the move and the ceiling given, none here, so one doubling (the advising session's word of 19:40 UTC on 4
+    Dec, item 2; before it, one doubling). The next pass reads it and writes nothing: seven releases, ``no_bed_moved``
+    after two passes."""
     _built, record, releases = _closed_from(_Falling, V0, params={rs.GUARD_KEY: True}, block_class=_FallsOnce)
     result = record["result"]
     [bed] = result["beds"]
@@ -3766,7 +3768,7 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     assert [t.get("loop_whole") for t in bed["trials"]] == [None, True, True, True, True, True, False, True, None]
     fell = bed["fell_at"]
     assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 6, "two_steps_no_closer")
-    assert fell["move_doublings"] == pytest.approx(2.875) and bed["move_ceiling_doublings"] == 1.0
+    assert fell["move_doublings"] == pytest.approx(2.875) and bed["move_ceiling_doublings"] == 0.5
     assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
 
 

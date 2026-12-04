@@ -263,9 +263,10 @@ the bed stands at that length, the last at which a trial of the bed's sizing rea
 its exit inside the limit (the limit itself, not the band; where no such trial read whole, the last whole one, which
 may lie past the limit), and is not met. It
 writes nothing more in the call (a later pass reads it and holds it, with this end again), so it makes at most two
-releases beyond its search (the trial that fell and the write-back). Its move ceiling becomes half the move that fell,
-never more than the ceiling it was given (:data:`CEILING_KEY`, else one doubling) and never less than 2**-H
-(:data:`HALVINGS_ROW`); the caller's part takes it to the next call."""
+releases beyond its search (the trial that fell and the write-back). Its move ceiling becomes half of the smaller of
+the move that fell and the ceiling it was given (:data:`CEILING_KEY`, else one doubling), never less than 2**-H
+(:data:`HALVINGS_ROW`; 118.3, item 6, as the advising session's word of 19:40 UTC on 4 Dec, item 2, has it); the
+caller's part takes it to the next call."""
 LOOP_FELL = "loop_fell"
 """The search end, in mode ``closed_loop`` with the guard on, where a trial of the bed read the loop not whole and the
 write of the bed's last whole length inside its limit (else its last whole length) did not make it whole again (X1
@@ -2115,10 +2116,11 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     above; the bed's last whole length inside its limit (the limit itself, not the band), else its last whole length,
     is written back and the loop judged again: whole, :data:`LOOP_BOUND`, else
     :data:`LOOP_FELL`, and the bed is not met either way. The write of the kept length after a search is guarded so
-    too. After a fall the bed's ceiling becomes half the move that fell, at most ``ceiling`` (else one doubling) and at
-    least ``floor`` (2**-H). The result then adds :data:`GUARD_FIELDS`. With ``no_write`` (:data:`LOOP_BOUND`: the
-    bed's search ended so earlier in the call; :data:`LOOP_FELL`: the loop fell earlier in the call), the bed is read
-    and held, with no write, and that is its ``search_end``. With or without ``guard``, ``ceiling`` (the caller's
+    too. After a fall the bed's ceiling becomes half of the smaller of the move that fell and ``ceiling`` (else one
+    doubling), never below ``floor`` (2**-H; the word of 19:40 UTC on 4 Dec, item 2). The result then adds
+    :data:`GUARD_FIELDS`. With ``no_write`` (:data:`LOOP_BOUND`: the bed's search ended so earlier in the call;
+    :data:`LOOP_FELL`: the loop fell earlier in the call), the bed is read and held, with no write, and that is its
+    ``search_end``. With or without ``guard``, ``ceiling`` (the caller's
     :data:`CEILING_KEY` for this bed) bounds each step of the search (:func:`_search`), and with ``previous`` (the
     caller's :data:`PREVIOUS_KEY` for this bed; X3) a bed whose start read holds it as that call left it, met short of
     its band, is met so again with no write (:data:`HELD_SHORT`, :func:`_held`)."""
@@ -2189,7 +2191,7 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         fall.update(fell_at={"pass": (tag or {}).get("pass"), "trial": len(trials) - 1, "length_m": fallen["length_m"],
                              "move_doublings": move, "search_end": before},
                     last_whole_length_m=back,
-                    move_ceiling_doublings=max(floor, min(given, (given if move is None else move) / 2.0)))
+                    move_ceiling_doublings=max(floor, (given if move is None else min(move, given)) / 2.0))
         fell_state = loops[-1]
         write(back)
         fall.update(restored=trials[-1].get("loop_whole") is True,
