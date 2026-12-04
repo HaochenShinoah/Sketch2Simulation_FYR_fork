@@ -1177,8 +1177,9 @@ class LoggedBlock:
         self._last_loop: dict[str, Any] | None = None
         """What the door logged as ``block_after_release`` for the block's last release,
         as the log holds it (:meth:`loop_state`); None before the first release, after
-        a release that raised (its settle, its read-back or its reads) and after the
-        door's release at an error end, none of which logs reads."""
+        a release whose settle or read-back raised and after the door's release at an
+        error end, none of which logs reads. Reads that raised are kept as the door
+        logged them, by their ``error``."""
         self.pending: list[dict[str, Any]] = []
         """The block's write-log lines not yet in the log, in seq order: each with the
         ``proposal`` to read back (None when the line needs none) and its ``obj`` and
@@ -1259,11 +1260,13 @@ class LoggedBlock:
         """The reads after the block's last release (amendment 110, 110.2, item 2), as
         the door logged them in ``block_after_release``: the hold whose release they
         follow (``hold``), the column's state (``column``), each Recycle's
-        (``recycles``) and the seconds of the reads (``seconds``); a read that raised
-        gives ``error`` in their place, a release under an open basis change
-        ``not_read``. None where the block's opener asked for no reads, before the
-        block's first release, after a release that raised (its settle, its read-back
-        or its reads), and after the door's release at an error end. A later hold, a
+        (``recycles``), each member's verdict (``members``, where the opener reads it)
+        and the seconds of the reads (``seconds``); reads that raised give ``error`` in
+        their place (with ``hold`` and ``seconds``: the reads raise nothing out of the
+        release), a release under an open basis change ``not_read``. None where the
+        block's opener asked for no reads, before the block's first release, after a
+        release whose settle or read-back raised, and after the door's release at an
+        error end. A later hold, a
         wait or a solve with the solver free leaves it as it is: ``hold`` says which
         release it follows. It reads nothing in HYSYS, and it gives a copy: a step's
         change of it leaves the door's record as it was."""

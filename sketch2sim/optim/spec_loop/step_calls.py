@@ -15,7 +15,14 @@ request 11):
 - :func:`closing_order`: the Recycles of part 5 and of part 8, each in closing order.
 - :func:`make_steps` and :func:`make_checks`: the ``steps`` and ``step_checks``
   mappings of ``FreeRounds`` for one part. A step's parameters are checked by the
-  step's own ``check_params`` before any block opens.
+  step's own ``check_params`` before any block opens; a caller's key of
+  :data:`STAGE_ONLY_KEYS` is refused, and a call of step ``reaction`` in a part of mode
+  ``closed_loop`` gets the stage's own keys (X2 of the panel of 4 Dec) and the stage's
+  rules around it (``guard``: X4).
+- :func:`volume_reference`, :func:`move_ceilings`, :func:`previous_beds`: what the
+  stage hands in from earlier records; :func:`loop_whole_at_end`, :func:`call_fell`
+  and :func:`fallen_beds`: how those records read on the guard (X1, as amended in
+  amendment 118, 118.3).
 - :func:`step_ok`: a part's pass test, as far as the step's record holds it.
 - :func:`last_beds`: the beds of ``physical.json``.
 
@@ -54,6 +61,38 @@ REACTION_PARTS: dict[str, tuple[str, int | None]] = {
 ``closed_loop``: the row BED-PASSES-MAX of R-S1's ``step_defaults.csv`` caps the
 passes; mode ``build`` takes none)."""
 
+CLOSED_LOOP = "closed_loop"
+"""The mode of step ``reaction`` that a part of :data:`REACTION_PARTS` after part
+``reaction`` calls."""
+
+STAGE_ONLY_KEYS = (
+    "volume_reference_m3",
+    "move_ceiling_doublings",
+    "previous",
+    "loop_guard",
+)
+"""The keys of a call of step ``reaction`` in a part of mode ``closed_loop`` that the
+stage alone gives (X2 of the panel of 4 Dec; amendment 118, 118.3, item 6: there is no
+key ``loop_at_start``, item 2), whoever calls: a rule, the fixed menu or the builder. A
+caller's parameters that hold one are refused in every mode
+(:func:`stage_only_problems`); the stage's own go in where R-S1's step takes them, that
+is where its ``CLOSED_LOOP_KEYS`` names them (:func:`make_steps`)."""
+
+LOOP_BOUND = "loop_bound"
+LOOP_FELL = "loop_fell"
+"""R-S1's search ends of a bed under the guard (X1 as amended, amendment 118, 118.3,
+item 5): a fall whose write-back restored the loop (the bed stands at its last whole
+length, not met), and one whose write-back did not (the passes end, ``passes_end``
+``loop_fell``)."""
+
+REACTION_ON_FALLEN_LOOP = "reaction_on_fallen_loop"
+REPEAT_OF_FALLEN_CALL = "repeat_of_fallen_call"
+"""The codes of X4's refusals of a call of step ``reaction`` in part
+``reaction_closed``, before any write: the stage's read shows a member of the loop not
+converged; the call's start digest equals that of an earlier call of the part that
+ended ``loop_fell``. The code :data:`LOOP_BOUND` refuses one whose bed fell at the floor
+of its ceiling (X4, fourth point)."""
+
 RECYCLE_PART = "recycle:"
 OTHER_PARTS = ("round0", "column_start", "open_loop", "column_final", "column", "done")
 """The parts that call no step of R-S1 through :func:`make_steps` (round 0's seed is
@@ -77,6 +116,13 @@ CONVERGED = "converged"
 OpenBlock = Callable[[str], AbstractContextManager[Any]]
 Step = Callable[[Mapping[str, Any]], tuple[dict[str, Any], bool]]
 Check = Callable[[Mapping[str, Any]], list[str]]
+StageKeys = Callable[[], Mapping[str, Any]]
+"""The stage's function that gives its own keys for one call of step ``reaction`` in a
+part of mode ``closed_loop``, made at the call's start (:data:`STAGE_ONLY_KEYS`)."""
+StageGuard = Callable[[], tuple[str, list[str]] | None]
+"""The stage's rules around one call of step ``reaction`` (X4 of the panel of 4 Dec),
+asked once the caller's parameters pass and before any block opens: ``(code,
+problems)`` refuses the call with no release; None lets it run."""
 
 
 class StepCallError(ValueError):
@@ -229,13 +275,26 @@ def _reaction_check(
     max_passes: int | None,
 ) -> Check:
     def check(params: Mapping[str, Any]) -> list[str]:
-        return list(
+        return stage_only_problems(params) + list(
             reaction.check_params(
                 params, d0_record, reactions, mode=mode, max_passes=max_passes
             )
         )
 
     return check
+
+
+def stage_only_problems(params: Any) -> list[str]:
+    """The problems of a caller's parameters of step ``reaction`` that hold a key of
+    :data:`STAGE_ONLY_KEYS`, in any mode: the stage alone gives these keys (X2). R-S1's
+    own check still judges the parameters as they are given."""
+    if not isinstance(params, Mapping):
+        return []
+    return [
+        f"params.{key}: the stage alone gives this key; no caller gives it"
+        for key in STAGE_ONLY_KEYS
+        if key in params
+    ]
 
 
 def _close_params(uid: str, params: Any) -> Any:
@@ -264,23 +323,37 @@ def _given(params: Any) -> Any:
 
 
 def _refused_reaction(
-    params: Any, problems: list[str], begun: float, mode: str, max_passes: int | None
+    params: Any,
+    problems: list[str],
+    begun: float,
+    mode: str,
+    max_passes: int | None,
+    stage_keys: Sequence[str] | None = None,
+    code: str | None = None,
 ) -> dict[str, Any]:
-    """The record of R-S1's ``run`` for refused parameters (no block opened)."""
+    """The record of R-S1's ``run`` for refused parameters (no block opened); with
+    ``stage_keys``, the stage's own keys that went in with the caller's (R-S1's check
+    refused the whole, its own keys among them); with ``code``, the stage's own refusal
+    of the call by that name (X4), its parameters as the caller gave them."""
+    error: dict[str, Any] = {
+        "class": "refused",
+        "problems": list(problems),
+        "fatal": False,
+        "case_changed": False,
+        "mode": mode,
+        "max_passes": max_passes,
+    }
+    if stage_keys is not None:
+        error["stage_keys"] = list(stage_keys)
+    if code is not None:
+        error["code"] = code
     return {
         "step": REACTION,
         "params": _given(params),
         "result": None,
         "ok": False,
         "seconds": round(time.monotonic() - begun, 6),
-        "error": {
-            "class": "refused",
-            "problems": list(problems),
-            "fatal": False,
-            "case_changed": False,
-            "mode": mode,
-            "max_passes": max_passes,
-        },
+        "error": error,
     }
 
 
@@ -312,6 +385,8 @@ def make_steps(
     recycle: Any,
     part: str,
     closed: Sequence[str] | None = None,
+    stage_keys: StageKeys | None = None,
+    guard: StageGuard | None = None,
 ) -> dict[str, Step]:
     """The ``steps`` mapping of ``FreeRounds`` for one part: a step name to
     ``fn(params) -> (record, ok)``, where ``record`` is R-S1's step record and ``ok``
@@ -332,11 +407,22 @@ def make_steps(
     ``open_block(<step name>)`` (the stage's function: the door's block with ``by``
     ``"step:<step name>"``, ``STRUCTURE.md`` 4.5) and runs R-S1's step in it. An
     unknown part, or a Recycle that the D0 record lacks, raises
-    :class:`StepCallError`."""
+    :class:`StepCallError`.
+
+    ``guard`` (X4): in a part of mode ``closed_loop``, after the caller's parameters
+    pass, ``guard()`` gives the stage's rules around the call; a refusal is R-S1's
+    refused record with the stage's ``code`` and the caller's parameters, made before
+    any block opens, so it costs no release. ``stage_keys`` (X2): then
+    ``stage_keys()`` gives the stage's own keys for this call; those of
+    :data:`STAGE_ONLY_KEYS` that R-S1's step takes (its ``CLOSED_LOOP_KEYS``) go in
+    beside the caller's, and R-S1's check judges the whole before the block opens
+    (refused: R-S1's refused record, with ``stage_keys`` in its error). A key that the
+    step does not take yet stays out. Mode ``build`` gets neither."""
     step, arg, max_passes = _part(part, d0_record, recycle)
     if step == REACTION:
         mode = arg
         check = _reaction_check(d0_record, reactions, reaction, mode, max_passes)
+        taken = set(getattr(reaction, "CLOSED_LOOP_KEYS", ())) & set(STAGE_ONLY_KEYS)
 
         def reaction_step(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool]:
             begun = time.monotonic()
@@ -345,12 +431,36 @@ def make_steps(
                 return _refused_reaction(
                     params, problems, begun, mode, max_passes
                 ), False
+            given: Mapping[str, Any] = params
+            refusal = guard() if mode == CLOSED_LOOP and guard is not None else None
+            if refusal is not None:
+                code, why = refusal
+                return _refused_reaction(
+                    params, list(why), begun, mode, max_passes, code=code
+                ), False
+            if mode == CLOSED_LOOP and stage_keys is not None:
+                own = {k: v for k, v in stage_keys().items() if k in taken}
+                if own:
+                    given = {**params, **own}
+                    problems = list(
+                        reaction.check_params(
+                            given,
+                            d0_record,
+                            reactions,
+                            mode=mode,
+                            max_passes=max_passes,
+                        )
+                    )
+                    if problems:
+                        return _refused_reaction(
+                            given, problems, begun, mode, max_passes, sorted(own)
+                        ), False
             with open_block(REACTION) as block:
                 record = reaction.run(
                     block,
                     d0_record,
                     reactions,
-                    params,
+                    given,
                     limits=limits,
                     mode=mode,
                     max_passes=max_passes,
@@ -532,8 +642,13 @@ def beds_off_band(
     outside it, or left off it after the pass, stays hidden in the step's own record.
     The list may name more than these: in mode ``closed_loop`` a bed whose sizing named
     a reason is named though the end snapshot reads its exit in the band
-    (``outside_band`` False), so the list over-reports rather than hides."""
+    (``outside_band`` False), so the list over-reports rather than hides. With the
+    guard (amendment 117, 117.5, item 3), a bed whose search ended :data:`LOOP_BOUND`
+    or :data:`LOOP_FELL` is named too, met or not, its search's end its reason where
+    R-S1 names none; each entry gives the band (``band``: ``limit_C``, ``bound`` and
+    ``width_K`` from ``target`` and ``band_k``; None where the result gives none)."""
     off = _off_after_pass(passes)
+    band = _band_of(target, band_k)
     shown = []
     for bed in beds:
         if not isinstance(bed, Mapping):
@@ -543,9 +658,11 @@ def beds_off_band(
         met_short = met and short not in (None, "", False)
         outside = _outside_band(bed, target, band_k)
         after = bed.get("name") is not None and str(bed.get("name")) in off
+        bound = bed.get("search_end") in (LOOP_BOUND, LOOP_FELL)
         if (
             met_short
             or (met and outside is True)
+            or bound
             or (part == "reaction_resize" and after)
         ):
             shown.append(
@@ -553,15 +670,32 @@ def beds_off_band(
                     "bed": bed.get("name"),
                     "met": bed.get("met"),
                     "search_end": bed.get("search_end"),
-                    "reason": short,
+                    "reason": (
+                        bed.get("search_end")
+                        if bound and short in (None, "", False)
+                        else short
+                    ),
                     "conversion": bed.get("conversion"),
                     "outlet_temperature_C": bed.get("outlet_temperature_C"),
                     "sizing_met": bed.get("sizing_met"),
                     "off_after_pass": after,
                     "outside_band": outside,
+                    "band": band,
                 }
             )
     return shown
+
+
+def _band_of(target: Any, band_k: Any) -> dict[str, Any] | None:
+    """The band that a reaction step's result gives (``target``: the limit's ``value``
+    and ``bound``; ``band_K``: how far inside the limit the band reaches), as
+    :func:`beds_off_band` names it; None where the result gives no limit or no width."""
+    if not isinstance(target, Mapping):
+        return None
+    value, width = _number(target.get("value")), _number(band_k)
+    if value is None or width is None:
+        return None
+    return {"limit_C": value, "bound": target.get("bound"), "width_K": width}
 
 
 def reaction_ran(record: Any) -> bool:
@@ -577,6 +711,163 @@ def reaction_ran(record: Any) -> bool:
     result = inner.get("result") if isinstance(inner, Mapping) else None
     beds = result.get("beds") if isinstance(result, Mapping) else None
     return isinstance(beds, Sequence) and not isinstance(beds, str | bytes)
+
+
+def volume_reference(record: Any) -> dict[str, float]:
+    """The stage's ``volume_reference_m3`` for each call of step ``reaction`` in a part
+    of mode ``closed_loop`` (X2): each bed's ``volume_m3`` in the record on which part
+    ``reaction`` passed (R-S1's record, or ``FreeRounds``' with R-S1's under
+    ``result``), by the bed's name, the same in every call, so that no call compounds
+    the volume cap of an earlier one. A bed whose volume is not a number above 0 is left
+    out: R-S1's step then caps it at its volume at the start of the step, as without
+    the key. A record of a call that did not run (:func:`reaction_ran`): empty."""
+    if not reaction_ran(record):
+        return {}
+    out: dict[str, float] = {}
+    for bed in _step_record(record)["result"]["beds"]:
+        if not isinstance(bed, Mapping) or not isinstance(bed.get("name"), str):
+            continue
+        volume = _number(bed.get("volume_m3"))
+        if volume is not None and volume > 0:
+            out[bed["name"]] = volume
+    return out
+
+
+def _beds_of(record: Any) -> list[Mapping[str, Any]]:
+    """The named beds of a call of step ``reaction`` that ran (:func:`reaction_ran`);
+    else none."""
+    if not reaction_ran(record):
+        return []
+    return [
+        bed
+        for bed in _step_record(record)["result"]["beds"]
+        if isinstance(bed, Mapping) and isinstance(bed.get("name"), str)
+    ]
+
+
+def _loop_of(record: Any) -> Mapping[str, Any]:
+    """The ``loop`` of the result of a call of step ``reaction`` that ran, as R-S1's
+    guard gives it (``guard``, ``end``, ``falls``, ``write_backs``, ``at_end``: R-S1's
+    note at 3b6f90a5, "THE GUARD ON A WHOLE LOOP", item 6); else empty."""
+    if not reaction_ran(record):
+        return {}
+    loop = _step_record(record)["result"].get("loop")
+    return loop if isinstance(loop, Mapping) else {}
+
+
+def loop_whole_at_end(record: Any) -> bool:
+    """Whether a call of step ``reaction`` ended on a whole loop (amendment 118, 118.3,
+    item 3): its result's ``loop`` names the end ``whole``, and its last read
+    (``at_end``, the record of the step's last release) holds no ``error`` and no
+    ``not_read``, holds ``members``, and every entry of ``members`` is true. Anything
+    else reads fallen: a call that did not run, a result without ``loop`` or
+    ``at_end``, a read without ``members``."""
+    return _whole_loop(_loop_of(record))
+
+
+def _whole_loop(loop: Any) -> bool:
+    """:func:`loop_whole_at_end` on a result's ``loop``."""
+    if not isinstance(loop, Mapping):
+        return False
+    read = loop.get("at_end")
+    if loop.get("end") != "whole" or not isinstance(read, Mapping):
+        return False
+    if "error" in read or "not_read" in read:
+        return False
+    members = read.get("members")
+    return (
+        isinstance(members, Mapping)
+        and bool(members)
+        and all(value is True for value in members.values())
+    )
+
+
+def fallen_beds(record: Any) -> list[str]:
+    """The beds of a call of step ``reaction`` whose search the guard ended on a fall:
+    a ``fell_at`` given, or the search ended :data:`LOOP_BOUND` or :data:`LOOP_FELL`."""
+    return [
+        str(bed["name"])
+        for bed in _beds_of(record)
+        if isinstance(bed.get("fell_at"), Mapping)
+        or bed.get("search_end") in (LOOP_BOUND, LOOP_FELL)
+    ]
+
+
+def ended_loop_fell(record: Any) -> bool:
+    """Whether a call of step ``reaction`` ended :data:`LOOP_FELL` (X1 as amended,
+    amendment 118, 118.3, item 5: a write-back that did not restore the loop ends the
+    passes, and nothing more is written): its passes end so, its result's ``loop`` ends
+    so, or a bed's search ended so. A bed bound with the loop restored
+    (:data:`LOOP_BOUND`) is no such end."""
+    if not reaction_ran(record):
+        return False
+    result = _step_record(record)["result"]
+    return (
+        result.get("passes_end") == LOOP_FELL
+        or _loop_of(record).get("end") == LOOP_FELL
+        or any(bed.get("search_end") == LOOP_FELL for bed in _beds_of(record))
+    )
+
+
+def call_fell(record: Any) -> bool:
+    """Whether the guard read a fall in a call of step ``reaction``: its result's
+    ``loop`` counts one (``falls`` above 0) or ends :data:`LOOP_FELL`, its passes end
+    :data:`LOOP_FELL`, or a bed fell (:func:`fallen_beds`)."""
+    if not reaction_ran(record):
+        return False
+    loop = _loop_of(record)
+    falls = _number(loop.get("falls"))
+    result = _step_record(record)["result"]
+    return (
+        (falls is not None and falls > 0)
+        or loop.get("end") == LOOP_FELL
+        or result.get("passes_end") == LOOP_FELL
+        or bool(fallen_beds(record))
+    )
+
+
+def move_ceilings(records: Sequence[Any]) -> dict[str, float]:
+    """The stage-only key ``move_ceiling_doublings`` (X2; amendment 118, 118.3, item
+    6): for each bed, the ceiling (its ``move_ceiling_doublings``, a number above 0) of
+    the last of ``records``, in the order of their calls, whose bed holds one. So a
+    ceiling is carried from call to call and only halves: R-S1's step never leaves one
+    above the ceiling that it was given (118.3, item 6)."""
+    out: dict[str, float] = {}
+    for record in records:
+        for bed in _beds_of(record):
+            ceiling = _number(bed.get("move_ceiling_doublings"))
+            if ceiling is not None and ceiling > 0:
+                out[str(bed["name"])] = ceiling
+    return out
+
+
+def previous_beds(record: Any) -> dict[str, dict[str, Any]]:
+    """The stage-only key ``previous`` (X2; 118.3, item 6) from one record, the last of
+    the part whose loop ended whole (:func:`loop_whole_at_end`) on the active pair and
+    goals that the column holds now (the stage picks it): for each bed, its volume
+    (``volume_m3``), its exit (``outlet_temperature_C``), its ``conversion`` and its
+    ``short_of_band`` and ``met``, in the shape of R-S1's note ("THE GUARD ON A WHOLE
+    LOOP", item 6, and its point 2: each key where given; the exit and the conversion
+    finite numbers, the conversion with no range). A bed whose volume is not a number
+    above 0 is left out; a key whose value is not of its kind is left out of its bed
+    (the review of X4 of 4 Dec, should-fix 3: R-S1's check takes no None)."""
+    out: dict[str, dict[str, Any]] = {}
+    for bed in _beds_of(record):
+        volume = _number(bed.get("volume_m3"))
+        if volume is None or volume <= 0:
+            continue
+        entry: dict[str, Any] = {"volume_m3": volume}
+        for key in ("outlet_temperature_C", "conversion"):
+            value = _number(bed.get(key))
+            if value is not None:
+                entry[key] = value
+        short = bed.get("short_of_band")
+        if isinstance(short, str) and short:
+            entry["short_of_band"] = short
+        if isinstance(bed.get("met"), bool):
+            entry["met"] = bed["met"]
+        out[str(bed["name"])] = entry
+    return out
 
 
 def _reaction_ok(
@@ -609,6 +900,24 @@ def _reaction_ok(
     if part == "reaction_resize":
         detail["sizings_met"] = result.get("sizings_met")
         ok = clean and bool(beds) and not unsolved and result.get("sizings_met") is True
+    elif part == "reaction_closed":
+        # met; or, with the guard, each bed met or bound (its search ended loop_bound)
+        # on a whole loop at the call's end: such a bed leaves the part to pass,
+        # reported off its band (amendment 115, 115.4, item 5; beds_off_band)
+        bound = [
+            bed.get("name")
+            for bed in beds
+            if isinstance(bed, Mapping) and bed.get("search_end") == LOOP_BOUND
+        ]
+        held = all(
+            isinstance(bed, Mapping)
+            and (bed.get("met") is True or bed.get("search_end") == LOOP_BOUND)
+            for bed in beds
+        )
+        whole = _whole_loop(result.get("loop"))
+        detail.update(loop_bound=bound, loop_whole_at_end=whole)
+        met = result.get("met") is True or (bool(bound) and held and whole)
+        ok = clean and bool(beds) and not unsolved and met
     else:
         # parts 2 and 9 alike: at least one bed, none unsolved, and met (part 9 since
         # amendment 85, 85.3, (r5))
