@@ -32,7 +32,9 @@ What it checks:
   of one rule;
 - every rule left out: a source and a locator of the same form, a reason of the page's
   closed list (section 2, item 11, with the reason that the advising session added on
-  4 December for a printed figure that fails a check of its units), no rule twice, no rule
+  4 December for a printed figure that fails a check of its units, and the one that
+  amendment 133 added for a printed figure that contradicts another figure of the same table
+  or list), no rule twice, no rule
   that also holds a card. A left-out row whose label carries a remark in brackets leaves out
   one part of a rule, the part that its remark names (a figure of a rule whose other figures
   stand on cards): it stands only beside a card of that rule, each part once, and never
@@ -108,11 +110,14 @@ REASONS = (
     "hit of the audit of the bench names",
     "not a rule for design",
     "the printed figure fails a check of its units",
+    "the printed figure contradicts another figure of the same table or list",
 )
-"""The closed list of reasons of ``handbook_left_out.csv`` (the page, section 2, item 11; the
-last reason added by the advising session's ruling of 4 December, 19:19 UTC: no card states a
-figure that the book does not print, so a printed figure whose number or unit basis fails a
-check of units is left out, never corrected)."""
+"""The closed list of reasons of ``handbook_left_out.csv`` (the page, section 2, item 11). The
+last but one was added by the advising session's ruling of 4 December, 19:19 UTC: no card states
+a figure that the book does not print, so a printed figure whose number or unit basis fails a
+check of units is left out, never corrected. The last was added by amendment 133 (133.5,
+item 1) for a figure whose units are sound and which cannot hold beside another figure that the
+same rule, table or list prints: it is left out too, never corrected."""
 
 CARD_ID = re.compile(r"^[A-Z]{2}-[0-9]{2,3}$")
 QUANTITY = re.compile(r"^[a-z][a-z0-9_.]{0,63}$")

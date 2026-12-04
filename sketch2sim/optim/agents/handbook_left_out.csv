@@ -28,7 +28,7 @@ Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,Table 11.3 note a; PDF p. 379,not a rule for design
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,Table 11.3 note d; PDF p. 379,not a rule for design
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,Table 11.3 note e; PDF p. 379,not a rule for design
-Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,"Table 11.3 rule 2 (the lowest pressure: printed equal to the highest, so the row gives no range); PDF p. 379",the printed figure fails a check of its units
+Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,"Table 11.3 rule 2 (the lowest pressure: printed equal to the highest, so the row gives no range); PDF p. 379",the printed figure contradicts another figure of the same table or list
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,Table 11.4 rule 1 (its ready availability and its standard fabrication: data of the material); PDF p. 380,not a rule for design
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,Table 11.4 rule 2 (its range of alloys and its harder fabrication: data of the material); PDF p. 380,not a rule for design
 Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed.,"Table 11.4 rule 5 (its gain in particular properties, with no service named: data of the material); PDF p. 380",not a rule for design
@@ -45,6 +45,7 @@ Douglas (1988) Conceptual Design of Chemical Processes,Table 6.6-1 rule III.A.2a
 Douglas (1988) Conceptual Design of Chemical Processes,Table 6.6-1 rule III.B.5; PDF p. 87,not a rule for design
 Douglas (1988) Conceptual Design of Chemical Processes,Section 6.8 list of design guidelines rule 3; PDF p. 89,"names a process, a product or a reacting species"
 Douglas (1988) Conceptual Design of Chemical Processes,Section 6.8 list of design guidelines rule 11; PDF p. 89,not a rule for design
+Douglas (1988) Conceptual Design of Chemical Processes,"Section 6.8 list of design guidelines rule 7 (the bound on the adiabatic temperature rise, a fraction of the inlet temperature printed with no temperature scale); PDF p. 89",the printed figure fails a check of its units
 Douglas (1988) Conceptual Design of Chemical Processes,Table 7.3-5 criteria; PDF p. 99,not a rule for design
 Douglas (1988) Conceptual Design of Chemical Processes,Table 7.3-5 strategy rule 2; PDF p. 99,not a rule for design
 Douglas (1988) Conceptual Design of Chemical Processes,Section 7.6 list of design guidelines rule 6; PDF p. 115,not a rule for design
@@ -72,3 +73,4 @@ Douglas (1988) Conceptual Design of Chemical Processes,Section A.11 list rule II
 Douglas (1988) Conceptual Design of Chemical Processes,Section A.11 list rule II.D; PDF p. 264,not a rule for design
 Douglas (1988) Conceptual Design of Chemical Processes,"Section A.11 list rule III.B.1a (the remark on the return temperature that an optimization leaving scaling out gives: an explanation, not a rule); PDF p. 264",not a rule for design
 Douglas (1988) Conceptual Design of Chemical Processes,"Section A.11 list rule VI.A.5 (the F factor, printed with no unit); PDF p. 266",the printed figure fails a check of its units
+Douglas (1988) Conceptual Design of Chemical Processes,"Section A.11 list rule VI.B.2c (the printed count of transfer units with its recovery, at odds with the recovery and the absorption factor of VI.B.2a and b); PDF p. 266",the printed figure contradicts another figure of the same table or list

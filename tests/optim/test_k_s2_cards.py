@@ -283,12 +283,13 @@ def test_a_rule_is_left_out_once(tmp_path):
 
 
 def test_every_reason_of_the_page_is_taken(tmp_path):
-    assert len(check.REASONS) == 7
-    assert check.REASONS[-1] == "the printed figure fails a check of its units"
-    sources = [(BOOK, "Table 1.1", "10", "1", "8", "carded in part"), *SOURCES[1:]]
+    assert len(check.REASONS) == 8
+    assert check.REASONS[-2] == "the printed figure fails a check of its units"
+    assert check.REASONS[-1] == "the printed figure contradicts another figure of the same table or list"
+    sources = [(BOOK, "Table 1.1", "11", "1", "9", "carded in part"), *SOURCES[1:]]
     left_out = [
         (BOOK, f"Table 1.1 rule {number}; PDF p. 10", reason)
-        for number, reason in zip((3, 4, 5, 6, 7, 8, 9), check.REASONS, strict=True)
+        for number, reason in zip((3, 4, 5, 6, 7, 8, 9, 10), check.REASONS, strict=True)
     ] + [LEFT_OUT[0], LEFT_OUT[1]]
     assert _report(tmp_path, sources=sources, left_out=left_out).problems == []
 
@@ -301,6 +302,17 @@ def test_a_part_of_a_carded_rule_is_left_out_beside_its_cards(tmp_path):
     assert report.problems == []
     assert (report.carded_rules, report.left_out_rules, report.left_out_parts) == (2, 2, 1)
     assert "; 1 parts of carded rules left out;" in report.summary()
+
+
+def test_a_figure_at_odds_with_another_is_left_out_as_a_part(tmp_path):
+    part = (
+        BOOK,
+        "Table 1.1 rule 2 (a made-up figure at odds with another of its table); PDF p. 10",
+        "the printed figure contradicts another figure of the same table or list",
+    )
+    report = _report(tmp_path, left_out=[*LEFT_OUT, part])
+    assert report.problems == []
+    assert (report.carded_rules, report.left_out_rules, report.left_out_parts) == (2, 2, 1)
 
 
 def test_a_part_is_left_out_only_beside_a_card_of_its_rule(tmp_path):
