@@ -739,6 +739,7 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
     assert result["max_passes"] == AMENDMENT_22["BED-PASSES-MAX"] and len(result["passes"]) == AMENDMENT_22["BED-PASSES-MAX"]
     assert all(p["off"] == ["Bed-A", "Bed-B"] for p in result["passes"])
     assert not result["settled"] and not record["ok"]
+    assert all(b["trial_budget"] == 3 for b in result["beds"])  # 2, raised to the row BED-TRIALS-MIN
 
 
 # -- each bed's search_end: why its search ended (the advising session's ruling on 59.2, proposal 2) -------------------
@@ -747,7 +748,8 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
 # and the test's own) and each length the step put on a bed, in order, as at 4cae3c5, before the key was added (the
 # bed's last letter, then the lengths; a trial's volume is its length times the bed's fixed cross-section).
 
-SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit")
+SEARCH_ENDS = ("in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit",
+               "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent")
 
 
 class _UnsolvedBetween(h.StepFakeHysys):
@@ -849,8 +851,10 @@ CASES = {
     "unknown at a start of 9 m3": lambda: _one_bed_on(_UnsolvedAbove, _given(9.0)),
     "unknown twice inside the bracket": lambda: _one_bed_on(_UnsolvedBetween, _given(1.0)),
     "the budget ends inside the bracket": lambda: _run(ONE_BED, 340.0, _given(1.0, trial_budget=3))[1:],
-    "the bracket on the budget's one trial, in the band":
+    "a budget of one, raised to three":
         lambda: _run(ONE_BED, 340.0, _given(_volume_for(339.5) / 2, trial_budget=1))[1:],
+    "the bracket on the budget's last trial, in the band":
+        lambda: _run(ONE_BED, 340.0, _given(_volume_for(339.5) / 8, trial_budget=3))[1:],
     "closed loop": lambda: _loop({}),
     "closed loop, one pass of 12 trials": lambda: _loop({"trial_budget": 12}, max_passes=1),
     "closed loop, no limit": lambda: _loop({}, bound=None),
@@ -858,9 +862,9 @@ CASES = {
     "closed loop, an error in its second pass": _loop_error,
     "closed loop, its first bed far short of its band": lambda: _loop({"trial_budget": 4}, shrink=2**-6),
 }
-"""Each case of this file in which the step sizes a bed by trial, called as its test calls it, and five more: the
-budget used before a bracket and inside one, two unknown readings inside one, a bracket found in the band on the
-budget's one trial, and a closed loop whose passes end differently."""
+"""Each case of this file in which the step sizes a bed by trial, called as its test calls it, and six more: the
+budget used before a bracket and inside one, two unknown readings inside one, a budget of one raised to three, a
+bracket found in the band on the budget's last trial, and a closed loop whose passes end differently."""
 
 TRIALS_PUT = {
     "one bed to 340 C": (426, "AAAAAAA", (
@@ -891,7 +895,14 @@ TRIALS_PUT = {
         1.27323954474, 2.54647908947, 5.09295817894, 3.54981404075, 3.04814656511, 2.54647908947)),
     "the budget ends inside the bracket": (346, "AAAAA", (
         1.27323954474, 2.54647908947, 5.09295817894, 3.54981404075, 2.54647908947)),
-    "the bracket on the budget's one trial, in the band": (244, "AA", (1.73345111381, 3.46690222761)),
+    # a budget of 1, raised to 3 (the reader's item 2): after the bracket the Illinois rule makes one more trial, in
+    # the band, and the bed ends at the earlier trial nearest the limit, tried again (computed by hand)
+    "a budget of one, raised to three": (312, "AAAA", (
+        1.73345111381, 3.46690222761, 3.41412068759, 3.46690222761)),
+    # a budget of 3 that the bracket uses up (the review of item 2, J1): the start and three doublings, the last in
+    # the band, where the bed ends (read from the fixture in the run after A-S1's marker fell, Fri 4 Dec)
+    "the bracket on the budget's last trial, in the band": (312, "AAAA", (
+        0.433362778452, 0.866725556903, 1.73345111381, 3.46690222761)),
     "closed loop": (1838, "ABAAAAAAABBBBBBBAAABBBAAABBAABB", (
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
@@ -907,18 +918,25 @@ TRIALS_PUT = {
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
         4.56750391689, 4.45379866167)),
-    "closed loop that cannot settle": (4582, "ABAAAAAAABBBBBBBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABB", (
-        63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
+    # a budget of 2, raised to 3 (the reader's item 2): each bed halves its length three times in each pass, not
+    # twice; the build before the passes is unchanged; 24 trials more, of 34 log entries each (computed by hand)
+    "closed loop that cannot settle": (5398, "ABAAAAAAABBBBBBB" + "AAABBB" * 12,
+        (63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
-        4.56750391689, 4.45379866167, 0.702002859622, 0.351001429811, 2.22689933084, 1.11344966542, 0.175500714905,
-        0.0877503574527, 0.556724832709, 0.278362416354, 0.0438751787263, 0.0219375893632, 0.139181208177,
-        0.0695906040886, 0.0109687946816, 0.00548439734079, 0.0347953020443, 0.0173976510222, 0.0027421986704,
-        0.0013710993352, 0.00869882551108, 0.00434941275554, 0.000685549667599, 0.0003427748338, 0.00217470637777,
-        0.00108735318888, 0.0001713874169, 8.56937084499e-05, 0.000543676594442, 0.000271838297221, 4.28468542249e-05,
-        2.14234271125e-05, 0.000135919148611, 6.79595743053e-05, 1.07117135562e-05, 5.35585677812e-06,
-        3.39797871526e-05, 1.69898935763e-05, 2.67792838906e-06, 1.33896419453e-06, 8.49494678816e-06,
-        4.24747339408e-06, 6.69482097265e-07, 3.34741048632e-07, 2.12373669704e-06, 1.06186834852e-06,
-        1.67370524316e-07, 8.36852621581e-08, 5.3093417426e-07, 2.6546708713e-07)),
+        4.56750391689, 4.45379866167, 0.70200285962, 0.35100142981, 0.175500714905, 2.22689933083, 1.11344966542,
+        0.556724832709, 0.0877503574525, 0.0438751787262, 0.0219375893631, 0.278362416354, 0.139181208177,
+        0.0695906040886, 0.0109687946816, 0.00548439734078, 0.00274219867039, 0.0347953020443, 0.0173976510221,
+        0.00869882551107, 0.0013710993352, 0.000685549667598, 0.000342774833799, 0.00434941275554, 0.00217470637777,
+        0.00108735318888, 0.000171387416899, 8.56937084497e-05, 4.28468542249e-05, 0.000543676594442, 0.000271838297221,
+        0.000135919148611, 2.14234271124e-05, 1.07117135562e-05, 5.35585677811e-06, 6.79595743053e-05,
+        3.39797871526e-05, 1.69898935763e-05, 2.67792838905e-06, 1.33896419453e-06, 6.69482097263e-07,
+        8.49494678816e-06, 4.24747339408e-06, 2.12373669704e-06, 3.34741048632e-07, 1.67370524316e-07,
+        8.36852621579e-08, 1.06186834852e-06, 5.3093417426e-07, 2.6546708713e-07, 4.1842631079e-08, 2.09213155395e-08,
+        1.04606577697e-08, 1.32733543565e-07, 6.63667717825e-08, 3.31833858912e-08, 5.23032888487e-09,
+        2.61516444243e-09, 1.30758222122e-09, 1.65916929456e-08, 8.29584647281e-09, 4.14792323641e-09,
+        6.53791110609e-10, 3.26895555304e-10, 1.63447777652e-10, 2.0739616182e-09, 1.0369808091e-09, 5.18490404551e-10,
+        8.17238888261e-11, 4.0861944413e-11, 2.04309722065e-11, 2.59245202275e-10, 1.29622601138e-10,
+        6.48113005688e-11)),
     "closed loop, an error in its second pass": (1182, "ABAAAAAAABBBBBBBAAABBB", (
         63.0290557764, 63.0290557764, 31.5145278882, 15.7572639441, 7.87863197205, 3.93931598602, 1.96965799301,
         0.984828996506, 1.40400571924, 41.8191080343, 20.9095540171, 10.4547770086, 5.22738850428, 2.61369425214,
@@ -948,7 +966,8 @@ SEARCH_END = {
     "unknown at a start of 9 m3": ["unknown_at_start"],
     "unknown twice inside the bracket": ["unknown_twice"],
     "the budget ends inside the bracket": ["trial_budget_used"],
-    "the bracket on the budget's one trial, in the band": ["in_band"],
+    "a budget of one, raised to three": ["in_band"],
+    "the bracket on the budget's last trial, in the band": ["in_band"],
     "closed loop": ["in_band", "in_band"],
     "closed loop, one pass of 12 trials": ["in_band", "in_band"],
     "closed loop, no limit": ["no_limit", "no_limit"],
@@ -963,7 +982,9 @@ def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: st
     it puts the same lengths on the same beds in the same order. One length differs since the rule "met short of its
     band" (Fri 4 Dec): in "a limit the exit cannot reach" the bed ends at the smallest length whose exit lies within
     the tolerance of its highest exit, its first length here, where it ended at the first length of that highest exit
-    (252.116223106) before."""
+    (252.116223106) before. Since the reader's item 2 (a budget below the row BED-TRIALS-MIN is raised to it), "a
+    budget of one, raised to three" and "closed loop that cannot settle" make more trials (their pins recomputed),
+    and "the bracket on the budget's last trial, in the band" is new."""
     block, _record = CASES[case]()
     entries, beds, lengths = TRIALS_PUT[case]
     puts = [e for e in block.log if e.get("event") == "begin" and e["label"] == "pfr.TubeLengthValue.put"]
@@ -974,7 +995,7 @@ def test_the_search_makes_the_same_calls_as_before_it_said_why_it_ended(case: st
 
 @pytest.mark.parametrize("case", list(SEARCH_END))
 def test_each_bed_says_why_its_search_ended(case: str) -> None:
-    """Condition (b): one key, ``search_end``, with one of six values. With a limit, and on these stand-ins (every bed
+    """Condition (b): one key, ``search_end``, with one of ``SEARCH_ENDS``. With a limit, and on these stand-ins (every bed
     reacts, and a trial tried again reads the same), the bed's sizing is met (``met`` in mode build, ``sizing_met`` in
     mode closed_loop) exactly where it says ``in_band``, or where it ends short of its band and cannot come closer
     (``MET_SHORT``). In mode closed_loop each pass's beds carry it, and each bed of the result carries its last
@@ -1020,23 +1041,24 @@ LOOP_BED_KEYS = {"name", "inlet", "outlet", "solved", "met", "volume_m3", "diame
 
 def test_the_beds_gain_search_end_and_short_of_band_and_the_result_keeps_every_other_key() -> None:
     """Condition (b), additive: each bed gains ``search_end`` and, since the rule "met short of its band",
-    ``short_of_band``; the result's other keys stay as they were. The step lists the values as ``SEARCH_ENDS`` and
-    ``SHORT_OF_BAND``."""
+    ``short_of_band``, and since the reader's item 2, ``trial_budget``; the result's other keys stay as they were.
+    The step lists the values as ``SEARCH_ENDS`` and ``SHORT_OF_BAND``."""
+    added = {"search_end", "short_of_band", "trial_budget"}
     assert rs.SEARCH_ENDS == SEARCH_ENDS
-    assert rs.SHORT_OF_BAND == ("base_component_converted", "exit_no_closer", "exit_levelling_off")
+    assert rs.SHORT_OF_BAND == ("base_component_converted", "exit_no_closer", "exit_levelling_off",
+                                "used_up_by_an_earlier_bed", "conversion_levelling_off", "short_at_full_conversion")
     _block, built = CASES["two beds to 340 C"]()
     _block, loop = CASES["closed loop"]()
     assert set(built["result"]) == {"mode", "set_name", "reactions", "law_after_release", "first_release", "target",
                                     "beds", "met"}
-    assert all(set(b) == BUILD_BED_KEYS | {"search_end", "short_of_band"} for b in built["result"]["beds"])
+    assert all(set(b) == BUILD_BED_KEYS | added for b in built["result"]["beds"])
     result = loop["result"]
     assert set(result) == {"mode", "set_name", "target", "band_K", "max_passes", "passes", "settled", "beds",
                            "sizings_met", "met"}
-    assert all(set(b) == LOOP_BED_KEYS | {"search_end", "short_of_band"} for b in result["beds"])
+    assert all(set(b) == LOOP_BED_KEYS | added for b in result["beds"])
     for p in result["passes"]:
         assert set(p) == {"pass", "beds", "trials", "off", "after"}
-        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count", "search_end", "short_of_band"}
-                   for s in p["beds"])
+        assert all(set(s) == (BUILD_BED_KEYS - {"trials"}) | {"trial_count"} | added for s in p["beds"])
         assert all(set(a) == {"name", "volume_m3", "outlet_temperature_C", "solved", "met"} for a in p["after"])
 
 
@@ -1113,16 +1135,23 @@ def test_the_row_of_a_full_conversion_is_an_operational_limit() -> None:
 
 def test_beds_on_a_lean_feed_pass_short_of_their_band_at_their_first_volume() -> None:
     """Point 1: part ``reaction`` passes in mode build when the beds' exits cannot reach their band at the present
-    feed; each bed keeps the smallest volume whose exit lies within the tolerance of its highest exit, here its
-    first, as the whole rise lies within the tolerance."""
+    feed; the first bed keeps the smallest volume whose exit lies within the tolerance of its highest exit, here its
+    first, as the whole rise lies within the tolerance. At that volume it uses its base component up, so the second
+    bed's inlet holds only a trace of it: the second bed runs no search and is met with no sizing target at the first
+    volume of the bed before it (the advising session's order (b) of Fri 4 Dec; before it, the second bed was sized by
+    a search on the trace)."""
     _block, record = _lean(TWO_BEDS, 340.0)
     assert record["error"] is None and record["ok"] and record["result"]["met"]
-    for bed in record["result"]["beds"]:
-        assert bed["met"] and bed["solved"] and bed["search_end"] == "two_steps_no_closer"
-        assert bed["short_of_band"] in rs.SHORT_OF_BAND
-        assert _short_of(bed["outlet_temperature_C"], 340.0) and bed["conversion"] > 0
-        assert math.isclose(bed["volume_m3"], bed["trials"][0]["volume_m3"], rel_tol=1e-9)
-        assert bed["trials"][-1]["length_m"] == min(t["length_m"] for t in bed["trials"])
+    first, second = record["result"]["beds"]
+    assert first["met"] and first["solved"] and first["search_end"] == "two_steps_no_closer"
+    assert first["short_of_band"] in rs.SHORT_OF_BAND
+    assert _short_of(first["outlet_temperature_C"], 340.0) and first["conversion"] > 0
+    assert math.isclose(first["volume_m3"], first["trials"][0]["volume_m3"], rel_tol=1e-9)
+    assert first["trials"][-1]["length_m"] == min(t["length_m"] for t in first["trials"])
+    assert second["met"] and second["solved"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+    assert len(second["trials"]) == 1 and second["conversion"] is None
+    assert _short_of(second["outlet_temperature_C"], 340.0)
+    assert math.isclose(second["volume_m3"], first["first_volume_m3"], rel_tol=1e-9)
 
 
 def test_a_bed_met_short_of_its_band_ends_at_the_smallest_length_near_its_highest_exit() -> None:
@@ -1137,25 +1166,48 @@ def test_a_bed_met_short_of_its_band_ends_at_the_smallest_length_near_its_highes
 
 def test_a_fully_converted_bed_short_of_its_band_is_met_when_the_budget_ends_its_search() -> None:
     """Point 2: the base component fully converted and the exit below the band: the bed passes, with no named stop,
-    once two trials after its first one near its highest exit show the exit levelled off. With a budget of one trial
-    only one comes after it, and the bed is not met (the review of 39f3714, item 4)."""
-    _hysys, _block, record = _run(ONE_BED, 500.0, _given(40.0, trial_budget=2))
-    bed = record["result"]["beds"][0]
-    assert record["ok"] and bed["met"] and bed["search_end"] == "trial_budget_used"
-    assert bed["short_of_band"] == "base_component_converted"
-    assert bed["trials"][0]["conversion"] >= _full() and math.isclose(bed["volume_m3"], 40.0, rel_tol=1e-9)
-    _hysys, _block, once = _run(ONE_BED, 500.0, _given(40.0, trial_budget=1))
-    [bed] = once["result"]["beds"]
-    assert not once["ok"] and not bed["met"] and bed["short_of_band"] is None
+    once two trials after its first one near its highest exit show the exit levelled off. A budget of one or two
+    trials is raised to the row BED-TRIALS-MIN (3): the advising session's reader, item 2. Before, a budget of one
+    left only one trial after that first one, and the bed was not met (the review of 39f3714, item 4)."""
+    for budget in (1, 2, 3):
+        _hysys, _block, record = _run(ONE_BED, 500.0, _given(40.0, trial_budget=budget))
+        bed = record["result"]["beds"][0]
+        assert record["ok"] and bed["met"] and bed["search_end"] == "trial_budget_used" and bed["trial_budget"] == 3
+        assert bed["short_of_band"] == "base_component_converted" and len(bed["trials"]) == 5
+        assert bed["trials"][0]["conversion"] >= _full() and math.isclose(bed["volume_m3"], 40.0, rel_tol=1e-9)
 
 
 def test_a_bed_short_of_its_band_whose_search_the_budget_cut_is_not_met() -> None:
+    """A budget of one trial is raised to three (the row BED-TRIALS-MIN); the exit still rises by more than the
+    tolerance at each doubling when they are used, so the bed is not met."""
     _hysys, _block, record = _run(ONE_BED, 500.0, _given(1.0, trial_budget=1))
     bed = record["result"]["beds"][0]
     assert not record["ok"] and not bed["met"] and bed["search_end"] == "trial_budget_used"
     assert bed["short_of_band"] is None and max(t["conversion"] for t in bed["trials"]) < _full()
-    levelled = _shaped(_Equilibrium, 400.0, _given(40.0, trial_budget=1))  # one trial after the first near one
-    assert not levelled["ok"] and levelled["result"]["beds"][0]["short_of_band"] is None
+    assert bed["trial_budget"] == 3 and len(bed["trials"]) == 4
+
+
+def test_a_trial_budget_below_the_least_that_can_decide_is_raised_to_it() -> None:
+    """The advising session's reader of the final rule, item 2: with a budget of one trial only one follows the
+    start, and the levelling test needs two after the first trial near the highest exit; with two, only a whole rise
+    within the tolerance can pass. So a budget below the row BED-TRIALS-MIN (3: one trial that
+    brings the exit closer, two that show it levelled) is raised to it, and each bed names the budget its search had.
+    Here an equilibrium reached by 80 m3, from 40 m3 with a budget of 1: met short of its band, its exit levelled off.
+    A budget of 1 stays valid; a larger budget, or the row BED-TRIALS, is kept."""
+    rows = rs.load_defaults()
+    row = rows[rs.BUDGET_MIN_ROW]
+    assert row["rule"] == "value" and int(row["value"]) == 3 and "operational limit" in row["source"]
+    assert int(row["value"]) <= int(rows["BED-TRIALS"]["value"])
+    record = _shaped(_Equilibrium, 400.0, _given(40.0, trial_budget=1))
+    bed = record["result"]["beds"][0]
+    assert bed["trial_budget"] == 3 and bed["search_end"] == "trial_budget_used"
+    assert [t["volume_m3"] for t in bed["trials"][:4]] == pytest.approx([40.0, 80.0, 160.0, 320.0])
+    assert record["ok"] and bed["met"] and bed["short_of_band"] == "exit_levelling_off"
+    assert math.isclose(bed["volume_m3"], 40.0, rel_tol=1e-9)
+    for params, kept in ((_given(1.0, trial_budget=4), 4), (_given(1.0), int(rows["BED-TRIALS"]["value"]))):
+        _hysys, _block, other = _run(ONE_BED, 340.0, params)
+        assert other["result"]["beds"][0]["trial_budget"] == kept
+    assert rs.check_params({"trial_budget": 1}, h.d0_record(ONE_BED), [h.reaction()]) == []
 
 
 def test_a_bed_past_its_limit_at_every_trial_is_never_met() -> None:
@@ -1248,11 +1300,11 @@ class _Creeping(_Shaped):
         return x, 80.0 * x + 0.2 * V
 
 
-def _shaped(fake_class, target, params):
+def _shaped(fake_class, target, params, defaults=None):
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
                        feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = h.FakeBlock(hysys)
-    return rs.run(block, h.d0_record(ONE_BED), [h.reaction()], params, limits=(limit(target),))
+    return rs.run(block, h.d0_record(ONE_BED), [h.reaction()], params, limits=(limit(target),), defaults=defaults)
 
 
 def test_a_bed_at_its_equilibrium_short_of_its_band_is_met_and_names_its_exit_no_closer() -> None:
@@ -1277,14 +1329,25 @@ def test_a_response_that_peaks_between_two_trials_is_not_met_short_of_its_band()
     assert 362.0 - 2 * TOL <= peak <= 362.0
 
 
+class _Bending(_Shaped):
+    """The base component used up from about 28 m3; after that the exit rises with the square of the volume, as with
+    a second reaction that speeds up as the bed heats (0.002 K per m6). Fixture numbers, not HYSYS results."""
+
+    def shape(self, V):
+        x = 1.0 - math.exp(-V / 4.0)
+        return x, 80.0 * x + 0.002 * V * V
+
+
 def test_a_fully_converted_bed_is_not_met_short_when_a_longer_trial_passed_its_band() -> None:
-    """The base component is used up at both trials inside the limit, but the longer trial passed the limit: the band
-    lies between them, so the bed is not met short of it (here the budget ends inside the bracket)."""
-    record = _shaped(_Creeping, 395.0, _given(32.0, trial_budget=2))
+    """The base component is used up at every trial inside the limit, but a longer trial passed the limit: the band
+    lies between them, so the bed is not met short of it. Here the budget of three trials (the least, BED-TRIALS-MIN)
+    ends inside the bracket after one step of the Illinois rule, which on this rise misses the band (on a rise
+    straight in the volume it lands in it)."""
+    record = _shaped(_Bending, 396.0, _given(32.0, trial_budget=3))
     bed = record["result"]["beds"][0]
     known = [t for t in bed["trials"] if t["known"]]
-    assert any(t["outlet_temperature_C"] > 395.0 for t in known)
-    assert all(t["conversion"] >= _full() for t in known if t["outlet_temperature_C"] <= 395.0)
+    assert any(t["outlet_temperature_C"] > 396.0 for t in known)
+    assert all(t["conversion"] >= _full() for t in known if t["outlet_temperature_C"] <= 396.0)
     assert not bed["met"] and bed["short_of_band"] is None and bed["search_end"] == "trial_budget_used"
 
 
@@ -1314,16 +1377,16 @@ def test_a_response_that_moves_away_first_and_rises_later_is_not_met_short_of_it
 
 
 def test_a_bed_still_heating_after_its_base_component_is_used_up_is_not_met_short_of_its_band() -> None:
-    """The base component is used up at 32 m3, but the exit still rises 6.4 K to the next trial at 64 m3, where the
-    budget ends the search, all inside the limit of 420 C and short of its band: the exit has not levelled off, so a
-    full conversion is no reason here, and the bed is not met."""
-    record = _shaped(_Creeping, 420.0, _given(32.0, trial_budget=1))
+    """The base component is used up at 32 m3, but the exit still rises at each doubling, by 6.4 K and more, up to
+    256 m3, where the budget of three trials ends the search, all inside the limit of 440 C and short of its band: the
+    exit has not levelled off, so a full conversion is no reason here, and the bed is not met."""
+    record = _shaped(_Creeping, 440.0, _given(32.0, trial_budget=3))
     bed = record["result"]["beds"][0]
     known = [t for t in bed["trials"] if t["known"]]
-    assert bed["search_end"] == "trial_budget_used" and len(known) == 2
-    assert all(_short_of(t["outlet_temperature_C"], 420.0) for t in known)
+    assert bed["search_end"] == "trial_budget_used" and len(known) == 4
+    assert all(_short_of(t["outlet_temperature_C"], 440.0) for t in known)
     assert all(t["conversion"] >= _full() for t in known)
-    assert known[1]["outlet_temperature_C"] - known[0]["outlet_temperature_C"] > TOL
+    assert all(b["outlet_temperature_C"] - a["outlet_temperature_C"] > TOL for a, b in zip(known, known[1:]))
     assert not bed["met"] and bed["short_of_band"] is None and not record["ok"]
 
 
@@ -1425,6 +1488,116 @@ def test_two_beds_on_a_cold_seed_pass_short_of_their_band_at_the_first_call() ->
     for bed in (a, b):
         assert bed["met"] and math.isclose(bed["volume_m3"], bed["first_volume_m3"], rel_tol=1e-9)
         assert all(_short_of(t["outlet_temperature_C"], 340.0) for t in bed["trials"] if t["known"])
+
+
+class _ColdSeedFlat(_ColdSeed):
+    """The replay's two beds with each conversion at its level from the first volume, so that each exit holds flat
+    from its first trial: the shape that the advising session's reader reports for the second try's second bed. The
+    first bed converts 0.9993 of the base component (at least BED-CONV-FULL), so that the second bed's inlet still
+    holds a mole fraction of it of 2e-4, twice the row BED-BASE-TRACE: the second bed is searched, not taken as used
+    up by the first."""
+
+    V_SCALE = 1e-3
+    LEVEL = {"Bed-A": (0.9993, 0.4), "Bed-B": (0.55, 1.6)}
+
+
+def test_two_beds_on_a_cold_seed_whose_exits_are_flat_from_their_first_volume_pass_short_of_their_band() -> None:
+    """The reader's item 3: the replay above gives the second bed a rising exit; the second try's record shows it
+    flat from its first trial at a partial conversion. The first bed names ``base_component_converted``, the second
+    ``conversion_levelling_off``; each ends at its first volume, and the step's first call passes."""
+    hysys = _ColdSeedFlat(order=h.ORDER, base="Comp-A", product="Comp-C", beds=TWO_BEDS,
+                          feed=(TWO_BEDS[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+    params = {"beds": {"Bed-A": {"volume_m3": 1.0}, "Bed-B": {"volume_m3": 1.0}}}
+    record = rs.run(h.FakeBlock(hysys), h.d0_record(TWO_BEDS), [h.reaction()], params, limits=(limit(340.0),))
+    assert record["ok"] and record["result"]["met"]
+    a, b = record["result"]["beds"]
+    assert [a["short_of_band"], b["short_of_band"]] == ["base_component_converted", "conversion_levelling_off"]
+    assert [a["search_end"], b["search_end"]] == ["two_steps_no_closer", "two_steps_no_closer"]
+    assert max(t["conversion"] for t in b["trials"] if t["known"]) < _full()
+    for bed in (a, b):
+        exits = {t["outlet_temperature_C"] for t in bed["trials"] if t["known"]}
+        assert bed["met"] and len(exits) == 1 and math.isclose(bed["volume_m3"], bed["first_volume_m3"], rel_tol=1e-9)
+
+
+class _FlatFromStart(_Shaped):
+    """The conversion stands at its equilibrium of 0.55 from the first volume: the exit stays 44 K above the feed at
+    every volume."""
+
+    def shape(self, V):
+        return 0.55, 80.0 * 0.55
+
+
+class _FlatCooling(_Shaped):
+    """The same equilibrium with a reaction that takes heat: the exit stays 5.5 K below the feed."""
+
+    def shape(self, V):
+        return 0.55, -10.0 * 0.55
+
+
+class _LeanRead(_Shaped):
+    """A feed that holds little of the base component: its conversion still grows with the volume, but a whole
+    conversion would lift the exit by only 0.1 K, and the exit is read to 0.01 K, so that it reads flat, 0.03 K above
+    the feed at each trial of the search."""
+
+    def shape(self, V):
+        x = 0.3 + 0.1 * (1.0 - math.exp(-V / 8.0))
+        return x, round(0.1 * x, 2)
+
+
+class _DormantRead(_Shaped):
+    """A slow reaction before its light-off: the conversion doubles with the volume, and a whole conversion would lift
+    the exit by 80 K, past the limit; the exit is read to 2 K, so that its small rise reads none."""
+
+    def shape(self, V):
+        x = 1.0 - math.exp(-V / 500.0)
+        return x, 2.0 * round(40.0 * x)
+
+
+def test_an_exit_flat_from_its_first_trial_at_an_equilibrium_is_met_short_of_its_band() -> None:
+    """The reader's item 3: with equal exits the nearest trial was the first, and the bed was met only where a trial
+    converted fully. Here the exit holds from 1 m3 to 4 m3 and the search ends ``two_steps_no_closer``; the conversion
+    stands at 0.55 at all three, so it has levelled off: the bed is met short of its band at its first volume and
+    names ``conversion_levelling_off``. A full conversion would lift the exit past this band, so only the
+    conversion's plateau says that no volume brings it closer. The same plateau with an exit below its feed (a
+    reaction that takes heat, its exit further from the band than its inlet) is not met."""
+    record = _shaped(_FlatFromStart, 360.0, _given(1.0))
+    bed = record["result"]["beds"][0]
+    known = [t for t in bed["trials"] if t["known"]]
+    assert bed["search_end"] == "two_steps_no_closer" and len({t["outlet_temperature_C"] for t in known}) == 1
+    assert record["ok"] and bed["met"] and bed["short_of_band"] == "conversion_levelling_off"
+    assert math.isclose(bed["volume_m3"], 1.0, rel_tol=1e-9) and _short_of(bed["outlet_temperature_C"], 360.0)
+    assert not _short_of(300.0 + (known[-1]["outlet_temperature_C"] - 300.0) / known[-1]["conversion"], 360.0)
+    cooled = _shaped(_FlatCooling, 360.0, _given(1.0))
+    assert not cooled["ok"] and not cooled["result"]["beds"][0]["met"]
+    assert cooled["result"]["beds"][0]["short_of_band"] is None
+
+
+def test_an_exit_flat_from_its_first_trial_on_a_lean_feed_is_met_where_a_full_conversion_leaves_it_short() -> None:
+    """The reader's item 3, its other shape: the exit reads flat while the conversion still grows (from 0.31 to 0.34,
+    its last step larger than the one before, so it has not levelled off). But the exit extrapolated to a full
+    conversion, its inlet plus its rise over its conversion, is about 300.1 C at each trial, far short of the band:
+    the bed is met short of it at its first volume and names ``short_at_full_conversion``."""
+    record = _shaped(_LeanRead, 340.0, _given(1.0))
+    bed = record["result"]["beds"][0]
+    known = [t for t in bed["trials"] if t["known"]]
+    x = [t["conversion"] for t in known[:3]]
+    assert bed["search_end"] == "two_steps_no_closer" and x[2] - x[1] > x[1] - x[0] > 0
+    assert len({t["outlet_temperature_C"] for t in known}) == 1
+    assert record["ok"] and bed["met"] and bed["short_of_band"] == "short_at_full_conversion"
+    assert math.isclose(bed["volume_m3"], 1.0, rel_tol=1e-9)
+
+
+def test_an_exit_flat_from_its_first_trial_whose_conversion_still_grows_is_not_met_short_of_its_band() -> None:
+    """A light-off may come later: the exit reads flat, its rise below the reading, while the conversion doubles with
+    the volume. The conversion has not levelled off, and with no rise read there is nothing to extrapolate: the bed
+    is not met, and a larger bed would pass the limit."""
+    record = _shaped(_DormantRead, 340.0, _given(1.0))
+    bed = record["result"]["beds"][0]
+    known = [t for t in bed["trials"] if t["known"]]
+    assert bed["search_end"] == "two_steps_no_closer" and all(t["outlet_temperature_C"] == 300.0 for t in known)
+    assert all(t["conversion"] >= 1.0 - _full() for t in known)
+    assert not bed["met"] and bed["short_of_band"] is None and not record["ok"]
+    assert 300.0 + _DormantRead.shape(None, 4000.0)[1] > 340.0
 
 
 class _Shallow(_Shaped):
@@ -1549,3 +1722,268 @@ def test_size_reads_the_full_conversion_row_when_no_value_is_given() -> None:
     import inspect
 
     assert inspect.signature(rs._size).parameters["full"].default is None
+
+
+# -- the advising session's order (b) of Fri 4 Dec, after its reader's blocker P3-1: a bed with none of the base component
+
+
+THREE_BEDS = [("Bed-A", "Feed-1", "Link-1"), ("Bed-B", "Link-2", "Link-3"), ("Bed-C", "Link-4", "Out-3")]
+
+
+class _UsedUp(h.StepFakeHysys):
+    """Beds in series whose reaction uses its base component up by 4 m3, all but the share ``left`` (its conversion rises
+    linearly to 1 - ``left``), and whose exit rises by 20 K for each 0.02 kmol/s of it that reacts: a bed whose inlet
+    holds none of it keeps its exit at its inlet temperature, and one that holds a trace keeps it there to within the
+    trace's heat. ``side_feed``: the bed (by its index) whose link takes in that flow of the base component.
+    ``left_from``: from that release on, the share left is the second number. Fixture numbers, not HYSYS results."""
+
+    RISE_K_S_PER_KMOL = 1000.0
+    left = 0.0
+    side_feed: tuple[int, float] | None = None
+    left_from: tuple[int, float] | None = None
+
+    def step_solve(self) -> None:
+        self.step_releases += 1
+        if self.left_from is not None and self.step_releases >= self.left_from[0]:
+            self.left = self.left_from[1]
+        streams = self.step_case.Flowsheet.MaterialStreams.items
+        for i, (name, inlet, outlet) in enumerate(self.step_beds):
+            bed, source = self.step_case.Flowsheet.Operations.items[name], streams[inlet]
+            if i:
+                previous = streams[self.step_beds[i - 1][2]]
+                if previous.T is None:
+                    source.clear()
+                else:
+                    flows = dict(previous.flows)
+                    if self.side_feed is not None and self.side_feed[0] == i:
+                        flows[self.step_base] += self.side_feed[1]
+                    source.set(previous.T - self.link_cooling_K, previous.P, flows)
+            if bed.ReactionSet is None or not bed.volume > 0 or source.T is None:
+                streams[outlet].clear()
+                continue
+            flows = dict(source.flows)
+            reacted = flows[self.step_base] * min(1.0 - self.left, bed.volume / 4.0)
+            flows[self.step_base] -= reacted
+            flows[self.step_product] += reacted
+            streams[outlet].set(source.T + self.RISE_K_S_PER_KMOL * reacted, source.P - bed.PressureDropValue, flows)
+
+
+def _used_up(beds, base_in_feed: float, params=None, lim=(340.0, "max"), T_feed=300.0, reactions=None, **fake):
+    hysys = _UsedUp(order=h.ORDER, base="Comp-A", product="Comp-C", beds=beds,
+                    feed=(beds[0][1], T_feed, 900.0, {"Comp-A": base_in_feed, "Comp-B": 0.05}))
+    for key, value in fake.items():
+        setattr(hysys, key, value)
+    block = h.FakeBlock(hysys)
+    limits = () if lim is None else (limit(*lim),)
+    return hysys, block, rs.run(block, h.d0_record(beds), reactions or [h.reaction()], params or {}, limits=limits)
+
+
+def _on_comp_b() -> rs.Reaction:
+    """A second reaction whose base component is another one (Comp-B, first order in it)."""
+    data = json.loads(h.reaction().model_dump_json())
+    data.update(name="Rxn-2", stoichiometry={"Comp-B": -1, "Comp-C": 1}, base_component="Comp-B")
+    data["kinetics"].update(orders={"Comp-B": 1}, form="r = k0 exp(-E / (R T)) c_B")
+    data["kinetics"]["parameter_sets"][0]["constants"]["k0"] = {"value": 50.0, "unit": "1/s"}
+    return rs.Reaction.model_validate(data)
+
+
+def _length_puts(block, name: str) -> list[tuple[str, str]]:
+    return [(e["source"], e["ref"]) for e in block.log
+            if e.get("member") == "TubeLengthValue" and e.get("access") == "put" and e.get("name") == name]
+
+
+def test_the_trace_row_is_an_operational_limit_and_check_params_names_a_bad_one() -> None:
+    rows = rs.load_defaults()
+    row = rows[rs.TRACE_ROW]
+    assert row["rule"] == "value" and 0.0 < float(row["value"]) < 1e-3 and "operational limit" in row["source"]
+    d0, rxn = h.d0_record(ONE_BED), [h.reaction()]
+    assert rs.check_params({}, d0, rxn, defaults=rows) == []
+    without = {k: v for k, v in rows.items() if k != rs.TRACE_ROW}
+    for bad in (without, *({**rows, rs.TRACE_ROW: {**row, "value": v}} for v in ("1", "-0.1", "nan", "a trace"))):
+        problems = rs.check_params({}, d0, rxn, defaults=bad)
+        assert len(problems) == 1 and rs.TRACE_ROW in problems[0], problems
+
+
+def test_a_mole_fraction_exactly_at_the_trace_counts_as_none_and_one_just_above_it_does_not() -> None:
+    """The review of (b), its finding 6: "at most a trace" includes the trace itself. A trace of a quarter keeps the
+    arithmetic exact; an inlet with no flow reads as not known."""
+    laws = [rs.build_law(h.reaction())]
+    assert rs._no_reaction({"flows": {"Comp-A": 1.0, "Comp-B": 3.0, "Comp-C": 0.0}}, laws, 0.25) == "none"
+    assert rs._no_reaction({"flows": {"Comp-A": 1.0, "Comp-B": 2.5, "Comp-C": 0.0}}, laws, 0.25) is None
+    assert rs._no_reaction({"flows": {"Comp-A": 0.0, "Comp-B": 0.0, "Comp-C": 0.0}}, laws, 0.25) is None
+
+
+def test_an_inlet_with_a_trace_of_every_base_component_holds_none_and_the_first_one_alone_is_absent() -> None:
+    trace = float(rs.load_defaults()[rs.TRACE_ROW]["value"])
+    one, two = [rs.build_law(h.reaction())], [rs.build_law(h.reaction()), rs.build_law(_on_comp_b())]
+
+    def inlet(a: float, b: float, c: float = 0.05) -> dict:
+        return {"flows": {"Comp-A": a, "Comp-B": b, "Comp-C": c}, "known": True}
+
+    assert rs._no_reaction(inlet(0.0, 0.05), one, trace) == "none"
+    assert rs._no_reaction(inlet(0.1 * trace * 0.1, 0.05), one, trace) == "none"  # a trace, below the row
+    assert rs._no_reaction(inlet(2.0 * trace * 0.1, 0.05), one, trace) is None  # above it
+    assert rs._no_reaction(inlet(0.02, 0.05), two, trace) is None
+    assert rs._no_reaction(inlet(0.0, 0.05), two, trace) == "first_absent"
+    assert rs._no_reaction(inlet(0.0, 0.0), two, trace) == "none"
+    assert rs._no_reaction({"flows": None, "known": False}, one, trace) is None
+    assert rs._no_reaction(inlet(0.0, 0.0, 0.0), one, trace) is None  # no flow: nothing to read
+
+
+def test_a_later_bed_holding_a_trace_after_an_earlier_bed_used_its_base_component_up_is_met_with_no_sizing_target() -> None:
+    """The first bed uses its base component up, all but 1e-4 of it: the second bed's inlet holds a trace (a mole
+    fraction below the row BED-BASE-TRACE). It runs no search, keeps the first volume of the bed before it, written
+    with the ref that says so, and is met with no sizing target, its exit inside its limit."""
+    hysys, block, record = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-4)
+    assert record["error"] is None and record["ok"] and record["result"]["met"], record["error"]
+    first, second = record["result"]["beds"]
+    assert first["met"] and first["short_of_band"] == "base_component_converted" and first["conversion"] > 0.999
+    assert second["met"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+    assert len(second["trials"]) == 1 and second["conversion"] is None
+    assert math.isclose(second["volume_m3"], 9.0, rel_tol=1e-9)
+    assert _length_puts(block, "Bed-B") == [("rule", rs.PREVIOUS_VOLUME_RULE)]
+
+
+def test_a_later_bed_holding_more_than_a_trace_is_sized_by_a_search() -> None:
+    """The first bed leaves 1e-2 of its base component: above the trace at the second bed's inlet, so that bed's first
+    volume follows from its own inlet and a search sizes it, as before."""
+    hysys, block, record = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-2)
+    assert record["error"] is None, record["error"]
+    _first, second = record["result"]["beds"]
+    assert second["search_end"] not in rs.NO_SEARCH and len(second["trials"]) > 1 and second["conversion"] > 0
+    assert _length_puts(block, "Bed-B")[:2] == [("rule", rs.PREVIOUS_VOLUME_RULE), ("rule", rs.FIRST_VOLUME_RULE)]
+
+
+def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_build() -> None:
+    """None of the base component in the feed, or a trace of it as HYSYS leaves of a used-up component: no bed reacts,
+    so none is met, with or without a limit and whatever its exit reads; each says why, and no trial runs."""
+    for base, lim, T_feed in ((0.0, (340.0, "max"), 300.0), (1e-7, (340.0, "max"), 300.0),
+                              (0.0, None, 300.0), (0.0, (340.0, "max"), 339.0)):
+        hysys, block, record = _used_up(TWO_BEDS, base, _given(9.0), lim=lim, T_feed=T_feed)
+        assert record["error"] is None and not record["ok"] and not record["result"]["met"], (base, lim, T_feed)
+        for bed in record["result"]["beds"]:
+            assert not bed["met"] and bed["search_end"] == rs.NO_BASE and bed["short_of_band"] is None
+            assert len(bed["trials"]) == 1 and bed["conversion"] is None
+        assert hysys.step_releases == 1  # the build's release, and no trial's
+
+
+def test_with_no_base_component_and_no_volume_given_the_step_stops_by_its_name_before_the_set() -> None:
+    for base in (0.0, 1e-7):
+        hysys, block, record = _used_up(ONE_BED, base)
+        assert not record["ok"] and record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+        [problem] = record["error"]["problems"]
+        assert problem.startswith(rs.NO_BASE + ":") and rs.TRACE_ROW in problem
+        assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].ReactionSet is None  # it stopped before the set
+
+
+def test_with_no_base_component_and_no_volume_given_the_step_stops_before_any_write() -> None:
+    """The review of (b), its finding 2: the stop leaves the case as it was, also where the parameters ask for another
+    number of segments; with the base component in the feed, the same parameters are written."""
+    params = {"beds": {"Bed-A": {"segments": 7}}}
+    hysys, block, record = _used_up(ONE_BED, 0.0, params)
+    assert not record["ok"] and record["error"]["class"] == "stop" and record["error"]["case_changed"] is False
+    assert not [e for e in block.log if e.get("access") == "put"]
+    assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].NumberOfSegments == 20  # the fixture's own
+    hysys, block, record = _used_up(ONE_BED, 0.02, params)
+    assert [e["value"] for e in block.log if e.get("member") == "NumberOfSegments" and e.get("access") == "put"] == [7]
+    assert hysys.step_case.Flowsheet.Operations.items["Bed-A"].NumberOfSegments == 7
+
+
+def test_a_reactor_that_no_base_component_reaches_is_never_met_in_mode_closed_loop() -> None:
+    """The loop's feed comes to bring none of the base component: the pass runs no search, no bed is met (a later bed
+    neither, as no bed before it reacted in the pass), and the passes end after it (it wrote nothing); the result is
+    neither met nor settled, also where the exit lies in the band."""
+    for beds, fake in ((ONE_BED, {}), (TWO_BEDS, {"left": 1e-4})):
+        for T in (300.0, 339.0):
+            hysys, block, built = _used_up(beds, 0.02, _given(9.0), **fake)
+            assert built["ok"], built["error"]
+            hysys.step_case.Flowsheet.MaterialStreams.items["Feed-1"].set(T, 900.0, {"Comp-A": 0.0, "Comp-B": 0.05})
+            hysys.step_solve()
+            record = rs.run(block, h.d0_record(beds), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+            assert record["error"] is None and not record["ok"], record["error"]
+            result = record["result"]
+            assert not result["met"] and not result["settled"] and not result["sizings_met"]
+            assert len(result["passes"]) == 1 and len(result["beds"]) == len(beds)
+            for bed in result["beds"]:
+                assert not bed["met"] and not bed["sizing_met"] and bed["search_end"] == rs.NO_BASE
+                assert len(bed["trials"]) == 1, (beds, T, bed["name"])
+
+
+def test_a_closed_loop_whose_later_bed_holds_a_trace_after_the_first_settles_with_it_met() -> None:
+    hysys, block, built = _used_up(TWO_BEDS, 0.02, _given(9.0), left=1e-4)
+    assert built["ok"], built["error"]
+    record = rs.run(block, h.d0_record(TWO_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None and record["ok"], record["error"]
+    result = record["result"]
+    assert result["met"] and result["settled"] and len(result["passes"]) == 1
+    second = result["beds"][1]
+    assert second["met"] and second["sizing_met"] and second["search_end"] == second["short_of_band"] == rs.USED_UP
+
+
+def test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot_and_sized_again() -> None:
+    """The third bed's sizing makes the first bed leave more of its base component: at the snapshot the second bed's
+    inlet holds more than a trace, and its exit lies within the tolerance of its sizing's. It is not met on its
+    sizing's word, as no search ran there: it is off, and the next pass sizes it by a search."""
+    hysys, block, built = _used_up(THREE_BEDS, 0.02, _given(9.0), left=1e-4, side_feed=(2, 0.02))
+    assert built["ok"], built["error"]
+    assert built["result"]["beds"][1]["search_end"] == rs.USED_UP
+    hysys.left_from = (hysys.step_releases + 4, 1e-2)  # the first bed's three trials, then the third bed's first
+    record = rs.run(block, h.d0_record(THREE_BEDS), [h.reaction()], {}, limits=(limit(340.0),), mode="closed_loop")
+    assert record["error"] is None, record["error"]
+    first, second = record["result"]["passes"][:2]
+    assert first["beds"][1]["search_end"] == rs.USED_UP and first["beds"][1]["met"] and "Bed-B" in first["off"]
+    assert second["beds"][1]["search_end"] not in rs.NO_SEARCH and second["beds"][1]["trial_count"] > 1
+
+
+def test_a_bed_whose_first_reactions_base_component_is_absent_while_anothers_flows_runs_no_search_and_says_so() -> None:
+    """P3-2: the step reads a bed's conversion on the first reaction's base component. Where that one is absent and
+    another reaction's is present, no conversion can be read, so the bed is not met: it runs no search and says why."""
+    hysys, block, record = _used_up(ONE_BED, 0.0, _given(3.0), reactions=[h.reaction(), _on_comp_b()])
+    assert record["error"] is None, record["error"]
+    [bed] = record["result"]["beds"]
+    assert not record["ok"] and not bed["met"] and bed["search_end"] == rs.FIRST_BASE_ABSENT
+    assert len(bed["trials"]) == 1 and bed["conversion"] is None and bed["short_of_band"] is None
+
+
+# -- the reviews of the reader's items 2 and 3 (Fri 4 Dec): three trials are the fewest; noise at a plateau -----------
+
+
+def test_three_trials_are_the_fewest_that_meet_a_bed_whose_exit_first_comes_closer() -> None:
+    """The review of item 2, its J2: from 8 m3 under a limit of 400 C the equilibrium's exit rises by about 5.15 K,
+    0.79 K and 0.015 K at three doublings: met short of its band (``exit_levelling_off``) at 16 m3, the first volume
+    whose exit lies within the tolerance of the highest. With the row BED-TRIALS-MIN lowered to two, only one trial
+    follows 16 m3, and the bed is not met. The row is checked before any call (its J5)."""
+    record = _shaped(_Equilibrium, 400.0, _given(8.0, trial_budget=1))
+    bed = record["result"]["beds"][0]
+    assert bed["trial_budget"] == 3 and bed["search_end"] == "trial_budget_used"
+    assert record["ok"] and bed["met"] and bed["short_of_band"] == "exit_levelling_off"
+    assert math.isclose(bed["volume_m3"], 16.0, rel_tol=1e-9)
+    rows = rs.load_defaults()
+    two = {**rows, rs.BUDGET_MIN_ROW: {**rows[rs.BUDGET_MIN_ROW], "value": "2"}}
+    fewer = _shaped(_Equilibrium, 400.0, _given(8.0, trial_budget=1), defaults=two)
+    [bed] = fewer["result"]["beds"]
+    assert bed["trial_budget"] == 2 and not fewer["ok"] and not bed["met"] and bed["short_of_band"] is None
+    for value in (None, "0", "2.5", "61", "many"):
+        bad = ({k: v for k, v in rows.items() if k != rs.BUDGET_MIN_ROW} if value is None
+               else {**rows, rs.BUDGET_MIN_ROW: {**rows[rs.BUDGET_MIN_ROW], "value": value}})
+        problems = rs.check_params({}, h.d0_record(ONE_BED), [h.reaction()], defaults=bad)
+        assert any(rs.BUDGET_MIN_ROW in p for p in problems), value
+
+
+class _FlatJitter(_Shaped):
+    """The plateau of ``_FlatFromStart`` read with noise: the conversion at the longest trial lies 1e-6 above the
+    others, so that its last step is larger than the one before, by that much."""
+
+    def shape(self, V):
+        return 0.55 + (1e-6 if V > 3.0 else 0.0), 80.0 * 0.55
+
+
+def test_a_plateau_read_with_noise_still_levels_off() -> None:
+    """The review of item 3, its J2: at a true equilibrium the last step of the conversion may exceed the one before
+    by noise. A step larger by less than a tenth of 1 - BED-CONV-FULL still counts as levelled off; a full conversion
+    would lift this exit past its band, so the plateau alone can meet the bed."""
+    record = _shaped(_FlatJitter, 360.0, _given(1.0))
+    bed = record["result"]["beds"][0]
+    x = [t["conversion"] for t in bed["trials"] if t["known"]][:3]
+    assert x[2] - x[1] > x[1] - x[0] and x[2] - x[1] < (1.0 - _full()) / 10.0
+    assert record["ok"] and bed["met"] and bed["short_of_band"] == "conversion_levelling_off"

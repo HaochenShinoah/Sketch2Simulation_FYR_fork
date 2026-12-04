@@ -67,6 +67,9 @@ COLD_SEED = "cold_seed"
 """The builder agent's answer for a tear that it gives no estimate for: the step derives one by :func:`cold_seed`."""
 COLD_SEED_RULE = "recycle_step.cold_seed"
 """The ``ref`` of a cold seed's writes (origin ``rule``): the rule's module and function."""
+FOUND_BY = ("loop_unit_inlet", "fresh_feed_upstream")
+"""How :func:`cold_seed` found its source stream (a seed's ``found_by``): an inlet of a unit of the loop that HYSYS reads
+as known, or a fresh feed stream upstream of such an inlet that reads unknown, through units outside the loop."""
 SEED_FRACTION_ROW = "RECYCLE-SEED-FRACTION"
 """The row of step_defaults.csv that gives the cold seed's share of its source inlet's molar flow."""
 CAP_DEFAULT_ROW = "RECYCLE-CAP-DEFAULT"
@@ -430,13 +433,17 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
     order = [str(c) for c in d0_record.get("component_order") or ()]
     reached = _downstream_of_estimates(ops, places)
     takers: dict[str, list[str]] = {}
+    makers: dict[str, list[str]] = {}
     for name, op in ops.items():
         for stream in op["feeds"]:
             takers.setdefault(stream, []).append(name)
+        for stream in op["products"]:
+            makers.setdefault(stream, []).append(name)
     visited: list[str] = []
+    upstream_visited: list[str] = []
     read: list[dict[str, Any]] = []
     out: dict[str, Any] = {"rule": COLD_SEED_RULE, "fraction": fraction, "fraction_row": SEED_FRACTION_ROW,
-                           "visited": visited, "read": read}
+                           "visited": visited, "upstream_visited": upstream_visited, "read": read}
     try:  # the loop's own cycle (the other Recycles cut), then its cycles through other loops' Recycles
         own = set(loop_units(d0_record, uid))
         through = set(loop_units(d0_record, uid, closed=[u for u in places if u != uid]))
@@ -445,7 +452,66 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                 "reason": f"the D0 record does not tell the loop's units ({'; '.join(error.problems)}): the Recycle "
                           "keeps HYSYS's own estimate"}
     seen: set[str] = set()
-    states: dict[str, dict[str, Any]] = {}  # each stream read once, over both walks
+    seen_up: set[str] = set()
+    states: dict[str, dict[str, Any]] = {}  # each stream read once, over every walk
+
+    def upstream(starts: list[tuple[str, str]], units: set[str]) -> tuple[str, str, list[str], dict[str, Any]] | None:
+        # from the loop unit's inlets in starts ((loop unit, inlet), each read unknown) up through the units outside the
+        # loop, breadth first, each unit at most once, by name at one distance, to the fresh feed streams (those no
+        # unit makes; a stream a unit makes is walked through, not read); came[unit]: the unit nearer the loop (None:
+        # it makes the inlet), the loop unit and its inlet
+        came: dict[str, tuple[str | None, str, str]] = {}
+        level: list[str] = []
+        for unit, inlet in starts:
+            for maker in sorted(makers.get(inlet, ())):
+                if maker not in units and maker not in came:
+                    came[maker] = (None, unit, inlet)
+                    level.append(maker)
+        while level:
+            level.sort()
+            found = []
+            for up in level:
+                if up not in seen_up:
+                    seen_up.add(up)
+                    upstream_visited.append(up)
+                for feed in sorted(ops[up]["feeds"]):
+                    if feed in reached or feed in states or feed in makers:
+                        continue
+                    state = states[feed] = io.state(feed, order)
+                    read.append(state)
+                    if state["known"] and state["molar_flow_kgmole_h"] > 0.0:
+                        found.append((up, state))
+            if found:
+                # the fewest units from the loop, then the largest molar flow, then the first stream by name
+                up, source = min(found, key=lambda f: (-f[1]["molar_flow_kgmole_h"], f[1]["name"]))
+                chain = [up]
+                while (nearer := came[chain[-1]][0]) is not None:
+                    chain.append(nearer)
+                return came[up][1], came[up][2], chain[::-1], source
+            following = []
+            for up in level:
+                for feed in sorted(ops[up]["feeds"]):
+                    if feed in reached:
+                        continue
+                    for maker in sorted(makers.get(feed, ())):
+                        if maker not in units and maker not in came:
+                            came[maker] = (up, came[up][1], came[up][2])
+                            following.append(maker)
+            level = following
+        return None
+
+    def seed_from(source: dict[str, Any], unit: str, before: Mapping[str, str | None], own_loop: bool,
+                  via: str | None = None, chain: Sequence[str] = ()) -> dict[str, Any]:
+        path = [unit]
+        while (last := before[path[-1]]) is not None:
+            path.append(last)
+        return {**out, "found": True, "found_by": FOUND_BY[0] if via is None else FOUND_BY[1], "path": path[::-1],
+                "own_loop": own_loop, "source_stream": source["name"], "unit": unit, "via_inlet": via,
+                "upstream_path": list(chain), "source_state": source,
+                "values": {"T_C": source["T_C"], "P_kPa": source["P_kPa"],
+                           "molar_flow_kgmole_h": fraction * source["molar_flow_kgmole_h"],
+                           "composition": dict(source["composition"])}}
+
     for own_loop, units in ((True, own), (False, through)) if through != own else ((True, own),):
         # breadth first, each unit at most once (on a cycle the walk would otherwise come round to the units it has
         # seen); the units at one distance by name, and a unit's feeds and products by name, so that nothing depends on
@@ -453,7 +519,7 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
         before: dict[str, str | None] = {u: None for u in takers.get(places[uid]["estimate"], ()) if u in units}
         level = sorted(before)
         while level:
-            found = []
+            found, unknown = [], []
             for unit in level:
                 if unit not in seen:
                     seen.add(unit)
@@ -465,17 +531,16 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
                     read.append(state)
                     if state["known"] and state["molar_flow_kgmole_h"] > 0.0:
                         found.append((unit, state))
+                    elif not state["known"]:
+                        unknown.append((unit, inlet))
             if found:
                 # at the nearest distance, the largest molar flow; at equal flow, the first stream by name
                 unit, source = min(found, key=lambda f: (-f[1]["molar_flow_kgmole_h"], f[1]["name"]))
-                path = [unit]
-                while (last := before[path[-1]]) is not None:
-                    path.append(last)
-                return {**out, "found": True, "path": path[::-1], "own_loop": own_loop, "source_stream": source["name"],
-                        "unit": unit, "source_state": source,
-                        "values": {"T_C": source["T_C"], "P_kPa": source["P_kPa"],
-                                   "molar_flow_kgmole_h": fraction * source["molar_flow_kgmole_h"],
-                                   "composition": dict(source["composition"])}}
+                return seed_from(source, unit, before, own_loop)
+            far = upstream(unknown, units) if unknown else None
+            if far is not None:
+                unit, via, chain, source = far
+                return seed_from(source, unit, before, own_loop, via, chain)
             following = []
             for unit in level:
                 for product in sorted(ops[unit]["products"]):
@@ -486,7 +551,8 @@ def _cold_seed(io: _Calls, d0_record: Mapping[str, Any], uid: str, fraction: flo
             level = sorted(following)
     return {**out, "found": False, "path": [],
             "reason": "no unit of the loop has another inlet that HYSYS reads as known, with a flow, that no Recycle's "
-                      "estimate reaches: the Recycle keeps HYSYS's own estimate"}
+                      "estimate reaches, and no fresh feed stream upstream of such an inlet that reads unknown does: "
+                      "the Recycle keeps HYSYS's own estimate"}
 
 
 def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
@@ -500,12 +566,25 @@ def cold_seed(block: Any, d0_record: Mapping[str, Any], recycle: str, *,
     through other loops' Recycles. A branch that leaves the loop and never returns to its inlet is not walked. It
     stops at the nearest distance at which a unit has another inlet that HYSYS reads as known, with a flow above zero,
     that no Recycle's estimate stream reaches; when several qualify there, the one with the largest molar flow, and at
-    equal flow the first by name. The seed is that inlet's temperature, pressure and composition, and the share
-    ``RECYCLE-SEED-FRACTION`` of step_defaults.csv of its molar flow: an operational starting point, not a physical
-    value. ``path``: the units from the one that the estimate stream enters to the one whose inlet is copied, as the
-    walk first reached it; ``own_loop``: whether that unit lies on the loop's own cycle; ``visited``: every unit the
-    walk came to, each once, in order; ``read``: each inlet read, each once. ``found`` false: no such inlet, ``path``
-    empty, and the Recycle keeps HYSYS's own estimate. Mode ``seed`` uses this rule for each tear whose estimate is
+    equal flow the first by name. Where none qualifies at a distance, each inlet there that no estimate reaches and
+    that reads unknown (a stream that a unit outside the loop makes, which a held solver has not yet calculated) is
+    followed upstream, breadth first through the units outside the loop (each at most once, by name at one distance),
+    to the fresh feed streams that feed it: the streams that no unit of the D0 record makes (the streams between are
+    walked through, not read). Where such a fresh feed reads as known with a flow above zero, the walk stops at that
+    distance of the loop and takes the one fewest units upstream, then the one with the largest molar flow, then the
+    first by name; else it goes on to the next distance of the loop. An inlet that reads known, with a flow above zero,
+    at that distance comes before any fresh feed upstream. The seed is the source stream's temperature, pressure and
+    composition, and the share ``RECYCLE-SEED-FRACTION`` of step_defaults.csv of its molar flow: an operational
+    starting point, not a physical value (a fresh feed's temperature and pressure are those before the units outside
+    the loop change them). ``found_by`` (:data:`FOUND_BY`): ``loop_unit_inlet`` where the source is an inlet of a unit
+    of the loop, ``fresh_feed_upstream`` where it is a fresh feed upstream; ``via_inlet``: for the latter, the loop
+    unit's inlet that read unknown, else None; ``upstream_path``: for the latter, the units outside the loop from the
+    one that makes ``via_inlet`` to the one that takes the fresh feed, else empty. ``unit``: the loop unit whose inlet
+    is copied or followed; ``path``: the units from the one that the estimate stream enters to that unit, as the walk
+    first reached it; ``own_loop``: whether that unit lies on the loop's own cycle; ``visited``: every unit of the loop
+    the walk came to, each once, in order; ``upstream_visited``: every unit outside the loop that a walk upstream came
+    to, each once, in order; ``read``: each stream read, each once. ``found`` false: no such stream, ``path`` empty, and
+    the Recycle keeps HYSYS's own estimate. Mode ``seed`` uses this rule for each tear whose estimate is
     the answer ``cold_seed``, before its first write; in round 0 of the long order that is under the caller's hold,
     after the other slot values are written, so that the inlets it reads hold those values. An inlet that reads known
     is taken as it reads: on a case solved before, a calculated stream can still hold an earlier solution."""
