@@ -1427,8 +1427,9 @@ def test_a_bed_whose_exit_still_creeps_closer_when_the_budget_ends_is_met_short_
     """The advising session's must of Fri 4 Dec: the search counts no step away while the exit comes closer by any
     amount, so on a plateau it can double to its trial budget. Here the exit lies within the tolerance of its highest
     from 256 m3 on, and its last step is no larger than the one before: the bed is met short of its band at 256 m3,
-    and names ``exit_levelling_off``. The volume cap is raised here: at the row's value the next doubling would pass
-    the cap where the budget runs out, and the cap would name the end."""
+    and names ``exit_levelling_off``. The volume cap is raised here so that the end does not follow the row: at a row
+    of 2**12 (its value before amendment 88) the next doubling would pass the cap where the budget runs out, and the
+    cap would name the end."""
     record = _shaped(_Approaching, 400.0, _given(1.0, trial_budget=12), defaults=_volume_cap(1e6))
     bed = record["result"]["beds"][0]
     known = [t for t in bed["trials"] if t["known"]]
@@ -2236,13 +2237,34 @@ def test_the_volume_cap_row_lets_a_search_make_seventeen_doublings_and_names_its
     band under the row's own cap."""
     row = rs.load_defaults()[rs.VOLUME_RATIO_ROW]
     ratio = float(row["value"])
-    assert ratio >= max(3 * 2**15, 2**17) and math.log2(ratio).is_integer(), ratio
+    assert ratio >= 3 * 2**15 and ratio >= 2**17 and math.log2(ratio).is_integer(), ratio
     assert "15 doublings" in row["source"] and "three times that" in row["source"], row["source"]
     _hysys, _block, record = _run(ONE_BED, 340.0, _given(_volume_for() / 2**15.5))
     assert record["error"] is None, record["error"]
     bed = record["result"]["beds"][0]
     assert bed["search_end"] == "in_band" and bed["met"] and record["ok"]
     assert math.isclose(bed["volume_cap_m3"], ratio * bed["first_volume_m3"], rel_tol=1e-9)
+
+
+@pytest.mark.parametrize("m", [0.0, 13.0, 15.5, 16.5])
+def test_a_search_that_starts_above_the_volume_its_cap_is_counted_from_makes_fewer_doublings(m) -> None:
+    """The review of 88.3, finding 1: the cap counts from the volume the row names (in mode closed_loop the caller's
+    reference, else the bed's volume at the start of the step), not from each search's start. So a search that starts
+    2**m times that volume may make log2(row) - m doublings, rounded down (17 - m at a row of 2**17), and one that
+    starts within a doubling of the cap makes none; the row's reasoning says so."""
+    ratio = float(rs.load_defaults()[rs.VOLUME_RATIO_ROW]["value"])
+    made = []
+
+    def short(x):
+        return x - 2.0**40  # short of its target at every length tried here, and closer at each
+
+    def trial(x):
+        made.append(x)
+        return short(x)
+
+    start = 2.0**m
+    assert rs._search(trial, start, short(start), 1.0, 60, most=ratio) == rs.VOLUME_CAP
+    assert len(made) == max(0, math.floor(math.log2(ratio) - m)) and all(x <= ratio for x in made), made
 
 
 @pytest.mark.parametrize(("budget", "end", "met"), [(30, "volume_cap", True), (10, "volume_cap", True),
