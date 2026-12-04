@@ -18,8 +18,8 @@ is the matter and nothing else is read; A falls and B holds, the size of the mov
 falls and C holds, the path; B and C both fall, the end state; D falls, the second bed's
 trials matter; arm A's write-back says whether a fallen loop comes back.
 
-The code is the build's (``--code``, the checkout of the build for the try, which holds
-R-S1's steps and B-S1's reads after a release); this file gives only the probe. The
+The code is a build's (``--code``: the build for the try, or the last build with a
+clean entry, amendment 111, 111.4, item 1); this file gives only the probe. The
 case's objects come from the try's own records, as the stage builds them: D0's record
 (``stage.find_d0_record``), the fork's record (``stage.fork_record``), the answer sheet
 and the reactions file of the try's command line (``run_case_command.json``, read
@@ -35,7 +35,11 @@ solver held (``block.hold``), ``pfr.TubeLengthValue.put`` and its get, the relea
 (``block.release``: its settle seconds), then the loop read that the stage asks for
 after each release inside a call of ``reaction`` (``after_release``:
 ``column_step.column_state`` and ``stage.recycle_reads``), which the door logs as
-``block_after_release`` with the seconds the read took. At the arm's start, after the
+``block_after_release`` with the seconds the read took. Where the build's door makes no
+such read (a build before B-S1's landing, as 69fe5de), the probe makes the same read
+itself as soon as the release returns, timed the same way, and logs it as
+``probe_after_release`` (amendment 111, 111.4, item 1); each arm's ``reads_by`` says
+which. At the arm's start, after the
 open's solve has settled (``block.wait_idle``), the same read is made once with no
 release before it. A loop is whole where the column reads converged and every Recycle of
 the plan reads ``converged`` and not ignored (as part ``reaction_closed`` reads it); it
@@ -318,6 +322,22 @@ def loop_reader(
     return read
 
 
+def read_after(
+    read: Callable[[], Mapping[str, Any]], clock: Callable[[], float]
+) -> dict[str, Any]:
+    """The read after a release where the build's door makes none (amendment 111,
+    111.4, item 1): the same reads, timed as the door times them; a read that raises
+    gives its error, as the door logs it."""
+    begun = clock()
+    out: dict[str, Any] = {}
+    try:
+        out.update(read())
+    except Exception as error:  # noqa: BLE001 - reads only, recorded
+        out["error"] = f"{type(error).__name__}: {error}"
+    out["seconds"] = round(clock() - begun, 3)
+    return out
+
+
 def reduced(loop: Mapping[str, Any] | None) -> dict[str, Any]:
     """A loop read for the note: the column's ``converged`` and ``active_pair``, each
     Recycle's id, state and ``ignored``, and whether the loop is whole (the column
@@ -402,8 +422,11 @@ def run_arm(
             tee_products=mods.stage.tee_products(objects.case),
         )
         read = loop_reader(mods, lookup, objects)
+        by_door = "after_release" in inspect.signature(door.block).parameters
+        found["reads_by"] = "door" if by_door else "probe"
+        reads_kw = {"after_release": read} if by_door else {}
         with door.block(
-            STEP, part=PART, round_=index, by=f"{PART}:{arm}", after_release=read
+            STEP, part=PART, round_=index, by=f"{PART}:{arm}", **reads_kw
         ) as block:
             found["settle_at_open"] = jsonable(block.wait_idle())
             begun = clock()
@@ -465,7 +488,14 @@ def run_arm(
                         math.isclose(float(back), to, rel_tol=1e-6)
                     )
                 timing = block.release()
-                after = reads.get(hold) or {}
+                if by_door:
+                    after = reads.get(hold) or {}
+                else:
+                    after = read_after(read, clock)
+                    log(
+                        "probe_after_release",
+                        {"arm": arm, "hold": hold, **jsonable(after)},
+                    )
                 line["settle_s"] = timing.get("seconds")
                 line["settle_reads"] = timing.get("settle_reads")
                 line["read_s"] = after.get("seconds")
@@ -500,6 +530,7 @@ def summary(found: Mapping[str, Any]) -> dict[str, Any]:
         "unread": sum(1 for r in lines if r["whole"] is None),
         "releases": len(lines),
         "error_class": (found.get("error") or {}).get("class"),
+        "reads_by": found.get("reads_by"),
         "complete": "error" not in found and len(lines) == found.get("planned"),
     }
 
@@ -615,9 +646,6 @@ def check_inputs(args: argparse.Namespace, mods: SimpleNamespace) -> None:
         0 < args.deadline_min <= DEADLINE_MAX_MIN
     ):
         problems.append(f"--deadline-min must lie in (0, {DEADLINE_MAX_MIN:g}]")
-    block = inspect.signature(mods.writer.Door.block).parameters
-    if not args.plan_only and "after_release" not in block:
-        problems.append("--code's door takes no reads after a release")
     if not args.plan_only and checkout_status(args.code) != "":
         problems.append("--code's checkout is not clean (git status), or unreadable")
     if problems:
