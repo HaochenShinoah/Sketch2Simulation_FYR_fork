@@ -3772,6 +3772,89 @@ def test_a_guarded_write_of_the_kept_length_that_fells_the_loop_is_written_back_
     assert releases == 7 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
 
 
+_QUARTER = {rs.GUARD_KEY: True, rs.CEILING_KEY: {"Bed-A": 0.25}}
+_WALK_LADDER = [0.0] + [0.125 + 0.25 * n for n in range(9)] + [2.125 - 0.25 * n for n in range(1, 9)] + [0.0]
+
+
+def test_under_a_ceiling_the_bed_walks_to_its_kept_length_in_steps_of_the_ceiling() -> None:
+    """Way (a) of the advising session's word of 19:40 UTC on 4 Dec, item 3 (R-S1's point 6): the falling exit under a
+    move ceiling of a quarter of a doubling, the guard on a loop that stays whole. The search steps by quarters from an
+    eighth and ends two steps no closer at 2**2.125 times its start (nine releases); its kept length is its start, 2.125
+    doublings back. The bed walks there in steps of a quarter, each a release whose row reads ``walk_step``: eight
+    retrace the search's lengths down to 2**0.125, and the ninth lands on the start exactly. No release moves the bed by
+    more than a quarter of a doubling, and the record names the walk (the kept length, nine steps, reached). Without
+    the ceiling the write of the kept length is one release, as built, and the record has no ``walk``."""
+    _built, record, releases = _closed_from(_Falling, V0, params=_QUARTER, block_class=_LoopBlock)
+    result = record["result"]
+    [bed] = result["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    assert [_k(t["volume_m3"]) for t in first] == pytest.approx(_WALK_LADDER, abs=1e-9)
+    assert [t.get("walk_step") for t in first] == [None] * 10 + list(range(1, 10))
+    assert all(abs(_k(b["volume_m3"]) - _k(a["volume_m3"])) <= 0.25 + 1e-9 for a, b in zip(first, first[1:]))
+    assert all(t.get("loop_whole") is True for t in first[1:]) and first[-1]["length_m"] == first[0]["length_m"]
+    sized = result["passes"][0]["beds"][0]
+    assert sized["search_end"] == "two_steps_no_closer" and sized["trial_count"] == 19
+    assert sized["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 9, "reached": True}
+    assert bed["walk"] == sized["walk"] and releases == 18 * len(result["passes"])
+    _b2, plain, _n = _closed_from(_Falling, V0, params={rs.GUARD_KEY: True}, block_class=_LoopBlock)
+    [one] = plain["result"]["beds"]
+    assert "walk" not in one and not any("walk_step" in t for t in one["trials"])
+    assert [_k(t["volume_m3"]) for t in one["trials"] if t["pass"] == 1][-2:] == pytest.approx([2.875, 0.0], abs=1e-9)
+
+
+def test_a_step_of_the_walk_that_fells_the_loop_is_a_fall_written_back_inside_the_limit() -> None:
+    """Way (a) with items 1 and 2 of the same word (the write-guarded pin of the kept length, rebuilt for the walk): as
+    above, but the walk's third step (the stand-in's thirteenth armed release, to 2**1.375 times the start) fells the
+    loop. It is a fall: the bed's last whole length inside its limit, the walk's second step (2**1.625), is written back
+    in one release and the loop reads whole again, so the bed ends ``loop_bound`` there, not met. Its record names the
+    search's end before the fall, the step's move (a quarter of a doubling) and the ceiling it leaves, half of that
+    (half of the smaller of the move and the ceiling given); the walk made three steps and did not reach the kept
+    length. The next pass reads it and writes nothing: thirteen releases, ``no_bed_moved`` after two passes."""
+    falls = type("_FallsOnTheWalksThirdStep", (_FallsOnce,), {"fall_on": 13})
+    _built, record, releases = _closed_from(_Falling, V0, params=_QUARTER, block_class=falls)
+    result = record["result"]
+    [bed] = result["beds"]
+    first = [t for t in bed["trials"] if t["pass"] == 1]
+    assert [_k(t["volume_m3"]) for t in first] == pytest.approx(_WALK_LADDER[:13] + [1.625], abs=1e-9)
+    assert [t.get("walk_step") for t in first] == [None] * 10 + [1, 2, 3, None]
+    assert [t.get("loop_whole") for t in first][10:] == [True, True, False, True]
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True and not bed["met"]
+    assert bed["last_whole_length_m"] == pytest.approx(first[11]["length_m"])
+    fell = bed["fell_at"]
+    assert (fell["pass"], fell["trial"], fell["search_end"]) == (1, 12, "two_steps_no_closer")
+    assert fell["move_doublings"] == pytest.approx(0.25) and bed["move_ceiling_doublings"] == pytest.approx(0.125)
+    assert result["passes"][0]["beds"][0]["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 3,
+                                                      "reached": False}
+    assert bed["walk"] is None  # the result's bed names its last sizing's walk: held in pass 2, none
+    assert releases == 13 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 2
+
+
+def test_where_the_budget_ends_during_the_walk_the_bed_stands_at_the_last_length_walked() -> None:
+    """Way (a): the steps of the walk before its last count in the trial budget. With a budget of twelve the search
+    makes its nine releases and leaves three: the walk steps to 2**1.875, 2**1.625 and 2**1.375 times the start and
+    stops there, six steps short of the kept length, which it does not reach. The search's end stays its own
+    (``two_steps_no_closer``: no new end), and the record names the walk (three steps, not reached). The whole call
+    (R-S1's point for the word): each later pass searches from where the last walk stopped, climbs the same 2.125
+    doublings and is cut again three steps down, so the bed stands 1.375 doublings further at each pass, until the
+    twelfth pass meets the volume cap (2**17 times the start, the row BED-VOLUME-MAX-RATIO) and its walk stops at 2**16
+    times the start: the cap of passes, twelve releases in each, 144 in all, the bed not met."""
+    params = {**_QUARTER, "trial_budget": 12}
+    _built, record, releases = _closed_from(_Falling, V0, params=params, block_class=_LoopBlock)
+    result = record["result"]
+    sized = result["passes"][0]["beds"][0]
+    first = [t for t in result["beds"][0]["trials"] if t["pass"] == 1]
+    assert [_k(t["volume_m3"]) for t in first] == pytest.approx(_WALK_LADDER[:13], abs=1e-9)
+    assert [t.get("walk_step") for t in first] == [None] * 10 + [1, 2, 3]
+    assert sized["search_end"] == "two_steps_no_closer" and sized["trial_count"] == 13
+    assert sized["walk"] == {"kept_length_m": first[0]["length_m"], "steps": 3, "reached": False}
+    assert _k(sized["volume_m3"]) == pytest.approx(1.375)
+    beds = [p["beds"][0] for p in result["passes"]]
+    assert [_k(s["volume_m3"]) for s in beds] == pytest.approx([1.375 * n for n in range(1, 12)] + [16.0], abs=1e-9)
+    assert [s["search_end"] for s in beds] == ["two_steps_no_closer"] * 11 + ["volume_cap"]
+    assert [(s["walk"]["steps"], s["walk"]["reached"]) for s in beds] == [(3, False)] * 11 + [(4, False)]
+    assert result["passes_end"] == "max_passes" and len(beds) == 12 and releases == 144 and not result["met"]
+
+
 class _FallsFrom(_LoopBlock):
     """The loop falls after the armed release numbered ``fall_on`` (the call's start release is the first) and stays
     fallen after every later one. Stand-in reads, not HYSYS results."""
