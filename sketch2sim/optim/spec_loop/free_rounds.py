@@ -413,7 +413,8 @@ class FreeRounds:
     round_hysys_s: Callable[[str, str], float] = lambda part, kind: 0.0
     """The HYSYS deadlines of one round of ``part`` by its kind (amendment 24, 24.8,
     item 1): ``free`` (one action of a free round), ``reset_and_run`` or
-    ``raise_cap_once`` (the fixed menu's): the sum of the deadlines of the calls the
+    ``raise_cap_once`` (the fixed menu's), ``fixed`` (a part's own action before any
+    round, amendment 76, 76.4, item 2 (d)): the sum of the deadlines of the calls the
     round may make, with the checkpoint's save after a pass. A round starts only when
     the time left before :attr:`deadline_at` also holds them (beside one try of the
     builder in a free round), so the build ends by its own end, unsolved with the
@@ -1059,6 +1060,23 @@ class FreeRounds:
         return kind
 
     # -- the run --------------------------------------------------------------------------
+    def _clock_before_fixed(self, part: str) -> None:
+        """The clock before a part's fixed action (amendment 76, 76.4, item 2 (d)): the
+        action starts only when the time left before :attr:`deadline_at` holds its
+        HYSYS deadlines (:attr:`round_hysys_s` of kind ``fixed``), as a round starts
+        only when it holds the round's; else the build stops here, unsolved with the
+        reason, and not by the wall in the middle of the action."""
+        left = self.deadline_at - self.clock()
+        if left <= 0.0:
+            raise Stop("wall deadline (less the end reserve)")
+        need = self.round_hysys_s(part, "fixed")
+        if left < need:
+            raise Stop(
+                "wall deadline (less the end reserve): "
+                f"{left:.0f} s left, less than the HYSYS deadlines of part {part}'s"
+                f" fixed action ({need:g} s)"
+            )
+
     def run(self, parts: Sequence[Part]) -> FreeResult:
         if "d0" not in self.checkpoints:
             self.checkpoint("d0")
@@ -1066,6 +1084,8 @@ class FreeRounds:
         try:
             for part in parts:
                 last_part = part.name
+                if part.action is not None:
+                    self._clock_before_fixed(part.name)
                 self.last = part.action() if part.action is not None else None
                 ok, detail = part.passed(self.last)
                 self.history, self.kept = [], None  # the part's own record

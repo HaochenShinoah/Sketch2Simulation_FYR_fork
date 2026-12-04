@@ -1132,6 +1132,55 @@ def test_a_round_whose_try_and_hysys_deadlines_fit_starts(tmp_path):
     assert not result.solved and len(harness.made) == 1  # the builder said stop
 
 
+def test_no_fixed_action_starts_whose_hysys_deadlines_cannot_end_before_the_reserve(
+    tmp_path,
+):
+    """Rule (amendment 76, 76.4, item 2 (d)): a part's fixed action starts only when the
+    time left before the deadline less the end reserve holds its HYSYS deadlines (kind
+    ``fixed``); else the build stops before it, unsolved with the reason, and the action
+    is not run."""
+    clock = [0.0]
+    asked, ran = [], []
+    world = _make(tmp_path, agent=None, deadline_at=100.0, clock=lambda: clock[0])
+
+    def round_hysys_s(part, kind):
+        asked.append((part, kind))
+        return 120.0
+
+    world.engine.round_hysys_s = round_hysys_s
+    hot = _hot_part(world)
+    result = world.engine.run([fr.Part("heater", lambda: ran.append(1), hot.passed)])
+    assert not result.solved and ran == [] and result.last_part == "heater"
+    assert asked == [("heater", "fixed")]
+    assert result.stop_reason == (
+        "wall deadline (less the end reserve): 100 s left, less than the HYSYS deadlines"
+        " of part heater's fixed action (120 s)"
+    )
+
+
+def test_a_fixed_action_that_fits_runs_and_none_starts_past_the_deadline(tmp_path):
+    clock = [0.0]
+    ran = []
+    world = _make(tmp_path, agent=None, deadline_at=100.0, clock=lambda: clock[0])
+    world.engine.round_hysys_s = lambda part, kind: 100.0 if kind == "fixed" else 0.0
+    world.objects["Hot A"].Temperature.value = 80.0  # each part passes at once
+    hot = _hot_part(world)
+
+    def spends_the_time_left():
+        ran.append("first")
+        clock[0] = 100.0
+
+    result = world.engine.run(
+        [
+            fr.Part("first", spends_the_time_left, hot.passed),  # 100 s left: it fits
+            fr.Part("second", lambda: ran.append("second"), hot.passed),
+        ]
+    )
+    assert ran == ["first"] and not result.solved
+    assert result.last_part == "second"
+    assert result.stop_reason == "wall deadline (less the end reserve)"
+
+
 # -- task 11: the long order's parts on the engine (STRUCTURE.md 6.1; R-S1's lines 1 to 5) --
 
 

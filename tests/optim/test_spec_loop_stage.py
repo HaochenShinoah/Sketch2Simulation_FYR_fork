@@ -1042,7 +1042,13 @@ def test_a_missing_molecular_weight_is_a_named_stop_before_any_write(chain):
     assert not (out / "write_log.jsonl").exists()
 
 
-def test_a_case_basis_error_in_the_start_pair_is_a_named_stop(chain):
+def test_a_case_basis_error_in_the_start_pair_fails_the_column_part_by_its_name(
+    chain,
+):
+    """Amendment 76, 76.4, item 2 (a): the stage once stopped by name here; the column
+    part now fails with a step record named ``start_pair_basis``, and the fixed menu
+    takes it."""
+
     class CaseBasisError(ValueError):
         pass
 
@@ -1054,9 +1060,18 @@ def test_a_case_basis_error_in_the_start_pair_is_a_named_stop(chain):
         CaseBasisError=CaseBasisError,
     )
     code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
-    assert code == command.EXIT["named_stop"]
-    stop = json.loads((chain.folder / "questions.json").read_text(encoding="utf-8"))
-    assert stop["stop"] == "start_pair_basis" and "volatility" in stop["message"]
+    assert code == command.EXIT["unsolved"]
+    assert not (chain.folder / "questions.json").exists()
+    out = next((chain.folder / "loop").glob("*/work.hsc")).parent
+    records = [
+        json.loads(p.read_text(encoding="utf-8"))
+        for p in sorted((out / "steps").glob("*.json"))
+    ]
+    column = [r for r in records if r.get("step") == "column"]
+    assert column and all(
+        r["error"]["code"] == "start_pair_basis" and "volatility" in r["error"]["text"]
+        for r in column
+    )
 
 
 def test_the_column_runs_no_specification_during_the_pre_round(chain):
@@ -2284,6 +2299,9 @@ def test_a_rounds_hysys_deadlines_by_its_kind():
     assert bound("Q", "reset_and_run") == reset + save
     assert bound("P", "raise_cap_once") == reset + 300.0 + save
     assert bound("unknown", "free") == reset + save
+    # a part's own action before any round (amendment 76, 76.4, item 2 (d)): no reset
+    assert bound("P", "fixed") == 300.0 + save
+    assert bound("Q", "fixed") == save
 
 
 def round_deadlines_seen(monkeypatch) -> list:

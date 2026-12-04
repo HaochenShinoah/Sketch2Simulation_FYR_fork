@@ -111,6 +111,23 @@ def _stop(chain) -> dict:
     return _json(chain.folder / "questions.json") or {}
 
 
+def _failed_start(chain, out: Path | None, code: str) -> list[dict]:
+    """The column part's failed start (amendment 76, 76.4, item 2 (a)): a stop of the
+    start rule no longer ends the stage by name; each column step record is failed,
+    named by the rule's code, with what the status read, and the fixed menu (the
+    agents off) takes the part. The records, one for each start of the part."""
+    assert not (chain.folder / "questions.json").exists()
+    column = _column_steps(out)
+    assert column and all(
+        not s["ok"]
+        and s["error"]["class"] == "stop"
+        and s["error"]["code"] == code
+        and "unsolved" in s["result"]
+        for s in column
+    )
+    return column
+
+
 def _column_steps(out: Path | None) -> list[dict]:
     steps = sorted((out / "steps").glob("*.json")) if out is not None else []
     records = [json.loads(p.read_text(encoding="utf-8")) for p in steps]
@@ -244,25 +261,30 @@ def test_a_bottom_draw_with_nothing_lighter_than_the_light_key_stops_pure_distil
     tmp_path, monkeypatch
 ):
     """Rule: ``start_rule``'s stop ``pure_distillate`` (the helper's question 5), named by
-    its code after round 0, with one question for the start goals. Of the two, Beta
+    its code after round 0, with one question for the start goals: the column part
+    fails with a step record of that name, which keeps the question (amendment 76,
+    76.4, item 2 (a); the stage once stopped by name). Of the two, Beta
     (70 C) is the product in W5 and Alpha (20 C) the light key; nothing boils below
     Alpha, so z_lighter = 0 and the distillate would be Alpha alone, x_D = 1. The rule
     decides it from the feed, before ``default_reflux``: B = 100 * 0.62 / 0.95 = 65.263
     and D = 100 - 65.263 = 34.737 kgmole/h, so the rule's earlier checks pass."""
     chain = bottom_chain(tmp_path, monkeypatch, general.TWO, general.Z_TWO, "Beta")
     code, out = _run_loop(chain)
-    stop = _stop(chain)
-    assert (code, stop.get("stage")) == (command.EXIT["named_stop"], "loop")
-    assert stop.get("stop") == "pure_distillate", stop.get("message")
-    assert "x_D = 1" in stop["message"]
-    [question] = stop["questions"]
-    assert question["id"] == "q_bottom_start_Q1" and question["about"] == "Q1"
-    assert question["component"] == "Beta"
-    assert question["start_goals"] == START_GOALS
+    assert code == command.EXIT["unsolved"]
+    column = _failed_start(chain, out, "pure_distillate")
+    for record in column:
+        assert "x_D = 1" in record["error"]["text"]
+        [question] = record["result"]["questions"]
+        assert question["id"] == "q_bottom_start_Q1" and question["about"] == "Q1"
+        assert question["component"] == "Beta"
+        assert question["start_goals"] == START_GOALS
     # the stop comes in the column part: the case was opened, round 0 ran, and alpha
-    # was taken on the keys (Alpha 20 C, Beta 70 C) at the top; no reflux was asked
+    # was taken on the keys (Alpha 20 C, Beta 70 C) at the top, once for each start of
+    # the part (its action and the fixed menu's reset_and_run); no reflux was asked
     assert out is not None and (out / "work.hsc").is_file()
-    assert chain.basis.calls == [("alpha_from_boiling_points", 20.0, 70.0, 250.0)]
+    assert chain.basis.calls == [
+        ("alpha_from_boiling_points", 20.0, 70.0, 250.0)
+    ] * len(column)
     assert not (out / "start_pair.json").exists()
     assert not (out / "built.hsc").exists()
 
@@ -273,15 +295,18 @@ def test_a_bottom_product_with_nothing_boiling_below_it_stops_no_light_key(
     """Rule: ``start_rule.bottom_keys``'s stop ``no_light_key``: the product drawn at the
     bottom is the heavy key, and here it is Alpha, which boils lowest (20 C against
     Beta's 70 C). The keys come before the top pressure and ``case_basis``: no call of
-    the stand-in is made."""
+    the stand-in is made. The column part fails with a step record of that name, which
+    keeps the question (amendment 76, 76.4, item 2 (a))."""
     chain = bottom_chain(tmp_path, monkeypatch, general.TWO, general.Z_TWO, "Alpha")
     code, out = _run_loop(chain)
-    stop = _stop(chain)
-    assert code == command.EXIT["named_stop"]
-    assert stop.get("stop") == "no_light_key", stop.get("message")
-    [question] = stop["questions"]
-    assert question["id"] == "q_bottom_start_Q1"
-    assert (question["component"], question["start_goals"]) == ("Alpha", START_GOALS)
+    assert code == command.EXIT["unsolved"]
+    for record in _failed_start(chain, out, "no_light_key"):
+        [question] = record["result"]["questions"]
+        assert question["id"] == "q_bottom_start_Q1"
+        assert (question["component"], question["start_goals"]) == (
+            "Alpha",
+            START_GOALS,
+        )
     assert chain.basis.calls == []
     assert out is not None and not (out / "start_pair.json").exists()
 
@@ -303,20 +328,22 @@ def test_an_error_of_case_basis_in_the_bottom_rule_stays_start_pair_basis(
 ):
     """Rule: an error of ``case_basis`` passes through ``start_rule`` unchanged and stays
     the stop ``start_pair_basis``, with its own question; only a ``StartRuleError`` (a
-    ``ValueError`` too) is named by its code. The case of the second test, with a
+    ``ValueError`` too) is named by its code. The column part fails with a step record
+    of that name, which keeps the question (amendment 76, 76.4, item 2 (a)), once for
+    each start of the part. The case of the second test, with a
     stand-in whose ``default_reflux`` refuses: the rule's own checks pass, so the
     refusal comes from ``default_reflux(2, 0.42, 0.51867)``."""
     chain = bottom_chain(tmp_path, monkeypatch, general.THREE, general.Z_THREE, "Gamma")
     basis = RefusingBasis()
     chain.hooks.loop["case_basis"] = basis
     code, out = _run_loop(chain)
-    stop = _stop(chain)
-    assert code == command.EXIT["named_stop"]
-    assert stop.get("stop") == "start_pair_basis", stop.get("message")
-    assert "MadeUpBasisError" in stop["message"]
-    assert [q["id"] for q in stop["questions"]] == ["q_start_pair"]
+    assert code == command.EXIT["unsolved"]
+    column = _failed_start(chain, out, "start_pair_basis")
+    for record in column:
+        assert "MadeUpBasisError" in record["error"]["text"]
+        assert [q["id"] for q in record["result"]["questions"]] == ["q_start_pair"]
     reflux = [c[1:] for c in basis.calls if c[0] == "default_reflux"]
-    assert reflux == [pytest.approx((2.0, 0.42, 389.0 / 750.0))]
+    assert reflux == [pytest.approx((2.0, 0.42, 389.0 / 750.0))] * len(column)
     assert out is not None and not (out / "start_pair.json").exists()
 
 
