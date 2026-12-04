@@ -717,7 +717,8 @@ def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_bu
     assert record["error"] is None, record["error"]
     bed = record["result"]["beds"][0]
     assert bed["solved"] and bed["met"] and record["ok"]
-    assert 12 < len(bed["trials"]) <= GENERAL_ROWS["BED-TRIALS"] + 2  # the first reading, the budget, the best point again
+    # the first reading, the budget, the best point again
+    assert 12 < len(bed["trials"]) <= GENERAL_ROWS["BED-TRIALS"] + 2
 
 
 def test_the_agents_trial_budget_reaches_twice_the_default_and_its_row_cites_no_stage_deadline() -> None:
@@ -736,9 +737,11 @@ def test_the_agents_trial_budget_reaches_twice_the_default_and_its_row_cites_no_
 def test_the_default_trial_budget_is_three_times_the_most_trials_a_measured_search_made() -> None:
     """The advising session's ruling of Fri 4 Dec on R-S1's line of 12:19 (amendment 92; rule 24): a measured search
     made 15 trials after its start, all doublings, so the default budget is at least 45, and BED-TRIALS-MAX twice it.
-    The budget counts the trials after the start, one release each (the reading at the start and the one trial
-    again at the chosen volume lie outside it: the test of a budget raised to BED-TRIALS-MIN reads four trials for a
-    budget of three); the row says so and names its measure."""
+    The budget counts the trials after the start, one release each; the reading at the start and the one trial again
+    at the chosen volume lie outside it (for a budget of three, the test of a budget raised to BED-TRIALS-MIN reads
+    four trials, its search ending at its last trial, and the test of a fully converted bed met when the budget
+    ends its search reads five, with the trial again). A trial halfway back after an unknown reading inside the
+    bracket may pass the budget by one. The row says so and names its measure."""
     rows = rs.load_defaults()
     budget, source = int(rows["BED-TRIALS"]["value"]), rows["BED-TRIALS"]["source"]
     assert budget >= 3 * 15 and int(rows["BED-TRIALS-MAX"]["value"]) == 2 * budget, budget
@@ -757,7 +760,8 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
                     mode="closed_loop")
     assert record["error"] is None, record["error"]
     result = record["result"]
-    assert result["max_passes"] == GENERAL_ROWS["BED-PASSES-MAX"] and len(result["passes"]) == GENERAL_ROWS["BED-PASSES-MAX"]
+    assert result["max_passes"] == GENERAL_ROWS["BED-PASSES-MAX"]
+    assert len(result["passes"]) == GENERAL_ROWS["BED-PASSES-MAX"]
     assert all(p["off"] == ["Bed-A", "Bed-B"] for p in result["passes"])
     assert not result["settled"] and not record["ok"]
     assert all(b["trial_budget"] == 3 for b in result["beds"])  # 2, raised to the row BED-TRIALS-MIN
@@ -1999,7 +2003,7 @@ def test_three_trials_are_the_fewest_that_meet_a_bed_whose_exit_first_comes_clos
     fewer = _shaped(_Equilibrium, 400.0, _given(8.0, trial_budget=1), defaults=two)
     [bed] = fewer["result"]["beds"]
     assert bed["trial_budget"] == 2 and not fewer["ok"] and not bed["met"] and bed["short_of_band"] is None
-    for value in (None, "0", "2.5", "61", "many"):
+    for value in (None, "0", "2.5", str(int(rows["BED-TRIALS-MAX"]["value"]) + 1), "many"):  # above the most
         bad = ({k: v for k, v in rows.items() if k != rs.BUDGET_MIN_ROW} if value is None
                else {**rows, rs.BUDGET_MIN_ROW: {**rows[rs.BUDGET_MIN_ROW], "value": value}})
         problems = rs.check_params({}, h.d0_record(ONE_BED), [h.reaction()], defaults=bad)
