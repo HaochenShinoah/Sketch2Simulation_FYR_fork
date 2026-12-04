@@ -1,8 +1,58 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
-BUILD REQUEST (Fri 4 Dec, about 13:50 UTC; amendment 98, 98.3, item 4): take 506bd451 from `sprint/b-s2-agents` into the build of 18:00. It changes two files: `sketch2sim/optim/agents/a3_tradeoff.py` and `tests/optim/test_agents_a3.py`. A3's number check now ties each written number to a cell that the same statement cites, and an integer counts as an id only where it is written as a point's id. A3's system prompt changes: three rule lines replace two, and its SHA-256 is now 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca. So the prompt audit of the changed lines is owed at the build (49.6, item 3). The tests ran on machine A before the push. Record_check's recheck changes for stored runs: three of the four stored A3 answers now fail its item 5, on ids written bare (the block below).
+THE BUILD REQUEST OF 13:50 IS TAKEN: 506bd451 (A3's number check tied to the cited cells; A3's system prompt SHA-256 3dd75eef236afb0783a46b8795c3d6bb28f0ff5dfa867b21bf91a151f8b6e2ca) is in build f44200a, cut at 13:56:34 (amendment 101, 101.1, items 1 and 2). The audit of A3's changed system prompt falls to the prompt reading before the tag (101.4, item 2). No build request of B-S2 stands.
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**Fri 4 Dec, about 14:10 UTC: FIVE DEVELOPMENT CALLS OF A3 AT 506bd451 ON THE BENCH SEARCH. ALL FIVE WERE ACCEPTED ON TRY 1: NO REFUSAL, NO FALLBACK. SO B-S2 PROPOSES NO CHANGE OF THE THREE PROMPT LINES** (amendment 101, 101.3, item 4; the advising session's message of about 13:56).
+- **What they are.** Development calls as in 62.5, item 2, not B-S2's formal live check of A3. That check stays open behind the prompt audit (101.4, item 3). If the audit changes the prompt's text, nothing of these calls is kept as evidence. No HYSYS, no pytest, no review agent, and no code changed.
+- **The code.**
+  - `C:\work\wt_b-s2_runs` was moved from e72795ec to 506bd451 at 13:58:38 (`git checkout --detach`). It was clean before and after the calls, and its key file exists (existence only).
+  - Between 506bd451 and f44200a, `a3_tradeoff.py`, `_harness.py` and A3's tests do not differ (`git diff`). So the calls measure A3 as the build holds it.
+  - The calls ran with `python -P`. Python 3.13's `-P` keeps the current folder off `sys.path`. Without it, `-m` puts the current folder first, and this session's shell starts in its own worktree (at 8de7dc8f), so the code would come from there.
+  - Each record's `code_commit` (the repository that holds the imported harness) reads 506bd451629c…, so the code came from the runs worktree. The earlier records also name their builds (`b-s2_a1_4`: 6da4cf33; `b-s2_a3_2`: b8e6c0fe; `b-s2_basis_6`: e72795ec).
+- **The command, once per call.** A scratch script ran the five in sequence, 13:59:35 to 14:07:06. It looked at the marker folder before each call, and no marker stood:
+  `$env:PYTHONPATH = 'C:\work\wt_b-s2_runs'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -P -X utf8 -m sketch2sim.optim.agents.live_check a3 --live --search-folder C:\work\Sketch2Simulation_FYR_fork\runs\cs4_agents_220_1\search\a9b3bde3328c285ae1def55eeb4ebbaef1ce7ae610010169b79d9422f87263d6 --run-folder C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_a3dev_506bd451\call_<n>`
+  A dry run before them (no `--live`) refused nothing and showed the pin: gpt-6.2-astra, effort high, 32000 tokens, 600 s.
+- **The input, read only.** The input is the bench search's verified front (format 2). `live_check a3` copies `pareto_front.json` and `hv_history.csv` into each call's own `search` folder, and reads the rows from the source's `evaluations.jsonl`. Nothing was written into the source folder:
+  - the SHA-256 values below are the same before (13:58) and after (14:07): `pareto_front.json` 3c5f598a…, `hv_history.csv` 5fcddd6a…, `evaluations.jsonl` 7c33191e…, and the stored `a3_tradeoff.json` 0198c51d…;
+  - the folder holds 20 files at its top level before and after, and 282 in all. The newest was written at 12:33:26, before the first call.
+- **The five calls.** Every record shows:
+  - the pin kept;
+  - `SYSTEM_PROMPT` SHA-256 3dd75eef…, the prompt with the three new lines;
+  - one line in `agents/llm_answers.jsonl`, with `answered_model` gpt-6.2-astra and a response id;
+  - 0 problems on record_check's recheck of the stored answer.
+
+  | Call | Call id | Time (UTC) | Accepted on | Refusals the model read | Recommended | Statements, relations |
+  |---|---|---|---|---|---|---|
+  | 1 | `20261204T135937Z-e4bfcd` | 13:59:37 to 14:03:17 (220 s) | try 1 | none | point 180 | 5, 6 |
+  | 2 | `20261204T140319Z-85ba9a` | 14:03:19 to 14:04:22 (63 s) | try 1 | none | point 180 | 5, 6 |
+  | 3 | `20261204T140425Z-39bd7d` | 14:04:25 to 14:05:16 (51 s) | try 1 | none | point 180 | 4, 6 |
+  | 4 | `20261204T140518Z-6d3868` | 14:05:18 to 14:06:16 (58 s) | try 1 | none | point 180 | 5, 6 |
+  | 5 | `20261204T140618Z-df37c4` | 14:06:18 to 14:07:06 (47 s) | try 1 | none | point 180 | 5, 6 |
+
+- **Refusals: none.** No call needed a second try, so the model read no refusal message. The check's refusals were not exercised live.
+- **The criterion of 101.3, item 4 is not met.** It needs two or more of the five calls to take more than one try, or one call to end in the fallback; none did. So B-S2 proposes no change of the three prompt lines.
+- **What the answers wrote** (my reading, not a check):
+  - All five recommend point 180, a point of the strict front. As the alternatives they name point 225 (the knee, with the least total annualized cost and the least emissions) and point 139 (the least capital).
+  - Every id is written "point N" or "points 180 and 225", in the statements and in the reasons. No reason writes a number other than such ids.
+  - The numbers in the statements are values of the cells they cite, some rounded (13.70 for 13.697 MUSD; 304.74 for 304.739). Among them:
+    - spans as a percentage of a minimum (16.69 %, 11.12 %, 0.63 %);
+    - counts (85 and 49 points, 57 rows);
+    - a Spearman correlation of 1;
+    - the span of purity, written 1.79e-7 or 0.000000179.
+- **What this measures, and what not.** These are five calls on one input, the bench search's front, with the prompt of 3dd75eef. A test's front, or another build's tables, may draw other phrasings. The rehearsal of this evening reaches A3 with the same code (f44200a).
+- **The count of calls.** These five are calls of A3 through the harness, without HYSYS, on machine A. `RULES.md`, section 9 allows "for trying the agents without HYSYS" at most 24 calls of A1 to A4, a call being "one agent call through the harness". So I count them there:
+  - 15 of the 24 are used (10 before), and 9 are left;
+  - the formal live check of A3, called the 11th in the message, would be the 16th;
+  - if development calls are counted apart, a word from the advising session corrects this count;
+  - under "Live model calls" they are numbers 24 to 28.
+- **The message's question: in a try of record, is A3's number of tries (3) a setting that a flag could raise for A3 alone without a change of a frozen file? No.**
+  - The 3 is `MAX_TRIES`, one module constant in `sketch2sim/optim/agents/_harness.py` (line 91). Every agent shares it: in the loop of `run_agent`, and in the line "try n of 3" that the model reads on a refusal.
+  - No flag, workbook row, `AgentContext` field or pin entry reaches it. `AGENT_PIN` holds model, effort, output cap and deadline. At f44200a, `run_search.py` builds every agent's context from the log folder and the live switch alone (line 1569). The fallback's reason is the fixed name `rejected_3`.
+  - So more tries for A3 alone is a code change: a count per agent in `_harness.py` (B-S2's file). If a flag is to carry it, `run_search.py` and record_check's item 1 change too (A-S1's files). At f44200a item 1 refuses any override but `launcher:--run-folder` and `launcher:--seed` (`OWN_OVERRIDES`).
+  - No file is frozen today: the tag `test-freeze` is not set (`git ls-remote --tags origin test-freeze` shows none). After the tag, such a change is a change of test-facing code under FREEZE.md rules 9, 11 and 14. A flag on a test's line would also be a deviation from the literal command (rule 20).
+- **Usage:** 85 % of the week at 13:14 (the advising session's figure); B-S2 has no newer one.
 
 **Fri 4 Dec, about 13:50 UTC: A3'S NUMBER CHECK TIES EACH WRITTEN NUMBER TO A CELL THAT THE SAME STATEMENT CITES, AND AN INTEGER COUNTS AS AN ID ONLY WHERE IT IS WRITTEN AS A POINT'S ID. Built tests first, run on machine A, one review, pushed as 506bd451** (the advising session's message of 13:22; amendment 98, 98.3, item 4, pushed as b6bdd49).
 - **The rule as built.** `a3_tradeoff.text_problems` is called by `check_answer` with each statement's own cites:
@@ -1634,18 +1684,18 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Fri 4 Dec, about 13:50 UTC.** Kept current from amendment 83 on (usage at 85 % of the week at 13:14; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
+**CURRENT STATE, Fri 4 Dec, about 14:10 UTC.** Kept current from amendment 83 on (usage at 85 % of the week at 13:14; from 92 % every session pauses at a step boundary with this block written). The blocks after this one are history.
 - **The hold on pytest of about 09:50 is over:** no marker stood from 13:22 on. Before each pytest run, look at `logs\notes_A` for `HYSYS_IN_USE_*.md`.
 - **Reviews:** until Haochen has answered on the accounts, one review agent for a piece and no more (the message of about 11:48).
-- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 506bd451, A3's number check tied to the statement's own cites (98.3, item 4), with a BUILD REQUEST for the build of 18:00 at the top of this note. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
-- **`C:\work\wt_b-s2_runs`:** detached at e72795e since 09:16:56, clean. Its key file exists (existence only).
-- **Live model calls:** 23. The last is the basis agent's live check at e72795e (09:17:26, `b-s2_basis_6`): accepted on try 1. The agent-check calls of A1 to A4: 10 of the 24.
-- **Tests:** 506bd451's tests ran on machine A before its push (the top of this note). Nothing is owed by test.
-- **Open, each on a word** (nothing more is ordered from B-S2 at 13:50):
-  - from the advising session: its next word; the prompt audit of A3's three new rule lines at a build that holds 506bd451 (49.6, item 3); the live check of A3 on format 2 (the 11th of the 24), now after that audit, at such a build; the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is at the top of this note;
+- **Branch:** `sprint/b-s2-agents`, equal to `origin/sprint/b-s2-agents` after each push (`git log -1` names the head). The newest code commit is 506bd451, A3's number check tied to the statement's own cites (98.3, item 4). It is in build f44200a (amendment 101), so its build request is taken. Before it, acbaa5f6 (the six points of 79.4) is in the night builds e72795e and 9824c1c. No local commit is unpushed and nothing is held. The local branches `sprint/b-s2-a3-format2-held` and `sprint/b-s2-answers-held` are records only; they are never pushed.
+- **`C:\work\wt_b-s2_runs`:** detached at 506bd451 since 13:58:38, clean. Its key file exists (existence only). Run its calls with `python -P`, so that the code comes from it and not from this worktree (the top of this note).
+- **Live model calls:** 28. The last five are A3's development calls at 506bd451 (13:59:37 to 14:07:06, `b-s2_a3dev_506bd451`), each accepted on try 1. The agent-check calls of A1 to A4: 15 of the 24, counting these five, unless the advising session counts development calls apart.
+- **Tests:** 506bd451's tests ran on machine A before its push. Nothing is owed by test.
+- **Open, each on a word** (nothing more is ordered from B-S2 at 14:10):
+  - from the advising session: its next word; whether development calls count among the 24; the prompt audit of A3's three new rule lines, which falls to the prompt reading that Haochen opens on machine C before the tag (101.4, item 2); B-S2's formal live check of A3 on format 2, behind that audit, with the five development calls as the measure in its place (101.4, item 3); the rule that a cited cell of the table 'front' be of a point that the same statement names (a limit of 98.3, item 4, not ordered); A1's slot rule for a column's draw-rate specification: NOT ordered (the message of about 11:52). It is ordered by amendment only if B-S1's measure (89.3, item 6, (m2)) shows that the built case cannot end on purity with reflux ratio. Until then build nothing; the range rule for the order is in the block of about 11:55 near the top of this note;
   - from Haochen: the limit's sentence for `STRUCTURE.md` section 11, which the advising session copies on his word (83.2, item 2); the proposal in section "A1 and a variable that only a constraint opposes", with no code and no prompt change before his word.
 - **Rules now:** no pytest on machine A while any `logs\notes_A\HYSYS_IN_USE_*.md` stands (look at the folder, never at the clock); this stream never starts HYSYS; a push without a test run goes under the block "Pushed without a test run on machine A". From 92 % of the week's usage, pause at a step boundary with this block written.
-- **At the next start:** `git fetch`; read every amendment after 100 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
+- **At the next start:** `git fetch`; read every amendment after 101 and this block; read the clock with a command before writing a time. `git status` must be clean. The top line of this note stays at the very top: B-S1 and C-R read it (61.4, (a)).
 
 **RESTARTED on Thu 3 Dec at about 02:06 UTC** under machine A's new account. The account switched at about 01:00, and the session of the last account is retired. The advising session started this session with the start prompt (`START_PROMPTS.md`, section D, "B-S2"), and gave its word to go on at about 02:05. At the start the folder was clean at c302eea, level with `origin/sprint/b-s2-agents`.
 
@@ -1827,6 +1877,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS26 | The answer to 89.5 from B-S2's code: A1 assumes no fixed pair of the column's specifications; on purity with the distillate rate it offers none (the inactive reflux ratio is switched off in the note, and A1 has no rule for the distillate rate); what A1 would need; amendments 85 to 89 read; the review cap until Haochen answers on the accounts | none (read only, at bdf773f7; no run, no pytest: A-S1's marker stands) | this note: 6791c04a |
 | RS27 | The slot rule for a column's draw rate not ordered (the message of about 11:52); for the order, if it comes: how its range would be set by the reflux ratio's rule, and what else it would touch (`_quantity_and_slot`; E1's write of a specification only as its `GoalValue`) | none (read only; no run, no review, no pytest) | this note: the commit that adds this row |
 | RS28 | A3's number check tied to the statement's own cites (98.3, item 4; the message of 13:22): each number written in a trade-off statement is the value of a cell that the same statement cites; an integer counts as an id only where it is written as a point's id; the reason writes no number but ids; three new rule lines in A3's system prompt (the prompt audit is owed); record_check's recheck fails three of the four stored A3 answers (bare ids); the review's points 1, 3 to 7 fixed, 2 and 8 stated | A3's file 64 passed; B-S2's set 442 passed, 7 skipped; failing first on 9bdc3e79: 26 failed, 38 passed; one review | 506bd451 (code and tests); this note: the commit that adds this row |
+| RS29 | Five development calls of A3 at 506bd451 on the bench search (101.3, item 4; the message of about 13:56): all five accepted on try 1, no refusal, no fallback, so no change of the three prompt lines is proposed; the answer to the message's question on A3's number of tries (no: one module constant for every agent, reached by no flag); amendment 101 recorded; the top line's build request marked as taken | five live calls into `logs\notes_A\b-s2_a3dev_506bd451` (no HYSYS, no pytest, no review); the source folder unchanged (SHA-256 before and after) | this note: the commit that adds this row |
 
 ## Next step
 
@@ -2433,7 +2484,7 @@ None. This stream never starts HYSYS and opens no `.hsc`.
 
 ## Live model calls
 
-Count: **23**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
+Count: **28**. Each line: time (UTC), agent, check folder, call id, tries, outcome.
 
 1. Wed 2 Dec 14:52:03, `L0`, `logs\notes_A\b-s2_L0`, `20261202T145203Z-07278a`, 1 try, accepted (section "L0").
 2. Wed 2 Dec 14:59:24, `A2`, `logs\notes_A\b-s2_a2_1`, `20261202T145924Z-42049d`, 1 try, accepted (section "live_check a2").
@@ -2458,6 +2509,11 @@ Count: **23**. Each line: time (UTC), agent, check folder, call id, tries, outco
 21. Fri 4 Dec 06:57:53, `basis` on `gpt-6.2-astra` (the live check of the once-through tear check ad1ecf2d, build da2e270; the advising session's message of about 06:12, item 3), `logs\notes_A\b-s2_basis_4`, `20261204T065753Z-fd9bdd`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and S8, no waiver.
 22. Fri 4 Dec 07:51:17, `basis` on `gpt-6.2-astra` (the live check of the ranked tear check 8bdf6f2c, build b9885b6; 77.4, item 6; 78.2, item 4), `logs\notes_A\b-s2_basis_5`, `20261204T075117Z-f929d3`, 1 try, accepted; tears 'P-101A/B return to V-101', S11 and 'S_TEE_FROM_C-101A/B', with `tear_cuts_feed` ['TEE_FROM_C-101A/B'].
 23. Fri 4 Dec 09:17:26, `basis` on `gpt-6.2-astra` (the live check of acbaa5f6, the six points of 79.4, build e72795e; 83.2, item 1), `logs\notes_A\b-s2_basis_6`, `20261204T091726Z-6efe7a`, 1 try, accepted; the same tears, and no `tear_cuts_feed`: the tee that the tear alone feeds counts in neither (R1).
+24. Fri 4 Dec 13:59:37, `A3` on `gpt-6.2-astra` (development call 1 of 101.3, item 4, at 506bd451, on the bench search `runs\cs4_agents_220_1`), `logs\notes_A\b-s2_a3dev_506bd451\call_1`, `20261204T135937Z-e4bfcd`, 1 try, accepted (the top of this note). Counted among the 24 agent-check calls: the 11th.
+25. Fri 4 Dec 14:03:19, `A3` on `gpt-6.2-astra` (development call 2, the same), `logs\notes_A\b-s2_a3dev_506bd451\call_2`, `20261204T140319Z-85ba9a`, 1 try, accepted. The 12th of the 24.
+26. Fri 4 Dec 14:04:25, `A3` on `gpt-6.2-astra` (development call 3, the same), `logs\notes_A\b-s2_a3dev_506bd451\call_3`, `20261204T140425Z-39bd7d`, 1 try, accepted. The 13th of the 24.
+27. Fri 4 Dec 14:05:18, `A3` on `gpt-6.2-astra` (development call 4, the same), `logs\notes_A\b-s2_a3dev_506bd451\call_4`, `20261204T140518Z-6d3868`, 1 try, accepted. The 14th of the 24.
+28. Fri 4 Dec 14:06:18, `A3` on `gpt-6.2-astra` (development call 5, the same), `logs\notes_A\b-s2_a3dev_506bd451\call_5`, `20261204T140618Z-df37c4`, 1 try, accepted. The 15th of the 24, unless development calls are counted apart (the top of this note).
 
 ## Proposed PARTS lines
 
@@ -2505,6 +2561,20 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 ## Decisions received
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
+
+- **The advising session's message received at about 13:56 on Fri 4 Dec, and amendment 101 (read on `origin/sprint/dec7` at c4f5f4d3):** received and done.
+  - **The build.** 506bd451 is in build f44200a with A-S3's 23a2eba9, cut at 13:56:34 and pushed by 13:57:04, not at 18:00 (101.1). f44200a is the build for no HYSYS run yet: b19600a stays that build until the suite runner's entry on f44200a and the advising session's two readers are in (101.1, item 4).
+  - **The review's point 2 stands as B-S2's note states it; no rule mark is built into a record.** A run of record is answered and checked at the same build. A stored development record is not rechecked at a later build as evidence (101.3, item 2).
+  - **The review's point 8 is a stated limit:** two values swapped within one statement pass where both cells are cited. Its line for `STRUCTURE.md`, section 11, comes with the pages of the build of 18:00, in the wording of B-S2's note (101.3, item 3).
+  - **Development calls of A3, now** (101.3, item 4). Up to five calls, as in 62.5, item 2, NOT B-S2's formal live check:
+    - at 506bd451 or at the build, on the rows of the bench search `runs\cs4_agents_220_1`, read only (nothing written into its folder);
+    - output into a new folder under `logs\notes_A\`; no HYSYS and no pytest; the marker folder looked at first;
+    - if the audit changes the prompt's text, nothing of them is kept as evidence;
+    - report per call the try on which the answer was accepted, or the fallback, and each refusal's message as the model read it;
+    - if two or more of the five need more than one try, or any ends in the fallback, propose ONE change of the three prompt lines and say so before building it.
+    - **Done:** the block at the top of this note.
+  - **The audit.** The audit of A3's changed system prompt, of A4's changed line and of A3's user message falls to the prompt reading that Haochen opens on machine C before the tag. The advising session keeps the list (101.4, item 2). B-S2's formal live check of A3 stays open behind that audit, with these development calls as the measure in its place (101.4, item 3).
+  - **One question, one line:** in a try of record, is A3's number of tries (3) a setting that a flag could raise for A3 alone without a change of a frozen file? Nothing is decided on it before the result of the calls. **Answered at the top of this note: no.**
 
 - **The advising session's message received at 13:22 on Fri 4 Dec, and amendment 98, 98.3, item 4 (pushed as b6bdd49; amendments 90 to 100 read on `origin/sprint/dec7` at b1424778):** received and done.
   - The order: A3's number check must tie each written number to a cell that the same statement cites, ids aside. An integer counts as an id only where it is written as a point's id.
