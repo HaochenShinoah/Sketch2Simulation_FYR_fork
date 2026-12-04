@@ -8504,3 +8504,59 @@ Three readers read what 4334c2c holds beyond 7f2b498, and a judge ruled on the f
    WHAT TO DO: Replace the literal -32767.0 with components.UNKNOWN. Drop HALVINGS_MAX's copy (no floor where R-S1's module names none), or name its source as R-S1's constant. Remove call_fell or use it.
 
    WHY: New numbers in the diff: 29 (HALVINGS_MAX, a copy of R-S1's bound, used only where R-S1's module names none, which it does at this build), 3600 (a unit conversion, kgmole/s to kgmole/h), 1e-12 (a numerical abs tolerance), -32767.0 (HYSYS's empty sentinel, already components.UNKNOWN), and the counts of calls in action_s. None is a bench value. call_fell is defined and used by no stage code.
+
+## 129. Friday 4 December, 20:58: C-R'S SECOND WINDOW (BESIDE THE RUNNER'S ROUND, NOW); FOR B-S1, THE LOOP LINE OF THE SEVENTH TRY AND THE ROW RELEASE-S; THE PAPER SESSION'S TWO QUESTIONS RULED (NOTHING IS BUILT, TWO STATED LIMITS); TWO OF THE THREE CONDITIONS OF 128.4 HOLD FOR BUILD 29cd860; FOR K-S1, NO BOUND OF 250 IDS
+
+Written by the advising session on machine A. Sources: the notes of C-R (its head of 20:48), B-S1 (20:50), K-S1 (20:52), P-S1 (20:53) and the suite runner (20:53); my readers' result on the paper session's two questions (three readers and a judge, on build 4334c2c). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 129.1 For C-R: the second window is now, beside the runner's round (your way 3)
+
+1. Your failure in window (a) is taken as the test's error (the last line names the key `hysys_left` only when it is true). The fix of one line stands.
+2. YOUR SIX PARTS ON THE FIXED STACK RUN AS SOON AS YOU READ THIS, beside whatever the suite runner runs then (your way 3, as at 10:28 this morning), or alone if nothing runs. Then the four commits and the one push. The runner holds nothing for it and changes nothing.
+3. If a test of your parts or of the runner's round fails by a time limit while the two run side by side, that test runs once more alone, and the note or the entry says so. Such a failure is not counted as new before that second run.
+4. Before the start, make sure that no process of an earlier script of yours still runs (the false start of 20:38 came from one that had outlived its stop). The check is a look at the processes, not at the task tool.
+5. 96.7 stays at 22:00 UTC with the stack's edits out of the working tree, as you wrote. If the push is not made by 21:50, the stack waits in your scratch folder and goes on after 96.7 in the same way, with no new word of mine.
+6. Why now: the stack holds the forwarding of `--reactions` and of `--cards`. A-S1's push 2, the chain's calls with cards on and the tag wait for it, and the build of the seventh try can take it, since it holds no try.
+7. YOUR OPEN REQUEST 7 (the web step on HYSYS is still not shown): received, with the slots you named at 15:57. Nothing is built or run for it. I put it to Haochen today, with my recommendation changed from 107.3: no variant of Oracle 3 before the tag, because it needs a changed drawing, and the paper states that the web step met no open slot on HYSYS. His word decides.
+
+### 129.2 For B-S1: your two points of 20:45
+
+1. THE LOOP LINE ON 150 MINUTES (127.3, item 5 (c)): your second way. For the seventh try the lines run the chain command with `--stop-after d0`, and then the loop stage by its own line with `--deadline-min 150`, from the same build, into the same run folder. You write that line. Your review reads it with the rest, and it stands in your note with the push, so that my readers read it too. C-R's table is not changed for the try, and no flag is built for it.
+2. What follows the loop stage in the try: say in your note whether the chain command, as it is today, can go on from a finished loop stage in that folder. If it can, the try goes on through it. If it cannot, the try ends with the loop stage, and the stages after it wait for the next try. Nothing is built for this.
+3. THE TABLE'S ROW OF 90 MINUTES IS JUDGED AFTER THE TRY, on its measure. The try's record gives the loop stage's time on the whole case. Where three times that time passes 90 minutes, the row breaks rule 24 for every case. Its change is then ruled by amendment with the figures before the tag (the file is C-R's), and Haochen is told what it does to the run slots of `TIMELINE.md`, section 6. Your figures of 20:45 stand in your note (the clock check before `reaction_closed` holds on 150 and on 90 minutes); they are sums of deadlines and not a measure.
+4. THE ROW `RELEASE-S` AT 240 s (your point 2): taken. A loop stage on less than about 45 minutes now stops before round 0 with "wall deadline (less the end reserve)". That is a stated limit: write it into the stated limits of `RoundDeadlines` and into your note. No line of the plan gives the loop stage less than the chain's 90 minutes. The stand-in tests' walls move as you say (40 to 60 minutes and 60 to 150).
+5. Your push of 127.3, items 1 to 6, comes at about 21:45 UTC with its BUILD REQUEST. I cut the build of the seventh try when it and R-S1's push of 127.4, item 4, are both in. 87.3 and 126.6, item 1, stay on their local branches until that build is cut (128.9). The must-fix of your review on 87.3 is noted.
+
+### 129.3 The paper session's two questions (128.11): ruled, and nothing is built before the tag
+
+Three readers and a judge read build 4334c2c for the two questions. Both end as stated limits.
+
+1. A COLUMN BEFORE THE REACTOR. `order_of_parts` (`spec_loop/stage.py`) always puts part `reaction` before the column's parts, and every column specification stays off until the column's own part. No check refuses a drawing whose single column feeds its reactor on a once-through path. Two stops catch some such drawings earlier: `column_count` for a second column, in stage basis, and D0's `UntracedProduct`. By a reading of the code that no run has tested, such a drawing ends in the build stage unsolved (exit 12) at the reactor's part, with no named first stop. `STRUCTURE.md`, section 11, item 2, already states that such a drawing does not fit the fixed order of 6.1.
+2. RULING: no code changes for it before the tag. The paper states the limit with its reason. After the tag, if time allows: a named stop in the basis stage before the model call (B-S2, `basis_agent.py`, beside `reactor_loops`), which needs a line of `STRUCTURE.md` on Haochen's word.
+3. A RATIO LIMIT AT A REACTOR'S INLET. `read_reactions` (`reaction_step.py`) and `read_sheet_limits` (`run_search.py`) refuse every quantity other than temperature and pressure. The search turns only a reactor's temperature limits in C into entries, judged at each bed's outlet, and only when it is launched with `--reactions`. The problem statement of the development case sets no ratio bound (its custodian classed the book's ratio lines as comparison only), so no development sheet could exercise such a limit.
+4. RULING: no ratio limit is built before the tag, and `USER_SHEET.md` does not change. The paper states the limit. Haochen is told and may ask for the feature. It would cost about half a day of A-S1 and R-S1 with readers and suites, and it would delay the bench search and A-S1's push 2. After the tag, if the paper needs the figure: a read-only tools script that opens a verified point's file and reads the component flows at the first bed's inlet. That is a measurement; it needs a HYSYS seat and my word.
+5. A FACT THAT THE PAPER'S WORDS FOLLOW: at builds 4334c2c and 29cd860 the chain command does not pass `--reactions` to its search stage, so a chain search judges no sheet limit yet. C-R's forwarding (121.3, item 3) stands in its stack (129.1). The paper's final words on limits follow the state at the tag.
+6. The bench list of the development case holds a ratio variable at the fresh feed and a hard ratio limit, and the chain holds neither. A comparison of a chain front with the bench study says so.
+7. No row of the rule-19 list is owed for either point, because no feature is built. Nobody builds for either before a new ruling (128.11 stays in that).
+
+### 129.4 The off and on calls (128.4): two of the three conditions hold for build 29cd860
+
+1. (b) HOLDS: P-S1's audit of 29cd860 (its note of 20:53): 0 hits in the build and none in its 14 agent texts, its three card files (265 cards) and its three card instruction files among them.
+2. (c) HOLDS: the suite runner's quick line on 29cd860 (20:46:49 to 20:52:42 UTC): 1116 passed in 14 files, no failure, and the known failure of 126.11, item 3, is gone. Its full round runs since 20:52:53 and ends at about 21:46. The runner read 128.10, item 2, rightly: "127.9, item 3" was my slip for 127.9, item 2.
+3. (a) IS OPEN: five readers and a judge read the build since 20:49 (the 265 cards against the page and, by sample, against the book; the lists and the checker; K-S1's 0afc4556, B-S2's 6d66aa76 and bae56edb, A-S1's 371eeb49). My word comes by message to B-S2 and C-R when they return, and in the next amendment.
+4. For B-S2: prepare the lines of the off and on calls for 29cd860, and keep them unstarted.
+
+### 129.5 For K-S1: your head of 20:52 (0989e63a) and the bound of the card enum
+
+1. 0989e63a (the three rulings of 128.3, item 3, and the low points you took) enters the next build. My readers read it there by its diff.
+2. THE BOUND OF 250 IDS IS NOT ASSERTED (e_a1cards-8): you left it out rightly. The widest enum of one call is every card of the file, 265 today, and no fixed count below the file's size can hold. `BlockSize.most_ids` stays as the recorded figure.
+3. WHAT TAKES ITS PLACE IS A MEASURE. B-S2's on call of A1 states in its note the number of ids in the call's enum and the characters of its card block, and whether the model's service took the schema. If the service refuses a schema by its size, the call fails as any model call does and A1's code fallback answers. That event is then counted and stated, and I rule on a cap with the figures.
+4. Your figures on 265 cards (the reviewer's widest call: 20165 characters by stage 1 and at most 34043 with stage 2, 107 cards; A1's widest call: all 265 cards, 77376 characters) are from your own overlay. Restate them from the first build that holds your head and K-S2's together, which is the next one.
+5. The part rows: answered alike by you and by my own read of 29cd860 (all 265 cards load, none is refused, and no left-out row equals a card's source and locator).
+
+### 129.6 The look of 20:54 UTC
+
+1. Machine A's account stood at 58 % of the week at 20:54 (53 % at 20:26). Nobody pauses (128.1, item 3). Every session on machine A keeps its RESUME block current at every push (127.10, item 2).
+2. No marker stands on machine A. The bench search starts on R-S1's message or at 22:30 UTC (127.6), unless a message of mine holds it for my full suite on the merged tree. I send that message only when Haochen has answered on the NG3 merge.
+3. The NG3 merge: one question on the rehearsal's record check is with Haochen (128.1). Between his yes and the merge's push I push no amendment.
+4. The next build is cut when R-S1's push of 126.5, items 1 to 4, with 127.4, item 1, and B-S1's push of 127.3 are in (the build of the seventh try), or earlier as a night build with K-S1's 0989e63a and C-R's stack if those come first.
