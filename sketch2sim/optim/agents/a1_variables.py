@@ -57,7 +57,7 @@ closed menu (amendment 6, decision 11).
   come after them in the user prompt, under their own heading, for context only, and
   ``instructions/a1_cards.md`` follows the instructions in the system prompt. Where a card
   is shown, each variable of a per-call schema carries the required field ``cards``, an enum
-  of every id shown (as a row or in the block). A1's cards stay in its answer (the call
+  of the retrieval's ids (``retrieval.ids``). A1's cards stay in its answer (the call
   record), never in ``variables.json``: ``handbook_row``, the checks and the fallback do not
   change. ``a1_input.json`` gets ``handbook_cards_sha256`` and ``handbook_embedding_model``,
   only when on. A failed retrieval, or an exception of what follows it, gives the call with
@@ -1199,7 +1199,8 @@ def card_call(
 ) -> A1Call:
     """The call of A1 with its cards on (the page, section 5, step 2, with the words of amendment
     123): one query per pair of unit kind and slot, with the HYSYS type of the slot's equipment;
-    the tool's other cards as the related block; the enum of a variable's cards is every id shown.
+    the tool's other cards as the related block; the enum of a variable's cards is the retrieval's
+    ids (``retrieval.ids``).
 
     K-S1's tool is imported here, only when on. Everything after the card lines is in this
     function's own try (amendment 123, 123.3, item (b)): on any exception the call runs with no
@@ -1258,14 +1259,14 @@ def propose(
     if input_path.exists():
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
     data = build_input(inputs, slots, rows, answers)
+    for forbidden in DROPPED_FROM_SKELETON:  # before any retrieval: a refused input asks none
+        if _has_key(data, forbidden):
+            raise A1InputError(f"the prompt input holds the key {forbidden!r}")
     if cards_on(ctx, CARD_SWITCH):
         call = card_call(ctx, inputs, slots, rows, data)
     else:
         call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(slots))
-    data = call.data
-    for forbidden in DROPPED_FROM_SKELETON:
-        if _has_key(data, forbidden):
-            raise A1InputError(f"the prompt input holds the key {forbidden!r}")
+    data = call.data  # the two card keys, only when on (none of them is refused)
     log_dir.mkdir(parents=True, exist_ok=True)
     input_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     held_by_fallback: list[str] = []

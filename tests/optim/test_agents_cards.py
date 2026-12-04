@@ -343,6 +343,27 @@ def test_a_failed_retrieval_is_recorded_beside_book(log_dir):
     assert "service" not in json.dumps(rec["retrievals"]) and out.source == "llm"
 
 
+NOT_READ = [("missing", "FileNotFoundError"), ("not_utf8", "UnicodeDecodeError")]
+"""A card instruction file that does not read: held out by a build (missing), or saved in another
+encoding (the review of 528d8485, finding 2), with the class of the error that its read raises."""
+
+
+def card_lines_that_do_not_read(tmp_path, how):
+    path = tmp_path / f"{how}.md"
+    if how == "not_utf8":
+        path.write_bytes("## Handbook cards\n\nA rule of d\u00e9sign.\n".encode("latin-1"))
+    return path
+
+
+@pytest.mark.parametrize("how", [how for how, _ in NOT_READ])
+def test_card_lines_that_do_not_read_give_the_instruction_text_alone(tmp_path, how):
+    path = card_lines_that_do_not_read(tmp_path, how)
+    assert h.with_card_lines_where_read("The instructions.\n", path) == "The instructions.\n"
+    good = tmp_path / "good.md"
+    good.write_text("## Handbook cards\n", encoding="utf-8")
+    assert h.with_card_lines_where_read("The instructions.\n", good) == "The instructions.\n\n## Handbook cards\n"
+
+
 def test_the_failed_retrieval_takes_an_exception_or_its_class_name():
     assert h.failed_retrieval(Boom("x"), 3) == h.failed_retrieval("Boom", 3)
     assert h.failed_retrieval(KeyError("card_id"), 0).by_query == () and h.failed_retrieval("X", 1).by_query == ((),)
@@ -1199,16 +1220,17 @@ def test_the_reviewer_command_takes_its_switch_and_runs_with_cards_on(tmp_path, 
 
 
 @pytest.mark.usefixtures("tool_module")
-def test_a_card_lines_file_that_does_not_read_runs_the_review_as_a_failed_retrieval(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_review_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
     """A build may hold a card instruction file out (the page, section 6, item 6): the call runs with
     the instructions alone, no card block and no field cards, and asks no retrieval."""
-    monkeypatch.setattr(rv, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+    monkeypatch.setattr(rv, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
     run, fake, result, tool = run_review_on(tmp_path, tr.GOOD)
     assert result.exit_code == 0 and result.outcome.source == "llm" and tool.calls == []
     _, off, _ = tr.review(tmp_path / "off", tr.GOOD)
     assert [fake.calls[0][k] for k in ("system_prompt", "user_prompt")] == [off.calls[0][k] for k in ("system_prompt", "user_prompt")]
     assert fake.calls[0]["json_schema"] == rv.SCHEMA
-    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record("FileNotFoundError")
+    assert _record_of(run / "agents", "reviewer")["retrievals"] == failed_record(error)
 
 
 def test_a1s_module_that_does_not_import_gives_no_type(tmp_path, monkeypatch):
@@ -1250,15 +1272,16 @@ def test_the_retrievals_time_comes_out_of_the_basis_budget(tmp_path, monkeypatch
     assert _record_of(folder / "agents", "basis")["budget"] == {"budget_s": ba.BASIS_BUDGET_S - 300.0, "stopped": False}
 
 
-def test_a_card_lines_file_that_does_not_read_runs_the_basis_call_as_a_failed_retrieval(tmp_path, monkeypatch):
-    monkeypatch.setattr(ba, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_basis_call_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
+    monkeypatch.setattr(ba, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
     folder, fake, result, tool = run_basis_on(tmp_path, tb.GOOD)
     assert result.exit_code == 0, result
     assert tool.calls == []  # the card lines are read first: no retrieval
     _, off, _ = tb.run(tmp_path / "off", tb.GOOD)
     for key in ("system_prompt", "user_prompt", "json_schema"):
         assert fake.calls[0][key] == off.calls[0][key], key
-    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record("FileNotFoundError")
+    assert _record_of(folder / "agents", "basis")["retrievals"] == failed_record(error)
 
 
 # -- step 2: A1's cards (the page, section 5, step 2, with the words of amendment 123) --------------
@@ -1356,6 +1379,7 @@ def test_a1s_card_lines_follow_its_instructions_and_never_cite_a_book(tmp_path):
     assert "DEFAULT handbook rule" in text and "named only by its card_id" in text
     assert "each variable's `cards`" in text and "handbook_row" in text
     assert "never cite a book or a page" in text
+    assert "from the ids that the schema lists" in text and "never in the justification" in text  # the review of 528d8485
     assert not any(ch.isdigit() for ch in text)
 
 
@@ -1391,6 +1415,44 @@ def test_a1s_answer_keeps_the_cards_it_names_and_variables_json_holds_none(tmp_p
 def test_no_a1_answer_is_refused_for_the_cards_it_names_or_leaves_out(tmp_path, named):
     result, fake, _ = run_a1_on(tmp_path, a1_on_answer(named))
     assert result.outcome.source == "llm" and len(fake.calls) == 1
+
+
+@pytest.mark.usefixtures("tool_module")
+def test_an_id_that_the_schema_does_not_list_is_the_schemas_refusal_never_a1s(tmp_path):
+    """a1_cards.md: no answer is refused for which of the listed card_ids it names or leaves out. An
+    id that the schema does not list, or a variable without the field, is refused by the schema
+    check (the strict mode makes both impossible), never by check_answer (the review of 528d8485)."""
+    _, fake, _ = run_a1_on(tmp_path, a1_on_answer())
+    schema = fake.calls[0]["json_schema"]
+    assert h.schema_problems(a1_on_answer({"HX1_T": list(A1_IDS)}), schema) == []
+    assert h.schema_problems(a1_on_answer({"HX1_T": ["NOT-LISTED"]}), schema)
+    assert h.schema_problems(ta.good_answer(), schema)  # no field cards
+
+
+@pytest.mark.usefixtures("tool_module")  # the tool imports: the retrieval would be asked
+def test_a_refused_a1_input_asks_no_retrieval(tmp_path):
+    """The refusal of a key that A1 never sends comes before any retrieval, with the switch on as
+    off (the review of 528d8485, finding 1): nothing is asked and a1_input.json is not written."""
+    tool = a1_stand_in()
+    log_dir = tmp_path / "run" / "agents"
+    ctx = AgentContext(log_dir=log_dir, call=ScriptedModel(a1_on_answer()), cards=frozenset({"a1"}), handbook=tool)
+    with pytest.raises(a1.A1InputError, match="the prompt input holds the key 'upper'"):
+        a1.propose(a1_inputs(tmp_path), ctx, reader=None, handbook=ta.ROWS, answers={"upper": "made up"})
+    assert tool.calls == [] and not (log_dir / a1.INPUT_FILE).exists()
+
+
+def test_a_card_whose_id_is_a_row_not_shown_stays_in_the_block_and_the_enum(tmp_path, tool_module):
+    """Only the rows shown leave the block: a card whose id is a row of the table that fits no slot
+    of the case (T-SPAN of A1's tests) is a card of the block like any other."""
+    span = ("T-SPAN", "heater", "outlet_temperature", "A made-up rule that is a row of the table not shown.")
+    cards = {**A1_CARDS, "outlet_temperature": (*A1_CARDS["outlet_temperature"], span)}
+    _, fake, tool = run_a1_on(tmp_path, a1_on_answer(), handbook=a1_stand_in(cards))
+    block, related = tool_module.block_without(tool.returned[0], A1_ROWS_SHOWN)
+    assert "T-SPAN" in related and "T-SPAN" in tool.returned[0].ids
+    prompt = fake.calls[0]["user_prompt"]
+    assert block in prompt and '"row_id": "T-SPAN"' not in prompt  # a card of the block, no row shown
+    item = fake.calls[0]["json_schema"]["properties"]["variables"]["items"]
+    assert "T-SPAN" in item["properties"]["cards"]["items"]["enum"]
 
 
 @pytest.mark.usefixtures("tool_module")
@@ -1464,14 +1526,15 @@ def test_an_exception_after_the_retrieval_runs_the_a1_call_with_no_card(tmp_path
 
 
 @pytest.mark.usefixtures("tool_module")
-def test_a_card_lines_file_that_does_not_read_runs_the_a1_call_as_a_failed_retrieval(tmp_path, monkeypatch):
-    monkeypatch.setattr(a1, "CARD_INSTRUCTIONS", tmp_path / "held_out.md")
+@pytest.mark.parametrize(("how", "error"), NOT_READ)
+def test_a_card_lines_file_that_does_not_read_runs_the_a1_call_as_a_failed_retrieval(tmp_path, monkeypatch, how, error):
+    monkeypatch.setattr(a1, "CARD_INSTRUCTIONS", card_lines_that_do_not_read(tmp_path, how))
     result, fake, tool = run_a1_on(tmp_path, ta.good_answer())
     assert result.outcome.source == "llm" and tool.calls == []  # the card lines are read first: no retrieval
     _, off = run_a1_off(tmp_path / "off", ta.good_answer())
     for key in ("system_prompt", "user_prompt", "json_schema"):
         assert fake.calls[0][key] == off.calls[0][key], key
-    assert _record_of(tmp_path / "run" / "agents", "A1")["retrievals"] == failed_record("FileNotFoundError")
+    assert _record_of(tmp_path / "run" / "agents", "A1")["retrievals"] == failed_record(error)
 
 
 def _a1_check_argv(tmp_path) -> list[str]:

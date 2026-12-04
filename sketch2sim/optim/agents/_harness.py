@@ -806,10 +806,12 @@ def with_card_lines(system_prompt: str, path: Path) -> str:
 def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
     """The system prompt of an on call that ends as a failed retrieval: with the card lines where
     their file reads, else the instruction text alone. A build may hold a card instruction file
-    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run."""
+    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run: a
+    file that is missing or cannot be read (``OSError``), or that is not UTF-8
+    (``UnicodeDecodeError``, a ``ValueError``), gives the instruction text alone."""
     try:
         return with_card_lines(system_prompt, path)
-    except OSError:
+    except (OSError, ValueError):
         return system_prompt
 
 
