@@ -676,12 +676,14 @@ def test_the_reaction_and_recycle_pass_tests_read_r_s1s_words():
     assert not fr.pass_reaction(_rs1_reaction(error={"class": "Stop", "text": "x"}))[0]
     # the words read before: a flat result whose beds read outlet_known
     assert not fr.pass_reaction({"beds": [{"outlet_known": True}], "met": True})[0]
-    # part 6 reads each bed's own sizing; part 9 the end snapshot alone
+    # part 6 reads each bed's own sizing; part 9 as part 2 since amendment 85, 85.3,
+    # (r5): at least one bed, none unsolved, and met
     assert fr.pass_reaction(_rs1_reaction(sizings_met=True), part="reaction_resize")[0]
     assert not fr.pass_reaction(
         _rs1_reaction(sizings_met=False), part="reaction_resize"
     )[0]
-    assert fr.pass_reaction(_rs1_reaction([]), part="reaction_closed")[0]
+    assert not fr.pass_reaction(_rs1_reaction([]), part="reaction_closed")[0]
+    assert fr.pass_reaction(good, part="reaction_closed")[0]
     with pytest.raises(ValueError):
         fr.pass_reaction(good, part="recycle:RCY-2")
     # a Recycle and every Recycle closed before it converged; every column converged

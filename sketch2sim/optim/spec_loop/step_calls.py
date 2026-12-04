@@ -436,9 +436,10 @@ def step_ok(
       known) and the result's ``met`` true.
     - ``reaction_resize`` (part 6): every bed ``solved`` and the result's
       ``sizings_met`` true (each bed's own sizing met).
-    - ``reaction_closed`` (part 9): the result's ``met`` true (its end snapshot). The
-      column and the Recycles that part 9 also reads are not in this record: the
-      stage reads them.
+    - ``reaction_closed`` (part 9): at least one bed (the part stands in the order only
+      where D0's record names a reactor's bed), every bed ``solved`` and the result's
+      ``met`` true (its end snapshot; amendment 85, 85.3, (r5)). The column and the
+      Recycles that part 9 also reads are not in this record: the stage reads them.
     - ``recycle:<id>`` (parts 5 and 8): the record is of this Recycle, its ``state``
       reads ``converged``, so does each Recycle in ``closed`` (from ``others``), and
       every column of ``columns_converged`` is converged.
@@ -461,6 +462,56 @@ def step_ok(
     return _recycle_ok(part, uid, inner, error, result, closed)
 
 
+def _off_after_pass(passes: Any) -> set[str]:
+    """The names of the beds that R-S1's last pass of mode ``closed_loop`` names off
+    their band (``passes[-1]["off"]``: neither met nor in the band and reacting, as the
+    snapshot after the pass reads them); empty where the result holds no pass."""
+    if (
+        isinstance(passes, str | bytes)
+        or not isinstance(passes, Sequence)
+        or not passes
+    ):
+        return set()
+    last = passes[-1]
+    off = last.get("off") if isinstance(last, Mapping) else None
+    if isinstance(off, str | bytes) or not isinstance(off, Sequence):
+        return set()
+    return {str(name) for name in off}
+
+
+def beds_off_band(
+    part: str, beds: Sequence[Any], passes: Any = None
+) -> list[dict[str, Any]]:
+    """The beds of a reaction step's result that are not in their band (amendment 85,
+    85.3, (r4)), each with its search's end, the reason R-S1 names (``short_of_band``),
+    its conversion and whether R-S1's last pass names it off its band
+    (``off_after_pass``): in every reaction part a bed met by a rule other than "in its
+    band" (met with a reason, short of its band); in part ``reaction_resize`` also each
+    bed that the last pass leaves off its band (``passes``, R-S1's list of the result's
+    passes), met or not, whatever its sizing's search read. So no bed met short of its
+    band, or left off it after the pass, stays hidden in the step's own record."""
+    off = _off_after_pass(passes)
+    shown = []
+    for bed in beds:
+        if not isinstance(bed, Mapping):
+            continue
+        short = bed.get("short_of_band")
+        met_short = bed.get("met") is True and short not in (None, "", False)
+        after = bed.get("name") is not None and str(bed.get("name")) in off
+        if met_short or (part == "reaction_resize" and after):
+            shown.append(
+                {
+                    "bed": bed.get("name"),
+                    "met": bed.get("met"),
+                    "search_end": bed.get("search_end"),
+                    "reason": short,
+                    "conversion": bed.get("conversion"),
+                    "off_after_pass": after,
+                }
+            )
+    return shown
+
+
 def _reaction_ok(
     part: str, error: str | None, result: Mapping[str, Any]
 ) -> tuple[bool, dict[str, Any]]:
@@ -479,14 +530,15 @@ def _reaction_ok(
         "beds": len(beds),
         "unsolved": unsolved,
         "met": result.get("met"),
+        "beds_off_band": beds_off_band(part, beds, result.get("passes")),
     }
     clean = error is None and bool(result)
     if part == "reaction_resize":
         detail["sizings_met"] = result.get("sizings_met")
         ok = clean and bool(beds) and not unsolved and result.get("sizings_met") is True
-    elif part == "reaction_closed":
-        ok = clean and result.get("met") is True
     else:
+        # parts 2 and 9 alike: at least one bed, none unsolved, and met (part 9 since
+        # amendment 85, 85.3, (r5))
         ok = clean and bool(beds) and not unsolved and result.get("met") is True
     return ok, detail
 

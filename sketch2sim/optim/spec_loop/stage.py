@@ -68,9 +68,12 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    once the start pair has solved), passed when :func:`.column_step.column_state` reads
    it converged with the final pair active; in the long order ``column_start`` runs the
    start half alone (passed converged on its pair:
-   :func:`.free_rounds.pass_column_start`) and ``column_final`` the final half on the
-   start half's last parameters (passed as ``column``). ``open_loop`` has no action and passes when the
-   status reads solved with every Recycle ignored. A part ``recycle:<id>`` closes its
+   :func:`.free_rounds.pass_column_start`) and ``column_final`` the final half where
+   the column reads converged and both halves where it has not (amendment 89, 89.3,
+   item 1), on the parameters of the start half's call that the column stands on, the
+   rule's own for both halves (:func:`half_by_state`; passed as ``column``).
+   ``open_loop`` has no action and passes when the status reads solved with every
+   Recycle ignored. A part ``recycle:<id>`` closes its
    Recycle (R-S1's ``close`` with its cap row) and passes when HYSYS reads it and each
    Recycle closed before it converged and the column converged (the state as read
    after any action: a write or a cap closes a loop too; the step's own verdict,
@@ -1350,17 +1353,51 @@ def keys_of(
     return component, heavier[0][1]
 
 
+HALF_LEFT_OUT = (
+    "final where the column reads converged on a pair that holds the purity, else"
+    " both; the result's half_by_default names the half that ran"
+)
+"""What a call of step ``column`` that names no ``half`` runs from ``column_final`` on
+(amendment 88, 88.3; :func:`half_by_state`)."""
+
+
+def half_by_state(state: Mapping[str, Any], part: str, *, rule: bool = False) -> str:
+    """The half of a call of step ``column`` from ``column_final`` on, where the call
+    names none or is the rule's own, by the column's ``state`` (``column_step``'s
+    ``column_state``): the final half alone where the column reads converged on a pair
+    that holds the purity, both halves where it reads otherwise, so that no call
+    throws away a converged final column or switches one that has not converged
+    (amendment 88, 88.3; amendment 89, 89.3, item 1). The rule's own call in
+    ``column_final`` (its fixed action, the fixed menu's reset and run and its raise),
+    which moves a converged column on from its start pair, takes the final half
+    wherever the column reads converged and both where it has not (Question A of
+    request 15, ruled yes by 89.3, item 1)."""
+    if state.get("converged") is not True:
+        return "both"
+    if rule and part == "column_final":
+        return "final"
+    return "final" if state.get("final_pair_active") is True else "both"
+
+
 HALF_HELP = {
     "start": "puts the column on the start pair and the start goals of this call,"
     " clears the column's estimates and runs it: a way back to an easy pair",
     "final": "switches the column to the final pair from where it stands: first at the"
-    " purity that the converged column reads, then in steps to the sheet's purity, each"
-    " run from the last converged state; a step that does not converge stops the call"
+    " purity it starts from (the purity read at the converged start or, where that read"
+    " is not known or differs from the product stream's fraction, that fraction; where"
+    f" neither is known the call stops as {column_step.RAMP_NO_START}), then in steps"
+    " to the sheet's purity, each run from the last converged state; a step that"
+    " does not converge stops the call"
     f" as {column_step.RAMP_STOPPED}, the column set back on its last converged state"
     " and run once more; the result says whether it converged there; the final"
     " pair's other specification keeps the goal that the start half gave it; the"
-    " result's ramp shows the purity read at the converged start (from) and the"
-    " goals planned for its steps (goals), or why it made none (skipped)",
+    " result's ramp shows the purity it started from (from) and the goals planned for"
+    " its steps (goals), or why it made none (skipped: the column stands on a pair with"
+    " the purity at the sheet's goal already); on a column that has not converged the"
+    " call is refused as"
+    f" {column_step.FINAL_ON_UNCONVERGED}: call both; where a step's set back does not"
+    " converge either, the stop says case_changed and the case goes back to the part's"
+    " checkpoint",
     "both": "puts the column on the start pair and the start goals of this call, clears"
     " the column's estimates, runs it and, once it has converged, switches it to the"
     " final pair as final does: a way back to an easy pair that ends on the final pair;"
@@ -1377,8 +1414,9 @@ def column_halves_offered(order: Sequence[str]) -> dict[str, tuple[str, ...]]:
     (``STRUCTURE.md`` 6.1 and 6.3): ``column_start`` its start half; each later part
     before ``column_final`` the start half too, since the column stands on its start
     pair until then; ``column_final`` and each part after it ``both`` and the final
-    half, ``both`` first: a call that names no half runs both (amendment 82, 82.4,
-    (p4)). So wherever the
+    half, ``both`` first: a call that names no half runs the final half alone where the
+    column reads converged on a pair that holds the purity, and both otherwise
+    (amendment 88, 88.3; :func:`half_by_state`). So wherever the
     column can stop converging after ``column_start``, a call can put it back on an easy
     pair (amendment 76, 76.4, item 2 (b)). From ``column_final`` on that way back is
     ``both``, which ends on the final pair, and never the start half alone: the parts
@@ -2548,13 +2586,24 @@ def run_loop_stage(
         estimates = {uid: step_calls.COLD_SEED_ANSWER for uid in plan.places}
         seeded: dict[str, Any] = {}  # round 0's last seed: its record and reset count
         start_call: dict[str, Any] = {}  # the last call of the column's start half
+        # the start half's call that the last checkpoint saved: where a reset has come
+        # since the last call, the column stands as this one left it (the review of the
+        # 88.3/89.3 piece, should-fix 2)
+        kept_call: dict[str, Any] = {}
         # the column step's first named stop in each part: an unsolved run's result
         # keeps the one of the part where the run ended, though it ended on another
         # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
         first_column_stops: dict[str, dict[str, Any]] = {}
+        # each reaction part's beds off their band at its last pass test, for
+        # loop_result.json, so that the report states them (amendment 85, 85.3, (r4))
+        beds_off_band: dict[str, list[dict[str, Any]]] = {}
 
         def note_column_stop(error: Any, part: str) -> None:
-            if isinstance(error, Mapping) and error.get("class") == "stop":
+            # a named stop, or a refusal by name (amendment 85, 85.3, (r1))
+            if isinstance(error, Mapping) and (
+                error.get("class") == "stop"
+                or (error.get("class") == "refused" and error.get("code"))
+            ):
                 first_column_stops.setdefault(
                     part,
                     {"code": error.get("code"), "part": part, "round": rounds.round_},
@@ -2836,12 +2885,6 @@ def run_loop_stage(
                 # round)
                 by_rule = rounds.calling.get("by") in ("rule", "fallback")
                 call_id = rounds.calling.get("call_id")
-                # part column_final runs on what this call gives while the column stands
-                # on its start pair (start_params); half both puts it there too
-                if half in ("start", "both"):
-                    start_call.update(
-                        params=dict(params), pair=list(params.get("start_pair") or [])
-                    )
                 record = column_step.run(
                     door,
                     session,
@@ -2884,8 +2927,34 @@ def run_loop_stage(
                     # the ramp of the purity goal makes each step only where the time
                     # left before the free rounds' deadline holds it (80.3, item 3)
                     time_left=lambda: rounds.deadline_at - rounds.clock(),
+                    # where the ramp starts when the purity's read is not known or
+                    # differs from the product stream's (amendment 85, 85.3, (r2))
+                    product_fraction=lambda: read_feed(
+                        lookup, product_stream, component, case.component_order
+                    )[1],
                 )
                 error = record.get("error")
+                refused = isinstance(error, Mapping) and error.get("class") == "refused"
+                if half in ("start", "both") and not refused:
+                    # the start half's last call (a refused one wrote nothing): what it
+                    # gave, who gave it, whether its start half converged and the
+                    # resets before it; part column_final's rule takes it while the
+                    # column stands as it left it (start_params; the review of the
+                    # 88.3/89.3 piece, must-fix 1 and should-fix 2)
+                    result = record.get("result") or {}
+                    converged = (
+                        record.get("ok") is True
+                        if half == "start"
+                        else bool(result) and "final_half" not in result
+                    )
+                    start_call.clear()
+                    start_call.update(
+                        params=dict(params),
+                        pair=list(params.get("start_pair") or []),
+                        by="rule" if by_rule else "builder",
+                        converged=converged,
+                        resets=rounds.resets,
+                    )
                 if isinstance(error, Mapping) and error.get("fatal"):
                     timeout = error.get("class") == SessionTimeout.__name__
                     raise (SessionTimeout if timeout else SessionError)(
@@ -2915,14 +2984,22 @@ def run_loop_stage(
         def column_after(part: str, part_halves: tuple[str, ...]) -> StepTable:
             """Step ``column`` in a part of the long order after ``column_start``
             (amendment 76, 76.4, item 2 (b)): the builder's flat parameter ``half``
-            names the half, one of ``part_halves``, the first when it is left out. ``start``
+            names the half, one of ``part_halves``; where it is left out, the one half
+            offered before ``column_final``, and from ``column_final`` on the half that
+            the column's state gives (:func:`half_by_state`; amendment 88, 88.3), which
+            the result names as ``half_by_default``. ``start``
             puts the column on the start pair and goals that the call gives and runs it,
             as in part ``column_start``; ``final`` switches it to the final pair from
-            where it stands, as part ``column_final``'s action does; ``both`` makes the
-            start half and, once the column has converged, the final half. Where
-            ``final`` is offered, a call's ``final_pair`` holds the purity (the review
-            of ``b-s1-a74-6``, must-fix 1)."""
+            where it stands, as part ``column_final``'s action does where the column
+            reads converged; ``both`` makes the start half and, once the column has
+            converged, the final half, as that action does where the column has not
+            (amendment 89, 89.3, item 1). Where ``final`` is offered, a call's
+            ``final_pair`` holds the purity (the review of ``b-s1-a74-6``, must-fix
+            1)."""
             calls = {half: column_call(half, part) for half in part_halves}
+            # from column_final on, a call that names no half runs the half that the
+            # column's state gives (amendment 88, 88.3); before it, the one offered
+            by_state = {"both", "final"} <= set(part_halves)
             wrong = f"half is one of {list(part_halves)} in part {part}"
             # from column_final on, every call ends on a pair that holds the purity
             # (the review of b-s1-a74-6, must-fix 1)
@@ -2959,7 +3036,15 @@ def run_loop_stage(
                             "case_changed": False,
                         },
                     )
-                return calls[params.get("half", part_halves[0])](without_half(params))
+                if "half" in params or not by_state:
+                    return calls[params.get("half", part_halves[0])](
+                        without_half(params)
+                    )
+                half = half_by_state(column_step.column_state(lookup, case), part)
+                result, ok, error = calls[half](dict(params))
+                if result:  # the half that ran, named in the result (88.3)
+                    result = {**result, "half_by_default": half}
+                return result, ok, error
 
             def check(params: Mapping[str, Any]) -> list[str]:
                 return own_problems(params) + column_check(without_half(params))
@@ -2967,7 +3052,7 @@ def run_loop_stage(
             shown = dict(column_step.flat_help(case, defaults))
             shown["half"] = {
                 "one of": list(part_halves),
-                "when left out": part_halves[0],
+                "when left out": HALF_LEFT_OUT if by_state else part_halves[0],
                 **{half: HALF_HELP[half] for half in part_halves},
             }
             return StepTable(
@@ -2977,25 +3062,46 @@ def run_loop_stage(
                 {"column": shown},
             )
 
-        def start_params() -> dict[str, Any] | None:
-            # the start half's last call, only while the column stands on its pair: a
-            # call that failed, or that a reset took back, drives nothing (the review of
-            # b-s1-a74-6, should-fix 2); None sends the caller to the rule's parameters
-            given = start_call.get("params")
-            if not given:
+        def start_params(*, rule_only: bool = False) -> dict[str, Any] | None:
+            # the parameters of the start half's call that the column stands on: the
+            # last call where no reset has come since it, else the one that the last
+            # checkpoint saved (kept_call); only where that call converged and the
+            # column stands on its pair, so that a call that failed or that a reset
+            # took back drives nothing (the review of b-s1-a74-6, should-fix 2; the
+            # review of the 88.3/89.3 piece, should-fix 2). With rule_only, only the
+            # rule's own call: a call of both writes the start half's goals, and a
+            # rule's call writes the rule's values only (the same review, must-fix 1).
+            # None sends the caller to the rule's parameters
+            same = start_call.get("resets") == rounds.resets
+            call = start_call if same else kept_call
+            given = call.get("params")
+            if not given or call.get("converged") is not True:
+                return None
+            if rule_only and call.get("by") != "rule":
                 return None
             active = column_step.column_state(lookup, case).get("active_pair")
-            pair = start_call.get("pair") or []
+            pair = call.get("pair") or []
             if active is None or sorted(active) != sorted(pair):
                 return None
             return dict(given)
 
+        def rule_half() -> str:
+            # the half of the rule's own calls in column_final: the final half where
+            # the column reads converged, both where it has not (amendment 89, 89.3,
+            # item 1: Question A of request 15)
+            return half_by_state(
+                column_step.column_state(lookup, case), "column_final", rule=True
+            )
+
         def column_final_action() -> Any:
-            # the final half on the parameters of the start half's last call where the
-            # column stands on its pair, else on the rule's; the half named, since from
-            # column_final on a call that names none runs both (82.4, (p4); the review
-            # of (p4) to (p7), must-fix 1)
-            params = {**(start_params() or dict(column_params)), "half": "final"}
+            # the rule's half (rule_half) on the parameters of the start half's call
+            # that the column stands on (start_params), else on the rule's; for both
+            # halves only the rule's own call's (the review of the 88.3/89.3 piece,
+            # must-fix 1); the half named (82.4, (p4); the review of (p4) to (p7),
+            # must-fix 1)
+            half = rule_half()
+            given = start_params(rule_only=half == "both")
+            params = {**(given or dict(column_params)), "half": half}
             return rounds.call_step(
                 "column", params, "column_final", by="rule", call_id=None
             )
@@ -3003,15 +3109,18 @@ def run_loop_stage(
         def column_raise_cap(part: str = "column") -> Callable[[], Any]:
             def raise_cap() -> Any:
                 # the fixed menu's one raise: the step again, the cap at COLUMN-CAP-FINAL
-                given = start_params() if part == "column_final" else None
+                # (in column_final on its action's half and parameters: 89.3, item 1;
+                # the review of the 88.3/89.3 piece, must-fix 1)
+                half = rule_half() if part == "column_final" else None
+                given = start_params(rule_only=half == "both") if half else None
                 if not (given or column_params):
                     return None
                 raised = {
                     **(given or column_params),
                     "iteration_cap": column_cap(defaults, final=True),
                 }
-                if part == "column_final":  # its own half, as its action (must-fix 1)
-                    raised["half"] = "final"
+                if half is not None:
+                    raised["half"] = half
                 return rounds.call_step(
                     "column", raised, part, by="fallback", call_id=None
                 )
@@ -3149,6 +3258,8 @@ def run_loop_stage(
         def reaction_passed(part: str) -> Callable[[Any], tuple[bool, dict[str, Any]]]:
             def passed(last: Any) -> tuple[bool, dict[str, Any]]:
                 ok, detail = pass_reaction(last, part=part)
+                if "beds_off_band" in detail:
+                    beds_off_band[part] = [dict(b) for b in detail["beds_off_band"]]
                 if part != "reaction_closed":
                     return ok, detail
                 # part 9 also reads the column and every Recycle converged (6.1), the
@@ -3290,7 +3401,9 @@ def run_loop_stage(
         default = StepTable({}) if long else both
         # each round's own HYSYS deadlines, by the same tables (24.8, item 1)
         write_s = release_s + READ_BACK_S
-        halves = {"column_start": "start", "column_final": "final"}
+        # the longest half of a part's own action: column_final's runs both where the
+        # column has not converged (amendment 89, 89.3, item 1)
+        halves = {"column_start": "start", "column_final": "both"}
 
         def step_s(name: str) -> float:
             if name in offered:  # the longest half of step column it offers
@@ -3361,7 +3474,22 @@ def run_loop_stage(
                 actions={name: action_s(name) for name in order},
             ),
         )
-        parts = [part_of(name) for name in order]
+
+        def keeping(part: Part) -> Part:
+            # each pass saves a checkpoint: where no reset has come since the start
+            # half's last call, it holds the column as that call left it, and a reset
+            # in a later part goes back to it (kept_call; the review of the 88.3/89.3
+            # piece, should-fix 2)
+            def passed(last: Any) -> tuple[bool, dict[str, Any]]:
+                ok, detail = part.passed(last)
+                if ok and start_call and start_call.get("resets") == rounds.resets:
+                    kept_call.clear()
+                    kept_call.update(start_call)
+                return ok, detail
+
+            return Part(part.name, part.action, passed, raise_cap=part.raise_cap)
+
+        parts = [keeping(part_of(name)) for name in order]
         looping = True
         free = rounds.run(parts)
         calls_made = list(rounds.call_ids)
@@ -3380,6 +3508,9 @@ def run_loop_stage(
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
             "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
+            # the beds met short of their band, or out of it at reaction_resize, by
+            # part (amendment 85, 85.3, (r4))
+            "beds_off_band": {p: list(b) for p, b in beds_off_band.items()},
         }
         if free.solved:
             # every part passed its pass test; the case's own status must read solved
@@ -3533,6 +3664,8 @@ def run_loop_stage(
                 "answers_unused": answers_unused(
                     mapped.unmapped, [*accepted, *written]
                 ),
+                # no part ran, so no bed is off its band (amendment 85, 85.3, (r4))
+                "beds_off_band": {},
             },
         )
         return "unsolved"

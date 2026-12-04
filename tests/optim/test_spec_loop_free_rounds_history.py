@@ -293,6 +293,50 @@ def test_a_step_call_that_reports_nothing_leaves_the_kept_result(tmp_path):
     assert second["history"][-1]["error_class"] == "RuntimeError"
 
 
+def test_a_refused_step_call_leaves_the_kept_result(tmp_path):
+    """A step call that its step refused by name ran nothing (made up: a refusal whose
+    record holds the state the step read, as the column step's refusal of the final
+    half on a column that has not converged does): the kept result stays the last call
+    that ran (the review of (r1) to (r5), note 10)."""
+    calls = []
+
+    def step(params):
+        calls.append(dict(params))
+        if len(calls) == 1:
+            result = {
+                "beds": [_bed(1.0, 0.3, False, "trial_budget_used")],
+                "met": False,
+            }
+            return {
+                "step": "reaction",
+                "result": result,
+                "ok": False,
+                "error": None,
+            }, False
+        refusal = {
+            "class": "refused",
+            "code": "made_up_refusal",
+            "case_changed": False,
+            "problems": ["made up: refused before any write"],
+        }
+        return {
+            "step": "reaction",
+            "result": {"converged": False},
+            "ok": False,
+            "error": refusal,
+        }, False
+
+    harness = Harness([[_bigger()], [_answer("stop")]])
+    world = _make(tmp_path, agent=harness)
+    world.engine.part_steps = {"reaction": fr.StepTable({"reaction": step})}
+    result = world.engine.run([_reaction_part(world)])
+    assert not result.solved and len(calls) == 2
+    first, second = harness.made[0]["prompt"], harness.made[1]["prompt"]
+    assert second["last_result"]["error"]["class"] == "refused"
+    assert second["last_step_result"] == first["last_result"]
+    assert second["history"][-1]["error_class"] == "refused"
+
+
 def test_a_recycles_cap_stands_in_the_history_with_its_object_and_value(tmp_path):
     """A cap on a Recycle, the one cap left on the menu (request 9), is recorded with
     its object and value, the door's failed lines and the refused slots."""
@@ -405,6 +449,34 @@ def test_the_builder_sees_why_each_beds_search_ended():
     bed = fr.last_result(record)["result"]["beds"][0]
     assert bed["search_end"] == "unknown_twice"
     assert "trials" not in bed and "diameter_m" not in bed
+
+
+def test_the_builder_sees_why_a_bed_is_short_of_its_band_and_its_budget():
+    """Amendment 85, 85.3, (r4) (the order of amendment 79, (j)): ``short_of_band`` and
+    ``trial_budget`` are keys of each bed that the builder sees, where the bed has
+    them; a bed without them shows the other keys as before."""
+    assert {"short_of_band", "trial_budget"} <= set(fr.BED_VIEW)
+
+    def seen(bed):
+        record = {
+            "step": "reaction",
+            "n": 1,
+            "result": {
+                "step": "reaction",
+                "result": {"beds": [bed], "met": True},
+                "ok": True,
+                "error": None,
+            },
+            "ok": True,
+            "error": None,
+        }
+        return fr.last_result(record)["result"]["beds"][0]
+
+    short = {"short_of_band": "a made-up reason", "trial_budget": 3}
+    bed = seen({**_bed(1.0, 0.3, True, "trial_budget_used"), **short})
+    assert (bed["short_of_band"], bed["trial_budget"]) == ("a made-up reason", 3)
+    plain = seen(_bed(1.0, 0.3, True, "in_band"))
+    assert "short_of_band" not in plain and "trial_budget" not in plain
 
 
 def test_the_builders_instructions_name_the_record_and_the_kept_result():

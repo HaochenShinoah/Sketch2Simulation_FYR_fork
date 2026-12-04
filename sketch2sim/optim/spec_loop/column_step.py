@@ -24,14 +24,20 @@ the start goals; then the column's ``Run`` (through the door's block). When it h
 solved and the final pair differs: under one hold, the final pair on with the goals that
 the start pair did not carry, then a second run. Where the final pair takes the purity
 and the column stands converged, the switch is the ramp's first step (amendment 80,
-80.3, item 3): the purity goal is the purity that the column reads, so the switch does
-not move the column; then the goal moves to the sheet's purity in the steps of the row
+80.3, item 3): the purity goal is where the ramp starts (below), at best the purity
+that the column reads, so the switch does not move the column; then the goal moves to
+the sheet's purity in the steps of the row
 ``COLUMN-PURITY-STEPS``, each run from the last converged state (:func:`ramp_goals`). A
 step that does not converge writes the last converged goal back, runs once more and
 stops the half under :data:`RAMP_STOPPED`, with how far it got and whether that run
-converged (``ramp.left_converged``). Where the purity cannot be
-read, or the column has not converged before the switch, the switch takes the sheet's
-purity in one run, as before, and the result says why (``ramp.skipped``).
+converged (``ramp.left_converged``); where it did not, the stop says ``case_changed``.
+The ramp starts from the purity specification's read where that read is a fraction that
+agrees with the product stream's fraction of the component, or where that fraction is
+not known; else from the stream's fraction; where neither is known the half stops as
+:data:`RAMP_NO_START`. A call of the final half on a column that has not converged is
+refused as :data:`FINAL_ON_UNCONVERGED`, before any write; on a column that already
+stands on a pair with the purity at the sheet's goal it makes no step
+(``ramp.skipped``). Amendment 85, 85.3, (r1) to (r3).
 
 The record (``STRUCTURE.md`` 4.6, without the caller's ``n``, ``round``, ``by`` and
 ``call_id``): ``step``, ``params``, ``result`` (``converged``, ``degrees_of_freedom``,
@@ -575,7 +581,7 @@ NOT_WRITTEN_BY_FINAL = ("start_pair", "start_goals", "condenser_temperature_C")
 from where it stands (:func:`run`, ``half`` ``final``)."""
 FINAL_HALF_WRITES = (
     "the final half writes only the call's cap, the switch to the final pair and the"
-    " purity goal (from the purity that the column reads, in steps to the sheet's), and"
+    " purity goal (from where the ramp starts, in steps to the sheet's), and"
     " runs the column from where it stands: these values of the call were not written"
 )
 
@@ -610,11 +616,33 @@ FINAL_NOT_RUN_STOP = "not run: the start half stopped"
 name or failed (the review of 82.4, (p4) to (p7), should-fix 3)."""
 RAMP_REF = "purity ramp"
 """The reference of the ramp's goals that are not the sheet's purity (source ``rule``)."""
+FINAL_ON_UNCONVERGED = "final_half_on_unconverged_column"
+"""The true name of a call of the final half on a column that has not converged: refused
+before any write, the call told to run both halves (amendment 85, 85.3, (r1))."""
+FINAL_ON_UNCONVERGED_TEXT = (
+    "the column has not converged, and the final half switches a converged column only:"
+    " call both halves (half both), which put the column on the start pair and its goals"
+    " first"
+)
+RAMP_NO_START = "purity_ramp_no_start"
+"""The true name of a ramp with no start: neither the purity specification's read nor
+the product stream's fraction of the product's component is known (amendment 85, 85.3,
+(r2)); the ramp is never skipped silently."""
+RAMP_AT_SHEET = "the column holds the final pair at the sheet's purity already"
+"""The ramp's ``skipped`` where the final half finds the column on the final pair with
+the sheet's purity as its goal, within the pass test's tolerance: no step (85.3, (r3))."""
+
+
+def _began(ramp: Mapping[str, Any]) -> str:
+    """What the ramp started from, in the reference of its first goal."""
+    if ramp.get("from_source") == "stream":
+        return "the product stream's fraction"
+    return "the purity read"
 
 
 def ramp_goals(start: float, target: float, steps: int) -> list[float]:
-    """The purity goals of the ramp after the switch, in order: from ``start``, the
-    purity that the converged column reads (the switch's own goal, not in the list), to
+    """The purity goals of the ramp after the switch, in order: from ``start``, where
+    the ramp starts (the switch's own goal, not in the list), to
     ``target``, the sheet's purity (the last, exactly), in ``steps`` steps: geometric in
     the impurity (one minus the purity) where both impurities lie inside (0, 1), else
     even in the purity. Empty where the two are the same; ``steps`` below 1 is
@@ -641,11 +669,43 @@ def read_purity(
     empty or the column unsolved) or gives no fraction inside (0, 1]."""
     try:
         value = float(lookup("column_specification", _purity_spec(case)).CurrentValue)
-    except Exception as error:  # noqa: BLE001 - the ramp is skipped, with why
+    except Exception as error:  # noqa: BLE001 - not known, with why
         return None, f"the purity could not be read ({type(error).__name__}: {error})"
     if not math.isfinite(value) or not 0.0 < value <= 1.0:
         return None, f"the purity read {value!r}, no fraction inside (0, 1]"
     return value, None
+
+
+def stream_fraction(
+    fraction: Callable[[], float | None] | None,
+) -> tuple[float | None, str | None]:
+    """The product stream's fraction of the product's component through ``fraction``
+    (its reader), with no reason; or None with the reason where there is no reader, the
+    read raises, or it gives no fraction inside (0, 1]."""
+    if fraction is None:
+        return None, "the product stream's fraction is not read here"
+    try:
+        value = fraction()
+    except Exception as error:  # noqa: BLE001 - not known, with why
+        return None, (
+            "the product stream's fraction could not be read"
+            f" ({type(error).__name__}: {error})"
+        )
+    if value is None:
+        return None, "the product stream's fraction is not known"
+    value = float(value)
+    if not math.isfinite(value) or not 0.0 < value <= 1.0:
+        return (
+            None,
+            f"the product stream's fraction read {value!r}, no fraction inside (0, 1]",
+        )
+    return value, None
+
+
+def within_pass_tolerance(a: float, b: float) -> bool:
+    """Whether two purities agree within the pass test's tolerance (that of
+    :func:`column_state`'s ``purity_goal_is_sheet``)."""
+    return math.isclose(float(a), float(b), rel_tol=REL_TOL, abs_tol=1e-9)
 
 
 def plan_ramp(
@@ -654,21 +714,49 @@ def plan_ramp(
     before: Mapping[str, Any],
     target: float,
     steps: int,
+    *,
+    fraction: Callable[[], float | None] | None = None,
 ) -> dict[str, Any]:
-    """The ramp of a switch to a final pair that takes the purity: ``from`` (the purity
-    read, the switch's goal), ``target`` (the sheet's purity), ``goals``
-    (:func:`ramp_goals`) and ``steps`` (how many), ``done`` 0 and ``reached`` None until
-    the switch converges. Where the column has not converged before the switch
-    (``before``, its state), or its purity cannot be read, ``skipped`` says why, and the
-    switch takes the sheet's purity in one run, as before the ramp."""
-    if before.get("converged") is not True:
-        return {"skipped": "the column had not converged before the switch"}
-    start, why = read_purity(lookup, case)
-    if start is None:
-        return {"skipped": why}
+    """The ramp of a switch to a final pair that takes the purity: ``from`` (the switch's
+    goal), ``target`` (the sheet's purity), ``goals`` (:func:`ramp_goals`) and
+    ``steps`` (how many), ``done`` 0 and ``reached`` None until the switch converges.
+    ``from`` is the purity specification's read (``from_source`` ``specification``)
+    where the read is a fraction inside (0, 1] and, where the product stream's fraction
+    of the component is known (``fraction``, its reader), agrees with it within the
+    pass test's tolerance; else it is the stream's fraction (``stream``); both reads
+    stand beside it (``read``, ``stream_fraction``; amendment 85, 85.3, (r2)). Where
+    neither is known, the half stops as :data:`RAMP_NO_START`: the ramp is never skipped
+    silently. It is planned on a converged column only (``before``, its state):
+    :func:`run` refuses the final half on one that has not converged
+    (:data:`FINAL_ON_UNCONVERGED`, 85.3, (r1)), and half ``both`` switches only once
+    its start half has converged. Where the column already stands on a pair that holds
+    the purity (``final_pair_active``; it need not be the call's final pair) with the
+    sheet's purity as its goal, within that tolerance, ``skipped`` says so and no step
+    is made (85.3, (r3)); the half then writes the call's final pair at the sheet's goal
+    and runs once."""
+    from .stage import LoopStop
+
+    if before.get("final_pair_active") is True and before.get("purity_goal_is_sheet"):
+        return {"skipped": RAMP_AT_SHEET, "target": float(target)}
+    read, why = read_purity(lookup, case)
+    stream, stream_why = stream_fraction(fraction)
+    if read is not None and (stream is None or within_pass_tolerance(read, stream)):
+        start, source = read, "specification"
+    elif stream is not None:
+        start, source = stream, "stream"
+    else:
+        raise LoopStop(
+            RAMP_NO_START,
+            f"the ramp of the purity goal has no start: {why}; {stream_why}",
+        )
     goals = ramp_goals(start, target, steps)
     return {
         "from": start,
+        "from_source": source,
+        "read": read,
+        **({"read_why": why} if why else {}),
+        "stream_fraction": stream,
+        **({"stream_why": stream_why} if stream_why else {}),
         # the registry verifies CurrentValue.get on an active specification only (P9);
         # on the start pair the purity specification is inactive, so the reading says
         # which it was (the review of b-s1-ramp, finding 4)
@@ -685,14 +773,15 @@ def plan_ramp(
 def ramp_text(ramp: Mapping[str, Any]) -> str:
     """The stop's words: how far the ramp got, why it stopped, and where the column
     stands."""
+    began = _began(ramp)
     if ramp.get("reached") is None:
         said = [
-            f"the switch to the final pair at the purity read ({ramp['from']:.6g}) did"
-            " not converge"
+            f"the switch to the final pair at {began} ({ramp['from']:.6g}) did not"
+            " converge"
         ]
     else:
         said = [
-            f"the switch at the purity read ({ramp['from']:.6g}) converged, and"
+            f"the switch at {began} ({ramp['from']:.6g}) converged, and"
             f" {ramp['done']} of {ramp['steps']} steps to the sheet's purity"
             f" ({ramp['target']:.6g})"
         ]
@@ -834,12 +923,12 @@ def _ramp_steps(
         return column_state(lookup, case, purity=target)
 
     def write_goal(k: int, goal: float) -> Any:
-        # step k's goal; the switch's own (k 0) is the purity read; the last the sheet's
+        # step k's goal: k 0 is the switch's (the ramp's start), the last the sheet's
         sheet = k == n
         ref = (
             purity_ref
             if sheet
-            else f"{RAMP_REF}: the purity read before the switch"
+            else f"{RAMP_REF}: {_began(ramp)} before the switch"
             if k == 0
             else f"{RAMP_REF}: step {k} of {n}"
         )
@@ -967,6 +1056,7 @@ def run(
     log: Callable[[str, dict], None] = lambda e, r: None,
     clock: Callable[[], float] = time.monotonic,
     time_left: Callable[[], float] | None = None,
+    product_fraction: Callable[[], float | None] | None = None,
 ) -> dict[str, Any]:
     """The step (see the module's text); returns its record. ``source`` and ``ref`` are
     the origin of the step's own values: ``rule`` by default (a call by the rule or the
@@ -995,6 +1085,11 @@ def run(
     switches with the same ramp once its start half has converged. ``time_left`` gives
     the seconds left before the caller's deadline, which each write and run of the ramp
     after the switch must hold (the free rounds' deadline; None: no clock).
+    ``product_fraction`` reads the product stream's fraction of the product's component,
+    where the ramp may start (:func:`plan_ramp`). A call of the final half on a column
+    that has not converged is refused as :data:`FINAL_ON_UNCONVERGED` before any write;
+    a stop of the ramp whose set back did not converge says ``case_changed``, so that
+    the free round resets the case to the part's checkpoint (amendment 85, 85.3, (r1)).
     ``result.runs`` counts this call's runs. Another value raises :class:`ValueError`
     before any call."""
     from .stage import LoopStop, stop_on_failed
@@ -1029,9 +1124,33 @@ def run(
     ref = ref or "column step"
     ramp: dict[str, Any] | None = None
     final_began = False
+    before_final: dict[str, Any] = {}
     try:
         cf = lookup("column_flowsheet", case.column)
         if half == "final":
+            # the final half switches a converged column only: on one that has not
+            # converged the call is refused by its name before any write, and told to
+            # run both halves (amendment 85, 85.3, (r1)); the purity goal read with it
+            # (85.3, (r3))
+            before_final = column_state(lookup, case, purity=purity)
+            if before_final.get("converged") is not True:
+                record["result"] = {
+                    "converged": before_final.get("converged"),
+                    "active_pair": before_final.get("active_pair"),
+                }
+                raise LoopStop(FINAL_ON_UNCONVERGED, FINAL_ON_UNCONVERGED_TEXT)
+            # the ramp's plan only reads: made before any write, so that a ramp with no
+            # start stops the call with the case as it was (the review of (r1) to (r5),
+            # note 13)
+            if purity is not None and "purity" in final and "purity" not in start:
+                ramp = plan_ramp(
+                    lookup,
+                    case,
+                    before_final,
+                    float(purity),
+                    purity_steps(door.defaults),
+                    fraction=product_fraction,
+                )
             # the column as part column_start left it: the call's cap, solver free
             capped = door.write(
                 [
@@ -1081,16 +1200,25 @@ def run(
             final_began = True
             keep = [CONDENSER_TEMPERATURE] if case.partial else []
             # the ramp (amendment 80, 80.3, item 3): where the final pair takes the
-            # purity, the switch's goal is the purity that the converged column reads,
-            # so the switch does not move it; the steps to the sheet's follow the run
-            before = state if half == "both" else column_state(lookup, case)
-            ramp = (
-                plan_ramp(
-                    lookup, case, before, float(purity), purity_steps(door.defaults)
+            # purity, the switch's goal is the ramp's start (the purity read at the
+            # converged start, or the product stream's fraction: 85.3, (r2)); the steps
+            # to the sheet's follow the run. The final half planned it before its writes
+            before = state if half == "both" else before_final
+            if half == "both":
+                ramp = (
+                    plan_ramp(
+                        lookup,
+                        case,
+                        before,
+                        float(purity),
+                        purity_steps(door.defaults),
+                        fraction=product_fraction,
+                    )
+                    if purity is not None
+                    and "purity" in final
+                    and "purity" not in start
+                    else None
                 )
-                if purity is not None and "purity" in final and "purity" not in start
-                else None
-            )
             ramped = ramp is not None and "skipped" not in ramp
             first = ramp["from"] if ramp is not None and ramped else purity
             read_first = ramped and first != purity
@@ -1102,7 +1230,7 @@ def run(
                     which="final",
                     source="rule" if read_first else "answer",
                     ref=(
-                        f"{RAMP_REF}: the purity read before the switch"
+                        f"{RAMP_REF}: {_began(ramp or {})} before the switch"
                         if read_first
                         else purity_ref
                     ),
@@ -1180,6 +1308,20 @@ def run(
         record.update(result=state, ok=bool(state["converged"]))
     except LoopStop as stop:
         record["error"] = {"class": "stop", "code": stop.code, "problems": [str(stop)]}
+        if stop.code == FINAL_ON_UNCONVERGED:
+            # refused before any write: the case is as it was (85.3, (r1))
+            record["error"].update({"class": "refused", "case_changed": False})
+        elif (
+            stop.code == RAMP_STOPPED
+            and ramp is not None
+            and (ramp.get("left_converged") is not True or ramp.get("set_back_failed"))
+        ):
+            # set back on its last converged state, the column did not converge there,
+            # or the set back did not take (a goal may stand written and unrun): the
+            # case goes back to the part's checkpoint before another call, so that no
+            # call of the final half finds it unconverged (85.3, (r1); the review's
+            # should-fix 3)
+            record["error"]["case_changed"] = True
     except SessionError as error:
         record["error"] = {
             "class": type(error).__name__,
