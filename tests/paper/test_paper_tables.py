@@ -515,3 +515,35 @@ def test_the_handbook_table_notes_and_problems(tmp_path, monkeypatch, capsys):
     missing = ["--out", str(tmp_path / "t3"), "--chain-run", str(chain), "--parts-ref", "none", "--card-file", str(tmp_path / "no.csv")]
     assert pt.main(missing) == 2  # a card file that is no file is refused
     capsys.readouterr()
+
+
+def test_a_failed_retrieval_is_read_by_its_error_class(tmp_path, monkeypatch, capsys):
+    """Amendment 123, 123.3 (a): the record of ``_harness.failed_retrieval`` has a retrieval's keys
+    (a list of ids among them) and the key ``error_class``; its call ran with no card, so every
+    card its answer names was not shown. Where a failed record holds seqs or a card file's digest
+    (a shape that the contract leaves open), they are read. A call site that fails after the tool
+    logged its lines passes a record with no seqs, so those lines stand in no call record, and the
+    cards they returned are counted by stage although the call showed none of them."""
+    monkeypatch.setattr(pt, "_git_bytes", _Git({}))  # no version in git
+    chain = make_chain_run(tmp_path / "chains")
+    _record(chain, "reviewer", "c1", answer={"remarks": [{"cards": ["XX-09"]}]},
+            retrievals={**_retrieved([2], [], "f" * 64), "error_class": "ImportError"})  # a try: it ran with no card
+    _record(chain, "reviewer", "c2", retrievals={**_retrieved([], ["XX-01"], None), "error_class": "TimeoutError"})
+    _record(chain, "reviewer", "c3", retrievals={**_retrieved([1], [], None), "error_class": None})  # no card returned
+    _record(chain, "reviewer", "c4", retrievals={**_retrieved([], [], None), "error_class": "KeyError"})  # the site failed
+    _record(chain, "reviewer", "c5", source="fallback", tries=0,  # an agent error that keeps its retrieval (123.3 (d))
+            retrievals={**_retrieved([], [], None), "error_class": "ValueError"})
+    _record(chain, "reviewer", "c6", retrievals={**_retrieved([4], ["XX-02"], None), "error_class": ""})  # no class
+    _handbook_log(chain, [_line(1, "reviewer", "exact_only"), _line(2, "reviewer", "exact_only"),
+                          _line(3, "reviewer", "exact_only", [("XX-03", "exact")]),  # c4's tool, before its site failed
+                          _line(4, "reviewer", "exact_only", [("XX-02", "exact")])])
+    out = tmp_path / "tables"
+    assert pt.main(["--out", str(out), "--chain-run", str(chain), "--parts-ref", "none"]) == 0, capsys.readouterr()
+    (row,) = _rows(out / "handbook.csv")
+    assert (row["calls_with_cards"], row["calls_retrieval_failed"]) == ("6", "4")  # c1, c2, c4 and c5
+    assert (row["cards_shown"], row["cards_shown_distinct"]) == ("1", "1")  # c6's XX-02 only
+    assert (row["cards_named"], row["cards_named_distinct"], row["named_not_shown"]) == ("1", "1", "1")  # c1's XX-09
+    assert (row["card_file_sha256"], row["cards_in_file"]) == ("f" * 64, "not found")  # from the failed record c1
+    assert (row["retrievals"], row["retrievals_exact_only"], row["returned_exact"]) == ("4", "4", "2")
+    assert row["note"] == "1 line(s) of the log in no call record"  # seq 3; c1's seq 2 is read; c5 counts as failed, not unsent
+    capsys.readouterr()

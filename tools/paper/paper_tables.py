@@ -64,8 +64,13 @@ manifest of its inputs::
    ``retrievals``, for the calls that sent a prompt. Cards named: the ids under a key
    ``cards`` in the accepted answer of each call record (the basis agent's ``package.cards``
    and ``column.cards``, A1's ``cards`` per variable, a remark's, a proposal's), with those
-   named but not shown in the same call. A record whose ``retrievals`` names no ids is a
-   retrieval that failed (amendment 121, 121.4, item 3). An agents folder with no log line and
+   named but not shown in the same call. A record whose ``retrievals`` names an
+   ``error_class`` (the record of the harness's ``failed_retrieval``, amendment 123, 123.3 (a))
+   or holds no list of ids is a retrieval that failed (amendment 121, 121.4, item 3): its seqs
+   and its card file are read where it holds them, its call shows no card, and every card its
+   answer names is named and not shown. A failure that the tool absorbs (an empty retrieval) is a
+   call that showed no card; a call site that fails after the tool logged its lines leaves those
+   lines in no call record (a note). An agents folder with no log line and
    no record with ``retrievals`` gives no row (every agent's cards off).
 
 It reads run folders, committed pages and the card files only, writes nothing but ``--out``
@@ -606,15 +611,18 @@ HANDBOOK_NOTES = (
     "cards_in_file: the rows below the header of each card file whose SHA-256 the call records or the log name, in "
     "the order of card_file_sha256 ('not found' or 'unreadable' in its place); the rows as written, before the "
     "tool's loader refused any. cards_refused: the rows that the loader refused, as the log gives it.",
-    "calls_with_cards: the call records with retrievals; calls_retrieval_failed: those whose retrievals name no "
-    "ids (a retrieval that failed: the call ran with no card).",
+    "calls_with_cards: the call records with retrievals; calls_retrieval_failed: those whose retrievals name an "
+    "error_class or hold no list of ids (a retrieval that failed, as the harness records it: the call ran with no "
+    "card). A failure that the tool absorbs gives an empty retrieval: a call that showed no card, not a failed one.",
     "retrievals: the readable lines of the log, one per query; by mode, embedding or exact_only. returned_exact and "
-    "returned_nearest: the cards those lines returned and the call showed, by stage (a card returned for two "
-    "queries of a call counts twice).",
-    "cards_shown: the ids of each call record's retrievals, for the calls that sent a prompt (a try or more), "
-    "summed over the calls; cards_shown_distinct: each id once.",
+    "returned_nearest: the cards those lines returned after the tool's cut, the cards it gave the call, by stage (a "
+    "card returned for two queries of a call counts twice). A call whose retrieval then failed at its call site, or "
+    "that sent no prompt, showed none of them; such a failed call's lines stand as lines in no call record.",
+    "cards_shown: the ids of each call record's retrievals, for the calls that sent a prompt (a try or more) and "
+    "whose retrieval did not fail, summed over the calls; cards_shown_distinct: each id once.",
     "cards_named: the ids under a key cards in the accepted answer of each call record, each once per call, summed "
-    "over the calls; cards_named_distinct: each id once; named_not_shown: those that the same call did not show.",
+    "over the calls (a call whose retrieval failed was shown none of them); cards_named_distinct: each id once; "
+    "named_not_shown: those that the same call did not show.",
 )
 
 
@@ -785,19 +793,22 @@ def _handbook_folder(folder: Path, label: str, problems: list[str]) -> dict[str,
             continue  # a call whose agent's cards were off
         entry = of(payload.get("agent"))
         entry["calls"] += 1
-        ids = retrievals.get("ids")
-        if not isinstance(ids, list):
-            entry["failed"] += 1  # the retrieval failed and the call ran with no card (amendment 121, 121.4, item 3)
-            continue
         seqs = retrievals.get("seqs")
         if isinstance(seqs, list):
             entry["record_seqs"].update(s for s in seqs if _int(s) is not None)
         if isinstance(retrievals.get("card_file_sha256"), str):
             entry["shas"].add(retrievals["card_file_sha256"])
-        if _int(payload.get("tries")) == 0:
+        ids, error_class = retrievals.get("ids"), retrievals.get("error_class")
+        failed = (isinstance(error_class, str) and bool(error_class)) or not isinstance(ids, list)
+        unsent = _int(payload.get("tries")) == 0
+        if failed:
+            # the retrieval failed and the call ran with no card: the record of the harness's
+            # failed_retrieval names the error's class (amendment 123, 123.3 (a)); a record
+            # without a list of ids counts the same (amendment 121, 121.4, item 3)
+            entry["failed"] += 1
+        elif unsent:
             entry["unsent"] += 1  # no try: no prompt, so no card was shown (a fallback such as llm_disabled)
-            continue
-        shown = [i for i in ids if isinstance(i, str)]
+        shown = [] if failed or unsent else [i for i in ids if isinstance(i, str)]
         entry["shown"] += len(shown)
         entry["shown_ids"].update(shown)
         named = set(named_cards(payload.get("answer"))) if payload.get("source") == "llm" else set()
