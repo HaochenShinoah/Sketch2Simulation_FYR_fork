@@ -693,14 +693,15 @@ def test_a_release_that_fails_is_not_released_a_second_time_by_the_undo() -> Non
 
 # -- amendment 22, 22.4, items 10 and 11: the general rows, for every case (Haochen's word of 2 Dec, point 6) -------
 
-AMENDMENT_22 = {"BED-TRIALS": 30, "BED-TRIALS-MAX": 60, "BED-PASSES-MAX": 12, "RECYCLE-CAP-DEFAULT": 30}
-"""The rows that amendment 22 sets for every case (22.4, items 10 and 11): each a safety net of at least three times
-the measured need (rule 24)."""
+GENERAL_ROWS = {"BED-TRIALS": 45, "BED-TRIALS-MAX": 90, "BED-PASSES-MAX": 12, "RECYCLE-CAP-DEFAULT": 30}
+"""The general rows, for every case, each a safety net of at least three times the measured need (rule 24): amendment
+22 set them (22.4, items 10 and 11); the advising session's ruling of Fri 4 Dec (amendment 92) raised BED-TRIALS to
+three times a measured search of 15 trials after its start, and BED-TRIALS-MAX, twice it, with it."""
 
 
-def test_the_general_rows_hold_the_numbers_of_amendment_22() -> None:
+def test_the_general_rows_hold_their_numbers() -> None:
     rows = rs.load_defaults()
-    assert {name: float(rows[name]["value"]) for name in AMENDMENT_22} == AMENDMENT_22
+    assert {name: float(rows[name]["value"]) for name in GENERAL_ROWS} == GENERAL_ROWS
 
 
 def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_budget() -> None:
@@ -716,17 +717,33 @@ def test_a_start_far_below_the_beds_volume_meets_its_limit_within_the_default_bu
     assert record["error"] is None, record["error"]
     bed = record["result"]["beds"][0]
     assert bed["solved"] and bed["met"] and record["ok"]
-    assert 12 < len(bed["trials"]) <= AMENDMENT_22["BED-TRIALS"] + 2  # the first reading, the budget, the best point again
+    assert 12 < len(bed["trials"]) <= GENERAL_ROWS["BED-TRIALS"] + 2  # the first reading, the budget, the best point again
 
 
-def test_the_agents_trial_budget_reaches_sixty_and_its_row_cites_no_stage_deadline() -> None:
+def test_the_agents_trial_budget_reaches_twice_the_default_and_its_row_cites_no_stage_deadline() -> None:
     """BED-TRIALS-MAX: twice the default; its source no longer cites the build stage's 90-minute deadline."""
     d0, rxn = h.d0_record(ONE_BED), [h.reaction()]
-    assert rs.check_params({"trial_budget": 60}, d0, rxn) == []
-    assert rs.check_params({"trial_budget": 61}, d0, rxn)
-    assert rs.check_params({"trial_budget": 60}, d0, rxn, mode="closed_loop") == []
-    source = rs.load_defaults()["BED-TRIALS-MAX"]["source"]
+    rows = rs.load_defaults()
+    most = int(rows["BED-TRIALS-MAX"]["value"])
+    assert most == 2 * int(rows["BED-TRIALS"]["value"]), most
+    assert rs.check_params({"trial_budget": most}, d0, rxn) == []
+    assert rs.check_params({"trial_budget": most + 1}, d0, rxn)
+    assert rs.check_params({"trial_budget": most}, d0, rxn, mode="closed_loop") == []
+    source = rows["BED-TRIALS-MAX"]["source"]
     assert "90-minute" not in source and "build stage" not in source
+
+
+def test_the_default_trial_budget_is_three_times_the_most_trials_a_measured_search_made() -> None:
+    """The advising session's ruling of Fri 4 Dec on R-S1's line of 12:19 (amendment 92; rule 24): a measured search
+    made 15 trials after its start, all doublings, so the default budget is at least 45, and BED-TRIALS-MAX twice it.
+    The budget counts the trials after the start, one release each (the reading at the start and the one trial
+    again at the chosen volume lie outside it: the test of a budget raised to BED-TRIALS-MIN reads four trials for a
+    budget of three); the row says so and names its measure."""
+    rows = rs.load_defaults()
+    budget, source = int(rows["BED-TRIALS"]["value"]), rows["BED-TRIALS"]["source"]
+    assert budget >= 3 * 15 and int(rows["BED-TRIALS-MAX"]["value"]) == 2 * budget, budget
+    assert "15 trials after its start" in source and "three times that is 45" in source, source
+    assert "the reading of the bed at its start and the one trial again" in source, source
 
 
 def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_result() -> None:
@@ -740,7 +757,7 @@ def test_a_closed_loop_that_cannot_settle_takes_twelve_passes_and_ends_as_a_resu
                     mode="closed_loop")
     assert record["error"] is None, record["error"]
     result = record["result"]
-    assert result["max_passes"] == AMENDMENT_22["BED-PASSES-MAX"] and len(result["passes"]) == AMENDMENT_22["BED-PASSES-MAX"]
+    assert result["max_passes"] == GENERAL_ROWS["BED-PASSES-MAX"] and len(result["passes"]) == GENERAL_ROWS["BED-PASSES-MAX"]
     assert all(p["off"] == ["Bed-A", "Bed-B"] for p in result["passes"])
     assert not result["settled"] and not record["ok"]
     assert all(b["trial_budget"] == 3 for b in result["beds"])  # 2, raised to the row BED-TRIALS-MIN
@@ -1227,8 +1244,9 @@ def test_a_trial_budget_below_the_least_that_can_decide_is_raised_to_it() -> Non
 
 def test_a_bed_past_its_limit_at_every_trial_is_never_met() -> None:
     """A feed above the maximum: no trial lies inside the limit, so the bed is never met short of its band, whatever
-    ended its search (here the budget, as each shorter bed brings the exit closer to its feed's temperature)."""
-    _hysys, _block, record = _run(ONE_BED, 340.0, T_feed=345.0)
+    ended its search (here the budget, as each shorter bed brings the exit closer to its feed's temperature; a budget
+    of 30 is given, so that the halving the test reads does not follow the row BED-TRIALS)."""
+    _hysys, _block, record = _run(ONE_BED, 340.0, {"trial_budget": 30}, T_feed=345.0)
     bed = record["result"]["beds"][0]
     assert not record["ok"] and not bed["met"] and bed["search_end"] == "trial_budget_used"
     assert bed["short_of_band"] is None and all(t["outlet_temperature_C"] > 340.0 for t in bed["trials"])
