@@ -31,31 +31,58 @@ unit kind is otherwise the query's own, or the kind of its HYSYS type
 (:data:`TYPE_KIND`), or ``any``. The reviewer's one decision, ``review``, maps to every
 topic of the unit kind.
 
+THE LOADER (:func:`load_cards`) reads the card file, the fixed list and the file of rules
+left out. It refuses a card whose source and locator are not on the fixed list
+(:func:`on_fixed_list`), a card that stands in the file of rules left out, and a card that
+breaks a closed list, the longest sentence, the DEFAULT marker or its numbers; each
+refusal is one line of ``problems``. A file that cannot be read as a whole (missing,
+other columns, a repeated id, too many cards) shows no card at all.
+
 THE TWO STAGES. Stage 1, in code: the cards whose ``unit_kind`` (or ``any``) and
 ``topic`` match the resolved query exactly; no service. Stage 2: the nearest other cards
-by cosine similarity of embeddings, up to :data:`K_NEAREST`, ties by ``card_id``
-(step 2 of K-S1's row builds it, with its guard, its one batched call and its deadline,
-its caches and its log).
+by cosine similarity of embeddings, up to :data:`K_NEAREST`, ties by ``card_id``. The
+embeddings come from the fork's ``embed_texts`` with the fork's embedding model, behind the
+guard of a live call (:func:`live_problem`: the context's live flag,
+``S2S_OPTIM_LIVE_LLM=1``, no pytest); an injected embedder is a stand-in and needs no
+guard, as a fake model call needs none. All queries of one agent call and every card
+vector not yet cached go into ONE embedder call, run in a daemon thread with one deadline
+(:data:`EMBED_DEADLINE_S` per request of :data:`EMBED_BATCH` texts). Before it, the
+embedding model is pinned through the harness's ``keep_embedding_pin``. After any failure
+(the guard, the pin, the call, its deadline, its vectors) every retrieval of that agent
+call is ``exact_only``. A retrieval never fails a run and never refuses an answer.
+
+THE RUN'S FILES, in ``ctx.log_dir`` (the run folder's ``agents/``): the vector cache
+:data:`VECTORS_FILE` (the card file's SHA-256, the model, the text form's name, the card
+vectors by ``card_id`` and the query vectors of the run by their text, which is built
+from closed fields; no card text) and the log :data:`LOG_FILE` (one line per retrieval,
+numbered by ``seq``: :data:`LOG_FIELDS`).
 
 WHAT THE MODEL SEES of a card: ``card_id``, ``unit_kind``, ``topic``, ``text`` and the
 numbers (``quantity``, ``unit``, ``low``, ``high``, ``typical``). The book and the locator
 stay in the card file and in the log; no book citation enters a prompt. The block's
 heading names the cards as DEFAULT handbook rules (``RULES.md`` rule 5).
 
-STATE OF THIS FILE: the first push (the contract). :func:`retrieve` shows no card yet and
-writes no file; its body lands with the loader, the two stages, the guard, the caches and
-the log (K-S1's row, task 2). The stand-in, the closed lists, the tables and the settings
-are as they will stay.
+``python -m sketch2sim.optim.agents.handbook --self-check`` checks all of it without
+pytest, without any service and without starting anything (:func:`self_check`).
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
+import math
+import os
 import re
+import secrets
 import sys
+import threading
+import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, NamedTuple
@@ -300,13 +327,31 @@ rules in the two books' tables and lists). Stage-2 cards are cut first."""
 MAX_SENTENCE_CHARS = 300
 """The longest ``text`` of a card, in characters (about fifty words): one sentence in our
 own words with its condition and its numbers; no paragraph of a book fits in it."""
-EMBED_DEADLINE_S = 30.0
-"""The one deadline of an agent call's embedding call, in seconds, until B-S2's and
-C-R's live calls have measured one; then at least three times the longest measured call
-(``RULES.md`` rule 24), stated in progress/K-S1.md."""
+LONGEST_MEASURED_EMBED_S = 16.9
+"""The longest embedding call measured so far, in seconds: B-S2's live call of the fork's
+``embed_texts`` on machine A, one request of 256 texts, no error (its note, 4 Dec, about
+18:10 UTC). C-R's call on machine C is not measured yet; a longer one raises this figure
+and with it :data:`EMBED_DEADLINE_S`."""
+EMBED_DEADLINE_S = 60.0
+"""The deadline of an agent call's one embedding call, in seconds per request that the
+call sends (``embed_texts`` sends one request per :data:`EMBED_BATCH` texts, one after the
+other): at least three times the longest measured call (``RULES.md`` rule 24; the page,
+section 3, item 5). A call of an agent call's few queries alone is one request, so 60 s;
+the first call of a run, which also embeds every card, gets 60 s per request it sends."""
+EMBED_BATCH = 256
+"""The texts per request of the fork's ``embed_texts`` (a copy of its batch size)."""
 MAX_CARDS_IN_FILE = 2000
 """A safety net: a card file with more cards is refused (the two books' tables and lists
 hold a few hundred rules)."""
+MAX_LABEL_CHARS = 64
+"""The longest ``quantity`` and ``unit`` of a card (both reach the prompt; the 27 rows'
+longest quantity has 30 characters)."""
+SCORE_DECIMALS = 6
+"""A cosine similarity is kept to six decimals: in the log, in the retrieval, and for the
+order (ties by ``card_id`` at that precision, so the order is the same on every machine)."""
+VECTOR_DECIMALS = 7
+"""A vector component is kept to seven decimals, in memory and in the cache, so that a
+cached vector and a fresh one give the same scores."""
 
 BLOCK_HEADING = (
     "Handbook cards (DEFAULT handbook rules: general rules of design in plain words,"
@@ -319,6 +364,9 @@ RELATED_HEADING = (
 )
 """The first line of A1's block of related cards: the tool's cards that are not among the
 handbook rows already shown (section 5, step 2)."""
+BLOCK_END = "End of the handbook cards."
+"""The last line of every card block, under either heading (amendment 121, 121.4, item 5):
+C-R's prompt audit finds a block by its first and its last line."""
 
 
 # -- the query, the card and the retrieval ---------------------------------------------------
@@ -444,8 +492,9 @@ def exact_matches(cards: Iterable[Card], unit_kind: str, topic: str | None) -> l
 
 
 def render_block(cards: Sequence[Mapping[str, Any]], heading: str = BLOCK_HEADING) -> str:
-    """The card block of a user prompt: the heading and one JSON object per card with only
-    what the model may see (:data:`PROMPT_FIELDS`); empty when ``cards`` is empty."""
+    """The card block of a user prompt: the heading, one JSON object per card with only
+    what the model may see (:data:`PROMPT_FIELDS`), and the last line :data:`BLOCK_END`;
+    empty when ``cards`` is empty."""
     if not cards:
         return ""
     lines = [heading]
@@ -453,6 +502,7 @@ def render_block(cards: Sequence[Mapping[str, Any]], heading: str = BLOCK_HEADIN
         json.dumps({name: card.get(name) for name in PROMPT_FIELDS}, ensure_ascii=False)
         for card in cards
     ]
+    lines.append(BLOCK_END)
     return "\n".join(lines)
 
 
@@ -707,26 +757,789 @@ def stand_in(cards: Sequence[Card] = STAND_IN_CARDS) -> StandIn:
     return StandIn(cards)
 
 
+# -- the loader (section 2, items 1, 3 and 11; section 6, item 6a) ----------------------------
+
+CARD_ID_SHAPE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$")
+"""A card id: letters, digits, ``_``, ``.`` and ``-``, at most 32 characters (the 27 rows'
+ids, such as ``HX-04``, have this shape). It is an enum value of a schema."""
+
+
+class CardFileError(ValueError):
+    """A file of the cards that cannot be read as a whole, or a card that is refused."""
+
+
+@dataclass(frozen=True)
+class Loaded:
+    """The card file as the loader read it: the cards that pass (``cards``, in the file's
+    order); the SHA-256 of the card file's bytes (None when there is no card file); one line
+    per card refused (``problems``); and ``error`` when a file is refused as a whole, so that
+    no card is shown."""
+
+    cards: tuple[Card, ...]
+    sha256: str | None
+    problems: tuple[str, ...] = ()
+    error: str | None = None
+
+
+def on_fixed_list(source: str, locator: str, fixed: Iterable[tuple[str, str]]) -> bool:
+    """Whether (``source``, ``locator``) falls under an entry (``source``,
+    ``locator_prefix``) of the fixed list: the same source, and a locator that starts with
+    the prefix at a boundary (the next character is no letter, no digit and no dot, so the
+    prefix "Table 4.1" does not cover "Table 4.12 rule 2")."""
+    for fixed_source, prefix in fixed:
+        if not prefix or source != fixed_source or not locator.startswith(prefix):
+            continue
+        rest = locator[len(prefix):]
+        if not rest or not (rest[0].isalnum() or rest[0] == "."):
+            return True
+    return False
+
+
+def _read_rows(data: bytes, name: str, columns: tuple[str, ...]) -> list[tuple[int, dict[str, str]]]:
+    """The rows of a CSV file's bytes, each with its line number, every field stripped;
+    refused as a whole when the columns are not ``columns`` or a line has another count of
+    fields."""
+    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
+    if tuple(reader.fieldnames or ()) != columns:
+        raise CardFileError(f"{name}: the columns must be {', '.join(columns)}")
+    rows = []
+    for raw in reader:
+        if None in raw or any(value is None for value in raw.values()):
+            raise CardFileError(f"{name} line {reader.line_num}: {len(columns)} fields expected")
+        rows.append((reader.line_num, {key: value.strip() for key, value in raw.items()}))
+    return rows
+
+
+def _number(text: str, column: str) -> float | None:
+    if not text:
+        return None
+    try:
+        value = float(text)
+    except ValueError:
+        raise CardFileError(f"{column} {text!r} is not a number") from None
+    if not math.isfinite(value):
+        raise CardFileError(f"{column} {text!r} is not finite")
+    return value
+
+
+def _one_line(text: str) -> bool:
+    return "\n" not in text and "\r" not in text
+
+
+def card_from_row(
+    row: Mapping[str, str],
+    fixed: Iterable[tuple[str, str]],
+    left_out: frozenset[tuple[str, str]] | set[tuple[str, str]] = frozenset(),
+) -> Card:
+    """One card from one row of the card file, or :class:`CardFileError` with the reason
+    that refuses it."""
+    card_id = row["card_id"]
+    if not CARD_ID_SHAPE.match(card_id):
+        raise CardFileError("the card_id is blank or not of the id shape")
+    if row["unit_kind"] not in UNIT_KINDS:
+        raise CardFileError(f"the unit_kind {row['unit_kind']!r} is not on the closed list")
+    if row["topic"] not in TOPICS:
+        raise CardFileError(f"the topic {row['topic']!r} is not on the closed list")
+    text = row["text"]
+    if not text or not _one_line(text):
+        raise CardFileError("the text is blank or more than one line")
+    if len(text) > MAX_SENTENCE_CHARS:
+        raise CardFileError(f"the text has {len(text)} characters (at most {MAX_SENTENCE_CHARS})")
+    for column in ("quantity", "unit"):
+        if not _one_line(row[column]) or len(row[column]) > MAX_LABEL_CHARS:
+            raise CardFileError(f"the {column} is more than one line or longer than {MAX_LABEL_CHARS}")
+    low, high = _number(row["low"], "low"), _number(row["high"], "high")
+    if low is not None and high is not None and not low < high:
+        raise CardFileError("low must be below high")
+    typical = _number(row["typical"], "typical")
+    if row["marker"] != MARKER:
+        raise CardFileError(f"the marker is not {MARKER}")
+    source, locator = row["source"], row["locator"]
+    if not source or not locator or not _one_line(source) or not _one_line(locator):
+        raise CardFileError("the source or the locator is blank or more than one line")
+    if not on_fixed_list(source, locator, fixed):
+        raise CardFileError("the source and the locator are not on the fixed list")
+    if (source, locator) in left_out:
+        raise CardFileError("the rule stands in the file of rules left out")
+    return Card(
+        card_id=card_id,
+        unit_kind=row["unit_kind"],
+        topic=row["topic"],
+        text=text,
+        quantity=row["quantity"],
+        unit=row["unit"],
+        low=low,
+        high=high,
+        typical=typical,
+        source=source,
+        locator=locator,
+        marker=MARKER,
+    )
+
+
+def load_cards(
+    cards_csv: Path | str | None = None,
+    sources_csv: Path | str | None = None,
+    left_out_csv: Path | str | None = None,
+) -> Loaded:
+    """The cards that an agent may see (default: the commit's three files). It never
+    raises: what it refuses is in the result."""
+    cards_path = Path(cards_csv if cards_csv is not None else CARDS_CSV)
+    sources_path = Path(sources_csv if sources_csv is not None else SOURCES_CSV)
+    left_out_path = Path(left_out_csv if left_out_csv is not None else LEFT_OUT_CSV)
+    try:
+        data = cards_path.read_bytes()
+    except FileNotFoundError:
+        return Loaded((), None, (), f"{cards_path.name}: no card file")
+    except OSError as error:
+        return Loaded((), None, (), f"{cards_path.name}: not readable ({type(error).__name__})")
+    sha256 = hashlib.sha256(data).hexdigest()
+    try:
+        rows = _read_rows(data, cards_path.name, CARD_COLUMNS)
+        source_rows = _read_rows(sources_path.read_bytes(), sources_path.name, SOURCE_COLUMNS)
+        left_rows = _read_rows(left_out_path.read_bytes(), left_out_path.name, LEFT_OUT_COLUMNS)
+    except FileNotFoundError as error:
+        return Loaded((), sha256, (), f"{Path(str(error.filename)).name}: missing, so no card is shown")
+    except (OSError, UnicodeDecodeError, csv.Error, CardFileError) as error:
+        return Loaded((), sha256, (), f"refused as a whole: {type(error).__name__}: {error}")
+    if len(rows) > MAX_CARDS_IN_FILE:
+        return Loaded((), sha256, (), f"{cards_path.name}: {len(rows)} cards, more than {MAX_CARDS_IN_FILE}")
+    repeated = sorted(card_id for card_id, count in Counter(row["card_id"] for _, row in rows).items() if count > 1)
+    if repeated:
+        return Loaded((), sha256, (), f"{cards_path.name}: repeated card ids {repeated[:10]}")
+    problems: list[str] = []
+    fixed: list[tuple[str, str]] = []
+    for number, row in source_rows:
+        if row["source"] and row["locator_prefix"]:
+            fixed.append((row["source"], row["locator_prefix"]))
+        else:
+            problems.append(f"{sources_path.name} line {number}: no source or no locator_prefix; it covers no card")
+    left_out = frozenset((row["source"], row["locator"]) for _, row in left_rows)
+    cards: list[Card] = []
+    for number, row in rows:
+        try:
+            cards.append(card_from_row(row, fixed, left_out))
+        except CardFileError as error:
+            problems.append(f"{cards_path.name} line {number} ({row['card_id'] or 'no id'}): {error}")
+    return Loaded(tuple(cards), sha256, tuple(problems), None)
+
+
+# -- what the embedding service reads ----------------------------------------------------------
+
+TEXT_FORM = "k-s1-text-1"
+"""The name of the two text forms below. The vector cache is used only under the same
+name, so a change of either form starts a new cache."""
+
+
+def card_embed_text(card: Card) -> str:
+    """What the embedding service reads of a card: its unit kind, its topic with the topic's
+    meaning, its sentence and the name of its quantity; no book, no locator, no number."""
+    text = (
+        f"Design rule for the unit kind {card.unit_kind}, on the topic {card.topic}"
+        f" ({TOPICS.get(card.topic, '')}): {card.text}"
+    )
+    return f"{text} Quantity: {card.quantity}." if card.quantity else text
+
+
+def query_embed_text(resolved: Resolved, decision: str | None) -> str:
+    """What the embedding service reads of a query, built from closed fields only: the
+    unit kind and the topic it looks under (with the topic's meaning) and the decision's
+    name."""
+    if resolved.topic is None:
+        about = "on any topic"
+    else:
+        about = f"on the topic {resolved.topic} ({TOPICS.get(resolved.topic, '')})"
+    return f"Design rule for the unit kind {resolved.unit_kind}, {about}; decision {decision}."
+
+
+_TEXT_PARTS = re.compile(r"unit kind (?P<kind>[A-Za-z_]+), on (?:the topic (?P<topic>[A-Za-z_]+)|any topic)")
+
+
+class StandInEmbedder:
+    """A made-up embedder for tests and the self-check; never a service. A text's vector has
+    weight 1 on the axis of its topic and 0.5 on the axis of its unit kind, as the text forms
+    above name them (so two texts of the same topic and other kinds score 0.8, and two of the
+    same kind and other topics 0.2). ``calls`` keeps the texts of each call; ``delay_s`` and
+    ``error`` make a slow or a failing call; ``vectors`` replaces what it returns."""
+
+    def __init__(
+        self,
+        *,
+        delay_s: float = 0.0,
+        error: BaseException | None = None,
+        vectors: Callable[[list[str]], Any] | None = None,
+    ) -> None:
+        self.calls: list[list[str]] = []
+        self.delay_s = delay_s
+        self.error = error
+        self.vectors = vectors
+
+    def __call__(self, texts: Sequence[str], model: str | None = None) -> Any:
+        texts = list(texts)
+        self.calls.append(texts)
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        if self.error is not None:
+            raise self.error
+        if self.vectors is not None:
+            return self.vectors(texts)
+        topics, kinds = list(TOPICS), list(UNIT_KINDS)
+        out = []
+        for text in texts:
+            vector = [0.0] * (len(topics) + len(kinds))
+            parts = _TEXT_PARTS.search(text)
+            if parts is not None:
+                if parts["topic"] in TOPICS:
+                    vector[topics.index(parts["topic"])] = 1.0
+                if parts["kind"] in UNIT_KINDS:
+                    vector[len(topics) + kinds.index(parts["kind"])] = 0.5
+            out.append(vector)
+        return out
+
+
+STAND_IN_SOURCE = "stand-in (no book)"
+STAND_IN_PREFIX = "stand-in list"
+FIXTURE_CARDS: tuple[Card, ...] = (
+    *(replace(card, locator=f"{STAND_IN_PREFIX}, rule {n}") for n, card in enumerate(STAND_IN_CARDS, start=1)),
+    Card("SI-08", "cooler", "outlet_temperature", "A made-up rule for tests on a made-up coolant limit.",
+         "made_up_limit", "C", None, None, 40.0, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 8"),
+    Card("SI-09", "heater", "pressure_drop", "A made-up rule for tests on a made-up drop.",
+         "made_up_drop", "kPa", 10.0, 60.0, None, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 9"),
+    Card("SI-10", "heater", "duty", "A made-up rule for tests from a list that is not on the fixed list.",
+         "made_up_duty", "-", None, None, None, STAND_IN_SOURCE, "another list, rule 1"),
+    Card("SI-11", "pump", "efficiency", "A made-up rule for tests that stands in the file of rules left out.",
+         "made_up_efficiency", "-", None, None, 0.7, STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 11"),
+)
+"""Made-up cards for the fixture files of tests and the self-check: the seven stand-in
+cards on a made-up fixed list, two more (a cooler's outlet temperature, a heater's
+pressure drop) for stage 2 to find, SI-10, which the loader refuses (its list is not on
+the fixed list), and SI-11, which the loader drops (it stands in the file of rules left
+out). They name no process, no product and no species, and no book."""
+
+
+def write_fixture_files(folder: Path | str, cards: Sequence[Card] = FIXTURE_CARDS) -> tuple[Path, Path, Path]:
+    """Write made-up card, source and left-out files into ``folder`` (for tests and the
+    self-check): the fixed list holds one made-up list; the left-out file holds rule 11 of
+    it. Returns the three paths, in the order of :func:`load_cards`."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = (folder / CARDS_CSV.name, folder / SOURCES_CSV.name, folder / LEFT_OUT_CSV.name)
+
+    def write(path: Path, columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> None:
+        with open(path, "w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(columns)
+            writer.writerows(["" if value is None else value for value in row] for row in rows)
+
+    write(paths[0], CARD_COLUMNS, ([getattr(card, name) for name in CARD_COLUMNS] for card in cards))
+    write(paths[1], SOURCE_COLUMNS, [(STAND_IN_SOURCE, STAND_IN_PREFIX, 11, 9, 1, "made up for tests")])
+    write(paths[2], LEFT_OUT_COLUMNS, [(STAND_IN_SOURCE, f"{STAND_IN_PREFIX}, rule 11", "not a rule for design")])
+    return paths
+
+
+# -- the guard, the one call and its deadline (section 3, item 5) ------------------------------
+
+LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
+"""The environment flag that a live call needs besides the context's live flag (the
+harness's own)."""
+
+
+def live_problem(ctx: Any) -> str | None:
+    """Why the fork's embedder may not be called for ``ctx``, or None: a live embedding call
+    needs what a live agent call needs (no pytest, ``ctx.live``, ``S2S_OPTIM_LIVE_LLM=1``)."""
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        return "no live embedding call under pytest"
+    if not getattr(ctx, "live", False):
+        return "no live embedding call: the context is not live"
+    if os.environ.get(LIVE_ENV, "").strip() != "1":
+        return f"no live embedding call: {LIVE_ENV} is not 1"
+    return None
+
+
+def deadline_for(texts: int) -> float:
+    """The one deadline of an agent call's embedding call that sends ``texts`` texts."""
+    return EMBED_DEADLINE_S * max(1, math.ceil(texts / EMBED_BATCH))
+
+
+def _run_with_deadline(fn: Callable[[], Any], deadline_s: float) -> tuple[str, Any]:
+    """Run ``fn`` in a daemon thread, as the harness runs a model call: ("ok", result),
+    ("error", exception) or ("deadline", None). A thread past its deadline is left to end
+    on its own; its result is never read."""
+    box: dict[str, Any] = {}
+    done = threading.Event()
+
+    def target() -> None:
+        try:
+            box["result"] = fn()
+        except BaseException as error:  # every exception of the call is a failure of it
+            box["error"] = error
+        finally:
+            done.set()
+
+    threading.Thread(target=target, name="optim-handbook-embed", daemon=True).start()
+    if not done.wait(max(0.0, float(deadline_s))):
+        return "deadline", None
+    if "error" in box:
+        return "error", box["error"]
+    return "ok", box.get("result")
+
+
+def _checked_vectors(value: Any, count: int) -> tuple[list[list[float]] | None, str | None]:
+    """The embedder's answer as ``count`` vectors of one length of finite numbers, each
+    kept to :data:`VECTOR_DECIMALS`; or the problem."""
+    try:
+        vectors = [[float(x) for x in vector] for vector in value]
+    except (TypeError, ValueError):
+        return None, "the embedder returned no list of lists of numbers"
+    if len(vectors) != count:
+        return None, f"the embedder returned {len(vectors)} vectors for {count} texts"
+    if not vectors[0] or any(len(vector) != len(vectors[0]) for vector in vectors):
+        return None, "the embedder returned vectors of different lengths"
+    if not all(math.isfinite(x) for vector in vectors for x in vector):
+        return None, "the embedder returned a number that is not finite"
+    return [[round(x, VECTOR_DECIMALS) for x in vector] for vector in vectors], None
+
+
+def nearest_cards(
+    cards: Sequence[Card],
+    card_vectors: Mapping[str, Sequence[float]],
+    query_vector: Sequence[float],
+    skip: Iterable[str],
+    k: int | None = None,
+) -> tuple[tuple[Card, float], ...]:
+    """Stage 2 for one query: the ``k`` (:data:`K_NEAREST`) cards not in ``skip`` with the
+    highest cosine similarity to ``query_vector``, each with its score
+    (:data:`SCORE_DECIMALS`), ties by ``card_id``. ``ValueError`` when the vectors are not of
+    one length."""
+    import numpy as np  # the fork's dependency; imported only when stage 2 runs
+
+    k = K_NEAREST if k is None else k
+    skipped = set(skip)
+    pool = [card for card in cards if card.card_id not in skipped]
+    if not pool or k <= 0:
+        return ()
+    matrix = np.asarray([card_vectors[card.card_id] for card in pool], dtype=float)
+    query = np.asarray(query_vector, dtype=float)
+    if matrix.ndim != 2 or query.shape != (matrix.shape[1],):
+        raise ValueError("the card vectors and the query vector are not of one length")
+    norms = np.linalg.norm(matrix, axis=1)
+    norms[norms == 0] = 1.0
+    query_norm = float(np.linalg.norm(query)) or 1.0
+    scores = (matrix / norms[:, None]) @ (query / query_norm)
+    ranked = sorted(
+        ((round(float(score), SCORE_DECIMALS), card) for card, score in zip(pool, scores)),
+        key=lambda pair: (-pair[0], pair[1].card_id),
+    )
+    return tuple((card, score) for score, card in ranked[:k])
+
+
+# -- the run's files: the vector cache and the log (section 3, items 6 and 7) -----------------
+
+VECTOR_KEYS = ("card_file_sha256", "embedding_model", "text_form", "card_vectors", "query_vectors")
+"""The keys of the vector cache, in this order: no card text, and no key named
+``format``, ``call_id`` or ``source``."""
+
+LOG_FIELDS = (
+    "seq",
+    "time_utc",
+    "agent",
+    "query_index",
+    "queries_in_call",
+    "unit_kind",
+    "hysys_type",
+    "decision",
+    "match_unit_kind",
+    "match_topic",
+    "problem",
+    "returned",
+    "cut",
+    "k",
+    "max_cards_per_decision",
+    "max_cards_per_call",
+    "mode",
+    "embedding_model",
+    "deadline_s",
+    "latency_s",
+    "error",
+    "embedded_texts",
+    "card_file_sha256",
+    "card_file_error",
+    "cards_refused",
+)
+"""The fields of one line of the log, in this order: ``seq``; the time; the agent; the
+query's index in its agent call and the number of queries of the call; the query's three
+fields (a field that is not an identifier is written as null); the unit kind and the
+topic it looked under; the problem that kept it from any card; the cards returned and
+shown, each ``card_id``, ``stage`` and ``score``; the ids cut by a cap; the settings
+``k`` and the two caps (amendment 121, 121.4, item 5); ``mode``; the embedding model; the
+embedding call's deadline and latency in seconds (null when no call was made) and its
+error (or why no call ran); the number of texts the call embedded; the card file's
+SHA-256; the card file's error; the number of cards the loader refused."""
+
+_FILE_LOCK = threading.Lock()
+"""Held while the tool reads or writes the log or the vector cache of a run folder."""
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _short(text: str) -> str:
+    """An error text, cut short and without anything shaped like a key (the harness's
+    ``redact``)."""
+    try:
+        from sketch2sim.optim.agents._harness import redact  # noqa: PLC0415
+    except Exception:  # the harness not importable: cut it short at least
+        return str(text)[:500]
+    return redact(str(text))
+
+
+def _warn(text: str) -> None:
+    print(f"handbook: {text}", file=sys.stderr)
+
+
+def read_vectors(path: Path, card_file_sha256: str | None, model: str) -> tuple[dict[str, list[float]], dict[str, list[float]]]:
+    """The card vectors and the query vectors of a run's cache, when it was written for
+    this card file, this model and this text form; else two empty maps."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}, {}
+    if (
+        not isinstance(data, dict)
+        or data.get("card_file_sha256") != card_file_sha256
+        or data.get("embedding_model") != model
+        or data.get("text_form") != TEXT_FORM
+    ):
+        return {}, {}
+
+    def kept(value: Any) -> dict[str, list[float]]:
+        if not isinstance(value, dict):
+            return {}
+        return {
+            key: vector
+            for key, vector in value.items()
+            if isinstance(vector, list)
+            and vector
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in vector)
+        }
+
+    return kept(data.get("card_vectors")), kept(data.get("query_vectors"))
+
+
+def write_vectors(
+    path: Path,
+    card_file_sha256: str | None,
+    model: str,
+    card_vectors: Mapping[str, Sequence[float]],
+    query_vectors: Mapping[str, Sequence[float]],
+) -> None:
+    """Write the run's vector cache whole (a temporary file, then a rename)."""
+    path = Path(path)
+    payload = dict(
+        zip(
+            VECTOR_KEYS,
+            (card_file_sha256, model, TEXT_FORM, dict(card_vectors), dict(query_vectors)),
+        )
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    temp.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+
+def next_seq(path: Path) -> int:
+    """One more than the highest ``seq`` of the log at ``path`` (1 for a new log)."""
+    last = 0
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    item = json.loads(line)
+                except ValueError:
+                    continue
+                seq = item.get("seq") if isinstance(item, dict) else None
+                if isinstance(seq, int) and not isinstance(seq, bool):
+                    last = max(last, seq)
+    except FileNotFoundError:
+        pass
+    return last + 1
+
+
+def _logged_fields(query: Any) -> dict[str, str | None]:
+    """The query's three fields for the log: a field that is not an identifier is null (no
+    free text reaches the log)."""
+    values = tuple(query) if isinstance(query, (tuple, list)) and len(query) == 3 else (None, None, None)
+    return {
+        name: value if isinstance(value, str) and FIELD_SHAPE.match(value) else None
+        for name, value in zip(CardQuery._fields, values)
+    }
+
+
+# -- the tool ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StageTwo:
+    """What stage 2 gave for one agent call: ``mode``, the model, the call's deadline, its
+    latency and its error (or why no call ran), the number of texts embedded, and the
+    nearest cards with their scores per query index."""
+
+    mode: str = EXACT_ONLY
+    model: str | None = None
+    deadline_s: float | None = None
+    latency_s: float | None = None
+    error: str | None = None
+    embedded: int = 0
+    nearest: Mapping[int, tuple[tuple[Card, float], ...]] = field(default_factory=dict)
+
+
+class HandbookTool:
+    """The retrieval tool: a callable with the signature of :func:`retrieve`.
+
+    What a test replaces is a keyword: the three files (default: the commit's); the
+    embedder, called as ``embedder(texts, model)`` (default: the fork's ``embed_texts``
+    behind :func:`live_problem`; an injected embedder is a stand-in and has no guard); the
+    model's name (default: ``config.EMBEDDING_MODEL`` as resolved at the call; an injected
+    embedder without a name is ``stand-in``); the pin keeper, called as
+    ``pin_keeper(log_dir, model)`` before stage 2 (default: the harness's
+    ``keep_embedding_pin``; without it stage 2 does not run); and the clock."""
+
+    def __init__(
+        self,
+        *,
+        cards_csv: Path | str | None = None,
+        sources_csv: Path | str | None = None,
+        left_out_csv: Path | str | None = None,
+        embedder: Callable[[list[str], str], Any] | None = None,
+        model: str | None = None,
+        pin_keeper: Callable[[Path, str], Any] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.cards_csv = cards_csv
+        self.sources_csv = sources_csv
+        self.left_out_csv = left_out_csv
+        self.embedder = embedder
+        self.model = model
+        self.pin_keeper = pin_keeper
+        self.clock = clock
+
+    def __call__(self, ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
+        try:
+            queries = tuple(queries)
+        except TypeError:
+            queries = ()
+        try:
+            return self._retrieve(ctx, agent, queries)
+        except Exception as error:  # a retrieval never fails a run
+            _warn(f"the retrieval failed ({_short(f'{type(error).__name__}: {error}')}); no card is shown")
+            returned = [Returned(Resolved(None, None, "the tool failed"), ()) for _ in queries]
+            retrieval, _ = assemble(returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=None, embedding_model=None)
+            return retrieval
+
+    def load(self) -> Loaded:
+        return load_cards(self.cards_csv, self.sources_csv, self.left_out_csv)
+
+    def _retrieve(self, ctx: Any, agent: str, queries: tuple[Any, ...]) -> Retrieval:
+        log_dir = getattr(ctx, "log_dir", None)
+        log_dir = Path(log_dir) if isinstance(log_dir, (str, os.PathLike)) else None
+        resolved = [resolve(agent, query) for query in queries]
+        loaded = self.load()
+        matched: list[list[Card]] = []
+        for item in resolved:
+            matched.append([] if item.problem is not None else exact_matches(loaded.cards, item.unit_kind, item.topic))
+        wanted = [index for index, item in enumerate(resolved) if item.problem is None]
+        two = StageTwo()
+        if loaded.cards and wanted:
+            two = self._stage_two(ctx, log_dir, loaded, queries, resolved, matched, wanted)
+        returned = [
+            Returned(
+                item,
+                tuple((card, STAGE_EXACT, None) for card in matched[index][:MAX_CARDS_PER_DECISION])
+                + tuple((card, STAGE_NEAREST, score) for card, score in two.nearest.get(index, ())),
+            )
+            for index, item in enumerate(resolved)
+        ]
+        retrieval, cut = assemble(
+            returned,
+            mode=two.mode,
+            seqs=(),
+            card_file_sha256=loaded.sha256,
+            embedding_model=two.model,
+        )
+        capped = [[card.card_id for card in found[MAX_CARDS_PER_DECISION:]] for found in matched]
+        seqs = self._log(log_dir, agent, queries, returned, [a + b for a, b in zip(capped, cut)], two, loaded)
+        return replace(retrieval, seqs=seqs, record={**retrieval.record, "seqs": list(seqs)})
+
+    def _model(self) -> str:
+        if self.model is not None:
+            return str(self.model)
+        if self.embedder is not None:
+            return "stand-in"
+        from sketch2sim import config  # noqa: PLC0415 - the fork's configuration, at the call
+
+        return str(config.EMBEDDING_MODEL)
+
+    def _keep_pin(self, log_dir: Path, model: str) -> None:
+        keeper = self.pin_keeper
+        if keeper is None:
+            from sketch2sim.optim.agents import _harness  # noqa: PLC0415
+
+            keeper = getattr(_harness, "keep_embedding_pin", None)
+            if keeper is None:
+                raise RuntimeError("the harness has no keep_embedding_pin in this build")
+        keeper(log_dir, model)
+
+    def _stage_two(
+        self,
+        ctx: Any,
+        log_dir: Path | None,
+        loaded: Loaded,
+        queries: tuple[Any, ...],
+        resolved: list[Resolved],
+        matched: list[list[Card]],
+        wanted: list[int],
+    ) -> StageTwo:
+        embedder = self.embedder
+        if embedder is None:
+            problem = live_problem(ctx)
+            if problem is not None:
+                return StageTwo(error=problem)
+            from sketch2sim import llm  # noqa: PLC0415 - the fork's call, only when live
+
+            embedder = llm.embed_texts
+        if log_dir is None:
+            return StageTwo(error="the context names no log folder: no pin, no cache, no embedding call")
+        model = self._model()
+        try:
+            self._keep_pin(log_dir, model)
+        except Exception as error:
+            return StageTwo(model=model, error=_short(f"the embedding pin: {type(error).__name__}: {error}"))
+        texts_of = {index: query_embed_text(resolved[index], queries[index][2]) for index in wanted}
+        with _FILE_LOCK:
+            card_vectors, query_vectors = read_vectors(log_dir / VECTORS_FILE, loaded.sha256, model)
+        need_cards = [card for card in loaded.cards if card.card_id not in card_vectors]
+        need_queries = [text for text in dict.fromkeys(texts_of.values()) if text not in query_vectors]
+        texts = [card_embed_text(card) for card in need_cards] + need_queries
+        latency = deadline = None
+        if texts:
+            deadline = deadline_for(len(texts))
+            started = self.clock()
+            status, value = _run_with_deadline(lambda: embedder(list(texts), model), deadline)
+            latency = round(self.clock() - started, 3)
+            failed = StageTwo(model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts))
+            if status == "deadline":
+                return replace(failed, error=f"deadline: no vectors within {deadline:g} s")
+            if status == "error":
+                return replace(failed, error=_short(f"{type(value).__name__}: {value}"))
+            vectors, problem = _checked_vectors(value, len(texts))
+            if vectors is None:
+                return replace(failed, error=problem)
+            card_vectors.update(zip((card.card_id for card in need_cards), vectors))
+            query_vectors.update(zip(need_queries, vectors[len(need_cards):]))
+            try:
+                with _FILE_LOCK:
+                    write_vectors(
+                        log_dir / VECTORS_FILE,
+                        loaded.sha256,
+                        model,
+                        {card.card_id: card_vectors[card.card_id] for card in loaded.cards},
+                        query_vectors,
+                    )
+            except OSError as error:
+                _warn(f"the vector cache was not written ({type(error).__name__}); the retrieval goes on")
+        try:
+            nearest = {
+                index: nearest_cards(
+                    loaded.cards,
+                    card_vectors,
+                    query_vectors[texts_of[index]],
+                    (card.card_id for card in matched[index]),
+                )
+                for index in wanted
+            }
+        except ValueError as error:
+            return StageTwo(
+                model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts), error=_short(str(error))
+            )
+        return StageTwo(
+            mode=EMBEDDING, model=model, deadline_s=deadline, latency_s=latency, embedded=len(texts), nearest=nearest
+        )
+
+    def _log(
+        self,
+        log_dir: Path | None,
+        agent: str,
+        queries: tuple[Any, ...],
+        returned: list[Returned],
+        cut: list[list[str]],
+        two: StageTwo,
+        loaded: Loaded,
+    ) -> tuple[int, ...]:
+        """One line per query in the run's log; the ``seq`` numbers written (none when the
+        context names no log folder or the log cannot be written)."""
+        if log_dir is None or not queries:
+            return ()
+        now = _utc_now()
+        lines = []
+        for index, (query, item) in enumerate(zip(queries, returned)):
+            gone = set(cut[index])
+            lines.append(
+                {
+                    "time_utc": now,
+                    "agent": agent if isinstance(agent, str) and FIELD_SHAPE.match(agent) else None,
+                    "query_index": index,
+                    "queries_in_call": len(queries),
+                    **_logged_fields(query),
+                    "match_unit_kind": item.resolved.unit_kind,
+                    "match_topic": item.resolved.topic,
+                    "problem": item.resolved.problem,
+                    "returned": [
+                        {"card_id": card.card_id, "stage": stage, "score": score}
+                        for card, stage, score in item.cards
+                        if card.card_id not in gone
+                    ],
+                    "cut": list(cut[index]),
+                    "k": K_NEAREST,
+                    "max_cards_per_decision": MAX_CARDS_PER_DECISION,
+                    "max_cards_per_call": MAX_CARDS_PER_CALL,
+                    "mode": two.mode,
+                    "embedding_model": two.model,
+                    "deadline_s": two.deadline_s,
+                    "latency_s": two.latency_s,
+                    "error": two.error,
+                    "embedded_texts": two.embedded,
+                    "card_file_sha256": loaded.sha256,
+                    "card_file_error": loaded.error,
+                    "cards_refused": len(loaded.problems),
+                }
+            )
+        path = log_dir / LOG_FILE
+        try:
+            with _FILE_LOCK:
+                first = next_seq(path)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, "a", encoding="utf-8", newline="\n") as handle:
+                    for offset, line in enumerate(lines):
+                        handle.write(json.dumps({"seq": first + offset, **line}, ensure_ascii=False) + "\n")
+        except OSError as error:
+            _warn(f"the log was not written ({type(error).__name__}); the retrieval goes on")
+            return ()
+        return tuple(range(first, first + len(lines)))
+
+
 # -- the entry point ---------------------------------------------------------------------------
 
 
 def retrieve(ctx: Any, agent: str, queries: Sequence[Any]) -> Retrieval:
     """THE ENTRY POINT of a wired agent whose ``ctx.cards`` names it and whose
-    ``ctx.handbook`` is None: the cards of the commit's card file that fit ``queries``.
+    ``ctx.handbook`` is None: the cards of the commit's card file that fit ``queries``,
+    with stage 2 when the call is live (:class:`HandbookTool` with its defaults).
 
     It never raises and never refuses an answer: whatever fails, it returns a retrieval
     (``exact_only`` after any failure of the embedding call; no card when the card file is
-    missing or refused), and the log names the error.
-
-    In this first push it shows no card and writes no file: the loader, the two stages,
-    the guard, the one batched embedding call with its deadline, the caches and the log
-    replace this body (K-S1's row, task 2). The names and the shape of the result stay."""
-    queries = tuple(queries)
-    returned = [Returned(resolve(agent, query), ()) for query in queries]
-    retrieval, _ = assemble(
-        returned, mode=EXACT_ONLY, seqs=(), card_file_sha256=None, embedding_model=None
-    )
-    return retrieval
+    missing or refused), and the log in ``ctx.log_dir`` names the error."""
+    return HandbookTool()(ctx, agent, queries)
 
 
 # -- the self-check (no pytest, no service, nothing started) -----------------------------------
@@ -745,10 +1558,15 @@ A1_SLOT_NAMES = (
 
 
 def self_check(out: Callable[[str], None] = print) -> int:
-    """Check the contract without pytest, without any service and without starting
-    anything: the closed lists against A1's ``KIND_OF_TYPE`` and the 27 rows, the tables
-    against the lists and against the agents' names, and a stand-in retrieval for each
-    agent. Prints one line per check; returns the number of failures."""
+    """Check the tool without pytest, without any service and without starting anything:
+    the closed lists against A1's ``KIND_OF_TYPE`` and the 27 rows; the tables against the
+    lists and the agents' names; a stand-in retrieval for each agent; the deadline's margin
+    over the longest measured call; the commit's card file, when there is one (each card
+    refused, the caps at three times the most cards that a query or a call can return, the
+    longest sentence); and the tool end to end over made-up files in a temporary folder
+    with the stand-in embedder (stage 2 in one call, the log, the cache, the guard, a failed
+    call, and the harness's pin where the build has it). Prints one line per check; returns
+    the number of failures."""
     failures = 0
 
     def report(ok: bool, text: str) -> None:
@@ -759,7 +1577,11 @@ def self_check(out: Callable[[str], None] = print) -> int:
     report(len(set(UNIT_KINDS)) == len(UNIT_KINDS), f"unit kinds are distinct ({len(UNIT_KINDS)})")
     report(all(FIELD_SHAPE.match(t) for t in TOPICS), f"topics are identifiers ({len(TOPICS)})")
     try:
-        from sketch2sim.optim.agents.a1_variables import HANDBOOK_CSV, KIND_OF_TYPE, load_handbook
+        from sketch2sim.optim.agents.a1_variables import (
+            HANDBOOK_CSV,
+            KIND_OF_TYPE,
+            load_handbook,
+        )
     except Exception as error:  # the self-check names what it could not read
         report(False, f"A1's module not importable: {type(error).__name__}: {error}")
     else:
@@ -780,7 +1602,9 @@ def self_check(out: Callable[[str], None] = print) -> int:
     missing = [name for name in A1_SLOT_NAMES if name not in TABLES["a1"]]
     report(not missing, f"A1's slot names are in its table {missing or ''}")
     try:
-        from sketch2sim.optim.spec_loop.templates import TEMPLATES  # B-S1's, not on every branch
+        from sketch2sim.optim.spec_loop.templates import (
+            TEMPLATES,  # B-S1's, not on every branch
+        )
     except Exception as error:
         out(f"SKIP the builder's template slots: spec_loop not importable here ({type(error).__name__})")
     else:
@@ -806,7 +1630,120 @@ def self_check(out: Callable[[str], None] = print) -> int:
         )
         json.dumps(dict(got.record))
         report(consistent and bool(got.ids), f"stand-in retrieval of {agent}: {len(got.ids)} cards, ids {list(got.ids)}")
+    report(
+        EMBED_DEADLINE_S >= 3 * LONGEST_MEASURED_EMBED_S,
+        f"the embedding deadline ({EMBED_DEADLINE_S:g} s per request) is at least three times the"
+        f" longest measured call ({LONGEST_MEASURED_EMBED_S:g} s)",
+    )
+    loaded = load_cards()
+    if loaded.sha256 is None:
+        out(f"SKIP the commit's card file: {loaded.error} (K-S2's files are not in this commit)")
+    else:
+        report(loaded.error is None, f"the commit's card file loads: {len(loaded.cards)} cards, SHA-256 {loaded.sha256} {loaded.error or ''}".rstrip())
+        for problem in loaded.problems:
+            report(False, f"refused: {problem}")
+        if loaded.cards:
+            most = max(len(exact_matches(loaded.cards, kind, topic)) for kind in UNIT_KINDS for topic in (*TOPICS, None))
+            report(
+                MAX_CARDS_PER_DECISION >= 3 * most,
+                f"the cap per decision ({MAX_CARDS_PER_DECISION}) is at least three times the most exact matches of any query ({most})",
+            )
+            report(
+                MAX_CARDS_PER_CALL >= 3 * len(loaded.cards),
+                f"the cap per call ({MAX_CARDS_PER_CALL}) is at least three times the cards of the file ({len(loaded.cards)})",
+            )
+            longest = max(len(card.text) for card in loaded.cards)
+            out(f"     the longest sentence: {longest} characters; cards per topic: {dict(Counter(c.topic for c in loaded.cards))}")
+    _self_check_tool(report, out)
     return failures
+
+
+def _self_check_tool(report: Callable[[bool, str], None], out: Callable[[str], None]) -> None:
+    """The tool end to end over made-up files in a temporary folder, with the stand-in
+    embedder and a stand-in pin keeper (and the harness's own pin, where the build has it);
+    the fork's embedder is never called."""
+    import tempfile  # noqa: PLC0415
+    import types  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        paths = write_fixture_files(root / "files")
+        loaded = load_cards(*paths)
+        ids = [card.card_id for card in loaded.cards]
+        report(
+            ids == [f"SI-0{n}" for n in range(1, 10)] and len(loaded.problems) == 2,
+            "the loader takes the made-up SI-01 to SI-09, refuses SI-10 (not on the fixed list) and SI-11 (left out)",
+        )
+        pins: list[tuple[Path, str]] = []
+        embedder = StandInEmbedder()
+
+        def tool(**kwargs: Any) -> HandbookTool:
+            return HandbookTool(cards_csv=paths[0], sources_csv=paths[1], left_out_csv=paths[2], **kwargs)
+
+        ctx = types.SimpleNamespace(log_dir=root / "run" / "agents", live=False)
+        made_up = tool(embedder=embedder, model="stand-in-embedding", pin_keeper=lambda d, m: pins.append((Path(d), m)))
+        got = made_up(ctx, "a1", [("heater", "heaterop", "outlet_temperature"), ("column", "distillation", "reflux_ratio")])
+        expected = (("SI-05", "SI-06", "SI-08", "SI-09", "SI-01"), ("SI-04", "SI-02", "SI-03", "SI-07"))
+        report(
+            got.mode == EMBEDDING
+            and got.by_query == expected
+            and got.seqs == (1, 2)
+            and len(embedder.calls) == 1
+            and len(embedder.calls[0]) == len(ids) + 2
+            and pins == [(ctx.log_dir, "stand-in-embedding")],
+            f"stage 2 over the made-up files: one embedder call of {len(ids)} cards and 2 queries, ids per query {[list(q) for q in got.by_query]}",
+        )
+        lines = [json.loads(line) for line in (ctx.log_dir / LOG_FILE).read_text(encoding="utf-8").splitlines()]
+        report(
+            len(lines) == 2 and all(tuple(line) == LOG_FIELDS for line in lines) and [line["seq"] for line in lines] == [1, 2],
+            "the log holds one line per query, with the fields of LOG_FIELDS, seq 1 and 2",
+        )
+        raw = (ctx.log_dir / VECTORS_FILE).read_text(encoding="utf-8")
+        cache = json.loads(raw)
+        report(
+            tuple(cache) == VECTOR_KEYS
+            and sorted(cache["card_vectors"]) == ids
+            and not any(card.text in raw for card in loaded.cards),
+            "the vector cache holds the keys of VECTOR_KEYS, a vector per card and no card text",
+        )
+        again = made_up(ctx, "a1", [("heater", "heaterop", "outlet_temperature")])
+        report(
+            again.seqs == (3,) and len(embedder.calls) == 1 and again.by_query == expected[:1],
+            "a second call reads the cache: no embedder call, seq 3, the same cards",
+        )
+        guarded = tool()(ctx, "basis", basis_queries(package=True, stages=True, feed_stage=True, column_type="distillation"))
+        report(
+            guarded.mode == EXACT_ONLY and guarded.ids == ("SI-01", "SI-02", "SI-03"),
+            f"the fork's embedder is not called outside a live call: exact_only ({live_problem(ctx)})",
+        )
+        broken_ctx = types.SimpleNamespace(log_dir=root / "broken" / "agents", live=False)
+        broken = tool(embedder=StandInEmbedder(error=RuntimeError("a made-up failure")), pin_keeper=lambda d, m: None)
+        failed = broken(broken_ctx, "a1", [("heater", "heaterop", "outlet_temperature")])
+        line = json.loads((broken_ctx.log_dir / LOG_FILE).read_text(encoding="utf-8").splitlines()[0])
+        report(
+            failed.mode == EXACT_ONLY and failed.ids == ("SI-05", "SI-06") and "a made-up failure" in (line["error"] or ""),
+            "a failed embedding call: exact_only, the exact cards, its error in the log",
+        )
+        try:
+            from sketch2sim.optim.agents import _harness  # noqa: PLC0415
+        except Exception as error:
+            out(f"SKIP the harness's pin: the harness is not importable ({type(error).__name__})")
+            return
+        if getattr(_harness, "keep_embedding_pin", None) is None:
+            out("SKIP the harness's pin: keep_embedding_pin is not in this build (B-S2's hook)")
+            return
+        pin_ctx = types.SimpleNamespace(log_dir=root / "pinned" / "agents", live=False)
+        query = [("heater", "heaterop", "outlet_temperature")]
+        first = tool(embedder=StandInEmbedder(), model="stand-in-embedding")(pin_ctx, "a1", query)
+        pin = json.loads((pin_ctx.log_dir / _harness.PIN_FILE).read_text(encoding="utf-8"))
+        other = tool(embedder=StandInEmbedder(), model="another-stand-in")(pin_ctx, "a1", query)
+        report(
+            first.mode == EMBEDDING
+            and pin.get(PIN_KEY, {}).get("model") == "stand-in-embedding"
+            and "agents" in pin
+            and other.mode == EXACT_ONLY,
+            "the harness's pin: the model kept as the top-level key embedding; another model ends exact_only",
+        )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -824,24 +1761,35 @@ def main(argv: Sequence[str] | None = None) -> int:
 __all__ = [
     "AGENTS",
     "ANY",
+    "BLOCK_END",
     "BLOCK_HEADING",
     "CARDS_CSV",
     "CARD_COLUMNS",
+    "CARD_ID_SHAPE",
     "Card",
+    "CardFileError",
     "CardQuery",
     "Decision",
     "EMBEDDING",
+    "EMBED_BATCH",
     "EMBED_DEADLINE_S",
     "EXACT_ONLY",
     "FIELD_SHAPE",
+    "FIXTURE_CARDS",
+    "HandbookTool",
     "K_NEAREST",
     "LEFT_OUT_COLUMNS",
     "LEFT_OUT_CSV",
+    "LIVE_ENV",
+    "LOG_FIELDS",
     "LOG_FILE",
+    "LONGEST_MEASURED_EMBED_S",
+    "Loaded",
     "MARKER",
     "MAX_CARDS_IN_FILE",
     "MAX_CARDS_PER_CALL",
     "MAX_CARDS_PER_DECISION",
+    "MAX_LABEL_CHARS",
     "MAX_SENTENCE_CHARS",
     "MODES",
     "PIN_KEY",
@@ -851,31 +1799,49 @@ __all__ = [
     "Resolved",
     "Retrieval",
     "Returned",
+    "SCORE_DECIMALS",
     "SOURCES_CSV",
     "SOURCE_COLUMNS",
     "STAGES",
     "STAGE_EXACT",
     "STAGE_NEAREST",
     "STAND_IN_CARDS",
+    "STAND_IN_PREFIX",
+    "STAND_IN_SOURCE",
+    "StageTwo",
     "StandIn",
+    "StandInEmbedder",
     "TABLES",
+    "TEXT_FORM",
     "TOPICS",
     "TYPE_KIND",
     "UNIT_KINDS",
     "VECTORS_FILE",
+    "VECTOR_DECIMALS",
+    "VECTOR_KEYS",
     "a1_queries",
     "assemble",
     "basis_queries",
     "block_without",
     "builder_queries",
+    "card_embed_text",
     "card_file_digest",
+    "card_from_row",
     "cards_schema",
+    "deadline_for",
     "exact_matches",
     "exact_returned",
     "ids_for",
     "inputs_of",
+    "live_problem",
+    "load_cards",
     "main",
+    "nearest_cards",
+    "next_seq",
+    "on_fixed_list",
+    "query_embed_text",
     "query_problem",
+    "read_vectors",
     "render_block",
     "resolve",
     "retrieve",
@@ -883,6 +1849,8 @@ __all__ = [
     "self_check",
     "stand_in",
     "unit_kind_of_type",
+    "write_fixture_files",
+    "write_vectors",
 ]
 
 

@@ -9,7 +9,11 @@ import json
 import pytest
 
 from sketch2sim.optim.agents import handbook as hb
-from sketch2sim.optim.agents.a1_variables import HANDBOOK_CSV, KIND_OF_TYPE, load_handbook
+from sketch2sim.optim.agents.a1_variables import (
+    HANDBOOK_CSV,
+    KIND_OF_TYPE,
+    load_handbook,
+)
 
 
 def test_the_names_the_page_fixes_exist():
@@ -71,7 +75,9 @@ def test_settings_are_fixed_numbers():
     assert hb.MAX_CARDS_PER_DECISION >= 3 * hb.K_NEAREST
     assert hb.MAX_CARDS_PER_CALL >= hb.MAX_CARDS_PER_DECISION
     assert hb.MAX_SENTENCE_CHARS == 300
-    assert hb.EMBED_DEADLINE_S == 30.0
+    assert hb.EMBED_DEADLINE_S == 60.0
+    assert hb.EMBED_DEADLINE_S >= 3 * hb.LONGEST_MEASURED_EMBED_S
+    assert hb.EMBED_BATCH == 256
 
 
 @pytest.mark.parametrize(
@@ -151,7 +157,8 @@ def test_the_block_shows_only_what_the_model_may_see():
     got = hb.stand_in()(None, "reviewer", hb.reviewer_queries(["distillation"]))
     lines = got.block.splitlines()
     assert lines[0] == hb.BLOCK_HEADING and "DEFAULT" in lines[0]
-    shown = [json.loads(line) for line in lines[1:]]
+    assert lines[-1] == hb.BLOCK_END
+    shown = [json.loads(line) for line in lines[1:-1]]
     assert [s["card_id"] for s in shown] == list(got.ids)
     for item in shown:
         assert tuple(item) == hb.PROMPT_FIELDS
@@ -184,7 +191,8 @@ def test_a1s_related_block_leaves_out_the_rows_shown():
     got = hb.stand_in()(None, "a1", [("heater", "heaterop", "outlet_temperature")])
     block, ids = hb.block_without(got, ["SI-05"])
     assert ids == ("SI-06",)
-    assert block.splitlines()[0] == hb.RELATED_HEADING
+    assert block.splitlines()[0] == hb.RELATED_HEADING and block.splitlines()[-1] == hb.BLOCK_END
+    assert len(block.splitlines()) == 3
     assert hb.block_without(got, ["SI-05", "SI-06"]) == ("", ())
 
 
