@@ -2345,6 +2345,27 @@ def test_the_short_order_gives_the_engine_each_rounds_hysys_deadlines(
     assert deadlines.steps == {"round0": both, "column": both, "open_loop": both}
 
 
+def test_in_the_short_order_open_loop_fails_where_the_purity_goal_is_not_the_sheets(
+    chain, monkeypatch
+):
+    """The review of b-s1-ramp, finding 1: in the short order open_loop comes after the
+    one part column and reads the column as a later part does, so a purity goal left
+    off the sheet's (set off it here behind the pass test's back, made up) fails it."""
+    given = stg.pass_open_loop
+
+    def spoiled(report, recycles):
+        chain.fake.specs["Benzene Purity"]["goal"] = 0.5
+        return given(report, recycles)
+
+    monkeypatch.setattr(stg, "pass_open_loop", spoiled)
+    code = command.main([*chain.argv, "--stage", "loop"], hooks=chain.hooks)
+    assert code == command.EXIT["unsolved"], _log(chain.folder)[-6:]
+    verdict = [p for p in _passes(chain) if p["part"] == "open_loop"][0]
+    assert verdict["passed"] is False and verdict["detail"]["solved"] is True
+    assert verdict["detail"]["column_final_pair_active"] is True
+    assert verdict["detail"]["column_purity_goal_is_sheet"] is False
+
+
 # -- the answers a run does not use (amendment 26, 26.4, items 7 and 8) --------------------
 
 

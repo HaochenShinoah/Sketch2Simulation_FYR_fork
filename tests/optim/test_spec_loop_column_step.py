@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,7 +14,9 @@ import pytest
 
 from sketch2sim.optim.hysys.com_facts import load_registry
 from sketch2sim.optim.spec_loop import column_step as cs
+from sketch2sim.optim.spec_loop import templates as tpl
 from sketch2sim.optim.spec_loop.case import CaseObjects
+from sketch2sim.optim.spec_loop.free_rounds import pass_column
 from sketch2sim.optim.spec_loop.status import CasePlan, UnitPlan
 from sketch2sim.optim.spec_loop.templates import load_defaults
 from sketch2sim.optim.spec_loop.writer import Door
@@ -70,8 +73,70 @@ class _StepColumn(_Column):
         self.DegreesOfFreedom = 3 - len(active)
 
 
-def _setup(names=NAMES):
-    column = _StepColumn(names)
+class _PuritySpec(_StepSpec):
+    """The purity specification of :class:`_RampColumn`: its current value is the purity
+    of the column's last converged state (``CurrentValue``; it raises before any)."""
+
+    def __init__(self, name, column):
+        super().__init__(name, active=True)
+        self.column = column
+
+    @property
+    def CurrentValue(self):  # noqa: N802 - the COM name
+        if self.column.purity is None:
+            raise RuntimeError("a made-up E_FAIL: the column has not solved")
+        return self.column.purity
+
+
+class _RampColumn(_StepColumn):
+    """A column whose purity moves only by small steps (every number made up). On its
+    start pair it converges with the purity ``start_purity``. With the purity
+    specification active it converges where the goal lies at or below ``reach`` and its
+    impurity (one minus the purity) is within a factor ``step_limit`` of the last
+    converged state's, which then takes the goal; ``goals_run`` lists the purity goal of
+    each such run. With ``spoil`` a run on the purity that does not converge loses the
+    last converged state (its purity reads none), so no later run converges."""
+
+    def __init__(
+        self, names, *, start_purity=0.9, step_limit=2.0, reach=1.0, spoil=False
+    ):
+        super().__init__(names)
+        self.specs["A Purity"] = _PuritySpec("A Purity", self)
+        self.start_purity, self.step_limit, self.reach = start_purity, step_limit, reach
+        self.purity, self.goals_run, self.spoil = None, [], spoil
+
+    def Run(self):  # noqa: N802 - the COM name
+        self.runs += 1
+        active = [n for n, s in self.specs.items() if s.IsActive]
+        self.DegreesOfFreedom = 3 - len(active)
+        ok = len(active) == 3
+        spec = self.specs["A Purity"]
+        if ok and spec.IsActive:
+            goal = spec.GoalValue
+            self.goals_run.append(goal)
+            ok = (
+                goal is not None
+                and self.purity is not None
+                and goal <= self.reach
+                and _factor(self.purity, goal) <= self.step_limit
+            )
+            if ok:
+                self.purity = goal
+            elif self.spoil:
+                self.purity = None
+        elif ok:
+            self.purity = self.start_purity
+        self.CfsConverged = ok
+
+
+def _factor(a, b):
+    """How many times the impurity grows or shrinks from purity ``a`` to ``b``."""
+    ia, ib = 1.0 - a, 1.0 - b
+    return max(ia / ib, ib / ia)
+
+
+def _setup(names=NAMES, make=None):
+    column = (make or _StepColumn)(names)
 
     def lookup(word, name):
         if word == "column_flowsheet":
@@ -657,6 +722,9 @@ def test_the_final_half_switches_to_the_final_pair_and_runs_once():
         "names": ["start_pair", "start_goals", "condenser_temperature_C"],
         "why": cs.FINAL_HALF_WRITES,
     }
+    # the ramp (amendment 80, 80.3, item 3): this column gives no purity to read, so the
+    # switch takes the sheet's purity in one run, and the result says why
+    assert result["ramp"]["skipped"].startswith("the purity could not be read")
 
 
 def test_a_final_half_that_stops_still_names_what_it_did_not_write():
@@ -691,3 +759,355 @@ def test_an_unknown_half_is_refused_before_any_call():
     with pytest.raises(ValueError, match="half"):
         cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="middle")
     assert column.runs == 0 and not (out / "write_log.jsonl").exists()
+
+
+# -- the ramp of the purity goal (amendment 80, 80.3, item 3) ------------------------------
+
+STOPPED_NAMES = ["start_pair", "start_goals", "condenser_temperature_C"]
+
+
+def _ramped(**column):
+    """The ramp's column (:class:`_RampColumn`) as part ``column_start`` leaves it: on
+    its start pair, converged, at the purity ``start_purity``."""
+    made = _setup(make=lambda names: _RampColumn(names, **column))
+    col, lookup, case, door, events, out = made
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    assert record["ok"] is True and col.purity == col.start_purity
+    return made
+
+
+def _purity_writes(out, first=0):
+    """The purity goals written after the write log's line ``first``: (value, source,
+    ref, by, call id) of each."""
+    return [
+        (x["value"], x["source"], x["ref"], x["by"], x["call_id"])
+        for x in _lines(out)[first:]
+        if x["object_name"].endswith("/A Purity") and x["member"] == "GoalValue"
+    ]
+
+
+def _final(door, lookup, case, **kwargs):
+    return cs.run(
+        door, door.session, lookup, case, PARAMS, purity=0.99, half="final", **kwargs
+    )
+
+
+def test_the_ramps_goals_are_geometric_in_the_impurity_and_end_on_the_sheets():
+    """From the purity read to the sheet's, each step shrinks (or grows) the impurity
+    by the same factor, and the last goal is the sheet's exactly; where an impurity is
+    0 or 1 the steps are even in the purity."""
+    goals = cs.ramp_goals(0.9, 0.99, 4)
+    assert len(goals) == 4 and goals[-1] == 0.99
+    factors = [(1 - a) / (1 - b) for a, b in zip([0.9, *goals], goals)]
+    assert factors == pytest.approx([10**0.25] * 4)
+    assert cs.ramp_goals(0.99, 0.9, 2) == pytest.approx([1 - 0.01 * 10**0.5, 0.9])
+    assert cs.ramp_goals(1.0, 0.99, 2) == pytest.approx([0.995, 0.99])
+    assert cs.ramp_goals(0.99, 0.99, 4) == []
+    with pytest.raises(ValueError, match="at least one step"):
+        cs.ramp_goals(0.9, 0.99, 0)
+
+
+def test_the_number_of_steps_is_a_row_of_the_defaults_that_the_fill_does_not_see():
+    """80.3, item 3: the number of steps comes from a row of ``defaults.csv``; it sets
+    the run, so the fill's prompt does not show it (``RUN_ROWS``). A value that is not a
+    whole number of at least 1, or no row, is refused."""
+    rows = tpl.load_defaults()
+    row = rows[tpl.PURITY_STEPS]
+    assert (row.label, row.value, row.unit, row.rule) == (
+        "DEFAULT",
+        4.0,
+        "steps",
+        "value",
+    )
+    assert row.source == "operational limit" and tpl.purity_steps(rows) == 4
+    assert tpl.PURITY_STEPS in tpl.RUN_ROWS
+    for value in (0.0, -1.0, 2.5, None):
+        bad = {**rows, tpl.PURITY_STEPS: replace(row, value=value)}
+        with pytest.raises(ValueError, match="whole number of at least 1"):
+            tpl.purity_steps(bad)
+    with pytest.raises(ValueError, match="no row"):
+        tpl.purity_steps({k: v for k, v in rows.items() if k != tpl.PURITY_STEPS})
+
+
+def test_the_final_half_switches_at_the_purity_read_then_steps_to_the_sheets():
+    """Part ``column_final`` on a column that moves its purity only by small steps: the
+    switch at the purity that the converged column reads (it does not move the column),
+    then the steps to the sheet's purity, each one write and one run from the last
+    converged state; only the last goal is the sheet's, under the sheet's reference. The
+    result's ``ramp`` says how far it got, and the column's pass test holds."""
+    column, lookup, case, door, events, out = _ramped()
+    first = len(_lines(out))
+    record = _final(door, lookup, case, time_left=lambda: 1e6)
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    goals = cs.ramp_goals(0.9, 0.99, 4)
+    assert column.goals_run == [0.9, *goals] and column.purity == 0.99
+    assert result["runs"] == 5 and column.runs == 6
+    ramp = result["ramp"]
+    assert (ramp["from"], ramp["target"], ramp["steps"], ramp["done"]) == (
+        0.9,
+        0.99,
+        4,
+        4,
+    )
+    assert ramp["goals"] == goals and ramp["reached"] == 0.99
+    assert not {"failed_at", "out_of_time", "left_on"} & set(ramp)
+    writes = _purity_writes(out, first)
+    assert [w[0] for w in writes] == [0.9, *goals]
+    assert [w[1] for w in writes] == ["rule"] * 4 + ["answer"]
+    assert [w[2] for w in writes] == [
+        f"{cs.RAMP_REF}: the purity read before the switch",
+        f"{cs.RAMP_REF}: step 1 of 4",
+        f"{cs.RAMP_REF}: step 2 of 4",
+        f"{cs.RAMP_REF}: step 3 of 4",
+        "product.purity",
+    ]
+    runs = [x for x in _lines(out)[first:] if x["member"] == "Run"]
+    assert len(runs) == 5 and all(x["ok"] for x in _lines(out)[first:])
+    assert result["purity_goal"] == 0.99 and result["purity_goal_is_sheet"] is True
+    assert pass_column(result)[0] is True
+    assert result["not_written"]["names"] == STOPPED_NAMES
+
+
+def test_a_step_that_does_not_converge_stops_the_half_on_its_last_converged_state():
+    """Where a step does not converge (here the column reaches no purity above 0.975),
+    the half writes the last converged goal back, runs once more and stops as
+    ``purity_ramp_stopped``, its words saying how far it got: the column stands
+    converged on the final pair short of the sheet's purity, so its pass test fails."""
+    column, lookup, case, door, events, out = _ramped(reach=0.975)
+    record = _final(door, lookup, case)
+    g = cs.ramp_goals(0.9, 0.99, 4)
+    assert record["ok"] is False
+    assert (record["error"]["class"], record["error"]["code"]) == (
+        "stop",
+        cs.RAMP_STOPPED,
+    )
+    [text] = record["error"]["problems"]
+    assert "converged, and 2 of 4 steps" in text
+    assert f"the step to {g[2]:.6g} did not converge" in text
+    assert f"stands on the purity goal {g[1]:.6g}, set back" in text
+    assert column.goals_run == [0.9, g[0], g[1], g[2], g[1]]
+    assert column.purity == g[1] and column.CfsConverged is True
+    result = record["result"]
+    assert result["runs"] == 5
+    ramp = result["ramp"]
+    assert (ramp["done"], ramp["reached"], ramp["failed_at"]) == (2, g[1], g[2])
+    assert (ramp["left_on"], ramp["set_back"], ramp["left_converged"]) == (
+        g[1],
+        True,
+        True,
+    )
+    assert result["converged"] is True and result["final_pair_active"] is True
+    assert result["purity_goal"] == g[1] and result["purity_goal_is_sheet"] is False
+    assert pass_column(result)[0] is False
+    assert result["not_written"]["names"] == STOPPED_NAMES
+
+
+def test_with_one_step_the_step_after_the_switch_is_the_sheets_purity():
+    """With the row at 1 the switch at the purity read is followed by one step, to the
+    sheet's purity; where that step does not converge, the column is set back on the
+    purity read."""
+    column, lookup, case, door, events, out = _ramped()
+    row = door.defaults[tpl.PURITY_STEPS]
+    door.defaults[tpl.PURITY_STEPS] = replace(row, value=1.0)
+    record = _final(door, lookup, case)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    assert "0 of 1 steps" in record["error"]["problems"][0]
+    assert column.goals_run == [0.9, 0.99, 0.9] and column.purity == 0.9
+    ramp = record["result"]["ramp"]
+    assert (ramp["steps"], ramp["done"], ramp["failed_at"], ramp["left_on"]) == (
+        1,
+        0,
+        0.99,
+        0.9,
+    )
+
+
+def test_a_switch_that_does_not_converge_sets_the_column_back_on_its_start_pair():
+    """Where the switch itself does not converge at the purity read (here no purity
+    converges), the half writes back the specifications active before the switch, runs
+    once more and stops by name: the column stands converged on its start pair."""
+    column, lookup, case, door, events, out = _ramped(step_limit=0.5)
+    record = _final(door, lookup, case)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert (
+        "the switch to the final pair at the purity read (0.9) did not converge" in text
+    )
+    assert "stands on the specifications active before the switch" in text
+    assert column.goals_run == [0.9] and column.CfsConverged is True
+    result = record["result"]
+    assert result["active_pair"] == ["reflux_ratio", "distillate_rate"]
+    assert result["final_pair_active"] is False and result["runs"] == 2
+    ramp = result["ramp"]
+    assert (ramp["done"], ramp["reached"], ramp["failed_at"]) == (0, None, 0.9)
+    assert ramp["left_on"] == "the specifications active before the switch"
+    assert ramp["set_back"] is True and ramp["left_converged"] is True
+
+
+def test_a_set_back_run_that_does_not_converge_is_said_in_the_result():
+    """Where the step that did not converge spoiled the column (made up: no later run
+    converges), the set back is written and run once more as always, and the result
+    says that the column is left unconverged there (``left_converged``)."""
+    column, lookup, case, door, events, out = _ramped(reach=0.975, spoil=True)
+    record = _final(door, lookup, case)
+    g = cs.ramp_goals(0.9, 0.99, 4)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert "converged False" in text
+    assert column.goals_run == [0.9, g[0], g[1], g[2], g[1]]
+    ramp = record["result"]["ramp"]
+    assert (ramp["left_on"], ramp["set_back"], ramp["left_converged"]) == (
+        g[1],
+        True,
+        False,
+    )
+    assert record["result"]["converged"] is False
+
+
+def test_a_set_back_that_does_not_take_runs_no_more_and_says_so():
+    """Where the write of the set back fails (made up: the purity specification takes
+    no lower goal), no run follows: the half stops by name, its words say that the set
+    back did not take, and the result says what the failed step left."""
+    column, lookup, case, door, events, out = _ramped(reach=0.975)
+    spec = column.specs["A Purity"]
+
+    class _NoLower(type(spec)):
+        @property
+        def GoalValue(self):  # noqa: N802 - the COM name
+            return self.__dict__.get("goal")
+
+        @GoalValue.setter
+        def GoalValue(self, value):  # noqa: N802 - the COM name
+            held = self.__dict__.get("goal")
+            if value is not None and held is not None and value < held:
+                raise RuntimeError("a made-up E_FAIL: the goal is not taken")
+            self.__dict__["goal"] = value
+
+    spec.__dict__["goal"] = spec.__dict__.pop("GoalValue")
+    spec.__class__ = _NoLower
+    record = _final(door, lookup, case)
+    g = cs.ramp_goals(0.9, 0.99, 4)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert "the set back did not take (" in text
+    assert column.goals_run == [0.9, g[0], g[1], g[2]]
+    ramp = record["result"]["ramp"]
+    assert (ramp["failed_at"], ramp["left_on"], ramp["set_back"]) == (
+        g[2],
+        cs.SET_BACK_LEFT,
+        False,
+    )
+    assert "A Purity" in ramp["set_back_failed"] and ramp["left_converged"] is False
+    assert record["result"]["converged"] is False
+
+
+def test_a_step_that_the_door_refuses_is_not_written_and_stops_the_ramp(monkeypatch):
+    """A step whose goal the door refuses (made up: a goal outside the slot's range) is
+    neither written nor run, and needs no set back: the half stops by name, its words
+    naming the refusal, the column converged on the last step that converged."""
+    column, lookup, case, door, events, out = _ramped()
+    monkeypatch.setattr(cs, "ramp_goals", lambda a, b, n: [0.95, 1.5, 0.97, 0.99][:n])
+    record = _final(door, lookup, case)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert "the door refused the step to 1.5:" in text
+    assert column.goals_run == [0.9, 0.95] and column.purity == 0.95
+    ramp = record["result"]["ramp"]
+    assert (ramp["done"], ramp["failed_at"], ramp["left_on"], ramp["set_back"]) == (
+        1,
+        1.5,
+        0.95,
+        False,
+    )
+    assert ramp["left_converged"] is True and ramp["write_refused"]
+    assert record["result"]["converged"] is True
+
+
+def test_the_ramp_stops_before_a_step_that_the_time_left_does_not_hold():
+    """Each step, with the set back that it may need, must hold within the time left
+    before the deadline (the stage counts the switch alone); where it does not, the half
+    stops by name before the step's write, the column converged on the switch."""
+    column, lookup, case, door, events, out = _ramped()
+    first = len(_lines(out))
+    record = _final(door, lookup, case, time_left=lambda: 0.0)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    assert "does not hold step 1 of 4" in record["error"]["problems"][0]
+    ramp = record["result"]["ramp"]
+    assert ramp["out_of_time"] == {
+        "before": "step 1 of 4 with the set back it may need",
+        "left_s": 0.0,
+        "needed_s": 2 * (door.release_deadline_s + door.read_back_s + cs.RUN_S),
+    }
+    assert (ramp["done"], ramp["left_on"], ramp["set_back"]) == (0, 0.9, False)
+    assert column.goals_run == [0.9]
+    assert [w[0] for w in _purity_writes(out, first)] == [0.9]
+
+
+def test_a_call_of_the_builder_ramps_under_its_own_call():
+    """A call of the builder (half ``both``, the step in one call): the start pair,
+    then the switch and the ramp; every write of the ramp names the builder's call, and
+    only the last goal is the sheet's."""
+    column, lookup, case, door, events, out = _setup(make=_RampColumn)
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        PARAMS,
+        purity=0.99,
+        source="llm",
+        ref="c-7",
+        call_id="c-7",
+        by="builder",
+        log=door.log,
+    )
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    assert result["runs"] == 6 and result["ramp"]["done"] == 4
+    writes = _purity_writes(out)
+    assert len(writes) == 5 and {(w[3], w[4]) for w in writes} == {("builder", "c-7")}
+    assert [w[1] for w in writes] == ["rule"] * 4 + ["answer"]
+    assert result["purity_goal_is_sheet"] is True and pass_column(result)[0] is True
+
+
+def test_the_ramp_is_skipped_where_the_column_had_not_converged_before_the_switch():
+    """Where the column did not converge on its start pair there is no converged purity
+    to start from: the switch takes the sheet's purity in one run, as before the ramp,
+    and the result says why."""
+    column, lookup, case, door, events, out = _ramped()
+    column.CfsConverged = False  # as if part column_start had not converged
+    record = _final(door, lookup, case)
+    assert record["error"] is None and record["ok"] is False
+    result = record["result"]
+    assert result["ramp"] == {
+        "skipped": "the column had not converged before the switch"
+    }
+    assert column.goals_run == [0.99] and result["runs"] == 1
+
+
+@pytest.mark.parametrize("value", [-32767.0, 0.0, 1.5, float("nan")])
+def test_a_purity_read_outside_0_to_1_skips_the_ramp(value):
+    column, lookup, case, door, events, out = _ramped()
+    column.purity = value
+    why = f"the purity read {value!r}, no fraction inside (0, 1]"
+    assert cs.read_purity(lookup, case) == (None, why)
+    assert cs.plan_ramp(lookup, case, {"converged": True}, 0.99, 4) == {"skipped": why}
+
+
+def test_the_column_state_reads_the_purity_goal_only_on_the_final_pair():
+    column, lookup, case, door, events, out = _ramped()
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["final_pair_active"] is False and "purity_goal" not in state
+    _final(door, lookup, case)
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["purity_goal"] == 0.99 and state["purity_goal_is_sheet"] is True
+    assert cs.column_state(lookup, case, purity=0.98)["purity_goal_is_sheet"] is False
+    assert "purity_goal" not in cs.column_state(lookup, case)
+
+
+def test_the_builders_instructions_name_the_ramps_stop_and_its_result():
+    text = (Path(cs.__file__).parent / "instructions" / "builder.md").read_text(
+        encoding="utf-8"
+    )
+    assert f"`{cs.RAMP_STOPPED}`" in text and "`ramp`" in text

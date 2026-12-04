@@ -1296,9 +1296,13 @@ def _products_known(known: Any) -> bool:
 
 
 def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]:
-    """Converged; 0 degrees of freedom; products known; the final pair active. Takes the
-    column's reads, or a step record (its ``result``). ``products_known`` is true when
-    every product reads known: a mapping of product to True, or True itself."""
+    """Converged; 0 degrees of freedom; products known; the final pair active; and where
+    the reads hold ``purity_goal_is_sheet`` (``column_step.column_state`` given the
+    sheet's purity), the purity goal the sheet's: a ramp of the purity goal that stopped
+    leaves the column converged on the final pair short of it (amendment 80, 80.3, item
+    3). Takes the column's reads, or a step record (its ``result``). ``products_known``
+    is true when every product reads known: a mapping of product to True, or True
+    itself."""
     r = _column_reads(result)
     known = r.get("products_known")
     ok = (
@@ -1306,13 +1310,17 @@ def pass_column(result: Mapping[str, Any] | None) -> tuple[bool, dict[str, Any]]
         and r.get("degrees_of_freedom") == 0
         and _products_known(known)
         and r.get("final_pair_active") is True
+        and r.get("purity_goal_is_sheet", True) is True
     )
-    return ok, {
+    shown = {
         "converged": r.get("converged"),
         "degrees_of_freedom": r.get("degrees_of_freedom"),
         "products_known": known,
         "final_pair_active": r.get("final_pair_active"),
     }
+    if "purity_goal_is_sheet" in r:
+        shown["purity_goal_is_sheet"] = r.get("purity_goal_is_sheet")
+    return ok, shown
 
 
 def pass_column_start(

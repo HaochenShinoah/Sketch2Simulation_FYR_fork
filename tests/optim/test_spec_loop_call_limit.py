@@ -209,13 +209,16 @@ def test_a_bad_calls_per_part_ends_the_stage_before_hysys(
 
 def test_the_fills_prompt_shows_every_row_but_the_one_that_sets_the_run():
     """34.2, item 4: the fill's prompt lists the rows of ``defaults.csv``; the row
-    ``CALLS_PER_PART`` sets the run and is no value of a flowsheet, so it stays out.
-    Every other row is shown as before ff8e30c."""
+    ``CALLS_PER_PART`` sets the run and is no value of a flowsheet, so it stays out, and
+    so does ``COLUMN-PURITY-STEPS``, the steps of the column step's ramp of the purity
+    goal (amendment 80, 80.3, item 3). Every other row is shown as before ff8e30c."""
     defaults = tpl.load_defaults()
     shown = json.loads(va.filler_prompt([], [], [], defaults))["defaults"]
-    assert ROW in defaults
-    assert [r["id"] for r in shown] == [k for k in defaults if k != ROW]
-    assert tpl.RUN_ROWS == {ROW}
+    assert ROW in defaults and tpl.PURITY_STEPS in defaults
+    assert [r["id"] for r in shown] == [
+        k for k in defaults if k not in (ROW, tpl.PURITY_STEPS)
+    ]
+    assert tpl.RUN_ROWS == {ROW, tpl.PURITY_STEPS}
 
 
 def test_the_builder_is_not_shown_the_row_in_a_run(chain, tmp_path):

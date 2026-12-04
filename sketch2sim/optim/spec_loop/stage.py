@@ -162,6 +162,7 @@ from .templates import (
     calls_per_part,
     column_cap,
     load_defaults,
+    purity_steps,
     release_deadline_s,
     slot_for,
     start_pair,
@@ -238,7 +239,10 @@ COLUMN_HALF_RUNS = {"both": 2, "start": 1, "final": 1}
 def column_call_s(half: str, write_s: float) -> float:
     """The HYSYS deadlines of one call of the column step on ``half``: each write
     (``write_s``: its release and its read-backs), the column's reset (:data:`COLUMN_S`) in
-    a half that starts the column, and each ``Run`` (``column_step.RUN_S``)."""
+    a half that starts the column, and each ``Run`` (``column_step.RUN_S``). The ramp of
+    the purity goal after a switch (amendment 80, 80.3, item 3) is not counted here: the
+    step makes each of its writes and runs only where the time left before the free
+    rounds' deadline holds it (``column_step.run``, ``time_left``)."""
     reset = COLUMN_S if half in ("both", "start") else 0.0
     return (
         COLUMN_HALF_WRITES[half] * write_s
@@ -1305,13 +1309,18 @@ def keys_of(
 HALF_HELP = {
     "start": "puts the column on the start pair and the start goals of this call and"
     " runs it: a way back to an easy pair",
-    "final": "switches the column to the final pair from where it stands",
+    "final": "switches the column to the final pair from where it stands: first at the"
+    " purity that the converged column reads, then in steps to the sheet's purity, each"
+    " run from the last converged state; a step that does not converge stops the call"
+    f" as {column_step.RAMP_STOPPED}, the column set back on its last converged state"
+    " and run once more; the result says whether it converged there",
     "both": "puts the column on the start pair and the start goals of this call, runs"
-    " it and, once it has converged, switches it to the final pair and runs it again:"
-    " a way back to an easy pair that ends on the final pair",
+    " it and, once it has converged, switches it to the final pair as final does: a way"
+    " back to an easy pair that ends on the final pair",
 }
 """What the builder's prompt shows of each half of step ``column`` where the step takes
-``half`` (:func:`column_halves_offered`; amendment 76, 76.4, item 2 (b))."""
+``half`` (:func:`column_halves_offered`; amendment 76, 76.4, item 2 (b); the ramp of
+the purity goal, amendment 80, 80.3, item 3)."""
 
 
 def column_halves_offered(order: Sequence[str]) -> dict[str, tuple[str, ...]]:
@@ -2196,6 +2205,9 @@ def run_loop_stage(
         # the calls of each part for the call limit (29.3): a bad row ends the stage
         # here, before its session
         per_part = calls_per_part(defaults)
+        # the steps of the ramp of the purity goal (80.3, item 3): a bad row ends the
+        # stage here too; the column step reads the row from the door's defaults
+        purity_steps(defaults)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -2807,6 +2819,9 @@ def run_loop_stage(
                     part=part,
                     round_=rounds.round_,
                     log=log,
+                    # the ramp of the purity goal makes each step only where the time
+                    # left before the free rounds' deadline holds it (80.3, item 3)
+                    time_left=lambda: rounds.deadline_at - rounds.clock(),
                 )
                 error = record.get("error")
                 if isinstance(error, Mapping) and error.get("fatal"):
@@ -2935,8 +2950,39 @@ def run_loop_stage(
             return raise_cap
 
         def column_passed(last: Any) -> tuple[bool, dict[str, Any]]:
-            # read from HYSYS after any action: a write or a reset changes the column too
-            return pass_column(column_step.column_state(lookup, case))
+            # read from HYSYS after any action: a write or a reset changes the column
+            # too; on the final pair, its purity goal is the sheet's (80.3, item 3)
+            return pass_column(column_step.column_state(lookup, case, purity=purity))
+
+        def column_holds(part: str) -> tuple[bool, dict[str, Any]]:
+            # the column as a later part reads it: converged; and in a part after
+            # column_final, on its final pair with the sheet's purity as its goal, since
+            # a ramp of the purity goal that stopped leaves it converged short of the
+            # sheet's purity (amendment 80, 80.3, item 3); in the short order, a part
+            # after the one part column (the review of b-s1-ramp)
+            parts = list(plan.parts)
+            anchor = "column_final" if "column_final" in parts else "column"
+            late = (
+                anchor in parts
+                and part in parts
+                and parts.index(part) > parts.index(anchor)
+            )
+            column = column_step.column_state(
+                lookup, case, purity=purity if late else None
+            )
+            ok = column.get("converged") is True
+            detail: dict[str, Any] = {"column_converged": column.get("converged")}
+            if late:
+                ok = (
+                    ok
+                    and column.get("final_pair_active") is True
+                    and column.get("purity_goal_is_sheet") is True
+                )
+                detail.update(
+                    column_final_pair_active=column.get("final_pair_active"),
+                    column_purity_goal_is_sheet=column.get("purity_goal_is_sheet"),
+                )
+            return ok, detail
 
         def column_start_passed(last: Any) -> tuple[bool, dict[str, Any]]:
             # converged on the pair the start half's last call put on (6.1, part 3)
@@ -2953,8 +2999,14 @@ def run_loop_stage(
             )
 
         def open_loop_passed(last: Any) -> tuple[bool, dict[str, Any]]:
-            # solved with every Recycle still ignored (6.1, part 4)
-            return pass_open_loop(read_status(lookup, case.plan), read_recycles())
+            # solved with every Recycle still ignored (6.1, part 4); in the short order,
+            # where it comes after the column, the column too as column_holds reads it,
+            # so a purity goal left off the sheet's fails it (the review of b-s1-ramp)
+            ok, detail = pass_open_loop(read_status(lookup, case.plan), read_recycles())
+            if "column_final" in plan.parts:
+                return ok, detail
+            column_ok, column_detail = column_holds("open_loop")
+            return ok and column_ok, {**detail, **column_detail}
 
         # -- R-S1's steps in their parts (step_calls; STRUCTURE.md 6.1) ---------------------
         def opener(part: str) -> Callable[[str], Any]:
@@ -3033,15 +3085,12 @@ def run_loop_stage(
                 ok, detail = pass_reaction(last, part=part)
                 if part != "reaction_closed":
                     return ok, detail
-                # part 9 also reads the column and every Recycle converged (6.1)
-                column = column_step.column_state(lookup, case)
+                # part 9 also reads the column and every Recycle converged (6.1), the
+                # column on its final pair at the sheet's purity (column_holds)
+                column_ok, column_detail = column_holds(part)
                 states = {r["recycle"]: r["state"] for r in read_recycles()}
-                detail = {
-                    **detail,
-                    "column_converged": column.get("converged"),
-                    "recycles": states,
-                }
-                closed = column.get("converged") is True and all(
+                detail = {**detail, **column_detail, "recycles": states}
+                closed = column_ok and all(
                     s == step_calls.CONVERGED for s in states.values()
                 )
                 return ok and closed, detail
@@ -3058,19 +3107,22 @@ def run_loop_stage(
             def passed(last: Any) -> tuple[bool, dict[str, Any]]:
                 # what HYSYS reads after any action (a write, a cap or a reset changes
                 # the loop too): this Recycle and each one closed before it converged,
-                # the column still converged (6.1, parts 5 and 8); the step's own
+                # the column still converged (6.1, parts 5 and 8), after column_final
+                # on its final pair at the sheet's purity (column_holds); the step's own
                 # verdict on its record goes with it
                 earlier = plan.earlier(uid)
                 now = {r["recycle"]: r for r in read_recycles()}
                 states = {u: (now.get(u) or {}).get("state") for u in [*earlier, uid]}
-                column = column_step.column_state(lookup, case)
-                ok = column.get("converged") is True and all(
+                column_ok, column_detail = column_holds(
+                    f"{step_calls.RECYCLE_PART}{uid}"
+                )
+                ok = column_ok and all(
                     s == step_calls.CONVERGED for s in states.values()
                 )
                 detail: dict[str, Any] = {
                     "part": f"{step_calls.RECYCLE_PART}{uid}",
                     "recycles": states,
-                    "column_converged": column.get("converged"),
+                    **column_detail,
                 }
                 if isinstance(last, Mapping) and last.get("step") == step_calls.RECYCLE:
                     step_ok, step_detail = pass_recycle(uid, last, closed=earlier)

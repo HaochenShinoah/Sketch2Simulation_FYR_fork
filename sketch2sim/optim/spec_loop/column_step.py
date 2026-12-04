@@ -22,12 +22,23 @@ partial condenser's temperature specification when it is missing; every specific
 off and read back; under one hold, the start pair on, every other specification off, and
 the start goals; then the column's ``Run`` (through the door's block). When it has
 solved and the final pair differs: under one hold, the final pair on with the goals that
-the start pair did not carry (the purity from the sheet), then a second run.
+the start pair did not carry, then a second run. Where the final pair takes the purity
+and the column stands converged, the switch is the ramp's first step (amendment 80,
+80.3, item 3): the purity goal is the purity that the column reads, so the switch does
+not move the column; then the goal moves to the sheet's purity in the steps of the row
+``COLUMN-PURITY-STEPS``, each run from the last converged state (:func:`ramp_goals`). A
+step that does not converge writes the last converged goal back, runs once more and
+stops the half under :data:`RAMP_STOPPED`, with how far it got and whether that run
+converged (``ramp.left_converged``). Where the purity cannot be
+read, or the column has not converged before the switch, the switch takes the sheet's
+purity in one run, as before, and the result says why (``ramp.skipped``).
 
 The record (``STRUCTURE.md`` 4.6, without the caller's ``n``, ``round``, ``by`` and
 ``call_id``): ``step``, ``params``, ``result`` (``converged``, ``degrees_of_freedom``,
-``active``, ``errors``, ``products_known``, ``active_pair``, ``final_pair_active``, and
-``runs``; :func:`column_state`, which is also the column part's pass test's read),
+``active``, ``errors``, ``products_known``, ``active_pair``, ``final_pair_active``, on
+the final pair ``purity_goal`` and ``purity_goal_is_sheet``, and ``runs``, with
+``ramp`` where the switch took the purity; :func:`column_state`, which is also the
+column part's pass test's read),
 ``ok``, ``seconds``, ``error``
 (``refused`` with its problems and no call made; ``stop`` with its code; or the class
 and text of an error, ``fatal`` for a session error), ``write_seq`` (the first and the
@@ -38,15 +49,15 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..hysys import SessionError
 from .case import CONDENSER_TEMPERATURE, CaseObjects
 from .loop import active_specs, every_spec, switch_pair, wanted_specs
 from .proposals import Proposal, check_proposal
-from .templates import SPEC_PAIRS, column_cap, slot
-from .writer import Door, DoorItem
+from .templates import SPEC_PAIRS, column_cap, purity_steps, slot
+from .writer import REL_TOL, Door, DoorItem
 
 STEP = "column"
 HALVES = ("both", "start", "final")
@@ -347,13 +358,22 @@ def read_column(lookup: Callable[[str, str], Any], case: CaseObjects) -> dict[st
 
 
 def column_state(
-    lookup: Callable[[str, str], Any], case: CaseObjects
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    *,
+    purity: float | None = None,
 ) -> dict[str, Any]:
     """The pass test's reads of the column part (``STRUCTURE.md`` 6.1, part 7): those of
     :func:`read_column`, with ``active_pair`` (the pair of ``templates.SPEC_PAIRS`` whose
     specifications, with a partial condenser's temperature, are exactly the active ones;
     else None) and ``final_pair_active`` (that pair holds the purity). A column that
-    cannot be reached reads as unread, with the error."""
+    cannot be reached reads as unread, with the error. Given the sheet's ``purity``, and
+    with the final pair active, also the purity specification's goal (``purity_goal``,
+    None where it cannot be read) and whether it is the sheet's
+    (``purity_goal_is_sheet``, within the door's read-back tolerance; None where the goal
+    is unread): a ramp of the purity goal that stopped leaves the column converged on
+    the final pair short of the sheet's purity (amendment 80, 80.3, item 3), and the
+    pass tests read it."""
     try:
         state = read_column(lookup, case)
     except Exception as error:  # noqa: BLE001 - unread: the pass test fails on it
@@ -377,7 +397,31 @@ def column_state(
     ]
     state["active_pair"] = list(pairs[0]) if pairs else None
     state["final_pair_active"] = bool(pairs) and "purity" in pairs[0]
+    if purity is not None and state["final_pair_active"]:
+        goal = _purity_goal(lookup, case)
+        state["purity_goal"] = goal
+        state["purity_goal_is_sheet"] = (
+            None
+            if goal is None
+            else math.isclose(goal, float(purity), rel_tol=REL_TOL, abs_tol=1e-9)
+        )
     return state
+
+
+def _purity_goal(lookup: Callable[[str, str], Any], case: CaseObjects) -> float | None:
+    """The purity specification's goal (``column_specification.GoalValue.get``); None
+    when it raises (``GoalValue.get.2``: while the spec is empty or the column unsolved)
+    or reads HYSYS's unknown."""
+    try:
+        spec = lookup("column_specification", _purity_spec(case))
+        value = float(spec.GoalValue)
+    except Exception:  # noqa: BLE001 - not known
+        return None
+    return None if not math.isfinite(value) or value == -32767.0 else value
+
+
+def _purity_spec(case: CaseObjects) -> str:
+    return f"{case.column}/{case.spec_names['purity']}"
 
 
 def _read_goal(lookup: Callable[[str, str], Any], spec: str, unit: str) -> float | None:
@@ -530,9 +574,9 @@ NOT_WRITTEN_BY_FINAL = ("start_pair", "start_goals", "condenser_temperature_C")
 """The values of a call that the step's final half does not write: it runs the column
 from where it stands (:func:`run`, ``half`` ``final``)."""
 FINAL_HALF_WRITES = (
-    "the final half writes only the call's cap and the switch to the final pair, with"
-    " the sheet's purity as its goal, and runs the column from where it stands: these"
-    " values of the call were not written"
+    "the final half writes only the call's cap, the switch to the final pair and the"
+    " purity goal (from the purity that the column reads, in steps to the sheet's), and"
+    " runs the column from where it stands: these values of the call were not written"
 )
 
 
@@ -549,6 +593,349 @@ def not_written_by_final(params: Mapping[str, Any]) -> dict[str, Any] | None:
         if params.get(name) is not None and params.get(name) not in ({}, [], "")
     ]
     return {"names": names, "why": FINAL_HALF_WRITES} if names else None
+
+
+# -- the ramp of the purity goal (amendment 80, 80.3, item 3) ------------------------------
+
+RAMP_STOPPED = "purity_ramp_stopped"
+"""The true name of a switch to the final pair whose ramp of the purity goal stopped
+where the switch or a step did not converge (amendment 80, 80.3, item 3); the result's
+``ramp`` says how far it got, what the column was set back on and whether it converged
+there (``left_converged``)."""
+RAMP_REF = "purity ramp"
+"""The reference of the ramp's goals that are not the sheet's purity (source ``rule``)."""
+
+
+def ramp_goals(start: float, target: float, steps: int) -> list[float]:
+    """The purity goals of the ramp after the switch, in order: from ``start``, the
+    purity that the converged column reads (the switch's own goal, not in the list), to
+    ``target``, the sheet's purity (the last, exactly), in ``steps`` steps: geometric in
+    the impurity (one minus the purity) where both impurities lie inside (0, 1), else
+    even in the purity. Empty where the two are the same; ``steps`` below 1 is
+    :class:`ValueError`. General for any column and any purity goal."""
+    if steps < 1:
+        raise ValueError(f"the ramp takes at least one step, not {steps}")
+    if start == target:
+        return []
+    a, b = 1.0 - float(start), 1.0 - float(target)
+    if 0.0 < a < 1.0 and 0.0 < b < 1.0:
+        goals = [1.0 - a * (b / a) ** (k / steps) for k in range(1, steps + 1)]
+    else:
+        goals = [start + (target - start) * k / steps for k in range(1, steps + 1)]
+    goals[-1] = float(target)
+    return goals
+
+
+def read_purity(
+    lookup: Callable[[str, str], Any], case: CaseObjects
+) -> tuple[float | None, str | None]:
+    """The purity that the column reads now, on its purity specification
+    (``column_specification.CurrentValue.get``, verified), with no reason; or None with
+    the reason where the read raises (``CurrentValue.get.2``: while the specification is
+    empty or the column unsolved) or gives no fraction inside (0, 1]."""
+    try:
+        value = float(lookup("column_specification", _purity_spec(case)).CurrentValue)
+    except Exception as error:  # noqa: BLE001 - the ramp is skipped, with why
+        return None, f"the purity could not be read ({type(error).__name__}: {error})"
+    if not math.isfinite(value) or not 0.0 < value <= 1.0:
+        return None, f"the purity read {value!r}, no fraction inside (0, 1]"
+    return value, None
+
+
+def plan_ramp(
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    before: Mapping[str, Any],
+    target: float,
+    steps: int,
+) -> dict[str, Any]:
+    """The ramp of a switch to a final pair that takes the purity: ``from`` (the purity
+    read, the switch's goal), ``target`` (the sheet's purity), ``goals``
+    (:func:`ramp_goals`) and ``steps`` (how many), ``done`` 0 and ``reached`` None until
+    the switch converges. Where the column has not converged before the switch
+    (``before``, its state), or its purity cannot be read, ``skipped`` says why, and the
+    switch takes the sheet's purity in one run, as before the ramp."""
+    if before.get("converged") is not True:
+        return {"skipped": "the column had not converged before the switch"}
+    start, why = read_purity(lookup, case)
+    if start is None:
+        return {"skipped": why}
+    goals = ramp_goals(start, target, steps)
+    return {
+        "from": start,
+        # the registry verifies CurrentValue.get on an active specification only (P9);
+        # on the start pair the purity specification is inactive, so the reading says
+        # which it was (the review of b-s1-ramp, finding 4)
+        "read_while_active": case.spec_names.get("purity")
+        in (before.get("active") or []),
+        "target": float(target),
+        "steps": len(goals),
+        "goals": goals,
+        "done": 0,
+        "reached": None,
+    }
+
+
+def ramp_text(ramp: Mapping[str, Any]) -> str:
+    """The stop's words: how far the ramp got, why it stopped, and where the column
+    stands."""
+    if ramp.get("reached") is None:
+        said = [
+            f"the switch to the final pair at the purity read ({ramp['from']:.6g}) did"
+            " not converge"
+        ]
+    else:
+        said = [
+            f"the switch at the purity read ({ramp['from']:.6g}) converged, and"
+            f" {ramp['done']} of {ramp['steps']} steps to the sheet's purity"
+            f" ({ramp['target']:.6g})"
+        ]
+        if ramp.get("write_refused"):
+            said.append(
+                f"the door refused the step to {ramp['failed_at']:.6g}:"
+                f" {'; '.join(ramp['write_refused'])}"
+            )
+        elif ramp.get("write_failed"):
+            said.append(
+                f"the write of the step to {ramp['failed_at']:.6g} failed:"
+                f" {ramp['write_failed']}"
+            )
+        elif ramp.get("failed_at") is not None:
+            said.append(f"the step to {ramp['failed_at']:.6g} did not converge")
+    late = ramp.get("out_of_time")
+    if late:
+        said.append(
+            f"the time left before the deadline ({late['left_s']:.0f} s) does not hold"
+            f" {late['before']} ({late['needed_s']:.0f} s)"
+        )
+    if ramp.get("set_back_failed"):
+        said.append(f"the set back did not take ({ramp['set_back_failed']})")
+    left = ramp.get("left_on")
+    if isinstance(left, float):
+        where = f"the column stands on the purity goal {left:.6g}"
+    elif left:
+        where = f"the column stands on {left}"
+    else:
+        where = "the column stands as the switch left it"
+    if ramp.get("set_back"):
+        where += ", set back and run once more"
+    said.append(f"{where}: converged {ramp.get('left_converged')}")
+    return "; ".join(said)
+
+
+def _switch_to(
+    column: str,
+    active: Sequence[str],
+    spec_names: Mapping[str, str],
+    keep: Sequence[str],
+    every: Sequence[str],
+) -> list[Proposal]:
+    """IsActive writes that leave exactly ``active`` on (as :func:`.loop.switch_pair`
+    does for a pair): the way back to the specifications that stood before a switch."""
+    wanted = set(active)
+    return [
+        Proposal(
+            "column_specification",
+            f"{column}/{name}",
+            "IsActive",
+            "put",
+            name in wanted,
+            "",
+            "repair",
+            "pair:back",
+            "switch",
+        )
+        for name in sorted(set(every) | set(spec_names.values()) | set(keep) | wanted)
+    ]
+
+
+SET_BACK_LEFT = "what the set back that did not take left"
+"""``left_on`` where a set back's write failed or was refused, or the specifications
+that it left active are not the ones before the switch: nothing is run after it."""
+
+
+def _not_taken(
+    written: Any, back: set[str] | None = None, wanted: set[str] | None = None
+) -> str:
+    """Why a set back did not take, for ``set_back_failed``: its failed and refused
+    writes, and the active specifications read against the wanted ones."""
+    said = [
+        f"failed {[x['object_name'] for x in written.failed]}",
+        f"refused {[(i.proposal.object_name, why) for i, why in written.refused]}",
+    ]
+    if back is not None and wanted is not None and back != wanted:
+        said.append(f"active {sorted(back)}, wanted {sorted(wanted)}")
+    return "; ".join(said)
+
+
+def _ramp_steps(
+    session: Any,
+    door: Door,
+    lookup: Callable[[str, str], Any],
+    case: CaseObjects,
+    cf: Any,
+    ramp: dict[str, Any],
+    state: dict[str, Any],
+    *,
+    undo: list[Proposal],
+    purity_ref: str,
+    labels: Mapping[str, Any],
+    time_left: Callable[[], float] | None,
+) -> tuple[dict[str, Any], int, bool]:
+    """The ramp after its switch (:func:`run`). Where the switch converged, each goal of
+    ``ramp["goals"]`` is written and run from the last converged state. Where the switch
+    or a step does not converge, or a step's write fails, the column is set back on its
+    last converged state (the specifications active before the switch, ``undo``; else
+    the last converged goal) and run once more, and the ramp stops; ``left_converged``
+    says whether that run converged. Where the set back does not take, no run follows
+    (``set_back_failed``); a step that the door refuses is not written and needs no set
+    back (``write_refused``). Each write and run
+    of the ramp is made only where ``time_left`` (the seconds before the free rounds'
+    deadline; None: no clock) holds its deadlines (one write of the door and one run,
+    for a step with the set back it may need), since the stage's count of a call's
+    deadlines holds the switch alone (``stage.column_call_s``); else the ramp stops
+    there, with ``out_of_time``. Returns the column's state, the runs made here and
+    whether the ramp stopped; ``ramp`` gains ``done``, ``reached`` and, on a stop,
+    ``failed_at``, ``left_on``, ``set_back``, ``left_converged`` and, where the clock
+    stopped it, ``out_of_time``."""
+    runs = 0
+    target = ramp["target"]
+    n = len(ramp["goals"])
+    # one write of the door (its release and read-backs) and one run of the column
+    write_run_s = door.release_deadline_s + door.read_back_s + RUN_S
+
+    def short(before: str, count: int) -> dict[str, Any] | None:
+        if time_left is None:
+            return None
+        left, needed = float(time_left()), count * write_run_s
+        if left >= needed:
+            return None
+        return {"before": before, "left_s": round(left, 1), "needed_s": needed}
+
+    def run_once() -> dict[str, Any]:
+        nonlocal runs
+        _run(
+            session,
+            door,
+            cf,
+            case.column,
+            labels["round_"],
+            part=labels["part"],
+            by=labels["by"],
+            call_id=labels["call_id"],
+        )
+        runs += 1
+        return column_state(lookup, case, purity=target)
+
+    def write_goal(k: int, goal: float) -> Any:
+        # step k's goal; the switch's own (k 0) is the purity read; the last the sheet's
+        sheet = k == n
+        ref = (
+            purity_ref
+            if sheet
+            else f"{RAMP_REF}: the purity read before the switch"
+            if k == 0
+            else f"{RAMP_REF}: step {k} of {n}"
+        )
+        proposal = goal_proposal(
+            case,
+            "purity",
+            goal,
+            which="final",
+            source="answer" if sheet else "rule",
+            ref=ref,
+        )
+        return door.write(
+            [DoorItem(proposal, slot("distillation", GOAL_SLOTS["final"]["purity"]))],
+            **labels,
+        )
+
+    if state.get("converged") is not True:
+        # the switch itself did not converge: back to what stood before it
+        late = short("the set back to the specifications active before the switch", 1)
+        if late is not None:
+            ramp.update(
+                failed_at=ramp["from"],
+                out_of_time=late,
+                left_on=None,
+                set_back=False,
+                left_converged=state.get("converged"),
+            )
+            return state, runs, True
+        undone = door.write([DoorItem(p) for p in undo], **labels)
+        wanted = {
+            p.object_name[len(case.column) + 1 :] for p in undo if p.value is True
+        }
+        back = set(active_specs(lookup, case.column))
+        if undone.failed or undone.refused or back != wanted:
+            # the set back did not take: nothing is run on what it left
+            ramp.update(
+                failed_at=ramp["from"],
+                left_on=SET_BACK_LEFT,
+                set_back=False,
+                left_converged=state.get("converged"),
+                set_back_failed=_not_taken(undone, back, wanted),
+            )
+            return state, runs, True
+        state = run_once()
+        ramp.update(
+            failed_at=ramp["from"],
+            left_on="the specifications active before the switch",
+            set_back=True,
+            left_converged=state.get("converged"),
+        )
+        return state, runs, True
+    ramp["reached"] = ramp["from"]
+    for k, goal in enumerate(ramp["goals"], 1):
+        late = short(f"step {k} of {n} with the set back it may need", 2)
+        if late is not None:
+            ramp.update(
+                out_of_time=late,
+                left_on=ramp["reached"],
+                set_back=False,
+                left_converged=state.get("converged"),
+            )
+            return state, runs, True
+        written = write_goal(k, goal)
+        if written.refused and not written.failed:
+            # the door refused the step's goal before writing it: the column still
+            # stands on the last converged goal, so nothing is set back
+            ramp.update(
+                failed_at=goal,
+                left_on=ramp["reached"],
+                set_back=False,
+                left_converged=state.get("converged"),
+                write_refused=[
+                    f"{i.proposal.object_name}: {why}" for i, why in written.refused
+                ],
+            )
+            return state, runs, True
+        if not written.failed:
+            state = run_once()
+            if state.get("converged") is True:
+                ramp.update(done=k, reached=goal)
+                continue
+        if written.failed:
+            ramp["write_failed"] = [x["object_name"] for x in written.failed]
+        back = write_goal(k - 1, ramp["reached"])  # the last converged goal
+        if back.failed or back.refused:
+            ramp.update(
+                failed_at=goal,
+                left_on=SET_BACK_LEFT,
+                set_back=False,
+                left_converged=state.get("converged"),
+                set_back_failed=_not_taken(back),
+            )
+            return state, runs, True
+        state = run_once()
+        ramp.update(
+            failed_at=goal,
+            left_on=ramp["reached"],
+            set_back=True,
+            left_converged=state.get("converged"),
+        )
+        return state, runs, True
+    return state, runs, False
 
 
 def run(
@@ -573,6 +960,7 @@ def run(
     call_id: str | None = None,
     log: Callable[[str, dict], None] = lambda e, r: None,
     clock: Callable[[], float] = time.monotonic,
+    time_left: Callable[[], float] | None = None,
 ) -> dict[str, Any]:
     """The step (see the module's text); returns its record. ``source`` and ``ref`` are
     the origin of the step's own values: ``rule`` by default (a call by the rule or the
@@ -593,10 +981,14 @@ def run(
     ``half`` (:data:`HALVES`): ``both``, the step in one call (the short order);
     ``start``, the start pair and one run, never the switch (part ``column_start`` of
     the long order); ``final``, on the column as part ``column_start`` left it: the
-    call's cap with the solver free, the switch to the final pair with the sheet's
-    purity, one run (part ``column_final``); no reset and no start goal written again,
-    and its result names under ``not_written`` the values of the call that it did not
-    write (:func:`not_written_by_final`), whether the half converged or stopped.
+    call's cap with the solver free, the switch to the final pair with its purity goal,
+    then the ramp's steps to the sheet's purity, each with one run (part
+    ``column_final``; the module's text); no reset and no start goal written again, and
+    its result names under ``not_written`` the values of the call that it did not write
+    (:func:`not_written_by_final`), whether the half converged or stopped. Half ``both``
+    switches with the same ramp once its start half has converged. ``time_left`` gives
+    the seconds left before the caller's deadline, which each write and run of the ramp
+    after the switch must hold (the free rounds' deadline; None: no clock).
     ``result.runs`` counts this call's runs. Another value raises :class:`ValueError`
     before any call."""
     from .stage import LoopStop, stop_on_failed
@@ -629,6 +1021,7 @@ def run(
     start, final = _pair(params["start_pair"]), _pair(params["final_pair"])
     assert start is not None and final is not None  # checked above
     ref = ref or "column step"
+    ramp: dict[str, Any] | None = None
     try:
         cf = lookup("column_flowsheet", case.column)
         if half == "final":
@@ -679,14 +1072,32 @@ def run(
             half == "both" and state["converged"] and final != start
         ):
             keep = [CONDENSER_TEMPERATURE] if case.partial else []
+            # the ramp (amendment 80, 80.3, item 3): where the final pair takes the
+            # purity, the switch's goal is the purity that the converged column reads,
+            # so the switch does not move it; the steps to the sheet's follow the run
+            before = state if half == "both" else column_state(lookup, case)
+            ramp = (
+                plan_ramp(
+                    lookup, case, before, float(purity), purity_steps(door.defaults)
+                )
+                if purity is not None and "purity" in final and "purity" not in start
+                else None
+            )
+            ramped = ramp is not None and "skipped" not in ramp
+            first = ramp["from"] if ramp is not None and ramped else purity
+            read_first = ramped and first != purity
             finals = [
                 goal_proposal(
                     case,
                     "purity",
-                    purity,
+                    first,
                     which="final",
-                    source="answer",
-                    ref=purity_ref,
+                    source="rule" if read_first else "answer",
+                    ref=(
+                        f"{RAMP_REF}: the purity read before the switch"
+                        if read_first
+                        else purity_ref
+                    ),
                 )
                 for role in final
                 if role == "purity" and role not in start
@@ -724,8 +1135,35 @@ def run(
                 by=by,
                 call_id=call_id,
             )
-            state = column_state(lookup, case)
+            state = column_state(lookup, case, purity=purity)
             runs += 1
+            if ramp is not None and ramped:
+                undo = _switch_to(
+                    case.column,
+                    before.get("active") or [],
+                    case.spec_names,
+                    keep,
+                    every,
+                )
+                state, more, stopped = _ramp_steps(
+                    session,
+                    door,
+                    lookup,
+                    case,
+                    cf,
+                    ramp,
+                    state,
+                    undo=undo,
+                    purity_ref=purity_ref,
+                    labels=labels,
+                    time_left=time_left,
+                )
+                runs += more
+                if stopped:
+                    record["result"] = {**state, "runs": runs, "ramp": ramp}
+                    raise LoopStop(RAMP_STOPPED, ramp_text(ramp))
+            if ramp is not None:
+                state["ramp"] = ramp
         state["runs"] = runs
         record.update(result=state, ok=bool(state["converged"]))
     except LoopStop as stop:
@@ -742,6 +1180,10 @@ def run(
             "text": str(error),
             "fatal": False,
         }
+    if record["error"] is not None and ramp is not None:
+        # a stop or an error after the ramp began keeps how far it got (the review of
+        # b-s1-ramp, finding 7)
+        record["result"] = {**(record["result"] or {}), "ramp": ramp}
     # a refused call returned above, before any write
     skipped = not_written_by_final(params) if half == "final" else None
     if skipped is not None:
