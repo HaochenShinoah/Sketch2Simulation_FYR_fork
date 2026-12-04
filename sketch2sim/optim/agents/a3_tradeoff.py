@@ -11,7 +11,16 @@ picks a point; code checks every number.
   the Spearman correlations of ``_design_diagnostics``, A3's own copy of the F2
   report's ``design_diagnostics`` (on the screening and initial-design rows, not on the
   front: so labelled), and the counts a text may state (front points, objectives,
-  variables, ledger rows, converged rows).
+  variables, ledger rows, converged rows). This set is format 1 (``b-s2-a3-1``).
+- **Format 2** (``b-s2-a3-2``; amendment 48, 48.10, Haochen's word "Both"): format 1's
+  cells in their order, then the strict points (``strict_front``: no other verified point
+  is at least as good in all three objectives and better in one), their ranges
+  (``ranges_strict``, for the five metrics and ``tac_MUSD_y``), and the steps along the
+  lower convex hull of TAC per tonne against CO2e per tonne (``carbon_steps``: the start,
+  the verified point of lowest TAC per tonne; per step its two points, the carbon price at
+  which the cheapest design changes from one to the other, the rise in TAC per tonne and the
+  fall in CO2e per tonne), with their counts. Each point's flags gain ``strict``, and the
+  user prompt explains the new tables in two lines. A3 answers on format 2.
 - **The answer**: trade-off statements, each with its cites; relations between metric
   pairs (``conflict`` or ``agree``); ``recommended_eval_id``; a reason.
 - **The checks in code**: each cite names a numeric cell and matches it (exact for an
@@ -22,11 +31,14 @@ picks a point; code checks every number.
   value is a conflict; purity is maximized, which turns the sign); a pair without a value
   may not be stated.
 - **The fallback** (labelled): a rules-only text from the tables, the point being
-  ``recommended_ids[0]``, else the first knee, else the first TAC-minimal point.
+  ``recommended_ids[0]``, else the first knee, else the first TAC-minimal point. On format
+  2 its ranges are those of the strict points, and one more statement lists the steps.
 
 A3 writes ``<search folder>/a3_tradeoff.json`` and ``a3_tradeoff.md``, never
 ``report.md``; it runs once per search folder. ``recheck`` runs the checks again on the
-stored answer (the check command of amendment 6, line 5).
+stored answer (the check command of amendment 6, line 5), on the tables of the format that
+the stored record names (format 1 when it names none), so an answer of either format
+rechecks against the tables it was given.
 """
 
 from __future__ import annotations
@@ -55,7 +67,9 @@ AGENT = "A3"
 SCHEMA_NAME = "a3_tradeoffs"
 OUTPUT_JSON = "a3_tradeoff.json"
 OUTPUT_MD = "a3_tradeoff.md"
-OUTPUT_FORMAT = "b-s2-a3-1"
+FORMAT_1 = "b-s2-a3-1"  # the tables of every answer before amendment 48, 48.10
+OUTPUT_FORMAT = "b-s2-a3-2"  # format 1's cells, then the strict front and the carbon steps
+FORMATS = (FORMAT_1, OUTPUT_FORMAT)
 FRONT_FILE = "pareto_front.json"
 HV_FILE = "hv_history.csv"
 RELATIVE_TOLERANCE = 0.01  # the brief's 1 % (section 4, step 4)
@@ -65,6 +79,28 @@ METRICS = (*OBJECTIVES, "energy_GJ_t", "purity")  # pareto_verification.PRESENTA
 MAXIMIZED = frozenset({"purity"})
 DERIVED = ("tac_MUSD_y", "tac_USD_t", "capex_grassroots_MUSD", "implied_carbon_price_USD_tCO2e")
 SPEARMAN_NOTE = "Spearman rank correlations on the screening and initial-design rows, not on the front"
+STRICT_RANGES = (*METRICS, "tac_MUSD_y")  # format 2's table 'ranges_strict'
+PRICE_TOLERANCE = 1e-9  # relative: two step prices this close are one (format 2)
+STRICT_NOTE = (
+    "A point is strict when no other verified point is at least as good in all three objectives "
+    "and better in one. The front also keeps points that are not strict: a point leaves it only "
+    "when another point is better in all three objectives, each by more than its own tolerance. "
+    "The table 'ranges' spans every verified point; the table 'ranges_strict' spans only the "
+    "strict points, whose ids are in the table 'strict_front'."
+)
+STEPS_NOTE = (
+    "A point's implied_carbon_price_USD_tCO2e in the table 'front' is measured against the "
+    "TAC-minimal point only; never give it for another pair of points. The table 'carbon_steps' "
+    "follows the lower convex hull of TAC per tonne against CO2e per tonne, from start_eval_id, "
+    "the point with the lowest TAC per tonne: step k gives the carbon price "
+    "switch_price_USD_tCO2e at which the cheapest design, by TAC plus the carbon price times "
+    "CO2e, changes from from_eval_id to to_eval_id, and how much TAC per tonne rises "
+    "(tac_USD_t_increase) and CO2e per tonne falls (co2e_kg_t_decrease) at that step. A verified "
+    "point that is neither start_eval_id nor the end of a step is the cheapest design at no "
+    "carbon price (a tie at a switch price aside)."
+)
+NO_STEP_NOTE = " Here the table 'carbon_steps' holds no step."
+"""The user prompt's two lines of format 2 (B-S2's note, for the prompt audit)."""
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -146,8 +182,9 @@ class A3Tables:
     front_ids: tuple[int, ...]  # the verified points of the front
     spearman: Mapping[str, float | None]  # "a|b" in METRICS order -> value or None
     selection: Mapping[str, Any]
-    flags: Mapping[str, Any]  # per point: knee, tac_minimal, at_limit (no number)
+    flags: Mapping[str, Any]  # per point: knee, tac_minimal, at_limit; strict in format 2 (no number)
     sources: Mapping[str, str]  # file name -> SHA-256
+    table_format: str = OUTPUT_FORMAT  # FORMAT_1 or OUTPUT_FORMAT
 
     def cell(self, table: str, key: str) -> Cell | None:
         return next((c for c in self.cells if c.table == table and c.key == key), None)
@@ -293,8 +330,75 @@ def _converged(row: Mapping) -> bool:
     return isinstance(gate, Mapping) and gate.get("status") == "ok"
 
 
-def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str) -> A3Tables:
-    """The tables A3 cites, flattened into cells (module docstring)."""
+def _metric(point: Mapping, name: str) -> Any:
+    return (point.get("metrics_verified") or {}).get(name)
+
+
+def _derived(point: Mapping, name: str) -> Any:
+    return (point.get("derived") or {}).get(name)
+
+
+def _strict_points(points: Sequence[Mapping]) -> list[Mapping]:
+    """The strict points among ``points`` (format 2), in their order: each holds all three
+    objectives, and no other point that holds them is at least as good in all three and
+    better in one. Two equal points are both strict."""
+    full = [p for p in points if all(_number(_metric(p, k)) for k in OBJECTIVES)]
+
+    def dominates(q: Mapping, p: Mapping) -> bool:
+        return all(_metric(q, k) <= _metric(p, k) for k in OBJECTIVES) and any(
+            _metric(q, k) < _metric(p, k) for k in OBJECTIVES
+        )
+
+    return [p for p in full if not any(dominates(q, p) for q in full)]
+
+
+def _carbon_steps(points: Sequence[Mapping]) -> tuple[Mapping | None, list[tuple[Mapping, Mapping, float]]]:
+    """The start and the steps along the lower convex hull of TAC per tonne
+    (``derived.tac_USD_t``) against CO2e per tonne (``metrics_verified.co2e_kg_t``), over the
+    points that hold both (format 2).
+
+    The start has the lowest TAC per tonne (on a tie the lower CO2e, then the lower eval id).
+    From the current point the step goes to the point of lower CO2e with the least price,
+    (TAC per tonne of that point - of the current) / (CO2e of the current - of that point) x
+    1000 in USD/tCO2e, F1's formula and units; prices within ``PRICE_TOLERANCE`` of the least
+    are one, and the step goes to the lowest CO2e of them. A step is (from, to, price)."""
+    hull = [p for p in points if _number(_derived(p, "tac_USD_t")) and _number(_metric(p, "co2e_kg_t"))]
+    if not hull:
+        return None, []
+
+    def tac(p: Mapping) -> float:
+        return float(_derived(p, "tac_USD_t"))
+
+    def co2e(p: Mapping) -> float:
+        return float(_metric(p, "co2e_kg_t"))
+
+    start = min(hull, key=lambda p: (tac(p), co2e(p), int(p["eval_id"])))
+    current, steps = start, []
+    while True:
+        lower = [q for q in hull if co2e(q) < co2e(current)]
+        if not lower:
+            return start, steps
+        candidates = [((tac(q) - tac(current)) / (co2e(current) - co2e(q)) * 1000.0, q) for q in lower]
+        least = min(price for price, _ in candidates)
+        price, nxt = min(
+            (
+                item
+                for item in candidates
+                if math.isclose(item[0], least, rel_tol=PRICE_TOLERANCE, abs_tol=0.0)
+            ),
+            key=lambda item: (co2e(item[1]), tac(item[1]), int(item[1]["eval_id"])),
+        )
+        steps.append((current, nxt, price))
+        current = nxt
+
+
+def build_tables(
+    search_folder: Path, rows: Sequence[Mapping], base_case_id: str, *, table_format: str = OUTPUT_FORMAT
+) -> A3Tables:
+    """The tables A3 cites, flattened into cells (module docstring), in the format asked:
+    format 1 (``FORMAT_1``) or format 2 (``OUTPUT_FORMAT``, format 1's cells and then its own)."""
+    if table_format not in FORMATS:
+        raise A3InputError(f"format {table_format} is not one that A3 knows")
     folder = Path(search_folder)
     front = _read_front(folder)
     cells: list[Cell] = []
@@ -302,6 +406,15 @@ def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str
     def add(table: str, key: str, value: Any, is_id: bool = False) -> None:
         if _number(value):
             cells.append(Cell(table, key, float(value), is_id))
+
+    def add_range(table: str, name: str, values: list[float]) -> None:
+        if values:
+            low, high = min(values), max(values)
+            add(table, f"{name}.min", low)
+            add(table, f"{name}.max", high)
+            add(table, f"{name}.span", high - low)
+            if low > 0:
+                add(table, f"{name}.span_pct_of_min", (high - low) / low * 100.0)
 
     points = [p for p in front["points"] if isinstance(p, Mapping) and p.get("verified") is True]
     front_ids = tuple(int(p["eval_id"]) for p in points if _number(p.get("eval_id")))
@@ -319,18 +432,7 @@ def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str
             "at_limit": [str(x) for x in p.get("at_limit") or []],
         }
     for name in METRICS:
-        values = [
-            float((p.get("metrics_verified") or {}).get(name))
-            for p in points
-            if _number((p.get("metrics_verified") or {}).get(name))
-        ]
-        if values:
-            low, high = min(values), max(values)
-            add("ranges", f"{name}.min", low)
-            add("ranges", f"{name}.max", high)
-            add("ranges", f"{name}.span", high - low)
-            if low > 0:
-                add("ranges", f"{name}.span_pct_of_min", (high - low) / low * 100.0)
+        add_range("ranges", name, [float(_metric(p, name)) for p in points if _number(_metric(p, name))])
     selection = dict(front.get("selection") or {})
     for bound in ("ideal", "nadir"):
         for name, value in (selection.get(bound) or {}).items():
@@ -368,6 +470,30 @@ def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str
     mine = [r for r in rows if r.get("base_case_id") == base_case_id]
     add("counts", "ledger_rows", len(mine))
     add("counts", "converged_rows", sum(1 for r in mine if _converged(r)))
+    if table_format == OUTPUT_FORMAT:  # format 2: after every cell of format 1
+        strict = _strict_points(points)
+        strict_ids = sorted(int(p["eval_id"]) for p in strict)
+        for p in points:
+            flags[str(int(p["eval_id"]))]["strict"] = int(p["eval_id"]) in strict_ids
+        for i, pid in enumerate(strict_ids):
+            add("strict_front", f"ids.{i}", pid, True)
+        for name in STRICT_RANGES:
+            value = _derived if name in DERIVED else _metric
+            add_range("ranges_strict", name, [float(value(p, name)) for p in strict if _number(value(p, name))])
+        add("counts", "strict_front_points", len(strict))
+        start, steps = _carbon_steps(points)
+        if start is not None:
+            add("carbon_steps", "start_eval_id", int(start["eval_id"]), True)
+        for k, (old, new, price) in enumerate(steps):
+            add("carbon_steps", f"{k}.from_eval_id", int(old["eval_id"]), True)
+            add("carbon_steps", f"{k}.to_eval_id", int(new["eval_id"]), True)
+            add("carbon_steps", f"{k}.switch_price_USD_tCO2e", price)
+            add("carbon_steps", f"{k}.tac_USD_t_increase",
+                float(_derived(new, "tac_USD_t")) - float(_derived(old, "tac_USD_t")))
+            add("carbon_steps", f"{k}.co2e_kg_t_decrease",
+                float(_metric(old, "co2e_kg_t")) - float(_metric(new, "co2e_kg_t")))
+        if steps:
+            add("counts", "carbon_steps", len(steps))
     sources = {FRONT_FILE: hashlib.sha256((folder / FRONT_FILE).read_bytes()).hexdigest()}
     if (folder / HV_FILE).is_file():
         sources[HV_FILE] = hashlib.sha256((folder / HV_FILE).read_bytes()).hexdigest()
@@ -378,6 +504,7 @@ def build_tables(search_folder: Path, rows: Sequence[Mapping], base_case_id: str
         selection={k: selection.get(k) for k in ("recommended_ids", "knee_ids", "tac_minimal_ids", "knee_basis")},
         flags=flags,
         sources=sources,
+        table_format=table_format,
     )
 
 
@@ -501,17 +628,43 @@ def fallback_answer(tables: A3Tables) -> dict[str, Any]:
         chosen, rule = min(tables.front_ids), "the lowest eval id of the front"
     tradeoffs = []
     for name in OBJECTIVES:
-        low, high = tables.cell("ranges", f"{name}.min"), tables.cell("ranges", f"{name}.max")
-        if low and high:
-            tradeoffs.append(
-                {
-                    "text": f"On the verified front, {name} runs from {low.value:.6g} to {high.value:.6g}.",
-                    "cites": [
-                        {"table": "ranges", "key": low.key, "value": low.value},
-                        {"table": "ranges", "key": high.key, "value": high.value},
-                    ],
-                }
+        for table, where in (
+            ("ranges_strict", "the strict points of the verified front"),  # format 2
+            ("ranges", "the verified front"),
+        ):
+            low, high = tables.cell(table, f"{name}.min"), tables.cell(table, f"{name}.max")
+            if low and high:
+                tradeoffs.append(
+                    {
+                        "text": f"On {where}, {name} runs from {low.value:.6g} to {high.value:.6g}.",
+                        "cites": [
+                            {"table": table, "key": low.key, "value": low.value},
+                            {"table": table, "key": high.key, "value": high.value},
+                        ],
+                    }
+                )
+                break
+    steps, cites = [], []
+    count = tables.cell("counts", "carbon_steps")  # format 2, with at least one step
+    for k in range(int(count.value) if count else 0):
+        old, new, price = (
+            tables.cell("carbon_steps", f"{k}.{name}")
+            for name in ("from_eval_id", "to_eval_id", "switch_price_USD_tCO2e")
+        )
+        if old and new and price:
+            steps.append(
+                f"from point {int(old.value)} to point {int(new.value)} "
+                f"at a carbon price of {price.value:.6g} USD/tCO2e"
             )
+            cites += [{"table": "carbon_steps", "key": c.key, "value": c.value} for c in (old, new, price)]
+    if steps:
+        tradeoffs.append(
+            {
+                "text": "Along the lower convex hull of TAC per tonne against CO2e per tonne, the cheapest "
+                "design changes " + "; then ".join(steps) + ".",
+                "cites": cites,
+            }
+        )
     relations = []
     for key, rho in tables.spearman.items():
         a, b = key.split("|")
@@ -527,14 +680,23 @@ def fallback_answer(tables: A3Tables) -> dict[str, Any]:
 
 
 def build_user_prompt(tables: A3Tables) -> str:
+    """The user message; format 2 adds ``strict`` to the flags line and the two lines
+    ``STRICT_NOTE`` and ``STEPS_NOTE`` before the tables."""
+    two = tables.table_format == OUTPUT_FORMAT
+    notes = []
+    if two:
+        no_step = tables.cell("counts", "carbon_steps") is None
+        notes = [STRICT_NOTE, STEPS_NOTE + (NO_STEP_NOTE if no_step else "")]
     return "\n".join(
         [
             "Objectives (minimized): " + ", ".join(OBJECTIVES) + ". Also reported: energy_GJ_t (minimized), purity (maximized).",
             f"Verified front points (eval ids): {', '.join(map(str, tables.front_ids))}.",
-            "Point flags (knee, TAC-minimal, constraints at their limit):",
+            "Point flags (knee, TAC-minimal, constraints at their limit"
+            + (", strict):" if two else "):"),
             json.dumps(tables.flags, ensure_ascii=False),
             "Selection: " + json.dumps(to_jsonable(tables.selection), ensure_ascii=False),
             f"Tables (table -> key -> value). The table 'spearman' holds {SPEARMAN_NOTE}.",
+            *notes,
             json.dumps(tables.as_prompt(), ensure_ascii=False, indent=1),
             "Write the trade-offs, the relations you can support, the recommended point and your reason.",
         ]
@@ -600,7 +762,7 @@ def write_tradeoff(
         fallback=lambda reason: fallback_answer(tables),
     )
     record = {
-        "format": OUTPUT_FORMAT,
+        "format": tables.table_format,
         "agent": AGENT,
         "source": outcome.source,
         "fallback_reason": outcome.fallback_reason,
@@ -617,10 +779,14 @@ def write_tradeoff(
 
 
 def recheck(search_folder: Path, rows: Sequence[Mapping], base_case_id: str) -> list[str]:
-    """The checks again on the stored answer (the check command's line 5)."""
+    """The checks again on the stored answer (the check command's line 5), on the tables of
+    the format that the stored record names; a record that names none is format 1."""
     folder = Path(search_folder)
     record = json.loads((folder / OUTPUT_JSON).read_text(encoding="utf-8"))
-    tables = build_tables(folder, rows, base_case_id)
+    table_format = record.get("format", FORMAT_1)
+    if table_format not in FORMATS:
+        return [f"{OUTPUT_JSON}: format {table_format} is not one that A3 knows"]
+    tables = build_tables(folder, rows, base_case_id, table_format=table_format)
     problems = []
     if record.get("tables_sha256") != tables.sha256:
         problems.append("the tables changed since A3 answered")
