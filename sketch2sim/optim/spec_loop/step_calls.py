@@ -89,9 +89,10 @@ REACTION_ON_FALLEN_LOOP = "reaction_on_fallen_loop"
 REPEAT_OF_FALLEN_CALL = "repeat_of_fallen_call"
 """The codes of X4's refusals of a call of step ``reaction`` in part
 ``reaction_closed``, before any write: the stage's read shows a member of the loop not
-converged; the call's start digest equals that of an earlier call of the part that
-ended ``loop_fell``. The code :data:`LOOP_BOUND` refuses one whose bed fell at the floor
-of its ceiling (X4, fourth point)."""
+converged; the call's start digest and the move ceilings that it is handed equal
+those of an earlier call of the part that ended ``loop_fell`` (amendment 127, 127.3,
+item 2). The code :data:`LOOP_BOUND` refuses one whose bed fell at the floor of its
+ceiling (X4, fourth point)."""
 
 RECYCLE_PART = "recycle:"
 OTHER_PARTS = ("round0", "column_start", "open_loop", "column_final", "column", "done")
@@ -546,7 +547,10 @@ def step_ok(
     - ``reaction`` (``STRUCTURE.md`` 6.1, part 2): every bed ``solved`` (its outlet
       known) and the result's ``met`` true.
     - ``reaction_resize`` (part 6): every bed ``solved`` and the result's
-      ``sizings_met`` true (each bed's own sizing met).
+      ``sizings_met`` true (each bed's own sizing met); or, under the guard, each bed's
+      sizing met or its search ended ``loop_bound``, at least one bound, on a whole loop
+      at the call's end (amendment 127, 127.3, item 1 (c)), the detail's
+      ``loop_bound`` and ``loop_whole_at_end`` as in part 9.
     - ``reaction_closed`` (part 9): at least one bed (the part stands in the order only
       where D0's record names a reactor's bed), every bed ``solved`` and the result's
       ``met`` true (its end snapshot; amendment 85, 85.3, (r5)). The column and the
@@ -898,8 +902,28 @@ def _reaction_ok(
     }
     clean = error is None and bool(result)
     if part == "reaction_resize":
-        detail["sizings_met"] = result.get("sizings_met")
-        ok = clean and bool(beds) and not unsolved and result.get("sizings_met") is True
+        # sizings met; or, under the guard, each bed's sizing met or its search ended
+        # loop_bound, at least one bound, on a whole loop at the call's end (amendment
+        # 127, 127.3, item 1 (c)): a bound bed is named in beds_off_band and part
+        # reaction_closed sizes it again; a bed that ended loop_fell fails the part
+        bound = [
+            bed.get("name")
+            for bed in beds
+            if isinstance(bed, Mapping) and bed.get("search_end") == LOOP_BOUND
+        ]
+        held = all(
+            isinstance(bed, Mapping)
+            and (bed.get("sizing_met") is True or bed.get("search_end") == LOOP_BOUND)
+            for bed in beds
+        )
+        whole = _whole_loop(result.get("loop"))
+        detail.update(
+            sizings_met=result.get("sizings_met"),
+            loop_bound=bound,
+            loop_whole_at_end=whole,
+        )
+        met = result.get("sizings_met") is True or (bool(bound) and held and whole)
+        ok = clean and bool(beds) and not unsolved and met
     elif part == "reaction_closed":
         # met; or, with the guard, each bed met or bound (its search ended loop_bound)
         # on a whole loop at the call's end: such a bed leaves the part to pass,

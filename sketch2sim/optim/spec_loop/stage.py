@@ -280,7 +280,16 @@ class RoundDeadlines:
     action); a passed part then saves its checkpoint. A sum of the deadlines of single
     calls, not a forecast; no cap and no deadline changes. Stated limits: the reads between
     the calls have no deadline and are not counted; R-S1's steps count as one block of the
-    door each, since their own deadlines inside a step are R-S1's."""
+    door each, since their own deadlines inside a step are R-S1's. So part
+    ``reaction_closed``'s action deadline holds the cure's two column halves and, for each
+    of its two calls of reaction, one settle and one block; R-S1's further releases inside
+    a call are not counted and are bounded only by the wall watchdog until L3 (amendment
+    127, 127.3, item 5 (a)). The stage's wall less its end reserve must hold round 0's
+    fixed action before round 0 starts: with the row ``RELEASE-S`` at 240 s that action
+    counts 1620 s (the short order's part ``column`` 1680 s), so a loop stage on less than
+    about 45 minutes stops before round 0 with "wall deadline (less the end reserve)"; no
+    line of the plan gives the loop stage less than the chain's 90 minutes (amendment
+    129, 129.2, item 4)."""
 
     write_s: float
     io_s: float
@@ -3175,8 +3184,11 @@ def run_loop_stage(
                     round_=rounds.round_,
                     log=log,
                     # the ramp of the purity goal makes each step only where the time
-                    # left before the free rounds' deadline holds it (80.3, item 3)
-                    time_left=lambda: rounds.deadline_at - rounds.clock(),
+                    # left before the free rounds' deadline holds it (80.3, item 3); in
+                    # part reaction_closed less the deadlines of one call of reaction,
+                    # so that the cure's last call has its time (amendment 127, 127.3,
+                    # item 4)
+                    time_left=lambda: column_time_left(part),
                     # where the ramp starts when the purity's read is not known or
                     # differs from the product stream's (amendment 85, 85.3, (r2))
                     product_fraction=lambda: read_feed(
@@ -3439,21 +3451,32 @@ def run_loop_stage(
         # -- R-S1's steps in their parts (step_calls; STRUCTURE.md 6.1) ---------------------
         def part_members(part: str) -> tuple[bool, frozenset[str]]:
             # the members of the loop that the reads in ``part`` name (amendment 118,
-            # 118.3, item 2: G is every entry of members): the column from the part
-            # after its first run on, and each Recycle whose own part comes before
-            # this one; a Recycle that the order has not closed yet stands ignored by
-            # design, and an entry for it would read false at every trial
+            # 118.3, item 2: G is every entry of members): each Recycle whose own part
+            # comes before this one, and the column only where a Recycle whose loop
+            # runs through it (the order's ``through``) was closed before the part
+            # (amendment 127, 127.3, item 1 (a): so none in reaction_resize, which the
+            # long order puts before every such Recycle); in reaction_closed the
+            # column and every Recycle, as built. A Recycle that the order has not
+            # closed yet stands ignored by design, and an entry for it would read false
+            # at every trial
             order = list(plan.parts)
             before = order[: order.index(part)] if part in order else order
-            column = bool(case.column) and bool(
-                {"column", "column_start"} & set(before)
-            )
             closed = frozenset(
                 p[len(step_calls.RECYCLE_PART) :]
                 for p in before
                 if p.startswith(step_calls.RECYCLE_PART)
             )
+            column = bool(case.column) and (
+                part == "reaction_closed" or bool(closed & set(plan.through))
+            )
             return column, closed
+
+        def guarded_part(part: str) -> bool:
+            # the stage gives loop_guard only where the part's members are not empty
+            # (127.3, item 1 (b)): a call with no member runs unguarded, as before X2,
+            # since an empty members reads fallen at every trial
+            column, closed = part_members(part)
+            return column or bool(closed & set(plan.places))
 
         def loop_state(part: str | None = None) -> dict[str, Any]:
             # the column's state as column_state reads it, without the purity goal (a
@@ -3550,6 +3573,9 @@ def run_loop_stage(
                 except Exception as error:  # noqa: BLE001 - reads only, logged
                     digest = {"error": f"{type(error).__name__}: {error}"}
                 digest["settle_s"] = round(read_at - begun, 3)
+                # the deadline that the settle stood under, the door's release
+                # deadline (amendment 127, 127.3, item 5 (d))
+                digest["settle_deadline_s"] = door.release_deadline_s
                 digest["seconds"] = round(rounds.clock() - read_at, 3)
                 digest = json.loads(json.dumps(digest, default=str))
                 refusal = (
@@ -3574,9 +3600,13 @@ def run_loop_stage(
             part: str, digest: Mapping[str, Any]
         ) -> tuple[str, list[str]] | None:
             # X4 of the panel of 4 Dec, before any write: a loop that the stage's read
-            # shows not whole; a start equal to that of an earlier call of the part
-            # that ended loop_fell; a bed that fell in the last call with its ceiling
-            # at the floor (the stop loop_bound, reaction_passed)
+            # shows not whole; a start, and the move ceilings that the call is handed,
+            # equal to those of an earlier call of the part that ended loop_fell (X4,
+            # point 2, as amendment 127, 127.3, item 2, reads it: R-S1's step halves a
+            # bed's ceiling at each fall, so the retry under the smaller ceiling runs;
+            # the carried ceiling decides, not a case reset); a bed that fell in the
+            # last call with its ceiling at the floor (the stop loop_bound,
+            # reaction_passed)
             members = digest.get("members")
             if (
                 not isinstance(members, Mapping)
@@ -3593,19 +3623,40 @@ def run_loop_stage(
                     )
                 return step_calls.REACTION_ON_FALLEN_LOOP, [why]
             calls = reaction_calls.get(part, [])
+            # the move ceilings that this call will be handed (amendment 127, 127.3,
+            # item 2): computed here, since the refusal runs before stage_keys, as
+            # stage_keys hands them (each bed's ceiling carried from the part's own
+            # records, of the keys that R-S1's step takes)
+            ceilings = handed_ceilings(calls)
             for index, call in enumerate(calls):
-                if step_calls.ended_loop_fell(call["record"]) and same_start(
-                    call["digest"], digest
+                if (
+                    step_calls.ended_loop_fell(call["record"])
+                    and same_start(call["digest"], digest)
+                    and close_numbers(fallen_ceilings(call), ceilings)
                 ):
                     return step_calls.REPEAT_OF_FALLEN_CALL, [
                         f"the call's start (bed lengths, active pair and goals, loop)"
-                        f" equals that of call {index + 1} of part {part}, which ended"
+                        f" and the move ceilings that it is handed ({ceilings}) equal"
+                        f" those of call {index + 1} of part {part}, which ended"
                         f" {step_calls.LOOP_FELL}"
                     ]
             beds = floored(calls[-1]) if calls else []
             if beds:
                 return step_calls.LOOP_BOUND, [at_floor(part, beds)]
             return None
+
+        def handed_ceilings(calls: Sequence[Mapping[str, Any]]) -> dict[str, float]:
+            # the ceilings that the next call of a part is handed: those that
+            # stage_keys gives (move_ceilings over the part's records), where R-S1's
+            # step takes the key; none where it does not
+            if "move_ceiling_doublings" not in taken_keys:
+                return {}
+            return step_calls.move_ceilings([c["record"] for c in calls])
+
+        def fallen_ceilings(call: Mapping[str, Any]) -> dict[str, Any]:
+            # the ceilings that a noted call was handed (its keys as the step took them)
+            given = call.get("keys", {}).get("move_ceiling_doublings")
+            return dict(given) if isinstance(given, Mapping) else {}
 
         def floored(call: Mapping[str, Any]) -> list[str]:
             # the beds of a noted call of reaction that fell given their ceiling at the
@@ -3650,12 +3701,13 @@ def run_loop_stage(
             # the stage-only keys of a call of reaction in a part of mode closed_loop
             # (X2; step_calls.STAGE_ONLY_KEYS; amendment 118, 118.3, item 6), made at
             # the call's start; make_steps hands in those that R-S1's step takes (its
-            # CLOSED_LOOP_KEYS): the guard on, the volumes of part reaction's pass,
+            # CLOSED_LOOP_KEYS): the guard on where the part has members (127.3, item
+            # 1 (b): guarded_part), the volumes of part reaction's pass,
             # each bed's ceiling carried from this part's records, and previous from
             # this part's last record whose loop ended whole on the pair and goals
             # that the column holds now
             def keys() -> dict[str, Any]:
-                own: dict[str, Any] = {"loop_guard": True}
+                own: dict[str, Any] = {"loop_guard": True} if guarded_part(part) else {}
                 if volume_reference:
                     own["volume_reference_m3"] = dict(volume_reference)
                 calls = reaction_calls.get(part, [])
@@ -3926,6 +3978,21 @@ def run_loop_stage(
         def reaction_call(part: str, by: str = "rule") -> Any:
             return rounds.call_step(step_calls.REACTION, {}, part, by=by, call_id=None)
 
+        def clock_before_last_call(part: str) -> None:
+            # the clock before the cure's last call of reaction (amendment 127, 127.3,
+            # item 4): the ramp may run up to the free rounds' deadline, so the last
+            # guarded call starts only where the time left holds the deadlines of one
+            # call of reaction (reaction_s); else the build stops here, unsolved with
+            # the reason and the two figures, and no block of step reaction opens
+            left = rounds.deadline_at - rounds.clock()
+            need = reaction_s(part)
+            if left < need:
+                raise Stop(
+                    "wall deadline (less the end reserve): "
+                    f"{max(left, 0.0):.0f} s left, less than the HYSYS deadlines of one"
+                    f" call of reaction in part {part} ({need:g} s)"
+                )
+
         def ramp_then_last_call(part: str, sized: Any, by: str) -> Any:
             # after a call of reaction on the start pair (the beds sized): the ramp to
             # the sheet's purity by the rule's final half, which takes the purity pairs
@@ -3950,6 +4017,7 @@ def run_loop_stage(
             )
             if ramped.get("ok") is not True:
                 return ramped
+            clock_before_last_call(part)
             return reaction_call(part, by=by)
 
         def reaction_closed_action() -> Any:
@@ -3971,9 +4039,15 @@ def run_loop_stage(
             # X4 in place of the fixed menu's reset and run (no case reset): after a
             # call of reaction that ended loop_fell, the column step on the pair that
             # the column held at that call's start, the beds standing at their last
-            # whole lengths; else the rule's half by the column's state (89.3, items 1
-            # and 5); then a call of reaction. Both on the cure's switch's parameters
-            # where it made one. On the start pair the cure's order goes on from there
+            # whole lengths; on the start pair too where no call of the part has sized
+            # the beds on it (127.3, item 3: after switch_unread, a switch that did not
+            # end ok, or a sizing call that X4 refused); else the rule's half by the
+            # column's state (89.3, items 1 and 5); then a call of reaction. Both on
+            # the cure's switch's parameters where it made one, else on those of the
+            # start half's last call or the rule's; where none is known, the other
+            # branch, its reason logged as column_switch_unread (a stated limit: the
+            # column step then refuses the call for its missing parameters, and the
+            # part fails). On the start pair the cure's order goes on from there
             # (the ramp, then the last call: ramp_then_last_call), so that a call of
             # reaction is the last action on a pair that holds the sheet's purity
             # (117.5, item 4). A column call that did not end ok stops it (a named
@@ -3985,7 +4059,29 @@ def run_loop_stage(
             if last is not None and step_calls.ended_loop_fell(last["record"]):
                 held = (last["digest"].get("column") or {}).get("pair")
             given = dict(switch_params) or start_params() or dict(column_params)
-            if held is not None and sorted(held) == sorted(START_PAIR):
+            # the start-pair branch (amendment 127, 127.3, item 3; 119.6, item 4: no
+            # call sizes the beds under a purity goal before one has sized them on the
+            # start pair): where the column held the start pair at the fallen call's
+            # start, or where no call of the part has sized the beds on the start pair,
+            # the column's parameters known. The other branch only after a call that
+            # ran on the start pair, or where no parameters of the column are known.
+            # A stated limit: every noted call of the part since the stage's start
+            # counts, also across a case reset, as X4's memory of fallen calls does (the
+            # review of 127.3, nit 7)
+            on_start = any(
+                sorted((c["digest"].get("column") or {}).get("pair") or [])
+                == sorted(START_PAIR)
+                for c in calls
+            )
+            if not given:
+                why = (
+                    "no parameters of the column are known (the rule's, or those of a"
+                    " call of its start half)"
+                )
+                log("column_switch_unread", {"part": part, "why": why, "repair": True})
+            elif (held is not None and sorted(held) == sorted(START_PAIR)) or not (
+                on_start
+            ):
                 # the start half with the reset of the column's estimates, as the
                 # rule's start call makes it: after a fall the column may read
                 # unconverged, where the switch keeps a column that stands converged
@@ -4172,8 +4268,19 @@ def run_loop_stage(
         }
 
         def reaction_s(name: str) -> float:
-            # one call of R-S1's step: one block of the door, after the settle
+            # one call of R-S1's step: one block of the door, after the settle. A
+            # stated limit (amendment 127, 127.3, item 5 (a)): this holds, for each
+            # call of reaction, one settle and one block; R-S1's further releases
+            # inside a call are not counted and are bounded only by the wall watchdog
+            # until L3
             return write_s + (release_s if name in guarded else 0.0)
+
+        def column_time_left(part: str) -> float:
+            # the time left that a call of the column step reads (its ramp's clock):
+            # before the free rounds' deadline, in part reaction_closed less the
+            # deadlines of one call of reaction (127.3, item 4)
+            left = rounds.deadline_at - rounds.clock()
+            return left - reaction_s(part) if part == "reaction_closed" else left
 
         def step_s(name: str) -> float:
             if name in offered:  # the longest half of step column it offers
@@ -4193,6 +4300,10 @@ def run_loop_stage(
             if name == "open_loop":
                 return 0.0
             if name == "reaction_closed":  # the cure: the switch, the ramp, two calls
+                # it holds the cure's two column halves and, for each of its two
+                # calls of reaction, one settle and one block; R-S1's further releases
+                # inside a call are not counted and are bounded only by the wall
+                # watchdog until L3 (amendment 127, 127.3, item 5 (a))
                 return (
                     column_call_s("start", write_s, reset=False)
                     + column_call_s("final", write_s)

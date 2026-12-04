@@ -282,8 +282,15 @@ def test_the_operational_limits_and_the_new_rows_name_their_source():
         "COLUMN-CAP-MIN",
         "COLUMN-CAP-MAX",
     ):
-        assert rows[key]["source"] == "operational limit", key
+        if key != "RELEASE-S":
+            assert rows[key]["source"] == "operational limit", key
         assert not forbidden.search(rows[key]["source"] + " " + rows[key]["note"]), key
+    # the release deadline is three times the longest release measured (amendment 127,
+    # 127.3, item 5 (b): 71.5 s, so 214.5 s, rounded up to 240 s); its source cell
+    # names the measure
+    release = rows["RELEASE-S"]
+    assert float(release["value"]) == 240.0 >= 3 * 71.5
+    assert "71.5 s" in release["source"] and "three times" in release["source"]
 
 
 # -- an exchanger's pressure drop by service (amendment 22, 22.9, item 5) -------------------

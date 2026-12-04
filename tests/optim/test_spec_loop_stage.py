@@ -216,7 +216,10 @@ def chain(tmp_path):
         "--marker",
         str(marker),
         "--deadline-min",
-        "40",
+        # round 0 holds five writes under the release deadline of 240 s (the row
+        # RELEASE-S: amendment 127, 127.3, item 5 (b)), 1620 s with its save: more
+        # than the 1500 s that 40 minutes leave after the end reserve
+        "60",
         "--fake",
     ]
     for stage in ("fork", "d0"):

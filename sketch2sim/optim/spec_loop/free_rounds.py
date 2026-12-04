@@ -1482,7 +1482,9 @@ def pass_reaction(
     record, R-S1's own or :meth:`FreeRounds.call_step`'s with R-S1's whole under
     ``result``. It is ``step_calls.step_ok``, which reads R-S1's words: at least one
     bed, every bed ``solved`` and the result's ``met`` true (``sizings_met`` in part 6;
-    part 9 as part 2 since amendment 85, 85.3, (r5)), never after an error. (It read a
+    part 9 as part 2 since amendment 85, 85.3, (r5)), never after an error; in parts 6
+    and 9 under the guard also each bed met or bound on a whole loop (amendment 127,
+    127.3, item 1 (c); amendment 115, 115.4, item 5). (It read a
     bed's ``outlet_known`` before, a word no record of R-S1 holds; the advising
     session's word of 2 Dec, about 21:30.)"""
     if part not in REACTION_PARTS:
