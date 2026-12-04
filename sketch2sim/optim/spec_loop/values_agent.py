@@ -34,9 +34,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from ..completion import component_key
 from ..hysys.com_facts import Registry
 from .answers import AnswerSheet
-from .proposals import SOURCES, Proposal, check_proposal
+from .proposals import FRACTION_TOLERANCE, SOURCES, Proposal, check_proposal
 from .templates import (
     CONDENSER,
     ENERGY,
@@ -416,8 +417,10 @@ def fallback_fill(
         entry = answers_by_slot.get(inst.id)
         if entry is not None:
             value = to_slot_unit(entry, inst.slot)
+            unmet = False
             if inst.slot.name == "composition" and isinstance(value, Mapping):
-                value = [float(value.get(c, 0.0)) for c in composition_order]
+                value = composition_vector(value, composition_order)
+                unmet = value is None
             if value is not None:
                 result.proposals.append(inst.proposal(value, "answer", entry["id"]))
                 if group:
@@ -432,9 +435,14 @@ def fallback_fill(
                     "quantity": inst.slot.quantity,
                     "unit": inst.slot.unit,
                     "answer": entry.get("id"),
-                    "why": "the answer's unit or basis"
-                    f" ({entry.get('unit')!r}, {entry.get('basis') or entry.get('pressure_basis')!r})"
-                    f" is not written as {inst.slot.unit!r} by arithmetic alone",
+                    "why": (
+                        "the answer's components do not meet the case's components"
+                        f" {list(composition_order)} by name"
+                        if unmet
+                        else "the answer's unit or basis"
+                        f" ({entry.get('unit')!r}, {entry.get('basis') or entry.get('pressure_basis')!r})"
+                        f" is not written as {inst.slot.unit!r} by arithmetic alone"
+                    ),
                 }
             )
             continue
@@ -581,7 +589,7 @@ def validate_filler(
 ) -> tuple[list[Proposal] | None, list[str]]:
     """``check_proposal`` on each item, every slot filled once (one of each group, the
     slots whose DEFAULT keeps HYSYS's value excepted), cited values equal to their lines,
-    and a composition of the model's own equal to its slot's answer
+    and a composition, whatever its source, equal to its slot's answer
     (:func:`answer_conflict`; ``answers_by_slot``: slot id -> answer entry)."""
     items = parsed.get("proposals") if isinstance(parsed, Mapping) else None
     if not isinstance(items, list):
@@ -683,7 +691,7 @@ def citation_problems(
     if proposal.source in ("answer", "user_added"):
         want = None if entry is None else to_slot_unit(entry, slot)
         if slot.name == "composition" and isinstance(want, Mapping):
-            want = [float(want.get(c, 0.0)) for c in composition_order]
+            want = composition_vector(want, composition_order)
         if want is None or not _same(want, proposal.value):
             word = "answer" if proposal.source == "answer" else "the added answer"
             return [
@@ -705,8 +713,40 @@ def _order_note(slot: Slot, composition_order: Sequence[str]) -> str:
     return f"; a composition's values follow the case's component order {list(composition_order)}"
 
 
-OWN_SOURCES = ("llm", "repair")
-"""The origins of a value that the model gives as its own, citing no line."""
+def composition_vector(value: Any, composition_order: Sequence[str]) -> Any:
+    """An answer's composition (component name -> fraction) as a vector in the case's
+    component order; any other value as it is. A name meets a component of the order by
+    its name, else by :func:`~sketch2sim.optim.completion.component_key` (HYSYS reads
+    ``Biphenyl`` back as ``BiPhenyl``; the order holds the names that HYSYS reads back).
+    None when the order is empty, when a name with a fraction other than zero meets no
+    component, when two names meet one component, or when a fraction is not a number:
+    such an answer gives no vector that a slot can take (review of 7a63185, should-fix
+    2: before, such a name gave a vector that did not sum to 1)."""
+    if not isinstance(value, Mapping):
+        return value
+    if not composition_order:
+        return None
+    by_name = {c: i for i, c in enumerate(composition_order)}
+    by_key: dict[str, int] = {}
+    for i, c in enumerate(composition_order):
+        by_key.setdefault(component_key(c), i)
+    out = [0.0] * len(composition_order)
+    met: set[int] = set()
+    for name, fraction in value.items():
+        if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
+            return None
+        i = by_name.get(name)
+        if i is None:
+            i = by_key.get(component_key(str(name)))
+        if i is None:
+            if fraction != 0:
+                return None
+            continue
+        if i in met:
+            return None
+        met.add(i)
+        out[i] = float(fraction)
+    return out
 
 
 def answer_conflict(
@@ -717,29 +757,45 @@ def answer_conflict(
     composition_order: Sequence[str] = (),
     label: str = "",
 ) -> list[str]:
-    """A composition that the model gives as its own (:data:`OWN_SOURCES`) for a slot that
-    an answer fills equals that answer in the case's component order, or it is refused: a
-    vector carries no names, and one in another order writes other components (the first
-    try of the whole case, 3 Dec: its fill's first try cited the answers with vectors in
-    their own order and was refused, and its second gave the same vectors as its own and
-    wrote a pure feed as another component). An answer that arithmetic cannot bring to the
-    slot's unit or basis is not compared here; other slots and sources are not either."""
-    if (
-        slot.name != "composition"
-        or proposal.source not in OWN_SOURCES
-        or answer is None
+    """A composition for a slot that an answer fills equals that answer in the case's
+    component order, whatever its source, or it is refused: a vector carries no names, and
+    one in another order writes other components (the first try of the whole case, 3 Dec:
+    its fill's first try cited the answers with vectors in their own order and was
+    refused, and its second gave the same vectors as its own and wrote a pure feed as
+    another component). Every source is compared, ``rule`` and a citation of another
+    answer among them (review of 7a63185, should-fix 1), each fraction within
+    :data:`~.proposals.FRACTION_TOLERANCE`. Not compared here: a citation of this answer
+    and an added answer, which :func:`citation_problems` compares; an answer that
+    arithmetic cannot bring to the slot's unit or basis, or whose names do not meet the
+    case's components (:func:`composition_vector`); a value that is not a list of
+    numbers, which :func:`~.proposals.check_proposal` refuses."""
+    if slot.name != "composition" or answer is None:
+        return []
+    if proposal.source == "user_added" or (
+        proposal.source == "answer" and proposal.ref == answer.get("id")
     ):
         return []
-    want = to_slot_unit(answer, slot)
-    if isinstance(want, Mapping):
-        want = [float(want.get(c, 0.0)) for c in composition_order]
-    if want is None or _same(want, proposal.value):
+    want = composition_vector(to_slot_unit(answer, slot), composition_order)
+    got = proposal.value
+    if not _fractions(want) or not _fractions(got):
+        return []
+    if len(want) == len(got) and all(
+        abs(w - g) <= FRACTION_TOLERANCE for w, g in zip(want, got)
+    ):
         return []
     at = f"{label or proposal.slot}: "
     return [
         f"{at}answer {answer.get('id')!r} gives this slot's composition: cite it (source"
         " 'answer') or give the same values" + _order_note(slot, composition_order)
     ]
+
+
+def _fractions(value: Any) -> bool:
+    """A list of finite numbers."""
+    return isinstance(value, (list, tuple)) and all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+        for v in value
+    )
 
 
 def _same(a: Any, b: Any) -> bool:

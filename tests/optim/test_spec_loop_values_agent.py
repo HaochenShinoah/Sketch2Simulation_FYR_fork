@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -734,11 +734,6 @@ def test_a_composition_of_its_own_for_an_answered_slot_equals_the_answer(
     assert problems(None) == [] and problems({}) == []
     answer["proposals"][3]["values"] = [0.25, 0.75]
     assert problems(BY_SLOT) == []
-    inst, other = _composition("DEFAULT", "x", [0.75, 0.25])
-    assert (
-        va.answer_conflict(other, inst.slot, ANSWERS["a4"], composition_order=ORDER)
-        == []
-    )
     inst, mass = _composition("llm", "c-1", [0.75, 0.25])
     on_mass = {**ANSWERS["a4"], "basis": "mass"}  # the stage converts it first
     assert va.answer_conflict(mass, inst.slot, on_mass, composition_order=ORDER) == []
@@ -762,3 +757,153 @@ def test_the_fill_takes_the_try_that_gives_the_answer_in_the_case_order(
     (composition,) = [p for p in result.proposals if p.slot == "F-1:composition"]
     assert composition.source == "answer" and composition.ref == "a4"
     assert composition.value == [0.25, 0.75]
+
+
+CONFLICT = (
+    "F-1:composition: answer 'a4' gives this slot's composition: cite it (source"
+    " 'answer') or give the same values" + ORDER_NOTE
+)
+
+
+def test_a_composition_from_any_source_for_an_answered_slot_equals_the_answer(
+    registry, defaults
+):
+    """Review of 7a63185, should-fix 1: source ``rule`` (and ``drawing``, ``DEFAULT``,
+    ``web``) got past both checks, so a vector out of the case's order, given with any
+    reference, was taken. Every source is compared now, and a citation of another
+    feed's answer too (nit 6). Not here: a citation of the slot's own answer and an added
+    answer, which ``citation_problems`` compares."""
+
+    def conflict(source, ref, values):
+        inst, proposal = _composition(source, ref, values)
+        return va.answer_conflict(
+            proposal,
+            inst.slot,
+            ANSWERS["a4"],
+            composition_order=ORDER,
+            label=inst.id,
+        )
+
+    for source in ("rule", "repair", "llm", "DEFAULT", "drawing", "web"):
+        assert conflict(source, "x", [0.75, 0.25]) == [CONFLICT], source
+        assert conflict(source, "x", [0.25, 0.75]) == [], source
+    assert conflict("answer", "a9", [0.75, 0.25]) == [CONFLICT]
+    assert conflict("answer", "a4", [0.75, 0.25]) == []  # citation_problems refuses it
+    assert conflict("user_added", "u1", [0.75, 0.25]) == []
+    answer = _good_answer()
+    answer["proposals"][3].update(source="rule", ref="x", values=[0.75, 0.25])
+    problems = va.validate_filler(
+        answer,
+        _instances(),
+        registry,
+        defaults,
+        ANSWERS,
+        {},
+        composition_order=ORDER,
+        answers_by_slot=BY_SLOT,
+    )[1]
+    assert problems == [CONFLICT]
+
+
+def test_a_composition_equals_its_answer_within_the_fraction_tolerance():
+    """Review of 7a63185, nit 3: the fractions are compared within the tolerance of a
+    composition's sum (1e-6 each), so the model's rounding of an answer is no conflict;
+    a difference above it is."""
+    inst, near = _composition("llm", "c-1", [0.2500004, 0.7499996])
+    assert (
+        va.answer_conflict(near, inst.slot, ANSWERS["a4"], composition_order=ORDER)
+        == []
+    )
+    inst, off = _composition("llm", "c-1", [0.251, 0.749])
+    assert va.answer_conflict(
+        off, inst.slot, ANSWERS["a4"], composition_order=ORDER, label=inst.id
+    ) == [CONFLICT]
+
+
+def test_an_answer_names_its_components_as_hysys_reads_them_back(defaults):
+    """Review of 7a63185, should-fix 2: the case's order holds the names that HYSYS reads
+    back (``Biphenyl`` as ``BiPhenyl``), and a name looked up exactly gave a vector that
+    did not sum to 1, so a slot could not be filled at all. A name now meets its component
+    by ``component_key``: the citation, the fallback and the conflict take the same
+    vector. An answer whose names meet no component of the case gives no vector: its
+    citation is refused, the fallback asks about it, and a composition of the model's
+    own is not held against it."""
+    order = ("Comp-A", "BiPhenyl")
+    read_back = {**ANSWERS["a4"], "value": {"Comp-A": 0.1, "Biphenyl": 0.9}}
+    assert va.composition_vector(read_back["value"], order) == [0.1, 0.9]
+    inst, cited = _composition("answer", "a4", [0.1, 0.9])
+    assert (
+        va.citation_problems(
+            cited, inst.slot, {"answer": {"a4": read_back}}, composition_order=order
+        )
+        == []
+    )
+    result = va.fallback_fill(
+        [inst], {inst.id: read_back}, defaults, composition_order=order
+    )
+    assert [(p.value, p.source, p.ref) for p in result.proposals] == [
+        ([0.1, 0.9], "answer", "a4")
+    ]
+    inst, own = _composition("llm", "c-1", [0.1, 0.9])
+    assert va.answer_conflict(own, inst.slot, read_back, composition_order=order) == []
+    inst, swapped = _composition("llm", "c-1", [0.9, 0.1])
+    assert va.answer_conflict(swapped, inst.slot, read_back, composition_order=order)
+
+    unmet = {**ANSWERS["a4"], "value": {"Comp-A": 0.1, "Comp-C": 0.9}}
+    assert va.composition_vector(unmet["value"], order) is None
+    inst, cited = _composition("answer", "a4", [0.1, 0.9])
+    assert va.citation_problems(
+        cited, inst.slot, {"answer": {"a4": unmet}}, composition_order=order
+    )
+    result = va.fallback_fill(
+        [inst], {inst.id: unmet}, defaults, composition_order=order
+    )
+    assert result.proposals == []
+    assert [q["answer"] for q in result.questions] == ["a4"]
+    assert result.questions[0]["why"] == (
+        "the answer's components do not meet the case's components"
+        " ['Comp-A', 'BiPhenyl'] by name"
+    )
+    assert va.answer_conflict(own, inst.slot, unmet, composition_order=order) == []
+
+    # a name at zero that meets no component is left out; two names that meet one
+    # component, a fraction that is no number and an empty order give no vector
+    assert va.composition_vector({"Comp-A": 1.0, "Comp-C": 0.0}, order) == [1.0, 0.0]
+    assert va.composition_vector({"Biphenyl": 0.5, "BiPhenyl": 0.5}, order) is None
+    assert va.composition_vector({"Comp-A": "1", "BiPhenyl": 0}, order) is None
+    assert va.composition_vector({"Comp-A": 1.0}, ()) is None
+    assert va.composition_vector([0.1, 0.9], order) == [0.1, 0.9]
+
+
+def test_no_order_and_no_other_slot_is_held_against_an_answer():
+    """Review of 7a63185, nit 5: with no component order a composition cannot be
+    compared, so none is refused for it; a slot other than a composition is never
+    compared, and its refusals name no order."""
+    inst, own = _composition("llm", "c-1", [0.75, 0.25])
+    assert va.answer_conflict(own, inst.slot, ANSWERS["a4"]) == []
+    from sketch2sim.optim.spec_loop.proposals import Proposal
+
+    temp = next(i for i in _instances() if i.id == "F-1:temperature")
+    wrong = Proposal(
+        temp.object_kind,
+        temp.object_name,
+        temp.slot.member,
+        temp.slot.access,
+        41.0,
+        "C",
+        "answer",
+        "a1",
+        temp.id,
+    )
+    assert va.citation_problems(
+        wrong, temp.slot, {"answer": ANSWERS}, composition_order=ORDER
+    ) == ["F-1:temperature: the value does not equal answer 'a1' in 'C'"]
+    assert (
+        va.answer_conflict(
+            replace(wrong, source="llm"),
+            temp.slot,
+            ANSWERS["a1"],
+            composition_order=ORDER,
+        )
+        == []
+    )
