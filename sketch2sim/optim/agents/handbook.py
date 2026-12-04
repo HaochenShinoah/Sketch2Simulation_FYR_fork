@@ -282,10 +282,11 @@ UNDECIDED_TOPICS: tuple[str, ...] = ("sizing", "structure", "general")
 """The topics that no wired agent decides: the last group of :data:`TOPICS`. No decision
 of a table looks under one of them, and the reviewer's row leaves them out of ``review``
 (``Decision.leave_out``; amendment 125, section 6; the page, section 3, item 4, and section 5,
-row 3): a card's numbers count as known numbers in the reviewer's number check, and a block
-of every rule of the case's unit kinds would run to several hundred cards. So stage 1 never
-returns their cards. Stage 2 stays as built: such a card can be one of a query's nearest
-other cards, whatever its topic."""
+row 3): the reviewer's number check counts every number of its shown prompt fields as a
+known number, a shown card's text included (``reviewer.known_numbers`` over
+``ReviewInputs.shown()``), and a block of every rule of the case's unit kinds would run to
+several hundred cards. So stage 1 never returns their cards. Stage 2 stays as built: such a
+card can be one of a query's nearest other cards, whatever its topic."""
 
 FIELD_SHAPE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}\Z")
 """A query field: an identifier of at most 64 characters, or None. A label, a component
@@ -1986,9 +1987,11 @@ class AgentCards:
     - ``fields``: the ids per field where the agent has more than one field ``cards`` (the
       basis agent: ``package`` and ``column``) or a block of part of its ids (A1:
       ``related``, the ids of its block of related cards);
-    - ``numbers``: the finite numbers of the cards in the block (``low``, ``high``,
-      ``typical``), each once, in the block's order (the reviewer counts them as input
-      numbers in its number check);
+    - ``numbers``: the finite numbers of the cards' fields ``low``, ``high`` and
+      ``typical`` in the block, each once, in the block's order: the self-check's view of
+      the block's numbers. The reviewer counts more: every number of its shown prompt
+      fields, a card's text included (``reviewer.known_numbers`` over
+      ``ReviewInputs.shown()``);
     - ``record``: the mapping for ``run_agent``'s ``retrievals``: the retrieval's ``record``
       (the ``seq`` values and the ids shown, the mode, the card file's SHA-256, the
       embedding model); after a failure, the record of the harness's failed retrieval;
@@ -2126,7 +2129,8 @@ def reviewer_cards(ctx: Any, hysys_types: Iterable[str]) -> AgentCards | None:
     ``review`` (:func:`reviewer_queries`; ``hysys_types``: the HYSYS types of the
     ``structure_operations`` of the D0 record that ``acceptance.json`` hashes; amendment
     121, section 4, item 6). ``ids``: the enum of a remark's ``cards``; ``numbers``: the
-    cards' numbers, which count as input numbers."""
+    numbers of the cards' fields, the self-check's view (the reviewer counts every number
+    of its shown prompt fields, a card's text included: :class:`AgentCards`)."""
     return _agent_cards(ctx, "reviewer", lambda: (reviewer_queries(hysys_types), _all_cards))
 
 
