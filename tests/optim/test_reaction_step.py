@@ -2393,15 +2393,16 @@ def test_a_volume_reference_from_the_caller_sets_the_cap_in_every_pass_of_mode_c
 
 
 def _closed_from(fake_class, volume: float, target: float = 400.0, bound: str = "max", defaults=None, params=None,
-                 reactions=None, block_class=None):
+                 reactions=None, block_class=None, feed=None):
     """One bed built from ``volume`` with a budget of three trials, set back to ``volume`` and called in mode
     closed_loop with the default rows (or ``defaults``), no parameters (or ``params``) and the helpers' one reaction
     (or ``reactions``, in both calls), on the helpers' stand-in block, which gives no reads of the loop (or on
-    ``block_class``; a block with ``armed`` is armed before the call's start release): the build's record, the closed
-    loop's record and the call's releases."""
+    ``block_class``; a block with ``armed`` is armed before the call's start release), the feed holding 0.02 kmol/s of
+    Comp-A and 0.05 of Comp-B (or the flows ``feed``): the build's record, the closed loop's record and the call's
+    releases."""
     reactions = reactions or [h.reaction()]
     hysys = fake_class(order=h.ORDER, base="Comp-A", product="Comp-C", beds=ONE_BED,
-                       feed=(ONE_BED[0][1], 300.0, 900.0, {"Comp-A": 0.02, "Comp-B": 0.05}))
+                       feed=(ONE_BED[0][1], 300.0, 900.0, feed or {"Comp-A": 0.02, "Comp-B": 0.05}))
     block = (block_class or h.FakeBlock)(hysys)
     built = rs.run(block, h.d0_record(ONE_BED), reactions, _given(volume, trial_budget=3),
                    limits=(limit(target, bound),))
@@ -3381,20 +3382,26 @@ def test_the_converted_end_needs_a_rise_within_the_tolerance_per_doubling_or_eve
 
 class _SecondLawHeating(_Shaped):
     """Two reactions in one bed: the first one's base component (Comp-A) reads converted at every length (0.9995),
-    while the second one's (Comp-B) is half converted and heats on, so the exit rises by 2 K at each doubling from
-    394 C at 64 m3. Stand-in numbers, not HYSYS results."""
+    while the second one's (Comp-B) converts more with the length and heats on, so the exit rises by 2 K at each
+    doubling from 394 C at 64 m3. The second base's converted share is ``second_share(volume)``: 0.5 at 64 m3 and 0.1
+    more at each doubling, so 0.75 at most over the trials, below BED-CONV-FULL (118.2, item 4 (e)). Stand-in numbers,
+    not HYSYS results."""
 
     def shape(self, V):
         return 0.9995, 94.0 + 2.0 * _k(V)
 
+    def second_share(self, V):
+        return 0.5 + 0.1 * _k(V)
+
     def step_solve(self) -> None:
         super().step_solve()
-        [(_name, _inlet, outlet)] = self.step_beds
+        [(name, _inlet, outlet)] = self.step_beds
         out = self.step_case.Flowsheet.MaterialStreams.items[outlet]
-        if out.T is not None:  # the second reaction: half of Comp-B to Comp-C
+        if out.T is not None:  # the second reaction: a share of Comp-B to Comp-C
+            share = self.second_share(self.step_case.Flowsheet.Operations.items[name].volume)
             flows = dict(out.flows)
-            flows["Comp-C"] += flows["Comp-B"] / 2.0
-            flows["Comp-B"] /= 2.0
+            flows["Comp-C"] += flows["Comp-B"] * share
+            flows["Comp-B"] *= 1.0 - share
             out.set(out.T, out.P, flows)
 
 
@@ -3403,8 +3410,9 @@ def test_a_closed_loop_bed_with_its_first_base_converted_and_a_second_reaction_h
     of 400 C, the band 398 to 400 C), the stand-in's first base component reads converted at every trial while the
     second reaction heats the exit by 2 K at each doubling. After the second step (three eighths of a doubling) the
     rule of a levelled exit names the base component converted, but the exit rose 0.75 K over that span, more than
-    BED-SIZE-TOL-K per doubling, and the second base component reads half converted: the search goes on (as built
-    before (ii), N4 ended it there and met it short of its band at its start). Steps of an eighth, a quarter, a half
+    BED-SIZE-TOL-K per doubling, and the second base component reads 0.54 converted there, below BED-CONV-FULL (it
+    converts more with the length, 118.2, item 4 (e)): the search goes on (as built before (ii), N4 ended it there
+    and met it short of its band at its start). Steps of an eighth, a quarter, a half
     and a whole doubling, then the secant's 0.625 of a doubling, read 399 C: in its band after five releases, in one
     pass."""
     _built, record, releases = _closed_from(_SecondLawHeating, V0, reactions=[h.reaction(), _on_comp_b()])
@@ -3414,6 +3422,69 @@ def test_a_closed_loop_bed_with_its_first_base_converted_and_a_second_reaction_h
     ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.5)
     assert [t["volume_m3"] for t in bed["trials"]] == pytest.approx([V0 * 2.0**k for k in ladder]) and releases == 5
     assert len(result["passes"]) == 1 and result["passes_end"] == "settled" and result["settled"]
+
+
+class _SecondConvertedLate(_SecondLawHeating):
+    """As ``_SecondLawHeating``, but the second base component is 0.99 converted at 64 m3 and 0.03 more at each
+    doubling, up to 0.9995: from three eighths of a doubling up every base component reads converted (BED-CONV-FULL),
+    while the exit still rises by 2 K at each doubling. Stand-in numbers, not HYSYS results."""
+
+    def second_share(self, V):
+        return min(0.9995, 0.99 + 0.03 * _k(V))
+
+
+def test_a_closed_loop_bed_whose_every_base_component_reads_converted_while_its_exit_rises_ends_by_b() -> None:
+    """118.2, item 4 (d), the first pin: (B) of (ii) of the advising session's word of 16:26 UTC on 4 Dec, on a whole
+    call. Called at 64 m3 (394 C under a limit of 400 C), the first base component reads converted at every trial and
+    the second from three eighths of a doubling up (0.99 at the start, so the bed is not ``converted_at_start``).
+    After the second step the exit has risen 0.75 K over three eighths of a doubling, more than BED-SIZE-TOL-K per
+    doubling, so (A) gives no end; but every reaction's base component reads converted on that latest trial, so (B)
+    ends the search (``exit_levelled``), met short of its band (``base_component_converted``) at its start, which is
+    written back: three releases, one pass, settled. The stand-in of (ii), whose second base stays below BED-CONV-FULL,
+    goes on from there to its band."""
+    _built, record, releases = _closed_from(_SecondConvertedLate, V0, reactions=[h.reaction(), _on_comp_b()])
+    result = record["result"]
+    [bed] = result["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "exit_levelled"
+    assert bed["short_of_band"] == "base_component_converted" and releases == 3
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx([0.0, 0.125, 0.375, 0.0], abs=1e-9)
+    assert len(result["passes"]) == 1 and result["settled"]
+
+
+class _FormsSecondBase(_Shaped):
+    """Two reactions in one bed: the first one's base component (Comp-A) reads converted at every length (0.9995), and
+    the bed forms the second one's (Comp-B): 0.001 kmol/s of the first reaction's product leaves as Comp-B, about 5 %
+    of the outlet, while the exit rises by 2 K at each doubling from 394 C at 64 m3. Stand-in numbers, not HYSYS
+    results."""
+
+    def shape(self, V):
+        return 0.9995, 94.0 + 2.0 * _k(V)
+
+    def step_solve(self) -> None:
+        super().step_solve()
+        [(_name, _inlet, outlet)] = self.step_beds
+        out = self.step_case.Flowsheet.MaterialStreams.items[outlet]
+        if out.T is not None:  # the bed forms Comp-B from the first reaction's product
+            flows = dict(out.flows)
+            flows["Comp-B"] += 0.001
+            flows["Comp-C"] -= 0.001
+            out.set(out.T, out.P, flows)
+
+
+def test_a_closed_loop_bed_that_forms_a_base_component_fed_at_a_trace_is_not_converted_at_its_start() -> None:
+    """118.2, item 4 (d), the second pin: item 3 of the advising session's word of 16:26 UTC on 4 Dec, on a whole call.
+    The feed holds a trace of the second reaction's base component (Comp-B, 1e-7 kmol/s: 5e-6 of the feed, below
+    BED-BASE-TRACE), and the bed forms it (about 5 % of the outlet). The first base component reads converted at every
+    length, but the second does not (a trace in, more than a trace out), so the bed is not ``converted_at_start``: it
+    searches, as the stand-in of (ii) does, and reaches its band after five releases."""
+    feed = {"Comp-A": 0.02, "Comp-B": 1e-7}
+    _built, record, releases = _closed_from(_FormsSecondBase, V0, reactions=[h.reaction(), _on_comp_b()], feed=feed)
+    result = record["result"]
+    [bed] = result["beds"]
+    assert record["ok"] and bed["met"] and bed["search_end"] == "in_band" and releases == 5
+    ladder = (0.0, 0.125, 0.375, 0.875, 1.875, 2.5)
+    assert [_k(t["volume_m3"]) for t in bed["trials"]] == pytest.approx(ladder, abs=1e-9)
+    assert len(result["passes"]) == 1 and result["settled"]
 
 
 class _SlowClimb(_Shaped):
