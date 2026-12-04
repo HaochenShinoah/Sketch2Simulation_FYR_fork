@@ -1622,6 +1622,26 @@ def test_a1s_cards_unread_leave_the_key_null_and_a_fallback_names_none(
         assert words in line and "the key cards of a1_outcome.json is null" in line
 
 
+def test_an_error_of_any_kind_while_a1s_cards_are_read_leaves_the_key_null_and_the_search_on(
+    tmp_path, chooser_hook, observer_hook
+):
+    """The judge's j_launch-6 (133.4, item 4 (c)), taken by widening the except of a1_cards_of
+    as record_base_slacks does: an error of any kind while A1's call record is read leaves the
+    key cards null, the launcher says why in one line, and the search goes on with A1's paid
+    answer and its record. Failing first: the RuntimeError ended the run after variables.json
+    was written, with no A1 record, so every resume was refused."""
+
+    def broken(log_dir, call_id):
+        raise RuntimeError("stand-in")
+
+    case = Case(tmp_path, budget=12)
+    agents = CardRecordAgents(broken, cards=None, a1="llm")
+    assert case.run(arm="engine", **agents_on(agents), live_llm=True, cards="a1") == 0, case.output
+    assert a1_record_of(case)[rs.A1_CARDS_KEY] is None
+    [line] = [o for o in case.output if "A1's cards per variable could not be read" in o]
+    assert "(RuntimeError: stand-in)" in line and "the key cards of a1_outcome.json is null" in line
+
+
 def test_with_cards_sets_only_the_field_and_leaves_the_context_alone_without_the_switch():
     ctx = CardsContext(log_dir=Path("agents"), live=True)
     assert rs.with_cards(ctx, None) is ctx
@@ -4192,16 +4212,18 @@ def test_a_chain_run_judges_each_bed_at_the_sheets_limit_and_records_it(
     assert again["applied"][0]["entries"] == BED_IDS
 
 
-def test_the_sheet_is_held_to_the_hand_over_note_and_a_missing_one_is_named_not_applied(
+def test_the_sheet_is_held_to_the_hand_over_note_and_a_missing_one_is_refused(
     tmp_path, chooser_hook, observer_hook
 ):
-    """119.5, point 1, and amendment 121, change 2 (push 1): on a chain base the sheet's
-    SHA-256 must be the hand-over note's, and a sheet where the note names none is refused,
-    both before A1 is asked and before the run folder is written (exit 7). Where the note
-    names a sheet and none is given, the run goes on: nothing is added and the record names
-    the sheet not applied."""
+    """119.5, point 1, amendment 121, change 2, and push 2 (121.3, item 2; 126.7, item 6;
+    133.3, item 1): on a chain base the sheet's SHA-256 must be the hand-over note's, a sheet
+    where the note names none is refused, and so is a missing sheet where the note names one;
+    each before A1 is asked, before any session and before the run folder is written (exit 7),
+    and the missing sheet is named by the note's SHA-256. Failing first: the missing sheet ran
+    on with exit 0 and named the sheet not applied."""
     sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
     other = write_sheet(tmp_path, sheet_limit(value=4000.0), name="other.json")
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
     for name, named, given, words in (
         (
             "other_sheet",
@@ -4210,41 +4232,23 @@ def test_the_sheet_is_held_to_the_hand_over_note_and_a_missing_one_is_named_not_
             "is not the one that the plain base's hand-over note names",
         ),
         ("note_names_none", None, sheet, "names no reactions sheet"),
+        (
+            "missing",
+            sheet,
+            None,
+            "no sheet given to the search: --reactions is missing, and the hand-over note "
+            f"names a reactions sheet (SHA-256 {digest}): give --reactions with that sheet",
+        ),
     ):
         case = Case(tmp_path / name, budget=10)
         case.base = sheet_base(tmp_path / name, "chain_base", sheet=named, chain=True)
         agents, standin = StubAgents(), h.StandIn()
-        code = case.run(
-            arm="random", standin=standin, reactions=given, **agents_on(agents)
-        )
+        given_sheet = {} if given is None else {"reactions": given}
+        code = case.run(arm="random", standin=standin, **given_sheet, **agents_on(agents))
         assert code == rs.EXIT_BASE == 7, case.output
         assert any(words in o for o in case.output), case.output
         assert agents.calls["A1"] == 0 and standin.sessions == []
         assert not (case.runs / "cs4_s1_test").exists()
-    case = Case(tmp_path / "missing", budget=10)
-    case.base = sheet_base(tmp_path / "missing", "chain_base", sheet=sheet, chain=True)
-    assert case.run(arm="random", **agents_on(StubAgents())) == 0, case.output
-    run = case.runs / "cs4_s1_test"
-    assert (
-        json.loads((run / "variables.json").read_text(encoding="utf-8")) == a1_answer()
-    )
-    record = case.manifest()["invocations"][-1]["launcher"][rs.SHEET_LIMITS_KEY]
-    assert record["file"] is None and record["applied"] == []
-    [missing] = record["not_applied"]
-    assert missing["limit"] is None
-    assert missing["why"].startswith(
-        "no sheet given to the search: --reactions is missing"
-    )
-    assert any(
-        "NOT APPLIED the sheet: no sheet given to the search" in o for o in case.output
-    )
-    # the readers' e_launch-4 (h): A1's record stores no sheet on this branch, so a resume
-    # that gains the note's sheet is refused
-    a1 = json.loads((run / "agents" / rs.A1_RECORD_FILE).read_text(encoding="utf-8"))
-    assert a1[rs.A1_SHEET_KEY] is None
-    assert case.run(arm="random", reactions=sheet, **agents_on(StubAgents())) == 2
-    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
-    assert any(f"written with user sheet None, and this resume gives {digest}" in o for o in case.output)
 
 
 def test_a_bench_search_judges_the_sheet_and_a_base_row_just_past_it_does_not_stop_it(
@@ -4400,7 +4404,7 @@ dict in the build 69fe5dea; the initial design rule's key, which only a design w
 def test_without_cards_and_reactions_the_launcher_record_gains_only_two_null_keys(tmp_path):
     """The readers' flags-7 (a) and a1_limits-7: a run without --cards and --reactions writes
     the launcher record of a-s1-3 with two keys more, cards and sheet_limits, both null, under
-    LAUNCHER_VERSION a-s1-4."""
+    LAUNCHER_VERSION a-s1-4 and later (a-s1-5: 133.4, item 4 (e))."""
     case = Case(tmp_path, budget=10)
     assert case.run(arm="random") == 0, case.output
     launcher = case.manifest()["invocations"][-1]["launcher"]
@@ -4409,7 +4413,7 @@ def test_without_cards_and_reactions_the_launcher_record_gains_only_two_null_key
         rs.CARDS_KEY,
         rs.SHEET_LIMITS_KEY,
     }
-    assert launcher["launcher_version"] == rs.LAUNCHER_VERSION == "a-s1-4"
+    assert launcher["launcher_version"] == rs.LAUNCHER_VERSION == "a-s1-5"
 
 
 def test_with_the_agents_off_nothing_is_added_and_the_file_decides_each_bed(tmp_path):
@@ -4638,9 +4642,10 @@ def test_a_variables_file_with_the_sheets_entries_needs_the_sheet(tmp_path, choo
 def test_on_a_chain_base_that_names_a_sheet_the_sheets_entries_need_reactions(
     tmp_path, chooser_hook, observer_hook
 ):
-    """The readers' e_launch-4 (h): on a chain base whose hand-over note names a sheet,
-    --reactions left out gives a sheet plan with no file; a --variables file that holds the
-    sheet's entries is refused there too (exit 2), before anything is written."""
+    """The readers' e_launch-4 (h), with push 2 (133.3, item 1; the judge's j_launch-1): on a
+    chain base whose hand-over note names a sheet, --reactions left out is refused with exit 7
+    before the check of a --variables file that holds the sheet's entries, with the agents off
+    and on, before anything is written."""
     sheet = write_sheet(tmp_path, sheet_limit(value=5000.0))
     case = Case(tmp_path, budget=10)
     case.base = sheet_base(tmp_path, "chain_base", sheet=sheet, chain=True)
@@ -4650,11 +4655,13 @@ def test_on_a_chain_base_that_names_a_sheet_the_sheets_entries_need_reactions(
     case.variables = tmp_path / "with_sheet_entry.json"
     case.variables.write_text(json.dumps(variables), encoding="utf-8")
     agents, standin = StubAgents(), h.StandIn()
-    assert case.run(arm="random", standin=standin) == 2
+    assert case.run(arm="random", standin=standin) == rs.EXIT_BASE == 7
     on = {**agents_on(agents), "variables": case.variables}
-    assert case.run(arm="random", standin=standin, **on) == 2
-    words = f"holds entries of the user sheet ({BED_IDS[0]}) but no sheet is given: give --reactions"
-    assert len([o for o in case.output if words in o]) == 2, case.output
+    assert case.run(arm="random", standin=standin, **on) == rs.EXIT_BASE
+    words = "--reactions is missing, and the hand-over note names a reactions sheet (SHA-256 "
+    assert len([o for o in case.output if words in o and "give --reactions with that sheet" in o]) == 2, (
+        case.output
+    )
     assert agents.calls["A1"] == 0 and standin.sessions == []
     assert not (case.runs / "cs4_s1_test").exists()
 

@@ -103,6 +103,7 @@ def seams(**changes):
         summarize=summarize,
         configured_model=lambda: MODEL,
         pins=PINS,
+        a1_table_ids=frozenset,  # a stand-in table with no row
     )
     values.update(changes)
     return rc.Seams(**values)
@@ -600,6 +601,123 @@ def test_item_8_counts_the_on_calls_without_a_retrieval_and_the_shown_ids_in_a_j
     assert statuses(result)[8] == "pass", details(result, 8)
     assert f"{head}: none of 1" in details(result, 8)
     assert f"{shown}: 1 of 2 (hb-0002)" in details(result, 8)
+
+    # the judge's j_launch-5 (133.4, item 4 (b)): whole ids only, so a justification that names
+    # hb-12 does not name hb-1. Failing first: 1 of 1 (hb-1), by substring
+    a1_retrievals(seqs=[3], ids=["hb-1"], mode="embedding")
+
+    def justified_12(data):
+        data["variables"][0]["justification"] = "the bed's limit, as hb-12 gives it"
+
+    record.edit("variables.json", justified_12)
+    record.edit("agents/A1_a1-call.json", lambda d: justified_12(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{shown}: 0 of 1" in details(result, 8), details(result, 8)
+
+
+def test_item_8_leaves_the_tables_rows_out_of_the_shown_ids_and_says_where_it_cannot_read_it(
+    tmp_path,
+):
+    """Amendment 134, 134.4, item 1: the note line counts as B-S2's in_justification of
+    live_check does, with the ids of the table's rows left out (they are cards too, with the
+    same ids). Where the table cannot be read, the line says so and gives no figure, and item 8
+    still passes. Failing first: at 022f29f4 the line counts TW-01 too (2 of 3)."""
+    record = Record(tmp_path)
+    shown = "card ids shown to A1 that a justification of variables.json names"
+
+    def justified(data):
+        data["variables"][0]["justification"] = "TW-01 and hb-0002 give the bed's limit"
+
+    record.edit(
+        "agents/A1_a1-call.json",
+        lambda d: d.update(
+            cards=["a1"],
+            retrievals={"mode": "embedding", "seqs": [1], "ids": ["hb-0001", "TW-01", "hb-0002"]},
+        ),
+    )
+    record.edit("variables.json", justified)
+    record.edit("agents/A1_a1-call.json", lambda d: justified(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check(seams=seams(a1_table_ids=lambda: frozenset({"TW-01", "VL-01"})))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert (
+        f"{shown}: 1 of 2 (hb-0002); the table's rows left out: 1 of the 3 shown"
+        in details(result, 8)
+    ), details(result, 8)
+
+    def unreadable():
+        raise FileNotFoundError("no handbook_heuristics.csv on this tree")
+
+    result = record.check(seams=seams(a1_table_ids=unreadable))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    text = details(result, 8)
+    assert (
+        f"{shown}: no figure, as the table of A1's rows cannot be read (FileNotFoundError: no "
+        "handbook_heuristics.csv on this tree; 134.4, item 1)"
+    ) in text, text
+    assert f"{shown}: 1 of" not in text
+
+
+WHOLE_ID_CASES = [
+    ("as MU-S1 gives it", True),
+    ("(MU-S1), as given", True),
+    ("as given by MU-S1.", True),
+    ("as MU-S10 gives it", False),
+    ("as MU-S1-b gives it", False),
+    ("as XMU-S1 gives it", False),
+    ("as x-MU-S1 gives it", False),
+    ("as MU-S1a gives it", False),
+    ("as MU-S1_x gives it", False),
+]
+
+
+@pytest.mark.parametrize(("text", "named"), WHOLE_ID_CASES)
+def test_a_whole_id_has_neither_a_word_character_nor_a_hyphen_beside_it(text, named):
+    """134.4, item 1: one meaning of "names a card id" in record_check and in live_check's
+    in_justification (whole ids, the judge's j_launch-5). Failing first: at 022f29f4 MU-S1-b,
+    x-MU-S1, MU-S1a and MU-S1_x were taken as naming MU-S1."""
+    assert rc.names_whole_id(text, "MU-S1") is named
+
+
+def test_the_whole_id_rule_is_live_checks_where_its_module_is_on_the_tree():
+    """The same cases through B-S2's in_justification, where the build holds it."""
+    live_check = pytest.importorskip("sketch2sim.optim.agents.live_check")
+    for text, named in WHOLE_ID_CASES:
+        written = {"variables": [{"justification": text}]}
+        assert live_check.in_justification(["MU-S1"], written) == int(named), text
+
+
+def test_the_tables_row_ids_are_read_through_a1s_loader_from_the_table_the_build_ships(
+    tmp_path, monkeypatch
+):
+    """134.4, item 1: "the rows read from the table that the build ships", as B-S2's
+    live_check reads them (a1_variables.load_handbook). A missing file raises, so the note
+    line gives no figure, never a count with the rows in it."""
+    a1_variables = pytest.importorskip("sketch2sim.optim.agents.a1_variables")
+    ids = rc.shipped_a1_table_ids()
+    assert ids and ids == frozenset(row.row_id for row in a1_variables.load_handbook())
+    assert rc.default_seams().a1_table_ids is rc.shipped_a1_table_ids
+    monkeypatch.setattr(a1_variables, "HANDBOOK_CSV", tmp_path / "missing.csv")
+    with pytest.raises(FileNotFoundError, match="no missing.csv on this tree"):
+        rc.shipped_a1_table_ids()
+
+
+def test_without_a1s_module_the_table_cannot_be_read(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.a1_variables", None)
+    with pytest.raises(ImportError):
+        rc.shipped_a1_table_ids()
 
 
 def test_the_search_rows_and_the_session_log(tmp_path):
@@ -2129,6 +2247,22 @@ def test_item_7_prints_the_sheets_limits_and_those_not_applied_without_failing(t
     ) in details(result, 7)
 
 
+def test_item_7_says_where_no_sheet_was_given_to_the_search(tmp_path):
+    """The judge's j_launch-4 (133.4, item 4 (a); 121.2, item 5): where the last launcher record
+    holds sheet_limits null (no sheet given to the search), item 7 prints one line that says
+    so, and the item passes; a launcher record from before the key prints none (the test
+    above). Failing first: no line, so a bench search with no limit looked like one before the
+    fix."""
+    record = Record(tmp_path)
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(sheet_limits=None))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "the user sheet: none given to the search (where the plain base holds no handover.json, "
+        "this check cannot tell whether the case's sheet gives a limit; 121.2, item 5)"
+    ) in details(result, 7)
+
+
 def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
     """Amendment 126, item 1 (a1_limits-2): link 2 compares each launcher's
     sheet_limits.sha256 with handover.json's chain.user_sheet.reactions_sha256, never with a
@@ -2292,3 +2426,28 @@ def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_o
     record.edit(*manifest_change(lambda e: e["launcher"].update(deadline_min=other)))
     result = record.check()
     assert statuses(result)[1] == "fail" and "deadline_min" in details(result, 1)
+
+
+@pytest.mark.parametrize("other", [["a1"], []], ids=["a1_on", "an_empty_list"])
+def test_item_1_wants_the_named_value_of_cards_and_fails_another(tmp_path, other):
+    """133.3, item 2 (the handbook page, section 4, item 2; the judge's j_launch-2): cards joins
+    item 1's want as the named constant RECORD_CARDS, null until the stop time's amendment names
+    its value, and a launcher record with another value fails item 1. Failing first: cards was
+    only in the tuple of the resume's sameness, so one invocation with the cards on passed."""
+    assert rc.RECORD_CARDS is None
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].update(cards=other)))
+    result = record.check()
+    text = details(result, 1)
+    assert statuses(result)[1] == "fail", text
+    assert f"invocation 1: cards is {other!r}, not None" in text, text
+
+
+def test_item_1_reads_a_launcher_record_without_cards_as_null(tmp_path):
+    """133.3, item 2: an older launcher record without the key reads as null, which is what
+    RECORD_CARDS wants until the stop time's amendment."""
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].pop("cards", None)))
+    result = record.check()
+    assert statuses(result)[1] in ("pass", "tag pending"), details(result, 1)
+    assert "cards" not in details(result, 1), details(result, 1)

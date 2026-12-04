@@ -109,6 +109,11 @@ RECORD_DEADLINE_MIN = 730.0
 """The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
 rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
 agents' waits at their caps."""
+RECORD_CARDS: list[str] | None = None
+"""The launcher record's ``cards`` in the run of record (``briefs/HANDBOOK_RAG_2026-12-04.md``,
+section 4, item 2; 133.3, item 2): null, A1's cards off, as the profile stands, until the stop
+time's amendment names the final value on Haochen's word; then this constant and its test's
+expected value change. An older launcher record without the key reads as null, which is meant."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -255,6 +260,9 @@ class Seams:
     summarize: Callable[[Path], Mapping[str, Any]]
     configured_model: Callable[[], str]
     pins: Mapping[str, Mapping[str, Any]]
+    # the row ids of the table that A1 reads, as the build ships it (amendment 134, 134.4,
+    # item 1); it may raise, and then item 8's note line gives no figure
+    a1_table_ids: Callable[[], frozenset[str]]
     events_file: str = "a4_events.jsonl"
 
 
@@ -278,8 +286,22 @@ def default_seams() -> Seams:
             }
             for agent, entry in _harness.AGENT_PIN.items()
         },
+        a1_table_ids=shipped_a1_table_ids,
         events_file=a4_correction.EVENTS_FILE,
     )
+
+
+def shipped_a1_table_ids() -> frozenset[str]:
+    """The row ids of the table that A1 reads, as the build ships it: B-S2's
+    ``a1_variables.load_handbook`` on its ``HANDBOOK_CSV`` (amendment 134, 134.4, item 1). The
+    rows are cards too, with the same ids, and A1's base prompt shows them by id. Raises where
+    the table cannot be read: the module or the file absent, or the file refused."""
+    from sketch2sim.optim.agents import a1_variables
+
+    path = Path(a1_variables.HANDBOOK_CSV)
+    if not path.is_file():
+        raise FileNotFoundError(f"no {path.name} on this tree")
+    return frozenset(row.row_id for row in a1_variables.load_handbook(path))
 
 
 def git_runner(root: Path) -> Callable[[Sequence[str]], tuple[int, str]]:
@@ -469,6 +491,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "live_llm": True,
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
+        "cards": RECORD_CARDS,  # 133.3, item 2
     }
     for n, record in enumerate(f.launchers, 1):
         for key, value in want.items():
@@ -1120,7 +1143,10 @@ def _item8(f: Folder, seams: Seams, git: Any) -> Result:
     retrievals = _handbook_note("the search run", f.agents / paper_log.HANDBOOK_LOG, switched)
     if retrievals is not None:  # beside the fallbacks; never a problem
         notes.append(retrievals)
-    for line in (_unretrieved_note(f.records), _shown_in_justification_note(f)):
+    for line in (
+        _unretrieved_note(f.records),
+        _shown_in_justification_note(f, seams.a1_table_ids),
+    ):
         if line is not None:  # beside the retrievals; never a problem
             notes.append(line)
     return (FAIL, problems + notes) if problems else (PASS, notes)
@@ -1154,29 +1180,59 @@ def _unretrieved_note(records: Sequence[Mapping[str, Any]]) -> str | None:
     return f"{head}: {'; '.join(parts)}; {len(on)} call(s) with cards on in all"
 
 
-def _shown_in_justification_note(f: Folder) -> str | None:
+def _shown_in_justification_note(
+    f: Folder, table_ids: Callable[[], frozenset[str]]
+) -> str | None:
     """The card ids shown to A1 (``retrievals.ids`` of its call records) that a variable's
-    ``justification`` in ``variables.json`` names (the readers' e_a1cards-4). A1's card lines
-    keep card ids out of the justification, and no answer is refused because of cards, so this
-    is a count, never a problem. None where no call of A1 had its cards on."""
+    ``justification`` in ``variables.json`` names (the readers' e_a1cards-4), counted as B-S2's
+    ``in_justification`` of ``live_check`` counts them (amendment 134, 134.4, item 1): whole
+    ids (the judge's j_launch-5), with the ids of the table's rows left out (``table_ids``, the
+    rows of the table that the build ships: they are cards too, with the same ids, and A1's
+    base prompt shows them by id). Where the table cannot be read, the line says so and gives
+    no figure. A1's card lines keep card ids out of the justification, and no answer is refused
+    because of cards, so this is a count, never a problem. None where no call of A1 had its
+    cards on."""
     a1_on = [r for r in f.records_of("A1") if isinstance(r.get("retrievals"), Mapping)]
     if not a1_on:
         return None
+    head = "card ids shown to A1 that a justification of variables.json names"
+    try:
+        rows = frozenset(table_ids())
+    except Exception as error:  # noqa: BLE001 - a note line, never a problem
+        return (
+            f"{head}: no figure, as the table of A1's rows cannot be read "
+            f"({type(error).__name__}: {error}; 134.4, item 1)"
+        )
     shown = list(
         dict.fromkeys(
-            i for r in a1_on for i in (r["retrievals"].get("ids") or []) if isinstance(i, str)
+            i
+            for r in a1_on
+            for i in (r["retrievals"].get("ids") or [])
+            if isinstance(i, str) and i
         )
     )
+    counted = [i for i in shown if i not in rows]
     data = _json_or(f.run / "variables.json", {})
     variables = data.get("variables") if isinstance(data, Mapping) else None
     texts = [
-        str(v.get("justification") or "")
+        v["justification"]
         for v in (variables if isinstance(variables, list) else [])
-        if isinstance(v, Mapping)
+        if isinstance(v, Mapping) and isinstance(v.get("justification"), str)
     ]
-    found = [i for i in shown if any(i in text for text in texts)]
-    head = "card ids shown to A1 that a justification of variables.json names"
-    return f"{head}: {len(found)} of {len(shown)}" + (f" ({', '.join(found)})" if found else "")
+    found = [i for i in counted if any(names_whole_id(text, i) for text in texts)]
+    return (
+        f"{head}: {len(found)} of {len(counted)}"
+        + (f" ({', '.join(found)})" if found else "")
+        + f"; the table's rows left out: {len(shown) - len(counted)} of the {len(shown)} shown"
+    )
+
+
+def names_whole_id(text: str, card_id: str) -> bool:
+    """Whether ``text`` names ``card_id`` as a whole id: neither a word character nor a hyphen
+    on either side, as ``live_check.in_justification`` matches (amendment 134, 134.4, item 1;
+    the judge's j_launch-5). So MU-S1 is not named inside MU-S10, MU-S1-b or XMU-S1, and TW-19
+    is not named inside TW-192."""
+    return re.search(rf"(?<![\w-]){re.escape(card_id)}(?![\w-])", text) is not None
 
 
 def _handbook_note(which: str, log: Path, switched: bool) -> str | None:
@@ -1214,9 +1270,18 @@ def _sheet_sha256(record: Mapping[str, Any]) -> Any:
 def _sheet_lines(launchers: Sequence[Mapping[str, Any]]) -> list[str]:
     """The user sheet's limits as the last invocation's launcher recorded them, those not
     applied with why (119.5, point 6): one line, information printed whether item 7 passes
-    or fails, never a problem. No line where the run gave no sheet and its base names none
-    (today's output)."""
-    record = launchers[-1].get(SHEET_LIMITS) if launchers else None
+    or fails, never a problem. Where the last launcher record holds the key with null (no sheet
+    given to the search), one line says so, as a bench base cannot tell whether its case's
+    sheet gives a limit (the judge's j_launch-4; 121.2, item 5; 133.4, item 4 (a)). No line
+    for a launcher record from before the key."""
+    last = launchers[-1] if launchers else {}
+    record = last.get(SHEET_LIMITS) if isinstance(last, Mapping) else None
+    if record is None and isinstance(last, Mapping) and SHEET_LIMITS in last:
+        return [
+            "the user sheet: none given to the search (where the plain base holds no "
+            "handover.json, this check cannot tell whether the case's sheet gives a limit; "
+            "121.2, item 5)"
+        ]
     if not isinstance(record, Mapping):
         return []
     applied = [
