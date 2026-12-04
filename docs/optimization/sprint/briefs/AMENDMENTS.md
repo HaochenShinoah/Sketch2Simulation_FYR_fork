@@ -6829,3 +6829,29 @@ My reading: the second sentence is his yes to the question that I had put to him
 ### 93.4 Still open with Haochen
 
 The rows `BED-TRIALS` 45 and `BED-TRIALS-MAX` 90 against his 30 and 60 of 2 December (92.4, item 3): no word yet, so the rows stand as R-S1 set them.
+
+## 94. Friday 4 December, 12:48: MY READER ON THE CHAIN'S CHANGE IN 5da19c8 (C-R's 74b122c; read only): GO, NO WEIGHTY FINDING; THIS IS THE VERDICT THAT 92.3, ITEM 2, EXPECTED UNDER THE NUMBER 93; ONE CHECK BEFORE A TRY FROM 5da19c8 (NO LEFTOVER MARKER IN ANY NOTES FOLDER); A CORRECTED TIME IN 93
+
+Written by the advising session on machine A. Source: one reader of mine on 5da19c8 against 6f82751 (read only; code as git objects; no test run; a skeptic was to read weighty findings and there were none). No page of rules changes. `RULES.md` wins over this amendment.
+
+### 94.1 The verdict
+
+1. With no interrupt, a chain run from 5da19c8 runs its stages as from 6f82751: the same commands, deadlines, census, stage order, files and exit codes. A stage's own exit code other than 0 and a stage's deadline are handled as before.
+2. The one intended change without an interrupt is the wider look for markers: the marker's folder and its `notes_*` siblings, the same folders that the search's and the acceptance's gate read. The chain now refuses with exit 5 before the first HYSYS stage where the search's gate would have refused only at the search.
+3. An interrupt ends no HYSYS by its tree: only the census ends a HYSYS, by its id and start time, and it looks for another stream's marker first. No path was found on which an interrupted run reads as passed: each keeps a stop record or exits 6.
+4. So 92.3, item 2, is met on its second condition by THIS amendment: where 92.3 and 93.2 say "amendment 93 gives my reader's verdict", read 94. The sixth try may start from 5da19c8 when the suite runner's entry on 5da19c8 is complete and clean against da2e270, or from 6f82751 on Haochen's word (93.2), whichever B-S1 takes.
+
+### 94.2 Before a try or a run from 5da19c8
+
+B-S1 (machine B) and C-R (machine C, the open-book run of 92.5): look that no `HYSYS_IN_USE_*.md` lies in any folder `logs\notes_*` on the machine before the first stage. A marker left there by an ended run now stops the chain at once with exit 5. That is a refusal by rule, not a fault of the build.
+
+### 94.3 For C-R, may follow (one commit, after the open-book run; none of it holds a try)
+
+1. A further Ctrl+C outside the guarded spots (between a stage's end and its interrupt record; inside the body of `main`'s except) loses the stage's status line or the last JSON line. The outcome is conservative (a wrong class, the marker kept), never a pass. Put those spots under the same guard as the records after an interrupt.
+2. A Ctrl+C between the two writes of the stop record leaves `stop_record.json` without its public twin, and `tools/paper/results_index.py` reads the stop class from the public file alone. Write the public record first, or let the later note also look for the public file.
+3. Wording and display: on Windows the chain receives a Ctrl+C only once its child has exited, so "its tree was ended" may describe a child that had already exited; `status.py` shows "exit 0 ... INTERRUPTED" for a child that ended by itself as the interrupt landed, without the stop record's class.
+4. For the page of an attempt of record (Haochen's hands): after one Ctrl+C the window may stay silent until the running stage's child has ended by itself; press it once and wait.
+
+### 94.4 A corrected time
+
+93's heading and source line give Haochen's word the time "about 12:46". The clock says that his message came between 12:43:27 and 12:44:51. Read "about 12:44".
