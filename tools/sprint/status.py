@@ -10,12 +10,18 @@ line of the section "Next step"; and every request addressed to a named stream o
 custodian, from the section "Requests to other streams" of each note and the section
 "Requests" of ``REHEARSALS.md``. At the end
 it lists the requests again by the stream they are addressed to. With --run it prints the
-stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline).
+stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline), and
+whether the folder is an attempt (amendment 96, 96.6, item 1): the key "attempt" of the
+end line after the last start line of its ``run_case_log.jsonl``, else the key "attempt"
+of its ``level.json``; when that start line has no end line after it, that the command
+still runs or ended without its records (an exit 1, or a process ended from outside),
+which counts once it has ended so.
 
 It writes nothing in the working tree (git fetch updates the remote-tracking refs only),
 and it reads every note at its branch head only (RULES.md section 3, rule 15).
 
-Exit codes: 0 done; 2 git failed, or --run names a folder without status.jsonl.
+Exit codes: 0 done; 2 git failed, or --run names a folder with neither status.jsonl nor
+run_case_log.jsonl.
 """
 
 from __future__ import annotations
@@ -185,14 +191,57 @@ def render(repo: Path, remote: str, fetched: bool) -> list[str]:
     return lines
 
 
-def run_lines(folder: Path) -> list[str]:
-    path = Path(folder) / "status.jsonl"
-    rows = []
+def _json_lines(path: Path) -> list[dict]:
+    """The JSON objects of a JSON-lines file, in order; other lines and a missing file give none."""
+    if not path.is_file():
+        return []
+    items = []
     for raw in path.read_text(encoding="utf-8").splitlines():
         try:
             item = json.loads(raw)
         except ValueError:
             continue
+        if isinstance(item, dict):
+            items.append(item)
+    return items
+
+
+def attempt_line(folder: Path) -> str:
+    """Whether a run folder is an attempt (amendment 96, 96.6, item 1): when the last start
+    line of its run_case_log.jsonl has no end line after it, the command still runs (its
+    verdict comes with its end line) or it ended without its records (an exit 1, or a process
+    ended from outside), which counts as an attempt; else the key "attempt" of that end line,
+    which run_case.py made from the final state, else the key "attempt" of its level.json
+    (an end line written before the key existed). The exceptions of PLAN.md rule 10 stay
+    Haochen's."""
+    folder = Path(folder)
+    lines = _json_lines(folder / "run_case_log.jsonl")
+    starts = [index for index, item in enumerate(lines) if item.get("event") == "start"]
+    ends = [item for item in lines[starts[-1] + 1:] if item.get("event") == "end"] if starts else []
+    if starts and not ends:
+        return (
+            "attempt: the last start line of run_case_log.jsonl has no end line after it: the command "
+            "still runs (its verdict comes with its end line), or it ended without its records (an exit 1, "
+            "or a process ended from outside), which counts as an attempt (96.6, item 1; the exceptions of "
+            "PLAN.md rule 10 are Haochen's)"
+        )
+    attempt = ends[-1].get("attempt") if ends else None
+    source = "the end line"
+    if not isinstance(attempt, dict):
+        try:
+            level = json.loads((folder / "level.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            level = None
+        attempt, source = (level.get("attempt") if isinstance(level, dict) else None), "level.json"
+    if not isinstance(attempt, dict):
+        return "attempt: no verdict (no end line or level.json with the key attempt, and no start line without its end)"
+    verdict = {True: "counts", False: "does not count"}.get(attempt.get("counts"), "not known")
+    return f"attempt: {verdict} ({attempt.get('why')}; from {source})"
+
+
+def run_lines(folder: Path) -> list[str]:
+    rows = []
+    for item in _json_lines(Path(folder) / "status.jsonl"):
         rows.append(
             f"  {item.get('stage', '?'):8s} {item.get('start', '?')} -> {item.get('end', '?')}"
             f"  exit {item.get('exit_code')}  deadline {item.get('deadline_s')} s"
@@ -200,7 +249,7 @@ def run_lines(folder: Path) -> list[str]:
             + ("  INTERRUPTED (Ctrl+C)" if item.get("interrupted") else "")
             + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
-    return [f"run folder {folder}:", *rows]
+    return [f"run folder {folder}:", *rows, f"  {attempt_line(folder)}"]
 
 
 def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:
@@ -222,8 +271,8 @@ def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:
         print(f"git failed: {error}", file=sys.stderr)
         return EXIT_GIT
     if args.run is not None:
-        if not (args.run / "status.jsonl").is_file():
-            print(f"{args.run} holds no status.jsonl", file=sys.stderr)
+        if not ((args.run / "status.jsonl").is_file() or (args.run / "run_case_log.jsonl").is_file()):
+            print(f"{args.run} holds neither status.jsonl nor run_case_log.jsonl", file=sys.stderr)
             return EXIT_GIT
         lines += ["", *run_lines(args.run)]
     for stream in (sys.stdout,):

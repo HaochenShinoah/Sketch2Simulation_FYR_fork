@@ -253,10 +253,19 @@ Files written into the run folder:
                            where there is one; "interrupted": true on the line of a stage
                            that one Ctrl+C ended, "reviewer_interrupted": true on accept's
                            line when it ended the reviewer
-  run_case_log.jsonl       the census before and after each HYSYS stage, every process the
-                           chain ended (id and start time) and every new one it did not end,
-                           with the reason, the deadline rule of each stage, the source
-                           folder of --fork-from
+  run_case_log.jsonl       first a start line ("event": "start", the process id, the kind,
+                           the case, "search_only"), written right after the folder is made
+                           and before anything that can fail with exit 1 (amendment 96,
+                           96.6, item 1); then the census before and after each HYSYS stage,
+                           every process the chain ended (id and start time) and every new
+                           one it did not end, with the reason, the deadline rule of each
+                           stage, the source folder of --fork-from; last an end line ("end",
+                           its exit, or null and where one Ctrl+C came, and "attempt": the
+                           verdict of level.json's key, made again from the final state,
+                           so that it stands also where level.json could not be written).
+                           A start line with no end line after it: the command still runs,
+                           or it ended without its records (an exit 1, or a process ended
+                           from outside)
   stage_<child>.out.txt, stage_<child>.err.txt   each child's output
   stop_record.json         on a stop: everything the chain knows about it
   stop_record_public.json  on a stop: the keys stage, error_class, code_file and line (a
@@ -280,7 +289,15 @@ Files written into the run folder:
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it; key
                            "prompt_audit_result": the result line of prompt_audit.txt (null
-                           when the file is missing)
+                           when the file is missing); key "attempt": whether the folder is
+                           an attempt (amendment 96, 96.6, item 1, with F12's rule): every
+                           run that passed its argument checks is one, an interrupt included,
+                           except a refusal (exit 2) before any HYSYS stage had started
+                           HYSYS; {"counts", "why", "exit" (null after an interrupt),
+                           "interrupted" (where), "hysys_stages" (those whose child ran, by
+                           status.jsonl)}. An exit 1 writes no level.json: its start line
+                           with no end line after it stands for the verdict (it counts).
+                           With --search-only the folder stays its attempt's
   use_beside_limits.json   each child's minutes beside its cap (amendment 23, 23.1, point 6;
                            rule 24), written on every end, a stop included: a list of
                            {"what", "use", "limit", "unit": "min", "given"}, one entry per
@@ -1835,13 +1852,90 @@ def prompt_audit_result(folder: Path) -> str | None:
     return found[-1] if found else None
 
 
-def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool) -> dict[str, Any]:
+def start_line(args: argparse.Namespace) -> dict[str, Any]:
+    """The first line that a command writes into its run folder's run_case_log.jsonl, right
+    after the folder is made and before anything that can fail with exit 1 (amendment 96,
+    96.6, item 1): so no folder stays empty after the argument checks, and a command that
+    ends without its records (an exit 1, or ended from outside) leaves a start line with no
+    end line after it."""
+    return {
+        "utc": utc(),
+        "event": "start",
+        "pid": os.getpid(),
+        "kind": args.kind,
+        "case": args.case,
+        "search_only": bool(args.search_only),
+    }
+
+
+def hysys_stages_started(folder: Path) -> list[str]:
+    """The HYSYS stages whose child ran, in the order of status.jsonl (amendment 96, 96.6,
+    item 1): a stage line whose child timed out, or exited with any code but a refusal
+    before HYSYS (REFUSED_BEFORE_HYSYS). A copied fork, and a stage that stopped before its
+    child started (no exit code: no time left, a marker, the census, a child not started),
+    are not among them. The list is approximate: a search that refused before HYSYS by the
+    launcher's own codes is in it, and a child that an interrupt left with no result, or
+    that had not exited within 60 s of the end of its tree, is not. Only an exit 2 asks it."""
+    started: list[str] = []
+    for line in _jsonl(folder / "status.jsonl"):
+        stage = line.get("stage") if isinstance(line, Mapping) else None
+        if stage not in HYSYS_STAGES or line.get("mode") == "copied" or stage in started:
+            continue
+        code = line.get("exit_code")
+        if line.get("timed_out") or (code is not None and code not in REFUSED_BEFORE_HYSYS):
+            started.append(str(stage))
+    return started
+
+
+def attempt_verdict(folder: Path, exit_code: int | None, interrupted_at: str | None, search_only: bool) -> dict[str, Any]:
+    """Whether the run folder is an attempt, by amendment 96, 96.6, item 1 (an exit 1, an
+    interrupt and a refusal that comes after HYSYS stages each count) with F12's rule for the
+    rest (amendment 70, 70.3, item 8: exit 2 no attempt, exit 3 and later an attempt), as
+    C-R's note reads them: every run of the command that passed its argument checks is an
+    attempt, except one that the chain refused (exit 2) before any HYSYS stage had started
+    HYSYS. A --search-only command is the second command of its attempt (amendment 18, K6),
+    whose folder stays that attempt's. An exit 1 writes no level.json; status.py tells it by
+    a start line with no end line after it. main writes the verdict into level.json and again,
+    from the final state, into the end line. The exceptions of PLAN.md rule 10 (a licence
+    refusal, a HYSYS crash before the first solve, a machine restart) stay Haochen's."""
+    hysys = hysys_stages_started(folder)
+    counts: bool | None = True
+    if search_only:
+        why = "the search of a base-case attempt, its second command (amendment 18, K6): the folder is that attempt's"
+    elif interrupted_at is not None:
+        why = f"an interrupt (Ctrl+C) at {interrupted_at} (96.6, item 1)"
+    elif exit_code is None:
+        counts, why = None, "no exit code was given to this record"
+    elif exit_code in (EXIT["refused"], EXIT["hysys_start"]) and hysys:
+        why = f"a refusal (exit {exit_code}) after the HYSYS stages {', '.join(hysys)} (96.6, item 1)"
+    elif exit_code == EXIT["refused"]:
+        counts, why = False, "a refusal (exit 2) before any HYSYS stage had started HYSYS (F12)"
+    elif exit_code == EXIT["hysys_start"]:
+        why = "a refusal (exit 5) before any HYSYS stage had started HYSYS (F12: exit 3 and later)"
+    elif exit_code == EXIT["done"]:
+        why = "exit 0: the run ended"
+    else:
+        why = f"exit {exit_code}, after the argument checks (F12: exit 3 and later)"
+    return {"counts": counts, "why": why, "exit": exit_code, "interrupted": interrupted_at, "hysys_stages": hysys}
+
+
+def level_record(
+    folder: Path,
+    codes: Mapping[str, int | None],
+    checks_ok: bool,
+    *,
+    exit_code: int | None = None,
+    interrupted_at: str | None = None,
+    search_only: bool = False,
+) -> dict[str, Any]:
     """The highest level of RULES.md section 2.1 that the evidence files show; each
     stage's evidence is read from the run id that status.jsonl gives for it. The key
-    prompt_audit_result holds the result line of prompt_audit.txt."""
+    prompt_audit_result holds the result line of prompt_audit.txt, and the key attempt
+    whether the folder is an attempt (attempt_verdict)."""
     run_ids = {line.get("stage"): line.get("run_id") for line in _jsonl(folder / "status.jsonl")}
     evidence: dict[str, Any] = {"run_ids": {stage: run_ids.get(stage) for stage in RUN_ID_STAGES}}
     audit_result = prompt_audit_result(folder)
+    attempt = attempt_verdict(folder, exit_code, interrupted_at, search_only)
 
     def done(level: str | None) -> dict[str, Any]:
         return {
@@ -1849,6 +1943,7 @@ def level_record(folder: Path, codes: Mapping[str, int | None], checks_ok: bool)
             "level": level,
             "evidence": evidence,
             "prompt_audit_result": audit_result,
+            "attempt": attempt,
             "written": utc(),
         }
 
@@ -3108,6 +3203,7 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
         return EXIT["refused"]
     folder = args.run_folder
     folder.mkdir(parents=True, exist_ok=True)
+    append_jsonl(folder / "run_case_log.jsonl", start_line(args))  # 96.6, item 1: before anything that exits 1
     chain = Chain(args, hooks)
     if args.search_only:
         chain.resume_attempt()
@@ -3175,7 +3271,14 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
         try:
-            write_json(folder / "level.json", level_record(folder, chain.codes, checks_ok))
+            write_json(folder / "level.json", level_record(
+                folder,
+                chain.codes,
+                checks_ok,
+                exit_code=None if interrupt is not None else code,
+                interrupted_at=(chain.interrupted_at or "chain") if interrupt is not None else None,
+                search_only=bool(args.search_only),
+            ))
         except (Exception, KeyboardInterrupt) as error:  # noqa: BLE001 - recorded in the log
             chain.log("level_failed", {"error": type(error).__name__})
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
@@ -3187,10 +3290,17 @@ def main(argv: Sequence[str] | None = None, *, hooks: Hooks | None = None) -> in
             if isinstance(error, KeyboardInterrupt) and interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"
         try:
+            # the verdict again, from the final state (96.6, item 1): it stands in the end line
+            # also where level.json could not be written, or an interrupt came after it
+            where = (chain.interrupted_at or "chain") if interrupt is not None else None
+            try:
+                attempt = attempt_verdict(folder, None if interrupt is not None else code, where, bool(args.search_only))
+            except Exception as error:  # noqa: BLE001 - recorded in the end line
+                attempt = {"counts": None, "why": f"the verdict could not be made ({type(error).__name__})"}
             if interrupt is None:
-                chain.log("end", {"exit": code})
+                chain.log("end", {"exit": code, "attempt": attempt})
             else:
-                chain.log("end", {"exit": None, "interrupted": chain.interrupted_at})
+                chain.log("end", {"exit": None, "interrupted": where, "attempt": attempt})
         except KeyboardInterrupt as error:
             if interrupt is None:
                 interrupt, chain.interrupted_at = error, "records"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -3292,3 +3293,178 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     for command in (most, least):
         problems = helpers.command_problems(parser, command, least)
         assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(command[1:])})"
+
+
+# ---------------------------------------------------------------- amendment 96, 96.6, item 1: the count of attempts
+
+
+def _attempt_of(setup: Setup) -> dict:
+    return setup.json("level.json")["attempt"]
+
+
+def test_a_run_writes_its_start_line_first_and_its_folder_counts_as_an_attempt(tmp_path):
+    """96.6, item 1: the first line of run_case_log.jsonl is the start line, written before
+    anything that can fail with exit 1; level.json's key attempt says that the folder counts,
+    with the chain's exit and the HYSYS stages whose child ran."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    log = setup.log()
+    assert log[0]["event"] == "start" and log[0]["pid"] == os.getpid()
+    assert (log[0]["kind"], log[0]["case"], log[0]["search_only"]) == ("development", "madeup", False)
+    assert log[-1]["event"] == "end" and log[-1]["exit"] == 0
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and attempt["exit"] == 0 and attempt["interrupted"] is None
+    assert attempt["hysys_stages"] == ["fork", "d0", "loop", "accept"]
+    assert log[-1]["attempt"] == attempt  # the end line's verdict, made again from the final state
+
+
+@pytest.mark.parametrize("fails", ["level", "use"])
+def test_the_end_line_holds_the_verdict_where_level_json_could_not(tmp_path, monkeypatch, fails):
+    """The review of 96.6, item 1: the verdict stands in the end line too, made from the
+    final state: where level.json could not be written (an error in its evidence), and where
+    one Ctrl+C came after it (in the use file), which counts though level.json, written
+    before it, gives the exit."""
+    setup = Setup(tmp_path, {"checks": {"exit": 2}})  # the checks fail: exit 3
+    if fails == "level":
+
+        def broken_level(*args, **kwargs):
+            raise AttributeError("a made-up error in the evidence")
+
+        monkeypatch.setattr(run_case, "level_record", broken_level)
+        assert setup.main() == run_case.EXIT["checks"]
+        assert not (setup.run / "level.json").exists()
+        end = setup.log()[-1]
+        assert end["event"] == "end" and end["exit"] == 3
+        assert end["attempt"]["counts"] is True and end["attempt"]["exit"] == 3
+        return
+    real = run_case.write_json
+
+    def broken_write(path, data):
+        if Path(path).name == run_case.USE_FILE:
+            raise KeyboardInterrupt
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", broken_write)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert setup.json("level.json")["attempt"]["exit"] == 3  # written before the interrupt
+    end = setup.log()[-1]
+    assert end["event"] == "end" and end["exit"] is None and end["interrupted"] == "records"
+    assert end["attempt"]["counts"] is True and end["attempt"]["interrupted"] == "records"
+
+
+def test_an_exit_1_before_the_chains_try_leaves_its_start_line_and_uses_up_the_folder(tmp_path, monkeypatch, capsys):
+    """96.6, item 1: an error between the folder and the chain's try (here in Chain itself)
+    ends the command with exit 1 and no level.json; the start line is in the folder already,
+    with no end line after it, and the same --run-folder is refused again."""
+    setup = Setup(tmp_path)
+
+    def broken(self, args, hooks):
+        raise RuntimeError("a made-up error before the chain's try")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(run_case.Chain, "__init__", broken)
+        with pytest.raises(RuntimeError):
+            setup.main()
+    assert [line["event"] for line in setup.log()] == ["start"]
+    assert not (setup.run / "level.json").exists()
+    capsys.readouterr()
+    assert setup.main() == run_case.EXIT["refused"]  # the folder is not empty: a new attempt needs a new one
+    assert "the run folder exists and is not empty" in capsys.readouterr().err
+
+
+def test_one_ctrl_c_counts_as_an_attempt(tmp_path, monkeypatch):
+    """96.6, item 1: an interrupt counts, wherever it came; level.json says where, with no exit."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    _one_ctrl_c(monkeypatch, "loop")
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and attempt["exit"] is None and attempt["interrupted"] == "loop"
+    assert attempt["hysys_stages"][:2] == ["fork", "d0"] and "interrupt" in attempt["why"]
+
+
+@pytest.mark.parametrize("where", ["checks", "loop"])
+def test_a_refusal_counts_only_after_hysys_stages(tmp_path, monkeypatch, where):
+    """96.6, item 1, with F12: a refusal of the chain (exit 2) after HYSYS stages counts as an
+    attempt; one before any HYSYS stage had started HYSYS does not. Stand-ins: the refusal is
+    raised in stage checks, or at the start of loop after fork and d0 have run."""
+    setup = Setup(tmp_path)
+
+    def refuse(*_args, **_kwargs):
+        raise run_case.Refused("a made-up input that changed after the argument checks")
+
+    if where == "checks":
+        monkeypatch.setattr(run_case, "run_checks", refuse)
+    else:
+        real = run_case.Chain.run_stage
+
+        def run_stage(self, stage):
+            return refuse() if stage == where else real(self, stage)
+
+        monkeypatch.setattr(run_case.Chain, "run_stage", run_stage)
+    assert setup.main() == run_case.EXIT["refused"]
+    attempt = _attempt_of(setup)
+    assert attempt["exit"] == run_case.EXIT["refused"] and attempt["interrupted"] is None
+    if where == "checks":
+        assert attempt["counts"] is False and attempt["hysys_stages"] == [] and "F12" in attempt["why"]
+    else:
+        assert attempt["counts"] is True and attempt["hysys_stages"] == ["fork", "d0"]
+        assert "after the HYSYS stages fork, d0" in attempt["why"]
+
+
+def test_a_hysys_start_refusal_counts_before_and_after_hysys_stages(tmp_path):
+    """96.6, item 1, with F12 (exit 3 and later): exit 5 counts at the first HYSYS stage (an
+    AspenHysys.exe that runs before the chain) and after HYSYS stages (a marker that d0's
+    stand-in left behind, seen at loop)."""
+    before = Setup(tmp_path / "before")
+    before.table.start_hysys(555, started=42)
+    assert before.main() == run_case.EXIT["hysys_start"]
+    attempt = _attempt_of(before)
+    assert attempt["counts"] is True and attempt["hysys_stages"] == [] and "F12" in attempt["why"]
+
+    after = Setup(tmp_path / "after")
+
+    def marker(child):
+        if child == "d0":
+            after.marker_dir.mkdir(parents=True, exist_ok=True)
+            after.marker.write_text("in use", encoding="utf-8")
+
+    after.hooks.after_child = marker
+    assert after.main() == run_case.EXIT["hysys_start"]
+    attempt = _attempt_of(after)
+    assert attempt["counts"] is True and attempt["hysys_stages"] == ["fork", "d0"]
+    assert "after the HYSYS stages fork, d0" in attempt["why"]
+
+
+def test_a_checks_failure_and_a_copied_fork_count_without_a_hysys_stage(tmp_path):
+    """F12: exit 3 counts as an attempt; a fork copied with --fork-from is no HYSYS stage."""
+    failed = Setup(tmp_path / "failed", {"checks": {"exit": 2}})
+    assert failed.main() == run_case.EXIT["checks"]
+    attempt = _attempt_of(failed)
+    assert attempt["counts"] is True and attempt["exit"] == run_case.EXIT["checks"] and attempt["hysys_stages"] == []
+    assert failed.json("level.json")["level"] is None  # the level stays apart from the count
+    assert run_case.hysys_stages_started(tmp_path / "nowhere") == []
+    copied = tmp_path / "copied"
+    copied.mkdir()
+    (copied / "status.jsonl").write_text(
+        json.dumps({"stage": "fork", "exit_code": 0, "mode": "copied"}) + "\n"
+        + json.dumps({"stage": "d0", "exit_code": 3}) + "\n"
+        + json.dumps({"stage": "loop", "exit_code": None, "timed_out": True}) + "\n"
+        + json.dumps({"stage": "accept", "exit_code": None}) + "\n",
+        encoding="utf-8",
+    )
+    assert run_case.hysys_stages_started(copied) == ["loop"]  # d0 refused before HYSYS; accept never started
+
+
+def test_a_search_only_command_keeps_its_folder_as_its_attempts(tmp_path):
+    """96.6, item 1: the search of a finished base-case attempt is that attempt's second
+    command (amendment 18, K6): its own start line, and its level.json says the folder counts
+    as the attempt's, beside the attempt's own verdict in attempt_level.json."""
+    setup = _attempt(tmp_path)
+    assert setup.json("level.json")["attempt"]["counts"] is True
+    assert _search_only(setup) == 0
+    assert setup.json("attempt_level.json")["attempt"]["counts"] is True
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and "second command" in attempt["why"]
+    assert [line["search_only"] for line in setup.log() if line["event"] == "start"] == [False, True]
