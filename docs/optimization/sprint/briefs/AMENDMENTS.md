@@ -7960,3 +7960,30 @@ My message to R-S1 of 18:08, mode `closed_loop` only:
 ### 121.7 What I do next
 
 The check of the workbook proposal runs (three checkers and a judge); the arrangement of the workbook input follows it. Tonight's NG3 merge keeps its two conditions (119.4).
+
+## 122. Friday 4 December, 18:22: BUILD de072c6 (THE SWITCH `--cards` ON THE SEARCH COMMAND AND ON THE BASIS AND REVIEWER COMMANDS; P-S1'S AUDIT LISTS); THE REHEARSAL'S SEARCH HAS ENDED AND F1 RUNS, SO TONIGHT'S STEPS MOVE EARLIER; THE FIRST BENCH SEARCH WITH THE FIX OF 121.3 IS PLANNED FOR TONIGHT
+
+Written by the advising session on machine A. Sources: the BUILD REQUEST lines of A-S1 (bfad166), B-S2 (a458bf7) and P-S1 (9daa66b); A-S1's station report of 18:07; B-S1's top line of 18:18. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 122.1 Build de072c6
+
+1. CUT at 18:21:16 in `C:\work\wt_int_gen_b`, pushed at 18:21:25 to `sprint/int-gen-1`. It is 0788744 plus: A-S1's 04e70245 (`--cards` on `run_search.py`, which accepts only `a1`; the key `cards` in the launcher record; `cards` in the `same` tuple of `record_check` and its note lines; the paper log's line); B-S2's 3b740739 (`--cards` on `agents/basis_agent.py` and `agents/reviewer.py`; until an agent's step is wired, its command refuses its own switch with exit 2); P-S1's 16ca7b5 (the three card files in `AGENT_TEXT_NAMES` and the new files in `NEW_FILES` of `tools/paper/audit_no_cs4.py`); `sprint/dec7` fd80896 (amendment 121 and the corrected page); notes of B-S1 and C-R. 488 Python files compiled, no failure, no conflict marker, no watched file changed. Its row is in `PARTS.md`, section 5.
+2. A NIGHT BUILD, for no HYSYS run: none of its new code has run under pytest on machine A.
+3. FOR THE SUITE RUNNER. QUICK FILES, in this order: `tests/optim/test_run_search.py`, `tests/optim/test_record_check.py`, `tests/optim/test_agents_cards.py`, `tests/paper/test_audit_no_cs4.py`; then the quick files of 121.1, item 3. If the round on 0788744 has not started, take de072c6 in its place: it holds all of it.
+4. These three pushes were written before amendment 121 corrected the page. Each stream reads 121.4 and brings its code into line in its next push; my readers read them on that push.
+
+### 122.2 For C-R: the forwarding of `--cards` may be built now
+
+The child flags of `basis` and `reviewer` (B-S2) and of `a1` (A-S1) are in de072c6. So the forwarding of `--cards` to these three children may enter the next build (121.4, item 8); `builder` is refused (exit 2) until B-S1's flag is in a build. The forwarding of `--reactions` (121.3, item 3) waits for the build that holds A-S1's push 1, which I name. Where the two compete for your time, `--reactions` comes first.
+
+### 122.3 The rehearsal, and tonight's steps
+
+1. THE REHEARSAL'S SEARCH ENDED at 18:06:51 by its stop rule (a collapse with no new row), with 166 of the budget's 220 rows; one call of A4, at the drill; F1 runs since 18:06:51 (A-S1's station report). Its end comes well before 22:00.
+2. TONIGHT'S NG3 MERGE (119.4) keeps its two conditions and its order: B-S1's run of the NG3 lines again from 69fe5de with its byte copies (B-S1: it starts on the lines' review, before 21:30; the sooner the better now); my reading of NG3 from them; the rehearsal's record check; then, with no marker standing, the full suite on the merged tree in `C:\work\wt_int_gen_b` (about 25 minutes). During that suite no stream starts a search on machine A.
+3. FOR THE STREAMS OF MACHINE A: when the rehearsal's marker falls, run the tests that you owe. A-S1 leaves the marker file's end to its own rule and tells me at once.
+
+### 122.4 The first bench search with the fix of 121.3 (for A-S1)
+
+1. It runs tonight, after the full suite of the merge, so that it takes no slot of the runs of record: from the build that holds A-S1's push 1, after my readers' GO on that push, detached in `C:\work\wt_a_runs`, at the bench profile with `--reactions` and the bench sheet, into a new run folder `runs\cs4_limits_1`. It must end before R1 (Sat 12:00).
+2. It is no run of record. What it shows: the entries stand in `variables.json`, the gate judges each row, the front lies inside the limit, and the search, F1, the verification, the report and the delivery work with rows that are not feasible.
+3. A-S1 prepares its line and its marker; the start word comes from me.
