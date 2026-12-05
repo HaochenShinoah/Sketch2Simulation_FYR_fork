@@ -1215,7 +1215,7 @@ def run_agent(
 
         kind, payload = _invoke(call_once, settings["deadline_s"])
         duration = round(time.monotonic() - clock, 3)
-        result: llm.LLMResult | None = payload if kind == "ok" else None
+        result: llm.LLMResult | None = payload if kind == "ok" and isinstance(payload, llm.LLMResult) else None
         answer_text: str | None = None
         error_class: str | None = None
         error_cause: dict[str, str] | None = None
@@ -1228,9 +1228,9 @@ def run_agent(
             error_class = type(payload).__name__
             error_cause = _error_cause(payload)
             problems = [f"{error_class}: {redact(payload)}"]
-        elif not isinstance(result, llm.LLMResult):
+        elif result is None:  # a value that is not an LLMResult (None among them): a try with no answer
             outcome = LLM_ERROR
-            error_class = type(result).__name__
+            error_class = type(payload).__name__
             problems = [f"the model layer returned {error_class}, not an LLMResult"]
         else:
             answer_text = result.text

@@ -227,6 +227,24 @@ def test_every_exception_of_a_call_is_a_failed_try(log_dir):
     assert [x["error_class"] for x in lines(log_dir)] == ["OSError", "RuntimeError", None]
 
 
+@pytest.mark.parametrize("returned", [42, ["x"], SimpleNamespace(text="{}")], ids=["int", "list", "object"])
+def test_a_value_that_is_not_an_llmresult_is_a_failed_try(log_dir, returned):
+    """A value from the model layer that is neither an ``LLMResult`` nor None ends its try as
+    ``llm_error``, as a returned None does, with the value's class as ``error_class`` and no new field
+    (the advising session's message after Haochen's approval of about 02:07 UTC, item 4)."""
+    fake = ScriptedModel(lambda _fake: returned, GOOD)
+    out = call(AgentContext(log_dir=log_dir, call=fake))
+    assert (out.source, out.tries) == ("llm", 2)
+    first, second = lines(log_dir)
+    name = type(returned).__name__
+    assert (first["outcome"], first["error_class"], first["error_cause"]) == ("llm_error", name, None)
+    assert first["validation_errors"] == [f"the model layer returned {name}, not an LLMResult"]
+    assert (first["api"], first["usage"], first["llm_duration_s"], first["finish"]) == ("fake", {}, None, None)
+    assert (first["stripped_params"], first["omitted_params"]) == ([], [])
+    assert tuple(first) == h.TRY_FIELDS + ("error_cause",) and second["outcome"] == "accepted"
+    assert f"The call failed before an answer arrived (the model layer returned {name}" in fake.calls[1]["user_prompt"]
+
+
 def test_an_error_text_is_logged_without_anything_shaped_like_a_key(log_dir):
     fake = ScriptedModel(
         OSError(f"Incorrect API key provided: {DUMMY_KEY}1234 and Bearer abc.def"), GOOD
