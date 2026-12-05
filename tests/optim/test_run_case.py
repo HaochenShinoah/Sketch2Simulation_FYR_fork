@@ -1473,13 +1473,31 @@ def test_the_prompt_audit_finds_nothing_in_clean_records(tmp_path):
     assert "result: no hit" in text
 
 
+NO_CARD_BLOCKS = "card blocks: not read (sketch2sim/optim/agents/handbook.py is not in this tree), so no part is taken as a card block"
+"""The audit's line on the card blocks in a tree without the handbook tool's module."""
+
+
+def _tree_without_cards(tmp_path: Path) -> Path:
+    """A made-up tree with neither the handbook tool's module nor a card file: the ``root`` of
+    the older audits below (amendment 133, 133.3, item 3 (c), j_chain_t-5), so that their
+    result rests on their own made-up files, not on K-S2's card files of this tree, which
+    change again (133.5). Each of their helpers hands its tests the whole output, so each
+    asserts the line that says that the card blocks were not read (NO_CARD_BLOCKS)."""
+    root = tmp_path / "tree"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
 def _audit_one(tmp_path: Path, value, unit: str, prompt: str) -> str:
-    """The audit's text for one made-up line classed comparison only and one logged prompt."""
+    """The audit's text for one made-up line classed comparison only and one logged prompt,
+    in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     (folder / "agents").mkdir(parents=True, exist_ok=True)
     (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
     source = {"values": [{"id": "z1", "quantity": "other", "class": "comparison only", "value": value, "unit": unit}]}
-    return "\n".join(run_case.prompt_audit(source, folder, {}))
+    lines = run_case.prompt_audit(source, folder, {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in lines
+    return "\n".join(lines)
 
 
 def _hit(text: str) -> bool:
@@ -1540,11 +1558,14 @@ def _line(line_id: str, klass: str, value, unit: str) -> dict:
 
 
 def _audit_sheet(tmp_path: Path, lines: list[dict], prompt: str) -> list[str]:
-    """The audit's lines for made-up source lines and one logged prompt (no value of a case)."""
+    """The audit's lines for made-up source lines and one logged prompt (no value of a case),
+    in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     (folder / "agents").mkdir(parents=True, exist_ok=True)
     (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
-    return run_case.prompt_audit({"values": lines}, folder, {})
+    audit = run_case.prompt_audit({"values": lines}, folder, {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in audit
+    return audit
 
 
 def _hit_lines(lines: list[str], line_id: str) -> list[str]:
@@ -1709,12 +1730,16 @@ def _drawn_sheet(*extra: dict, printed: dict | None = PRINTED) -> dict:
 
 
 def _audit_files(tmp_path: Path, sheet: dict, files: dict[str, str], sheet_files: dict | None = None) -> list[str]:
+    """The audit's lines for a made-up sheet and the made-up run files ``files`` (by their
+    path in the run folder), in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     for rel, text in files.items():
         path = folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    return run_case.prompt_audit(sheet, folder, sheet_files or {})
+    lines = run_case.prompt_audit(sheet, folder, sheet_files or {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in lines
+    return lines
 
 
 def _reader(answer: str, prompt: str = "list every value printed on the made-up drawing") -> str:
@@ -2472,13 +2497,18 @@ def test_a_further_ctrl_c_in_a_stages_records_leaves_the_stop_the_stages(tmp_pat
     assert last["interrupted"] == "loop" and "new --run-folder" in last["note"]
 
 
-def test_a_further_ctrl_c_between_a_stages_end_and_its_records_is_the_same_request(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("after_wait", [False, True])
+def test_a_further_ctrl_c_between_a_stages_end_and_its_records_is_the_same_request(tmp_path, monkeypatch, capsys, after_wait):
     """94.3, item 1: a further Ctrl+C after the stage's wait has ended and before its records
     (here while the chain reads the stage's run ids) is the same request: it is logged, and
     the stage's stop record and line follow as the stage's. The note says that on Windows the
-    child may have ended by itself (item 3)."""
-    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
-    hit = _one_ctrl_c(monkeypatch, "loop")
+    child may have ended by itself (item 3). Amendment 133, 133.3, item 3 (b) (j_chain_t-3):
+    in both forms of the one Ctrl+C (_one_ctrl_c): while the child still runs, as on POSIX,
+    so that its tree is ended; and, with ``after_wait``, once the child has ended by itself,
+    as on Windows, where the runs of record are: the stage's line then holds the child's own
+    exit 0."""
+    setup = Setup(tmp_path, {} if after_wait else {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop", after_wait=after_wait)
     real = run_case.Chain.run_ids
     fired: list[bool] = []
 
@@ -2496,7 +2526,7 @@ def test_a_further_ctrl_c_between_a_stages_end_and_its_records_is_the_same_reque
     assert setup.json("stop_record_public.json") == {"stage": "loop", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
     assert "may have ended by itself" in setup.json("stop_record.json")["note"]
     line = next(line for line in setup.status() if line["stage"] == "loop")
-    assert line["interrupted"] is True
+    assert line["interrupted"] is True and (line["exit_code"] == 0) is after_wait  # its own exit 0, or its ended tree's
     assert _last_line(capsys)["interrupted"] == "loop"
 
 
@@ -2642,12 +2672,16 @@ def test_a_further_ctrl_c_in_the_chains_log_line_is_the_same_request(tmp_path, m
     assert json.loads(captured.out.strip().splitlines()[-1])["interrupted"] == "chain"
 
 
-def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monkeypatch):
+@pytest.mark.parametrize("after_wait", [False, True])
+def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monkeypatch, after_wait):
     """94.3, item 1: a further Ctrl+C while the stage's stop record reads the folder for its
     note: logged as record_interrupted ("note"), and a short note says that the attempt is
-    spent."""
-    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
-    hit = _one_ctrl_c(monkeypatch, "loop")
+    spent. Amendment 133, 133.3, item 3 (b) (j_chain_t-3): in both forms of the one Ctrl+C,
+    as in the test of a further Ctrl+C between a stage's end and its records; the note keeps
+    the words of the Windows form (94.3, item 3), and with ``after_wait`` the stage's line
+    holds the child's own exit 0."""
+    setup = Setup(tmp_path, {} if after_wait else {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop", after_wait=after_wait)
     real = run_case.Chain.folder_note
     fired: list[bool] = []
 
@@ -2665,6 +2699,9 @@ def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monke
     record = setup.json("stop_record.json")
     assert record["stage"] == "loop"
     assert "A stop record stands: this attempt is spent, and a new attempt needs a new --run-folder." in record["note"]
+    assert "may have ended by itself" in record["note"]
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True and (line["exit_code"] == 0) is after_wait  # its own exit 0, or its ended tree's
 
 
 @pytest.mark.parametrize("where", ["note", "line"])
@@ -2974,6 +3011,78 @@ def test_every_search_carries_the_limit_of_one_evaluation_beside_the_plateau_pai
     assert max(i for i, flag in enumerate(s) if flag == "--optimizer") < s.index("--solve-budget")
     assert s[s.index("--solve-budget") + 1] == "7"
     assert run_case.SEARCH_FIXED == ("--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120")
+
+
+# ---------------------------------------------------------------- amendment 130, 130.3, item 2: A4's caps on a test's search line
+
+A4_CAP_FLAGS = ("--a4-max-calls", "--a4-wall-cap-s")
+
+
+def _a4_caps(line: list[str]) -> list[str]:
+    """The flags of A4's caps in a child's line, each with its value, in their order."""
+    return [item for i, flag in enumerate(line) if flag in A4_CAP_FLAGS for item in line[i : i + 2]]
+
+
+def test_a_tests_search_line_carries_a4s_caps(tmp_path):
+    """Amendment 130, 130.3, item 2: the search of every held-out test takes A4's caps, 30
+    calls and 1000 s of A4's time per run. The chain's line of the search child carries
+    them once, after the fixed flags, beside --agents on and --live-llm (A4's observer,
+    which the launcher needs for them); no other child's line carries them."""
+    assert run_case.TEST_A4_CAPS == ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    assert setup.main(kind="test") == 0
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == list(run_case.TEST_A4_CAPS)
+    assert s.index("--a4-max-calls") > max(i for i, flag in enumerate(s) if flag == "--optimizer")
+    assert s[s.index("--agents") + 1] == "on" and "--live-llm" in s
+    others = {c["child"] for c in setup.children()} - {"search"}
+    assert others and not any(_a4_caps(setup.argv_of(child)) for child in others)
+
+
+def test_a_tests_search_only_line_and_its_stop_record_carry_the_a4_caps(tmp_path):
+    """130.3, item 2: a test's --search-only command gives its search child the caps too,
+    before the profile's flags, and a search that stops keeps that line in its stop record."""
+    setup = _attempt(tmp_path, {"search": {"exit": 9}})
+    assert _search_only(setup, "--solve-budget", "7") == run_case.EXIT["stopped"]
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == list(run_case.TEST_A4_CAPS)
+    assert s.index("--a4-wall-cap-s") < s.index("--solve-budget")
+    assert _a4_caps(setup.json("stop_record.json")["command"]) == list(run_case.TEST_A4_CAPS)
+
+
+def test_a_retry_of_a_tests_stopped_search_carries_the_a4_caps(tmp_path):
+    """130.3, item 2, with 117.6, item 2 (b): the caps come from --kind test, not from a flag
+    of the chain's own line, so a retry of a test's search that stopped before its child
+    started has the stopped command's line and gives its child the same caps."""
+    setup = _attempt(tmp_path)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other.write_text("in use", encoding="utf-8")
+    assert _search_only(setup) == run_case.EXIT["hysys_start"]  # stopped before its child
+    assert "search" not in {c["child"] for c in setup.children()}
+    other.unlink()
+    assert _search_only(setup) == 0
+    assert (setup.run / "search_stopped_1" / run_case.SEARCH_RECORD).is_file()  # a retry
+    assert _a4_caps(setup.argv_of("search")) == list(run_case.TEST_A4_CAPS)
+
+
+@pytest.mark.parametrize("how", ["agents off", "agents on", "search only"])
+def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
+    """130.3, item 2: on any case but a test A4 keeps its own cap (6 calls per run): the
+    search line of a development case carries neither flag, in a rehearsal (--stop-after
+    search) with its agents off (no A4 observer: the launcher would refuse the caps) or on,
+    and on a --search-only command after a development attempt."""
+    setup = Setup(tmp_path)
+    if how == "search only":
+        assert setup.main() == 0
+        real = run_case.git
+        setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
+        assert setup.main("--search-only") == 0
+    else:
+        assert setup.main("--stop-after", "search", agents=(how == "agents on")) == 0
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == [] and s[s.index("--agents") + 1] == ("on" if how == "agents on" else "off")
 
 
 @pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
@@ -3792,7 +3901,8 @@ SEAM_CHILDREN = tuple(child for child in run_case.CHILD_MODULE if child != "load
 def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path, child):
     """STRUCTURE.md 3.1, point 7, held against the real children of this tree, which the
     stand-ins cannot show: the chain's command line of the child, in its fullest form (every
-    optional flag of the chain set) and in its leanest, is one that the child's own argparse
+    optional flag of the chain set) and in its leanest (a test's, whose search line alone
+    carries A4's caps: amendment 130, 130.3, item 2), is one that the child's own argparse
     parser takes: its subcommand and positional arguments, every flag (with the chain's value
     among the choices, where the parser names them), no flag twice that the parser keeps
     once, and every option that the parser requires. The parser is read from the module's
@@ -3822,9 +3932,70 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     most = run_case.child_command(fullest, child, 10.0, search_run)
     least = run_case.child_command(leanest, child, 10.0, search_run)
     assert ("--cards" in most) is (child in run_case.CARDS_CHILD.values()) and "--cards" not in least
+    assert ("--a4-max-calls" in least) is (child == "search") and "--a4-max-calls" not in most
     for command in (most, least):
         problems = helpers.command_problems(parser, command, least)
         assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(command[1:])})"
+
+
+# ---------------------------------------------------------------- amendment 133, 133.3, item 3 (a): each child's whole line without cards and without a sheet
+
+
+def test_without_cards_and_without_a_sheet_each_child_line_of_a_test_is_the_one_written_here(tmp_path):
+    """Amendment 133, 133.3, item 3 (a) (j_chain_t-1): with --cards and the reactions sheet both
+    left out, the whole line of each child that the chain names (CHILD_MODULE), as
+    child_command gives it on a test's line: a flag more or less, or two flags in another
+    order, fail here, and so does a changed module, fixed flag or value of run_case.py, since
+    every flag and fixed value is written out and only the interpreter and the paths come from
+    the setup (and the two audit scripts' paths from the checkout, helpers.ROOT). The search
+    line holds A4's caps after the two --optimizer pairs (amendment 130,
+    130.3, item 2). A test never runs the open-book audit (its book is closed: --web and
+    --drawing-to-builder are for a development case only); its line here is the one that
+    child_command gives it on any line without --web."""
+    setup = Setup(tmp_path)
+    args = run_case.parse(setup.argv(kind="test"))
+    assert args.cards is None and args.reactions is None
+    py, run, marker = sys.executable, str(setup.run), str(setup.marker)
+    image, answers, workbook = (str(setup.case[name]) for name in ("image", "answers", "workbook"))
+    s_run = setup.run / "search" / "20261203T000000Z-madeup"
+    want = {
+        "checks": [py, "-m", "sketch2sim.optim.settings", "check", workbook],
+        "loader": [py, "-m", "sketch2sim.optim.spec_loop.answers", "check", answers],
+        "loader_ask": [py, "-m", "sketch2sim.optim.spec_loop.answers", "check", "--help"],
+        "fork": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "fork",
+        ],
+        "basis": [py, "-m", "sketch2sim.optim.agents.basis_agent", "--run-folder", run, "--answers", answers, "--live-llm"],
+        "d0": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "d0",
+        ],
+        "loop": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "loop",
+            "--agents", "on", "--live-llm",
+        ],
+        "accept": [py, "-m", "sketch2sim.optim.acceptance", "--run-folder", run, "--answers", answers, "--marker", marker, "--deadline-min", "10"],
+        "reviewer": [py, "-m", "sketch2sim.optim.agents.reviewer", "--run-folder", run, "--live-llm"],
+        "export": [
+            py, "-m", "sketch2sim.optim.plain_base", "export-chain", "--run-folder", run, "--case", "madeup", "--kind", "test",
+            "--image", image, "--answers", answers, "--workbook", workbook,
+        ],
+        "dry_run": [py, "-m", "sketch2sim.optim.plain_base", "check", str(setup.run / "base")],
+        "search": [
+            py, "-m", "sketch2sim.optim.run_search", "--base", str(setup.run / "base"), "--workbook", workbook,
+            "--run-folder", str(s_run), "--arm", "engine", "--seed", "1", "--deadline-min", "10", "--verify-front",
+            "--marker", marker, "--stream", "C-R", "--agents", "on", "--live-llm",
+            "--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120",
+            "--a4-max-calls", "30", "--a4-wall-cap-s", "1000",
+        ],
+        "audit": [py, str(helpers.ROOT / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run],
+        "audit_open_book": [py, str(helpers.ROOT / "tools" / "paper" / "audit_open_book.py"), "--run-folder", run],
+    }
+    assert set(want) == set(run_case.CHILD_MODULE)  # every child that the chain names: a new one fails here until written out
+    for child, line in want.items():
+        assert run_case.child_command(args, child, 10.0, s_run) == line, child
 
 
 # ---------------------------------------------------------------- amendment 96, 96.6, item 1: the count of attempts
