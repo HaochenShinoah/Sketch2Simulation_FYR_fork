@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 3 (lines 201–300) (items 1–20 and 22–40 done; item 21 parts 1–2 done; 20 hints so far) · 2026-12-05 21:17:03 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 4 (lines 301–400) (items 1–20 and 22–40 done; item 21 parts 1–3 done; 20 hints so far) · 2026-12-05 21:17:32 +00:00
 
 # Prompt reading, machine C
 
@@ -1769,6 +1769,27 @@ Looked at, not counted:
 
 Verdict for part 2: no hint found
 
+#### Item 21, part 3 (lines 201–300): TW-39 to BC-21
+
+Lines 201–300 hold 100 cards, the first TW-39 and the last BC-21, as the brief gives. Their sources:
+- Turton et al. (2012), Tables 11.15 to 11.17 (adapted from Walas 1988): packed columns, extraction and reactors;
+- Turton's Tables 1.11 and 1.12: layout and elevation;
+- Turton's Table 2.1: batch or continuous.
+
+Looked at, not counted:
+- RX-01 to RX-16 are general reactor rules, among them:
+  - RX-05: fixed-bed catalyst of 2 to 5 mm;
+  - RX-12: a reactor packed with granular catalyst has a residence-time distribution no better than 5 stirred tanks in series;
+  - RX-13: 5 stirred tanks act nearly like plug flow below 95 % of the equilibrium conversion;
+  - RX-14: each 10 °C doubles the rate.
+  cs4's R-101 is one packed bed among many, and no card gives a temperature, pressure, conversion or feed ratio.
+- BC-17 (a continuous process readily recycles unconverted reactants and integrates energy) is general. cs4 recycles its unconverted toluene and hydrogen, as most continuous designs do.
+- LY-10 (elevate a column for its thermosiphon reboiler) and the other layout cards LY-01 to LY-13 are general.
+- TW-39 to TW-54 (packed columns: packing size, bed depth, distributors, flooding, HETS, pressure drop per metre) are general. cs4's column is a tray column.
+- EX-01 to EX-34 (liquid-liquid extraction) and BC-01 to BC-21 (batch or continuous) are general and carry no cs4 value.
+
+Verdict for part 3: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1815,4 +1836,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–2): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–3): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
