@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 27 (items 1–20 and 22–26 done; 17 hints so far) · 2026-12-05 20:54:39 +00:00
+State: Reading 3 · commit 61ca97de · on item 28 (items 1–20 and 22–27 done; 17 hints so far) · 2026-12-05 20:55:43 +00:00
 
 # Prompt reading, machine C
 
@@ -1370,6 +1370,30 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 27. sketch2sim\optim\engine\config.py (new)
+
+Last commit that changed it: 5162cde9
+
+Read:
+- KEEP_DEFAULT (line 58), E4_OFFER (62), NO_MU_RULE (68) and LOG_RATIO (71);
+- default_e4 (342–374) and its rule texts, with NO_METRIC_RULE (65), which it puts in.
+
+I read lines 1–459 in parts to find them. The other texts of those lines (the module docstring, the settings, the texts of the four phases of optimizer_config.json) are not named in the brief and were not judged.
+
+Looked at, not counted:
+- KEEP_DEFAULT = 6: the default keeps the 6 highest normalized mu*, and every candidate when there are 6 or fewer. Its docstring says that every worked count of the approved texts keeps 6. It is a setting of the screening method, the same for any drawing, not a value of a process design; it does not land on cs4.
+- E4_OFFER = 8: "E4 may keep 6, 7 or 8 of the default's ranked first 8" (docstring). The same kind of count.
+- LOG_RATIO = 10.0: a kept variable is log-scaled when lower > 0 and upper >= 10 × lower, a span of one decade. General.
+- The rule texts of default_e4 are general:
+  - "phase 0 empty (harness): every searched candidate kept";
+  - NO_METRIC_RULE: "no usable metric: nothing screened out";
+  - "d <= 6: every searched candidate kept" and "the 6 highest normalized mu*";
+  - "fewer than half of its r effects: kept";
+  - NO_MU_RULE: "no mu* on any usable metric: kept, the evidence cannot screen it out".
+  - They name no variable, unit or process. The variables are the case's own searched candidates, ranked by the screening's scores, ties by their order.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1394,3 +1418,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - The "first-volume rule" of R-S1's reaction step, which reaction_help names as the volume used when the builder gives none. sketch2sim\optim\reaction_step.py is on the list only for its problem texts, SEARCH_ENDS and SHORT_OF_BAND (item 31).
   - recycle_step.load_defaults, through which recycle_cap_range reads the rows of step_defaults.csv. recycle_step.py is on the list only for its problem texts (item 32).
 - Item 26: _feedback quotes the problem texts of whichever agent's answer was refused. The list holds the checks of item 14; the check of any other agent that run_agent serves was not read.
+- Item 27: default_e4 takes the scores, the under-sampled test and the usable flag from ScreeningResult (sketch2sim\optim\engine\screening.py) and the searched candidates from SearchSpec (sketch2sim\optim\engine\space.py). They put no text into its rules; they were not read.
