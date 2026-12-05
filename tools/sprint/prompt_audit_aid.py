@@ -82,7 +82,8 @@ with an error that the aid does not expect (nothing written). Until the aid know
 output is full, a refusal names each file by its label alone (the run folder, its
 run_case_command.json, an input file by its label, the repository) and such an error is shown
 by its class alone, so that no path or value of a test's run leaves by them (169.2, item 2
-(b))."""
+(b)); and where the output is not full, the line of success on the standard output names the
+output file by the word OUT_FILE alone, never by its path (172.4, item 2 (a))."""
 
 from __future__ import annotations
 
@@ -938,7 +939,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise
         print(f"failed: {type(error).__name__}", file=sys.stderr)
         return 1
-    print(f"written: {args.out_file} ({len(lines)} lines)")
+    print(f"written: {args.out_file if output.full else 'OUT_FILE'} ({len(lines)} lines)")  # 172.4, item 2 (a)
     return 0
 
 

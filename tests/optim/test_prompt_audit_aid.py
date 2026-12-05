@@ -451,9 +451,11 @@ def test_the_counts_alone_give_the_matches_of_fixed_text_by_the_file_that_holds_
     assert "sized for" not in "\n".join(counts)
 
 
-def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypatch):
+def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypatch, capsys):
     """160.3, item 4 (b): where run_case_command.json gives the kind test, the counts alone are
-    the default, and the full output needs --full (here outside any git working tree)."""
+    the default, and the full output needs --full (here outside any git working tree). The line
+    of success names the output file by the word OUT_FILE where the output is not full, and by
+    its path where it is (172.4, item 2 (a))."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     setup = _setup(tmp_path, kind="test")
     assert _run(setup) == 0
@@ -465,6 +467,10 @@ def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypat
     full = _out(setup)
     assert "the run's kind (run_case_command.json): test; the output: full" in full
     assert [line for line in full if "<<" in line]
+    assert capsys.readouterr().out.splitlines() == [
+        f"written: OUT_FILE ({len(counts)} lines)",
+        f"written: {setup['out']} ({len(full)} lines)",
+    ]
 
 
 def test_full_for_a_tests_run_is_refused_where_the_output_lies_inside_a_git_working_tree(tmp_path, capsys):
