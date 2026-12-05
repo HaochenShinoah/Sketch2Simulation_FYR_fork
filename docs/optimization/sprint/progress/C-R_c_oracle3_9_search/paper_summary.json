@@ -1,0 +1,440 @@
+{
+ "arm": "engine",
+ "seed": 1,
+ "run_id": "20261205T054248Z-0bb3e5",
+ "search_id": "3a607053c433f84fc7f8ad7d9a4a5c0f86d9b13562ef1666279fef5f233a6452",
+ "budget": 65,
+ "rows": 65,
+ "checks": 93,
+ "stop_rule": "solve_budget",
+ "wall_s": 2527.8154278,
+ "restarts": 0,
+ "feasible": 65,
+ "feasible_share": 1.0,
+ "sizing_failed": 0,
+ "sizing_failed_share": 0.0,
+ "energy_bound": {
+  "K": 100.0,
+  "label": "implausible_energy",
+  "quantity": "energy_GJ_t",
+  "on": true,
+  "off_reason": null,
+  "base_eval_id": 1,
+  "base_energy_GJ_t": 2.1315051844135313,
+  "failed": 0,
+  "failed_search_rows": 0,
+  "failed_eval_ids": []
+ },
+ "final_hv": 0.13211776267507092,
+ "front_size": 61,
+ "front": {
+  "verification": "verified_front",
+  "verified_points": 63,
+  "finished": true,
+  "notes": [
+   "D1.2 edits unavailable: no producing C0 invocation records the base key for base/<base key>/spec_edits.jsonl.",
+   "F2's bench report left out: a base made by the chain takes the chain report and loads no bench module (amendment 19, 19.3, D3)"
+  ],
+  "report": "chain"
+ },
+ "densify_after_unresolved": true,
+ "densify_after_unresolved_backbone": null,
+ "objective_labels": {
+  "capex_MUSD": "CapEx, study estimate (MUSD)",
+  "opex_MUSD_y": "OpEx (MUSD/y)",
+  "co2e_kg_t": "CO2e (kg/t)"
+ },
+ "overrides": [
+  {
+   "path": "run.run_name",
+   "workbook": "oracle3",
+   "launcher": "20261205T054136Z-ccde17",
+   "provenance": "launcher:--run-folder"
+  },
+  {
+   "path": "optimizer.seed",
+   "workbook": 0,
+   "launcher": 1,
+   "provenance": "launcher:--seed"
+  },
+  {
+   "path": "optimizer.solve_budget",
+   "workbook": 400,
+   "launcher": 65,
+   "provenance": "launcher:--solve-budget"
+  },
+  {
+   "path": "optimizer.stopping.hv_window",
+   "workbook": 30,
+   "launcher": 1000,
+   "provenance": "launcher:--optimizer stopping.hv_window"
+  },
+  {
+   "path": "optimizer.eval_timeout_s",
+   "workbook": 60.0,
+   "launcher": 120.0,
+   "provenance": "launcher:--optimizer eval_timeout_s"
+  },
+  {
+   "path": "optimizer.morris_r",
+   "workbook": 10,
+   "launcher": 4,
+   "provenance": "launcher:--optimizer morris_r"
+  },
+  {
+   "path": "optimizer.backbone_evals_per_run",
+   "workbook": 30,
+   "launcher": 6,
+   "provenance": "launcher:--optimizer backbone_evals_per_run"
+  },
+  {
+   "path": "optimizer.sobol_factor",
+   "workbook": 2,
+   "launcher": 7,
+   "provenance": "launcher:initial design rule"
+  }
+ ],
+ "costing": "screening",
+ "engine_version": "e2-6-screening",
+ "engine_configuration_sha256": "8891e79306461994d4740bf57b8427522eaed0aee62919c80bf60d23118f3535",
+ "hv_frame": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\hv_frame.json",
+ "hv_frame_written_by_this_run_folder": true,
+ "hv_frame_sha256": "fbf008955972ee0c0c7610169507fd15227766be9aa23957007240cfafba9d00",
+ "hv_frame_file_sha256": "90b578266b58caa9a549c84666a43e009be9e3b3c1378b55856082bac3678ec2",
+ "screening_basis_sha256": "6c11bc494088128be88542e179cbbf06f739e2eac98947116446db356b6b4b81",
+ "hv_note": null,
+ "audit": {
+  "tool": "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\paper\\audit_no_cs4.py",
+  "limit_s": 900.0,
+  "tool_sha256": "355d93bd4aa290f4175e5e6d4872596a2fae69ffe21d7d8623f0c221cfbbca84",
+  "ran": true,
+  "exit": 0,
+  "seconds": 10.4,
+  "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\audit\\no_cs4_audit.json",
+  "sha256": "c68741feda73785473de7687a7f1f471b0cf7fbefc88e37eaa102846fcb36cc1",
+  "output": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\work\\20261205T054248Z-0bb3e5\\audit_output.txt"
+ },
+ "exit": 0,
+ "launcher_version": "a-s1-5",
+ "code_commit": "c21c332edc0037ed13bd810795b2b86c733d7d39",
+ "code_dirty": false,
+ "agents": {
+  "outcomes": {
+   "A1": {
+    "source": "llm",
+    "call_id": "20261205T054145Z-302494",
+    "fallback_reason": null,
+    "tries": 1,
+    "skeleton": null,
+    "skeleton_sha256": null,
+    "variables_sha256": "c3527b986f76b5a7fed48748f7d8315b5806fc7cb5e04970ce03a6665d58bb70",
+    "outlet_entries": [],
+    "sheet_sha256": null,
+    "cards_switch": [
+     "a1"
+    ],
+    "cards": {
+     "Feed_pump_P_out": [],
+     "Feed_heater_T_out": [
+      "UT-01",
+      "HX-04"
+     ],
+     "Distillation_column_P_top": [
+      "TW-05",
+      "TW-115"
+     ],
+     "Distillation_column_Reflux_Ratio": [],
+     "Product_cooler_T_out": [],
+     "Bottoms_pump_P_out": [],
+     "Bottoms_cooler_T_out": [
+      "HX-07",
+      "HX-04"
+     ]
+    }
+   },
+   "A2": {
+    "source": "llm",
+    "rules": {
+     "kept": "A2: The small-set rule keeps every searched variable active. Neither range spans a decade, so both stay linear.",
+     "a2_call_id": "20261205T054330Z-66edc1"
+    }
+   },
+   "A3": {
+    "source": "llm",
+    "call_id": "20261205T062237Z-15b153",
+    "fallback_reason": null,
+    "tries": 1
+   }
+  },
+  "summary": {
+   "format": "b-s2-summary-1",
+   "harness_version": "b-s2-1",
+   "log_dir": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\agents",
+   "unreadable_lines": 0,
+   "agents": {
+    "A1": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 11032,
+      "output": 2510,
+      "reasoning": 1514,
+      "total": 13542
+     },
+     "latency_s": {
+      "median": 62.474,
+      "max": 62.474
+     }
+    },
+    "A2": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 827,
+      "output": 64,
+      "reasoning": 0,
+      "total": 891
+     },
+     "latency_s": {
+      "median": 7.913,
+      "max": 7.913
+     }
+    },
+    "A3": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 17288,
+      "output": 3058,
+      "reasoning": 1453,
+      "total": 20346
+     },
+     "latency_s": {
+      "median": 57.751,
+      "max": 57.751
+     }
+    }
+   },
+   "totals": {
+    "calls": 3,
+    "tries": 3,
+    "fallbacks": 0,
+    "tokens": 34779
+   }
+  }
+ },
+ "handbook": {
+  "cards": [
+   "a1"
+  ],
+  "log": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_9\\search\\20261205T054136Z-ccde17\\agents\\handbook_log.jsonl",
+  "present": true,
+  "retrievals": 6,
+  "by_agent": {
+   "a1": {
+    "embedding": 6
+   }
+  },
+  "unreadable": 0
+ },
+ "crash_drill": null,
+ "light_gate": {
+  "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md",
+  "marker_removed": true,
+  "protected_before": {
+   "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\hysys_probes\\results\\probe11_cs4_oracle.hsc": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+   "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc": "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048"
+  },
+  "changed": []
+ },
+ "a4": {
+  "triggers": {},
+  "calls": 0,
+  "a4_wall_s": 0.0,
+  "decisions_by_source": {},
+  "decisions_by_action": {},
+  "fallbacks_by_kind_and_reason": {},
+  "errors_by_kind": {},
+  "not_asked": {},
+  "not_decided": {},
+  "withheld": {},
+  "restarts_by_a4": 0,
+  "restarts_by_g1": 0,
+  "drill": null,
+  "format": "a-s3-a4-summary-1",
+  "file_sha256": "5b1c520bdd44829ec4ad9cd25f301149fef49f8bb102cb531e835d1b6bca0063"
+ },
+ "use_beside_limits": [
+  {
+   "what": "search rows: base",
+   "use": 1,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: screening",
+   "use": 7,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: init",
+   "use": 21,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: backbone",
+   "use": 25,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: densify",
+   "use": 11,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows in all",
+   "use": 65,
+   "limit": 65,
+   "unit": "rows"
+  },
+  {
+   "what": "minutes of this invocation",
+   "use": 42.1,
+   "limit": 164.997,
+   "unit": "min"
+  },
+  {
+   "what": "HYSYS restarts of this invocation",
+   "use": 0,
+   "limit": null,
+   "unit": "restarts"
+  },
+  {
+   "what": "most HYSYS restarts in a row",
+   "use": 0,
+   "limit": 3,
+   "unit": "restarts"
+  },
+  {
+   "what": "A4 calls",
+   "use": 0,
+   "limit": 6,
+   "unit": "calls"
+  },
+  {
+   "what": "A4 seconds",
+   "use": 0.0,
+   "limit": 600.0,
+   "unit": "s"
+  },
+  {
+   "what": "A4 restarts",
+   "use": 0,
+   "limit": 2,
+   "unit": "restarts"
+  },
+  {
+   "what": "backbone run 1: calls",
+   "use": 6,
+   "limit": 6,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 2: calls",
+   "use": 6,
+   "limit": 6,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 3: calls",
+   "use": 6,
+   "limit": 6,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 4: calls",
+   "use": 6,
+   "limit": 6,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 5: calls",
+   "use": 6,
+   "limit": 6,
+   "unit": "calls"
+  }
+ ]
+}
