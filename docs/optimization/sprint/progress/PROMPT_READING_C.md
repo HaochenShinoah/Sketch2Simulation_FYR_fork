@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 31 (items 1–20 and 22–30 done; 18 hints so far) · 2026-12-05 20:59:06 +00:00
+State: Reading 3 · commit 61ca97de · on item 32 (items 1–20 and 22–31 done; 18 hints so far) · 2026-12-05 21:00:30 +00:00
 
 # Prompt reading, machine C
 
@@ -1463,6 +1463,30 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 31. sketch2sim\optim\reaction_step.py (new)
+
+Last commit that changed it: a49dbdc0
+
+Read:
+- SHORT_OF_BAND (319–320) and SEARCH_ENDS (339–341), with the names they put in (USED_UP, NO_BASE and FIRST_BASE_ABSENT at 234–236, VOLUME_CAP 240, EXIT_LEVELLED 245, PAST_LIMIT_BOUND 256, CONVERTED_AT_START 280, LOOP_BOUND 287, LOOP_FELL 300, HELD_SHORT 307);
+- the problem texts of check_params (942–1040), with those it puts in from the same file: the row readers _budget_min, _passes_cap, _pass_time_margin, _volume_ratio, _trace, _first_step and _halvings (721–833), _guard_problems (1043–1092), and build_law, frequency_factor, activation_energy and _dimensions (480–638); and the constants they name (MODES, PARAM_KEYS, CLOSED_LOOP_KEYS, BED_KEYS, GAS_REGIMES, RATE_VOLUMES, NO_BED, PASS_TIME_MIN = 3.0, HALVINGS_MAX = 29).
+
+I read lines 1–1097 in parts to find them. The module docstring and the docstrings of the names are long accounts of the sizing rules; they are not named in the brief and were not judged.
+
+Looked at, not counted:
+- SEARCH_ENDS: "in_band", "trial_budget_used", "two_steps_no_closer", "unknown_twice", "unknown_at_start", "no_limit", "used_up_by_an_earlier_bed", "no_base_component_reaches_the_reactor", "first_base_component_absent", "volume_cap", "exit_levelled", "past_limit_bound", "converted_at_start", "loop_bound", "loop_fell", "held_short". Names of how a bed's sizing by trial ended. They hold no number and no form.
+- SHORT_OF_BAND: "base_component_converted", "exit_no_closer", "exit_levelling_off", "used_up_by_an_earlier_bed", "conversion_levelling_off", "short_at_full_conversion". Why a bed met short of its exit-temperature band cannot come closer. General to an adiabatic bed sized towards a temperature limit; the limit is the user sheet's, not a number of the code.
+  - "used_up_by_an_earlier_bed" needs a reactor of more than one bed. The only such form is the two-bed form of hint 28.1, but the end itself is general to any multi-bed reactor.
+- The problem texts of check_params are general:
+  - the mode, the object and its keys: "params: unknown key ..." with " (mode closed_loop keeps each bed's geometry; beds are given in mode build)", "max_passes: only mode closed_loop sizes in passes", "max_passes: ... is not a whole number from 1 to {cap} (row BED-PASSES-MAX)";
+  - the rows of step_defaults.csv (item 9): "is not a whole number from 1 to the row BED-TRIALS-MAX", "is not a number of at least 3 (rule 24)", "is not a number above 1" (BED-VOLUME-MAX-RATIO), "is not a mole fraction from 0 up to 1" (BED-BASE-TRACE), "is not a number above 0 and at most 1" (BED-FIRST-STEP-DOUBLINGS), "is not a whole number from 0 to 29" (BED-LOOP-HALVINGS-MAX);
+  - the beds: "no_plug_flow_bed: the D0 record holds no plug-flow bed of a reactor (met is never true for an empty list of beds)", "beds.{name}: not a plug-flow bed of the D0 record", "{where}: a whole number from 1 to {PFR-SEGMENTS-MAX}", "{where}: below 0", "{where}: not above 0", "trial_budget: a whole number from 1 to {BED-TRIALS-MAX}";
+  - the caller's keys (_guard_problems): "loop_guard: not true or false", "{where}: not a number from 2**-H to 1 (H the row BED-LOOP-HALVINGS-MAX)", "{where}.short_of_band: not None and not one of {SHORT_OF_BAND}", and the like;
+  - the reactions (build_law and the unit rules): "{name}: the step builds kinetic reactions only", "{name}: regime {regime}: is the reaction in the gas phase?", "{name}: rate per {basis}: no rule yet (the step takes a law per bed or reactor volume)", "{name}: the set {id} must hold one frequency factor and one activation term in K or an energy per amount (found ...): which constant is which, in which unit?", "k0's unit {unit} fits neither the concentration nor the partial-pressure basis for an order sum of {n}: which basis and unit does the source give?", "the activation term's unit {unit}: no rule converts it", "{name}: species {missing} are not in the D0 record's components".
+  - The step takes only kinetic gas-phase reactions (GAS_REGIMES: homogeneous_gas, heterogeneous_catalytic). That fits cs4's gas-phase dealkylation, but a gas-phase kinetic PFR is a common class of reactor, and the text states the limit as a question about the sheet, which the builder cannot change. No bound in these texts lands on a cs4 value; the numbers shown are the rows of item 9.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1494,3 +1518,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - match_stream and match_unit of sketch2sim\optim\spec_loop\d0_driver.py (on the list only for PACKAGE_ALIASES, item 17), which pick an answer's stream and unit and put no text into how.
   - AnswerSheet of sketch2sim\optim\spec_loop\answers.py, whose entries give the ids and values; the case's own answer sheet.
 - Item 30: none (both names are literals; the row BED-PASSES-MAX, named in a docstring, is item 9).
+- Item 31: Reaction of sketch2sim\optim\design_basis.py, whose fields (the reaction's name, type, regime, rate basis, parameter sets and orders, from the case's reactions.json) go into build_law's problems. The values of the rows of step_defaults.csv shown in the texts are item 9.
