@@ -1,0 +1,173 @@
+{
+ "format": "b-s1-spec-manifest-1",
+ "units": {
+  "V-101": {
+   "type": "tankop"
+  },
+  "P-101A/B": {
+   "type": "pumpop",
+   "energy_stream": {
+    "hysys_name": "Q-P-101AB",
+    "utility": "Electricity"
+   }
+  },
+  "TEE_FROM_P-101A/B": {
+   "type": "teeop"
+  },
+  "MIXER_TO_E-101": {
+   "type": "mixerop"
+  },
+  "E-101": {
+   "type": "heaterop",
+   "energy_stream": {
+    "hysys_name": "Q-E-101",
+    "utility": "Fired Heat",
+    "rule": "DEFAULT utility_by_temperature: no steam reaches 250.0 C + dT_min; on the solved outlet",
+    "d0_tag": {
+     "utility": "Fired Heat",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "C-101A/B": {
+   "type": "compressor",
+   "energy_stream": {
+    "hysys_name": "Q-C-101AB",
+    "utility": "Electricity"
+   }
+  },
+  "TEE_FROM_C-101A/B": {
+   "type": "teeop"
+  },
+  "E-102": {
+   "type": "coolerop",
+   "energy_stream": {
+    "hysys_name": "Q-E-102",
+    "utility": "Refrigeration",
+    "rule": "DEFAULT utility_by_temperature: cooling water cannot reach the outlet; on the solved outlet",
+    "d0_tag": {
+     "utility": "Refrigeration",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "V-102": {
+   "type": "flashtank"
+  },
+  "TEE_FROM_V-102_OVERHEAD": {
+   "type": "teeop"
+  },
+  "V-103": {
+   "type": "flashtank"
+  },
+  "E-103": {
+   "type": "heaterop",
+   "energy_stream": {
+    "hysys_name": "Q-E-103",
+    "utility": "LP Steam",
+    "rule": "DEFAULT utility_by_temperature: the lowest steam supply (160.0 C) at least dT_min 10.0 K above the outlet 100.0 C; on the solved outlet",
+    "d0_tag": {
+     "utility": "Fired Heat",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "T-101": {
+   "type": "distillation",
+   "energy_streams": {
+    "condenser": {
+     "hysys_name": "Q-Condenser",
+     "utility": "Cooling Water",
+     "rule": "DEFAULT utility_by_temperature: the outlet 85.00015399754949 C lies at least dT_min 10.0 K above the cooling water's supply 30.0 C"
+    },
+    "reboiler": {
+     "hysys_name": "Q-Reboiler",
+     "utility": "LP Steam",
+     "rule": "DEFAULT utility_by_temperature: the lowest steam supply (160.0 C) at least dT_min 10.0 K above the outlet 96.07578974796769 C"
+    }
+   },
+   "stages": {
+    "value": 22
+   }
+  },
+  "E-105": {
+   "type": "coolerop",
+   "energy_stream": {
+    "hysys_name": "Q-E-105",
+    "utility": "Refrigeration",
+    "rule": "DEFAULT utility_by_temperature: cooling water cannot reach the outlet; on the solved outlet",
+    "d0_tag": {
+     "utility": "Refrigeration",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "H-101": {
+   "type": "heaterop",
+   "energy_stream": {
+    "hysys_name": "Q-H-101",
+    "utility": "Fired Heat",
+    "rule": "DEFAULT utility_by_temperature: no steam reaches 620.0 C + dT_min; on the solved outlet",
+    "d0_tag": {
+     "utility": "Fired Heat",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "R-101 bed 1": {
+   "type": "pfreactorop"
+  },
+  "R-101 quench mixer": {
+   "type": "mixerop"
+  },
+  "R-101 bed 2": {
+   "type": "pfreactorop"
+  },
+  "RCY-1": {
+   "type": "recycle"
+  },
+  "RCY-2": {
+   "type": "recycle"
+  },
+  "RCY-3": {
+   "type": "recycle"
+  }
+ },
+ "streams": {
+  "3": {
+   "hysys_name": "Fresh hydrogen joining the feed-preheater inlet line",
+   "molar_flow": {
+    "value": 301.0,
+    "unit": "kgmole/h"
+   },
+   "composition": {
+    "Toluene": 0.0,
+    "Hydrogen": 0.950166,
+    "Methane": 0.049834,
+    "Benzene": 0.0
+   }
+  },
+  "1": {
+   "hysys_name": "Fresh toluene",
+   "molar_flow": {
+    "value": 108.7,
+    "unit": "kgmole/h"
+   },
+   "composition": {
+    "Toluene": 1.0,
+    "Hydrogen": 0.0,
+    "Methane": 0.0,
+    "Benzene": 0.0
+   }
+  },
+  "S15": {
+   "hysys_name": "Benzene product"
+  }
+ },
+ "manifest_sha256": "75de70420dc9dfa3f215962efdfa154f782977dedd7d2cae55cb85c2356d75be"
+}
