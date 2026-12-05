@@ -2081,6 +2081,33 @@ def test_live_check_a1_runs_with_cards_on_and_reports_their_counts(tmp_path, cap
     assert json.loads(out)["cards"] == {"mode": "exact_only", "shown": len(A1_IDS), "named": 2, "in_justification": 1}
 
 
+@pytest.mark.usefixtures("tool_module")
+def test_live_check_a1_leaves_the_tables_rows_out_of_in_justification(tmp_path, capsys):
+    """Amendment 133, 133.4, item 2 (a) (the readers' j_agents-1 on 413532e): the table's rows are cards
+    too, with the same ids, and A1's base prompt shows them by id, so ``in_justification`` leaves their
+    ids out. Here a row of the shipped table that the check's case shows with a slot is also one of the
+    retrieval's cards, in the enum, and a justification names it beside MU-H2: the count is 1, not 2.
+    ``shown`` keeps the row's id."""
+    argv = _a1_check_argv(tmp_path)
+    _, slots, _, _ = lc._a1_slots(lc.build_parser().parse_args(argv))
+    pairs = [(row, s) for s in slots for row in a1.load_handbook() if row.relevant(s)]
+    assert pairs, "the check's case shows no row of the shipped table"
+    row, slot = pairs[0]
+    assert row.row_id not in A1_IDS
+    made_up = (row.row_id, slot.unit_kind, slot.slot, "A made-up rule with a table row's id.")
+    tool = a1_stand_in({**A1_CARDS, slot.slot: (*A1_CARDS.get(slot.slot, ()), made_up)})
+    answer = _without_rows(a1_on_answer({"HX1_T": ["MU-H2"], "TEE1_split": ["MU-T1", "MU-H2"]}))
+    {v["id"]: v for v in answer["variables"]}["HX1_T"]["justification"] = f"As {row.row_id} and MU-H2 say."
+    fake = ScriptedModel(answer)
+    code = lc.main([*argv, "--live", "--cards", "a1"], call=fake, handbook=tool)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    rec = _record_of(tmp_path / "check" / "agents", "A1")
+    assert row.row_id in rec["retrievals"]["ids"] and row.row_id in _a1_enum(fake)
+    want = {"mode": "exact_only", "shown": len(A1_IDS) + 1, "named": 2, "in_justification": 1}
+    assert json.loads(out)["cards"] == want
+
+
 def test_in_justification_counts_each_id_shown_once_as_a_whole_id():
     """The readers' e_a1cards-4: an id counts once, wherever and however often it stands, and only as a
     whole id (MU-S1 is not in MU-S10 nor in MU-S1-b nor in XMU-S1); anything that is not a list of ids
@@ -2196,3 +2223,18 @@ def test_a1_runs_with_k_s1s_own_stand_in(tmp_path):
     assert item["properties"].get("cards", {}).get("items", {}).get("enum", []) == list(probe.ids)
     block, _ = handbook.block_without(probe, A1_ROWS_SHOWN)
     assert (block in fake.calls[0]["user_prompt"]) if block else handbook.RELATED_HEADING not in fake.calls[0]["user_prompt"]
+
+
+def test_a1s_record_ids_are_the_list_that_it_sent_with_the_real_tool(tmp_path):
+    """Amendment 133, 133.4, item 2 (b) (the readers' j_agents-4 on 413532e): with K-S1's real tool and
+    its card file (``ctx.handbook`` None, so the harness imports the tool; exact_only under pytest, so no
+    live service), the ids of A1's call record are the enum of the schema that the call sent, in their
+    order. Skipped where the tool is not in the tree, as the tests of e_a1cards-5 (f) and f_code-6 are."""
+    pytest.importorskip(TOOL_NAME)
+    fake = ScriptedModel(a1_on_answer())
+    ctx = AgentContext(log_dir=tmp_path / "run" / "agents", call=fake, cards=frozenset({"a1"}), handbook=None)
+    result = a1.propose(a1_inputs(tmp_path), ctx, reader=None, handbook=ta.ROWS)
+    assert result.outcome.source == "llm", result.outcome
+    retrievals = _record_of(tmp_path / "run" / "agents", "A1")["retrievals"]
+    assert retrievals["mode"] == "exact_only" and not retrievals.get("error_class"), retrievals
+    assert retrievals["ids"] and _a1_enum(fake) == retrievals["ids"]
