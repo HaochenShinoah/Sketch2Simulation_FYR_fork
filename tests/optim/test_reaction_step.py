@@ -3880,6 +3880,26 @@ def test_the_keys_of_a_previous_bed_that_mode_closed_loop_reads_are_exported_as_
     assert rs.PREVIOUS_FIELDS == ("volume_m3", "outlet_temperature_C", "conversion", "short_of_band", "met")
 
 
+def test_each_key_of_previous_fields_is_one_that_the_hold_reads() -> None:
+    """The advising session's readers on build 62b6ced, l_react-7 (amendment 137, 137.7, item 10; the review of
+    e0d22a3, nit 4): a bed's object in ``previous`` built from exactly the keys of ``PREVIOUS_FIELDS`` holds the bed as
+    the last call left it, and a change of any one of them alone (another volume, another exit, a conversion higher
+    than the start's by more than 1 - BED-CONV-FULL, no reason, ``met`` false) ends the hold. So each key of the tuple
+    is one that :func:`_held` reads, and a key renamed in the tuple alone fails here. Stand-in numbers, not HYSYS
+    results."""
+    kept = {"volume_m3": 4.0, "outlet_temperature_C": 330.0, "conversion": 0.5,
+            "short_of_band": "conversion_levelling_off", "met": True}
+    other = {"volume_m3": 8.0, "outlet_temperature_C": 320.0, "conversion": 0.9, "short_of_band": None, "met": False}
+    start = {"known": True, "volume_m3": 4.0, "outlet_temperature_C": 330.0, "conversion": 0.5}
+
+    def held(changed: str | None = None) -> str | None:
+        previous = {key: (other if key == changed else kept)[key] for key in rs.PREVIOUS_FIELDS}
+        return rs._held(previous, start, 300.0, limit(340.0), 1.0, 0.999)
+
+    assert held() == "conversion_levelling_off"
+    assert [held(key) for key in rs.PREVIOUS_FIELDS] == [None] * len(rs.PREVIOUS_FIELDS)
+
+
 def test_the_caller_keys_are_the_keys_of_mode_closed_loop_that_the_builder_never_gives() -> None:
     """The advising session's word of 19:40 UTC on 4 Dec, item 5 (its readers' r_guard-3): ``CALLER_KEYS`` names the
     four keys that the stage gives and the builder never gives, all of mode ``closed_loop``; the trial budget, which
