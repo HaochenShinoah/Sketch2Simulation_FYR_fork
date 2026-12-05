@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 11 (items 1–10 done; 7 hints so far) · 2026-12-05 20:25:44 +00:00
+State: Reading 3 · commit 61ca97de · on item 12 (items 1–11 done; 7 hints so far) · 2026-12-05 20:26:06 +00:00
 
 # Prompt reading, machine C
 
@@ -821,6 +821,16 @@ Looked at, not counted:
 - VL-01, CP-01, CP-02 (ratio 4 a stage; cs4's C-101 is about 1.07), HX-04, HX-05, HX-08, HX-09, UT-01, UT-03, UT-05 to UT-09 are general values or ranges that do not land on a cs4 design value.
 
 Verdict: 1 hint
+
+### Reading 3, item 11. sketch2sim\optim\spec_loop\instructions\web_search.md (unchanged since the last reading)
+
+Last commit that changed it: c25ca2a4
+
+Read whole (32 lines).
+
+Looked at, not counted: the text holds no process, species, value, range or example. "Ask for general engineering knowledge that a reference prints: property data of the components, design rules of thumb, typical operating values for this kind of unit in this kind of service." is general; "Do not search for this flowsheet's own published design, its source or its drawing." and "Put no value of your input into a query" guard against carrying a case's numbers; letting component names stand in a query is general.
+
+Verdict: no hint found
 
 ### Reading 3: Not read
 
