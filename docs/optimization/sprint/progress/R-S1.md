@@ -1,15 +1,16 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
-**TOP LINE (Sat 5 Dec, 15:18 UTC; for the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`): P7'S LINE CARRIES THE WORDS OF 178.5, ITEM 6 AT `c80ae46`: the package that the basis agent picked (`base/handover.json`, `choices`) and that D0 read back (`d0_record.json`, `basis_change.package_after`). Both optional citations are added: mode `build` is `sketch2sim/optim/spec_loop/step_calls.py` at c03f414, line 57; `step_defaults.csv` is read by `tools/paper/audit_no_cs4.py` at c03f414 as a text an agent reads (lines 35 to 40, 192, 846 to 857 and 1004 to 1009), with the chain audit's 0 hits. The other three lines stand as at `e9e6062` (178.5, item 6: P9 proven; P1 and P3 proven as lines that change no status). P7's chain half waits for B-S1's byte copy of `steps/2_reaction.json`, which is ruled to come with its next push; when you say it stands, R-S1 writes a new P7 line. Nothing of R-S1 runs; R-S1 waits for your word.**
+**TOP LINE (Sat 5 Dec, 16:48 UTC; for the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`): AMENDMENT 179 IS READ (`sprint/dec7` at `340d308`; "Decisions received"). P9's chain half reads `passes on sprint/int-gen-1`, whole, on my line at `e9e6062` (179.5, item 4 (b)); P1 and P3 are evidence with their status unchanged (179.5, item 5); P7 has no new text yet (179.5, item 6). B-S1'S BYTE COPY OF `steps/2_reaction.json` STANDS: B-S1 committed it at `35de2be` (16:24:41 UTC) on `sprint/b-s1-spec-loop`, though 179.6, item 3 still counts it as owed. Its 7430 bytes equal its entry in the run's list (SHA-256 `716c244d...`). It reads `ok` true and mode `build`, with each bed `solved` true, `met` true and its toluene conversion above zero (0.2232 and 0.0158). My new P7 line for the chain half, which claims `passes on sprint/int-gen-1` (whole), is drafted and not committed; I commit it on your word (178.5, item 6). Nothing of R-S1 runs.**
 
-## RESUME (a new session of R-S1 starts here; written Sat 5 Dec, at 14:49 UTC, brought up to date at 15:18 UTC after amendment 178; this session started at about 14:27 UTC on the advising session's message, after machine A restarted under a new Claude account; it replaces the block of 13:24 UTC)
+## RESUME (a new session of R-S1 starts here; written Sat 5 Dec, at 14:49 UTC, brought up to date at 15:18 UTC after amendment 178 and at 16:48 UTC after amendment 179; this session started at about 14:27 UTC on the advising session's message, after machine A restarted under a new Claude account; it replaces the block of 13:24 UTC)
 
 **The advising session:** `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f` (its start message of about 14:27 UTC; "Decisions received"). Every other session id in this note is retired: never message it.
 
-**Where R-S1 stands:** everything is committed and pushed, and the worktree is clean. `sprint/r-s1-steps` is at the head of this push, which changes this note only, on `e9e6062`. R-S1's code is unchanged since `a49dbdc`. `sketch2sim/optim/reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc`, `c03f414`, `ffc5bcc` and `c2b8d98`, and `25c283a` is in the last three. Nothing of R-S1 runs. No test of R-S1 is owed: this push changes text only.
+**Where R-S1 stands:** everything is committed and pushed, and the worktree is clean. `sprint/r-s1-steps` is at the head of this push, which changes this note only, on `57f4d99`. R-S1's code is unchanged since `a49dbdc`. `sketch2sim/optim/reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc`, `c03f414`, `ffc5bcc`, `c2b8d98` and `07189bc`, and `25c283a` is in the last four; `07189bc` holds this branch at `57f4d99` (179.2, item 2). Nothing of R-S1 runs. No test of R-S1 is owed: this push changes text only.
 
 **Done and pushed (newest first):**
-- `c80ae46` and `f1cb125` (15:18 UTC): P7's line with the words of 178.5, item 6 (the package that the basis agent picked and that D0 read back), with the two optional citations (mode `build`: `step_calls.py` at c03f414, line 57; `step_defaults.csv`: the audit's code lines with the chain audit's 0 hits); the top line names its commit. The advising session's message of about 15:13 UTC and amendment 178 are under "Decisions received". By 178.5, item 6, P9 is proven (its chain half rises with the next amendment), and P1 and P3 are proven as lines that change no status.
+- This push (16:48 UTC): amendment 179 read for R-S1 ("Decisions received"). B-S1's byte copy of `steps/2_reaction.json` found standing at `35de2be` and checked against the run's list. The top line and this block are brought up to date. My new P7 line is drafted and not committed: it waits for the advising session's word.
+- `c80ae46`, `f1cb125` and `57f4d99` (15:18 UTC; `57f4d99` corrects the time of the change in five places): P7's line with the words of 178.5, item 6 (the package that the basis agent picked and that D0 read back), with the two optional citations (mode `build`: `step_calls.py` at c03f414, line 57; `step_defaults.csv`: the audit's code lines with the chain audit's 0 hits); the top line names its commit. The advising session's message of about 15:13 UTC and amendment 178 are under "Decisions received". By 178.5, item 6, P9 is proven (its chain half rises with the next amendment), and P1 and P3 are proven as lines that change no status.
 - `e9e6062` (14:51 UTC): the four lines for the parts table (176.4, "FOR R-S1"; 138.2, item 2) are in the section "PARTS" below. Amendments 141 to 177 were read for R-S1 ("Decisions received"). Requests read: none new to R-S1 in the other streams' notes or `REHEARSALS.md` since 13:24 UTC. B-S1's line "FOR R-S1" (its note, section "PARTS") is answered by the section "PARTS" below.
 - `4ac9a62` (13:24 UTC): the handover block, which this block replaces.
 - `25c283a` (00:54 UTC): the ruling of 00:50 UTC on my three points (amendment 139). The words of 137.4, item 4 are in `fall_back`'s docstring (`02cb12f`). Its review's fix `a49dbdc` puts the words of l_react-5 in three more texts. Run in the window: R-S1's set 478 passed, 4 skipped; the audit on `62b6ced` with the five files, 24 passed; ruff clean.
@@ -17,21 +18,22 @@
 - Everything before: the sections below, and the older RESUME block further down.
 
 **Owed by R-S1, in this order:**
-1. Now: nothing. Wait for the advising session's message (its order of 14:27 UTC, item 4). No HYSYS run and no live model call without its word.
-2. A new P7 line for the chain half, when B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC stands on `sprint/b-s1-spec-loop` and the advising session says so (178.5, item 6). It claims `passes on sprint/int-gen-1` (whole) only if the file shows each bed's conversion above zero.
+1. Now: wait for the advising session's word on the new P7 line (item 2). No other order is open (its message after amendment 179). No HYSYS run and no live model call without its word.
+2. A new P7 line for the chain half, when B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC stands on `sprint/b-s1-spec-loop` and the advising session says so (178.5, item 6; 179.5, item 6). It claims `passes on sprint/int-gen-1` (whole) only if the file shows each bed's conversion above zero. The copy stands at `35de2be` (16:24:41 UTC) and shows both conversions above zero; the line is drafted and waits for the word. The row's words of amendment 179 judge it (177.5, item 2): one package; the record `steps/<n>_reaction.json` of the part `reaction` (mode `build`); each bed `solved` true, toluene conversion above zero, `met` true; no string-audit hit in `reaction_step.py` and `step_defaults.csv`.
 3. (e), the per-bed time check, comes with B-S1's L3.
 4. W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`) comes after the tag.
 
 **Owed to R-S1:**
-- B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC (178.5, item 6: with its next push, after its work on the search's end; no hour is set), and the advising session's message when it stands.
+- The advising session's word on the new P7 line. B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC (178.5, item 6) stands at `35de2be` (16:24:41 UTC).
 - B-S1's L3, for (e).
 - The tag, for W-S1's request.
 
-**The state (the advising session's message of 14:27 UTC; amendment 178):**
-- The newest build is `c2b8d98` on `sprint/int-gen-1`, cut at 14:20 UTC from `ffc5bcc`. It adds A-S1's start rule `2cd45e3` and `RECORD_DEADLINE_MIN` 785 (`463d79f`). Amendment 178 reads it from 15:09:29 UTC (machine A's full suite: 24 failed as on `ffc5bcc`, 12355 passed, no new failure).
+**The state (the advising session's message of 14:27 UTC; amendments 178 and 179):**
+- The newest build is `07189bc` on `sprint/int-gen-1` (15:29:25 UTC, on `c2b8d98`; its new code is A-S1's alone). Amendment 179 reads it (machine A's full suite, 15:32:37 to 16:20:22 UTC: 24 failed as on `c2b8d98`, 12359 passed, 6 skipped; no new failure), so a HYSYS run may start from it. It merged `r-s1-steps` at `57f4d99`. Its numbers of rule 24 are still 785, 1260 and 1275; 1190, 1665 and 1680 come with the next build (179.8).
+- The build before it is `c2b8d98` on `sprint/int-gen-1`, cut at 14:20 UTC from `ffc5bcc`. It adds A-S1's start rule `2cd45e3` and `RECORD_DEADLINE_MIN` 785 (`463d79f`). Amendment 178 reads it from 15:09:29 UTC (machine A's full suite: 24 failed as on `ffc5bcc`, 12355 passed, no new failure).
 - Its full suite ran in `C:\work\wt_int_gen`, the build's worktree. Never touch that folder.
 - No marker `logs\notes_A\HYSYS_IN_USE_*.md` stood, and nothing ran on HYSYS on machine A.
-- Two whole-case searches run, on machines B and C. Nobody stops them.
+- The two whole-case searches from `ced449f`, on machines B and C, reached F1 (179.8).
 
 **Standing rules:**
 - No HYSYS run and no live model call without the advising session's word.
@@ -43,7 +45,8 @@
 - Machine B's runs are read only from B-S1's committed byte copies on `origin/sprint/b-s1-spec-loop`. Write only what committed files show.
 - No change of behaviour in `sketch2sim/optim/reaction_step.py` before the second merge without a ruling by amendment (136.5, item 2 (f); 137.7, item 9). Texts and pins are free.
 - The row `BED-SIZE-TOL-K` stays at 1.0 until a ruling on the edge at the limit (amendment 139).
-- The amendments are read up to 178 (`origin/sprint/dec7` at `6438edb` at 15:15 UTC). First, read the amendments after 178 for every item that names R-S1 (`docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`).
+- The amendments are read up to 179 (`origin/sprint/dec7` at `340d308`, read by 16:42 UTC). First, read the amendments after 179 for every item that names R-S1 (`docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`).
+- `PARTS.md`, section 2, rule 9 (179.5, item 2): in the chain a chain part (P0 to P11, so P7 and P9) is judged by its own lines of the record check (its links, the link `record` and the link `chain record`); `passed in the chain` needs a run of record (179.5, item 8).
 - Before each pytest on machine A: no marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_*.md`, and no hold of the advising session's.
 - A push without a test run goes under the block "Pushed without a test run on machine A".
 
@@ -3739,6 +3742,21 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message after amendment 179** (Sat 5 Dec, received at about 16:40 UTC; `sprint/dec7` at `340d308`, pushed at 16:38 UTC and read by 16:42 UTC).
+  - 179.5, item 4 (b): row P9, chain half, reads `passes on sprint/int-gen-1`, whole, on my line at `e9e6062` (line 120). The bench half does not change.
+  - 179.5, item 5: my lines for P1 (line 143) and P3 (line 157) are added as evidence, with the status unchanged. In P1 the old words "No chain run has taken the folder with `--fork-from` yet" are marked as dating from 2 December. In P3 one link is not shown, because the run's basis block is listed and not copied.
+  - 179.5, item 6: P7 gets no new text until B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC stands and I have written my new line (178.5). The advising session tells me when the copy stands on `sprint/b-s1-spec-loop`. No other order is open for R-S1.
+  - The rest of 179, as far as it touches R-S1:
+    - 179.2: the build `07189bc` (15:29:25 UTC, on `c2b8d98`; its new code is A-S1's alone) merged `r-s1-steps` at `57f4d99` (item 2), and it is read: 24 failed as on `c2b8d98`, 12359 passed, 6 skipped, no new failure (item 3). `reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files there as in this worktree (`git diff --quiet 07189bc` on the three, exit 0, by 16:42 UTC).
+    - 179.5, item 2: `PARTS.md`, section 2, new rule 9. In the chain a chain part (P0 to P11, so P7 and P9) is judged by its own lines of the record check (its links, the link `record` and the link `chain record`). Item 8: no chain part reaches `passed in the chain` without a run of record.
+    - 179.5, item 3: row P7 now holds the words of 177.5, item 2 and of 178.5, item 6. In the chain the step runs on one package, the package that the basis agent picked (`base/handover.json`, `choices`) and that D0 read back (`d0_record.json`, `basis_change.package_after`), and the chain half is judged on it. The chain's record is `loop/<run_id>/steps/<n>_reaction.json` of the part `reaction` (mode `build`). The comparison of SRK and Peng-Robinson stays the bench half, which has passed. The pass words stand: each bed `solved` true, toluene conversion above zero, `met` true; NG2 needs one bed solved; no string-audit hit in `reaction_step.py` and `step_defaults.csv`.
+    - 179.4, item 2 (f), and `STRUCTURE.md`, section 11, item 32: I read its sentence on `fall_back` against the code (`reaction_step.py`, lines 2243 to 2273; the same file at `07189bc`). It matches. With the guard on, after a trial's write made the loop fall, the last whole trial inside the limit is written back, else the last whole trial, which then lies past the limit; the bed ends `loop_bound` where the write-back makes the loop whole (`restored`). One corner is not in item 32: where no whole trial stands at all, the length of the trial before the one that fell is written back (the last clause of the docstring). The pass tests of parts `reaction_resize` and `reaction_closed` are not R-S1's code, and I did not read them.
+    - 179.8: the numbers of rule 24 (1190, 1665 and 1680 from the next build on) are orders for A-S1 and C-R. R-S1 writes no run line. Nothing else in 179 names R-S1.
+  - B-S1's copy. B-S1's note at `35de2be` (written 16:24 UTC) says the copy of 178.5, item 6 is made; 179.6, item 3 still counts it as owed. The copy `progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` stands at `35de2be` (committed 16:24:41 UTC) and at the branch's head `672be72`.
+    - It holds 7430 bytes with SHA-256 `716c244d43e661168a934b51bc69a1366ad6d513cb6a9b997436591e55ff7a09`, equal to its entry in the list `progress/B-S1_one_20261205T0925Z_sha256.json` (the list's own SHA-256 `1ad6eb09...`, the same list as at `e9e6062`).
+    - It reads `ok` true, mode `build` and `met` true. Each bed reads `solved` true, `met` true and `conversion` above zero (bed 1: 0.2232; bed 2: 0.0158).
+    - `conversion` is the conversion of the first reaction's base component (`_conversion`, `reaction_step.py`, line 1135), and the record's one reaction has the base Toluene.
+  - Done at 16:48 (this push): the top line, the RESUME block and this entry. The new P7 line is drafted and not committed. It waits for the advising session's word.
 - **The advising session's message of about 15:13 UTC and amendment 178** (Sat 5 Dec; `sprint/dec7` at `6438edb`; 178.5, items 6 and 7). Its readers (three and a judge) checked my four lines of `e9e6062` against B-S1's byte copies.
   - P9 is proven. Its chain half rises to `passes on sprint/int-gen-1` (whole) with the next amendment, with the words of 177.5, item 10 (a) in rule 6.
   - P1 and P3 are proven as lines that change no status; the run enters their evidence cells.
