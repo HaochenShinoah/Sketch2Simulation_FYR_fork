@@ -67,8 +67,9 @@ manifest of its inputs::
    On the chain's rows of the search, ``verify_wait_s`` is the key of the search's line of
    the chain's ``status.jsonl`` (amendment 117, 117.6, item 2 (a); a name that
    ``STRUCTURE.md`` is to take, amendment 133, 133.4, item 7): the part of the chain's wait
-   for the launcher's cold verification, in seconds, shown beside the search's limit (133.4,
-   item 6 (a)). The chain waits for the search child the deadline it gave it (``given``),
+   for the launcher's cold verification, in seconds whatever the row's unit (divide it by 60
+   to compare it with ``limit`` and ``given``), shown beside the search's limit (133.4, item
+   6 (a)). The chain waits for the search child the deadline it gave it (``given``),
    plus ``verify_wait_s``, plus its grace of 5 minutes (C-R's ``child``): beyond the search's
    limit by ``verify_wait_s`` plus the grace where ``given`` equals the limit, and by less
    where the command's time left less. The lines of the search in ``status.jsonl`` and the
@@ -76,7 +77,8 @@ manifest of its inputs::
    search`` before it) are paired in their order. Where their numbers differ, only the entry
    ``search`` gets the key, from the last line of the search (the folder's own search); where
    a line of ``status.jsonl`` cannot be read or is torn, no entry gets it; either is reported
-   as a problem. Empty where the line holds no such key.
+   as a problem. Empty where the line holds no such key, and where the folder holds no
+   ``status.jsonl`` (not reported as a problem).
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
@@ -1153,9 +1155,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         notes=[f"Search side: the key {USE_KEY} of paper_summary.json (A-S1); chain side: the file {CHAIN_USE_FILE} of the chain run folder (C-R).",
                "given: the minutes a chain stage was given to run (C-R; 0 for a stage not started for want of time); empty where the record has none.",
                "verify_wait_s: on the chain's rows of the search, the key of the search's line of status.jsonl (C-R): the part of the "
-               "chain's wait for the launcher's cold verification, in seconds. The chain waits for the search the deadline it gave it "
+               "chain's wait for the launcher's cold verification, in seconds, whatever the row's unit; divide it by 60 to compare it "
+               "with limit and given. The chain waits for the search the deadline it gave it "
                "(given), plus verify_wait_s, plus its grace of 5 minutes: beyond the search's limit by verify_wait_s plus the grace "
-               "where given equals the limit (amendment 133, 133.4, item 6 (a)), and by less where given is below it. Empty elsewhere.",
+               "where given equals the limit (amendment 133, 133.4, item 6 (a)), and by less where given is below it. Empty elsewhere. "
+               "On a row of the search it is also empty where the chain run folder holds no status.jsonl, which is not reported as "
+               "a problem.",
                "A limit that is null (A-S1's entries; C-R's for a copied fork) gives no share_of_limit.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )
