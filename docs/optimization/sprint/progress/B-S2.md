@@ -1,24 +1,30 @@
-LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
+A1'S SIX OFF AND ON CALLS AT 61ca97d: ALL SIX PASS (Sat 5 Dec, 19:11:47 to 19:23:49 UTC; the advising session's order of about 19:15 UTC, on Haochen's word of about 19:04 UTC, which raises the cap of `RULES.md`, section 9, to 31 for the seven calls of that order). Three calls ran with A1's cards off and three with `--cards a1`, through `live_check a1` on the bench base `runs\cs4_base_run6b`, from `C:\work\wt_b-s2_runs` at 61ca97de, into `logs\notes_A\b-s2_cards_a1_off_<k>_r2` and `_on_<k>_r2`. Each was answered by gpt-6.2-astra on try 1, with exit 0, no refusal and no fallback. Each passes A1's own checks: 0 problems in the call, in a replay without a call, and in `check_file` of the written `variables.json`. Each on call showed 111 cards. Every offered id's range differs in some pair of calls, and one keep differs (`Tee_from_C-101AB_split`, fixed in off 3); the block of about 19:35 gives the counts for each. They are the 25th to 30th of the 31 agent-check calls. SHA-256 list: `progress/B-S2_cards_a1_r2_61ca97de_sha256.json`.
 
 BUILD REQUEST: NONE OPEN (Sat 5 Dec, about 19:05 UTC). Amendment 180 (`sprint/dec7` at 703bbcdb) asks no code of B-S2, and this push adds the note only. The push before it (223792fd, the order of about 17:20: the basis agent's six off and on calls from 07189bca) changed no code either: it added the note and the SHA-256 list `progress/B-S2_cards_basis_r2_07189bca_sha256.json`. **53ee7900 is in the builds c2b8d98, 07189bca and 61ca97d of `sprint/int-gen-1`, and all three are read** (178.1; 179.2, items 2 and 3; 180.2, items 2 and 3: 61ca97d holds `sprint/b-s2-agents` at c406d5c, checked here as an ancestor). The hold of 53ee7900 ended with amendment 177 (177.1, item 6: Haochen's "not_offered yes"), and `STRUCTURE.md`, 4.9, names the key `not_offered` of `agents/a1_input.json`. Nothing changes for 53ee7900: no revert and no new code. After bf39afc the branch holds notes and lists only, so it asks for no build of its own; the next build takes it as it stands.
 
-**FOR HAOCHEN** (the advising session's message after amendment 164, item 1): A3's formal live check (103.3, item 4) has not been made, and no agent-check call is left for it: the 24 of `RULES.md`, section 9, are all used, the 23rd and the 24th by A1's two live checks of amendment 159. It needs one call beyond the cap, which only you can raise. **A1's six off and on calls** (the handbook page, section 6, item 4) need six more beyond the cap: the advising session asked you to raise it by 6 (its order of about 17:20 UTC), and by amendment 180 (180.5, item 10) they wait for your answers to points 4 and 5 of the stop time's page. By 166.2, item 3, only A1 calls from builds that hold 9bc5f3a count, and 07189bca and 61ca97d hold it. Their lines and their checks without a call are ready at 07189bca (the block of about 17:35 below); 61ca97d holds the same code of the agents. No A1 call starts before the advising session's word.
+**FOR HAOCHEN: ANSWERED.** Your word of about 19:04 UTC on the stop time's page, as the advising session's order of about 19:15 UTC relays it: point 5, "cap plus 7", raises the cap of `RULES.md`, section 9, from 24 to 31, for the seven calls of that order only (amendment 181 records it). This line had asked for one call beyond the cap for A3's formal live check (103.3, item 4) and six for A1's off and on calls (the handbook page, section 6, item 4). A1's six are made (line 1: the 25th to 30th). A3's formal check is the 31st and follows this push. After it, no agent-check call is left.
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
 
-**HANDOVER, Sat 5 Dec, about 19:05 UTC (rewritten at about 14:05 UTC and updated at about 15:20, 17:35 and 19:05 UTC by the new B-S2 session under machine A's new Claude account, which the advising session started after machine A's restart; its first command read the clock at 13:55:09 UTC). THIS BLOCK IS THE NEWEST STATE; THE SECTION "## RESUME" FURTHER DOWN HOLDS THE LONGER HISTORY. A LATER SESSION CONTINUES FROM HERE WITH THE START PROMPT OF `START_PROMPTS.md`, SECTION D, "B-S2".**
-- **AMENDMENT 180 IS RECORDED** (`sprint/dec7` at 703bbcdb, 18:57 UTC; "Decisions received"). For B-S2 it holds two things.
-  - 180.5, item 10: A1's six calls wait for Haochen's answers to points 4 and 5 of the stop time's page, and none starts before the advising session's word.
-  - 180.6: it restates B-S2's record of the basis agent's six calls (the block of about 17:35 below). The advising session's readers read that record now, for the basis line of the stop time's amendment (180.11, item 3). If they ask for a file or a line, the advising session passes the ask on, and B-S2 answers at once.
-- **THE ORDER OF ABOUT 17:20 UTC IS DONE** (the block of about 17:35 below). The basis agent made its six off and on calls on whole cs4 from the read build 07189bca, in `logs\notes_A\b-s2_cards_basis_off_r2` and `_on_r2`. All six answered from the model on try 1, with no named stop, and every block passes the checks of `STRUCTURE.md` 4.3. **A1'S SIX ARE NOT STARTED:** their checks without a call are made at 07189bca, and they wait for the advising session's word (180.5, item 10).
-- **Where B-S2 works** (each checked at about 19:02 UTC):
+**HANDOVER, Sat 5 Dec, about 19:35 UTC (rewritten at about 14:05 UTC and updated at about 15:20, 17:35, 19:05 and 19:35 UTC by the new B-S2 session under machine A's new Claude account, which the advising session started after machine A's restart; its first command read the clock at 13:55:09 UTC). THIS BLOCK IS THE NEWEST STATE; THE SECTION "## RESUME" FURTHER DOWN HOLDS THE LONGER HISTORY. A LATER SESSION CONTINUES FROM HERE WITH THE START PROMPT OF `START_PROMPTS.md`, SECTION D, "B-S2".**
+- **THE ORDER OF ABOUT 19:15 UTC (by message; Haochen's word of about 19:04 on the stop time's page): A1'S SIX ARE DONE, AND A3'S FORMAL LIVE CHECK IS NEXT.** The cap of `RULES.md`, section 9, is 31 for the seven calls of that order only (point 5, "cap plus 7"; amendment 181 records it, and it was not yet pushed at 19:26 UTC).
+  - A1's six off and on calls ran from the read build 61ca97d (the block of about 19:35 below). All six pass, as line 1 says. They are the 25th to 30th of the 31.
+  - A3's formal live check (103.3, item 4) is the 31st and the last call of the order. It runs after this push and its message, with the line of owed item 1 below. Then line 2 of this note, its SHA-256 list, a push and a message follow.
+- **AMENDMENT 180 IS RECORDED** (`sprint/dec7` at 703bbcdb, 18:57 UTC; "Decisions received"). 180.5, item 10 (A1's six wait for Haochen's word) is met by the order of about 19:15. 180.6 restates B-S2's record of the basis agent's six calls (the block of about 17:35 below). The advising session's readers read that record for the basis line of the stop time's amendment (180.11, item 3); if they ask for a file or a line, B-S2 answers at once.
+- **THE ORDER OF ABOUT 17:20 UTC IS DONE** (the block of about 17:35 below). The basis agent made its six off and on calls on whole cs4 from the read build 07189bca, in `logs\notes_A\b-s2_cards_basis_off_r2` and `_on_r2`. All six answered from the model on try 1, with no named stop, and every block passes the checks of `STRUCTURE.md` 4.3.
+- **Where B-S2 works** (each checked at about 19:25 UTC):
   - The worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s2-agents-6adc5e`, on the branch `sprint/b-s2-agents`. It equals `origin/sprint/b-s2-agents` after this push (`git log -1` names the head). Nothing is left uncommitted.
-  - `C:\work\wt_b-s2_runs`: detached at 07189bca (moved from 4d0627b2 at 17:20:24 UTC by the order of about 17:20), clean. Its key file exists (existence only). Live calls run from it with `python -P`; the block of about 17:35 gives the lines.
+  - `C:\work\wt_b-s2_runs`: detached at 61ca97de (moved from 07189bca at 19:10:55 UTC by the order of about 19:15), clean before and after A1's six calls. Its key file exists (existence only). Live calls run from it with `python -P`; the block of about 19:35 gives A1's lines, and owed item 1 gives A3's.
   - `C:\work\wt_b-s2_test`: detached at c03f4143, clean. It is a scratch tree for laying files over a build and testing them there.
   - Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, with `$env:PYTHONPATH` set to the folder whose code runs, in the same command line.
   - **The advising session is the session that started this one** under the new account (`local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`). The old advising session `local_dd5e4dd2-7a4a-4966-b5c4-793bd105b2ca` and every other session of the old account are retired: never message or wait for one. Orders come as messages and as amendments in `docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`. The top line of this note goes to the advising session after every push.
 - **Done and pushed on Sat 5 Dec:**
-  - Under the new account (this push): amendment 180 is recorded under "Decisions received", with three facts checked without a call for 180.6, item 5 (there):
+  - Under the new account (this push): **A1's six off and on calls of the order of about 19:15**, from 61ca97de, in the block of about 19:35 below:
+    - the six calls with their mechanical checks, and the choices that differ, by name;
+    - the SHA-256 list `progress/B-S2_cards_a1_r2_61ca97de_sha256.json`;
+    - A3's checks without a call at 61ca97de (owed item 1);
+    - line 1 (it was A1's live check at 6da4cf3 of Fri 4 Dec, now in the block of about 19:35) and line 5 ("FOR HAOCHEN: ANSWERED").
+  - Under the new account (c5383159, pushed at about 19:05 UTC): amendment 180 is recorded under "Decisions received", with three facts checked without a call for 180.6, item 5 (there):
     - K-S2's mend of CP-01 (1e457cc9) is in 07189bca and not in 29cd860;
     - the row CP-01 of the card file at 07189bca equals the row at 1e457cc9;
     - CP-01 was not among the 49 cards shown in any of the three on calls, and no CP- card was.
@@ -33,34 +39,133 @@ BUILD REQUEST: NONE OPEN (Sat 5 Dec, about 19:05 UTC). Amendment 180 (`sprint/de
   - Under the new account (bf39afc8): line 3 said that the hold of 53ee7900 had ended (177.1, item 6), and amendments 165 to 177 were recorded under "Decisions received".
   - Before (the old account): 9bc5f3a8 (amendment 159, 159.2), in build c03f4143 (164.1), its measure met on machine C (165.1); two live checks of A1 with its cards on (`logs\notes_A\b-s2_159_a1_on_1` and `_2`; list `progress/B-S2_159_a1_on_sha256.json`); 53ee7900, the key `not_offered` (164.4, item 2), with its tests.
 - **Owed by B-S2, in this order:**
-  1. **A1's six off and on calls (the handbook page, section 6, item 4), on the advising session's word only.** They wait for Haochen's answers to points 4 and 5 of the stop time's page (180.5, item 10).
-     - They run from `C:\work\wt_b-s2_runs` at 07189bca, or at the build the word names. In that case the worktree moves there first, and the checks without a call are made again there.
-     - The read build 61ca97d (180.2) holds the same code of the agents as 07189bca. Under `sketch2sim`, `tools` and `tests` the two differ in 4 files only: `record_check.py`, `tools/sprint/run_case.py` and their two test files. `sketch2sim/optim/agents` is the same (`git diff --quiet`, at about 19:03 UTC).
-     - They use the lines and folder names of the block of about 17:35 below.
-     - The results go in this note with the folders' SHA-256 list, and one message goes to the advising session.
-  2. **An ask of the advising session's readers on the record of 180.6** (the block of about 17:35 and its SHA-256 list): answer it at once with the file or the line it names (180.11, item 3; the advising session's message after amendment 180, item 2). None has come yet.
+  1. **A3's formal live check (103.3, item 4): one call, the 31st of the 31 and the seventh of the order of about 19:15, right after this push and its message.**
+     - The input, read only: the bench search's verified front `runs\cs4_agents_220_1\search\a9b3bde3328c285ae1def55eeb4ebbaef1ce7ae610010169b79d9422f87263d6`. It is the input of the five development calls of A3 at 506bd451 (101.3, item 4), which 101.4, item 3 made the measure in the formal check's place. Its four files have the same SHA-256 at 19:13 UTC as on Fri 4 Dec at 13:58 and 14:07: `pareto_front.json` 3c5f598a…, `hv_history.csv` 5fcddd6a…, `evaluations.jsonl` 7c33191e… and the stored `a3_tradeoff.json` 0198c51d…. It has 20 files at its top level and 282 in all, and the newest was written on Fri 4 Dec at 12:33:26 UTC.
+     - The folder: `logs\notes_A\b-s2_a3_3`, after `b-s2_a3_1` (b2e48e4) and `b-s2_a3_2` (b8e6c0f). It was free at 19:12 UTC.
+     - The line: `Set-Location C:\work\wt_b-s2_runs; $env:PYTHONPATH = 'C:\work\wt_b-s2_runs'; $env:S2S_OPTIM_LIVE_LLM = '1'; $env:S2S_LLM_TIMEOUT = '600'; C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -P -X utf8 -m sketch2sim.optim.agents.live_check a3 --live --search-folder <the search folder above> --run-folder C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\b-s2_a3_3`.
+     - **Checked without a call at 61ca97de (19:12 UTC):** the line without `--live` and without the flag exited 0. It showed the pin gpt-6.2-astra (effort high, 32000 tokens, 600 s), and its only refusal is the unset flag. Nothing was written. A3's `SYSTEM_PROMPT` at 61ca97de has the SHA-256 3dd75eef… (1677 characters), the prompt of the five development calls. Since 26e8a513, `a3_tradeoff.py` has changed only in the refusal messages of 111.6 (6bde90fb, 42542a90).
+     - If the call fails for a reason of the service (a time limit, an error of the endpoint) and not of the agent, B-S2 stops and messages the advising session before any repeat: a repeat would be a call beyond the 31 (the order, item 6).
+  2. **An ask of the advising session's readers** on the record of 180.6 (the block of about 17:35 and its SHA-256 list) or on A1's six (the block of about 19:35 and its list): answer it at once with the file or the line it names (180.11, item 3; the advising session's message after amendment 180, item 2). None has come yet.
   3. Nothing is open for the parts table: rows P14 and P16 stand on the two lines (178.5, item 3). If a reader later finds a word of them that the copies do not prove, B-S2 corrects that line with its next push.
   4. **176.4, "FOR B-S2, without a date"** (recorded in this note since bf39afc8): right after the whole-cs4 chain run of record (machine B; 177.5, item 10; no run of record starts without an amendment that orders it, 178.2, item 3), the check of `tests/optim/b_s2_basis_diff.py` with `--check-folder` on that run's basis folder, and the SHA-256 of `basis_diff.json` in a line for P2. The basis folder of that run stands on machine B: how B-S2 reaches it (a byte copy of the block beside B-S1's note, or a copy of the folder on machine A by Haochen) is asked of the advising session when the run is done. The tool's command: section "Amendment 22: what it asks of B-S2", (a).
   5. Keep this block and line 3 current at every push.
-- **Owed to B-S2:**
-  - Haochen's word on the cap of 24 (`RULES.md`, section 9): one call beyond it for A3's formal live check, and six for A1's off and on calls (the line "FOR HAOCHEN" above). It is still his own (177.1, item 10; 178.7, item 3): make no such call, and leave the line standing.
-  - For A1's six: Haochen's answers to points 4 and 5 of the stop time's page, then the advising session's word (180.5, item 10).
+- **Owed to B-S2:** nothing.
+  - Done: Haochen's word on the cap (line 5): 31 for the seven calls of the order of about 19:15, as the order relays it; amendment 181 records it.
   - Done: the sentence of `STRUCTURE.md`, 4.9, that names `not_offered` is pushed with amendment 177 (177.1, item 6).
 - **Counts** (after this step):
-  - Live model calls: 55 (49, and the basis agent's six calls of 17:22 to 17:25 UTC, one try each).
-  - Agent-check calls: 24 of the 24, so none is left. The basis agent's six do not count: they are calls of a new agent, and the 24 hold for A1 to A4 (the order of about 17:20).
-  - Embedding calls: 12 (one in the basis agent's on 1).
+  - Live model calls: 61 (55, and A1's six calls of 19:11 to 19:23 UTC, one try each).
+  - Agent-check calls: 30 of the 31 (A1's six are the 25th to 30th). The 31st is A3's formal check; after it, none is left. The basis agent's six of 17:22 do not count: they are calls of a new agent, and the cap holds for A1 to A4 (the order of about 17:20).
+  - Embedding calls: 15 (one in each of A1's three on calls).
   - Usage: the old account stood at 80 % (weekly, all models) at about 08:55 UTC; the new account's share is not read here.
 - **Standing rules:**
   - `RULES.md` wins over every brief. Rule 15 holds: no sprint file is read at an older commit than a branch's head (so the other notes and B-S1's copies are read at their branches' tips).
-  - Before each pytest, look in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` for `HYSYS_IN_USE_*.md`. While one stands, run no pytest. None stood at 19:02 UTC.
+  - Before each pytest, look in `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A` for `HYSYS_IN_USE_*.md`. While one stands, run no pytest. None stood at 19:09 UTC or at the start of any of A1's six calls (the last at 19:21:50 UTC). Live calls without HYSYS still go while a marker stands (the order of about 19:15).
   - Never read `.env`, anything under `C:\work\test sets`, the folders `runs\new_test_*` and `runs\c_test*`, or `C:\work\S2S_handover_*`.
   - B-S2 starts no HYSYS and opens no .hsc file.
   - Add files by path. Never merge, rebase, reset, stash or force-push. Never edit or commit in the main checkout or in another session's folder.
   - Use one review agent for each piece, and fix once.
   - Never print prompts or card texts.
-  - A live model call needs the advising session's word, and the cap of agent-check calls (A1 to A4) is used up.
+  - A live model call needs the advising session's word. The cap of agent-check calls (A1 to A4) is 31 by Haochen's word, for the seven calls of the order of about 19:15 only. After A3's formal check it is used up.
   - Read the clock with a command whenever a time is written: the machine's clock is UTC.
+
+**Sat 5 Dec, about 19:35 UTC: THE ADVISING SESSION'S ORDER OF ABOUT 19:15 (HAOCHEN'S WORD OF ABOUT 19:04 ON THE STOP TIME'S PAGE): A1'S SIX OFF AND ON CALLS FROM THE READ BUILD 61ca97d ARE DONE. ALL SIX WERE ANSWERED BY THE MODEL (gpt-6.2-astra) ON TRY 1, WITH EXIT 0, NO REFUSAL AND NO FALLBACK. EVERY ANSWER PASSES A1'S OWN CHECKS: IN THE CALL, IN A REPLAY WITHOUT A CALL, AND IN `check_file` OF THE WRITTEN FILE. EACH ON CALL SHOWED 111 CARDS. A3'S FORMAL LIVE CHECK, THE SEVENTH CALL, FOLLOWS THIS PUSH.**
+- **Why (the order, by message, about 19:15 UTC).** Haochen answered the stop time's page at about 19:04 UTC: "I have read through your page, and accept your recommendation for all 1-22 terms. Thank you and please proceed".
+  - So its point 4 is "A1 section only", and its point 5 is "cap plus 7": the cap of `RULES.md`, section 9, rises from 24 to 31, for the seven calls of the order and no other. Amendment 181 records it; it was not yet pushed at 19:26 UTC.
+  - The message is the advising session's word of 180.5, item 10.
+  - A1's cards are on in one search of record only, the section's third. These six calls and machine B's rehearsal (a front that F1 checks) must both pass before the advising session merges. If one fails, A1's cards are off everywhere.
+  - The check is mechanical only. Nobody judges a choice against cs4, and no instruction file changes.
+- **The build:** 61ca97d (`sprint/int-gen-1`, read by 180.2). It holds 9bc5f3a8 (166.2, item 3), 53ee7900 and B-S2's branch at c406d5c.
+  - `sketch2sim/optim/agents` is the same at 07189bca and 61ca97de (`git diff --quiet`).
+  - Under `sketch2sim`, `tools` and `tests` the two builds differ only in `record_check.py`, `tools/sprint/run_case.py` and their tests.
+- **Where:** `C:\work\wt_b-s2_runs` moved from 07189bca to 61ca97de at 19:10:55 UTC (`git checkout --detach`). It was clean before and after the move, after the calls and after the checks.
+  - Its key file exists (existence only). The code ran from it with `python -P`.
+  - No HYSYS and no pytest ran. No marker stood at 19:09 UTC or at the start of any call (the runner looked before each).
+- **The checks without a call at 61ca97de (19:11 UTC):** `live_check a1`'s plan without `--live`, with and without `--cards a1`, for `b-s2_cards_a1_off_1_r2` and `_on_1_r2`.
+  - Both printed, line for line, what they printed at 07189bca at 17:28: exit 0, the slot path, 13 slots (1 structural, 2 reactor) and 7 units with no slot rule.
+  - `not_offered` is empty, and `cards` ["a1"] appears only with the flag. The pin is gpt-6.2-astra (effort high, 32000 tokens, 600 s), and the one refusal is the unset `S2S_OPTIM_LIVE_LLM`.
+  - Nothing was written.
+- **The lines:** A1's two lines of the block of about 21:09 (Fri 4 Dec), `<k>` 1 to 3, with the folders `logs\notes_A\b-s2_cards_a1_off_<k>_r2` and `_on_<k>_r2`.
+  - One runner ran them in the order off 1, on 1, off 2, on 2, off 3, on 3, and would have stopped at the first exit other than 0.
+  - Each line's whole time: off 1, 19:11:47.4 to 19:13:46.1; on 1, 19:13:46.1 to 19:15:59.8; off 2, 19:15:59.8 to 19:17:34.8; on 2, 19:17:34.8 to 19:19:53.4; off 3, 19:19:53.4 to 19:21:50.8; on 3, 19:21:50.8 to 19:23:49.4. All six exited 0.
+
+| Call | Call id | UTC (record) | Tries | Try s (model s) / deadline | Tokens in (cached) / out (reasoning) | Cards shown: record ids; enum ids | Related block: characters, cards | Cards named (rows among them) | In justification | Kept of 13 | File problems | Fallback |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| off 1 | 20261205T191149Z-01dd9e | 19:11:49 to 19:13:46 | 1, accepted | 116.3 (114.4) / 600 | 4,882 (0) / 2,551 (728) | none | none | none | no count (cards off) | 10 | 0 | none |
+| on 1 | 20261205T191355Z-072d34 | 19:13:55 to 19:15:59 | 1, accepted | 123.5 (123.5) / 600 | 13,780 (0) / 2,985 (973) | 111; 111 | 27,775, 91 | 13 (4) | 0 | 10 | 0 | none |
+| off 2 | 20261205T191601Z-d974ce | 19:16:02 to 19:17:35 | 1, accepted | 92.6 (90.9) / 600 | 4,882 (4,321) / 2,963 (1,135) | none | none | none | no count (cards off) | 10 | 0 | none |
+| on 2 | 20261205T191743Z-06214c | 19:17:44 to 19:19:53 | 1, accepted | 128.9 (128.9) / 600 | 13,780 (12,868) / 3,845 (1,825) | 111; 111 | 27,775, 91 | 12 (4) | 0 | 10 | 0 | none |
+| off 3 | 20261205T191955Z-c41e25 | 19:19:55 to 19:21:51 | 1, accepted | 115.1 (113.5) / 600 | 4,882 (4,321) / 3,399 (1,571) | none | none | none | no count (cards off) | 9 | 0 | none |
+| on 3 | 20261205T192156Z-d8fc9b | 19:21:57 to 19:23:49 | 1, accepted | 111.6 (111.6) / 600 | 13,780 (12,868) / 3,719 (1,724) | 111; 111 | 27,775, 91 | 11 (4) | 0 | 10 | 0 | none |
+
+- **The mechanical checks.** Each call passes every one of them.
+  - **The call:** exit 0, which `live_check` gives only for an answer accepted with the pin kept. Its `source` is llm, it was accepted on try 1, and its one try has no error class and 0 validation errors.
+  - **The answered model:** each call's one line of `agents\llm_answers.jsonl` has `answered_model` gpt-6.2-astra and a response id.
+  - **No refusal and no fallback:** no exit 2 or 1, no `held_by_fallback` and no `fallback_problems`. No new named stop: A1 has none besides its refusal before a call.
+  - **A1's own checks in the call:** `live_check`'s `file_problems` is 0 in each. That is the written `variables.json` through `parse_variables`, `check_ready_for_search`, `check_bounds` and the registry (P13's pass test).
+  - **A replay without a call** (`logs\notes_A\b-s2_a1_check_r2.py`, SHA-256 ec51fc59…, run with the build's code):
+    - It builds the slots again from the base: 14 offered, 1 of them structural, none left out, 7 units with no slot. It then hands each stored answer to `a1_variables.check_answer`, the `validate` of `propose`.
+    - The result: 0 problems in each, and the draft equals the written `variables.json` in each. `check_file` of the written file finds 0 problems in each.
+  - **What A1 wrote** (counts only): 13 variables and 1 structural entry in each, with 2 reactor variables, both kept, and 7 units with no slot. Kept: 10, 10, 10, 10, 9 and 10 (off 1, on 1, off 2, on 2, off 3, on 3).
+- **The cards of the three on calls:**
+  - **The retrieval:** mode embedding, card file 8bed63c7…, model text-embedding-3-small, no error class.
+  - **The ids shown:** 111 in each, the same ids in the same order in all three. Each schema had one enum of 111 ids, and the service took it on every try. 23 of the 111 are ids of the 27 table rows.
+  - **The related block:** 27,775 characters and 91 cards, rendered again from the record's ids, and found in each user prompt.
+  - **The tool log:** 9 lines in each (seqs 1 to 9), none over the cap.
+  - **The embedding:** one embedding call per on call. Each embedded 868 texts (859 cards and 9 queries) against a deadline of 240 s. They took 5.4, 5.3 and 4.4 s, with no error.
+  - **The cards named** (ids only):
+    - 13, 12 and 11 in on 1, on 2 and on 3.
+    - 9 are named in all three: CA-41, GD-07, HX-04, TW-108, TW-115, UT-01, UT-04, UT-05 and UT-26. 15 are named in any (also OC-18, OC-58, TW-117, TW-171, HX-69 and TW-116).
+    - The rows among them are HX-04, UT-01, UT-04 and UT-05, in each.
+  - **`in_justification` is 0 in each on call** (the rows left out, 133.4, item 2 (a)). No justification of the six names a row id (`logs\notes_A\b-s2_a1_justif.py`, SHA-256 65bc9c06…).
+  - **`handbook_row`** is set on 4 of the 13 variables in all six calls (rows UT-01, UT-04 and UT-05).
+- **The prompts.**
+  - **The off arm** is the same in all three calls: inputs adf64af1…, schema 5935e8f2…, system prompt 214c3f3a… (2,512 characters), user prompt 3ad3cc67… (11,249 characters).
+    - Each record has 27 keys. No off folder has a handbook log, and each pin has `format` and `agents` only.
+    - `agents\a1_input.json` is byte for byte that of 4 December's off calls and of Wednesday's (ce67925a…).
+    - Against 4 December's off arm (413532e), the user prompt and the schema are the same. The system prompt is 108 characters longer (it was 886c641c…, 2,404 characters).
+    - The reason is 9bc5f3a8's one general sentence (159.2 (c)). Between the two builds, the only other commit to A1's code is 53ee7900's key, which no prompt reads.
+    - The record's `inputs_sha256` hashes the system prompt, the user prompt and the schema together (`_harness.py`, line 1143), so it differs too (it was 7213cdb6…).
+  - **The on arm** is the same in all three calls: inputs b5d72244…, schema 8ba030b3…, system prompt 3df1fe16… (4,031 characters), user prompt 1b444adf… (39,025 characters). Each record has 29 keys.
+    - The schema is 4 December's, so the enum holds the same 111 ids in the same order.
+    - The system prompt was 3,923 characters then; the same sentence makes the difference.
+    - The user prompt was 39,028 characters then. The related block was 27,778 characters, from the card file 401e8229…, where it is now 27,775 from 8bed63c7….
+- **Times and tokens:** see the table. Before its record started, each off call took about 2 s. Each on call took 9.2, 8.8 and 6.1 s, with its embedding call in that time.
+  - Tokens of the six: 55,986 in (34,378 cached) and 19,462 out (7,956 reasoning).
+- **The choices that differ** (names and patterns only).
+  - **How they were compared:** the values were compared in code and never printed (`logs\notes_A\b-s2_a1_check_r2.py`; `logs\notes_A\b-s2_a1_spread_r2.py`, SHA-256 dd3cc218…).
+  - **The patterns** run over off 1, on 1, off 2, on 2, off 3 and on 3. A is the value of off 1, B the next value met, and so on.
+  - **The measure:** the differing pairs within the off arm (of 3), within the on arm (of 3) and between the arms (of 9). "Within off at least as often" means that the share of pairs that differ within the off arm is at least the share that differ between the arms.
+  - **Named:** none differs. Each call names all 13 offered variables and the 1 structural entry, and no id outside the offer.
+  - **Searched or fixed (`keep`):** one differs. `Tee_from_C-101AB_split` is A A A A B A: fixed in off 3 and searched in the other five calls. It differs in 2 of 3 pairs within the off arm, 0 of 3 within the on arm, and 3 of 9 between: within off at least as often.
+  - **The ranges** (lower and upper together): all 14 differ in some pair.
+
+    | Id | Range | Lower | Upper | Within off | Within on | Between | Within off at least as often |
+    |---|---|---|---|---|---|---|---|
+    | P-101AB_Toluene_Feed_Pumps_P_out | A B C D E D | A B C D B D | A B C D E D | 3/3 | 2/3 | 9/9 | yes |
+    | E-101_Feed_Preheater_T_out | A B C C D C | A B A A C A | A B B B B B | 3/3 | 2/3 | 7/9 | yes |
+    | C-101AB_Recycle_Gas_Compressor_P_out | A B C D B E | A B C D B D | A B C B B D | 3/3 | 3/3 | 8/9 | yes |
+    | Tee_from_C-101AB_split | A B A A B C | A B A A B A | A B A A B C | 2/3 | 3/3 | 6/9 | yes |
+    | E-102_Reactor_Effluent_Cooler_T_out | A B A A C A | A A A A A A | A B A A C A | 2/3 | 2/3 | 5/9 | yes |
+    | Tee_from_V-102_overhead_split | A B C D C B | A B C B C B | A B A C A B | 2/3 | 2/3 | 9/9 | no |
+    | E-103_Tower_Feed_Heater_T_out | A B A C D E | A B A B A C | A B A C B D | 2/3 | 3/3 | 9/9 | no |
+    | T-101_Benzene_Column_P_top | A B C D E A | A B A C D A | A B C D C A | 3/3 | 3/3 | 8/9 | yes |
+    | T-101_Benzene_Column_Benzene_Recovery | A B C D A B | A B C B A B | A B A A A B | 2/3 | 2/3 | 9/9 | no |
+    | E-105_Product_Cooler_T_out | A B A C A A | A A A A A A | A B A C A A | 0/3 | 3/3 | 6/9 | no |
+    | H-101_Feed_Heater_T_out | A B A B A A | A B A B A A | A B A B A A | 0/3 | 2/3 | 6/9 | no |
+    | R-101_Bed_1_V | A A A A B B | A A A A A A | A A A A B B | 2/3 | 2/3 | 4/9 | yes |
+    | R-101_Bed_2_V | A A A B B B | A A A A A A | A A A B B B | 2/3 | 2/3 | 5/9 | yes |
+    | T-101_Benzene_Column_N (structural) | A A B A B B | – | – | 2/3 | 2/3 | 5/9 | yes |
+
+  - **So:** the one keep and 9 of the 14 ranges differ among the three off calls at least as often as between off and on. The other 5 do not:
+    - `Tee_from_V-102_overhead_split`, `E-103_Tower_Feed_Heater_T_out` and `T-101_Benzene_Column_Benzene_Recovery` differ in 2 of the 3 off pairs and in all 9 pairs between the arms: no on range equals an off range.
+    - `E-105_Product_Cooler_T_out` and `H-101_Feed_Heater_T_out` are the same in all three off calls. On 1 and on 2 differ from them, and on 3 equals them.
+- **Calls used:** 6 agent calls and 6 model calls (one try each), and 3 embedding calls.
+  - Agent-check calls: 30 of the 31 (these are the 25th to 30th). A3's formal check is the 31st.
+  - Live model calls: 61. Embedding calls: 15.
+- **Files:** the six folders, 6 files in each off folder and 8 in each on folder (with `handbook_log.jsonl` and `handbook_vectors.json`).
+  - Their SHA-256 list is `progress/B-S2_cards_a1_r2_61ca97de_sha256.json` (5,382 bytes, SHA-256 82004950…).
+  - It holds the build, the four check scripts in `logs\notes_A` with their SHA-256 (`b-s2_check_onoff.py` 1817150f…, `b-s2_a1_justif.py` 65bc9c06…, `b-s2_a1_check_r2.py` ec51fc59…, `b-s2_a1_spread_r2.py` dd3cc218…), and each file of the six folders.
+- **Line 1 of this note until now** (since Fri 4 Dec, 01:08 UTC; moved here): "LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json."
 
 **Sat 5 Dec, about 17:35 UTC: THE ADVISING SESSION'S ORDER OF ABOUT 17:20 (THE BASIS AGENT'S SIX OFF AND ON CALLS ON WHOLE cs4 ONCE MORE, FROM THE READ BUILD 07189bca, SO THAT THE BASIS LINE OF THE STOP TIME'S AMENDMENT CAN BE WRITTEN): DONE. SIX OF SIX FROM THE MODEL ON TRY 1 (gpt-6.2-astra ANSWERED EACH), NO NAMED STOP, AND EVERY BLOCK PASSES THE CHECKS IN CODE OF `STRUCTURE.md` 4.3 (THE RUN'S OWN CHECK, AND A REPLAY WITHOUT A CALL). A1'S SIX ARE NOT STARTED: THEIR CHECKS WITHOUT A CALL ARE MADE AT 07189bca, AND THEY WAIT FOR THE ADVISING SESSION'S WORD.**
 - **Why (the order):** the stop time's amendment names, for the basis agent, the run folders and outcomes of its checks of the handbook page's section 6, item 2 (its section 8, item 4). B-S2's six calls of 4 December ran from 29cd860, which lacks the mended card CP-01, and amendment 130 (130.4, items 3 and 4) counts them as measures, not as results.
@@ -2815,7 +2920,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Sat 5 Dec, about 09:15 UTC; from about 13:23 UTC the block HANDOVER at the top of this note is the newest state (rewritten at about 14:05 UTC and updated at about 15:20, 17:35 and 19:05 UTC by the session of the new account).** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; by 127.10 nobody pauses for the usage (Haochen's word of 13:33) and this block is kept current at every push; 65 % at 21:38, rising about 10 points an hour; 97 % at 01:58, and the weekly limit resets on Sun 6 Dec at 14:00 UTC; 62 % (weekly, all models) by the usage card at about 02:26 UTC; it must last until 07:00 UTC, when Haochen switches the account (the advising session's message, which counted 61 %); 79 % (weekly, all models) by the usage card at about 08:39 UTC, with the weekly reset on Sun 6 Dec at 14:00 UTC; 80 % at about 08:55 UTC). The blocks after this one are history.
+**CURRENT STATE, Sat 5 Dec, about 09:15 UTC; from about 13:23 UTC the block HANDOVER at the top of this note is the newest state (rewritten at about 14:05 UTC and updated at about 15:20, 17:35, 19:05 and 19:35 UTC by the session of the new account).** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; by 127.10 nobody pauses for the usage (Haochen's word of 13:33) and this block is kept current at every push; 65 % at 21:38, rising about 10 points an hour; 97 % at 01:58, and the weekly limit resets on Sun 6 Dec at 14:00 UTC; 62 % (weekly, all models) by the usage card at about 02:26 UTC; it must last until 07:00 UTC, when Haochen switches the account (the advising session's message, which counted 61 %); 79 % (weekly, all models) by the usage card at about 08:39 UTC, with the weekly reset on Sun 6 Dec at 14:00 UTC; 80 % at about 08:55 UTC). The blocks after this one are history.
 - **AMENDMENT 159 (the advising session's message of 07:51; 159.2): A1'S CANDIDATE LIST AND A1'S CHECK AGREE. BUILT IN 9bc5f3a8, WHICH IS IN BUILD c03f4143 (amendment 164, 164.1).**
   - (a) A slot whose base value lies on the edge of the range that the check enforces for its kind is not offered. (b) The message after a rejected try says, for each rejected variable, that leaving it out (keep false) is allowed. (c) One sentence in A1's system prompt says the same. The check's two rules and the fallback are unchanged.
   - Tested on machine A, and reviewed by one agent (the block of about 08:45 at the top).
@@ -3043,13 +3148,14 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 | RS31 | Sat 5 Dec, the new account: 176.3, item 2, B-S2's lines for P14 (A2, call 20261205T054856Z-60b787) and P16 (A3, call 20261205T083138Z-860ab5) on `runs\new_sec_search_b2_20261205T0539Z` at b77c394, read only from B-S1's byte copies at 91fb3e9c (27 copies, each equal to its entry in B-S1's two lists); line 3: the hold of 53ee7900 has ended (177.1, item 6); amendments 165 to 177 recorded; 176.4's order for B-S2 (the basis diff after the whole-cs4 chain run of record) entered as owed; the HANDOVER block rewritten | none (notes only; no pytest, no HYSYS, no model call; no marker at 14:02 UTC) | bf39afc8 |
 | RS32 | Sat 5 Dec, the new account: amendment 178 recorded (rows P14 and P16 of `PARTS.md` stand on B-S2's lines at bf39afc, 178.5, item 3; 53ee7900 in the read build c2b8d98, 178.1, checked here as an ancestor of it); line 3 and the HANDOVER block updated; no new request to B-S2 in the other notes or in `REHEARSALS.md` | none (notes only; no pytest, no HYSYS, no model call; no marker at 15:16 UTC) | c406d5c5 |
 | RS33 | Sat 5 Dec, the new account: the advising session's order of about 17:20. The basis agent's six off and on calls on whole cs4 ran from 07189bca (`logs\notes_A\b-s2_cards_basis_off_r2`, `_on_r2`; 17:22:33 to 17:25:27 UTC): six of six from the model on try 1, no named stop, every block passing the checks of 4.3 (also by a replay without a call), 49 cards shown in each on call, and only the column's stages and feed stage differing, as much within the off arm as between the arms. Their SHA-256 list was written, A1's checks without a call were made at 07189bca (A1's six not started), and amendment 179 was recorded | none (no code changed; no pytest, no HYSYS; 6 model calls and 1 embedding call, none of the 24; no marker at 17:22 or 17:27 UTC) | 223792fd |
-| RS34 | Sat 5 Dec, the new account: amendment 180 recorded (180.5, item 10: A1's six wait for Haochen's answers to points 4 and 5 of the stop time's page; 180.6: B-S2's record of the basis agent's six calls, which the advising session's readers read now). Three facts for 180.6, item 5, were checked without a call: the mended CP-01 is in 07189bca, its row there equals K-S2's at 1e457cc9, and none of the three on calls was shown it. Line 3, line 5 and the HANDOVER block were updated; no new request to B-S2 | none (notes only; no pytest, no HYSYS, no model call; no marker at 19:02 UTC) | this note: the commit that adds this row |
+| RS34 | Sat 5 Dec, the new account: amendment 180 recorded (180.5, item 10: A1's six wait for Haochen's answers to points 4 and 5 of the stop time's page; 180.6: B-S2's record of the basis agent's six calls, which the advising session's readers read now). Three facts for 180.6, item 5, were checked without a call: the mended CP-01 is in 07189bca, its row there equals K-S2's at 1e457cc9, and none of the three on calls was shown it. Line 3, line 5 and the HANDOVER block were updated; no new request to B-S2 | none (notes only; no pytest, no HYSYS, no model call; no marker at 19:02 UTC) | c5383159 |
+| RS35 | Sat 5 Dec, the new account: the advising session's order of about 19:15 (Haochen's word of about 19:04: the cap is 31 for the seven calls of the order). A1's six off and on calls ran from 61ca97de (`logs\notes_A\b-s2_cards_a1_off_<k>_r2`, `_on_<k>_r2`; 19:11:47 to 19:23:49 UTC). All six were answered by gpt-6.2-astra on try 1, with exit 0, no refusal and no fallback, and each passes A1's own checks (also by a replay without a call). 111 cards were shown in each on call. Every offered id's range differs in some pair, with 9 of the 14 ranges and the one differing keep varying within the off arm at least as often as between the arms. Their SHA-256 list was written, A3's checks without a call were made at 61ca97de, and lines 1 and 5 were rewritten | none (no code changed; no pytest, no HYSYS; 6 model calls and 3 embedding calls, the 25th to 30th of the 31 agent-check calls; no marker at 19:09 UTC or at any call's start) | this note and `progress/B-S2_cards_a1_r2_61ca97de_sha256.json`: the commit that adds this row |
 
 ## Next step
 
-**Sat 5 Dec, about 19:05 UTC: amendment 180 is recorded; the order of about 17:20 was done at 17:34 (the basis agent's six calls from 07189bca; the block of about 17:35 at the top). The block HANDOVER names what is owed next:**
-- **A1's six off and on calls, on the advising session's word only** (after Haochen's answers to points 4 and 5 of the stop time's page; 180.5, item 10);
-- **an ask of the advising session's readers on the record of 180.6**, answered at once if one comes;
+**Sat 5 Dec, about 19:35 UTC: A1's six off and on calls of the order of about 19:15 are done (the block of about 19:35 at the top). The block HANDOVER names what is owed next:**
+- **A3's formal live check, the 31st and last call of the order**, right after this push and its message (owed item 1 of the HANDOVER block);
+- **an ask of the advising session's readers on the record of 180.6 or of A1's six**, answered at once if one comes;
 - **176.4's basis diff for P2**, after the whole-cs4 chain run of record, which no amendment has ordered yet.
 
 **The paragraph below is the older history.**
@@ -3737,6 +3843,23 @@ The lines below are at the commit after the review's fixes (2a1dfc6); the earlie
 
 Newest first for those received on Wed 2 Dec from 14:49 UTC (read on `origin/sprint/dec7` at 81d681c, amendment 14 at 0982dc2); the older entries follow in their first order.
 
+- **The advising session's order of about 19:15 UTC (by message; this session's first clock reading after it was 19:09:01 UTC):** received. Amendment 181, which records it, was not yet on `origin/sprint/dec7` at 19:26 UTC (its head was 703bbcdb).
+  1. **Haochen's word**, typed in the advising session's chat at about 19:04 UTC: "I have read through your page, and accept your recommendation for all 1-22 terms. Thank you and please proceed".
+     - The page's point 4 is "A1 section only", and its point 5 is "cap plus 7".
+     - So the cap of `RULES.md`, section 9, rises from 24 to 31, for the seven calls of the order and for no other.
+     - The message is the advising session's word of 180.5, item 10.
+  2. **A1's six calls:** three with A1's cards off and three with `--cards a1`, through `live_check a1` on machine A, without HYSYS, from the read build 61ca97d (it holds 9bc5f3a; 166.2, item 3). They use the lines held ready in the block of about 17:35, with one new run folder per call. Done: the block of about 19:35 and line 1.
+  3. **The check is mechanical only.** It reports for each call the model, the try, the exit, the cards shown and the pass of A1's own checks. It lists every choice that differs in any pair (the variables named, searched or fixed, and each range), and whether each differs among the three off calls as much as between off and on. Nobody judges a choice against cs4, and no instruction file changes. Done: the block of about 19:35.
+  4. **Then A3's formal live check** (103.3, item 4): one call, the seventh. Owed item 1 of the HANDOVER block.
+  5. **The record:**
+     - one top line for the six calls and one for A3's check;
+     - a SHA-256 list under `progress/`;
+     - the counts of live model calls and embedding calls;
+     - the sentence that 31 of 31 calls are used.
+     The push and the message follow as soon as the six are done, without waiting for A3's call. Done for the six: this push.
+  6. **A failure for a reason of the service** (a time limit, an error of the endpoint) and not of the agent means stop and message before any repeat: a repeat is a call beyond the seven. It did not occur in the six.
+  - **The condition:** A1's cards are on in one search of record only, the section's third. These six calls and machine B's rehearsal (a front that F1 checks) must both pass before the merge. If one fails, A1's cards are off everywhere.
+  - **Requests addressed to B-S2** (read again at the branch heads at about 19:30 UTC): none is new. The scan finds the same hit texts as at about 19:01 UTC.
 - **Amendment 180 (`sprint/dec7` at 703bbcdb, committed at 18:57 UTC; read whole at about 19:00 UTC) and the advising session's message after it:** received.
   - **For B-S2:**
     - 180.5, item 10: A1's six calls wait for Haochen's answers to points 4 and 5 of the stop time's page. B-S2 starts none before the advising session's word. Line 5 ("FOR HAOCHEN") and the HANDOVER block say so.
