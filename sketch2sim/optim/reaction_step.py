@@ -290,18 +290,20 @@ not whole and the write of the bed's last whole length inside its limit made it 
 115, 115.4; the advising session's word of 16:58 UTC on 4 Dec, item 2, and its word of 19:40 UTC, item 1): the bed
 stands at that length, the last at which a trial of the bed's sizing read the loop whole, the bed known and its exit
 inside the limit, other than the length whose write fell (the limit itself, not the band; where no such trial read
-whole, the last whole one, which may lie past the limit; ruling 2 after the advising session's readers of build
-7b4d6b8), and is not met. It writes nothing more in the call (a later pass reads it and holds it, with this end again):
-its last release in the call is the write-back. Its move ceiling becomes half of the smaller of the move that fell and
-the ceiling it was given (:data:`CEILING_KEY`, else one doubling), never less than 2**-H (:data:`HALVINGS_ROW`; 118.3,
-item 6, as the advising session's word of 19:40 UTC on 4 Dec, item 2, has it); the caller's part takes it to the next
-call."""
+whole, the last whole one, which may lie past the limit; where no whole trial is left at all, the length of the trial
+before the one that fell, which may have read unknown (:func:`_size`, ``fall_back``); ruling 2 after the advising
+session's readers of build 7b4d6b8), and is not met. It writes nothing more in the call (a later pass reads it and holds
+it, with this end again): its last release in the call is the write-back. Its move ceiling becomes half of the smaller
+of the move that fell and the ceiling it was given (:data:`CEILING_KEY`, else one doubling), never less than 2**-H
+(:data:`HALVINGS_ROW`; 118.3, item 6, as the advising session's word of 19:40 UTC on 4 Dec, item 2, has it); the
+caller's part takes it to the next call."""
 LOOP_FELL = "loop_fell"
 """The search end, in mode ``closed_loop`` with the guard on, where a trial of the bed read the loop not whole and the
-write of the bed's last whole length inside its limit (else its last whole length), other than the length whose write
-fell, did not make it whole again (X1 as amended; the word of 16:58 UTC on 4 Dec, item 2): nothing more is written for
-any bed (a later bed of the pass is read with no write and ends so too; no further pass runs: ``passes_end``
-``loop_fell``), and no bed is met. Its move ceiling is set as at :data:`LOOP_BOUND`."""
+write of the bed's last whole length inside its limit (else its last whole length, or, where none is left, the length of
+the trial before the one that fell), other than the length whose write fell, did not make it whole again (X1 as amended;
+the word of 16:58 UTC on 4 Dec, item 2): nothing more is written for any bed (a later bed of the pass is read with no
+write and ends so too; no further pass runs: ``passes_end`` ``loop_fell``), and no bed is met. Its move ceiling is set
+as at :data:`LOOP_BOUND`."""
 HELD_SHORT = "held_short"
 """The search end, in mode ``closed_loop`` with :data:`PREVIOUS_KEY` given for the bed, where the bed's start read holds
 it as the last call of its part left it, met short of its band (X3 of the panel's page of 4 Dec; the word of 16:58 UTC
@@ -2132,8 +2134,9 @@ that fell (``pass``; ``trial``, its place among the bed's trials of that pass, t
 ``move_doublings``, the move of the write that fell; ``search_end``, the search's end where the write of the kept length
 after it, or a step of the walk to it, fell, else None), whether the write-back made the loop whole again, the length
 written back (``last_whole_length_m``: the last whole length inside the limit, else the last whole length, other than
-the length whose write fell), the bed's move ceiling after the call (the ceiling given where no trial fell), and the
-loop's reads after the fall and after the write-back; each None where no trial fell."""
+the length whose write fell, or, where none is left, the length of the trial before the one that fell), the bed's move
+ceiling after the call (the ceiling given where no trial fell), and the loop's reads after the fall and after the
+write-back; each None where no trial fell."""
 
 
 def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None, tol: float, budget: int,
@@ -2244,10 +2247,11 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         again. The length whose write fell, where it is known, is never the length written back (ruling 2 after the
         advising session's readers of build 7b4d6b8, h_r_fall-1): a whole trial at that length, within
         ``READ_BACK_REL_TOL``, is not chosen. Where that leaves no whole trial inside the limit, the last whole length
-        is written back, past the limit; where it leaves no whole trial, the length of the trial before the one that
-        fell (a kept write to the start, which the rule leaves out: the review of the return of the five commits and
-        ruling 2, low 2, a point for the advising session's word). ``before`` is the search's end where the write of the
-        kept length fell, else None."""
+        is written back, past the limit; the caller's pass test counts such a bed as held, and the advising session
+        reads it in ``beds_off_band`` (amendment 137); where it leaves no whole trial, the length of the trial before
+        the one that fell (a kept write to the start, which the rule leaves out: the review of the return of the five
+        commits and ruling 2, low 2, a point for the advising session's word). ``before`` is the search's end where the
+        write of the kept length fell, else None."""
         fallen, prior = trials[-1], trials[-2]
         gone = fallen["length_m"]  # the length whose write fell (ruling 2 after the readers of build 7b4d6b8)
         whole = [t for t in trials[:-1]
