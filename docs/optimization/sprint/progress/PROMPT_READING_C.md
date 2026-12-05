@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 39 (items 1–20 and 22–38 done; 18 hints so far) · 2026-12-05 21:05:29 +00:00
+State: Reading 3 · commit 61ca97de · on item 40 (items 1–20 and 22–39 done; 18 hints so far) · 2026-12-05 21:06:06 +00:00
 
 # Prompt reading, machine C
 
@@ -1675,6 +1675,23 @@ Verdict: no hint found
 
 Verdict for item 38: no hint found in any of the seven files.
 
+### Reading 3, item 39. sketch2sim\RAG\mixture_recipes.txt (new; for verdicts only)
+
+Last commit that changed it: 3d499c0d
+
+Read whole (136 lines, 11 recipes).
+
+Looked at, not counted: the recipes are generic mixtures, each with HYSYS components and fractions:
+- Crude Oil (heptane, hexane, pentanes, butane, toluene 0.07, benzene 0.03);
+- Jet Fuel (alias "Jet fuel feed"), Fuel Oil, Diesel Blend and Naphtha (n-pentane, n-hexane, n-heptane and toluene, 0.25 each);
+- Demulsifier Agent, Caustic Solution (aliases "Fresh caustic batch", "Caustic batch"; water 0.90, NaOH 0.10) and Sour Water;
+- Natural Gas (Sweet) and Natural Gas (Sour);
+- Compressed air (alias "Air"; nitrogen 0.79, oxygen 0.21).
+
+None is a cs4 feed: cs4's feeds are toluene and hydrogen with some methane, which need no recipe. cs4's drawing has combustion air to its fired heater, which the alias "Air" would match, but air is a feed of many designs and the recipe is the standard composition. The toluene and benzene in Crude Oil and Naphtha are generic fractions, not cs4's.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1719,3 +1736,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - basis_agent.py: build_component_retriever of sketch2sim\RAG\rag_components.py and the documents it retrieves, which fill the KB lines of the user message; the template file that the caller passes as template_path (item 40 holds sketch2sim\instructions\hysys_template_base.py, which may be it).
   - configuration_agent.py, instantiation_agent.py and fixer_agent.py: the instruction files that the caller passes (items 15 and 16 hold the two v5 files; any other file passed was not read). fixer_agent.py also carries the validator issues report that its caller passes, and read_text_file of sketch2sim\utils\agent_utils.py.
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
+- Item 39: none (a data file; it names no other file).
