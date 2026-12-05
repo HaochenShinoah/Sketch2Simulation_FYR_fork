@@ -5437,6 +5437,9 @@ def test_a_bed_variable_that_no_plug_flow_row_prices_stops_before_the_search():
             {"sha256": "s"}, fold_plan(), base, bed_variables=(("Ghost_V", "Ghost bed"),)
         )
     assert "costs nothing" in str(caught.value) and "['Ghost_V']" in str(caught.value)
+    # amendment 168, 168.3, item 6 (5): the bed's name and the list of rows
+    assert "write the beds ['Ghost bed']" in str(caught.value), str(caught.value)
+    assert "(its rows: ['CONVERTER', 'WARMER'])" in str(caught.value), str(caught.value)
 
 
 def test_the_screening_engine_is_built_on_a_folded_base_and_its_reactor_follows_each_bed(
@@ -5514,11 +5517,14 @@ def fold_chain_base(tmp_path, *, stray=False, ports=None):
         },
     }
     stand_in = h.manifest_json(stage=pb.CHAIN_STAGE)
+    # the stand-in's units by their type, no tag typed (amendment 168, 168.3, item 6 (6))
+    by_type = {unit["type"]: unit for unit in stand_in["units"].values()}
+    assert len(by_type) == len(stand_in["units"])
     units = {
-        "WARMER": stand_in["units"]["H-101"],
+        "WARMER": by_type["heaterop"],
         **{bed: {"type": "pfreactorop"} for bed in h.BEDS},
         "Quench mix": {"type": "mixerop"},
-        "COLUMN": stand_in["units"]["T-101"],
+        "COLUMN": by_type["distillation"],
     }
     if stray:
         units["STRAY"] = {"type": "mixerop"}
@@ -5568,7 +5574,6 @@ FOLD_STOPS = (
     "a_unit_by_its_id_and_by_its_objects",
     "a_folded_unit_with_stages_and_a_condenser",
     "a_folded_unit_with_an_efficiency",
-    "a_folded_unit_with_a_provisional_tag",
     "a_priced_row_that_no_unit_reaches",
 )
 
@@ -5622,15 +5627,6 @@ def fold_stop(case):
             "specs": {"efficiency": {"value": 75, "unit": "%"}},
         }
         words = "'Quench mix' would fold into D0's unit 'CONVERTER' but carries a compressor's"
-    elif case == "a_folded_unit_with_a_provisional_tag":
-        manifest["units"]["Second bed"]["energy_stream"]["d0_tag"] = {
-            "utility": "Chilled Water",
-            "provisional": True,
-        }
-        words = (
-            "'Second bed' would fold into D0's unit 'CONVERTER' but carries a D0 tag that the "
-            "manifest names provisional ('Chilled Water')"
-        )
     else:
         assert case == "a_priced_row_that_no_unit_reaches"
         units["SPARE"] = {"hysys_name": "Spare chiller", "type": "coolerop"}
@@ -5646,13 +5642,45 @@ def fold_stop(case):
 def test_each_stop_of_the_fold_names_its_unit(case):
     """166.1, item 3 (a) to (c): each stop of the fold names its unit by the records' own keys
     (made-up names), with exit 2. Repeats are kept, so a set hides no overlap; a unit's stage
-    count, a column's duties, an efficiency or a provisional tag under a folded unit's name, and a
-    priced row that no unit reaches, stop rather than vanish."""
+    count, a column's duties or an efficiency under a folded unit's name, and a priced row that
+    no unit reaches, stop rather than vanish."""
     plan, d0, table, provisional, words = fold_stop(case)
     with pytest.raises(rs._Refused) as caught:
         rs.fold_screening_units(plan, d0, table, beds=FOLD_BED_VARIABLES, provisional=provisional)
     assert caught.value.code == rs.EXIT_SETTINGS
     assert words in str(caught.value), str(caught.value)
+
+
+def test_the_fold_line_names_the_utility_and_the_provisional_tag_under_a_folded_unit(tmp_path):
+    """Amendment 168, 168.3, item 6 (3): a utility or a provisional D0 tag that stands under a
+    folded object's name is named in the fold's line. No row reads either (the kinds of row that
+    a fold keeps take no class from a utility; OpEx prices the object's own utility), so the
+    engine is the engine of the same manifest without the tag (made-up names)."""
+    from sketch2sim.optim import screening_sizing as ss
+
+    settings = fold_settings(tmp_path)
+    tagged = fold_copy(FOLD_MANIFEST)
+    tagged["units"]["Second bed"]["energy_stream"]["d0_tag"] = {
+        "utility": "Chilled Water",
+        "provisional": True,
+    }
+    assert ss.utilities_from_manifest(tagged)[1] == {"Second bed": "Chilled Water"}
+    engines, lines = [], []
+    for manifest in (tagged, FOLD_MANIFEST):
+        base = types.SimpleNamespace(
+            d0_record=FOLD_D0, manifest=manifest, physical=fold_physical()
+        )
+        said: list[str] = []
+        engines.append(
+            rs._default_engine(
+                settings, fold_plan(manifest), base, bed_variables=FOLD_BED_VARIABLES,
+                echo=said.append,
+            )  # fmt: skip
+        )
+        lines.append(said[0])
+    assert "'Second bed' (Cooling Water; D0's provisional tag 'Chilled Water')" in lines[0], lines
+    assert "'Second bed' (Cooling Water)" in lines[1], lines
+    assert engines[0].configuration_sha256 == engines[1].configuration_sha256
 
 
 def test_a_bed_that_no_variable_moves_is_priced_at_its_held_volume_times_the_scale_factor(

@@ -1303,12 +1303,15 @@ def fold_screening_units(
     would be costed twice); a folded row sized from a read keyed by its own unit
     (:data:`FOLD_SIZED_FROM_OWN_READS`); a folded unit of the manifest that carries what the
     cost table reads under a unit of D0's handle table only (a stage count, a column's
-    condenser or reboiler, a compressor's efficiency, or a D0 tag that the manifest names
-    provisional: ``provisional``, from ``utilities_from_manifest``); a priced row that no unit
-    of the manifest reaches (the engine would leave its CapEx out). A folded unit's own energy
-    stream keeps its key: E1 reads it, OpEx and CO2e price it by its utility, and the row it
-    folds into reads no duty, power or utility (a row that does is refused). Named in a line,
-    not refused: a row without a cost item that no unit of the manifest names. ``beds`` (each
+    condenser or reboiler, or a compressor's efficiency); a priced row that no unit of the
+    manifest reaches (the engine would leave its CapEx out). A folded unit's own energy stream
+    keeps its key: E1 reads it, OpEx and CO2e price it by its utility, and the row it folds
+    into reads no duty, power or utility (a row that does is refused). The fold's line names
+    each such stream with its utility and any D0 tag that the manifest names provisional for
+    it (``provisional``, from ``utilities_from_manifest``): no row reads either, as the kinds
+    of row that a fold keeps take no class from a utility (amendment 168, 168.3, item 6 (3)).
+    Named in a line, not refused: a row without a cost item that no unit of the manifest
+    names. ``beds`` (each
     bed variable's id and bed, :func:`bed_variables_of`) only names the variables that write a
     folded row, and those whose bed no kept plug-flow row prices (``unpriced``). A plan or a
     table of another kind passes through untouched: the engine names it."""
@@ -1385,7 +1388,6 @@ def fold_screening_units(
                 f"row ({', '.join(kinds)}) is sized from a duty, a power or a stage count read "
                 "under the unit's own key, and the manifest keys them by the objects"
             )
-    tags = provisional or {}
     for unit, row in sorted(fold_map.items()):
         carries = []
         if unit in plan.columns:
@@ -1394,8 +1396,6 @@ def fold_screening_units(
             carries.append("a column's condenser or reboiler")
         if unit in plan.compressor_efficiency:
             carries.append("a compressor's efficiency")
-        if unit in tags:
-            carries.append(f"a D0 tag that the manifest names provisional ({tags[unit]!r})")
         if carries:
             problems.append(
                 f"the manifest's unit {unit!r} would fold into D0's unit {row!r} but carries "
@@ -1413,11 +1413,12 @@ def fold_screening_units(
             EXIT_SETTINGS,
             f"the screening cost cannot hold the manifest's units: {'; '.join(problems)} (a "
             "fold holds a row sized by volume or a unit without a cost item, and units of the "
-            "manifest that carry no stage count, column duty, efficiency or provisional tag)",
+            "manifest that carry no stage count, column duty or efficiency)",
         )
     written: dict[str, list[str]] = {}
     for variable_id, bed in beds:
         written.setdefault(bed, []).append(variable_id)
+    tags = provisional or {}  # a D0 tag that the manifest names provisional, by unit
     lines = []
     for row, units in folded.items():
         specs = table[row]
@@ -1432,7 +1433,13 @@ def fold_screening_units(
             )
             operations = [name for s in specs for name in s.operations]
         variables = sorted(v for name in operations for v in written.get(name, ()))
-        energy = [f"{s.key!r} ({s.utility})" for s in plan.energy_streams if s.unit in units]
+        energy = [
+            f"{s.key!r} ({s.utility}"
+            + (f"; D0's provisional tag {tags[s.key]!r}" if s.key in tags else "")
+            + ")"
+            for s in plan.energy_streams
+            if s.unit in units
+        ]
         lines.append(
             f"the screening cost folds the manifest's units {list(units)} into D0's unit "
             f"{row!r} (substituted_by {substituted.get(row)!r}): one row, {how}; the bed "
