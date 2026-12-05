@@ -35,17 +35,62 @@ def test_load_dotenv_accepts_bom_utf16_quotes_and_comments(tmp_path, monkeypatch
 
 
 def test_default_models_and_effort():
-    """Every agent defaults to GPT-6.2 Astra; the embedding model is separate."""
+    """Haochen's table of 5 December 2026: GPT-6.2 Astra for the sketch readers and the
+    harder code, GPT-6.2 Sol for the simpler code and the description validator, effort
+    high; the embedding model is separate."""
     import re
     from pathlib import Path
 
     assert config.DEFAULT_VISION_MODEL == "gpt-6.2-astra"
-    assert config.DEFAULT_CODE_MODEL == "gpt-6.2-astra"
+    assert config.DEFAULT_CODE_MODEL == "gpt-6.2-sol"
     assert config.DEFAULT_REASONING_CODE_MODEL == "gpt-6.2-astra"
-    assert config.DEFAULT_LIGHT_MODEL == "gpt-6.2-astra"
+    assert config.DEFAULT_LIGHT_MODEL == "gpt-6.2-sol"
     assert config.DEFAULT_EMBEDDING_MODEL == "text-embedding-3-small"
     source = Path(config.__file__).read_text(encoding="utf-8")
-    assert re.search(r'_env_str\("S2S_LLM_REASONING_EFFORT", "max"\)', source)
+    assert re.search(r'_env_str\("S2S_LLM_REASONING_EFFORT", "high"\)', source)
+
+
+MODEL_VARIABLES = (
+    "S2S_DESCRIPTOR_MODEL",
+    "S2S_DESCRIPTION_VALIDATOR_MODEL",
+    "S2S_EXTRACTOR_MODEL",
+    "S2S_BASIS_MODEL",
+    "S2S_INSTANTIATION_MODEL",
+    "S2S_CONFIGURATION_MODEL",
+    "S2S_FIXER_MODEL",
+    "S2S_EMBEDDING_MODEL",
+    "S2S_LLM_REASONING_EFFORT",
+)
+
+
+def test_the_fork_table_under_the_defaults(monkeypatch):
+    """With no model or effort variable set and no .env file, the fork's seven roles run on
+    two ids: four on gpt-6.2-astra and three on gpt-6.2-sol, at effort high (Haochen's table
+    of 5 December 2026). The module is loaded afresh under its own name, so the imported
+    ``config`` stays as it is."""
+    import importlib.util
+    from pathlib import Path
+
+    for name in MODEL_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    # load_dotenv reads no file
+    monkeypatch.setattr(Path, "is_file", lambda self: False)
+    spec = importlib.util.spec_from_file_location(
+        "_config_under_the_defaults", config.__file__
+    )
+    fresh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fresh)
+    assert fresh.model_table() == {
+        "descriptor": "gpt-6.2-astra",
+        "description_validator": "gpt-6.2-sol",
+        "extractor": "gpt-6.2-astra",
+        "basis": "gpt-6.2-sol",
+        "instantiation": "gpt-6.2-sol",
+        "configuration": "gpt-6.2-astra",
+        "fixer": "gpt-6.2-astra",
+        "embeddings": "text-embedding-3-small",
+    }
+    assert fresh.LLM_REASONING_EFFORT == "high"
 
 
 def test_default_caps_and_timeout_fit_reasoning_effort_max():

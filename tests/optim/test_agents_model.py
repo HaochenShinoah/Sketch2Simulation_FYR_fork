@@ -1,7 +1,9 @@
 """The model of every agent (amendment 17; RULES.md, section 3, rules 10 and 14): the fork's
 model layer, ``sketch2sim/llm.py``, treats ``gpt-6.2-astra`` as it treated ``gpt-6-astra``,
 on each of its paths (the Responses API with and without background mode, and the Chat
-API). A fake client only: no model is called, and no key is used or sent."""
+API). Since Haochen's table of 5 December 2026 (amendment 185) three of the fork's roles
+run on ``gpt-6.2-sol``, and the layer treats it the same way. A fake client only: no model
+is called, and no key is used or sent."""
 
 from __future__ import annotations
 
@@ -12,6 +14,7 @@ import pytest
 from sketch2sim import config, llm
 
 NEW, OLD = "gpt-6.2-astra", "gpt-6-astra"
+SOL = "gpt-6.2-sol"  # the fork's basis, instantiation and description validator (amendment 185)
 SCHEMA = {
     "type": "object",
     "properties": {"ok": {"type": "boolean"}},
@@ -100,22 +103,38 @@ PATHS = [("responses", False), ("responses", True), ("chat", False)]
 def test_the_model_layer_treats_gpt_6_2_astra_as_gpt_6_astra(
     monkeypatch, api, background, settings
 ):
+    _treated_as_gpt_6_astra(monkeypatch, api, background, settings, NEW)
+
+
+@pytest.mark.parametrize(
+    ("api", "background"), PATHS, ids=["responses", "responses-background", "chat"]
+)
+@pytest.mark.parametrize(
+    "settings", SETTINGS, ids=["high-32000", "medium-16000", "defaults"]
+)
+def test_the_model_layer_treats_gpt_6_2_sol_as_gpt_6_astra(
+    monkeypatch, api, background, settings
+):
+    _treated_as_gpt_6_astra(monkeypatch, api, background, settings, SOL)
+
+
+def _treated_as_gpt_6_astra(monkeypatch, api, background, settings, new_id):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-key")
     monkeypatch.setattr(config, "OPENAI_API_MODE", api)
     monkeypatch.setattr(config, "LLM_BACKGROUND", background)
     monkeypatch.setattr(config, "LLM_POLL_INTERVAL", 0.0)
     monkeypatch.setattr(config, "OPENAI_STORE", False)
-    assert llm.is_reasoning_model(NEW) is llm.is_reasoning_model(OLD) is True
+    assert llm.is_reasoning_model(new_id) is llm.is_reasoning_model(OLD) is True
     clients, results = {}, {}
-    for model in (OLD, NEW):
+    for model in (OLD, new_id):
         llm.reset_client()
         client = clients[model] = FakeClient()
         monkeypatch.setattr(llm, "get_client", lambda client=client: client)
         results[model] = llm.complete(model, "SYSTEM", "USER", **settings)
     llm.reset_client()
-    old, new = clients[OLD], clients[NEW]
+    old, new = clients[OLD], clients[new_id]
     assert len(old.requests) == len(new.requests) == 1  # one request each, no retry
-    assert (old.requests[0]["model"], new.requests[0]["model"]) == (OLD, NEW)
+    assert (old.requests[0]["model"], new.requests[0]["model"]) == (OLD, new_id)
     # the same request but the model's id: the same effort, cap, schema, background mode
     # and omitted parameters
     same = {k: v for k, v in old.requests[0].items() if k != "model"}
@@ -123,5 +142,5 @@ def test_the_model_layer_treats_gpt_6_2_astra_as_gpt_6_astra(
     assert (len(old.polls), old.deleted) == (len(new.polls), new.deleted)
     assert bool(new.polls) is background  # background mode polls; the others do not
     for name in ("text", "api", "stripped_params", "omitted_params", "finish"):
-        assert getattr(results[OLD], name) == getattr(results[NEW], name), name
-    assert results[NEW].model == NEW and results[NEW].text == ANSWER
+        assert getattr(results[OLD], name) == getattr(results[new_id], name), name
+    assert results[new_id].model == new_id and results[new_id].text == ANSWER
