@@ -301,7 +301,7 @@ def test_the_source_of_the_counts_by_amendment_162(tmp_path, change, source, why
         assert len(older) == 1 and "F1 wrote no delivery in the last invocation" in older[0]
         # amendment 165, 165.6, item 2: no point of a file that the run does not vouch for; one line says why
         assert t.front == [] and f["verified_front_points"] == 0
-        assert older[0].startswith("pareto_front.json stands in the folder with 14 point(s) and is not shown or counted: ")
+        assert older[0].startswith("pareto_front.json stands in the folder and is not read, shown or counted: ")
         assert f["front_not_shown"] == older[0]
 
 
@@ -409,7 +409,7 @@ def test_a_summary_in_no_known_form_gives_no_counts_and_says_so(tmp_path, form, 
     f = t.facts
     assert f["front_counts"] is None and f["front_counts_source"] == "none"
     assert f["front_counts_reason"] == f"the summary is in no known form: {what}"
-    named = [note for note in t.notes if "is not shown or counted" in note]
+    named = [note for note in t.notes if "is not read, shown or counted" in note]
     assert len(named) == 1 and what in named[0] and "may be older" not in named[0]
     assert t.front == [] and f["front_points"] == 0 and f["front_not_shown"] == named[0]
     assert not any("F1 wrote no delivery" in note for note in t.notes)
@@ -457,7 +457,8 @@ def test_within_epsilon_is_read_as_it_stands_through_the_front_table(tmp_path):
 
 def test_a_summary_older_than_the_front_file_is_noted(tmp_path):
     """Amendment 162, 162.3, item 4 (c): a note where the summary's ``front.verified_points``
-    differs from the number of points of ``pareto_front.json``; none where they agree."""
+    differs from the number of points of ``pareto_front.json``; none where they agree, and none
+    where the file is hidden, as it is then not read (amendment 169, 169.3, item 2 (a) and (b))."""
     folder = s.write_run(tmp_path, "cs_try_19")
     assert not any("front.verified_points" in note for note in lr.load_run(folder).notes)
     path = _search_of(folder) / "paper_summary.json"
@@ -468,13 +469,13 @@ def test_a_summary_older_than_the_front_file_is_noted(tmp_path):
     n = t.facts["front_points"]
     differ = [note for note in t.notes if f"front.verified_points is {n + 1}" in note and f"holds {n} point(s)" in note]
     assert len(differ) == 1 and "the summary may be older than the file" in differ[0]
-    # where F1 wrote no delivery, 4.10 lets verified_points be above 0: the note does not call the summary older
+    # where F1 wrote no delivery, the file is hidden and not read: no note sets verified_points against it,
+    # and only the one line of 165.6 names the file (amendment 169, 169.3, item 2 (a) and (b))
     data["front"]["counts"] = None
     path.write_text(json.dumps(data), encoding="utf-8")
     t = lr.load_run(folder)
-    differ = [note for note in t.notes if f"front.verified_points is {n + 1}" in note]
-    assert len(differ) == 1 and "the summary may be older" not in differ[0]
-    assert "F1 wrote no delivery in the last invocation" in differ[0] and "4.10" in differ[0]
+    assert not any("front.verified_points" in note for note in t.notes)
+    assert [note for note in t.notes if "pareto_front.json" in note] == [t.facts["front_not_shown"]]
     assert t.facts["front_counts_source"] == "none" and t.front == []
 
 
@@ -486,8 +487,47 @@ def test_the_print_names_a_front_file_that_is_not_shown(tmp_path, capsys):
     text = capsys.readouterr().out
     assert "delivered epsilon-front 0 point(s) (counts: none)" in text
     shown = [line for line in text.splitlines() if "stands in the folder" in line]
-    assert len(shown) == 1 and shown[0].startswith("note: pareto_front.json stands in the folder with 14 point(s)")
+    assert len(shown) == 1 and shown[0].startswith("note: pareto_front.json stands in the folder and is not read")
     assert "F1 wrote no delivery in the last invocation: front.counts is null" in shown[0]
+
+
+def test_a_front_file_that_will_be_hidden_is_not_read(tmp_path):
+    """Amendment 169, 169.3, item 2 (a): the source of the counts is decided before
+    ``pareto_front.json`` is parsed, and a file that will be hidden is never parsed, so an old
+    file that is a JSON list stops nothing; a shown file that is no object is refused with a
+    ``LoadError`` (which ``results_index`` puts into that run's row only)."""
+    folder = s.without_delivery(s.write_run(tmp_path, "cs_try_24"))
+    (_search_of(folder) / "pareto_front.json").write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+    t = lr.load_run(folder)
+    assert t.front == [] and t.facts["front_counts_source"] == "none" and t.facts["front_points"] == 0
+    assert t.facts["front_not_shown"].startswith(
+        "pareto_front.json stands in the folder and is not read, shown or counted: F1 wrote no delivery"
+    )
+    shown = _with_front(s.write_run(tmp_path, "cs_try_25"), "no summary")
+    (_search_of(shown) / "pareto_front.json").write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+    with pytest.raises(lr.LoadError, match="pareto_front.json is not an object"):
+        lr.load_run(shown)
+
+
+def test_a_hidden_front_file_leaves_no_note_of_its_points(tmp_path):
+    """Amendment 169, 169.3, item 2 (b): where the file is hidden, no note of ``_front``
+    (``points not verified: ...``) names it; only the one line of 165.6 does."""
+    folder = s.write_run(tmp_path, "cs_try_26")
+    path = _search_of(folder) / "pareto_front.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["points"][0]["verified"] = False
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert any("points not verified" in note for note in lr.load_run(folder).notes)
+    t = lr.load_run(s.without_delivery(folder))
+    assert [note for note in t.notes if "pareto_front.json" in note] == [t.facts["front_not_shown"]]
+
+
+def test_a3s_choice_is_a_dash_when_the_front_is_hidden(tmp_path):
+    """Amendment 169, 169.3, item 2 (e), RULED: A3's ``recommended_eval_id`` names a point of
+    the front, so it is shown as ``-`` when the front is hidden."""
+    folder = s.write_run(tmp_path, "cs_try_27", agents=True)
+    assert isinstance(lr.load_run(folder).facts["a3_recommended_eval_id"], int)
+    assert lr.load_run(s.without_delivery(folder)).facts["a3_recommended_eval_id"] == "-"
 
 
 def test_a3s_choice_is_read_from_its_answer(tmp_path):
