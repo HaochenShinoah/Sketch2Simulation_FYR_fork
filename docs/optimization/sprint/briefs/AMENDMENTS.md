@@ -9249,3 +9249,38 @@ Written by the advising session on machine A. Sources: C-R's top line at c572487
 ### 142.5 For Haochen
 
 Nothing new to decide. The questions of 140.7 and 141 stand: the rows of `FREEZE.md` for version 3 of the two cs4 sheets and for Oracle 3's workbook, and the one copy from machine B when he is back.
+
+## 143. Saturday 5 December, 01:49: THE USAGE OF MACHINE A'S ACCOUNT IS NEAR ITS LIMIT AND MACHINE A MAY FALL SILENT FOR SOME HOURS; ORDERS FOR MACHINE B THAT NEED NO FURTHER WORD: AFTER ITS TWO RUNS AND THE POOL PUSH, THE REHEARSAL SEARCH OF THE SECTION ON THE BASE OF RUN (a), THEN THE REHEARSAL SEARCH OF THE WHOLE CASE, EACH WITH THE DRILL AFTER THE FIRST ROW OF THE INITIAL DESIGN AS A TRIAL; THE RULING ON A3'S FALLBACK AND ON THE DRILL IS NOT YET MADE
+
+Written by the advising session on machine A. Sources: the app's usage card at about 01:47 UTC (96 per cent of the week for machine A's account, about 9 points an hour, not reset); A-S1's note at b9a3d18b (its exact line for the section's search, section "THE EXACT LINE (131.3, item (b))", and its line for the whole case's search, the line with `--reactions`); A-S1's report of about 01:30 UTC; amendments 137 (137.4), 139, 140, 141 and 142. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 143.1 Machine A
+
+1. THE USAGE of machine A's account read 96 per cent at about 01:47 UTC and rises about 9 points an hour; Haochen has not reset it and is most likely asleep. At about 02:10 to 02:30 UTC every session on machine A may stop until he resets it: the advising session, A-S1, A-S2, A-S3, B-S2, R-S1, P-S1, K-S1, K-S2 and W-S1. Machines B and C are on other accounts and work on. An amendment of mine after this one means that machine A is back.
+2. WHAT STANDS WHILE MACHINE A IS SILENT: every order of amendments 140 to 142 and of this one. No session on machine B or C waits for a message from machine A for anything that this amendment or 142 opens. Nothing here opens a run of record, a merge, a tag or a change of a page.
+3. NOT YET RULED: A3's fallback and the drill's place (142.4). My readers were still reading when this was written. The trial of 143.2 gives the ruling its evidence and is not the ruling.
+
+### 143.2 Machine B: two rehearsal searches after the runs of 140.3, with no further word
+
+1. THE ORDER ON MACHINE B: (a) run (a) and run (b) of 140.3 from c21c332, as they run now; (b) the pool push with its tests (140.1; `CALL_LIMIT` 55, `CALLS_PER_PART` 48), in the first window after run (b); (c) THE SECTION'S REHEARSAL SEARCH, item 2; (d) THE WHOLE CASE'S REHEARSAL SEARCH, item 3. B-S1 keeps its helpers' pytest hold as it does for every HYSYS run.
+2. THE SECTION'S REHEARSAL SEARCH, on machine B, by B-S1, from c21c332 detached (`RULES.md`, section 6, "Running another stream's code": nothing edited, the commit and the output of `git status` in the record):
+   - (a) ONLY IF run (a) ended with exit 0 and its base is accepted and searchable. If not, B-S1 reports and goes on with item 3 where its condition holds.
+   - (b) THE LINE is A-S1's exact line for the section's search (its note at b9a3d18b, the section named above), with machine B's paths: `--base` the base folder of run (a); `--workbook` the section's workbook of c21c332 in the code folder (version 3, the one that run (a) recorded); a new run folder; machine B's marker file; every other flag and every environment variable as in that line (`--solve-budget 220 --morris-r 4 --backbone-evals 24`, `--agents on --live-llm --verify-front --try-of-record`, the cards off, `--deadline-min 730`), and `--crash-drill-after K` as (c) has it. The dry run is the same line with `--dry-run`, first.
+   - (c) K, A TRIAL OF A-S1'S PROPOSAL: K is the last screening row that the dry run's plan prints (its Morris end) plus 1, so that the crash row is the second row of the initial design. If the start refuses a K that differs from its dry run's, B-S1 makes a second dry run with that K and then starts; it states what it did.
+   - (d) AFTER THE SEARCH: the record check with `--chain-run` on run (a)'s folder, from the same code, its output kept. KNOWN BEFORE THE START AND NO FAULT: the check of item 6 still wants the crash row in the middle third of the budget, so its first line fails with the drill at K; the line "record" fails on the missing rows of `FREEZE.md` for version 3 (140.2); "chain record" and "audit" fail by construction where they did before. Everything else is read as it comes.
+   - (e) THE REPORT, in B-S1's top line and note: the dry run's plan (the variables' count, the Morris end, K); the start and end times and the exit code; the rows by phase; the stop rule; whether the drill fired, at which row, with the restart and A4's answer and its source; any natural crash beside it; A2's and A3's source and tries; F1's points; every line of the record check that fails; the level. Byte copies of the small result files beside the note with their SHA-256 list, as for the one line.
+3. THE WHOLE CASE'S REHEARSAL SEARCH, on machine B, after item 2:
+   - (a) ON run (b)'s base, ONLY IF run (b) ended with exit 0, its base is accepted and searchable, and B-S1's reading of `beds_off_band` (137.4) finds no entry past the band's limit. If run (b) gives no such base, this search is not run tonight. I read the byte copies of that base when machine A is back, before anything is concluded from the search.
+   - (b) THE LINE is A-S1's line for the whole case's search (its note at b9a3d18b, the section "135.3, item 5: THE WHOLE CASE'S SEARCH FROM A CHAIN BASE", the line with `--reactions`), with machine B's paths, the workbook and the reactions sheet that run (b) recorded (version 3, from c21c332), a new run folder, machine B's marker, and K by the rule of item 2 (c) from its own dry run. Its deadline as that line has it.
+   - (c) The record check and the report as in item 2 (d) and (e).
+4. ONE SECOND TRY of a dry run or a start is allowed after a fault of the typed line alone (a path or a flag), stated in the note. After a fault of the run itself (a refusal by a check, an exit other than 0, an agent's fallback) there is no second try: B-S1 reports and goes on with the next item.
+5. THESE ARE DEVELOPMENT RUNS: no run of record, no gate. They are the first searches on a base built from version 3 of the sheets, so they are also what condition (f) of 140.2 asks for the section: B-S1 states whether the base row and every later row carry the three numbers.
+6. A FAULT OF THE CONNECTION TO THE MODEL may come again (142.4): the harness of c21c332 does not wait between tries. If an agent takes its fallback after connection errors, B-S1 states the times and the error class; that search stays as it ended.
+
+### 143.3 Machine C
+
+Amendment 142, 142.2 stands as written: the entry of `tests/optim/test_run_case.py` on c21c332 (it runs since 01:47 UTC), C-R's calls with the cards on from c21c332 behind it, then the full round on the newest named build, which is c21c332 unless a later amendment names another.
+
+### 143.4 For Haochen
+
+The usage of machine A's account must be reset before machine A can go on; nothing else is new. The questions of 140.7 stand.
