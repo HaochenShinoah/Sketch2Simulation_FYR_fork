@@ -386,9 +386,12 @@ Files written into the run folder:
                            for each provenance text and citation of the sheet files; a hit is
                            named by the line's id, or by the file and key, never by its value.
                            Hits in the drawing reader's answer and in the fork's script are
-                           listed apart from hits in a prompt; one there whose text the
-                           drawing prints (under the source sheet's drawing.printed) is
-                           marked "printed on the drawing". The result line (the last line
+                           listed apart from hits in a prompt, and so are hits in the cause
+                           of an error that a line of llm_calls.jsonl names (key
+                           error_cause, which the model never sees; amendment 146, 146.4,
+                           item 4); one there whose text the drawing prints (under the
+                           source sheet's drawing.printed) is marked
+                           "printed on the drawing". The result line (the last line
                            that begins with "result: ") rests on the hits marked neither so
                            nor "also a value of the sheet". The handbook's cards (the page,
                            section 6, item 5; 121.4, item 5): a card block runs from its
@@ -1834,6 +1837,12 @@ READER_AGENT = "reader"
 (sketch2sim/optim/spec_loop/values_agent.py, READER). Its record is
 agents/reader_<call_id>.json; each of its tries is a line of agents/llm_calls.jsonl."""
 
+ERROR_CAUSE = "error_cause"
+"""The key of a try's line of llm_calls.jsonl that holds the class and the shortened text of
+the cause of the error that ended the try, or null (amendment 146, 146.4, item 2: the harness's
+wait after a connection error). The model never sees it, so the prompt audit reads its strings
+apart from the prompts, as it reads the reader's validation_errors (146.4, item 4)."""
+
 CARD_FOLDER = Path("sketch2sim") / "optim" / "agents"
 """Where the handbook tool's module and the card files lie in the chain's tree (the page
 briefs/HANDBOOK_RAG_2026-12-04.md, sections 2 and 3)."""
@@ -2132,7 +2141,10 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     21A.6, item 8, from REVIEW_C R12): of its record agents/reader_<call_id>.json the answer
     of ``_reader_strings`` ("<file>, answer"; the rest is "<file>, prompts"), of a
     llm_calls.jsonl the problems of the reader's tries, key validation_errors ("<file>, the
-    reader's problems"). Every other string is a prompt."""
+    reader's problems"). The cause of an error that a line of a llm_calls.jsonl names, key
+    error_cause, which the model never sees, is a part of its own, apart, for every agent
+    ("<file>, the errors' causes"; amendment 146, 146.4, item 4). Every other string is a
+    prompt."""
     rel = path.relative_to(folder).as_posix()
     text = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix not in (".json", ".jsonl"):
@@ -2141,6 +2153,7 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     split = False
     prompts: list[str] = []
     answer: list[str] = []
+    causes: list[str] = []
     for chunk in text.splitlines() if path.suffix == ".jsonl" else [text]:
         try:
             data = json.loads(chunk)
@@ -2148,6 +2161,9 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
             prompts.append(chunk)
             continue
         reader = isinstance(data, Mapping) and data.get("agent") == READER_AGENT
+        if path.suffix == ".jsonl" and isinstance(data, Mapping) and ERROR_CAUSE in data:
+            causes += _not_hashes(_strings(data[ERROR_CAUSE]))
+            data = {key: value for key, value in data.items() if key != ERROR_CAUSE}
         if reader and record and isinstance(data.get("transcript"), Mapping):
             split = True
             asked, answered = _reader_strings(data["transcript"])
@@ -2163,6 +2179,8 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     parts = [(rel, "\n".join(prompts), False)]
     if answer:
         parts.append((f"{rel}, the reader's problems", "\n".join(answer), True))
+    if causes:
+        parts.append((f"{rel}, the errors' causes", "\n".join(causes), True))
     return parts
 
 
@@ -2258,6 +2276,10 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         f"marked \"{PRINTED_MARK}\": a number in a form that a number of a text under the source sheet's",
         "drawing.printed takes in the unit printed after it, or a text inside such a text. A hit in a prompt is",
         "never so marked, also in the reader's own prompt. The result rests on the hits marked neither way.",
+        "Amendment 146, 146.4, item 4: the cause of an error that a line of llm_calls.jsonl names (key error_cause,",
+        "the class and the shortened text of the cause) is never sent to the model, so its strings are read apart from",
+        "the prompts, as a part of their own (\"<file>, the errors' causes\"), and their hits are reported apart and",
+        "marked as those in the reader's answer are.",
         "The handbook page (briefs/HANDBOOK_RAG_2026-12-04.md), section 6, item 5, and amendment 121, 121.4, item 5:",
         "a card block is the text of a searched part from a first line (BLOCK_HEADING or RELATED_HEADING) to the next",
         f"last line (BLOCK_END), as {HANDBOOK_MODULE.as_posix()} of the chain's tree names these lines; they are read",

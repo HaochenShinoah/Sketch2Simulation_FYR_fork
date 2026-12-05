@@ -1833,6 +1833,38 @@ def test_the_problems_of_the_readers_tries_in_llm_calls_jsonl_are_part_of_its_an
     assert _result(lines) == "result: HITS, listed above"
 
 
+def test_the_cause_of_an_error_in_llm_calls_jsonl_is_read_apart_from_the_prompts(tmp_path):
+    """Amendment 146, 146.4, item 4: the key error_cause of a try's line in agents/llm_calls.jsonl
+    (the class and the shortened text of an error's cause, as the harness writes it on a try that
+    ended llm_error, or null) never reaches the model, so it is read apart from the prompts, for
+    every agent, the reader too, as the reader's problems are: a hit there is listed apart, marked
+    as those are, and counts unless marked. Every other string of the line is still a prompt;
+    error_cause null adds nothing."""
+    tries = [
+        {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+         "error_cause": {"class": "ConnectError", "text": "made-up refusal at port 41"}},
+        {"call_id": "c1", "agent": "A3", "try": 2, "outcome": "llm_error", "wait_before_s": 120.0, "error_class": "APIConnectionError", "error_cause": None},
+        {"call_id": "r1", "agent": "reader", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+         "error_cause": {"class": "ReadTimeout", "text": "a made-up wait of 3500 ms"}},
+        {"call_id": "b1", "agent": "builder", "try": 1, "outcome": "rejected", "validation_errors": ["p9: the value 3500 does not equal answer 'a1'"]},
+    ]
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("z9", "comparison only", 41, "kW")), {"agents/llm_calls.jsonl": "".join(json.dumps(one) + "\n" for one in tries)})
+    assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1"]
+    assert _block(lines, APART) == [
+        "  x_flow: agents/llm_calls.jsonl, the errors' causes: 1 (printed on the drawing)",
+        "  z9: agents/llm_calls.jsonl, the errors' causes: 1",
+    ]
+    assert "hits not also a value of the sheet and not printed on the drawing: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_the_audit_names_the_errors_causes_among_the_parts_read_apart(tmp_path):
+    lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/llm_calls.jsonl": json.dumps({"call_id": "c1", "agent": "A3", "try": 1}) + "\n"})
+    said = [line for line in lines if line.startswith("Amendment 146, 146.4, item 4: ")]
+    assert said and "error_cause" in said[0]
+    assert f"{APART}0" in lines
+
+
 def test_a_number_that_the_drawing_prints_for_another_line_marks_the_hit_too(tmp_path):
     lines = _audit_files(tmp_path, _drawn_sheet(_line("z5", "comparison only", 2.5, "kW")), {"agents/reader_r1.json": _reader('{"values": [{"place": "V9", "text": "2.5 bar g"}]}')})
     assert _block(lines, APART) == ["  z5: agents/reader_r1.json, answer: 1 (printed on the drawing)"]
