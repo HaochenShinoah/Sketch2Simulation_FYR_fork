@@ -10229,3 +10229,46 @@ Written by the advising session on machine A. Sources: A-S1's message of about 0
 2. Machine C's full round on 566dcaf (the suite runner's note): 12084 passed, 123 failed, 6 skipped, 6 errors, from 08:02:00 to 09:04:04 UTC. Against its last full round, on bb68bf2, nothing is new, gone or changed.
 3. P-S1 pushed its change for 165.6 (8dd28e8). It enters the next build with cfe25d3.
 4. No BUILD REQUEST of A-S1's stands yet (09:36 UTC). The next amendment names the build.
+
+## 167. Saturday 5 December, 09:42: BUILD ced449f IS NAMED (c03f414 WITH A-S1'S FIX OF THE STOP OF 165.2: THE PLAN'S UNITS ARE FOLDED ONTO THE D0 UNITS; ALSO P-S1'S ROW T28 WITH ITS CHANGE OF 165.6, AND C-R'S CHANGED AID AND `run_case.py`), WITH ITS ROW IN `PARTS.md`; MACHINES C AND B START THEIR DRY RUNS AND SEARCHES OF THE WHOLE CASE FROM IT; WHAT EACH TOP LINE MUST SAY; FOUR POINTS STAY OPEN FOR A-S1
+
+Written by the advising session on machine A. Sources: the build's output in `C:\work\wt_int_gen`; A-S1's note at 9e3f401; my own reading of the diff of f4c9401 (read only); amendments 165 and 166. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 167.1 The build
+
+1. BUILD ced449f, committed at 09:40:45 UTC and pushed to `sprint/int-gen-1`. It is c03f414 with:
+   (a) A-S1's f4c9401, the fix of 165.3 (`run_search.py` and `tests/optim/test_run_search.py` only);
+   (b) P-S1's cfe25d3 (162.3: row T28) and 8dd28e8 (165.6);
+   (c) C-R's 523d07f (160.3 and 160.2: the prompt audit aid and `run_case.py`, with their tests);
+   (d) notes of A-S1, B-S1, C-R and P-S1, and dec7 4afc180 (amendments 164 to 166).
+   B-S2's branch is skipped on purpose (166.2, item 5).
+2. THE CHECKS: 496 Python files compiled in memory, no failure; no conflict marker; 97 files changed against c03f414, 17 of them under `sketch2sim`, `tools` and `tests`; no card file, no card instruction file and no watched file changed, so the audit of the handbook page, section 6, item 6, is not owed.
+3. WHAT A-S1'S FIX DOES (`run_search.fold_screening_units`, `run_search.bed_variables_of`). Each unit of the manifest is put on its one row of the cost table: the row of the D0 unit of its id, or the row of the D0 unit whose `objects` name it. The plan then holds that D0 unit once, and every energy stream keeps its key. Where nothing folds, the plan comes back as it came. The launcher stops with exit 2 and names the units in three cases: a unit of the manifest is on no row or on two rows; a folded row is sized from a duty, a power or a stage count; a bed variable is priced by no plug-flow row. It prints one line for each fold, and one line that names every row of the table that no unit of the manifest names.
+4. A-S1'S TESTS (its note): the 9 new tests failed first on c03f414's code, two of them with machine C's very stop; then 457 passed in five test files on machine A. On C-R's byte copies of the records of machine C's base, the fold puts the three objects on the reactor's row, leaves no row out and keeps every energy key; both bed variables write that row.
+5. MY READING of the diff before this naming, against 165.3, item 3, and 166.1, item 3. Holding: the fold reads only the D0 record's keys; the stops for a unit on no row or on two rows; the plan comes back unchanged where nothing folds; the fold's lines are printed and no key enters a record; no file but the two changes. A D0 unit that stands in the manifest both by its id and by its objects is folded and priced once; it is not refused.
+6. OPEN, because my message of 09:19 UTC reached A-S1 after its push. FOR A-S1, as a second commit with a BUILD REQUEST, for the build of the second merge; none of the four holds the searches:
+   (a) 166.1, item 3 (c): a priced row that no unit of the manifest names is named in a line today, not refused;
+   (b) 166.1, item 3 (e): the check without HYSYS that the base serves every stream that a costed row reads;
+   (c) 166.1, item 3 (b): a utility under a folded object's name;
+   (d) the further tests of point 7 of that message.
+7. Two reviewers and a verifier of mine read f4c9401 from now on (read only). If they find a fault that spoils a search's result, I stop the searches by an amendment.
+8. FOR P-S1: count the no-cs4 audit on ced449f.
+
+### 167.2 For C-R and the suite runner
+
+1. 165.4, items 2 and 3, hold: the same line once more from ced449f, in the fresh folder, on `runs\c_cs4_2\base`, with `--cards a1`. First the dry run. If the launcher reaches the end of its dry run, the search starts at once.
+2. THE TOP LINE SAYS AT ONCE: what A1 did (as 164.2, item 2); the fold's lines, word for word; the search's start time.
+3. IF A LINE NAMES A PRICED ROW that no unit of the manifest names: do not start the search. Write the line into the top line and wait for my word.
+4. IF THE SEARCH STOPS WITHIN ITS FIRST ROWS with an error of the cost engine or of a stream read (166.1, item 3 (e)): copy the error's text and `run_manifest.json` beside the note at once, and start nothing.
+5. THE SUITE RUNNER: no line while the search runs. A full round on ced449f is not owed; it is owed on the build of the second merge.
+
+### 167.3 For B-S1
+
+1. 165.5, item 2, holds: the dry run and the search of the whole case from ced449f, on the base of your one line from c03f414 (the folder ending in `_one_20261205T0925Z`), with A1's cards off, everything else as 164.3 says. No second quick line: against c03f414 the launcher changes by A-S1's fix alone, whose tests ran on machine A. It is a step, so the base may come from the build before.
+2. YOUR TOP LINE says the same three things as 167.2, item 2, and 167.2, items 3 and 4, hold for machine B too.
+3. Your one line from c03f414 (ended at 09:33:30 UTC with exit 0, level L2, accepted and searchable, by your note) is a started chain run: put its proposed row and the six byte copies of 163.1, item 5, into your note.
+
+### 167.4 Records
+
+1. Both searches should start by about 10:00 UTC and end at about 16:00 UTC. The two differ only in A1's cards (164.3, item 1), from one build.
+2. Machine A's account stood at 83 per cent of the week at 09:38 UTC.
