@@ -1,9 +1,10 @@
 """Tests of tools/sprint/prompt_audit_aid.py, the aid of the reading of a chain run's prompt audit
 (amendment 150, 150.3, items 1 and 2; 150.4, item 1 (c); amendment 151, 151.1; amendment 160,
-160.3, items 3 and 4), on a made-up run folder and a made-up git repository: its classes by code,
-its masked contexts, its check against the audit's own hit lines, its line that compares the two
-audits, its two outputs, its refusals, and that it writes nothing into the run folder. Every
-number, text and file here is made up."""
+160.3, items 3 and 4; amendment 169, 169.2, item 2), on a made-up run folder and a made-up git
+repository: its classes by code, its masked contexts, its check against the audit's own hit
+lines, its line that compares the two audits, its two outputs (in the counts alone, an audit's
+lines of a known form only and the files that hold fixed text), its refusals and errors, and
+that it writes nothing into the run folder. Every number, text and file here is made up."""
 
 from __future__ import annotations
 
@@ -407,21 +408,47 @@ def test_no_file_but_those_under_sketch2sim_with_the_suffix_py_md_or_txt_is_sear
 def test_counts_only_prints_the_counts_and_no_line_id_part_name_context_or_path(tmp_path):
     """160.3, item 4 (b): --counts-only prints the head, the table by digits, place and class,
     the counts by class and by digits and the number of distinct contexts to read; no line id,
-    no part name, no context, no path. Its counts are those of the full output."""
+    no part name, no context, and no path but those of the files of the chain's tree that hold
+    fixed text, each with its count of matches, in its last lines (169.2, item 2 (c)). Its
+    counts are those of the full output."""
     setup = _setup(tmp_path)
     assert _run(setup) == 0
     full = _out(setup)
     assert _run(setup, "--counts-only") == 0
     counts = _out(setup)
-    text = "\n".join(counts)
     assert "the run's kind (run_case_command.json): development; the output: counts only" in counts
     assert _table(counts) == _table(full) and _table(counts)
     for start in ("by class: ", "by digits: ", "distinct contexts to read: "):
         assert [line for line in counts if line.startswith(start)] == [line for line in full if line.startswith(start)]
-    assert counts[-1] == "distinct contexts to read: 5"
+    at = counts.index("distinct contexts to read: 5")
+    assert counts[at + 1:] == [f"{aid.HELD_TITLE}: 1: file | matches", "  sketch2sim/made_up_prompts.py | 1"]
     assert not [line for line in counts if line.startswith("run folder: ")]
+    text = "\n".join(counts[:at + 1])
     for word in ("z9", "z8", "values[1]", "card_id mc1", "card mc1", "agents/", "fork/", "sketch2sim/made_up", "<<", "##"):
         assert word not in text, word
+
+
+def test_the_counts_alone_give_the_matches_of_fixed_text_by_the_file_that_holds_their_line(tmp_path):
+    """169.2, item 2 (c): in the counts alone the aid prints each file of the chain's tree that
+    holds the line of a match of fixed text, by its path, with the count of those matches, the
+    list coming from the search itself; the same files and counts as the full output's list,
+    and no line or context of them."""
+    cooler = "Each made-up cooler is sized for 41 kW or less, as a rule."
+    heater = "Each made-up heater is sized for 41 kW or less, as a rule."
+    setup = _setup(
+        tmp_path,
+        tree={"sketch2sim/made_up_guide.md": f"# Made-up guide\n\n    {cooler}\n{heater}\n"},
+        files={"agents/builder_b1.json": _builder(f"{PROMPT}\n{cooler}\n\n\n\n{heater}")},
+    )
+    assert _run(setup) == 0
+    full = _out(setup)
+    assert _run(setup, "--counts-only") == 0
+    counts = _out(setup)
+    at = counts.index(f"{aid.HELD_TITLE}: 2: file | matches")
+    assert counts[at + 1:] == ["  sketch2sim/made_up_guide.md | 2", "  sketch2sim/made_up_prompts.py | 1"]
+    named = next(k for k, line in enumerate(full) if line.startswith("the distinct files named for the fixed-text contexts above"))
+    assert [" | ".join(line.split(" | ")[0::2]) for line in full[named + 1:]] == counts[at + 1:]
+    assert "sized for" not in "\n".join(counts)
 
 
 def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypatch):
@@ -432,7 +459,8 @@ def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypat
     assert _run(setup) == 0
     counts = _out(setup)
     assert "the run's kind (run_case_command.json): test; the output: counts only" in counts
-    assert not [line for line in counts if "<<" in line] and counts[-1].startswith("distinct contexts to read: ")
+    assert not [line for line in counts if "<<" in line] and counts[-3].startswith("distinct contexts to read: ")
+    assert counts[-2:] == [f"{aid.HELD_TITLE}: 1: file | matches", "  sketch2sim/made_up_prompts.py | 1"]
     assert _run(setup, "--full") == 0
     full = _out(setup)
     assert "the run's kind (run_case_command.json): test; the output: full" in full
@@ -546,12 +574,14 @@ def test_the_head_says_what_the_aid_prints(tmp_path):
     assert len(after) == len(starts) and all(line.startswith(start) for line, start in zip(after, starts)), after
     assert _run(setup, "--counts-only") == 0
     counts = _out(setup)
-    assert counts[1].startswith("what it prints: counts only (160.3, item 4 (b)): ")
-    assert counts[1].endswith("no line id, no part name, no context, no path")
+    assert counts[1].startswith("what it prints: counts only (160.3, item 4 (b); 169.2, item 2): ")
+    assert "the matches of fixed text by the file of the chain's tree that holds their line" in counts[1]
+    assert counts[1].endswith("no line id, no part name, no context, and no path but those files'")
     assert counts[counts.index("table: digits | place | class | matches") - 1] == ""
     assert [line for line in counts[counts.index("table: digits | place | class | matches"):] if not line.startswith("  ")] == [
         "table: digits | place | class | matches",
         *(line for line in full if line.startswith(("by class: ", "by digits: ", "distinct contexts to read: "))),
+        f"{aid.HELD_TITLE}: 1: file | matches",
     ]
 
 
@@ -647,6 +677,39 @@ def test_one_line_compares_the_runs_prompt_audit_with_this_builds_heading_by_hea
     assert [line for line in _out(setup) if line.startswith(COMPARED)] == [COMPARED + "; ".join(f"{heading}: equal" for heading in headings)]
 
 
+def test_the_counts_alone_show_an_audits_line_only_in_a_known_form_and_count_the_others(tmp_path):
+    """169.2, item 2 (a): in the counts alone a line of an audit is shown only where it is a
+    heading of the audit with its count, that heading on no other line, or one of its result
+    lines; every other line is counted as a line of another form and never shown, also in the
+    line that compares the two audits. Here two made-up ids of hit lines hold a line separator:
+    the first leaves a line with a made-up value, the second a second line of the heading "hits"
+    with a made-up count. The full output of a development run shows the lines as they stand."""
+    separator = " "
+    audit = "\n".join([
+        "made-up audit of an older build",
+        "hits: 9",
+        "hits in a prompt: 2",
+        f"  made-up{separator}id of 0.0350 kW: agents/builder_b1.json: 1",
+        f"  made-up{separator}hits: 4321{separator}id: agents/builder_b1.json: 1",
+        "result: HITS, listed above",
+    ]) + "\n"
+    setup = _setup(tmp_path, files={"prompt_audit.txt": audit})
+    assert _run(setup, "--counts-only") == 0
+    counts = _out(setup)
+    at = counts.index(f"the run's prompt_audit.txt: sha256 {_sha(setup['run'] / 'prompt_audit.txt')}; its lines that count:")
+    assert counts[at + 1:at + 4] == ["  hits in a prompt: 2", "  result: HITS, listed above", "  lines of another form: 4"]
+    said = [line for line in counts if line.startswith(COMPARED)]
+    assert len(said) == 1 and counts[counts.index(said[0]) - 1] == "  lines of another form: 0"
+    assert said[0].startswith(f"{COMPARED}hits: not equal (the run's absent, this build's 8); hits in a prompt: not equal (the run's 2, this build's 6); ")
+    assert said[0].endswith("; result: equal; lines of another form: not equal (the run's 4, this build's 0)")
+    text = "\n".join(counts)
+    for words in ("0.0350", "id of", "hits: 4321", "agents/", "made-up"):
+        assert words not in text, words
+    assert _run(setup) == 0
+    full = _out(setup)
+    assert "  id of 0.0350 kW: agents/builder_b1.json: 1" in full and "  hits: 4321" in full
+
+
 # ---------------------------------------------------------------- the classes that this order keeps (160.3, item 4 (g))
 
 
@@ -703,4 +766,55 @@ def test_a_commit_that_the_repository_does_not_hold_is_refused(tmp_path):
     record["commit"] = "0" * 40
     (setup["run"] / "run_case_command.json").write_text(json.dumps(record), encoding="utf-8")
     assert _run(setup) == 2
+    assert not setup["out"].exists()
+
+
+def test_until_the_output_is_known_to_be_full_a_refusal_names_a_file_by_its_label_and_an_error_shows_its_class_alone(
+    tmp_path, monkeypatch, capsys
+):
+    """169.2, item 2 (b): with --counts-only a refusal names a file by its label alone (a made-up
+    source sheet that is no readable JSON; a made-up answers file that cannot be read), and an
+    error that the aid does not expect (a made-up file of the run folder that cannot be read) is
+    shown by its class alone (exit 1); nothing is written. The full output of a development run
+    names the file by its path, and lets the error rise."""
+    setup = _setup(tmp_path / "sheet")
+    setup["source"].write_bytes(b"\xff made-up bytes of no JSON")
+    record_path = setup["run"] / "run_case_command.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    record["inputs"]["source sheet"]["sha256"] = _sha(setup["source"])
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    assert _run(setup, "--counts-only") == 2
+    assert capsys.readouterr().err == "refused: the file 'source sheet' is not a readable JSON file (UnicodeDecodeError)\n"
+    assert _run(setup) == 2
+    assert str(setup["source"]) in capsys.readouterr().err
+    assert not setup["out"].exists()
+
+    setup = _setup(tmp_path / "answers")
+    read_bytes = Path.read_bytes
+
+    def unreadable_answers(path):
+        if path.name == "answers.json":
+            raise PermissionError(13, "Permission denied", str(path))
+        return read_bytes(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", unreadable_answers)
+        assert _run(setup, "--counts-only") == 2
+    assert capsys.readouterr().err == "refused: the file 'answers' cannot be read (PermissionError)\n"
+    assert not setup["out"].exists()
+
+    setup = _setup(tmp_path / "run file")
+    read_text = Path.read_text
+
+    def unreadable_record(path, *args, **kwargs):
+        if path.name == "builder_b1.json" and path.parent.name == "agents":
+            raise PermissionError(13, "Permission denied", str(path))
+        return read_text(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", unreadable_record)
+        assert _run(setup, "--counts-only") == 1
+        assert capsys.readouterr().err == "failed: PermissionError\n"
+        with pytest.raises(PermissionError):
+            _run(setup)
     assert not setup["out"].exists()
