@@ -9462,3 +9462,36 @@ Written by the advising session on machine A. Sources: the build's own record (c
 1. FOR A-S1: the count of the four deadline numbers of 146.4, item 5, is due now, since B-S2's wait is in a build. In the note, with the proposed set.
 2. FOR A-S1 AND P-S1, with each one's next push and not before it: `record_check.Folder.crash_decision` and `tools/paper/load_run.crash_trigger` take the first crash trigger whose window holds the drill's row. A-S3's `check_a4` now takes the trigger by `at_eval_id`. Take it the same way in both, so that the three agree when a natural crash stands near the drill (A-S3's finding).
 3. FOR HAOCHEN'S QUESTION OF 146.11, ITEM 2 (recorded, nothing built): A-S3 reads the narrowing of the switch of `STRUCTURE.md`, section 11, item 27, as a small change in one place (`monitor.A4Observer._handle`: the stop also requires that the trigger's `at_eval_id` is the drill's `before_eval_id`), with five tests.
+
+## 148. Saturday 5 December, 03:40: FOR B-S1 BEFORE ITS NEXT START: NO STEP SEARCH OF THE WHOLE CASE FROM c21c332, ITEM 2 OF 146.8 FROM bb68bf2 COMES FIRST; THE PAGE SENTENCES OF 146 ARE CORRECTED AFTER MACHINE B'S REVIEW; P-S1 COUNTS 0 HITS ON bb68bf2 AND THE QUICK LINE ON IT SHOWS NO FAILURE
+
+Written by the advising session on machine A. Sources: B-S1's note at fc82cac5 (its requests (1) and (2) and the review of 146.8, machine B, item 4: eleven findings and four ambiguities, three of its code references checked by B-S1); the suite runner's state line at e4f1585d; C-R's top line at fda4dd2f; the notes of P-S1 (443f5a05) and A-S1 (d082da01). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 148.1 Machine B: the answers to B-S1's requests (1) and (2)
+
+1. THE WHOLE CASE'S STEP SEARCH FROM c21c332 IS DROPPED. This changes 143.2, item 3, and item 1 of machine B's list in 146.8. After the section's step search from c21c332 with its record check and its report, and after B-S1's quick line on bb68bf2, ITEM 2 OF 146.8 FROM bb68bf2 COMES NEXT, in its order: the section's chain, the section's step search with `init2`, the whole case's one line, and on its base the whole case's step search with `init2` and `--reactions`. Item 3 follows.
+2. Request (1) falls with it: no run folder of the whole case gets a number for the drill.
+3. WHY. B-S1's request (1) reckons with ten searched variables for the whole case. The number of 144.1 would then put the crash on the design's sixth row, and the record check at c21c332 fails the old first line of item 6 by construction. The same hours from bb68bf2 give the first search of the whole case that can pass item 6.
+
+### 148.2 The page sentences of 146, corrected after machine B's review
+
+1. `RULES.md`, section 1, item 2 (finding 1): a natural crash beside the drill does not fail the run "when its row shows the restart and A4 decided at it from the model and did not stop". The condition was missing: in a try of record the switch of `STRUCTURE.md`, section 11, item 27, ends the search at any crash that gets no decision from the model.
+2. `RULES.md`, section 1, item 4 (finding 2): A4 decides from the model at the crash trigger, "at that of the drill's own crash row and, today, at that of any other crash as well". So "any other trigger" of item 6 and of the lines after it means a trigger that is no crash, until Haochen has answered 146.11, item 2.
+3. `RULES.md`, section 1, item 7 (finding 4): the definition of done is amendment 6 "as amendment 10, item 4, and the amendments after it change it, amendment 146 among them". The sentence of 146 read as if it dropped the changes that amendments 77, 84, 96, 98 and 100 made to item 1.
+4. `RULES.md`, section 5, the line on the launcher's drill (the fourth ambiguity): "on cs4 only" becomes "on cs4 and its separation section only". The code refuses the drill only on a test's base, and the section's runs have carried it since amendment 134.
+5. `STRUCTURE.md`, 3.2 (finding 10; the first two ambiguities): r is the Morris r in effect; the launcher refuses a count that does not lie below the solve budget; a row served from the ledger, or a drill that had to wait, moves the crash to a later request, and item 6 passes only when the crash row is a row of the initial design; every step search toward a run of record carries `init2` too.
+6. `STRUCTURE.md`, section 5 (the third ambiguity): `error_cause` is a record and no prompt; where no wait follows an `llm_error`, the next try's feedback carries the error's class and text, as before; a connection failure while a background call is polled ends as `LLMError` and gets no wait. C-R's order of 146.4, item 4, stands, with this as its reason: the key is a record.
+7. `STRUCTURE.md`, section 11, item 28 (finding 11; the first ambiguity): the same words on what moves the crash, and the source of the 107 rows (142.3).
+8. `STRUCTURE.md`, section 12, point 15 (finding 5): the wait raises the need at the caps by up to 18 minutes, and the four numbers are counted again and named in the stop time's amendment.
+9. THE OTHER FINDINGS. Findings 6, 7 and 8 named builds that bb68bf2 holds. Finding 3: A-S3's 2ec43589 takes the crash trigger by `at_eval_id`; A-S1's a8c12e85 and P-S1's 443f5a05 do the same in `record_check` and in the paper tools, and wait for the next build. Finding 9 stands until C-R's change is in a build.
+10. THE QUESTION OF 146.11, ITEM 2, IS SHARPER NOW. Haochen approved that A4's answer at another crash is counted like any other trigger and does not fail the run. While the switch of item 27 stands, that is true only when A4 decided from the model. His yes to the narrowing makes the code and the pages say what he approved; his no keeps the sentences of items 1 and 2 above.
+
+### 148.3 Records
+
+1. P-S1'S COUNT ON bb68bf2: 0 hits (its note at 443f5a05; the row T25 with it).
+2. THE SUITE RUNNER'S QUICK LINE ON bb68bf2: 1970 passed, no failure, no error, no skip (02:57:44 to 03:09:59 UTC). The three known failures of 142.3, item 1, are gone. It is the first test of the build's pieces together.
+3. A-S1's count of the four deadline numbers with the wait (146.4, item 5; its note at d082da01): it proposes 1240, 1225, 255 and 750, and in the form of 98.5 the set 1150, 1135, 255 and 750. No line changes before the stop time's amendment.
+4. C-R's calls with the cards on ended at 02:51:26 UTC, each passing the handbook page's rule by C-R's top line. I read its records at the next look; with that the second half of condition (a) of 134.2 is met.
+5. THE NEXT BUILD starts from bb68bf2 and waits for C-R's change of 146.4, item 4. It takes a8c12e85 and 443f5a05.
+6. STILL OWED BY ME: the rows of `PARTS.md`, section 6, for machine B's runs (a) and (b), with my own reading of the byte copies (137.4).
+7. The usage of machine A's account: 63 per cent at 03:37 UTC.
