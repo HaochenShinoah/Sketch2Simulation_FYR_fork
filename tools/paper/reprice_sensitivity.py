@@ -196,7 +196,10 @@ def reprice(
         raise RepriceError("--draws is at least 1")
     front = [p for p in tables.front if p["verified"]]
     if not front:
-        raise RepriceError(f"{tables.facts['run_name']}: no point of a delivered epsilon-front to check")
+        hidden = tables.facts.get("front_not_shown")  # amendment 165, 165.6, item 2
+        raise RepriceError(
+            f"{tables.facts['run_name']}: no point of a delivered epsilon-front to check" + (f" ({hidden})" if hidden else "")
+        )
     cands, notes = candidates_of(tables)
     index = {c.eval_id: i for i, c in enumerate(cands)}
     reachable = [p for p in front if p["eval_id"] in index]

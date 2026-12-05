@@ -48,10 +48,13 @@ when ``pareto_front.json`` exists and there is no ``paper_summary.json``, or
 ``none``, with the fact null, in every other case: where the summary says that F1 wrote
 no delivery in the last invocation (``front`` null, ``front.counts`` null,
 ``front.verification`` null, the status ``search_incomplete``) a ``pareto_front.json``
-in the folder may be older, and a note says so; where the summary is in no known form
-(not an object, no key ``front``, a ``front`` or ``front.counts`` of another type, no
-status) that file is not counted either, and a note says so; ``front_counts_reason``
-gives the reason in each case. The summary's ``front_size`` (the fact ``front_size_summary``) is another
+in the folder may be older; where the summary is in no known form (not an object, no
+key ``front``, a ``front`` or ``front.counts`` of another type, no status) the run does
+not vouch for that file either. In both cases no point of that file is shown or counted
+(the table ``front`` is empty, so the index cell, the front figure and the reprice
+report show none), and one line, the fact ``front_not_shown`` (also a note), says that
+it stands in the folder and why (amendment 165, 165.6; ``front_not_shown_points`` is
+its number of points); ``front_counts_reason`` gives the reason in each case. The summary's ``front_size`` (the fact ``front_size_summary``) is another
 count, the plain front of the search rows on their search values (157.1, item 5): the
 size of the delivered front is ``front_points``, and a note says when the summary's
 ``front.verified_points`` differs from it (162.3, item 4).
@@ -793,8 +796,9 @@ def _counts_of(
     from a build before 157.3). ``none`` in every other case: then the summary says that F1
     wrote no delivery in the last invocation (``front`` null, ``front.counts`` null,
     ``front.verification`` null, or the status ``search_incomplete``), and a
-    ``pareto_front.json`` in the folder may be older, which a note says; or the summary is in
-    no known form (``_no_delivery``), and a note says that such a file is not counted.
+    ``pareto_front.json`` in the folder may be older; or the summary is in no known form
+    (``_no_delivery``). ``load_run`` then shows no point of such a file, and one line says
+    that it stands in the folder and why (amendment 165, 165.6, item 2).
     ``summary_file`` is the parsed ``paper_summary.json`` (None when there is none, as
     ``has_summary`` says); ``rows`` is None when the ledger file is absent."""
     if search is None:  # _folders finds a search folder by its ledger
@@ -817,13 +821,9 @@ def _counts_of(
         and block.get("verification") not in ("", "search_incomplete")
     ):
         why = f"the summary has no front.counts (a build before amendment 157, 157.3; status {block['verification']})"
-    else:
+    else:  # the caller shows no point of such a file, and one line says why (amendment 165, 165.6)
         shown, what = _no_delivery(summary_file, block)
-        why = f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}"
-        if delivered:
-            older = "may be older and " if shown else ""
-            notes.append(f"{PAPER_SUMMARY}: {why}; the {FRONT_FILE} in the folder {older}is not counted")
-        return None, "none", why
+        return None, "none", f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}"
     if not delivered:
         if failed:
             notes.append(f"{failed}; there is no {FRONT_FILE}, so no counts are made")
@@ -1268,6 +1268,18 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
             f"{PAPER_SUMMARY}: front.verified_points is {told}, while {FRONT_FILE} holds {len(tables.front)} "
             f"point(s) ({why_differ}; amendment 162, 162.3, item 4)"
         )
+    front_not_shown = front_not_shown_points = None
+    if counts_source == "none" and front_data is not None:
+        # amendment 165, 165.6, item 2: no point of a pareto_front.json that the run does not vouch for; its
+        # points are shown only where the counts come from the summary or may be computed from that file
+        older = "; the file may be older than that invocation" if str(counts_reason).startswith(NO_DELIVERY) else ""
+        front_not_shown_points = len(tables.front)
+        front_not_shown = (
+            f"{FRONT_FILE} stands in the folder with {front_not_shown_points} point(s) and is not shown or counted: "
+            f"{counts_reason}{older} (amendment 165, 165.6)"
+        )
+        notes.append(front_not_shown)
+        tables.front = []
     phases = Counter(e["phase"] for e in search_rows)
     record_check = folder / RECORD_CHECK
     llm_calls = folder / AGENTS_DIR / CALL_LOG
@@ -1309,6 +1321,8 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "front_counts": counts,
         "front_counts_source": counts_source,
         "front_counts_reason": counts_reason,
+        "front_not_shown": front_not_shown,
+        "front_not_shown_points": front_not_shown_points,
         "flag_counts": dict(flag_counts),
         "flagged_rows": flagged_rows,
         "sizing_failed": sum(1 for e in search_rows if e["failure_class"] == SIZING_FAILED),

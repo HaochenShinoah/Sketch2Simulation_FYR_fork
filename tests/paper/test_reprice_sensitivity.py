@@ -112,6 +112,14 @@ def test_runs_without_a_front_or_with_bad_settings_are_refused(tmp_path):
         rp.reprice(lr.load_run(engine), draws=0)
 
 
+def test_a_front_file_that_the_run_does_not_vouch_for_is_not_repriced(tmp_path):
+    """Amendment 165, 165.6, item 2: the reprice report shows no point of a
+    ``pareto_front.json`` that the summary does not vouch for; the refusal says why."""
+    folder = s.without_delivery(s.write_run(tmp_path, "cs_engine_9"))
+    with pytest.raises(rp.RepriceError, match="pareto_front.json stands in the folder with 14 point"):
+        rp.reprice(lr.load_run(folder))
+
+
 def test_a_front_point_without_items_is_named_not_repriced(tmp_path):
     folder = s.write_run(tmp_path, "cs_engine_1")
     t = lr.load_run(folder)

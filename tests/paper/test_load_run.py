@@ -281,21 +281,28 @@ def test_the_source_of_the_counts_by_amendment_162(tmp_path, change, source, why
     when ``front.counts`` holds an error, or when ``front`` holds a status other than
     ``search_incomplete`` and no key ``counts`` (a build before 157.3); where the summary says
     that F1 delivered nothing, a ``pareto_front.json`` in the folder may be older: no counts,
-    the source ``none`` and a note. One case per parameter."""
+    the source ``none``, no point of that file shown, and one line that says so (amendment
+    165, 165.6). One case per parameter."""
     t = lr.load_run(_with_front(s.write_run(tmp_path, "cs_try_17"), change))
     f = t.facts
-    assert f["front_counts_source"] == source and f["front_points"] > 0
+    assert f["front_counts_source"] == source and (f["front_points"] > 0) == (source != "none")
     older = [note for note in t.notes if "may be older" in note]
     if source == "summary":
         assert f["front_counts"] == {"strict_front_points": 99} and f["front_counts_reason"] is None
+        assert f["front_not_shown"] is None and t.front
     elif source == "computed":
         assert f["front_counts"]["strict_front_points"] == f["front_points"] and not older
         assert why in f["front_counts_reason"]
+        assert f["front_not_shown"] is None and t.front
     else:
         assert f["front_counts"] is None
         assert f["front_counts_reason"].startswith("F1 wrote no delivery in the last invocation")
         assert why in f["front_counts_reason"]
         assert len(older) == 1 and "F1 wrote no delivery in the last invocation" in older[0]
+        # amendment 165, 165.6, item 2: no point of a file that the run does not vouch for; one line says why
+        assert t.front == [] and f["verified_front_points"] == 0
+        assert older[0].startswith("pareto_front.json stands in the folder with 14 point(s) and is not shown or counted: ")
+        assert f["front_not_shown"] == older[0]
 
 
 def test_the_small_rules_of_amendment_162_are_those_of_the_writer():
@@ -382,7 +389,8 @@ def test_without_an_epsilon_or_a_ledger_the_counts_say_so(tmp_path):
 def test_a_summary_in_no_known_form_gives_no_counts_and_says_so(tmp_path, form, what):
     """Amendment 162, 162.3, item 2: outside the cases that it names, no count is made; a
     summary in no known form is named as such (not as a run where F1 delivered nothing), and
-    the ``pareto_front.json`` in the folder is not counted, which a note says."""
+    the ``pareto_front.json`` in the folder is not shown or counted, which one line says
+    (amendment 165, 165.6)."""
     folder = s.write_run(tmp_path, "cs_try_20")
     path = _search_of(folder) / "paper_summary.json"
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -399,10 +407,11 @@ def test_a_summary_in_no_known_form_gives_no_counts_and_says_so(tmp_path, form, 
     path.write_text(json.dumps(new), encoding="utf-8")
     t = lr.load_run(folder)
     f = t.facts
-    assert f["front_counts"] is None and f["front_counts_source"] == "none" and f["front_points"] > 0
+    assert f["front_counts"] is None and f["front_counts_source"] == "none"
     assert f["front_counts_reason"] == f"the summary is in no known form: {what}"
-    named = [note for note in t.notes if "is not counted" in note]
+    named = [note for note in t.notes if "is not shown or counted" in note]
     assert len(named) == 1 and what in named[0] and "may be older" not in named[0]
+    assert t.front == [] and f["front_points"] == 0 and f["front_not_shown"] == named[0]
     assert not any("F1 wrote no delivery" in note for note in t.notes)
 
 
@@ -415,6 +424,7 @@ def test_a_failed_count_without_a_front_file_says_that_nothing_is_counted(tmp_pa
     f = t.facts
     assert f["front_counts"] is None and f["front_counts_source"] == "none"
     assert f["front_counts_reason"] == "the summary's count failed (ValueError: made-up); no pareto_front.json"
+    assert f["front_not_shown"] is None
     assert not any("computed here" in note for note in t.notes)
     assert any("holds an error (ValueError: made-up); there is no pareto_front.json" in note for note in t.notes)
 
@@ -465,7 +475,19 @@ def test_a_summary_older_than_the_front_file_is_noted(tmp_path):
     differ = [note for note in t.notes if f"front.verified_points is {n + 1}" in note]
     assert len(differ) == 1 and "the summary may be older" not in differ[0]
     assert "F1 wrote no delivery in the last invocation" in differ[0] and "4.10" in differ[0]
-    assert t.facts["front_counts_source"] == "none"
+    assert t.facts["front_counts_source"] == "none" and t.front == []
+
+
+def test_the_print_names_a_front_file_that_is_not_shown(tmp_path, capsys):
+    """Amendment 165, 165.6, item 2: the print of ``load_run`` shows no point of a
+    ``pareto_front.json`` that the run does not vouch for, and one line says why."""
+    folder = s.without_delivery(s.write_run(tmp_path, "cs_try_23"))
+    assert lr.main([str(folder), "--out", str(tmp_path / "tables")]) == 0
+    text = capsys.readouterr().out
+    assert "delivered epsilon-front 0 point(s) (counts: none)" in text
+    shown = [line for line in text.splitlines() if "stands in the folder" in line]
+    assert len(shown) == 1 and shown[0].startswith("note: pareto_front.json stands in the folder with 14 point(s)")
+    assert "F1 wrote no delivery in the last invocation: front.counts is null" in shown[0]
 
 
 def test_a3s_choice_is_read_from_its_answer(tmp_path):

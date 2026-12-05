@@ -134,6 +134,18 @@ def _front_ids(lines: list[dict[str, Any]]) -> list[int]:
     return sorted(ids)
 
 
+def without_delivery(folder: Path) -> Path:
+    """The run's summary as F1 leaves it when it delivered nothing in its last invocation
+    (``front.counts`` null, ``STRUCTURE.md`` 4.10); the folder's ``pareto_front.json`` stays,
+    as an earlier invocation may have left it (amendment 165, 165.6, item 2)."""
+    search = next(p for p in (folder / "search").iterdir() if p.is_dir())
+    path = search / "paper_summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["front"]["counts"] = None
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return folder
+
+
 def write_run(
     root: Path,
     name: str,

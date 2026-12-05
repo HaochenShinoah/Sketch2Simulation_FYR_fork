@@ -207,6 +207,22 @@ def test_the_check_commands_record_and_every_commit_are_shown(tmp_path):
     assert any("2 commits" in n for n in row.notes)
 
 
+def test_a_front_file_that_the_run_does_not_vouch_for_is_not_shown(tmp_path):
+    """Amendment 165, 165.6, item 2: where the summary shows that F1 delivered nothing, the
+    index cell shows no point of the ``pareto_front.json`` in the folder, and the line under
+    the table says that the file stands there and is not shown, and why."""
+    row = ri.index_row(s.without_delivery(s.write_run(tmp_path, "cs_min_9")))
+    assert row.front == "0" and row.front_counts_source == "none" and not row.level.startswith("L4")
+    text = ri.markdown([row])
+    assert (
+        "cs_min_9: none (F1 wrote no delivery in the last invocation: front.counts is null); pareto_front.json "
+        "stands in the folder with 14 point(s) and is not shown" in text
+    )
+    # one line: the note of load_run is not repeated under Notes (the legend says only "it stands in the folder")
+    assert text.count("pareto_front.json stands in the folder") == 1
+    assert "such a file is not shown" in text
+
+
 def test_the_front_cell_legend_and_the_line_of_the_sources(tmp_path):
     """Amendment 162, 162.3, item 4: (a) the cell "epsilon-front (delivered)" is the number of
     points of ``pareto_front.json``; (b) the legend explains "(N unknown)" and the dash, and

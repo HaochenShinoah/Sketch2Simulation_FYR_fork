@@ -191,3 +191,17 @@ def test_a_recorded_frame_whose_file_is_lost_is_still_checked_against_frame(tmp_
     s.write_frame(other, {"capex_MUSD": 9.0, "opex_MUSD_y": 9.0, "co2e_kg_t": 9.0})
     assert fg.main([str(a), "--out", str(tmp_path / "f3"), "--frame", str(other)]) == 2
     assert "cannot share this figure" in capsys.readouterr().err
+
+
+def test_a_front_file_that_the_run_does_not_vouch_for_draws_no_front(tmp_path, capsys):
+    """Amendment 165, 165.6, item 2: no front figure from a ``pareto_front.json`` that the
+    summary does not vouch for; one line says that it stands in the folder and why."""
+    folder = s.without_delivery(s.write_run(tmp_path, "cs_engine_9"))
+    out = tmp_path / "figures"
+    assert fg.main([str(folder), "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "no point of a delivered epsilon-front; no front views" in printed
+    shown = [line for line in printed.splitlines() if "stands in the folder" in line]
+    assert len(shown) == 1 and "pareto_front.json stands in the folder with 14 point(s) and is not shown" in shown[0]
+    assert not list(out.glob("front_*"))
+

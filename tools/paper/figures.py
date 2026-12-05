@@ -377,6 +377,8 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
     verified = [p for p in tables.front if p["verified"] and _complete(p)]
     if not verified:
         output.notes.append(f"{name}: no point of a delivered epsilon-front; no front views")
+        if tables.facts.get("front_not_shown"):  # amendment 165, 165.6, item 2
+            output.notes.append(f"{name}: {tables.facts['front_not_shown']}")
         return
     ids = {p["eval_id"] for p in verified}
     context = [
