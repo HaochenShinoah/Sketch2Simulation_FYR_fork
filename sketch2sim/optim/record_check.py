@@ -467,22 +467,28 @@ class Folder:
         return self.cached("events", lambda: _lines(self.search / self.events_file))
 
     def crash_decision(self) -> tuple[Mapping[str, Any] | None, str]:
-        """A4's decision at the crash trigger of the drill: the trigger of kind ``crash``
-        whose rows hold the drill's next eval id, and its decision line."""
+        """A4's decision at the crash trigger of the drill: the one trigger of kind ``crash``
+        whose ``at_eval_id`` is the drill line's ``before_eval_id``, and its decision line. The
+        trigger is found by its row, as A-S3's ``check_a4`` finds it, since the window of a later
+        crash's trigger can hold the drill's row too (amendment 147, 147.3, item 2)."""
         drills = [e for e in self.events if e.get("event") == "crash_drill"]
         if len(drills) != 1:
             return None, f"{len(drills)} crash_drill lines, not one"
         row = drills[0].get("before_eval_id")
-        triggers = [
-            e
+        if isinstance(row, bool) or not isinstance(row, int):  # True would match row 1
+            return None, f"the crash_drill line's before_eval_id is {row!r}, not a whole number"
+        triggers = {
+            e.get("trigger_id")
             for e in self.events
             if e.get("event") == "trigger"
             and e.get("kind") == "crash"
-            and (row in (e.get("eval_ids") or []) or e.get("at_eval_id") == row)
-        ]
+            and e.get("at_eval_id") == row
+        }
         if not triggers:
-            return None, f"no crash trigger holds the drill's row {row}"
-        tid = triggers[0].get("trigger_id")
+            return None, f"no crash trigger at the drill's row {row}"
+        if len(triggers) != 1:
+            return None, f"{len(triggers)} crash triggers at the drill's row {row}, not one"
+        [tid] = triggers
         decisions = [
             e for e in self.events if e.get("event") == "decision" and e.get("trigger_id") == tid
         ]
