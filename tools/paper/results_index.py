@@ -8,7 +8,9 @@ One row per run folder, never fewer: a folder that cannot be read is listed with
 reason. The columns: the folder, the commit (``*`` when the tree was dirty), the arm and
 seed, the budget, the level reached (RULES.md section 2.1), the size of the verified
 front, the outcome, and for an agent-driven run which agents acted from the model,
-with A4's fallbacks and errors at triggers other than the crash (amendment 6, line 10).
+with A4's fallbacks and errors at the other kinds of trigger (amendment 6, line 10), and
+in a column of its own A4's ends that did not come from the model at the crashes other
+than the drill's (amendment 155, 155.3, item 4: such a crash fails no run).
 Below each table, for every run with the agents, the SHA-256 of
 ``agents/llm_calls.jsonl`` and of ``record_check.json`` and what the check says
 (amendment 6, line 11).
@@ -104,6 +106,7 @@ class IndexRow:
     outcome: str = ""
     agents: str = ""
     agents_on: bool = False
+    a4_not_from_model_other_crashes: str = ""
     llm_calls_sha256: str = ""
     record_check_sha256: str = ""
     record_check: str = ""
@@ -256,7 +259,7 @@ def _agents_text(f: Mapping[str, Any]) -> str:
     parts += others
     parts.append(f"A4 {acted.get('A4', 'unknown')}")
     parts.append(
-        f"A4 at other triggers: {f.get('a4_fallbacks_other', 0)} fallback(s), "
+        f"A4 at other kinds of trigger: {f.get('a4_fallbacks_other', 0)} fallback(s), "
         f"{f.get('a4_errors_other', 0)} error(s), {f.get('a4_not_asked_other', 0)} not asked"
     )
     return "; ".join(parts)
@@ -336,6 +339,9 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.outcome = _outcome(f)
         row.agents = _agents_text(f)
         row.agents_on = bool(f.get("agents_on"))
+        row.a4_not_from_model_other_crashes = (
+            str(f.get("a4_not_from_model_other_crashes", 0)) if row.agents_on else "-"
+        )
         row.llm_calls_sha256 = f.get("llm_calls_sha256") or ""
         row.record_check_sha256 = f.get("record_check_sha256") or ""
         row.record_check = _record_check(f.get("record_check"))
@@ -374,13 +380,18 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
         lines += [
             f"## Case `{case}`",
             "",
-            "| run folder | commit | arm | seed | budget | level | verified front | outcome | agents that acted from the model |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "| run folder | commit | arm | seed | budget | level | verified front | outcome | agents that acted from the "
+            "model | A4 not from the model at other crashes |",
+            "|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in mine:
             lines.append(
                 "| " + " | ".join(
-                    _cell(x) for x in (r.folder, r.commit, r.arm, r.seed, r.budget, r.level, r.front, r.outcome, r.agents or "-")
+                    _cell(x)
+                    for x in (
+                        r.folder, r.commit, r.arm, r.seed, r.budget, r.level, r.front, r.outcome, r.agents or "-",
+                        r.a4_not_from_model_other_crashes or "-",
+                    )
                 ) + " |"
             )
         agent_rows = [r for r in mine if r.agents_on]

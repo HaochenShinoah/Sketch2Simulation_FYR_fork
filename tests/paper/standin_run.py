@@ -164,8 +164,9 @@ def write_run(
     A4's events are written; ``a1``/``a2``/``a3`` are ``llm`` or ``fallback``;
     ``a4_crash`` is ``llm``, ``fallback`` or None (the crash trigger not asked);
     ``live`` False writes the tries of a fake caller (``live`` false);
-    ``natural_crash`` adds a crash trigger before the drill's, decided with that
-    source."""
+    ``natural_crash`` adds a crash trigger before the drill's (a crash that HYSYS
+    suffered by itself), decided with that source (``llm`` or ``fallback``) or ended by
+    an ``a4_error`` or a ``not_asked`` (amendment 155, 155.3, item 4)."""
     folder = root / name
     search_id = hashlib.sha256(f"{name}|{arm}|{seed}".encode()).hexdigest()[:16]
     search = folder / "search" / search_id
@@ -559,11 +560,16 @@ def _write_agents(
     a3_call = calls.call("A3", 3, a3)
     events: list[dict[str, Any]] = []
     if natural_crash is not None:  # a crash that happened by itself, before the drill
-        natural_call = calls.call("A4", 6, natural_crash)
-        events += [
-            {"event": "trigger", "kind": "crash", "trigger_id": "t0", "eval_ids": [9], "at_eval_id": 9},
-            {"event": "decision", "kind": "crash", "trigger_id": "t0", "source": natural_crash, "action": "restart", "call_id": natural_call, "fallback_reason": None if natural_crash == "llm" else "rejected_3"},
-        ]
+        events.append({"event": "trigger", "kind": "crash", "trigger_id": "t0", "eval_ids": [9], "at_eval_id": 9})
+        if natural_crash == "not_asked":  # A4 not asked under its caps
+            events.append({"event": "not_asked", "kind": "crash", "trigger_id": "t0", "reason": "call cap"})
+        elif natural_crash == "a4_error":  # A4 failed with an error
+            events.append({"event": "a4_error", "kind": "crash", "trigger_id": "t0", "error_class": "MadeUpError"})
+        else:
+            natural_call = calls.call("A4", 6, natural_crash)
+            events.append(
+                {"event": "decision", "kind": "crash", "trigger_id": "t0", "source": natural_crash, "action": "restart", "call_id": natural_call, "fallback_reason": None if natural_crash == "llm" else "rejected_3"}
+            )
     events += [
         {"event": "crash_drill", "pid": 4242, "started": 1700000000, "before_eval_id": 12, "utc": "2026-12-02T01:00:00Z"},
         {"event": "trigger", "kind": "crash", "trigger_id": "t1", "eval_ids": [12], "at_eval_id": 12, "utc": "2026-12-02T01:00:01Z"},

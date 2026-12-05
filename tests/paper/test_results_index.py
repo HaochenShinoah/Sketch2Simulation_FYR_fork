@@ -21,7 +21,8 @@ def test_an_agent_driven_run_of_record_gets_its_level_outcome_agents_and_hashes(
     assert row.level == "L4*" and row.level_source == "search evidence"
     assert row.outcome == "exit 0: done (solve_budget)"
     assert row.agents.startswith("A1, A2, A3 from the model; A4 model at the crash")
-    assert "A4 at other triggers: 1 fallback(s), 0 error(s), 0 not asked" in row.agents
+    assert "A4 at other kinds of trigger: 1 fallback(s), 0 error(s), 0 not asked" in row.agents
+    assert row.a4_not_from_model_other_crashes == "0"
     assert row.llm_calls_sha256 == hashlib.sha256((folder / "agents" / "llm_calls.jsonl").read_bytes()).hexdigest()
     assert row.record_check_sha256 == hashlib.sha256((folder / "record_check.json").read_bytes()).hexdigest()
     assert row.record_check == "pass"
@@ -30,12 +31,16 @@ def test_an_agent_driven_run_of_record_gets_its_level_outcome_agents_and_hashes(
 
 def test_steps_and_comparison_arms_are_listed_with_what_they_lack(tmp_path):
     off = ri.index_row(s.write_run(tmp_path, "cs_off_1"))
-    assert off.level == "L3*" and off.agents == "agents off"
+    assert off.level == "L3*" and off.agents == "agents off" and off.a4_not_from_model_other_crashes == "-"
     assert any("not L4: no A3 record" in n for n in off.notes)
     random = ri.index_row(s.write_run(tmp_path, "cs_random_1", arm="random"))
     assert random.level == "-" and random.front == "-"
     fell = ri.index_row(s.write_run(tmp_path, "cs_min_2", agents=True, a1="fallback", a4_crash=None))
     assert "A1 fallback (rejected_3)" in fell.agents and "A4 not_asked at the crash" in fell.agents
+    # a crash that HYSYS suffered by itself, not asked: counted in its own column, and the run is done
+    crash = ri.index_row(s.write_run(tmp_path, "cs_min_crash", agents=True, natural_crash="not_asked"))
+    assert crash.a4_not_from_model_other_crashes == "1" and crash.outcome.startswith("exit 0: done")
+    assert "A4 model at the crash" in crash.agents and "0 not asked" in crash.agents
     late = ri.index_row(s.write_run(tmp_path, "cs_min_3", agents=True, exit_code=6))
     assert late.outcome == "exit 6: wall deadline reached (resumable)"
     no_f2 = ri.index_row(s.write_run(tmp_path, "cs_min_4", agents=True, f2=False))
@@ -111,6 +116,7 @@ def test_one_table_per_case_and_the_command_line(tmp_path, capsys):
     assert ri.main(["--from-file", str(listing), "--out", str(out), "--json", str(tmp_path / "index" / "rows.json")]) == 0
     written = out.read_text(encoding="utf-8")
     assert "| cs_min_1 |" in written and "| cs_random_1 |" in written
+    assert "| agents that acted from the model | A4 not from the model at other crashes |" in written
     rows_json = json.loads((tmp_path / "index" / "rows.json").read_text(encoding="utf-8"))
     assert [r["folder"] for r in rows_json["rows"]] == ["cs_min_1", "cs_random_1"]
     assert ri.main([]) == 2

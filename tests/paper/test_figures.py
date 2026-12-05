@@ -116,7 +116,9 @@ def test_the_agent_table_counts_calls_tries_and_fallbacks(four_runs, tmp_path):
     assert rows["A4"]["fallbacks"] == "1" and rows["A4"]["calls"] == "2"
     assert rows["A1"]["acted_from_model"] == "model"
     md = (out / "agent_calls.md").read_text(encoding="utf-8")
-    assert "| cs_engine_1 | model at the crash | 1 | 0 | 0 |" in md
+    # amendment 155, 155.3, item 4: A4's ends not from the model at other crashes in a column of their own
+    assert "| run | A4 at the crash trigger | A4 not from the model at other crashes | A4 fallbacks at other kinds of " in md
+    assert "| cs_engine_1 | model at the crash | 0 | 1 | 0 | 0 |" in md
 
 
 def test_runs_in_different_frames_are_refused(tmp_path, capsys):

@@ -64,6 +64,7 @@ def test_an_engine_run_with_the_agents_reads_into_every_table(tmp_path):
         "A4": "model at the crash",
     }
     assert f["a4_fallbacks_other"] == 1 and f["a4_errors_other"] == 0
+    assert f["a4_not_from_model_other_crashes"] == 0  # no crash but the drill's
     assert f["llm_calls_sha256"] and f["llm_call_tries"] == sum(a["tries"] for a in t.agents)
     assert f["hv_frame_sha256"] and t.frame["margin"] == s.MARGIN
 
@@ -181,12 +182,25 @@ def test_a_relative_frame_path_as_typed_is_found_from_above_the_run_folder(tmp_p
 
 
 def test_a4_at_the_crash_is_the_drills_trigger_not_a_crash_by_itself(tmp_path):
+    """A4 is judged at the drill's crash trigger. Its ends that did not come from the model at a
+    crash other than the drill's (a crash that HYSYS suffered by itself: the fallback, an
+    ``a4_error``, not asked) are counted on their own, apart from the triggers of the other
+    kinds, and fail no run (amendment 155, 155.3, item 4; until then they were lumped with
+    the cluster and base triggers in ``a4_fallbacks_other`` and its two neighbours)."""
     folder = s.write_run(tmp_path, "cs_try_11", agents=True, natural_crash="fallback")
     f = lr.load_run(folder).facts
     assert f["acted_from_model"]["A4"] == "model at the crash"
-    assert f["a4_fallbacks_other"] == 2  # the crash that happened by itself and the cluster
+    assert f["a4_not_from_model_other_crashes"] == 1  # the crash that happened by itself, on its own
+    assert f["a4_fallbacks_other"] == 1  # the cluster alone, no longer lumped with that crash
+    for end in ("a4_error", "not_asked"):
+        f = lr.load_run(s.write_run(tmp_path, f"cs_try_11_{end}", agents=True, natural_crash=end)).facts
+        assert f["acted_from_model"]["A4"] == "model at the crash"
+        assert f["a4_not_from_model_other_crashes"] == 1
+        assert (f["a4_fallbacks_other"], f["a4_errors_other"], f["a4_not_asked_other"]) == (1, 0, 0)
     folder = s.write_run(tmp_path, "cs_try_12", agents=True, natural_crash="llm", a4_crash="fallback")
-    assert lr.load_run(folder).facts["acted_from_model"]["A4"] == "fallback at the crash (rejected_3)"
+    f = lr.load_run(folder).facts
+    assert f["acted_from_model"]["A4"] == "fallback at the crash (rejected_3)"
+    assert f["a4_not_from_model_other_crashes"] == 0  # decided there from the model; the drill's own is not counted
 
 
 def test_the_drills_crash_trigger_is_the_one_at_its_row_as_check_a4_takes_it():
