@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 14, at 14.6 (items 1–13 and 14.1–14.5 done; 7 hints so far) · 2026-12-05 20:28:17 +00:00
+State: Reading 3 · commit 61ca97de · on item 15 (items 1–14 done; 9 hints so far) · 2026-12-05 20:38:52 +00:00
 
 # Prompt reading, machine C
 
@@ -906,7 +906,115 @@ Looked at, not counted: the filler's message is JSON of the slots (id, object, q
 
 Verdict: no hint found
 
-(Item 14 continues: 14.6 to 14.10 not yet read.)
+#### 14.6 sketch2sim\optim\spec_loop\web_values.py
+
+Last commit that changed it: 9e77a9d8
+
+Read: slot_view (158–182); plan_schema (230–253, no descriptions); validate_plan (256–294); plan_prompt (297–310); the plan call (313–349), whose system prompt is web_search.md (item 11); values_schema (669–707); _validate_values (710–720); _cut and _shown (723–752); values_prompt (755–771); the problem texts of _judge (774–809). VALUES_SYSTEM is item 13.
+
+Looked at, not counted: the two messages carry the slots (id, object, quantity, unit, range), the case's `context` and the saved pages; the problem texts are about the answer's form (ids, slots, queries, pages and units). None names a process, a species, a number of a design or an example.
+
+Verdict: no hint found
+
+#### 14.7 sketch2sim\optim\agents\basis_agent.py
+
+Last commit that changed it: 263ae15a
+
+Read: the constants (141–247); the copy of the sheet's stage counts and their basis (880–966); Asks (969–1002); stage_hint (1005–1014); card_queries; system_prompt (1067–1071: basis.md, with basis_cards.md after it when the cards are on, items 1 and 22); user_prompt (1079–1187); answer_schema (1199–1248, no descriptions; the field `cards` from the harness, item 26); check_answer (1866–2136) with its helpers, among them cold_shot_misfit, member_stream_problems, tear_problems, FORM_LIMIT (1286–1290), TWO_SIDES (1426–1434), FEED_RULE (1441–1448) and the feed check's texts (about 1760–1863). The hints keep Reading 2's numbers.
+
+Hint 14.7.1 (reactor form; layout)
+- Text (user_prompt, lines 1144–1148): "- substitutions: one entry for each of these units and for no other: {units}. 'cold_shots' lists the ids of a conversion reactor's inlets that are cold shots, and is empty when none is and for every other unit. 'streams' names the feed, cold shot and product stream ids for a member of several objects, and is null for any other member." It goes with STREAM_ROLES = ("feed", "cold_shot", "product") (line 201) and with three texts of check_answer:
+  - the problem at lines 1949–1952, `f"{where}: with {'the cold shot ' + repr(cold[0]) if cold else 'no cold shot'} the reactor becomes {'two beds' if cold else 'one bed'}, not {member.id!r}"`;
+  - FORM_LIMIT (1286–1290), "the closed list builds a conversion reactor as one adiabatic bed when no inlet is a cold shot, or as two beds with one cold shot between them when the reactor has exactly two inlets and one product; no member builds this form";
+  - the question of the stop reactor_form (2111–2113), "the reactor's form with the cold shots {cold} that the basis agent reads: one adiabatic bed with no cold shot, or two beds with one cold shot between the reactor's two inlets and its one product".
+- Why: the message and the checks know only one form with more than one bed, and it is cs4's reactor as drawn. R-101 has two inlets, the heated feed and the cold recycle gas (stream 7 as recalled), and one product. One cold shot means two beds, and the streams have just three roles: feed, cold shot and product.
+  - A drawing with another shape has no form here. Examples: a reactor with two or more cold shots (a three-bed quench converter), or a side feed that is not a cold shot.
+  - Such a reactor now stops by name (reactor_form) and is no longer pressed into cs4's form. So the hint is weaker than in Reading 2, but the one multi-bed form offered is still cs4's (as with hints 1.1 and 1.2 in basis.md).
+- General wording: "'cold_shots' lists the ids of a reactor's inlets that are cold shots, in their order along the reactor, and is empty when none is; the reactor becomes one bed more than it has cold shots, with each cold shot mixed in between two beds. 'streams' names the role of each stream of a member of several objects." In FORM_LIMIT and the question: "a conversion reactor is built as beds in series, one more than its cold shots; any other side feed stops by name."
+
+Hint 14.7.3 (one column; layout, weak)
+- Text (user_prompt, lines 1172–1180, as written). The line is built from these parts:
+  - `f"- column {column} ({record.types[column]}): {', '.join(parts)}"`;
+  - `", stages_basis"` where the stages are asked;
+  - `", with a reason."`;
+  - `f" The sheet gives {', '.join(given)}; your stages_basis is then {plan.copied.basis!r}."` where the sheet gives a count.
+  - Where the column is not asked, the line is instead `f"- column {column}: not asked; the sheet gives its stages and feed stage."`.
+
+  It goes with answer_schema's column entry, whose unit id takes the one column (line 1236), and with the stop name STOP_COLUMN_COUNT = "column_count" (line 156; I did not read the code that uses it).
+- Why: the message asks about exactly one column, as cs4 has one (T-101, benzene from toluene). A drawing with a train of columns has no line for its second one. The hint is weak: many simple flowsheets also have one column. It is the same one-column layout as hints 1.3, 2.1 and 3.1.
+- General wording: "- columns: for each column of the drawing, {column} ({type}): stages, feed_stage, stages_basis, with a reason.", with one schema entry for each column.
+
+Looked at, not counted:
+- Reading 2's hint 14.7.2 (the stage basis) is resolved.
+  - SHEET_BASIS = "trays" (line 188) now applies only where the sheet's entry states no basis. An entry may state "stage_basis": "trays" or "theoretical".
+  - COUNTED (line 194) names the basis in the message ("the tray section's count", "theoretical stages"). The basis comes from the sheet.
+  - The docstring of SHEET_BASIS names hint 14.7.2.
+- The package line ("- package: the name of one package of the list, with a reason."; the packages come from PACKAGE_ALIASES in d0_driver.py, item 17) is general.
+- The tear rule ("one of the streams that rank first on one of its cycles", "a stream of one of its cycles that can take a Recycle") is general.
+- add_species, TWO_SIDES, FEED_RULE, the feed check's texts and tear_problems' texts are general.
+- The stage range that the checks use (10 to 100) comes from defaults.csv (item 8).
+
+Verdict: 2 hints (14.7.1; 14.7.3, weak)
+
+#### 14.8 sketch2sim\optim\agents\reviewer.py
+
+Last commit that changed it: 263ae15a
+
+Read: the constants (88–128); shown (184–204); check_answer (499–546); SCHEMA (549–568); answer_schema (571–581); system_prompt (584–586); user_prompt (589–623).
+
+Looked at, not counted: the message's template and the problem texts name no process, unit tag, value or example; they are about the answer's form and its ids.
+
+Verdict: no hint found
+
+#### 14.9 sketch2sim\optim\agents\a1_slots.py
+
+Last commit that changed it: 2a1dfc6f
+
+Read whole (1–475) to find its names: the constants (52–85) and slots_for (156–348), which makes A1's slots and their context.
+
+Looked at, not counted:
+- The slots are general:
+  - a heater's or cooler's outlet temperature;
+  - a pump's or compressor's outlet pressure;
+  - a tee's split;
+  - a column's top pressure, its recovery and reflux spec goals, and its stage count;
+  - a bed's volume, with its flow area and void fraction as context.
+- The only numbers are 0, 1, 2 and -32767.
+- The bed-volume slot follows the bed form of hints 1.1 and 14.7.1 and adds nothing to them.
+
+Verdict: no hint found
+
+#### 14.10 sketch2sim\optim\spec_loop\free_rounds.py
+
+Last commit that changed it: 9e77a9d8
+
+Read (I read the file in parts, lines 1–1719, to find these):
+- MENU (line 70), with LOOP_SLOTS, STEPS, CALL_LIMIT (79), HISTORY_SHOWN and FIXED_ORDER.
+- ANSWER_SCHEMA (171–231, no descriptions).
+- The problem texts of Slots.item (362–372), check (703–800) and _column_cap_problem (802–820).
+- ask (823–923), which sends the message: part, pass_test, status, last_result, last_step_result, history, checkpoints, steps, step_params, slots, composition_values_order, splits_values_order, minutes_left, calls_left, menu.
+- remember (1127–1176), which writes the history entries.
+- The pass tests pass_round0, pass_column, pass_column_start, pass_reaction, pass_open_loop and pass_recycle (1434–1570).
+- ERROR_VIEW, BED_VIEW, RECYCLE_VIEW and LINE_VIEW (1575–1616).
+- last_result (1624–1672), _error_view (1679–1694) and _result_view (1697–1711).
+
+Looked at, not counted:
+- The menu (write, call_step, reset, set_cap, stop) and the steps (reaction, column, recycle) are general.
+- CALL_LIMIT (55) was set from runs of "the whole case" (which case is not named). It is a budget of model calls, not a value of a design.
+- The views are lists of keys with no value:
+  - BED_VIEW: name, solved, met, sizing_met, volume_m3, outlet_temperature_C, conversion, search_end, short_of_band, trial_budget;
+  - RECYCLE_VIEW: recycle, state, iterations, max_iterations, others, columns_converged, recycles;
+  - ERROR_VIEW: class, code, problems, text, fatal, case_changed;
+  - LINE_VIEW: seq, slot, object_name, member, value, unit, ok, error, read_back, read_back_ok.
+- The pass tests show flags and counts only (converged, degrees_of_freedom, products_known, final_pair_active, purity_goal_is_sheet, active_pair, start_pair, solved, every_recycle_ignored, writes, failed_seq, refused).
+- The problem texts of check name the action, its slots, the checkpoint and the cap's range, with no number of a design.
+- The docstring of _column_cap_problem names a run "for NG3". A docstring does not reach the model, so I did not judge it.
+
+Verdict: no hint found
+
+Item 14 in all: 2 hints (14.7.1, and the weak 14.7.3), both in basis_agent.py.
+
+Verdict for item 14: 2 hints
 
 ### Reading 3: Not read
 
@@ -915,3 +1023,10 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 5: none outside the list (KEEP_DEFAULT, E4_OFFER and LOG_RATIO come from sketch2sim\optim\engine\config.py, item 27).
 - Item 8 (defaults.csv names, in its source and note columns): case_basis.STAGE_RANGE_MIN and case_basis.STAGE_RANGE_MAX (no path given); the HYSYS registry entries pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put; AMENDMENTS.md (amendments 26, 89, 137; a plan page, not to be read); CALL_LIMIT of sketch2sim\optim\spec_loop\free_rounds.py (not among the parts of free_rounds.py that item 14 names); the loop logs and llm_calls.jsonl of the loops named in CALLS_PER_PART (run folders, not to be read).
 - Item 9 (step_defaults.csv names, in its source and note columns): the HYSYS registry entries pfr.TubeDiameterValue.put, pfr.PressureDropValue.put, pfr.NumberOfSegments.get and .put, recycle.FlowSensitivityValue.get "and its five siblings"; the code recycle_step.cold_seed, recycle_step.recycle_release_deadline, raised_release_deadline, reaction_step _search, _size, _execute_closed_loop (sketch2sim\optim\recycle_step.py and reaction_step.py are on the list only for their problem texts, items 31 and 32); the measured runs that the rows cite (not named; run folders not to be read).
+- Item 14:
+  - sketch2sim\optim\completion_exec.py: FEED_COLLECTION_TYPES (put into the text of basis_agent.py's tear_problems), COLLECTION_PORTS and ENERGY_PORT_TYPES.
+  - completion.PORTS and completion.PHASE_OUTLET_TYPES. sketch2sim\optim\completion.py is on the list only for CLOSED_LIST and Member (item 28).
+  - seam.resolve_package and seam.hysys_stages (no path given).
+  - templates.calls_per_part. sketch2sim\optim\spec_loop\templates.py is on the list only for the names of item 18.
+  - The case's own files answers.json, reactions.json and acceptance.json.
+  - The `context` that the caller of web_values.py passes in.
