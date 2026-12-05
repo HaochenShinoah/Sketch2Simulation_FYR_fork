@@ -1,0 +1,133 @@
+{
+  "format": "a-s3-a4-summary-1",
+  "settings": {
+    "cluster_window": 10,
+    "cluster_threshold": 3,
+    "cooldown_rows": 10,
+    "max_calls": 30,
+    "max_restarts_by_a4": 2,
+    "a4_wall_cap_s": 1000.0,
+    "outcome_window": 10,
+    "try_deadline_s": 120.0,
+    "tries_per_call": 3
+  },
+  "menu_tier": 1,
+  "restart_limit": {
+    "value": 12,
+    "source": "session"
+  },
+  "triggers": {
+    "cluster": 4,
+    "crash": 1
+  },
+  "decisions_by_source": {
+    "llm": 5
+  },
+  "decisions_by_action": {
+    "reset": 1,
+    "continue": 4
+  },
+  "fallbacks": [],
+  "fallbacks_by_kind_and_reason": {},
+  "errors_by_kind": {},
+  "not_asked": {},
+  "not_decided": {},
+  "withheld": {},
+  "applied": {
+    "reset": 1,
+    "continue": 4
+  },
+  "apply_failed": 0,
+  "outcomes": [
+    {
+      "event": "outcome",
+      "trigger_id": "1bf55f42fbe7b6186e7ffecd777a779528615d9dc6d934f1df9605df4081dc63",
+      "kind": "cluster",
+      "action": "reset",
+      "call_id": "20261205T163359Z-6b1413",
+      "before_eval_id": 10,
+      "failures_before": 3,
+      "rows_before": 9,
+      "failures_after": 6,
+      "rows_after": 10,
+      "next_converged_eval_id": 10,
+      "at_end": false,
+      "utc": "2026-12-05T16:39:39.815+00:00"
+    },
+    {
+      "event": "outcome",
+      "trigger_id": "01592845c53f585219db6b8c98e7a56014fb862bd301c9af83ede676153fdaa8",
+      "kind": "crash",
+      "action": "continue",
+      "call_id": "20261205T163939Z-c8a218",
+      "before_eval_id": 20,
+      "failures_before": 6,
+      "rows_before": 10,
+      "failures_after": 2,
+      "rows_after": 10,
+      "next_converged_eval_id": 20,
+      "at_end": false,
+      "utc": "2026-12-05T16:41:51.245+00:00"
+    },
+    {
+      "event": "outcome",
+      "trigger_id": "0cfb16dc5b5624980cc510dc4f06f67948f6486e125990db42eadcbbb0f1028a",
+      "kind": "cluster",
+      "action": "continue",
+      "call_id": "20261205T164255Z-464e31",
+      "before_eval_id": 33,
+      "failures_before": 3,
+      "rows_before": 10,
+      "failures_after": 2,
+      "rows_after": 10,
+      "next_converged_eval_id": 33,
+      "at_end": false,
+      "utc": "2026-12-05T16:46:03.380+00:00"
+    },
+    {
+      "event": "outcome",
+      "trigger_id": "92a6bd6221510c57e51c7c4cd934c0b7f070fb946cfdcdec25b77d1283613844",
+      "kind": "cluster",
+      "action": "continue",
+      "call_id": "20261205T164703Z-c85219",
+      "before_eval_id": 44,
+      "failures_before": 3,
+      "rows_before": 10,
+      "failures_after": 3,
+      "rows_after": 10,
+      "next_converged_eval_id": 44,
+      "at_end": false,
+      "utc": "2026-12-05T16:52:51.678+00:00"
+    },
+    {
+      "event": "outcome",
+      "trigger_id": "ad6ce8228fbacb8ae27d5cc4b4f653c2be95b7d1c9bbfbaf741b9fa0d2e6b2d0",
+      "kind": "cluster",
+      "action": "continue",
+      "call_id": "20261205T165251Z-28bc5f",
+      "before_eval_id": 54,
+      "failures_before": 3,
+      "rows_before": 10,
+      "failures_after": 1,
+      "rows_after": 10,
+      "next_converged_eval_id": 55,
+      "at_end": false,
+      "utc": "2026-12-05T17:11:26.320+00:00"
+    }
+  ],
+  "calls": 5,
+  "a4_wall_s": 68.839,
+  "restarts_by_a4": 0,
+  "restarts_by_g1": 1,
+  "drill": {
+    "event": "crash_drill",
+    "pid": 16900,
+    "started": 134409618439585671,
+    "before_eval_id": 19,
+    "search_rows": 18,
+    "after_rows": 18,
+    "utc": "2026-12-05T16:39:20.536+00:00"
+  },
+  "drill_waiting": null,
+  "problems": []
+}

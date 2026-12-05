@@ -1,0 +1,18 @@
+﻿== B-S1 170.2, item 2 (b) (the factor by request (8): rule; A1's cards on): the start of new_sec_search_b3_20261205T1628Z, 2026-12-05 16:30:40 UTC; build c2b8d98b7031a33c33ee260d675cb524c531a38f, status empty; the stored line 3073fbc81b7a7bb10f77bea7040167759d759dfa8c45953c76f6aa3a2233ad1b; the dry run exit 0, A1 from the model; 147.2, item 2: --crash-drill-after init2, worked out as N = 18 = M + 1 (M = 17); drill after row 18 (the crash row 19); the dry run's launcher record agrees
+request (8) (rule): sobol_factor 10 by the launcher's initial design rule for 3 searched variables, pair subjects 44 of 42; guard 2's line and no warning (the dry run's lines and launcher record)
+launcher started at 16:30:41 UTC, process id 27928
+launcher exit 0 at 19:25:49 UTC
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+markers after: 0
+git status --porcelain of C:\work\wt_b_runs: 0 lines (git exit 0); HEAD c2b8d98b7031a33c33ee260d675cb524c531a38f
