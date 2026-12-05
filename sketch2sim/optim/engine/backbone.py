@@ -128,6 +128,7 @@ class BackboneRun:
     failure_row: Row | None = None
     failure_label: str | None = None
     drift: list[DriftCheck] = field(default_factory=list)
+    skipped_start_eval_ids: list[int] = field(default_factory=list)
 
     @property
     def completed(self) -> bool:
@@ -191,6 +192,8 @@ class BackboneRun:
             else None,
             "least_violating_maxcv": self.least_maxcv[0] if self.least_maxcv else None,
         }
+        if self.skipped_start_eval_ids:
+            event["skipped_start_eval_ids"] = list(self.skipped_start_eval_ids)
         if self.solver_maxcv is not None and not math.isfinite(self.solver_maxcv):
             event.update(
                 solver_maxcv=None, solver_maxcv_nonfinite=str(self.solver_maxcv)
@@ -1181,6 +1184,18 @@ def _solve(
         run.reason = "solver_unsuccessful"
 
 
+def _initial_set_failure(run: BackboneRun) -> bool:
+    """Whether the run ended on a hidden failure inside COBYQA's initial interpolation set:
+    SciPy's first 2n + 1 calls, n the kept variables (as _SolverCalls._unshifted_base takes
+    it). From the run's start SciPy builds the same set in the same order, so E1 would serve
+    a later run from that start the same failed row at the same call."""
+    return (
+        run.reason == "hidden_failure"
+        and run.start_unit is not None
+        and run.objective_calls <= 2 * len(run.start_unit) + 1
+    )
+
+
 def run_backbone(
     evaluate: Evaluate,
     rows: Rows,
@@ -1197,6 +1212,9 @@ def run_backbone(
     Lookups preserve the stored row's origin. Native results and drift evidence stay
     in memory. If E1 spends its global budget, BackboneBudgetSpent.partial preserves
     the current run as well as the returned prefix. Genuine evaluation errors propagate.
+    A run passes over a start from which an earlier run ended on a hidden failure
+    inside COBYQA's initial interpolation set while another eligible start remains;
+    its report names the starts it passed over.
     """
     objectives = space.spec.objectives
     if _vehicle_constraint_witness is not None and base_case_id != "vehicle_safety":
@@ -1227,6 +1245,7 @@ def run_backbone(
         name: space.spec.held[name]
         for name in (*space.dropped, *space.spec.not_searched)
     }
+    set_aside: set[int] = set()  # the starts of _initial_set_failure runs
 
     def finish() -> BackboneResult:
         result.archive = tuple(archive.values())
@@ -1269,6 +1288,13 @@ def run_backbone(
             required,
         )
         run.selected_start = subproblem.start(eligible)
+        pool = eligible
+        while run.selected_start["eval_id"] in set_aside and any(
+            row["eval_id"] not in set_aside for row in pool
+        ):
+            run.skipped_start_eval_ids.append(run.selected_start["eval_id"])
+            pool = [row for row in pool if row is not run.selected_start]
+            run.selected_start = subproblem.start(pool)
         try:
             solve_options = {}
             if _vehicle_constraint_witness is not None:
@@ -1287,4 +1313,6 @@ def run_backbone(
         except BudgetSpent as error:
             run.reason = "solve_budget"
             raise BackboneBudgetSpent(str(error), finish()) from error
+        if _initial_set_failure(run):
+            set_aside.add(run.selected_start["eval_id"])
     return finish()
