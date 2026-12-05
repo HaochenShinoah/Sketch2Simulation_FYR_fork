@@ -270,3 +270,4 @@ If machine C costs more than about two hours of setup on Wednesday morning, C go
 - Freeze rules that were amended after the tests were chosen and before any test run are dated in FREEZE.md.
 - The overlap of each development case with each test is written before the tag, kept with the test inputs, hashed in FREEZE.md and published after the last attempt closes.
 - CapEx is a study estimate. Every figure says so.
+- A failed point among the first points of a backbone run ends that run. A later run passes over that start (`STRUCTURE.md`, section 11, item 31), so the backbone keeps making rows. A run from another start can still meet the same failed point.
