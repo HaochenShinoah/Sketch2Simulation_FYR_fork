@@ -311,6 +311,8 @@ Keep the RESUME block at the top of your note current at every step; commit and 
 
 These three are custody-side sessions, not build sessions. The tag `test-freeze` is set on Haochen's word when gate NG3 holds (planned Fri 20:00; `TIMELINE.md`). The two frozen tests come first among the weekend's new drawings; each gets its blind, closed-book attempt 1 from that tag (`FREEZE.md`, the amendment of 2 December).
 
+(amendment 186, 186.2, item 9; amendment 188, 188.3) For the nine runs of the paper, one reading session on each machine (A, B and C) takes the place of the two readers below. Its start text is `startup/15_PROMPT_reading_session.md`, which the advising session writes when the tag stands. It reads only the three status files of a test's run folder (`status.jsonl`, `level.json`, `stop_record_public.json`), runs the reading tool `tools/paper/run_measures.py`, keeps the attempt log as a file in `C:\work\s2s_results`, and pushes it to its attempt-log branch only after every test is closed. The two reader texts below stay as the record of the plan of 2 December and are not started for the runs of the paper. Each test starts from the clean copy `C:\work\s2s_run` of its machine (186.2, items 5 and 6), and the order and machines are those of 186.2, item 3.
+
 ### Reader of test attempts on machine B
 
 Machine B, Friday 4 December, evening, after Haochen has copied test 1's inputs to machine B and made the clone `C:\work\attempts_clone` (`setup/MACHINE_SETUP.md`, step 9). Open the session on the folder `C:\work\attempts_clone`. It stays open through the attempts of the weekend.
