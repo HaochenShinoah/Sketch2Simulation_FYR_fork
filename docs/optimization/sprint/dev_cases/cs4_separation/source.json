@@ -5512,6 +5512,295 @@
       },
       "unit": "kmol/h",
       "basis": "mole"
+    },
+    {
+      "id": "c-s23.5.1-inlet-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 588,
+      "unit": "C (inlet temperature of the catalytic reactor, used for the noncatalytic one)"
+    },
+    {
+      "id": "c-s23.5.1-h2-ratio-catalytic",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 5,
+      "unit": "hydrogen-to-toluene ratio (catalytic system; printed 5:1)"
+    },
+    {
+      "id": "c-s23.5.1-h2-ratio-noncatalytic",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 2,
+      "unit": "hydrogen-to-toluene ratio (required for the noncatalytic reactor; printed 2.0)"
+    },
+    {
+      "id": "c-f23.5-feed-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 585,
+      "unit": "C (original feed temperature, as the caption of Figure 23.5 prints it)"
+    },
+    {
+      "id": "c-te8.2-compressors-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "compressors (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-compressors-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "compressors (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-exchangers-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 7,
+      "unit": "exchangers (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-exchangers-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 7,
+      "unit": "exchangers (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-heaters-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "heaters/furnaces (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-heaters-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "heaters/furnaces (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-pumps-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 2,
+      "unit": "pumps (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-reactors-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "reactors (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-reactors-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "reactors (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-towers-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "towers (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-towers-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "towers (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-vessels-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 4,
+      "unit": "vessels (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-nnp-total",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 11,
+      "unit": "nonparticulate processing steps (Nnp, total)"
+    },
+    {
+      "id": "c-e8.2-nol-squared",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 8.82,
+      "unit": "operators per shift, squared (the bracket of the equation for NOL, Equation (8.3))"
+    },
+    {
+      "id": "c-e8.2-operators-per-shift",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 2.97,
+      "unit": "operators per shift"
+    },
+    {
+      "id": "c-e8.2-operating-labor",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 13.4,
+      "unit": "operators (operating labor before rounding up)"
+    },
+    {
+      "id": "c-e8.2-labor-cost",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 834100,
+      "unit": "USD/y (operating labor, cost of 2010)"
+    },
+    {
+      "id": "c-f30.1-benzene-price-low",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 0.21,
+      "unit": "USD/kg (benzene: the low end of the price range of the last fifteen years that the assignment memorandum gives)"
+    },
+    {
+      "id": "c-f30.1-benzene-price-high",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4_separation"
+      },
+      "class": "comparison only",
+      "value": 0.67,
+      "unit": "USD/kg (benzene: the high end of the price range of the last fifteen years that the assignment memorandum gives; printed as nearly this)"
+    },
+    {
+      "id": "c-p13.11-T-max",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 655,
+      "unit": "C (highest temperature allowed in the reactor)"
+    },
+    {
+      "id": "c-p13.11-k0",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 28330000.0,
+      "unit": "m^1.5/(kmol^0.5 s) (pre-exponential factor of the catalytic rate constant; printed 2.833 x 10^7)"
+    },
+    {
+      "id": "c-p13.11-E-over-R",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101 (outside the crop)"
+      },
+      "class": "comparison only",
+      "value": 17814,
+      "unit": "K (activation temperature in the exponent of the catalytic rate constant)"
     }
   ],
   "not_given": [
