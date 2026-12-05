@@ -1,0 +1,125 @@
+{
+  "format": "b-s2-summary-1",
+  "harness_version": "b-s2-1",
+  "log_dir": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_whole_search_b1_20261205T0948Z\\agents",
+  "unreadable_lines": 0,
+  "agents": {
+    "A1": {
+      "calls": 1,
+      "records": 1,
+      "tries": 1,
+      "live_tries": 1,
+      "accepted_on_try": {
+        "1": 1,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 1,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 1,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 4400,
+        "output": 2697,
+        "reasoning": 1119,
+        "total": 7097
+      },
+      "latency_s": {
+        "median": 75.231,
+        "max": 75.231
+      }
+    },
+    "A2": {
+      "calls": 1,
+      "records": 1,
+      "tries": 1,
+      "live_tries": 1,
+      "accepted_on_try": {
+        "1": 1,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 1,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 1,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 1416,
+        "output": 129,
+        "reasoning": 0,
+        "total": 1545
+      },
+      "latency_s": {
+        "median": 13.453,
+        "max": 13.453
+      }
+    },
+    "A4": {
+      "calls": 6,
+      "records": 6,
+      "tries": 6,
+      "live_tries": 6,
+      "accepted_on_try": {
+        "1": 6,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 6,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 6,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 20156,
+        "output": 620,
+        "reasoning": 0,
+        "total": 20776
+      },
+      "latency_s": {
+        "median": 14.07,
+        "max": 15.393
+      }
+    }
+  },
+  "totals": {
+    "calls": 8,
+    "tries": 8,
+    "fallbacks": 0,
+    "tokens": 29418
+  }
+}
