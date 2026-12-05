@@ -1,0 +1,56 @@
+{
+ "format": "c-r-dry-run-copies-1",
+ "run": "runs/c_cs4_search_4 (the dry run of 09:48:33 to 09:50:11 UTC from ced449f; the search runs on)",
+ "copies": [
+  {
+   "path": "c_cs4_search_4_logs/run_line_ws5.ps1",
+   "bytes": 10903,
+   "sha256": "689a19123cd21cac7360cc6c36776919593673889eb571c3c024e7c2aab8c40b",
+   "from": "C-R's scratch folder: the line (s81/wsearch5)"
+  },
+  {
+   "path": "c_cs4_search_4_logs/ws_dry.out.txt",
+   "bytes": 3934,
+   "sha256": "3e486ba4a9258acc9c575b4fe5f5e6b3b42b3245d44624575595898bd1b3a3a6",
+   "from": "C-R's scratch folder: the dry run's console"
+  },
+  {
+   "path": "c_cs4_search_4_logs/machine_look_before.txt",
+   "bytes": 429,
+   "sha256": "06772a4213dac1d408504b9426bd14c7261555e2db26aa0d1d17fa313f4b7e00",
+   "from": "C-R's scratch folder: the look before the start"
+  },
+  {
+   "path": "c_cs4_search_4/agents/a1_outcome.json",
+   "bytes": 3784,
+   "sha256": "e35c6e871b241f5acfe05196ee1b0ef9b665c0e57cf21f8dbdd3115edf979ebe",
+   "from": "runs/c_cs4_search_4/agents"
+  },
+  {
+   "path": "c_cs4_search_4/variables.json",
+   "bytes": 12474,
+   "sha256": "2fbde35450bb730b1631feaa7481a31bbf352a2074322c8d8c4063cee83d0438",
+   "from": "runs/c_cs4_search_4"
+  },
+  {
+   "path": "c_cs4_search_4/search/04f56e7870a571a286f0646d85ecb21bb34ba99065fff467135bde1e739c3860/variables.json",
+   "bytes": 12474,
+   "sha256": "c4abb93e739e5fd2db953acc5e8f131b4f97d9d4051e2351af5764a8c4bb99cb",
+   "from": "runs/c_cs4_search_4/search/04f56e7870a571a286f0646d85ecb21bb34ba99065fff467135bde1e739c3860"
+  }
+ ],
+ "not_copied": [
+  {
+   "path": "runs/c_cs4_search_4/agents/A1_20261205T094841Z-8bd21f.json",
+   "why": "A1's record: its user prompt holds the card block (card text); it waits for the word of 159.3, item 4"
+  },
+  {
+   "path": "C-R's start checks (start_ws5.sh)",
+   "why": "printed to C-R's console and not kept in a file; their results stand in the note's bullet of runs\\c_cs4_search_4 (C-R's audit count on ced449f, the pytest count, the gate, the look)"
+  },
+  {
+   "path": "the live_check plan (plan.json)",
+   "why": "its output names a scratch folder of this machine; the note quotes its slot not offered"
+  }
+ ]
+}
