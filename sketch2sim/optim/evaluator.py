@@ -2319,7 +2319,9 @@ class Evaluator:
         recovery: tuple[int, Any] | None = None
         try:
             attempt = self._attempt(request, times)
-            if attempt.timed_out:  # B7: a timed-out point is retried once.
+            # B7: a timed-out point is retried once; F1's verify solve is not (amendment
+            # 180, 180.5, item 2: one try a point, so one restart a point in a row)
+            if attempt.timed_out and request.origin != "verify":
                 try:
                     attempt = self._attempt(request, times)
                 except _FirstE1Recheck as error:
