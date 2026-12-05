@@ -426,9 +426,10 @@ def masked_reason(text: str) -> str:
 
 
 def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict[str, Any]:
-    """Counts and names only: the path, the note, the slots, the reactor slots and the
-    texts of the slots that got none (names and reasons, each standalone number of a
-    reason masked; never a value)."""
+    """Counts and names only: the path, the note, the slots, the reactor slots, the texts of
+    the slots that got none and of the slots that the candidate list leaves out (amendment
+    159, 159.2, item 1 (a)): names and reasons, each standalone number of a reason masked;
+    never a value."""
     from sketch2sim.optim.agents import a1_variables as a1
 
     return {
@@ -438,6 +439,7 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
         "structural_slots": sum(1 for s in slots if s.structural),
         "reactor_slots": sum(1 for s in slots if _is_bed(s.handle)),
         "no_slot": [masked_reason(t) for t in no_slot],
+        "not_offered": [masked_reason(t) for t in a1.offered_slots(slots)[1]],
     }
 
 
@@ -501,6 +503,7 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         try:
             inputs, slots, no_slot, _ = _a1_slots(args)
             plan.update(_a1_shape(inputs, slots, no_slot))
+            a1.candidate_list(slots)  # A1's refusal when no slot is offered, as with --live
         except (a1.A1InputError, OSError) as error:
             plan["refused"] = f"{type(error).__name__}: {error}"
         print(json.dumps(plan, indent=2))
@@ -527,6 +530,7 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         "reactor_variables": sum(1 for v in variables if _is_bed(v.get("hysys_handle"))),
         "reactor_kept": sum(1 for v in variables if _is_bed(v.get("hysys_handle")) and v.get("opposed_by")),
         "no_slot": len(result.no_slot),
+        "not_offered": len(result.not_offered),  # left out of the candidate list (159.2, item 1 (a))
         # the written file through the layer's own checks again: parse_variables,
         # check_ready_for_search, check_bounds, the registry (P13's pass test)
         "file_problems": len(a1.check_file(result.variables_json, inputs, registry)),

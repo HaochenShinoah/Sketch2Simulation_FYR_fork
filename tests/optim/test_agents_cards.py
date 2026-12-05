@@ -580,13 +580,18 @@ def test_each_command_lists_the_flag_and_its_parser_refuses_another_agent(main, 
 OFF_PINS = {
     "basis": "b526de24d4df7bee285eef85382f956bbf3466f380ace83d76a3d213674eb08b",
     "reviewer": "f77017b0450b86a2b3e6b96c685aa44d0429ddb086f66666f929bf72c4876c73",
-    "A1": "3d335fda880c7297333b41e6d60baa83a2cea995e7b9f9a2cd757d7b09c0a3af",
+    "A1": "f2193a28bcd15ec4947e58600ed8e1dda6f14ef48d9249d98b76c73b98655948",
 }
 """The ``inputs_sha256`` of one off call of each wired agent of B-S2 with its own tests' made-up
 inputs and every upstream agent off, at today's build: taken on Fri 4 Dec at about 18:15 UTC on
 B-S2's head 931fb2d7, whose agents and test builders are those of builds 69fe5de and a3db70d4,
 by a script that called the same builders and ran no pytest (the same figures in two folders).
-With the switch left out, each agent's prompts and schema must stay byte for byte these."""
+With the switch left out, each agent's prompts and schema must stay byte for byte these.
+
+A1's figure moved on Sat 5 Dec with the one sentence that amendment 159 (159.2, item 1 (c)) adds
+to A1's instruction text (``a1_variables.LEAVE_OUT_RULE``), from ``3d335fda…c0a3af``: a script
+that called the same builders and ran no pytest gave this figure on B-S2's worktree, and gave the
+old figure again with that sentence taken out of the system prompt."""
 
 
 def _record_of(agents_dir: Path, agent: str) -> dict:
@@ -638,12 +643,14 @@ def test_off_pin_of_a1(tmp_path):
     assert "cards" not in rec and "retrievals" not in rec
 
 
-OFF_PIN_A1_PRESENTED = "8fdb0c078190c4e9c74cb0b7321fdb663c2d651833d80999b3c41081d3229dc3"
+OFF_PIN_A1_PRESENTED = "4086efed6230f9c7f8219145af364394b600d9fc0a13a78f763d4ead8852c998"
 """The ``inputs_sha256`` of one off call of A1 on the presented path (a base with its hand-over
 note, the slots of ``a1_slots.slots_for``), with the builders of ``test_agents_a1_note``: taken on
 Fri 4 Dec at about 20:42 UTC in scratch copies of builds 69fe5de and 7f2b498 and on B-S2's
 worktree, by a script that called the same builders and ran no pytest (the same figure in the
-three; the readers' e_a1cards-5 (a)). The skeleton path's figure there was ``OFF_PINS["A1"]``."""
+three; the readers' e_a1cards-5 (a)). The skeleton path's figure there was ``OFF_PINS["A1"]``.
+Moved on Sat 5 Dec with amendment 159's sentence, from ``8fdb0c07…229dc3``, as ``OFF_PINS["A1"]``
+says; the bytes of ``a1_input.json`` (below) did not move."""
 A1_INPUT_OFF_SHA256 = {
     "skeleton": "ccf4cf7adc3538ddc7872ccb22c5af532b19eabfd53c1e9a17df6e0951c218c6",
     "presented": "73b97ebe9f4064577edc57bace2a13668d94a07cf9fc25a00f8a5ce1481d0821",
