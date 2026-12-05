@@ -126,7 +126,7 @@ class Record:
             "agents": True,
             "live_llm": True,
             "try_of_record": True,
-            "deadline_min": 785.0,  # RECORD_DEADLINE_MIN (amendment 177, 177.1, item 2)
+            "deadline_min": 1190.0,  # RECORD_DEADLINE_MIN (amendment 179, 179.8)
             "costing": "screening",
             "verify_front": True,
             "plain_base_sha256": "p" * 64,
@@ -2613,14 +2613,15 @@ def test_item_1_fails_any_other_flag_or_value(tmp_path, flag, words):
     assert f"settings: {flag['path']} was set by the launcher ({flag['provenance']})" in text, text
 
 
-@pytest.mark.parametrize("other", [784.0, 786.0, 730.0, 1000.0])
+@pytest.mark.parametrize("other", [1189.0, 1191.0, 785.0, 730.0])
 def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_other(tmp_path, other):
-    """Pins RECORD_DEADLINE_MIN (Haochen's "deadlines yes" of 5 Dec, amendment 177, 177.1,
-    item 2; rule 24; provisional): 785 min, at least three times T = 261 min, the search's
-    time up to F1's start as A-S1's note counts it (its section "155.4, item 2"), rounded up
-    to 5. Item 1 fails another value: the earlier 730 (amendment 100), and a longer one too
-    (107.1, item 3 (e): the test pinned only the constant)."""
-    assert rc.RECORD_DEADLINE_MIN == 785.0 >= 3 * 261
+    """Pins RECORD_DEADLINE_MIN (Haochen's rule of 177.1, item 2, as amendment 179, 179.8,
+    item 5, rules it; rule 24; provisional): 1190 min, at least three times T = 396.5 min,
+    the search's time up to F1's start in the longer whole-case search, machine B's, as A-S1's
+    note counts it (its section "178.6, item 2"), rounded up to 5. Item 1 fails another value:
+    the earlier 785 (amendment 177) and 730 (amendment 100), and a longer one too (107.1,
+    item 3 (e): the test pinned only the constant)."""
+    assert rc.RECORD_DEADLINE_MIN == 1190.0 >= 3 * 396.5
     record = Record(tmp_path)
     record.edit(*manifest_change(lambda e: e["launcher"].update(deadline_min=other)))
     result = record.check()

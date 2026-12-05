@@ -26,7 +26,7 @@ The run of record's command (item 1) is fixed by the definition of done, as amen
 seed 1, the search profile that the run's own workbook gives (no override but the run
 folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
 no other setting whose provenance is the launcher's), a wall deadline of
-:data:`RECORD_DEADLINE_MIN` (amendments 100 and 177); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
+:data:`RECORD_DEADLINE_MIN` (amendments 100, 177 and 179); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
 (:func:`initial_design_factor`, amendments 77 and 152): item 1 accepts exactly the rule's value for
 the run's count of searched variables and the workbook's value, and no other. A resume is
@@ -111,14 +111,15 @@ FREEZE_TAG = "sprint-freeze"
 # the run of record (amendment 6, "The definition of done", item 1)
 RECORD_ARM = "engine"
 RECORD_SEED = 1
-RECORD_DEADLINE_MIN = 785.0
-"""The run of record's wall deadline (rule 24; provisional, on Haochen's "deadlines yes" of
-5 Dec, amendment 177, 177.1, item 2, in place of the 730 of amendment 100): at least three
-times T = 261 min, the search's time up to F1's start, rounded up to 5. T is the bench search
-of 4 Dec up to F1's start with the agents' calls at their caps and waits (249 min, amendment
-147, 147.3), plus 12 min for the larger initial design (A-S1's note, its section "155.4, item
-2"). If the whole-case searches measure T above 261 min, it rises by 3 min for each minute
-above (177.1, item 2)."""
+RECORD_DEADLINE_MIN = 1190.0
+"""The run of record's wall deadline (rule 24; provisional, by Haochen's rule of 177.1, item 2,
+as amendment 179, 179.8, item 5, rules it, in place of the 785 of amendment 177 and the 730 of
+amendment 100): at least three times T = 396.5 min, the search's time up to F1's start, rounded
+up to 5. T is the longer of the two whole-case searches from ced449f, machine B's (354.5 min
+measured), with A2's and A4's own calls taken out and their caps with the waits put in (1260 s
+and 1360 s); the rest stays as measured (A-S1's note, its section "178.6, item 2"). A limit,
+not a plan: a run ends when its work is done. It stands until the stop time's amendment names
+it (179.8, item 7)."""
 RECORD_CARDS: tuple[list[str] | None, ...] = (None, ["a1"])
 """The launcher record's values of ``cards`` that item 1 accepts in a run of record (the
 readers' l_launch-2; amendment 137, 137.6, item 6, in place of 133.3, item 2): null, A1's cards
