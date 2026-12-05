@@ -4,7 +4,7 @@
 ``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
 --arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
 [--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]
-[--try-of-record] [--crash-drill-after K]``
+[--try-of-record] [--crash-drill-after K|init2]``
 
 From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
 folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
@@ -143,15 +143,25 @@ __all__ = [
     "with_sheet_entries",
 ]
 
-LAUNCHER_VERSION = "a-s1-5"
+LAUNCHER_VERSION = "a-s1-6"
 """Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
 launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
 A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126). ``a-s1-5``: A1's record
 writes ``cards_switch`` only where ``--cards`` is given and ``cards`` (A1's cards per variable)
 only where it names a1 (128.3, e_launch-1; 126.7, item 3), and a missing ``--reactions`` where
 the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 133.3, item 1).
+``a-s1-6``: the crash drill's plan records ``given`` (the number or the word ``init2`` that the
+command gave) and no longer the budget's middle third (amendment 146).
 The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
 and the last line; no code compares it (133.4, item 4 (e))."""
+
+DRILL_INIT2 = "init2"
+"""``--crash-drill-after init2`` (amendment 146): the drill's crash falls on the initial design's
+second row. The launcher works the row out at the drill's plan, once the variables are known
+(A1's answer, or its stored record on a start or a resume): the base row, the Morris rows
+r x (d + 1) for d searched variables, and the design's first row, so ``after_rows`` is
+2 + r x (d + 1), on the engine arm only. The dry run and the start of one run folder give the
+same word, so their plans are equal (item 1 of the record check)."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
 """A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
@@ -2618,7 +2628,7 @@ def run(
     cards: str | Sequence[str] | None = None,
     reactions: str | os.PathLike[str] | None = None,
     agent_hooks: AgentHooks | None = None,
-    crash_drill_after: int | None = None,
+    crash_drill_after: int | str | None = None,
     restart_limit: int | None = None,
     restart_wait_step_s: float | None = None,
     a4_max_calls: int | None = None,
@@ -2825,16 +2835,27 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
                 "arrives with merge 1)",
             )
-    drill_after = a["crash_drill_after"]
-    if drill_after is not None and (
-        isinstance(drill_after, bool) or not isinstance(drill_after, int) or drill_after < 1
+    # the drill's row as the command gave it, a whole number or the word init2, which the
+    # plan below works out once the variables are known (amendment 146); drill_after is the
+    # number, None until then for the word
+    drill_given = a["crash_drill_after"]
+    if drill_given is not None and drill_given != DRILL_INIT2 and (
+        isinstance(drill_given, bool) or not isinstance(drill_given, int) or drill_given < 1
     ):
         raise _Refused(
             EXIT_SETTINGS,
-            f"--crash-drill-after is a whole number of at least 1, not {drill_after!r}",
+            f"--crash-drill-after is a whole number of at least 1 or the word {DRILL_INIT2}, "
+            f"not {drill_given!r}",
         )
+    if drill_given == DRILL_INIT2 and arm != "engine":
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after {DRILL_INIT2}: the initial design's rows are the engine arm's "
+            f"alone, not the {arm} arm's",
+        )
+    drill_after: int | None = drill_given if isinstance(drill_given, int) else None
     a4: A4Hooks | None = None
-    if agents or drill_after is not None:  # A4 decides; the drill runs in its observer
+    if agents or drill_given is not None:  # A4 decides; the drill runs in its observer
         a4 = a["a4_hooks"] or default_a4_hooks()
         if "observer" not in inspect.signature(monitor.guarded_search).parameters:
             raise _Refused(
@@ -2904,7 +2925,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
     if base.handover is None and not _takes_step_9s_call(a["finish_bench"], a["verify_front"]):
         raise _Refused(EXIT_SETTINGS, BENCH_HOOK_REFUSAL)
-    if drill_after is not None and base.kind == "test":
+    if drill_given is not None and base.kind == "test":
         raise _Refused(
             EXIT_SETTINGS,
             "--crash-drill-after: the crash drill is never part of a test's run (the "
@@ -3117,30 +3138,35 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
 
     # 2. C0 with the launcher's overrides (read and checked above, before A1)
     drill_plan = None
-    if drill_after is not None:
+    if drill_given is not None:
         # the base row, then (engine arm) the Morris rows: r x (d + 1) for d searched
-        morris = early.morris_r * (len(spec.searched) + 1) if arm == "engine" else 0
-        low, high = early.solve_budget // 3, (2 * early.solve_budget) // 3
+        searched_n = len(spec.searched)
+        morris = early.morris_r * (searched_n + 1) if arm == "engine" else 0
+        worked = ""
+        if drill_given == DRILL_INIT2:
+            # after the initial design's first row (amendment 146): the base row, the Morris
+            # rows and that row
+            worked = f" ({DRILL_INIT2}: 2 + {early.morris_r} x ({searched_n} + 1))"
+            if 2 + morris >= early.solve_budget:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"--crash-drill-after {DRILL_INIT2}: row {2 + morris}{worked} is at or past "
+                    f"the solve budget ({early.solve_budget}), so the drill would never run",
+                )
+        drill_after = 2 + morris if drill_given == DRILL_INIT2 else int(drill_given)
         drill_plan = {
             "after_rows": drill_after,
+            "given": drill_given,
             "budget": early.solve_budget,
             "base_rows": 1,
             "morris_rows": morris,
             "after_base_and_morris": drill_after > 1 + morris,
-            "middle_third": [low + 1, high],
-            "in_middle_third": low < drill_after <= high,
         }
         echo(
             f"crash drill: after search row {drill_after} of a budget of "
-            f"{early.solve_budget}; the base row is row 1 and the Morris rows end at row "
-            f"{1 + morris}; A4's check wants the drill after them and in rows "
-            f"{low + 1} to {high}"
+            f"{early.solve_budget}{worked}; the base row is row 1 and the Morris rows end at "
+            f"row {1 + morris}; the drill's crash falls on row {drill_after + 1}"
         )
-        if not (drill_plan["after_base_and_morris"] and drill_plan["in_middle_third"]):
-            echo(
-                "note: this drill row fails line 1 of A4's check (fine for a smoke, not "
-                "for a run of record)"
-            )
     state["overrides"] = overrides
     loaded = dataclasses.replace(loaded, data=data)
     folder = RunFolder(run_folder.parent, run_folder.name)
@@ -4036,11 +4062,12 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
     )
     parser.add_argument(
         "--crash-drill-after",
-        type=int,
-        metavar="K",
-        help="end the run's own HYSYS once, after search row K (a development case only, "
-        "never a test; "
-        "also with --agents off: the crash-only smoke)",
+        type=_drill_row,
+        metavar="K|init2",
+        help="end the run's own HYSYS once, after search row K, or with init2 after the "
+        "initial design's first row (worked out once the variables are known: 2 + morris_r x "
+        "(searched + 1)); a development case only, never a test; also with --agents off: the "
+        "crash-only smoke",
     )
     parser.add_argument(
         "--restart-limit",
@@ -4063,6 +4090,16 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
         "--a4-wall-cap-s", type=float, metavar="S", help="A4's time per run, s (with A4's observer)"
     )
     return parser
+
+
+def _drill_row(text: str) -> int | str:
+    """``--crash-drill-after`` on the command line: a whole number as a number, any other text
+    as given, so that the launcher's own check takes the word ``init2`` and refuses the rest
+    with exit 2 (amendment 146)."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
 
 
 def main(
