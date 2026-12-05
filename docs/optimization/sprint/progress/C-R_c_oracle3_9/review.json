@@ -1,0 +1,62 @@
+{
+  "format": "s2s-review-1",
+  "run_id": "20261205T023358Z-320e33",
+  "call_id": "20261205T023444Z-5d5079",
+  "source": "llm",
+  "fallback_reason": null,
+  "remarks": [
+    {
+      "about": "Product cooler",
+      "kind": "concern",
+      "text": "The Product cooler cools from 61.27 °C to 25 °C, so the duty direction is correct. Typical tower water at 27–32 °C is already warmer than the target; verify that a colder utility is available with enough temperature difference at the outlet.",
+      "cards": [
+        "UT-05",
+        "HX-04"
+      ]
+    },
+    {
+      "about": "column.T-101.stages",
+      "kind": "note",
+      "text": "The 24 theoretical stages follow the guideline of about twice the total-reflux minimum. The estimate of 12 minimum stages depends on a relative volatility of about 2 and a bottoms key ratio of 1:40 assumed for sizing, not specified for the product.",
+      "cards": [
+        "TW-13",
+        "TW-122"
+      ]
+    },
+    {
+      "about": "M2",
+      "kind": "concern",
+      "text": "The save-and-reopen comparison confirms that the checked values persisted, not that they can be edited. M2 remains unmeasured because CanModify was not a verified read.",
+      "cards": []
+    },
+    {
+      "about": "M1",
+      "kind": "note",
+      "text": "The no-pin gate also passed, with a relative balance error of 5.31e-09. The component balances passed individually, so the small overall error does not conceal a component imbalance above tolerance.",
+      "cards": []
+    },
+    {
+      "about": "M6",
+      "kind": "note",
+      "text": "The distillate flows at 48.54 kgmole/h with an n-Pentane mole fraction of 0.99000008. This matches the sheet's 0.99 purity target with the purity specification active.",
+      "cards": []
+    }
+  ],
+  "counts": {
+    "notes": 3,
+    "concerns": 2
+  },
+  "inputs": {
+    "accept_run_id": "20261205T023358Z-320e33",
+    "acceptance_sha256": "2b85086e7be1415246cf42144de00c72c3ccc1b97354aaec86fbb637b1411514",
+    "build_run_id": "20261205T023211Z-efb353",
+    "write_log_sha256": "7e4ea87311418aa2c87ca1fe071de51ea28fa29fba5d0f516888456dad4d2681",
+    "rounds_sha256": "93a8908907e1773fd6e3e51c53a8b0bd468bac398f3cfd9a34ac50be050a5120",
+    "basis_run_id": "20261205T023002Z-36aca8",
+    "basis_block_sha256": "a0cd791298fd0c6be783c68a5a797d564279977a6f88aaa032e8b6449af2a51a",
+    "d0_run_id": "20261205T023038Z-6deeb1",
+    "d0_record_sha256": "af01e7ac763cbc148c3c1260a43ac24c3f5a9307c647eef0b1ca7314cac9b44c",
+    "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+    "handbook_embedding_model": "text-embedding-3-small"
+  }
+}
