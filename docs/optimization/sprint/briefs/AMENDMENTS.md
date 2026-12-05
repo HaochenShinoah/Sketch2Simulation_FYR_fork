@@ -10186,3 +10186,46 @@ Written by the advising session on machine A. Sources: C-R's note at 2240f67 wit
 4. P-S1's count of the no-cs4 audit on c03f414: 0 hits.
 5. Machine C's suite runner: the full round on 566dcaf has ended; the quick line on c03f414 runs since 09:04:49 UTC. My full suite on c03f414 runs on machine A to about 09:40 UTC. The counts of both follow.
 6. THE TIMES NOW. The two whole-case searches start when the next build stands and its dry run passes: not before about 10:15 UTC. They end about six hours later. The stop time's draft and the second merge move by the same time. Machine A's account stood at 81 per cent of the week at 09:07 UTC.
+
+## 166. Saturday 5 December, 09:37: MY READERS ON TWO THINGS (THE STOP OF 165.2: A-S1'S FOLD IS THE RIGHT FIX, AND THE LIST THAT ITS COMMIT IS HELD AGAINST; B-S2'S FIX OF A1, 9bc5f3a: SOUND, AND A1'S OFF PINS MOVED ON PURPOSE); B-S1'S REQUEST (4) ON THE LINE OF P4 IS ANSWERED; MY FULL SUITE ON c03f414 HAS NO NEW FAILURE
+
+Written by the advising session on machine A. Sources: A-S1's message of about 09:14 UTC; my two reader workflows wombcvo7x and w3mq2uy2n (read only; saved in my scratch folder as `fold9\fold9.json` and `a1fix9\a1fix9.json`); B-S1's note at 87f18bf; C-R's byte copy `progress\C-R_c_cs4_search_3\variables.json` at 2240f67; the suite runner's note at 944fd29; my suite's log on machine A. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 166.1 The stop of 165.2: the answers, and what the fix commit is held against
+
+1. A-S1 CONFIRMED THE CAUSE. It also read the section's chain base on machine A: there both records name the same 8 units, which is why no chain base met the stop before. THE FIX IS A-S1'S, in `run_search.py`: in the screening engine's plan, the manifest's units are folded onto the D0 units by the D0 record's own keys. No file of A-S2 or of B-S1 changes, and no base folder changes.
+2. B-S1 ANSWERED 165.5, item 3. The manifest names each object of a unit substituted by several operations BY DESIGN (`spec_loop/case.py`, `unit_labels`). Of the closed list, only `conversion_reactor_as_two_beds` makes more than one object. No page says how the manifest keys such objects; `BASE_FOLDER.md` gets that sentence with the next page changes.
+3. MY READERS (two readers and a judge, on c03f414, without A-S1's answer) found the same cause and the same fix. THE FIX COMMIT IS HELD AGAINST 165.3, item 3, and against these points (sent to A-S1 at 09:19 UTC):
+   (a) four stops, each naming its unit: a manifest unit with no D0 unit; an object under two D0 units; a manifest key that is both a D0 id and an object of another unit; a D0 unit that stands in the manifest both by its id and by its objects (it would be costed twice);
+   (b) a utility, an energy stream, a column entry or an efficiency under a folded object's name is remapped or stops; none is dropped;
+   (c) a priced D0 row that no manifest unit reaches is dropped without a word today (`cost_engine.py`, near line 838): a stop, if no base that A-S1 can read holds such a row; else it is named, and A-S1 tells me the base and the row;
+   (d) the no-op is proven: where nothing folds, the plan is byte-equal and `configuration_sha256` is unchanged (the evaluator's inputs hash holds it, so a change would break the resume of a standing search);
+   (e) THE RISK AT ROW 1: the folded row is priced with the ports of both beds, the internal streams among them. The dry run checks without HYSYS that the base serves every stream that a costed row reads;
+   (f) the fold map is printed in the dry run's output; no new key enters a record before `STRUCTURE.md` names it;
+   (g) these files are unchanged: `cost_engine.py`, `screening_sizing.py`, `metrics_engine.py`, `spec_loop\stage.py`, `spec_loop\case.py`.
+4. THE REACTOR'S COST (165.3, item 3 (b)), as my readers read the code. The cost table holds ONE row for the reactor: a plug-flow reactor, priced as one vertical vessel by the SUM of its bed volumes. The mixer has no cost item. This is the rule of part P12b; it does not change. For every evaluated row the engine reads each bed's volume: the row's own value for a bed that a variable moves; the base volume times the scale factor for a bed that no variable moves. So the cost follows each bed volume, through the sum.
+5. A FINDING, no change asked. On machine C's base the first bed's volume is 204.3 m3 (bounds 170 to 240) and the second bed's is 0.0999 m3 (bounds 0.08 to 0.12), by C-R's byte copy of `variables.json`. As a variable, the second bed's volume costs almost nothing. A1 held it in the dry run of 08:54 UTC and kept the first. I put the pricing rule and this finding to Haochen as a stated limit.
+
+### 166.2 My readers on B-S2's fix of A1 (9bc5f3a, in c03f414): sound
+
+1. THE VERDICT of two reviewers and one verifier: sound, with small orders. The offer test calls the check's own function of the physical ranges, on the two floats next to the base value. So the candidate list and the check cannot drift apart. The comparison is exact, and no slot that lies strictly inside its range can be dropped. The check's two rules and the fallback are unchanged. The fallback still reads every slot, and the launcher accepts its file. A base with no slot offered is refused before any call, with exit 2. The byte copies of machine C's dry run agree with the code.
+2. A1'S OFF PROMPT CHANGED ON PURPOSE. The new sentence of 159.2 stands in A1's system prompt itself, so A1 reads it with the cards off too. A1's two off pins moved with it (`tests/optim/test_agents_cards.py`: `OFF_PINS["A1"]` now begins f2193a28, and `OFF_PIN_A1_PRESENTED` now begins 4086efed). From now on A1's reference build for "off is byte for byte as before" is c03f414, no longer 69fe5de. The handbook page (section 1, item 4; section 4, item 3) is read with this change. The stop time's amendment cites these figures.
+3. FOR EVERY STREAM THAT COUNTS A1'S CALLS with the cards off against on (the handbook page, section 6, item 4): count only calls from builds that hold 9bc5f3a, and write the build beside each call. A1's system prompt on the whole case differs between 4d0627b and c03f414.
+4. SMALL; NO CODE CHANGE NOW.
+   (a) After a rejected try, each leave-out line is counted among the problems (`validation_errors`; `n_problems` of `live_check`). A table of rejections counts these lines apart from the problems.
+   (b) Two limits go to Haochen's list of stated limits. A split whose base value lies very near 1 is offered, but the check's message prints that value as 1; the model may then fail three times, and A1 takes its fallback. A structural entry is never left out, though a structural base value of 1 or less can never pass the check.
+5. THE HELD KEY (53ee790): my readers find it ready for Haochen's yes. It writes a record only. No reader of `a1_input.json` fails on it, no pin moves, and no prompt is built from it. The sentence for `STRUCTURE.md` stands in my page for Haochen. UNTIL HIS YES, B-S2's branch is skipped in every build: my build script merges each stream's pushed head, and 53ee790 stands on that branch. Nothing is missing by that: 79bd299 is in c03f414. Until then, a search's note copies the list of the slots not offered from a `live_check` plan on the same base, as C-R did (159.2, item 1 (a)).
+6. A CORRECTION. My messages of this morning cited `STRUCTURE.md`, line 146, for the rule that a writer adds a field only after the page names it. At 675c702 that sentence stands at line 152.
+
+### 166.3 B-S1's request (4): the line of P4
+
+1. READING (1): RULED: yes. Round 0 wrote 19 lines: 18 under one hold, and the tee's split with the solver free after that hold's release, as the door writes every tee split (a split written under a held solver can be dropped without an error). Each line reads back true. The test asks that round 0's writes reach the solver together and are each read back; the door's own rule for a tee's split is part of the door that the test proves. The row's words become exact: "round 0 written under one hold (a tee's split after that hold's release, as the door writes every tee split) and read back".
+2. READING (2): RULED: yes. The status `passes on sprint/int-gen-1` asks for a recorded commit of `sprint/int-gen-1`, and for inputs that the chain's earlier stages made on that branch. Both hold: the write and the forced deadline ran from b77c394, and the chain made the D0 case at c21c332, a commit of the same branch. The line names both commits.
+3. The line enters `PARTS.md` when a reader of mine has read its byte copies, with the tables of section 3 (by 12:00 UTC).
+
+### 166.4 Records
+
+1. My full suite on c03f414 on machine A (08:44 to 09:35 UTC, in `C:\work\wt_int_gen_b`): 24 failed, 12250 passed, 6 skipped, in 51 minutes. The 24 failures are the same as on 566dcaf and on a91a332: none new, none gone. No file changed in the folder, and no AspenHysys.exe was started.
+2. Machine C's full round on 566dcaf (the suite runner's note): 12084 passed, 123 failed, 6 skipped, 6 errors, from 08:02:00 to 09:04:04 UTC. Against its last full round, on bb68bf2, nothing is new, gone or changed.
+3. P-S1 pushed its change for 165.6 (8dd28e8). It enters the next build with cfe25d3.
+4. No BUILD REQUEST of A-S1's stands yet (09:36 UTC). The next amendment names the build.
