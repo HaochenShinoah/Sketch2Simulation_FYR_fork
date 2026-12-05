@@ -75,9 +75,9 @@ folder's run_case_command.json gives the commit, the kind and the input files (k
 file named here takes the place of the recorded path, and each must hold the SHA-256 that the
 record gives. --repo is the git repository that holds the commit (this checkout by default).
 The output is full unless --counts-only is given; where the record's kind is test, or not
-development (no kind, or another, taken as a test's), it is counts only unless --full is
-given, and --full is refused where OUT_FILE lies inside a git working tree or git cannot say
-that it does not. Exit 0: written; 2: refused, with its reason (nothing written); 1: failed
+development (no kind, or another, taken as a test's), it is counts only, and --full is
+refused in every case, wherever OUT_FILE lies (177.1, item 5 (c); before, only where it lay
+inside a git working tree). Exit 0: written; 2: refused, with its reason (nothing written); 1: failed
 with an error that the aid does not expect (nothing written). Until the aid knows that its
 output is full, a refusal names each file by its label alone (the run folder, its
 run_case_command.json, an input file by its label, the repository) and such an error is shown
@@ -93,7 +93,6 @@ import hashlib
 import importlib.util
 import itertools
 import json
-import os
 import re
 import subprocess
 import sys
@@ -139,14 +138,11 @@ SHEET_INPUTS = (("answers", "answers.json"), ("source sheet", "source.json"), ("
 """The input files of the record (key inputs) whose texts the audit searches, and their names
 in the audit (as the chain gives them to prompt_audit)."""
 TEST_KIND = "test"
-"""The kind of a test's run in run_case_command.json: its output is counts only unless --full
-is given (160.3, item 4 (b))."""
+"""The kind of a test's run in run_case_command.json: its output is counts only, and --full
+is refused in every case (160.3, item 4 (b); 177.1, item 5 (c))."""
 DEVELOPMENT_KIND = "development"
 """The kind of a development case's run: the only kind whose output is full by default; a
 record with no kind or another is taken as a test's (counts_only_output)."""
-GIT_NOT_A_REPOSITORY = "not a git repository"
-"""Git's error, in English, for a folder that lies in no git repository: the one error that
-in_git_working_tree takes as outside."""
 CLASSES = ("an error's cause", "a record that is no prompt", "a card block", "fixed text", "to read")
 PLACES = ("prompt", "card block", "apart", "cause", "vector")
 DIGITS = ("1", "2", "3", "4", "5 or more", "a text")
@@ -399,48 +395,21 @@ def run_inputs(folder: Path, given: Mapping[str, Path | None]) -> RunRecord:
     return RunRecord(commit, str(record.get("kind") or ""), files)
 
 
-def in_git_working_tree(path: Path) -> bool:
-    """Whether ``path``, a file that need not exist yet, may lie inside a git working tree, as git
-    says in the nearest folder of it that exists. Outside only where git answers so: its answer
-    "false", or its error that the folder is in no git repository (GIT_NOT_A_REPOSITORY, read
-    with git's messages in English). Any other answer or error counts as inside: git missing,
-    or a repository that git refuses to read (one of dubious ownership exits as a folder
-    outside any repository does), so that the full output of a test's run is refused there."""
-    folder = Path(path).resolve().parent
-    while not folder.is_dir() and folder.parent != folder:
-        folder = folder.parent
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(folder), "rev-parse", "--is-inside-work-tree"],
-            capture_output=True,
-            text=True,
-            check=False,
-            env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C"},
-        )
-    except OSError:
-        return True
-    if done.returncode == 0:
-        return done.stdout.strip() != "false"
-    return GIT_NOT_A_REPOSITORY not in (done.stderr or "")
-
-
-def counts_only_output(kind: str, out: Path, *, counts_only: bool, full: bool) -> bool:
-    """Whether the aid prints counts only (160.3, item 4 (b)): with --counts-only; and, unless
-    --full is given, for each run whose kind is not DEVELOPMENT_KIND: a test's run (kind
-    TEST_KIND), and a record with no kind or another, which the aid takes as a test's, so that
-    it prints less, never more. --full is refused for such a run where the output file may lie
-    inside a git working tree (in_git_working_tree)."""
+def counts_only_output(kind: str, *, counts_only: bool, full: bool) -> bool:
+    """Whether the aid prints counts only (160.3, item 4 (b)): with --counts-only; and for each
+    run whose kind is not DEVELOPMENT_KIND: a test's run (kind TEST_KIND), and a record with no
+    kind or another, which the aid takes as a test's, so that it prints less, never more.
+    --full is refused for such a run in every case, wherever the output file lies (177.1, item
+    5 (c); before, only where it might lie inside a git working tree)."""
     if kind == DEVELOPMENT_KIND or counts_only:
         return counts_only
-    if not full:
-        return True
-    if in_git_working_tree(out):
+    if full:
         raise Refused(
             "--full for a run whose kind is not development (a test's run, or a record with no kind of "
-            "run_case_command.json that the aid knows, taken as a test's): the output file lies inside a git working "
-            "tree, or git cannot say that it does not; write it outside one, or leave --full out for the counts alone"
+            "run_case_command.json that the aid knows, taken as a test's): the aid never writes the full output of "
+            "such a run (177.1, item 5 (c)); leave --full out for the counts alone"
         )
-    return False
+    return True
 
 
 def write_root(tree: Tree, into: Path) -> Path:
@@ -755,7 +724,7 @@ def aid(
             "the run folder holds no run_case_command.json: no chain run folder",
         )
     record = run_inputs(folder, given)
-    only_counts = counts_only_output(record.kind, out, counts_only=counts_only, full=full)
+    only_counts = counts_only_output(record.kind, counts_only=counts_only, full=full)
     if output is not None:
         output.full = not only_counts
     _git(repo, "cat-file", "-e", f"{record.commit}^{{commit}}")
@@ -915,8 +884,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--full",
         action="store_true",
         help=(
-            "the full output also for a run whose kind is not development (kind test, or none), refused where OUT_FILE "
-            "lies inside a git working tree or git cannot say that it does not"
+            "the full output, the default for a development run; refused for a run whose kind is not development "
+            "(kind test, or none) in every case (177.1, item 5 (c))"
         ),
     )
     args = parser.parse_args(argv)
