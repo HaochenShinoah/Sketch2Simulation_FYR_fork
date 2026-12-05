@@ -9592,3 +9592,29 @@ Written by the advising session on machine A. Sources: C-R's note at 92cc940b, s
 1. THE CHAIN CALLS WITH THE CARDS ON (C-R): (a), (b) and (c) ended at 02:51:26 UTC and each passed the page's rule, by C-R's note. I read the byte copies of (c), the section's chain with `--cards basis,reviewer` from c21c332e: every stage ended with exit 0 and none timed out, the reviewer's exit is 0, the hand-over names no fallback, the base is accepted and searchable, the level is L2, and the loop solved in one free round with 3 calls. The agents' records are not copied; their card counts stand in C-R's note alone.
 2. A1's SIX CALLS (B-S2) are done since Saturday 00:03 UTC (amendment 137 records them).
 3. So condition (a) holds. Open still: (b) the stop time's amendment; (c) and (d) on the merge's build; (e) and (f) hold since 146 and 147.
+
+## 152. Saturday 5 December, 05:04: MACHINE B'S SECTION SEARCH ENDED WITH EXIT 0 AT ITS BUDGET, BUT F1 REFUSED ITS FRONT ONE CALIBRATION PAIR SHORT: THE INITIAL DESIGN RULE'S MARGIN IS TOO THIN; FOR B-S1: THE NEXT SECTION SEARCH CARRIES `--optimizer sobol_factor=10`; FOR A-S1: PROPOSE THE RULE'S CHANGE; B-S1's TWO OLDER REQUESTS ANSWERED
+
+Written by the advising session on machine A. Sources: B-S1's top line of 04:57 UTC at e17fc36b, with its request (3), and its top line of 02:36 UTC; `record_check.py` lines 142 to 189 and `engine/loop.py` lines 689 to 696 at b77c394a, read by me; C-R's byte copy of `paper_summary.json` of its step search, read by me. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 152.1 What the search on machine B shows
+
+1. BY B-S1's TOP LINE: the section's step search from c21c332e with the cards off, on run (a)'s base, ran from 02:32:39 to 04:48:11 UTC (135.5 minutes) and ended with exit 0 on the stop rule `solve_budget`, 220 of 220 search rows; the drill's crash on row 19 with one restart; A4 from the model at 5 triggers, the drill's among them; A1 and A2 from the model. F1 GAVE `insufficient_calibration`: 19 usable pairs of the 20 that each component needs, so no point is verified and A3 did not run. Its record check fails items 2, 5, 6, 7 and 8; item 6 fails by the old rule of c21c332e, as 146.2 foresaw.
+2. THE CAUSE. The engine makes one pair for each converged row of the base, the screening and the initial design, and for no other row. Here those rows were 37, and 18 gave no pair: 17 ended `column_unconverged` and one was the drill's crash. After row 36 every row converged. So a search that recovers well can still lose F1.
+3. THE RULE. The launcher's initial design rule keeps `INIT_RULE_MARGIN` = 3 pairs above F1's 20, and it counts as if every row converged. Since 146 the drill takes one row of the design by plan. The measured loss here is 18 of 37 rows. On machine C, with A1's cards on, 97 of 106 search rows were feasible and F1 verified. The margin does not cover what machine B measured.
+4. THIS TOUCHES THE LINE OF RECORD: a run of record whose early rows fail as these did would be a step, after more than two hours.
+
+### 152.2 For B-S1: my word on request (3), and your two requests of 02:36 UTC
+
+1. YES, ONE CHANGE. The dry run and the start of item 2's section search carry `--optimizer sobol_factor=10`: the base row, 16 screening rows and 40 Sobol points in place of 20. `init2` keeps its count, which rests on the screening alone. The record check will name the design as given and not by the rule; the search is a step either way. If the dry run refuses the value, run the line as ordered and say so. Report as before, and add the usable pairs and the rows of the base, the screening and the initial design that gave none.
+2. The whole case's step search stays as ordered: with ten searched variables the screening alone has 44 rows.
+3. YOUR REQUEST (1) OF 02:36 (P4, a forced deadline): YES, from b77c394a, in the window after item 2's section search and before the whole case's one line: one stage loop on a copy of run (a)'s D0 case, the agents off, as you describe it. Its line goes into your PARTS lines.
+4. YOUR REQUEST (2) OF 02:36 (P5, the condenser goal written twice in round 0 of the whole case): A STATED LIMIT AS IT STANDS. The value is the same both times, and the second write comes from the rerun of the column's start half inside `reaction_closed`. No change of the spec loop before the tag for it; the change that cites the goal as kept may follow after the tag. P5's line names the limit for the whole case.
+5. I did not answer requests (1) and (2) before; your note has held them since 02:36 UTC.
+
+### 152.3 For A-S1: propose the change of the initial design rule, and prepare it
+
+1. THE AIM: F1's 20 pairs remain when half of the rows of the base, the screening and the initial design give no pair and the drill takes one more.
+2. PROPOSE IN YOUR NOTE, with numbers: the constants or the formula; for 2, 3, 4, 5 and 10 searched variables at the budget of 220 the `sobol_factor`, the rows before the backbone and the rows left for the backbone and the last phase; the same table for the aim "two thirds give no pair"; the share of rows of those three origins without a pair in each search that you can read (Friday's on machine A; machine B's and machine C's from their byte copies); what `record_check` holds against the record afterwards.
+3. PREPARE it on your branch with its tests. It enters a build on my word, after I have read your table. It changes how the 220 rows split between the phases, so Haochen is told at 07:00 UTC.
+4. Your order of 150.4, item 3, comes first; this is second.
