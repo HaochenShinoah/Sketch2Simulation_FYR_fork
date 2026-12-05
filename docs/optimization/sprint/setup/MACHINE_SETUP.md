@@ -4,14 +4,15 @@ The commands on this page are for machines B and C. Machine A is set up already.
 
 Every machine uses the same folder names, so that the rules and the briefs hold everywhere. The repository is always `C:\work\Sketch2Simulation_FYR_fork`. The test inputs are always under `C:\work\test sets`.
 
-Haochen does these steps himself. A build session never installs anything and never touches `.env`.
+Haochen does these steps himself. A build session never installs anything and never touches `.env`. One exception, for the clean copy of the runs of the paper: on machine A the advising session makes the clone and its `.venv`. Only Haochen writes the key file, on every machine (amendment 186, 186.2, item 5).
 
 ## When, and which streams
 
 - Laptops B and C come on Wed 2 Dec at 13:00, not in the morning. Haochen sets them up from 13:00 (`TIMELINE.md`, section 7).
-- Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. R-S1's session stays on machine A from Fri 20:00 (amendment 32).
+- Machine B runs B-S1 (the builder) from Wed 13:00. From Fri 20:00 whole cs4 runs on machine B with R-S1's steps inside; B-S1 starts every one of these runs, and R-S1 starts no HYSYS there. Since 5 December this is set aside: no session starts a run of record or a test, and Haochen starts every run of the paper by hand, whole cs4's two commands too (amendment 185, 185.1, item 6 (c); amendment 186, 186.2, item 6; amendment 187, 187.2, item 6). R-S1's session stays on machine A from Fri 20:00 (amendment 32).
 - Machine C runs only C-R (the chain command and Oracle 3) from Wed 14:30. Machine C's HYSYS is C-R's alone. R-S1 (the general steps) stays on machine A and does not move to machine C (`briefs/AMENDMENTS.md`, amendment 13).
 - No stream starts HYSYS on machine A from Wed 13:00 to 15:00, so that the licence check can run.
+- From the tag on, the runs of the paper use the three machines so (amendment 186, 186.2, item 3). Machine B: whole cs4 (the chain of record, then the search of record), then `NT5`, then `NT6`. Machine A: a rehearsal of Oracle 3 from the clean copy, then `es22`, then `NT1`, then `NT3`. Machine C: a rehearsal of Oracle 3 from the clean copy, then `test2`, then `NT2`, then `NT4`. Haochen may change the tests' order and machines, and he starts each run by hand. A run on a machine starts only after the run before it on that machine has ended. From the tag on, no session on any machine starts HYSYS or pytest, except by an amendment's order that names the machine and the hour (186.2, item 8).
 
 ## What the machine needs first
 
@@ -59,7 +60,7 @@ C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe -c "import sketch2si
 
 | Item | Machine B | Machine C | Why |
 |---|---|---|---|
-| `C:\work\Sketch2Simulation_FYR_fork\.env` (the key file) | yes | yes | Live model calls (amendment 10, item 9). Copy it yourself, never through a chat or a session, into each folder that a stream's progress note names: on B the main checkout, later `C:\work\wt_b_runs` (B-S1, task 7); on C the main checkout (C-R). The folder `C:\work\wt_r-s1_runs` (R-S1, task 6) is on machine A, not on machine C (amendment 13). From the tag `test-freeze` on, also `C:\work\wt_b-s1` on B and `C:\work\wt_c-r` on C (new folders that B-S1 and C-R make at the tag; `START_PROMPTS.md`, sections B and C). |
+| `C:\work\Sketch2Simulation_FYR_fork\.env` (the key file) | yes | yes | Live model calls (amendment 10, item 9). Copy it yourself, never through a chat or a session, into each folder that a stream's progress note names: on B the main checkout, later `C:\work\wt_b_runs` (B-S1, task 7); on C the main checkout (C-R). The folder `C:\work\wt_r-s1_runs` (R-S1, task 6) is on machine A, not on machine C (amendment 13). From the tag `test-freeze` on, also `C:\work\wt_b-s1` on B and `C:\work\wt_c-r` on C (new folders that B-S1 and C-R make at the tag; `START_PROMPTS.md`, sections B and C). Until 5 December a test was to start from the main checkout (181.2, item 29). Since amendment 186 (186.2, items 5 and 6) every run of the paper starts from the clean copy `C:\work\s2s_run` of its machine, which gets a key file of its own, and whole cs4's two commands run from its detached worktree `C:\work\s2s_run_cs4` on machine B (the section at the end of this page). Before the first run on a machine, Haochen checks by hand that its key file holds no line that sets a model of the fork or its effort (amendment 185, 185.3, item 8). |
 | `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc` | yes | yes | Not for reading: it is bench. The light gate hashes it before and after every HYSYS stage and refuses when it is missing (`RULES.md`, section 5). Nobody opens it. (`probe11_cs4_oracle.hsc` comes with git.) |
 | The textbook PDF `C:\work\Sketch2Simulation_FYR_fork\docs\optimization\Turton's Fourth Edition.pdf` (git-ignored) and the handbook folder `C:\work\S2S_kb_sources\` | yes | yes | B-S1 (rows of `spec_loop/defaults.csv`) and R-S1 (rows of `step_defaults.csv`) write DEFAULT rows that cite a handbook by book, table and page, and must read the page themselves (`RULES.md`, rule 19). No agent of the chain reads them at run time. The custodian of the cs4 sheet works on machine A, where both are. R-S1 also works on machine A (amendment 13). Neither is ever committed. |
 | The P1 fork folder: R-S1's fork re-run on `images/cs4.png` (path and SHA-256 of every file in `progress/R-S1.md`) | yes | yes | Every later chain run on cs4 takes it with `--fork-from` (amendment 10, item 9): whole cs4 on machine B from Fri 20:00; C-R's chain command of part P17 on machine C (`briefs/BRIEF_C-R_chain.md`, section 4, row P17). R-S1 does not need a copy: it stays on machine A, where the folder is (amendment 13). The fallback of `briefs/BRIEF_R-S1_steps.md`, task 3, that ran P1 on machine C is withdrawn (amendment 13). Copy it when R-S1's note names it. |
@@ -88,7 +89,7 @@ Get-Content C:\work\Sketch2Simulation_FYR_fork\docs\optimization\sprint\setup\ru
 Get-FileHash -Algorithm SHA256 C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe11_cs4_oracle.hsc, C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc | Format-List Hash, Path
 ```
 
-9. Friday evening only, on a machine that runs a test: Haochen copies that test's input files to the same paths, as `FREEZE.md` lists them on that evening, and nothing else of the test set. `FREEZE.md` rule 8 names machine B for test 1 and machine C for test 2. Where test 1's attempt 1 runs is not decided (`TIMELINE.md`, section 4); Haochen decides at the tag `test-freeze`, and copies test 1's files only to the machine that runs it. B also takes test 2's files if `FREEZE.md` rule 8 moves test 2 to B. Then he checks each copied file against the hash in `FREEZE.md`. Put every path that `FREEZE.md` lists for that machine's test into the command:
+9. Friday evening only, on a machine that runs a test: Haochen copies that test's input files to the same paths, as `FREEZE.md` lists them on that evening, and nothing else of the test set. `FREEZE.md` rule 8 names machine B for test 1 and machine C for test 2. Where test 1's attempt 1 runs is not decided (`TIMELINE.md`, section 4); Haochen decides at the tag `test-freeze`, and copies test 1's files only to the machine that runs it. (amendment 181, 181.2, item 18) Since 5 December it is decided: Test 1 runs on machine B, and Test 2 on machine C. `NT1`, `NT3` and `NT5` run on machine B, and `NT2`, `NT4` and `NT6` on machine C. (amendment 186, 186.2, item 3) Since the evening of 5 December this order is replaced: Test 1 (`es22`) runs on machine A and Test 2 (`test2`) on machine C, each after a rehearsal of Oracle 3 from the clean copy; then `NT1` and `NT3` run on machine A, `NT2` and `NT4` on machine C, and `NT5` and `NT6` on machine B after whole cs4. Haochen may change the tests' order and machines. After the tag Haochen copies each test's files to the machine that runs it, A, B or C, where they are not there yet (181.6, item 3; 186.2, item 3). B also takes test 2's files if `FREEZE.md` rule 8 moves test 2 to B. Then he checks each copied file against the hash in `FREEZE.md`. Put every path that `FREEZE.md` lists for that machine's test into the command:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 '<first path listed in FREEZE.md>', '<next path listed in FREEZE.md>' | Format-List Hash, Path
@@ -102,7 +103,7 @@ No build session opens these files or this folder (`RULES.md`, section 3, rule 1
 git clone --branch sprint/dec7 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\attempts_clone
 ```
 
-   Then open a new Claude session on the folder `C:\work\attempts_clone` and paste the reader's prompt for this machine (`START_PROMPTS.md`, section F).
+   Then open a new Claude session on the folder `C:\work\attempts_clone` and paste the reader's prompt for this machine (`START_PROMPTS.md`, section F). (amendment 186, 186.2, item 9; amendment 188, 188.3, item 1) For the nine runs of the paper the two readers are not started: one reading session on each machine takes their place (`START_PROMPTS.md`, section F).
 
 10. Check that git can push (nothing is sent by this command):
 
@@ -157,7 +158,7 @@ Then open a new Claude session on the folder `C:\work\custodian_clone` and paste
 
 - Open the Claude desktop app on the folder that the stream's heading in `START_PROMPTS.md` names, and paste the stream's start prompt. The prompts are in `docs\optimization\sprint\START_PROMPTS.md`.
 - A session on this machine writes its notes to `logs\notes_<machine letter>` and its run folders as `RULES.md` section 4 says for its stream (machine B: `runs\new_*`; machine C: `runs\c_*`).
-- A chain run folder made on machine B is copied by Haochen to machine A, to the same path under `C:\work\Sketch2Simulation_FYR_fork\runs\`; A-S1 checks the base folder, and `record_check` checks the copy by its hashes (`TIMELINE.md`, section 6).
+- A chain run folder made on machine B is copied by Haochen to machine A, to the same path under `C:\work\Sketch2Simulation_FYR_fork\runs\`; A-S1 checks the base folder, and `record_check` checks the copy by its hashes (`TIMELINE.md`, section 6). (amendment 181, 181.2, item 17) Since 5 December this holds for the section's two chain run folders of record. Whole cs4's search of record runs on machine B after its chain, with no copy. Its chain folder is copied to machine A only if a second try of its search is needed.
 
 ## If a step fails
 
@@ -165,3 +166,68 @@ Then open a new Claude session on the folder `C:\work\custodian_clone` and paste
 - Step 7 or 8 shows a wrong hash: copy the file again. If it is still wrong, stop; do not start HYSYS on this machine.
 - The book check of step 6 shows another hash, count or sum: copy again. Until it is right, B-S1 writes no DEFAULT row that cites a page. (R-S1 works on machine A, where the textbook PDF and the handbook folder are: amendment 13.)
 - HYSYS does not open while the other copies are open: the licence does not allow it. This machine then does stand-in work only.
+
+## The clean copy for the runs of the paper
+
+Added for amendment 186 (186.2, items 5 to 8) and amendment 185 (185.3, items 6 and 8). Every run of the paper starts from the clean copy `C:\work\s2s_run` on its machine (A, B or C). It is a fresh full clone of the repository from GitHub (not a zip, not shallow), detached at the tag `test-freeze`. Haochen starts every run of the paper by hand (amendment 185, 185.1, item 6 (c)). On machine A the advising session makes the clone and its `.venv` (steps 1 to 6). On machines B and C Haochen makes the copy by hand. Only Haochen writes the key file (step 7), on every machine. Make the copy after the tag stands on GitHub.
+
+1. Get the code: a full clone from GitHub into the new folder. With the tag in `--branch`, git leaves the copy detached at the tag (186.2, item 5):
+
+   `git clone --branch test-freeze https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork.git C:\work\s2s_run`
+
+2. Check that the copy stands detached at the tag. The first line must say `HEAD detached at test-freeze`:
+
+   `git -C C:\work\s2s_run status`
+
+3. Make the Python environment of the copy (as step 2 of the section "Steps (PowerShell, one after another)", with the copy's folder):
+
+   `py -3.13 -m venv C:\work\s2s_run\.venv`
+
+4. Install the same package versions as machine A (as step 3 of that section, with the copy's folder):
+
+   `C:\work\s2s_run\.venv\Scripts\python.exe -m pip install -r C:\work\s2s_run\docs\optimization\sprint\setup\requirements_machine_A.txt`
+
+5. Install the copy itself (as step 4 of that section, with the copy's folder):
+
+   `C:\work\s2s_run\.venv\Scripts\python.exe -m pip install --no-deps -e C:\work\s2s_run`
+
+6. Check the environment (as step 5 of that section). It must print `ok` and the three versions 2.15.0, 0.18.1 and 1.18.1. First go to the copy's folder:
+
+   `Set-Location C:\work\s2s_run`
+
+   Then:
+
+   `.venv\Scripts\python.exe -c "import sketch2sim, torch, botorch, scipy, SALib, win32com.client; print('ok', torch.__version__, botorch.__version__, scipy.__version__)"`
+
+7. The key file, by Haochen's hand only. Make the file `C:\work\s2s_run\.env`. It holds one line of the form `OPENAI_API_KEY=...` with the key of this machine's account, and no line that begins with `S2S_` (186.2, item 5 (b)). A key pasted alone on a line, without the name and the equal sign, is not read. Never copy it through a chat, a session, git, e-mail or a cloud folder. Then make the hand check (amendment 185, 185.3, item 8): open the file and check that no line sets a model of the fork or its effort. These are the eight names: `S2S_DESCRIPTOR_MODEL`, `S2S_EXTRACTOR_MODEL`, `S2S_DESCRIPTION_VALIDATOR_MODEL`, `S2S_BASIS_MODEL`, `S2S_INSTANTIATION_MODEL`, `S2S_CONFIGURATION_MODEL`, `S2S_FIXER_MODEL`, `S2S_LLM_REASONING_EFFORT`. Make this check before the first run on the machine. The start helper stops a start where a line of this file sets an `S2S_` name or another name that it refuses in the window, and where neither the window nor this file holds the key's name. It does not read the key's value, and it lets the account's lines pass (`OPENAI_BASE_URL`, `OPENAI_ORG_ID`, `OPENAI_PROJECT_ID`), so the hand check stays for the value and for these lines (amendment 188, 188.8).
+
+8. The protected case. Copy by hand the one protected case that is not in git, from this machine's main checkout to the same path in the copy: from `C:\work\Sketch2Simulation_FYR_fork\tools\hysys_probes\results\probe16_cs4_oracle.hsc` to `C:\work\s2s_run\tools\hysys_probes\results\probe16_cs4_oracle.hsc`. Without it every HYSYS stage refuses (186.2, item 5 (c)). Nobody opens it. Then check both protected files, as in step 8 of the section "Steps (PowerShell, one after another)". The first hash must begin with `E53FC107` and the second with `9D5EE289`. The start helper checks the two names only, and the chain's gate checks the hashes only after an attempt counts, so make this check before the first start on each machine:
+
+   `Get-FileHash -Algorithm SHA256 C:\work\s2s_run\tools\hysys_probes\results\probe11_cs4_oracle.hsc, C:\work\s2s_run\tools\hysys_probes\results\probe16_cs4_oracle.hsc | Format-List Hash, Path`
+
+9. Check the state of the copy. It must print exactly one line, the untracked protected case (`?? tools/hysys_probes/results/probe16_cs4_oracle.hsc`), and nothing else (186.2, item 5):
+
+   `git -C C:\work\s2s_run status --porcelain`
+
+10. The last check, before each test's first start: the start helper `tools/sprint/start_test.py` of the copy, run with the copy's Python and with `--print-only`. It starts nothing (186.2, item 5 (d)). Open a new PowerShell window, not a window in which another run or a script of whole cs4 ran. Go to the copy's folder and run the helper. LABEL is the test's label, FOLDER is the test's input folder outside the copy, and the letter after `--machine` is the machine's own (A, B or C):
+
+   `Set-Location C:\work\s2s_run`
+
+   `.venv\Scripts\python.exe tools\sprint\start_test.py --case LABEL --inputs FOLDER --machine A --print-only`
+
+   FOLDER holds one drawing (`.png`, `.jpg` or `.jpeg`), one `.xlsx` workbook, the answer sheet (`answers.json`, or the one `.json` file whose name holds "answer") and the source sheet (`source.json`, or the one `.json` file whose name holds "source"). The helper reads only their names. The check must end with the sentence `start_test: --print-only: a start would pass every check above.` and with exit code 0. If it prints the fact that this window holds `OPENAI_API_KEY` and the copy's `.env` sets it too, the window's key wins over the file's: remove that variable and open a new window, unless the window's key is meant. The start itself is the same line without `--print-only`; its output must not be piped or redirected (amendment 188, 188.8).
+
+Rules for the copy:
+
+- The test inputs stay in Haochen's own folders outside the copy. No test file goes into `C:\work\s2s_run` (186.2, item 5).
+- No Claude session is opened inside the copy, and no editor writes there. A new file there is an untracked path and stops the next start (186.2, item 5).
+- Each run starts in a new PowerShell window. A window in which a script of whole cs4 ran holds `PYTHONPATH`, and the helper stops a test's start there. On machine B, `NT5` starts only after whole cs4's search of record has ended: the helper in `C:\work\s2s_run` does not see the marker of the worktree `C:\work\s2s_run_cs4` (amendment 188, 188.8).
+- If a line starts although Ctrl+C was pressed while it was starting, press Ctrl+C again: the helper holds a Ctrl+C that comes in that short moment and does not pass it on (amendment 188, 188.8).
+- Until 5 December a test was to start from the main checkout of machine B or C, detached at the tag (181.2, item 29). Since amendment 186 this is replaced: a test starts from the clean copy of machine A, B or C (186.2, item 6).
+- Whole cs4's two commands of record need an empty `git status`. On machine B they run from a detached worktree of the clean copy, `C:\work\s2s_run_cs4`, with the copy's `.venv` and with `PYTHONPATH` set to that worktree (186.2, item 6). B-S1 prepares the worktree line as a script in `C:\work\s2s_start` on machine B, and Haochen starts it (186.3, item 5 (b)). The start helper is not used for whole cs4: it refuses a linked worktree and a window that holds `PYTHONPATH`.
+- For whole cs4 on machine B, two more hand steps come with B-S1's scripts. A worktree loads the key file of its own root, so Haochen copies the key file `C:\work\s2s_run\.env` into `C:\work\s2s_run_cs4` by hand; git ignores `.env`, so the worktree's status stays empty. And the chain line takes the stored fork F62-1: B-S1's script copies it from the main checkout into the place that the chain accepts and checks it against R-S1's list before the start (amendment 187, 187.2, items 5 and 6).
+- On machines A and C, a rehearsal of Oracle 3 from the clean copy runs before the first test, on one line that Haochen types (186.2, item 4). It must end with exit 0 and a verified front. If it does not, no test starts on that machine before the advising session has read why. After the rehearsal, repeat step 9: the copy's status must still show the one line, because a file that a run leaves outside the ignored folders would stop the next start. On machine B the chain of whole cs4 runs first and serves the same purpose.
+- The result files of the reading tool `tools/paper/run_measures.py` lie in `C:\work\s2s_results` on each machine, outside the repository (186.2, item 9).
+- No build session opens, lists or searches `C:\work\s2s_run` or `C:\work\s2s_results`, on any machine (186.2, item 7). Two exceptions, each by name: the rehearsal's own run folder, read only before the first test starts on that machine (by C-R on machine C, by the advising session on machine A); and whole cs4's run folders under `C:\work\s2s_run_cs4`, which B-S1 reads. `runs\a_test*` joins rule 15, beside `runs\new_test_*` and `runs\c_test*`.
+- From the tag on, no session on any machine starts HYSYS or pytest, except by an order of an amendment that names the machine and the hour (186.2, item 8).
+- From the merge's build on, no command line and no starter sets a model variable of the fork or its effort: the defaults of `sketch2sim/config.py` are the model table, every role `gpt-6.2-astra` and one effort, max (amendment 185, 185.3, item 6; amendment 187, 187.2).

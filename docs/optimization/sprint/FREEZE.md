@@ -8,7 +8,9 @@ Repository path: `docs/optimization/sprint/FREEZE.md`. Owner: Haochen and the ad
 - The freeze takes effect with the commit that adds this file on `sprint/dec7`. That commit is the reference for the rows it holds; each check before a test run compares with this file at the tag `test-freeze` (rule 7).
 - Hashes are SHA-256, computed read-only with `Get-FileHash -Algorithm SHA256`.
 - Files added later the same evening are each frozen with the commit that adds their row: test 2's figure (19:53), then test 2's settings workbook and source sheet and version 2 of test 1's settings workbook (20:53). No work stream for new flowsheets had started at either time.
-- The plan of 2 December 2026 (the general structure; `briefs/AMENDMENTS.md`, amendment 10; the section "Amendment of 2 December 2026, about 03:40" below) holds from the commit that adds this line. The two frozen tests stay frozen: their files, hashes, rules and labels do not change. They come first among the new drawings of the weekend. Each test gets its blind, closed-book attempt 1 from the tag `test-freeze` (rule 11). Haochen starts each attempt with one command (rule 20).
+- The plan of 2 December 2026 (the general structure; `briefs/AMENDMENTS.md`, amendment 10; the section "Amendment of 2 December 2026, about 03:40" below) holds from the commit that adds this line. The two frozen tests stay frozen: their files, hashes, rules and labels do not change (version 3 of Test 1's settings workbook excepted, 5 December 2026: its section). They come first among the new drawings of the weekend. Each test gets its blind, closed-book attempt 1 from the tag `test-freeze` (rule 11). Haochen starts each attempt with one command (rule 20).
+- From 5 December 2026: six more tests, Test 3 to Test 8 (case labels `NT1` to `NT6`), picked by the paper session's shortlist of 2 December 2026 (class C1: no reactor, no recycle). Their files were drafted and confirmed outside the repository on 3 and 4 December 2026 and are frozen with the commits that add their sections and rows below; all eight tests run from the tag `test-freeze`; no test waits for `test-freeze-2`. The two frozen tests do not change.
+- 5 December 2026: Test 1 runs with version 3 of its settings workbook (one cell of version 2 filled; its section above). Nothing else of the two frozen tests changes.
 
 ## Test 1: ES22
 
@@ -19,11 +21,12 @@ Folder: `C:\work\test sets\final\Established\ES22` (every file in it; nothing el
 | `ES22.png` | 75385 | `35F39CA2CD4D87E5864121D5BCF62BBC43F8F51E94AB93DB08C13893C9D70922` |
 | `setting_ES22.xlsx` (version 1, never used for a run) | 32794 | `C2A0427632433701968DC466E9742B961BE32EE6086D759418B26F34713D4731` |
 
-Version 1 of the workbook is in an older layout of the project's settings template. The project's loader refuses it (11 missing rows, columns and tables), so it cannot start a run. Version 2 is the file that test 1 runs with. It is the settings template of this repository with the same case values as version 1: the run name, the production target and its unit, the product name, the source note of the operating hours, and the notes. The minimum purity is blank in both. Seven cells differ from the template. Version 1 stays untouched in its folder.
+Version 1 of the workbook is in an older layout of the project's settings template. The project's loader refuses it (11 missing rows, columns and tables), so it cannot start a run. Version 3 is the file that test 1 runs with (from 5 December 2026). Version 2 is version 3 without one cell: on 5 December 2026 the custodian's command check at 07189bc found that its blank minimum-purity row, which the loader's check accepts, stops the search stage with exit 3 (`run_search.py` refuses a workbook with a blank required row); on Haochen's word ("Workbook version 3") the custodian of test inputs, session 3, made version 3 from version 2's bytes with that one cell filled, with the product purity as the answer sheet gives it (a mole fraction); nothing else changed, and version 2 stays in its folder, never used for a run. It is the settings template of this repository with the same case values as version 1: the run name, the production target and its unit, the product name, the source note of the operating hours, and the notes. The minimum purity is blank in both. Seven cells differ from the template. Version 1 stays untouched in its folder.
 
 | File | Size (bytes) | SHA-256 |
 |---|---|---|
-| `C:\work\test sets\setting_ES22_v2.xlsx` (version 2, the run input) | 57193 | `95ED8D6499703ABF3B759FFA7EA25053A4E6E8317330774D3539DE7D818D19B7` |
+| `C:\work\test sets\setting_ES22_v2.xlsx` (version 2; the run input until 5 December 2026, never used for a run) | 57193 | `95ED8D6499703ABF3B759FFA7EA25053A4E6E8317330774D3539DE7D818D19B7` |
+| `C:\work\test sets\setting_ES22_v3.xlsx` (version 3, the run input from 5 December 2026: version 2 with the minimum-purity cell filled) | 57202 | `70024E7009DFFBA529C0931B124073830F7B5D977E12EDBF6502A368746012EE` |
 
 ## Test 2: the conventional column of Matsuda et al. (2010) (case label test2)
 
@@ -41,7 +44,71 @@ Frozen on: 1 December 2026. The figure was saved at 19:35 and its hash computed 
 
 The settings workbook of test 2 is the settings template of this repository with six cells of its sheet `run` changed (run name, production target and its unit, product name, minimum purity, notes). The source sheet fixes, in its part (b), the values of the paper that may be used as specifications, before the answer-sheet format exists; its part (c) names, without values, what is kept for comparison. Full citation: Matsuda, K., Kawazuishi, K., Kansha, Y., Fushimi, C., Nagao, M., Kunikiyo, H., Masuda, F. and Tsutsumi, A. (2010), Chemical Engineering Transactions 21, 31-36, DOI 10.3303/CET1021006.
 
-Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the same columns here. If not, it is reported as "not attempted".
+## Test 3: NT1
+
+Folder: `C:\work\test sets\final_final_json\NT1` (the files in the table below and the custody files of the tables further down; byte-identical originals in `C:\work\test sets\more_test_new\NT1`, the drawing in `...\more_test_new\downloads`). Picked on 2 December 2026 from the paper session's shortlist (class C1: no reactor, no recycle; entry C1-1); checked at its source, drafted and hashed outside the repository by the custodian of test inputs, session 2, on 3 and 4 December 2026; every value confirmed by Haochen on 4 December 2026; hashes checked again by session 3 on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT1.png` | 136428 | `abe01721b4cf3741a077e6d5f3a160c52a956c76eea4553d55a1d0798e5981b9` |
+| `setting_NT1.xlsx` (version 1, the run input) | 52642 | `78f9affd4c917055a7f65eb1d807c1c32e2d633c2f5e0d48dde9d5034a824e05` |
+
+The settings workbook is the settings template of this repository in the layout of blob ff12f8e9 (the template at 07189bc), with the sheet `run` filled by the custodian on Haochen's word.
+
+## Test 4: NT2
+
+Folder: `C:\work\test sets\final_final_json\NT2` (as for Test 3; originals in `C:\work\test sets\more_test_new\NT2`). Shortlist entry C1-2; drafted by the custodian of test inputs, session 2, 3 and 4 December 2026; confirmed by Haochen on 4 December 2026; hashes checked again on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT2.png` | 238664 | `98384f8f772a29805ce29f66b05a3ad1476fabfbd986e7b84b05424a807e21eb` |
+| `setting_NT2.xlsx` (version 2, the run input; version 1 is kept with the test files and never used for a run) | 52548 | `5eccec9759e856e005ce5d8c96d8c454e09dfb01e17782c795e258899315eda4` |
+
+The settings workbook is the template in the layout of blob ff12f8e9, with the sheet `run` filled and the utility and price values that the source prints entered by the custodian on Haochen's word (4 December 2026).
+
+## Test 5: NT3
+
+Folder: `C:\work\test sets\final_final_json\NT3` (as for Test 3; originals in `C:\work\test sets\more_test_new\NT3`). Shortlist entry C1-3; drafted by the custodian of test inputs, session 2, 3 and 4 December 2026; confirmed by Haochen on 4 December 2026; hashes checked again on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT3.png` | 33014 | `3cdf392fc445b93a56a7695ff7924c709ecdcec376bd24ecf7d0b2b02e01b951` |
+| `setting_NT3.xlsx` (version 1, the run input) | 52654 | `1c176d1db8ffa54241ad8bc2d3f8cb73b4fd1c6d8bb548fcce2fe9845304f68c` |
+
+The settings workbook is the template in the layout of blob ff12f8e9, with the sheet `run` filled by the custodian on Haochen's word; two of its run inputs are the custodian's fills (see "Disclosures").
+
+## Test 6: NT4
+
+Folder: `C:\work\test sets\final_final_json\NT4` (as for Test 3; originals in `C:\work\test sets\more_test_new\NT4`). Shortlist entry C1-4; drafted by the custodian of test inputs, session 2, 3 and 4 December 2026; confirmed by Haochen on 4 December 2026; hashes checked again on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT4.png` | 375988 | `3ca7abfe967786ce88f5514c25cca9d405458a521fc916b7c9690aa2382256d0` |
+| `setting_NT4.xlsx` (version 2, the run input; version 1 is kept with the test files and never used for a run) | 52652 | `a003356faef818f4d9752b90e55dbbfd1a28fb0300dfd2666243ebada1750ecb` |
+
+The settings workbook is the template in the layout of blob ff12f8e9, with the sheet `run` filled and the utility values that the source prints entered by the custodian on Haochen's word (4 December 2026).
+
+## Test 7: NT5
+
+Folder: `C:\work\test sets\final_final_json\NT5` (as for Test 3; originals in `C:\work\test sets\more_test_new\NT5`). Shortlist entry C1-5; drafted by the custodian of test inputs, session 2, 3 and 4 December 2026; confirmed by Haochen on 3 and 4 December 2026; hashes checked again on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT5.png` | 60869 | `050a85073d0f2e36d18af986f93409dba630084e527edfda8b73d070916dcba2` |
+| `setting_NT5.xlsx` (version 2, the run input; version 1 is kept with the test files and never used for a run) | 52606 | `1ea7eccbca7ee23e061426e0e5faacbb80bb95c9b355a5924acddd8330586c18` |
+
+The settings workbook is the template in the layout of blob ff12f8e9, with the sheet `run` filled and the utility and cost-basis values that the source prints entered by the custodian on Haochen's word (4 December 2026).
+
+## Test 8: NT6
+
+Folder: `C:\work\test sets\final_final_json\NT6` (as for Test 3; originals in `C:\work\test sets\more_test_new\NT6`). Shortlist entry C1-6; drafted by the custodian of test inputs, session 2, 3 and 4 December 2026; confirmed by Haochen on 3 and 4 December 2026; hashes checked again on 5 December 2026. Each file is frozen with the commit that adds this section.
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| `downloads/NT6.png` | 65577 | `6c49f3d79f1acbfb1a72e28a938d8320b5ea9acbfcdcf6cfe2ed8feeed5a45ce` |
+| `setting_NT6.xlsx` (version 2, the run input; version 1 is kept with the test files and never used for a run) | 52604 | `f99405a7df1d792595435f3565a454c2197a77eb79a90c80fa457c87ad7523d8` |
+
+The settings workbook is the template in the layout of blob ff12f8e9, with the sheet `run` filled and the utility and cost-basis values that the source prints entered by the custodian on Haochen's word (4 December 2026). Test 7 and Test 8 come from one publication and share its tables.
 
 ## Answer sheets (drafted by the custodian, confirmed by Haochen, hashed before the tag; rule 4)
 
@@ -49,6 +116,12 @@ Test 3 (optional reactor case): if Haochen freezes one, it gets a table with the
 |---|---|---|---|---|---|
 | ES22 | `ES22/answers.json` | 1 | 5136 | `9697d031c012644050242dccea66c48f63179c7c375746b433068a4d75943898` | 3 December 2026, 23:47, by the custodian; entered with the commit that adds this row |
 | Test 2 | `T2/answers.json` | 1 | 5550 | `f58918d1252a46ad12aa9e0f4640621a297d057e80eb07a99a943739a0b910e8` | 3 December 2026, 23:47, by the custodian; entered with the commit that adds this row |
+| Test 3 (NT1) | `NT1/answers.json` | 2 | 2850 | `cac08a7e46ee345986a9743e9fb11135b6e705686bfdf02dae99c532d59523e3` | 4 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
+| Test 4 (NT2) | `NT2/answers.json` | 1 | 2567 | `465c742ea42082637e5d34469a74295466fdeea8bffd0d4684a6f6b019726c75` | 4 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
+| Test 5 (NT3) | `NT3/answers.json` | 2 | 3030 | `2ddb740b62ee53ca807b22cac8d6f9accccdd57c0307748d760b4adc30318538` | 4 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
+| Test 6 (NT4) | `NT4/answers.json` | 2 | 2808 | `f875e676af8f4b4dd63e50a8120bd2316d492330614d94cf6c7c49a54e8ea564` | 4 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
+| Test 7 (NT5) | `NT5/answers.json` | 1 | 3299 | `da5971ca18a4584f6791a3c3a380d47c2ee492e7f1e06ed2e4019e53b9c503b4` | 3 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
+| Test 8 (NT6) | `NT6/answers.json` | 1 | 3529 | `7e2a9596f7b4e23c625cf9aa96f85de62a22126280faf989547f13f5e9321bf5` | 3 December 2026, by the custodian of test inputs, session 2; checked 5 December 2026 by session 3; entered with the commit that adds this row |
 
 ## Source sheets (written and hashed before any answer sheet exists; rule 17)
 
@@ -61,6 +134,24 @@ Test 2's source sheet is `T2_sources.md`, the file already in test 2's table abo
 | Test 2 | source sheet: `T2_sources.md` | in test 2's table | in test 2's table | 1 December 2026, with the commit of 20:53 |
 | Test 2 | machine-readable copy: `T2/source.json` | 10961 | `101b431c2d54b9112e1b88b7414596f40cb2ca08fa4b03dd4ab09395fcbbb49d` | 3 December 2026, with the commit that adds this row |
 | Test 2 | with the copy, its note of readings and additions: `T2/T2_readings.md` | 5077 | `c7dd39eee1d92137edd5dd28f79879c6807185c151223c737bf4ac6e67b4e9c7` | 3 December 2026, with the commit that adds this row |
+| Test 3 (NT1) | source sheet: `NT1/NT1_sources.md` | 19310 | `3ee2bcd1de716836faa0f6b8359602ebd3efd0888c8ffe7eec9e1248e3c0dc7b` | 4 December 2026, with the commit that adds this row |
+| Test 3 (NT1) | machine-readable copy: `NT1/source.json` (version 2) | 14500 | `bdcd54cbeab717be3a6208a6ec60bd6c090e40a5e2747fb8ef4ef1fa6e2d79f4` | 4 December 2026, with the commit that adds this row |
+| Test 3 (NT1) | with the copy, its drawing record: `NT1/drawing.json` | 286 | `628cbda7ee97d629efd73717b8499f90f6bf65e5bfc88770b4e15daadd8a5385` | 4 December 2026, with the commit that adds this row |
+| Test 4 (NT2) | source sheet: `NT2/NT2_sources.md` | 23637 | `cb39955c954948bff135c401956ddefbbc2dc63740ca563222867d4b57216208` | 4 December 2026, with the commit that adds this row |
+| Test 4 (NT2) | machine-readable copy: `NT2/source.json` | 21197 | `6039d4bb0df644902ec8688bef500a98b18d1fb82642a7c20217c6d103a3bc1e` | 4 December 2026, with the commit that adds this row |
+| Test 4 (NT2) | with the copy, its drawing record: `NT2/drawing.json` | 286 | `41e890532023111d462efc47e432afecc78252a4b28ece273e5da543302aac16` | 4 December 2026, with the commit that adds this row |
+| Test 5 (NT3) | source sheet: `NT3/NT3_sources.md` | 21673 | `d73f62154c2ff62af75d5c4d72a0c391f69772724b164a6edcb3df815b03f14a` | 4 December 2026, with the commit that adds this row |
+| Test 5 (NT3) | machine-readable copy: `NT3/source.json` (version 2) | 17556 | `b6e9cbfa3dcab43b055ab5a5a816aa685afda4c058638a815632c0edb8ea2bf7` | 4 December 2026, with the commit that adds this row |
+| Test 5 (NT3) | with the copy, its drawing record: `NT3/drawing.json` | 286 | `b96c45513af94798a96ec9225bfe4e8295dc3601e03e1a21778c52a9c8ab5156` | 4 December 2026, with the commit that adds this row |
+| Test 6 (NT4) | source sheet: `NT4/NT4_sources.md` | 19733 | `1bd480d1f27a70f3c4f58aedf420dc66990df989b494afc814d48fa7332a11a3` | 4 December 2026, with the commit that adds this row |
+| Test 6 (NT4) | machine-readable copy: `NT4/source.json` (version 2) | 15281 | `f0e88eae7a9c695cf3965113d27c8a1f119532dc8770c4fd6fa6191b40427a86` | 4 December 2026, with the commit that adds this row |
+| Test 6 (NT4) | with the copy, its drawing record: `NT4/drawing.json` | 286 | `e5e47c9a0b37b3f6ec11f14caf542a5fc861c5ea0db8fbd2f149f484e410c789` | 4 December 2026, with the commit that adds this row |
+| Test 7 (NT5) | source sheet: `NT5/NT5_sources.md` | 17231 | `1d57355b31a862dd8e8b6c08eafc692a2adaf69640a29d01553511a0494f70d2` | 3 December 2026, with the commit that adds this row |
+| Test 7 (NT5) | machine-readable copy: `NT5/source.json` | 14189 | `70ca64bda787fabf066ecdd07b3b0d3ea8769c04d4c9aee361b6e03f61e6d401` | 3 December 2026, with the commit that adds this row |
+| Test 7 (NT5) | with the copy, its drawing record: `NT5/drawing.json` | 286 | `c795e8dc62130d352bfb6a7e4ccc441ca3afeaaea8f220c703e75a2d9bba1f56` | 4 December 2026, with the commit that adds this row |
+| Test 8 (NT6) | source sheet: `NT6/NT6_sources.md` | 15836 | `1d9b0f87bbe7b56bc746fc4eb2d0f2861899024cfc1c70b641b0fedea82cbe9c` | 3 December 2026, with the commit that adds this row |
+| Test 8 (NT6) | machine-readable copy: `NT6/source.json` | 14423 | `b13838f265e258d8e50766545154d5b6237913963eb8940c2e5ff7b2334266f7` | 3 December 2026, with the commit that adds this row |
+| Test 8 (NT6) | with the copy, its drawing record: `NT6/drawing.json` | 286 | `b4f21c325f602dabb16164b28c39e3b35bb4a6247688b14ca7c12a8f6b159ca2` | 4 December 2026, with the commit that adds this row |
 
 ## Development cases (entered before each case's first run; rule 12)
 
@@ -111,6 +202,11 @@ The overlap of each development case with each test (shared components, package,
 | list of forbidden values for the audit script: `forbidden_values.txt` | 1108 | `d988abe0d36acf6354ca33ab916e2bfe01f11b92f3dd12aba268e924be038510` | 3 December 2026, with the commit that adds this row |
 | with the list, the record of entries it does not search: `forbidden_values_not_searched.txt` | 292 | `e30d28d409ad6cd0fab7202f8a25402abdc83f35a2295fb5315d3986789ed75e` | 3 December 2026, with the commit that adds this row |
 | with the list, its notes and marks: `forbidden_values_notes.md` | 6280 | `54dd24c8c54ae0da8f6a57616ad1c50d5ba7a270642db11827dc8aa16ad9289a` | 3 December 2026, with the commit that adds this row |
+| overlap note of Test 3 to Test 8 against the development cases (version 6): `C:\work\test sets\more_test_new\OVERLAP_NOTE_more_tests.md` | 9719 | `fd01fc145271dd26c8e5d231b93a2f1d904faf6a9b0edc3976719d57afe36fb8` | 4 December 2026, by the custodian of test inputs, session 2; entered with the commit that adds this row |
+| record of the values and names of Test 3 to Test 8 (JSON, version 5; not the audit script's format): `C:\work\test sets\more_test_new\forbidden_values_more_tests.json` | 181816 | `d933e3cbea93b51a1e8fcfa94b99ff1ff7199f54f489f653283420e9fe5695f0` | 4 December 2026, by the custodian of test inputs, session 2; entered with the commit that adds this row |
+| merged list for the audit script, all eight tests (the frozen list of 3 December unchanged as its first 142 lines, then the entries of Test 3 to Test 8): `C:\work\Custody Folder\custodian_all_tests\forbidden_values_all_tests.txt` | 7084 | `25885d04af29e8e562867382e15a5f3c79acf75f1345e65a9c576f924c10a86b` | 5 December 2026, by the custodian of test inputs, session 3; entered with the commit that adds this row |
+| with the merged list, the record of entries it does not search: `C:\work\Custody Folder\custodian_all_tests\forbidden_values_all_tests_not_searched.txt` | 2672 | `833e59b2b0a750727054a399410da4ee9fa937d04a03600b4c1736e0c2b2e728` | 5 December 2026, with the commit that adds this row |
+| with the merged list, its notes (rules, counts, the scan of the repository): `C:\work\Custody Folder\custodian_all_tests\forbidden_values_all_tests_notes.md` | 6645 | `9c1ab90833c5dcf25227215cc2dd36bf0e127940933b418aaecc8097fde467b0` | 5 December 2026, with the commit that adds this row |
 
 ## Search profile, order and commands (written before the tag; rules 15, 20 and 22)
 
@@ -242,3 +338,11 @@ Decided by Haochen on 2 December 2026, between about 03:00 and 03:37, before any
 - 4 December 2026. The heading of test 2's section got the words "(case label test2)" at its end, on Haochen's word of 4 December, 01:16 UTC, so that the chain's freeze check finds the case label `test2` in exactly one section heading above the table "Development cases" (`briefs/AMENDMENTS.md`, amendments 56 to 58). Nothing else of the heading or of the section changed. Stream C-R agreed (its note of 3 December, 23:09 UTC).
 - 4 December 2026. The custody rows of the test inputs (commit 4c10ce3) and of both tests' answer sheets (commit ecb930a), both of 3 December 2026, were entered in this file by the advising session (Claude Fable 5.2, Claude desktop app, Code tab, computer A) on Haochen's word, from the custodian's three messages that Haochen passed on. For each commit a script matched each old line by its text, and a second script compared the result with the page before it. The advising session was given names, sizes and hashes, not the files. The label in the heading of test 2's section and these three entries were added the same way.
 - 4 December 2026. The advising session has seen which publication test 2 is taken from, and nothing else of the test. On 3 December at 22:35 UTC a git command of its own listed the subjects of this file's commits, one of which names the publication. At 22:43 UTC a message of Haochen's quoted the heading of test 2's section to it. The app passes a user's recent messages to the checker and reader agents that a session starts: that message reached two such agents of the advising session at once, which repeated nothing of it, and it may have reached later ones, each of which was told beforehand to repeat no word of it; no report of theirs that the advising session has read holds one. The advising session has put the name in no document, amendment, message or note, has opened no file of the test and has read no line of a test section. Since then it runs no git command that lists this file's commits.
+- Test 3 to Test 8 (`NT1` to `NT6`) were picked by the paper session from its shortlist of 2 December 2026, after it had read six candidate publications on Haochen's word (`KNOWLEDGE_FLOW.md`; `briefs/AMENDMENTS.md`, amendment 119). The paper session had seen test 2's drawing and source sheet on 1 December. Each candidate was then checked at its source against the paper session's rule, drafted (source sheet, machine-readable copy, answer sheet, drawing record, settings workbook) and hashed by the custodian of test inputs, session 2 (Claude desktop app, Code tab, computer A), on 3 and 4 December 2026, in a folder outside the repository; Haochen confirmed every value and entry; no build session read any of it. The candidates' publications reached that session whole; only the figures and tables named in each source sheet were used.
+- Three of the six sources do not print every value that the chain needs. On Haochen's word of 4 December 2026 the custodian filled them, each marked in `source.json` version 2 as not printed, with the reference it rests on: Test 3 (NT1), the feed pressure; Test 5 (NT3), the feed temperature, the feed pressure, the product purity and the production target; Test 6 (NT4), the feed pressure. The paper session's mark S6 (a value of the feed not printed) stands on Test 3, Test 5 and Test 6. Tests 4, 7 and 8 carry no fill.
+- The settings workbooks of Test 3 to Test 8 were made by the custodian, session 2, from blank copies of the project's template that Haochen provided (`C:\work\NT_workbook_blanks`; their maker and commit were not recorded); their layout equals the template at 07189bc (blob ff12f8e9) in every sheet. Only the sheet `run` and, in version 2 of Tests 4, 6, 7 and 8, the utility and cost-basis rows that the sources print were changed, on Haochen's word; no workbook was opened in Excel and no command of the repository was run on any of them before the tag.
+- Byte-identical copies of the files of all eight tests stand in `C:\work\test sets\final_final_json` (one folder per test), made by the custodians on Haochen's word (4 December 2026) for his own use; the frozen drawings of Test 1 and Test 2 and test 2's source sheet are not copied there. Session 3 checked every copy by hash on 5 December 2026.
+- The two frozen run workbooks (Test 1, version 2; Test 2) are in the layout of the settings template as committed on 1 December 2026 (blob f4684313), which `tools/bench/cs4_settings/optim_settings.xlsx` at 07189bc shares. That layout holds the scoped CapEx rows, two prices and four heating values of the development case cs4, none of the tests. The template changed on 2 and 3 December 2026 and no longer holds those rows. Found by the custodian, session 3, on 5 December 2026 by reading; nothing was changed.
+- The list of forbidden values for all eight tests (`forbidden_values_all_tests.txt`, hashed above) keeps the frozen list of 3 December as its first 142 lines and adds the entries of Test 3 to Test 8 by the rule of 3 December: an entry that matches ordinary text of the repository today (the trees at 340d3080 and 07189bc and `docs/optimization/sprint` at every branch head on 5 December 2026) goes into the record of entries not searched, a number first in the form "value unit"; an entry that a development case also uses, and an entry under three characters, are not searched. The rule and the counts are in the list's notes.
+- The custodian of test inputs, session 3 (Claude Fable 5.1, Claude desktop app, Code tab, computer A), 5 December 2026: read the files of all eight tests, hashed them against this page, checked them by reading against `ANSWERS_FORMAT.md` and the code at 07189bc with its own scripts, scanned the repository for the forbidden entries, and drafted these lines. It wrote nothing into any test file and ran no command of the repository on a test file.
+- Test 1's settings workbook, version 3 (5 December 2026): the custodian of test inputs, session 3, ran the chain's own checks at 07189bc on all eight tests (Haochen's word, "Run at 07189bc") and found that version 2 leaves `run.purity_min` blank; the loader's `check` accepts a blank required row (it exits 0 and names the row for the Knowledge Agent C1.1), but `run_search.py` at 07189bc refuses such a workbook at the start of the search with exit 3, after the stages before it have run. Haochen decided on version 3. It is version 2's bytes with that one cell filled (the product purity of the answer sheet, a mole fraction, from the drawing), made by the custodian's own script without Excel; no other cell or part changed; the loader at 07189bc accepts it. Version 2 was never used for a run. No build session read any of this.

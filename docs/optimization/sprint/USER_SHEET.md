@@ -31,7 +31,7 @@ Rows written for cs4. (amendment 179) Until part P12b, `settings new` shipped ro
 
 1. Until P12b's general template is on `sprint/dec7`, a case workbook made with `settings new` holds such rows. It is version 1. It is used only for part tests.
 2. When the advising session names the commit of P12b's general template, the writer of the sheet makes version 2 with `settings new` from that commit. It enters the same case rows, runs the content audit again (section 5), and records the new hash (section 7, point 3).
-3. Only a workbook with no row whose scope is not the general scope (`GENERIC_SCOPE` of `settings/capex_inputs.py`), and no row keyed by the case or by a unit tag of the drawing, may enter a run of record, whatever the case (amendment 23, 23.1, point 5; amendment 140, 140.2, items 1 and 9).
+3. Only a workbook with no row whose scope is not the general scope (`GENERIC_SCOPE` of `settings/capex_inputs.py`), and no row keyed by the case or by a unit tag of the drawing, may enter a run of record, whatever the case (amendment 23, 23.1, point 5; amendment 140, 140.2, items 1 and 9). This rule does not hold for the two frozen tests, Test 1 and Test 2 (amendment 181, 181.2, item 26). Their workbooks stay as they are, with their rows of scope `cs4`. On Haochen's word at the tag, one line under "Disclosures" of the freeze page names these rows and says that the search does not read them (amendment 182, 182.1, item 7 (b)). The paper says it too.
 
 ## 2 What it may hold
 
