@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 30 (items 1–20 and 22–29 done; 18 hints so far) · 2026-12-05 20:58:39 +00:00
+State: Reading 3 · commit 61ca97de · on item 31 (items 1–20 and 22–30 done; 18 hints so far) · 2026-12-05 20:59:06 +00:00
 
 # Prompt reading, machine C
 
@@ -1446,6 +1446,23 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 30. sketch2sim\optim\spec_loop\step_calls.py (new)
+
+Last commit that changed it: 9e77a9d8
+
+Read:
+- REACTION_PARTS (56–63);
+- STAGE_KEYS_REFUSED_TEXT (105–108).
+
+I read lines 1–250 to find them. The rest of those lines (the module docstring, the other codes and keys, round 0's seed and the closing order) is not named in the brief and was not judged.
+
+Looked at, not counted:
+- REACTION_PARTS: {"reaction": ("build", None), "reaction_resize": ("closed_loop", 1), "reaction_closed": ("closed_loop", None)}. Its docstring says that None in mode closed_loop means the row BED-PASSES-MAX of step_defaults.csv (item 9) caps the passes.
+  - The three parts are general: build the reactor, resize it once inside the loop, then close it. They suit any reactor with a recycle. They name no number of beds, no quench and no form.
+- STAGE_KEYS_REFUSED_TEXT: "the stage's own keys of this call were refused by the step's check (see the step file)". General.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1476,3 +1493,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - the values that the caller of answers_by_slot passes as condenser_drop and vessel_default (by the docstring, the DEFAULT rows CONDENSER-DP and VESSEL-DP of defaults.csv, item 8); the caller was not read.
   - match_stream and match_unit of sketch2sim\optim\spec_loop\d0_driver.py (on the list only for PACKAGE_ALIASES, item 17), which pick an answer's stream and unit and put no text into how.
   - AnswerSheet of sketch2sim\optim\spec_loop\answers.py, whose entries give the ids and values; the case's own answer sheet.
+- Item 30: none (both names are literals; the row BED-PASSES-MAX, named in a docstring, is item 9).
