@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 24 (items 1–20, 22 and 23 done; 17 hints so far) · 2026-12-05 20:49:35 +00:00
+State: Reading 3 · commit 61ca97de · on item 25 (items 1–20 and 22–24 done; 17 hints so far) · 2026-12-05 20:49:50 +00:00
 
 # Prompt reading, machine C
 
@@ -1294,6 +1294,21 @@ Last commit that changed it: 2bcd65b7
 Read whole (10 lines).
 
 Looked at, not counted: the text speaks of "the kinds of unit that this case holds", "a check id or a name of the inputs" and the cards' own numbers ("The numbers of the cards shown count as numbers of the inputs: a remark may repeat them, in the card's unit"). It names no unit, column, layout or number, and it keeps the cards apart from the case ("A card is no value of this case: it names no flowsheet").
+
+Verdict: no hint found
+
+### Reading 3, item 24. sketch2sim\optim\agents\instructions\a1_cards.md (new)
+
+Last commit that changed it: fc5a8968
+
+Read whole (10 lines).
+
+Looked at, not counted: the advice on ranges is general:
+- "Use a card where its rule bears on a range, and leave it where it does not";
+- "A rule given relative to another quantity gives no number by itself";
+- "a card of the block is no handbook row".
+
+It names no unit kind, slot, number or order that lands on cs4.
 
 Verdict: no hint found
 
