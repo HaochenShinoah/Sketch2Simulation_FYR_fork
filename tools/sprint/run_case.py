@@ -511,7 +511,7 @@ import traceback
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:  # the process table of this checkout, not of another one
@@ -1843,6 +1843,31 @@ the cause of the error that ended the try, or null (amendment 146, 146.4, item 2
 wait after a connection error). The model never sees it, so the prompt audit reads its strings
 apart from the prompts, as it reads the reader's validation_errors (146.4, item 4)."""
 
+CAUSE_PART = ", the errors' causes"
+"""The end of the name of the part that holds the strings of the errors' causes (ERROR_CAUSE) of
+a llm_calls.jsonl (amendment 146, 146.4, item 4)."""
+
+CAUSE_MARK = "in an error's cause"
+"""The mark of a hit in an error's cause (CAUSE_PART). The cause is a record and no prompt
+(amendment 148, 148.2, item 6), so its hit is listed under a heading of its own and does not
+count toward the result (amendment 150, 150.4, item 1 (a))."""
+
+VECTOR_CACHE = "handbook_vectors.json"
+"""The handbook's vector cache in the folder agents/ of a run: its strings are the card file's
+SHA-256, the embedding model's name and the label of the text form, its queries stand as keys,
+and it holds no prompt (amendment 151, 151.1)."""
+
+VECTOR_PART = ", the vector cache"
+"""The end of the name of the part that holds the strings of VECTOR_CACHE."""
+
+VECTOR_MARK = "in the vector cache"
+"""The mark of a hit in the vector cache (VECTOR_PART): listed under a heading of its own, it
+does not count toward the result, as a hit in an error's cause does not (amendment 151, 151.1)."""
+
+RECORD_PARTS = ((CAUSE_PART, CAUSE_MARK), (VECTOR_PART, VECTOR_MARK))
+"""The parts that are records and no prompt, by the end of their name, with the mark of their
+hits."""
+
 CARD_FOLDER = Path("sketch2sim") / "optim" / "agents"
 """Where the handbook tool's module and the card files lie in the chain's tree (the page
 briefs/HANDBOOK_RAG_2026-12-04.md, sections 2 and 3)."""
@@ -1903,6 +1928,16 @@ def card_block_lines(root: Path = REPO) -> tuple[dict[str, str] | None, str]:
     if missing:
         return None, f"{', '.join(missing)} of {rel}: no literal string that is not empty at the module's top level"
     return lines, ""
+
+
+def card_block_pattern(root: Path = REPO) -> tuple[re.Pattern[str] | None, str]:
+    """The pattern of a card block in the tree at ``root`` (card_block_lines): from a first
+    line to the next last line; None and why, where the lines cannot be read."""
+    marked, unread = card_block_lines(root)
+    if marked is None:
+        return None, unread
+    heads = "|".join(re.escape(marked[name]) for name in CARD_BLOCK_LINES[:2])
+    return re.compile(f"(?:{heads}).*?{re.escape(marked['BLOCK_END'])}", re.DOTALL), ""
 
 
 def card_blocks(text: str, block: re.Pattern[str] | None) -> list[tuple[int, int]]:
@@ -2143,12 +2178,20 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     llm_calls.jsonl the problems of the reader's tries, key validation_errors ("<file>, the
     reader's problems"). The cause of an error that a line of a llm_calls.jsonl names, key
     error_cause, which the model never sees, is a part of its own, apart, for every agent
-    ("<file>, the errors' causes"; amendment 146, 146.4, item 4). Every other string is a
-    prompt."""
+    ("<file>, the errors' causes"; amendment 146, 146.4, item 4), and so are the strings of
+    the handbook's vector cache agents/handbook_vectors.json ("<file>, the vector cache";
+    amendment 151, 151.1): both are records and no prompt (RECORD_PARTS). Every other string
+    is a prompt."""
     rel = path.relative_to(folder).as_posix()
     text = path.read_text(encoding="utf-8", errors="replace")
     if path.suffix not in (".json", ".jsonl"):
         return [(rel, text, path.suffix == ".py" and path.parent == folder / "fork" / "outputs")]
+    if path.suffix == ".json" and path.parent.name == "agents" and path.name == VECTOR_CACHE:
+        try:
+            strings = _not_hashes(_strings(json.loads(text)))
+        except ValueError:
+            strings = [text]
+        return [(f"{rel}{VECTOR_PART}", "\n".join(strings), True)]
     record = path.suffix == ".json" and path.parent.name == "agents" and path.name.startswith(f"{READER_AGENT}_")
     split = False
     prompts: list[str] = []
@@ -2180,7 +2223,7 @@ def searched_parts(folder: Path, path: Path) -> list[tuple[str, str, bool]]:
     if answer:
         parts.append((f"{rel}, the reader's problems", "\n".join(answer), True))
     if causes:
-        parts.append((f"{rel}, the errors' causes", "\n".join(causes), True))
+        parts.append((f"{rel}{CAUSE_PART}", "\n".join(causes), True))
     return parts
 
 
@@ -2221,10 +2264,51 @@ def logged_prompt_files(folder: Path) -> list[Path]:
     return files
 
 
-def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[str, Path], *, root: Path = REPO) -> list[str]:
+def _record_mark(where: str) -> str | None:
+    """The mark of the hits of a part that is a record and no prompt (RECORD_PARTS), by the
+    part's name; None for any other part."""
+    return next((mark for end, mark in RECORD_PARTS if where.endswith(end)), None)
+
+
+class AuditMatch(NamedTuple):
+    """One match as the prompt audit counts it, for a tool that lists the matches one by one
+    (tools/sprint/prompt_audit_aid.py; amendment 150, 150.3, items 1 and 2): the name of its hit
+    (a line's id, a sheet file's key, or a card file's row), the part where it stands and that
+    part's text, its place ("prompt", "card block", "apart", "cause" or "vector"), its mark
+    (None: it counts toward the result), what matched ("number", with the form that matched;
+    "text", a provenance text or citation of the sheet files; "book", a book title or locator
+    of the card files) and where in the part's text it begins and ends."""
+
+    name: str
+    where: str
+    body: str
+    place: str
+    mark: str | None
+    kind: str
+    form: str | None
+    start: int
+    end: int
+
+
+JUDGED_PLACES = ("prompt", "card block", "apart")
+"""The places whose hits the lines "hits: " and "hits not ..." and the result's count rest on;
+the hits in an error's cause or in the vector cache are listed under headings of their own and
+never count (amendment 150, 150.4, item 1 (a); amendment 151, 151.1)."""
+
+
+def prompt_audit(
+    source: Mapping[str, Any],
+    folder: Path,
+    sheet_files: Mapping[str, Path],
+    *,
+    root: Path = REPO,
+    on_match: Callable[[AuditMatch], None] | None = None,
+) -> list[str]:
     """The lines of prompt_audit.txt. ``root`` is the tree whose handbook tool module and card
     files give the card blocks and the book titles and locators (the chain's own; a stand-in
-    test's made-up tree)."""
+    test's made-up tree). ``on_match``, when given, is called with every match that the audit
+    finds, as an AuditMatch, in the order in which it finds them (a reading tool's; the chain
+    gives none)."""
     files = logged_prompt_files(folder)
     audited = [
         line
@@ -2275,11 +2359,17 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         "llm_calls.jsonl, the problems of the reader's tries. A hit reported apart whose text the drawing prints is",
         f"marked \"{PRINTED_MARK}\": a number in a form that a number of a text under the source sheet's",
         "drawing.printed takes in the unit printed after it, or a text inside such a text. A hit in a prompt is",
-        "never so marked, also in the reader's own prompt. The result rests on the hits marked neither way.",
-        "Amendment 146, 146.4, item 4: the cause of an error that a line of llm_calls.jsonl names (key error_cause,",
-        "the class and the shortened text of the cause) is never sent to the model, so its strings are read apart from",
-        "the prompts, as a part of their own (\"<file>, the errors' causes\"), and their hits are reported apart and",
-        "marked as those in the reader's answer are.",
+        "never so marked, also in the reader's own prompt. The result rests on the hits that bear no mark.",
+        "Amendment 146, 146.4, item 4, and amendment 150, 150.4, item 1 (a): the cause of an error that a line of",
+        "llm_calls.jsonl names (key error_cause, the class and the shortened text of the cause) is never sent to the",
+        "model; it is a record and no prompt, so its strings are read apart from the prompts, as a part of their own",
+        f"(\"<file>{CAUSE_PART}\"), and each of their hits is marked \"{CAUSE_MARK}\", listed under a heading of its",
+        "own and not counted toward the result. Amendment 151, 151.1: so are the strings of the handbook's vector cache",
+        f"agents/{VECTOR_CACHE} (the card file's SHA-256, the embedding model's name, the label of the text form), a",
+        f"part of their own (\"<file>{VECTOR_PART}\"), each hit marked \"{VECTOR_MARK}\". The lines \"hits: \" and",
+        "\"hits not ...\" and the result's count rest on the hits in a prompt, inside a card block and in the drawing",
+        "reader's answer or the fork's script; where every hit bears a mark, also a mark of those two records, the",
+        "result is \"no hit that is not ...\".",
         "The handbook page (briefs/HANDBOOK_RAG_2026-12-04.md), section 6, item 5, and amendment 121, 121.4, item 5:",
         "a card block is the text of a searched part from a first line (BLOCK_HEADING or RELATED_HEADING) to the next",
         f"last line (BLOCK_END), as {HANDBOOK_MODULE.as_posix()} of the chain's tree names these lines; they are read",
@@ -2317,11 +2407,7 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
     parts = [part for path in files for part in searched_parts(folder, path)]
     # the handbook's cards (the page, section 6, item 5; 121.4, item 5): the card blocks of each part,
     # and the book titles and locators of the card files
-    marked, unread = card_block_lines(root)
-    block = None
-    if marked is not None:
-        heads = "|".join(re.escape(marked[name]) for name in CARD_BLOCK_LINES[:2])
-        block = re.compile(f"(?:{heads}).*?{re.escape(marked['BLOCK_END'])}", re.DOTALL)
+    block, unread = card_block_pattern(root)
     blocks = [card_blocks(text, block) for _, text, _ in parts]
     if block is None:
         lines.append(f"card blocks: not read ({unread}), so no part is taken as a card block")
@@ -2340,54 +2426,89 @@ def prompt_audit(source: Mapping[str, Any], folder: Path, sheet_files: Mapping[s
         if count:
             hits.append((f"  {name}: {where}: {count}" + (f" ({mark})" if mark else ""), mark, listed))
 
-    def place(apart: bool, inside: bool) -> str:
+    def place(where: str, apart: bool, inside: bool) -> str:
+        record = _record_mark(where)
+        if record is not None:
+            return "cause" if record == CAUSE_MARK else "vector"
         return "apart" if apart else "card block" if inside else "prompt"
 
+    def found(
+        name: str,
+        where: str,
+        body: str,
+        apart: bool,
+        spans: Sequence[tuple[int, int]],
+        mark: str | None,
+        kind: str,
+        form: str | None,
+        span: tuple[int, int],
+    ) -> None:
+        if on_match is not None:
+            inside = _inside(span[0], spans)
+            on_match(AuditMatch(name, where, body, place(where, apart, inside), mark, kind, form, *span))
+
+    every_mark = (None, SHEET_MARK, PRINTED_MARK, CAUSE_MARK, VECTOR_MARK)
     for target, forms in searched:
-        patterns = [(_pattern(form), form in sheet_forms, form in on_drawing) for form in sorted(forms)]
+        name = str(target.get("id"))
+        patterns = [(form, _pattern(form), form in sheet_forms, form in on_drawing) for form in sorted(forms)]
         for (where, text, apart), spans in zip(parts, listed_blocks):
+            record = _record_mark(where)
             counts: dict[tuple[bool, str | None], int] = {}
-            for pattern, of_sheet, of_drawing in patterns:
-                mark = SHEET_MARK if of_sheet else PRINTED_MARK if apart and of_drawing else None
+            for form, pattern, of_sheet, of_drawing in patterns:
+                mark = record or (SHEET_MARK if of_sheet else PRINTED_MARK if apart and of_drawing else None)
                 for match in pattern.finditer(text):
                     key = (_inside(match.start(), spans), mark)
                     counts[key] = counts.get(key, 0) + 1
+                    found(name, where, text, apart, spans, mark, "number", form, match.span())
             for inside in (False, True):
-                for mark in (None, SHEET_MARK, PRINTED_MARK):
-                    hit(str(target.get("id")), where, counts.get((inside, mark), 0), mark, place(apart, inside))
+                for mark in every_mark:
+                    hit(name, where, counts.get((inside, mark), 0), mark, place(where, apart, inside))
     for name, text in texts_out:
         for (where, body, apart), spans in zip(parts, listed_blocks):
             # a sheet's text that the drawing prints is marked where hits are reported apart
-            mark = PRINTED_MARK if apart and any(text in shown for shown in printed) else None
+            mark = _record_mark(where) or (PRINTED_MARK if apart and any(text in shown for shown in printed) else None)
             starts = _starts(body, text)
             inside = sum(1 for at in starts if _inside(at, spans))
-            hit(name, where, len(starts) - inside, mark, place(apart, False))
-            hit(name, where, inside, mark, place(apart, True))
-    # the book titles and locators, with no mark: in every part, and in the strings of each harness
-    # record outside its transcript, which no other search reads (121.4, item 5; the review's M1)
+            hit(name, where, len(starts) - inside, mark, place(where, apart, False))
+            hit(name, where, inside, mark, place(where, apart, True))
+            for at in starts:
+                found(name, where, body, apart, spans, mark, "text", None, (at, at + len(text)))
+    # the book titles and locators, with no mark but a record's: in every part, and in the strings
+    # of each harness record outside its transcript, which no other search reads (121.4, item 5;
+    # the review's M1)
     outside = [part for path in files for part in outside_transcript_parts(folder, path)] if book else []
     book_parts = [*zip(parts, listed_blocks), *((part, []) for part in outside)]
     book_patterns = [(name, _book_pattern(text)) for name, text in book]
     book_found = [book_places(body, book_patterns) for (_, body, _), _ in book_parts]
-    for name, _ in book:
-        for ((where, _, apart), spans), places in zip(book_parts, book_found):
+    for name, text in book:
+        for ((where, body, apart), spans), places in zip(book_parts, book_found):
+            mark = _record_mark(where)
             starts = places.get(name, [])
             inside = sum(1 for at in starts if _inside(at, spans))
-            hit(name, where, len(starts) - inside, None, place(apart, False))
-            hit(name, where, inside, None, place(apart, True))
+            hit(name, where, len(starts) - inside, mark, place(where, apart, False))
+            hit(name, where, inside, mark, place(where, apart, True))
+            for at in starts:
+                found(name, where, body, apart, spans, mark, "book", None, (at, at + len(text)))
+    judged = [mark for _, mark, listed in hits if listed in JUDGED_PLACES]
     in_prompts = [line for line, _, listed in hits if listed == "prompt"]
     in_blocks = [line for line, _, listed in hits if listed == "card block"]
     in_apart = [line for line, _, listed in hits if listed == "apart"]
-    marks = [mark for mark in (SHEET_MARK, PRINTED_MARK) if any(found == mark for _, found, _ in hits)]
-    counted = sum(1 for _, mark, _ in hits if mark is None)
-    lines.append(f"hits: {len(hits)}")
+    in_causes = [line for line, _, listed in hits if listed == "cause"]
+    in_vector = [line for line, _, listed in hits if listed == "vector"]
+    marks = [mark for mark in every_mark[1:] if any(borne == mark for _, borne, _ in hits)]
+    counted = sum(1 for mark in judged if mark is None)
+    lines.append(f"hits: {len(judged)}")
     lines.append(f"hits in a prompt: {len(in_prompts)}")
     lines += in_prompts
     lines.append(f"hits inside a card block, listed apart: {len(in_blocks)}")
     lines += in_blocks
     lines.append(f"hits in the drawing reader's answer or the fork's script, reported apart: {len(in_apart)}")
     lines += in_apart
-    lines.append(f"hits not {SHEET_MARK}: {sum(1 for _, mark, _ in hits if mark != SHEET_MARK)}")
+    lines.append(f"hits in the errors' causes, which are no prompt, listed apart and not counted: {len(in_causes)}")
+    lines += in_causes
+    lines.append(f"hits in the vector cache, which is no prompt, listed apart and not counted: {len(in_vector)}")
+    lines += in_vector
+    lines.append(f"hits not {SHEET_MARK}: {sum(1 for mark in judged if mark != SHEET_MARK)}")
     lines.append(f"hits not {SHEET_MARK} and not {PRINTED_MARK}: {counted}")
     if counted:
         lines.append("result: HITS, listed above")
