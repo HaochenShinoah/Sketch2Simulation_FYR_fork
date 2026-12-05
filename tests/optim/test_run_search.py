@@ -1936,14 +1936,13 @@ def test_the_drill_alone_runs_the_observer_with_the_agents_off(tmp_path, observe
     # the record: the plan of the drill and A4's counts
     morris = sum(r["origin"] == "screening" for r in rows)
     plan = case.summary()["crash_drill"]
-    assert plan == {
+    assert plan == {  # amendment 146: the number as given; no middle third
         "after_rows": 8,
+        "given": 8,
         "budget": 12,
         "base_rows": 1,
         "morris_rows": morris,
         "after_base_and_morris": 8 > 1 + morris,
-        "middle_third": [5, 8],
-        "in_middle_third": True,
     }
     assert (morris > 0) is (arm == "engine")
     assert case.manifest()["invocations"][-1]["launcher"]["crash_drill"] == plan
@@ -1951,7 +1950,10 @@ def test_the_drill_alone_runs_the_observer_with_the_agents_off(tmp_path, observe
     assert counts["drill"]["search_rows"] == 8 and counts["triggers"] == {"crash": 1}
     assert counts["not_asked"] == {"crash: agents off": 1} and counts["restarts_by_g1"] == 1
     assert counts["file_sha256"] == hashlib.sha256((folder / "a4_summary.json").read_bytes()).hexdigest()
-    assert any(o.startswith("crash drill: after search row 8 of a budget of 12") for o in case.output)
+    assert (
+        "crash drill: after search row 8 of a budget of 12; the base row is row 1 and the Morris "
+        f"rows end at row {1 + morris}; the drill's crash falls on row 9"
+    ) in case.output
 
 
 def test_a4s_stop_is_exit_10_and_the_same_command_resumes(tmp_path, observer_hook):
@@ -1974,7 +1976,7 @@ def test_a4s_stop_is_exit_10_and_the_same_command_resumes(tmp_path, observer_hoo
 def test_the_drill_row_is_checked_before_a1_and_c0(tmp_path, observer_hook):
     case = Case(tmp_path, budget=12)
     a4 = StubA4()
-    for row in (0, -1, True, 2.5):
+    for row in (0, -1, True, 2.5, "init3", "18"):
         case.output.clear()
         assert case.run(crash_drill_after=row, a4_hooks=a4.hooks()) == 2
         assert any("--crash-drill-after is a whole number" in o for o in case.output)
@@ -1984,9 +1986,11 @@ def test_the_drill_row_is_checked_before_a1_and_c0(tmp_path, observer_hook):
     assert any("at or past the solve budget (12)" in o for o in case.output)
     assert agents.calls["A1"] == 0 and not (case.runs / "cs4_s1_test").exists()
     assert a4.made == []
-    case.output.clear()  # a drill before the Morris rows end, or outside the middle third
+    case.output.clear()  # a drill before the Morris rows end: planned as given, with no note
     assert case.run("smoke", crash_drill_after=2, a4_hooks=a4.hooks(), dry_run=True) == 0
-    assert any(o.startswith("note: this drill row fails line 1 of A4's check") for o in case.output)
+    assert not any("fails line 1 of A4's check" in o for o in case.output)  # amendment 146
+    plan = case.manifest("smoke")["invocations"][-1]["launcher"]["crash_drill"]
+    assert plan["after_rows"] == 2 and plan["given"] == 2 and not plan["after_base_and_morris"]
 
 
 def test_a1s_refusal_of_its_inputs_is_exit_2(tmp_path, observer_hook):
@@ -2068,7 +2072,11 @@ def test_each_new_hysys_pid_goes_into_the_marker(tmp_path, monkeypatch):
     assert len(pids) == 2 and len(set(pids)) == 2  # the first start, then G1's restart
 
 
-def test_the_command_line_takes_the_drill_row(tmp_path, capsys):
+def test_the_command_line_takes_the_drill_row(tmp_path, capsys, monkeypatch):
+    """A whole number, or the word init2 (amendment 146), which the plan works out after the
+    variables are known: 2 + morris_r x (d + 1) for d searched variables (the stand-in's two at
+    --morris-r 2: 8). Failing first: the command line took only a whole number."""
+    monkeypatch.setattr(rs, "_default_engine", lambda *args, **kwargs: StandInEngine())
     case = Case(tmp_path)
     code = bench_main([
         "--base", str(case.base), "--variables", str(case.variables),
@@ -2079,6 +2087,91 @@ def test_the_command_line_takes_the_drill_row(tmp_path, capsys):
     ])
     assert code == 2
     assert "--crash-drill-after is a whole number of at least 1" in capsys.readouterr().out
+    code = bench_main([
+        "--base", str(case.base), "--variables", str(case.variables),
+        "--workbook", str(case.workbook), "--run-folder", str(case.runs / "cli_init2"),
+        "--arm", "engine", "--seed", "1", "--deadline-min", "5", "--dry-run",
+        "--crash-drill-after", "init2", "--morris-r", "2", "--fork-root", str(tmp_path),
+        "--marker", str(case.marker),
+        "--protected", str(case.protected[0]), "--protected", str(case.protected[1]),
+    ])
+    assert code == 0, capsys.readouterr().out
+    manifest = json.loads(
+        (case.runs / "cli_init2" / "run_manifest.json").read_text(encoding="utf-8")
+    )
+    plan = manifest["invocations"][-1]["launcher"]["crash_drill"]
+    assert plan["given"] == "init2" and plan["after_rows"] == 2 + 2 * (2 + 1) == 8
+
+
+HELD_3 = ("purge", "H2_to_tol_fresh", "T101_P", "R101_V1", "R101_V2")
+"""Held at initial: three searched variables (H101_Tout, T101_rec and E102_Tout)."""
+
+
+def test_init2_works_the_drill_row_out_after_a1_and_the_start_carries_the_dry_runs_plan(
+    tmp_path, observer_hook
+):
+    """Amendment 146: with ``--crash-drill-after init2`` the plan, made once the variables are
+    known (after A1's answer, or its stored record on a start), holds the row after the initial
+    design's first row, 2 + r x (d + 1): 18 for three searched variables at ``--morris-r 4``,
+    with the word as ``given``, and the drill gets that number. The dry run and the start of one
+    run folder give the same word, so their plans are equal, and item 1 of the record check
+    finds nothing on the drill. Failing first: the launcher took only a whole number."""
+    from sketch2sim.optim import record_check as rc
+
+    case = Case(tmp_path, budget=30, held=HELD_3)
+    a4 = StubA4(marker=case.marker)
+    drill = dict(crash_drill_after="init2", optimizer={"morris_r": "4"}, a4_hooks=a4.hooks())
+    assert case.run(dry_run=True, **drill) == rs.EXIT_DONE, case.output
+    plan = {
+        "after_rows": 18, "given": "init2", "budget": 30, "base_rows": 1, "morris_rows": 16,
+        "after_base_and_morris": True,
+    }
+    assert case.manifest()["invocations"][-1]["launcher"]["crash_drill"] == plan
+    assert (
+        "crash drill: after search row 18 of a budget of 30 (init2: 2 + 4 x (3 + 1)); the base "
+        "row is row 1 and the Morris rows end at row 17; the drill's crash falls on row 19"
+    ) in case.output
+    assert a4.made == []  # a dry run makes no observer
+    standin = h.StandIn(fake.FakeHysys(post_kill="unavailable"))
+    assert case.run(standin=standin, **drill) == rs.EXIT_DONE, case.output
+    launchers = [i["launcher"] for i in case.manifest()["invocations"]]
+    assert [x["crash_drill"] for x in launchers] == [plan, plan]
+    assert [x["dry_run"] for x in launchers] == [True, False]
+    [made] = a4.made
+    assert made["drill"].after_rows == 18 and type(made["drill"].after_rows) is int
+    assert case.summary()["a4"]["drill"]["search_rows"] == 18
+    assert case.summary()["crash_drill"] == plan
+    folder = rc.Folder(case.runs / "cs4_s1_test", "a4_events.jsonl")
+    _, lines = rc._item1(folder, None, lambda args: (1, ""))  # item 1's own lines, no seam used
+    assert not [x for x in lines if "crash_drill" in x or "crash-drill" in x], lines
+
+
+def test_init2_is_refused_where_its_row_reaches_the_budget_or_the_arm_has_no_design(
+    tmp_path, observer_hook
+):
+    """Amendment 146: the row that init2 gives is checked against the solve budget once it is
+    worked out (exit 2, before the run folder's invocation begins), and a baseline arm, which has
+    no initial design, refuses the word before A1 and C0. Failing first: the launcher took only
+    a whole number, so both were refused for the wrong reason, and budget 19 not taken."""
+    a4 = StubA4()
+    drill = dict(crash_drill_after="init2", optimizer={"morris_r": "4"}, a4_hooks=a4.hooks())
+    case = Case(tmp_path, budget=18, held=HELD_3)
+    assert case.run(dry_run=True, **drill) == 2
+    assert any(
+        "--crash-drill-after init2: row 18 (init2: 2 + 4 x (3 + 1)) is at or past the solve "
+        "budget (18)" in o for o in case.output
+    ), case.output
+    assert not (case.runs / "cs4_s1_test" / "run_manifest.json").exists()
+    case.output.clear()
+    assert case.run(arm="random", dry_run=True, **drill) == 2
+    assert any(
+        "--crash-drill-after init2: the initial design's rows are the engine arm's alone" in o
+        for o in case.output
+    ), case.output
+    (tmp_path / "b19").mkdir()
+    wide = Case(tmp_path / "b19", budget=19, held=HELD_3)
+    assert wide.run(dry_run=True, **drill) == rs.EXIT_DONE, wide.output
+    assert wide.manifest()["invocations"][-1]["launcher"]["crash_drill"]["after_rows"] == 18
 
 
 @pytest.mark.skipif(
@@ -4404,7 +4497,7 @@ dict in the build 69fe5dea; the initial design rule's key, which only a design w
 def test_without_cards_and_reactions_the_launcher_record_gains_only_two_null_keys(tmp_path):
     """The readers' flags-7 (a) and a1_limits-7: a run without --cards and --reactions writes
     the launcher record of a-s1-3 with two keys more, cards and sheet_limits, both null, under
-    LAUNCHER_VERSION a-s1-4 and later (a-s1-5: 133.4, item 4 (e))."""
+    LAUNCHER_VERSION a-s1-4 and later (a-s1-5: 133.4, item 4 (e); a-s1-6: amendment 146)."""
     case = Case(tmp_path, budget=10)
     assert case.run(arm="random") == 0, case.output
     launcher = case.manifest()["invocations"][-1]["launcher"]
@@ -4413,7 +4506,7 @@ def test_without_cards_and_reactions_the_launcher_record_gains_only_two_null_key
         rs.CARDS_KEY,
         rs.SHEET_LIMITS_KEY,
     }
-    assert launcher["launcher_version"] == rs.LAUNCHER_VERSION == "a-s1-5"
+    assert launcher["launcher_version"] == rs.LAUNCHER_VERSION == "a-s1-6"
 
 
 def test_with_the_agents_off_nothing_is_added_and_the_file_decides_each_bed(tmp_path):
