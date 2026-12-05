@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 28 (items 1–20 and 22–27 done; 17 hints so far) · 2026-12-05 20:55:43 +00:00
+State: Reading 3 · commit 61ca97de · on item 29 (items 1–20 and 22–28 done; 18 hints so far) · 2026-12-05 20:57:19 +00:00
 
 # Prompt reading, machine C
 
@@ -1394,6 +1394,36 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 28. sketch2sim\optim\completion.py (new)
+
+Last commit that changed it: c3d4ac7a
+
+Read:
+- the class Member (1486–1494);
+- CLOSED_LIST (1500–1527), with ADDED_OUTLET (1497), which it puts in.
+
+I read lines 1–1717 in parts to find them. The rest of those lines (the IR graph, the names read back, the preflight checks, the component sets, the invariants, and the build functions that CLOSED_LIST holds as callables) is not named in the brief and was not judged.
+
+Hint 28.1 (the reactor form: two beds around a cold shot)
+- Text: `Member("conversion_reactor_as_two_beds", "conversionreactorop", ("pfreactorop", "mixerop", "pfreactorop"), ("bed_1", "quench_mixer", "bed_2"), _conversion_reactor_as_two_beds)`
+- Why: this is the only member that splits a reactor into beds, and it is cs4's R-101 as drawn: one conversion reactor with two feeds (the heated feed and the cold recycle gas), rendered as two adiabatic beds with the cold shot mixed in between. It has exactly two beds and one quench mixer.
+  - A drawing whose reactor has three beds, an interbed cooler, or a cold shot at the inlet has no member. One whose reactor has two feeds is steered to cs4's form.
+  - This is the same form as hints 1.1 and 14.7.1.
+- General wording: a member for n adiabatic beds (n taken from the drawing or the basis), with, between two beds, either a quench mixer for each side feed or an interbed exchanger. Or state the limit in the text: "this build splits a reactor only into two beds around one cold shot; another reactor stops by name".
+
+Looked at, not counted:
+- Member holds an id, the type it replaces, the types it puts in, the roles of the new objects and the callable that plans it. General.
+- "fired_heater_as_heater" (dynamicfiredheaterop -> heaterop, role heater): cs4 has a fired heater (H-101), but a fired feed heater is common to many designs, and the member takes any furnace's process side. General.
+- "conversion_reactor_as_pfr" (conversionreactorop -> pfreactorop, role pfr): one PFR for one reactor. General.
+- ADDED_OUTLET, "added_outlet" (no types, no roles): the outlet that D0 adds to a vessel or reactor drawn with only one of its two phase outlets. General.
+- Seen in passing, not judged (docstrings outside the named parts; they do not reach the model):
+  - NAME_RULES's docstring names "cs4's IR stream Fuel Gas, S16";
+  - name_map's docstring names "cs4's E-R-101 Reactor among R-101's feeds";
+  - _fired_heater_as_heater's docstring names "on cs4 the burner mixer, with Fuel gas and Air";
+  - component_key's docstring names Biphenyl, one of cs4's species, and cs8's CO₂.
+
+Verdict: 1 hint (28.1)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1419,3 +1449,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - recycle_step.load_defaults, through which recycle_cap_range reads the rows of step_defaults.csv. recycle_step.py is on the list only for its problem texts (item 32).
 - Item 26: _feedback quotes the problem texts of whichever agent's answer was refused. The list holds the checks of item 14; the check of any other agent that run_agent serves was not read.
 - Item 27: default_e4 takes the scores, the under-sampled test and the usable flag from ScreeningResult (sketch2sim\optim\engine\screening.py) and the searched candidates from SearchSpec (sketch2sim\optim\engine\space.py). They put no text into its rules; they were not read.
+- Item 28: none outside the list. The callables that CLOSED_LIST holds (the build functions of its members) are in the same file; they plan a substitution and were seen in passing, not judged.
