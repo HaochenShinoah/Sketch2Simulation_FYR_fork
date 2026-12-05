@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 6 (lines 501–600) (items 1–20 and 22–40 done; item 21 parts 1–5 done; 20 hints so far) · 2026-12-05 21:20:48 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 7 (lines 601–700) (items 1–20 and 22–40 done; item 21 parts 1–6 done; 21 hints so far) · 2026-12-05 21:22:45 +00:00
 
 # Prompt reading, machine C
 
@@ -1838,6 +1838,40 @@ Looked at, not counted:
 
 Verdict for part 5: no hint found
 
+#### Item 21, part 6 (lines 501–600): SP-14 to RC-11
+
+Lines 501–600 hold 100 cards, the first SP-14 and the last RC-11, as the brief gives. Their sources:
+- Turton et al. (2012), Tables 12.1 and 12.2 (separation), Sections 13.4.3, 13.7.2 and Table 13.3 (thermodynamic models), and Section 26.6 (inherent safety): SP-14 to SF-10;
+- Douglas (1988), Conceptual Design of Chemical Processes: GD-01 to RC-11.
+
+Douglas uses the toluene hydrodealkylation process as his running example, so his rules were written around a design close to cs4.
+
+Hint 21.2 (GD-14 with GD-16; general citation that lands on cs4's value; low weight)
+- Cards:
+  - GD-14 (cooler, outlet_temperature): "Take 90 °F as the supply temperature of cooling water drawn from a cooling tower." (cooling_water_supply_temperature, F, typical 90)
+  - GD-16 (cooler, outlet_temperature): "Design a cooling-water cooler for a temperature approach of 10 °F between the process stream and the water." (cooling_water_approach_temperature, F, typical 10)
+- Why: together they put a water cooler's process outlet at 100 °F (37.8 °C). That is cs4's cooled reactor effluent and flash temperature, as recalled: E-102's outlet and V-102 at 38 °C, and V-103 also at 38 °C.
+  - Turton's cards in this file give 40 °C instead: HX-07 (water in at 30 °C) with HX-04 (a 10 K approach), part 1, as noted in item 10.
+  - Both cards are typed outlet_temperature for a cooler, so they reach the model where a cooler's outlet is chosen.
+  - The weight is low: this is Douglas's screening convention, which cs4's 38 °C itself follows, and any design made with Douglas's rules lands there too.
+- General wording:
+  - "Cooling water from a cooling tower is supplied at about 80 to 90 °F (27 to 32 °C), depending on the site.", with low 80 and high 90.
+  - "Design a cooling-water cooler for an approach of about 10 to 20 °F (5 to 11 K) between the process outlet and the water inlet; where the sheet gives the outlet temperature, use it.", with low 10 and high 20.
+
+Looked at, not counted:
+- GD-07 ("At the screening stage of a design, size the separation equipment for recoveries of 99.5 percent.", recovery, typical 0.995) has the number of cs4's benzene purity (about 99.5 %, as recalled). But it is a recovery, not a purity, and Douglas's general screening rule.
+- GD-12 (more than 99 % of every valuable component) and GD-06 (100 % recoveries for the screening flows) are general. GD-15 (water back at no more than 120 °F) does not land on cs4's water (30 to 40 °C).
+- The Douglas reactor and recycle cards carry no cs4 number apart from 21.2:
+  - RC-07 (an adiabatic reactor suits an exothermic reaction whose adiabatic rise is a small fraction of its inlet temperature) fits cs4's R-101 (about 54 K of rise over an inlet of about 873 K), as a general rule.
+  - RC-11 (pick the costliest or the heaviest reactant as the limiting one) fits cs4's toluene.
+  - RC-02 (one recycle for components next to each other in boiling point) and RC-03 (the excess of a reactant is a design variable with an optimum) are general.
+  - RC-10 (0.96 to 0.98 of the equilibrium conversion) does not land on cs4's 75 % per pass.
+  - RC-01, RC-04, and RC-05, RC-06, RC-08 and RC-09 (thresholds of 6 to 8 × 10^6 Btu/hr) are general.
+  - RX-22 to RX-43 (Douglas's Table 6.6-1, by kind of reaction) and BC-37 to BC-44 (batch or continuous) are general.
+- SP-14 to SP-26 (choice and order of separations), TM-01 to TM-20 (activity-coefficient, electrolyte and solids models, which do not bear on cs4's package), SF-01 to SF-10 (inherent safety), and GD-01 to GD-05, GD-08 to GD-11 and GD-13 are general.
+
+Verdict for part 6: 1 hint (21.2, low weight)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1884,4 +1918,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–5): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–6): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
