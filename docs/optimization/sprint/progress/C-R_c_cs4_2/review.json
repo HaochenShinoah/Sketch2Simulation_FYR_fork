@@ -1,0 +1,75 @@
+{
+  "format": "s2s-review-1",
+  "run_id": "20261205T073055Z-10a34a",
+  "call_id": "20261205T073141Z-9441c1",
+  "source": "llm",
+  "fallback_reason": null,
+  "remarks": [
+    {
+      "about": "M6",
+      "kind": "concern",
+      "text": "The product meets the 0.996 benzene purity target, but its molar flow is 25.52 kgmole/h while M1 reports 106.06 kgmole/h of benzene across all outlets. Check the benzene flow in each fuel-gas branch before treating the purity pass as evidence of good recovery; GD-12 identifies valuable-component recovery as a separate design criterion.",
+      "cards": [
+        "GD-12"
+      ]
+    },
+    {
+      "about": "M1",
+      "kind": "concern",
+      "text": "The balance passes at a relative error of 3.92e-05, but the benzene flow into the recycles exceeds the flow out by 2.39 kgmole/h in aggregate. The component results are reported as numbers only, so the pass does not establish benzene closure across the recycle tears.",
+      "cards": []
+    },
+    {
+      "about": "reactor_beds.R-101",
+      "kind": "concern",
+      "text": "The reactor effluent is at 638.73 °C, below the stated 655 °C maximum, but the report gives no temperature value for the bed outlet before the cold shot. Check the peak temperature in each bed rather than relying on the final effluent temperature.",
+      "cards": []
+    },
+    {
+      "about": "M2",
+      "kind": "concern",
+      "text": "M2 was not measured because CanModify is not a verified read. The successful save and reopen does not establish which values can be modified.",
+      "cards": []
+    },
+    {
+      "about": "accepted",
+      "kind": "concern",
+      "text": "Of the final writes, 16 came from DEFAULT, 13 from llm and 14 from repair, compared with 18 from the user's sheet. Review the defaults, agent choices and repairs before using the case as a design basis.",
+      "cards": []
+    },
+    {
+      "about": "column.T-101.stages",
+      "kind": "note",
+      "text": "TW-13 and TW-122 support the preliminary estimate of 24 theoretical stages, but it depends on an assumed relative volatility of 2.4 and 1 mol% benzene in the bottoms. Check those assumptions against the solved compositions and use the liquid composition profile to assess feed stage 12.",
+      "cards": [
+        "TW-13",
+        "TW-122"
+      ]
+    },
+    {
+      "about": "M4",
+      "kind": "note",
+      "text": "The Reactor Effluent Cooler removes 35964 kW while the Feed Preheater requires 13386 kW. HX-87 suggests checking feed-effluent heat recovery in gas service; the duty-sign pass does not establish how much heat can be reused.",
+      "cards": [
+        "HX-87"
+      ]
+    }
+  ],
+  "counts": {
+    "notes": 2,
+    "concerns": 5
+  },
+  "inputs": {
+    "accept_run_id": "20261205T073055Z-10a34a",
+    "acceptance_sha256": "cc5f7656420a9d390e1b64c8f5aa20af9badc44c17ae94925da0ef4882ed1429",
+    "build_run_id": "20261205T072648Z-628090",
+    "write_log_sha256": "0b08d8452349f1ace27881fa303ef27034025c8fb2323680c07b1ba96aec2991",
+    "rounds_sha256": "8c2f441c58405540b98a51565616c830a06e3c398607d58e832f2a521be4ae91",
+    "basis_run_id": "20261205T072532Z-d84232",
+    "basis_block_sha256": "d7095b983f03ceacb7ca01a5648733bc265fb4e3228ddc37447d352ab089c14c",
+    "d0_run_id": "20261205T072610Z-c9febd",
+    "d0_record_sha256": "e748c969b387d418bf11fdaa9b5ddc67c33bacc48e5a96436befc7e9307684bb",
+    "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+    "handbook_embedding_model": "text-embedding-3-small"
+  }
+}
