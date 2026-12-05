@@ -452,17 +452,22 @@ def withheld_case(trigger: Trigger, state: A4State) -> str | None:
     (``A4State.last_phase_stored``). Before the last phase these two keep today's menu,
     ``stop`` included, also at a check request and at a resume's first request. Such a
     request does not show the phase the search goes on in, so the stored rows stand for
-    it there: a crash at a drift check of the last phase that a deadline left open is
-    decided at the resume's replayed base request, with a row of the last phase stored.
-    The stored rows show only a phase the search has reached, not one it is about to
-    enter, and this is a stated limit (review of amendment 96's change, should-fix 1): a
-    crash on the backbone's last row, or on its drift check, that a deadline leaves open
-    before the first request of the last phase is decided on the resume with no row of
-    the last phase stored, and keeps ``stop``, though the search goes on in its last
-    phase; decided live, at that first request, it would lose it. The cost: if the model
-    chooses ``stop`` there, the search stops once, and the same command resumes it with
-    that crash closed. Only withholding ``stop`` at every resume would close the edge,
-    which the decision does not allow before the last phase. The cases ``resume`` and
+    it there: a crash at a drift check of the last phase that a deadline or another end
+    of the invocation left open is decided at the resume's replayed base request, with a
+    row of the last phase stored. The stored rows show only a phase the search has
+    reached, not one it is about to enter, and this is a stated limit (review of
+    amendment 96's change, should-fix 1): a crash on the backbone's last row, or on its
+    drift check, that a deadline or another end of the invocation (the run's watchdog,
+    exit 1; an error exit) leaves open before the first request of the last phase is
+    decided on the resume with no row of the last phase stored, and keeps ``stop``,
+    though the search goes on in its last phase; decided live, at that first request, it
+    would lose it. The cost: if the model chooses ``stop`` there, the search stops once,
+    and the same command resumes it with that crash closed. Only withholding ``stop`` at
+    every resume would close the edge, which the decision does not allow before the last
+    phase. The stored rows are read from the whole ledger, so if the engine ever solved
+    a new row of an earlier phase after rows of the last phase were stored, a crash
+    there would lose ``stop``, the safe direction (the advising session's reader,
+    amendment 103, 103.2, item 4). The cases ``resume`` and
     ``check point`` are a cluster's: at these two kinds a trigger decided at such a
     request in the last phase is named ``last phase``, the case that withholds its
     stop."""
@@ -1108,6 +1113,31 @@ def _converged(row: Mapping[str, Any]) -> bool:
     return isinstance(gate, Mapping) and gate.get("status") == "ok"
 
 
+def _crash_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """G1's ``crash`` event in a ledger row, or None."""
+    events = row.get("g1_events") or []
+    return next(
+        (e for e in events if isinstance(e, Mapping) and e.get("event") == "crash"),
+        None,
+    )
+
+
+def _restart_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """G1's restart after the row's crash (its ``trigger`` is ``crash``), not one of
+    ``_prepare``'s; the first such event, or None."""
+    events = row.get("g1_events") or []
+    return next(
+        (
+            e
+            for e in events
+            if isinstance(e, Mapping)
+            and e.get("event") == "restart"
+            and e.get("trigger") == "crash"
+        ),
+        None,
+    )
+
+
 def _budget(folder: Path, search: Mapping[str, Any]) -> int | None:
     """The solve budget: the engine's stop limits, its configuration, or, for an arm
     without the engine's record (a baseline arm, the crash-only smoke H1), the plan of
@@ -1165,7 +1195,14 @@ def check_a4(
     ``a4_summary.json``, ``search.json``) and the run folder (every ``session_log.jsonl``
     under it; ``agents/llm_calls.jsonl`` and ``agents/model_pin.json``). The run folder
     is the search folder's grandparent (``<run folder>/search/<search id>``) unless
-    given. A-S1's check command calls it for the A4 lines."""
+    given. A-S1's check command calls it for the A4 lines.
+
+    The drill's place and a natural crash beside it (the advising session's order of 5
+    December, about 02:04, on Haochen's word; amendment 146): the drill's count lies
+    inside the initial design, read from the ledger's origins (line 1), and lines 2, 3,
+    4 and 6 judge the drill's own row, the row of the drill line's ``before_eval_id``.
+    Any other crash row must show G1's restart reopened and is named on line 2; A4's
+    decision at its crash trigger is counted on line 5 as at any other trigger."""
     folder = Path(search_folder)
     run = Path(run_folder) if run_folder is not None else folder.parent.parent
     results: list[tuple[str, bool, str]] = []
@@ -1189,10 +1226,15 @@ def check_a4(
         why = f"the search folder cannot be read: {type(error).__name__}: {error}"
         return [(f"A4 line {n}", False, why) for n in range(1, 7)]
 
-    # line 1: one crash_drill line, in the middle third of the budget, after Morris
+    # line 1: one crash_drill line, its count inside the initial design: the stored base
+    # and Morris rows are fewer than the count, and the count is fewer than those rows
+    # plus the stored rows of the design, all read from the ledger's origins (a served
+    # Morris repeat moves the crash to a later row of the design, which still passes);
+    # the budget is shown, no longer judged (amendment 146)
     drills = [e for e in events if e.get("event") == "crash_drill"]
     drill = drills[0] if len(drills) == 1 else None
     morris = sum(1 for r in rows if r.get("origin") in ("base", "screening"))
+    design = sum(1 for r in rows if r.get("origin") == "init")
     if drill is None:
         results.append(
             (
@@ -1204,69 +1246,71 @@ def check_a4(
     else:
         count = drill.get("search_rows")
         recorded = all(
-            isinstance(drill.get(k), int) for k in ("pid", "started", "before_eval_id")
+            isinstance(drill.get(k), int) and not isinstance(drill.get(k), bool)
+            for k in ("pid", "started", "before_eval_id")
         ) and isinstance(drill.get("utc"), str)
-        third = (
-            isinstance(budget, int)
-            and isinstance(count, int)
-            and budget // 3 < count <= (2 * budget) // 3
+        inside = (
+            isinstance(count, int)
+            and not isinstance(count, bool)
+            and morris < count < morris + design
         )
-        after_morris = isinstance(count, int) and count > morris
         results.append(
             (
                 "A4 line 1: crash drill",
-                recorded and third and after_morris,
-                f"at search row {count} of a budget of {budget} (middle third: "
-                f"{third}); the base and Morris rows end at row {morris}; pid, start "
-                "time, next eval_id and UTC " + ("recorded" if recorded else "missing"),
+                recorded and inside,
+                f"at search row {count} of a budget of {budget}; the base and Morris "
+                f"rows end at row {morris}, the initial design's {design} rows at row "
+                f"{morris + design} (inside the design: {inside}); pid, start time, "
+                "next eval_id and UTC " + ("recorded" if recorded else "missing"),
             )
         )
 
-    # line 2: exactly one crash row, with a restart reopened
-    crash_rows = [
-        r
-        for r in rows
-        if any(
-            isinstance(e, Mapping) and e.get("event") == "crash"
-            for e in (r.get("g1_events") or [])
-        )
-    ]
-    crash_row = crash_rows[0] if len(crash_rows) == 1 else None
-    events_of_row = [
-        e for e in ((crash_row or {}).get("g1_events") or []) if isinstance(e, Mapping)
-    ]
-    crash = next((e for e in events_of_row if e.get("event") == "crash"), None)
-    restart = next(  # G1's restart after that crash, not one of _prepare's
-        (
-            e
-            for e in events_of_row
-            if e.get("event") == "restart" and e.get("trigger") == "crash"
-        ),
-        None,
+    # line 2: the drill's own row, the row of the drill line's next eval_id, of origin
+    # init, with the crash of the process the drill ended and G1's restart reopened;
+    # every other crash row (a natural crash beside the drill) must show its restart
+    # reopened, and is named (amendment 146)
+    before = (drill or {}).get("before_eval_id")
+    if isinstance(before, bool) or not isinstance(before, int):
+        before = None  # a bool would match eval_id 1
+    crash_row = next(
+        (r for r in rows if before is not None and r.get("eval_id") == before), None
     )
+    crash = _crash_of(crash_row) if crash_row is not None else None
+    restart = _restart_of(crash_row) if crash_row is not None else None
     label = ((crash_row or {}).get("gate") or {}).get("failure_label")
-    # the crash is the drill's: the next stored row after the drill, of the ended PID
-    induced = (
-        drill is not None
-        and crash_row is not None
-        and crash_row.get("eval_id") == drill.get("before_eval_id")
-        and (crash or {}).get("pid") == drill.get("pid")
+    induced = crash is not None and crash.get("pid") == (drill or {}).get("pid")
+    others = [r for r in rows if r is not crash_row and _crash_of(r) is not None]
+    recovered = all((_restart_of(r) or {}).get("outcome") == "reopened" for r in others)
+    named = "; ".join(
+        f"eval_id {r.get('eval_id')} ({r.get('origin')}, label "
+        f"{(r.get('gate') or {}).get('failure_label')}, restart "
+        f"{(_restart_of(r) or {}).get('outcome')})"
+        for r in others
     )
     results.append(
         (
             "A4 line 2: crash row",
             crash_row is not None
+            and crash_row.get("origin") == "init"
             and induced
             and restart is not None
             and restart.get("outcome") == "reopened"
-            and label in ("com_error", "timeout"),
-            f"{len(crash_rows)} rows with a crash"
-            + (
-                f"; eval_id {crash_row.get('eval_id')}, label {label}, restart "
-                f"{(restart or {}).get('outcome')}; the drill's crash: {induced}"
-                if crash_row is not None
-                else ""
-            ),
+            and label in ("com_error", "timeout")
+            and recovered,
+            (
+                f"{len(drills)} crash_drill lines, not one"
+                if drill is None
+                else f"the drill's row eval_id {before}: "
+                + (
+                    f"origin {crash_row.get('origin')}, label {label}, the crash of "
+                    f"the drill's process {induced}, restart "
+                    f"{(restart or {}).get('outcome')}"
+                    if crash_row is not None
+                    else "not in the ledger"
+                )
+            )
+            + f"; {len(others)} {'other ' if crash_row is not None else ''}crash rows"
+            + (f": {named}" if others else ""),
         )
     )
 
@@ -1307,17 +1351,19 @@ def check_a4(
         )
     )
 
-    # line 4: the crash trigger decided by the model, applied, with its outcome
+    # line 4: the drill's crash trigger, found by its row (``at_eval_id``, since the
+    # window of a later crash's trigger can hold the drill's row too), decided by the
+    # model, applied, with its outcome; a crash trigger elsewhere is counted on line 5
     crash_id = (crash_row or {}).get("eval_id")
-    triggers = [
-        e
+    triggers = {
+        e.get("trigger_id")
         for e in events
         if e.get("event") == "trigger"
         and e.get("kind") == "crash"
         and crash_id is not None
-        and crash_id in (e.get("eval_ids") or [])
-    ]
-    tid = triggers[0].get("trigger_id") if len(triggers) == 1 else None
+        and e.get("at_eval_id") == crash_id
+    }
+    tid = next(iter(triggers)) if len(triggers) == 1 else None
     own = [e for e in events if tid is not None and e.get("trigger_id") == tid]
     decision = next((e for e in own if e.get("event") == "decision"), None)
     applied = any(e.get("event") == "applied" for e in own)
@@ -1338,7 +1384,7 @@ def check_a4(
             and outcome
             and not other_ends
             and live,
-            f"{len(triggers)} crash triggers on the crash row; decision "
+            f"{len(triggers)} crash triggers at the drill's row; decision "
             + (
                 f"{decision.get('action')} from {decision.get('source')}"
                 if decision
