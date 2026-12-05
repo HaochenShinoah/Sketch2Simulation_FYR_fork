@@ -1,0 +1,103 @@
+{
+ "format": "c-r-run-folder-sha256-1",
+ "machine": "C",
+ "listed_utc": "2026-12-05T08:11Z",
+ "asked_by": "amendment 159, 159.3, item 4 (byte copies of A1's records of the refused dry run, for B-S2); amendment 146, 146.8 (a run's byte copies and its list of SHA-256 values beside the note)",
+ "names_with_the_case": "0 name(s) written with <CASE> in place of the case's name",
+ "named": {
+  "a1_record": [
+   "agents/A1_20261205T080437Z-01dcd8.json"
+  ],
+  "a1_call_records": [
+   "agents/llm_calls.jsonl",
+   "agents/llm_answers.jsonl"
+  ],
+  "a1_input_and_outcome": [
+   "agents/a1_input.json",
+   "agents/a1_outcome.json"
+  ],
+  "variables": [
+   "variables.json"
+  ],
+  "summary_json": []
+ },
+ "byte_copies": {
+  "C-R_c_cs4_search_2/llm_calls.jsonl": "runs\\c_cs4_search_2\\agents\\llm_calls.jsonl",
+  "C-R_c_cs4_search_2/llm_answers.jsonl": "runs\\c_cs4_search_2\\agents\\llm_answers.jsonl",
+  "C-R_c_cs4_search_2/a1_input.json": "runs\\c_cs4_search_2\\agents\\a1_input.json",
+  "C-R_c_cs4_search_2/a1_outcome.json": "runs\\c_cs4_search_2\\agents\\a1_outcome.json",
+  "C-R_c_cs4_search_2/variables.json": "runs\\c_cs4_search_2\\variables.json",
+  "C-R_c_cs4_search_2/hysys_census.csv": "runs\\c_census_cs4_search_2\\hysys_census.csv"
+ },
+ "console_capture": {
+  "C-R_c_cs4_search_2/ws_dry.out.txt": {
+   "what": "C-R's console capture of the launcher's dry run (start_own_console.py): the model check, the line, the refusal and the launcher's result line (exit 11); the run folder holds no summary.json",
+   "bytes": 1305,
+   "sha256": "b1e6b909a565c05553b128666504a41d9148a7f11e9b3f58cfc23d50ac80868f"
+  }
+ },
+ "not_copied": {
+  "A1_20261205T080437Z-01dcd8.json": "A1's record: the three answers, each try's outcome and the check's messages, and the three user prompts, which hold the card block (card text; C-R's notes quote no card text): not copied until the word comes, as it is or without the prompts; its SHA-256 stands in the list",
+  "handbook_log.jsonl": "not asked by 159.3, item 4; its SHA-256 stands in the list",
+  "handbook_vectors.json": "not asked by 159.3, item 4; its SHA-256 stands in the list",
+  "model_pin.json": "not asked by 159.3, item 4; its SHA-256 stands in the list"
+ },
+ "folders": {
+  "runs\\c_cs4_search_2": {
+   "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_2",
+   "count": 9,
+   "files": {
+    "agents/A1_20261205T080437Z-01dcd8.json": {
+     "bytes": 172302,
+     "sha256": "78957c475ed6feed5b23b45f0cbe018284092875e2f9ac7477b3161d160b939d"
+    },
+    "agents/a1_input.json": {
+     "bytes": 11544,
+     "sha256": "86cfba4990bfc761a3ad5060b31c9850b067fd2764153a6fbb57a2620e271a9f"
+    },
+    "agents/a1_outcome.json": {
+     "bytes": 3181,
+     "sha256": "f92897131ef80acc6024d75618aecf30e2c52164dfef4f9aae20598623105994"
+    },
+    "agents/handbook_log.jsonl": {
+     "bytes": 26616,
+     "sha256": "5e58e824d7559dd5b5d908474a333da733238e7a1a622b9a0b7b7390d91dd13e"
+    },
+    "agents/handbook_vectors.json": {
+     "bytes": 13870944,
+     "sha256": "795f7f963779b8c4df8ab5c96e160397b2af9d12d86c96b0832cf911a5fffae6"
+    },
+    "agents/llm_answers.jsonl": {
+     "bytes": 474,
+     "sha256": "9d98b36363e9730f754f871839b2946be3108b0b8f4917c63e104fd54a47f08d"
+    },
+    "agents/llm_calls.jsonl": {
+     "bytes": 3710,
+     "sha256": "43c4ea2d97cda29245218875adb64faf73a82dd1accdaa01081099458a20656e"
+    },
+    "agents/model_pin.json": {
+     "bytes": 618,
+     "sha256": "9cfed04528789373c57c5b774258169a5525998ffd423bbbff7f508959bbe513"
+    },
+    "variables.json": {
+     "bytes": 10737,
+     "sha256": "f5dd361eeb9c57a6e2075d91863a821a46625f6b4666eed55af625fabde042f3"
+    }
+   }
+  },
+  "runs\\c_census_cs4_search_2": {
+   "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_census_cs4_search_2",
+   "count": 2,
+   "files": {
+    "hysys_census.csv": {
+     "bytes": 80,
+     "sha256": "3820500e2acb90b4108040bc77ef420d44ed02b6772f999a5acc9fa67f7b8c33"
+    },
+    "stop": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   }
+  }
+ }
+}
