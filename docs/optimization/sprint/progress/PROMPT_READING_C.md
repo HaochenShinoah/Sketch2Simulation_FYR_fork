@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 38 (items 1–20 and 22–37 done; 18 hints so far) · 2026-12-05 21:03:51 +00:00
+State: Reading 3 · commit 61ca97de · on item 39 (items 1–20 and 22–38 done; 18 hints so far) · 2026-12-05 21:05:29 +00:00
 
 # Prompt reading, machine C
 
@@ -1590,6 +1590,91 @@ Confirmed: INSTRUCTIONS, PROMPT and FUNCTION_DESCRIPTION carry no process knowle
 
 Verdict: no hint found
 
+### Reading 3, item 38. The fork's own agents, sketch2sim\agents\ (new; for verdicts only)
+
+Frozen fork code: hints would be listed with no wording. In each file I read the prompt texts (the system prompt, the template of the user message, the descriptions of the answer schema) and the lines that assemble them. The files are short, and I read each whole to find them; the other lines (graph set-up, output checks, splicing into the template) were not judged, except the check texts that the fixer sends back to the model.
+
+#### 38.1 sketch2sim\agents\descriptor_agent.py
+
+Last commit that changed it: a31976a8
+
+Read: DESCRIPTOR_SYSTEM_PROMPT (16–19), _build_prompt (48–73), describe_image and run_descriptor (76–91).
+
+Looked at, not counted: the rules for reading a drawing are general:
+- "Labels pointing at the inside of a vessel (coalescer section, catalyst bed, demister) describe internals, not separate equipment";
+- "A storage tank or feed drum at the start of the process, drawn with only an outlet, is fed by the process feed; say so. This never applies to reflux drums, accumulators or knock-out drums downstream of a condenser or separator";
+- "Mention flue gas from fired heaters and water drawn from condensers as streams";
+- "Labels starting with Q (Q-trim, Q-101, Qcond) are heat duties, not streams";
+- "When a line joins another line before a unit, say which unit the combined stream enters"; "Quote tray or stage numbers written on columns".
+- cs4 has a fired heater (H-101) and a reflux drum (V-104), but both are common to many drawings, and the rules name no unit, number or layout of cs4. cs4 has no water draw and no Q labels.
+
+Verdict: no hint found
+
+#### 38.2 sketch2sim\agents\extractor_agent.py
+
+Last commit that changed it: a31976a8
+
+Read: EXTRACTION_JSON_SCHEMA (23–100, no descriptions), EXTRACTOR_SYSTEM_PROMPT (102–124), _IMAGE_NOTE (126–130) and run_extractor (142–162).
+
+Looked at, not counted: the same general rules as 38.1, in the form of the IR (feed, intermediate and product streams; connect_point overhead, bottom, side or unknown; "stage: the tray/stage number where a stream enters or leaves a column when the drawing states it; otherwise null"; 'If a stream has a number, use "S" plus the number'; "Flue gas leaving a fired heater and water drawn from a column condenser are material product streams"). The image note: "The diagram is the primary source of truth". Nothing lands on cs4.
+
+Verdict: no hint found
+
+#### 38.3 sketch2sim\agents\basis_agent.py
+
+Last commit that changed it: 970f7e69
+
+Read: _system_prompt (193–214), _user_prompt (217–230), _build_knowledge_base (100–119), _extract_materials and _clean_name (56–97, which give the feed materials), _basis_part (233–236) and generate_basis_script (239–264).
+
+Looked at, not counted:
+- The package rule: '"PengRob" for Peng-Robinson, the default for hydrocarbon and oil & gas processes; otherwise "SRK", "NRTL", "UNIQUAC", "Wilson", "Antoine", "ASME Steam", "Amine Pkg", "Sour PR", "Chao Seader", "Grayson Streed"'. A general handbook rule that fits many designs, cs4 among them; no hint by the brief's rule.
+- "If KB says 'No matches found.' then replace that material with: components.extend(["Water"])". A general fallback; not cs4's.
+- The rest is the form of Steps 1–3 and the user message (process description, feed materials, KB, template). No unit, number or layout.
+
+Verdict: no hint found
+
+#### 38.4 sketch2sim\agents\configuration_agent.py
+
+Last commit that changed it: 970f7e69
+
+Read: _build_system_prompt (92–123), _build_user_prompt (126–147) and generate_configuration_script (262–282).
+
+Looked at, not counted: the prompt asks to connect the streams exactly as units_unit_view lists them, with skip(...) where a unit has no free port, and one connect_energy line for a reactor ("instruction block, section 4.4"). General. The instruction block that the user message carries is the files that the caller passes; configuration_instructions_simple_v5.txt is item 15 (4 hints), judged there.
+
+Verdict: no hint found
+
+#### 38.5 sketch2sim\agents\instantiation_agent.py
+
+Last commit that changed it: 3d499c0d
+
+Read: _build_system_prompt (143–158), _build_user_prompt (161–176) and generate_instantiation_script (190–210).
+
+Looked at, not counted: the prompt asks to fill Steps 4–5 with the units and streams of STRUCTURED_JSON, "Use only valid HYSYS COM types listed in the instruction block". General. The instruction block is the files that the caller passes; instantiation_instructions_simple_v5.txt is item 16 (2 hints), judged there.
+
+Verdict: no hint found
+
+#### 38.6 sketch2sim\agents\fixer_agent.py
+
+Last commit that changed it: 970f7e69
+
+Read: FIXER_SYSTEM_PROMPT (22–46), _build_fixer_prompt (138–170), _call_fixer_llm and fix_code_text (186–224), the re-ask in fix_code_file (241–280), and the problem texts of validate_fixed_script (71–135) that the re-ask sends back.
+
+Looked at, not counted: the prompt and the re-ask are general ("Fix only the issues explicitly listed in the validator issues report", "Never replace a column connection by skip()", "a column must stay a column", "Steps 4-6 may only call the helpers", the markers). The instruction texts it carries are those of items 15 and 16.
+
+Verdict: no hint found
+
+#### 38.7 sketch2sim\agents\description_validator_agent.py
+
+Last commit that changed it: 3d499c0d
+
+Read: DESCRIPTION_VALIDATOR_SYSTEM_PROMPT (23–56) and run_description_validator (103–114).
+
+Looked at, not counted: the checks are general ("repetition loops", "nonsense or self-contradictions", "confusing units, such as using kW like a flowrate or kmol/hr like a heat duty"), with no unit, number or layout of a case.
+
+Verdict: no hint found
+
+Verdict for item 38: no hint found in any of the seven files.
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1630,3 +1715,7 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 35: none outside the list (the query is written by the builder's web values step, items 11 and 13).
 - Item 36: none (both texts are literals).
 - Item 37: none (the texts are literals; FUNCTION_NAME is in the same file).
+- Item 38:
+  - basis_agent.py: build_component_retriever of sketch2sim\RAG\rag_components.py and the documents it retrieves, which fill the KB lines of the user message; the template file that the caller passes as template_path (item 40 holds sketch2sim\instructions\hysys_template_base.py, which may be it).
+  - configuration_agent.py, instantiation_agent.py and fixer_agent.py: the instruction files that the caller passes (items 15 and 16 hold the two v5 files; any other file passed was not read). fixer_agent.py also carries the validator issues report that its caller passes, and read_text_file of sketch2sim\utils\agent_utils.py.
+  - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
