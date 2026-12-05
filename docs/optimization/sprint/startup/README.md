@@ -13,7 +13,10 @@ This folder holds everything you need to start the afternoon: one checklist, and
 | `7_PROMPT_more_tests_custodian.md` | One more prompt for the custodian of test inputs from Wednesday evening: the six candidate tests (amendment 20) |
 | `8_PROMPT_prompt_reading.md` | One prompt for laptop C: the prompt reading of `KNOWLEDGE_FLOW.md`, section 2, row 7 (b), before the tag and again before the first run of record (amendment 21A) |
 | `9_RESTART_computer_A.md` | For every account switch on computer A: the one prompt that restarts the advising session and tells it to start the streams of computer A, and the guide for the two custodian sessions for test inputs, which only you start (amendment 23) |
+| `10_PROMPTS_handbook_sessions.md` | The prompts for the two handbook sessions on computer A, K-S1 (the handbook retrieval tool) and K-S2 (the handbook cards), from Friday 4 December (amendment 119) |
+| `11_PROMPT_case_workbook.md` | The prompt for the case workbook session on computer A, W-S1, from Friday 4 December (amendment 123) |
 | `12_RESTART_computer_A_new_account.md` | For the switch of Saturday 5 December 2026 to a brand-new account, after a restart of computer A: the one prompt that starts the advising session again; that session then starts every stream of computer A from its progress note (amendment 177, 177.3, item 1). The guide for the two custodian sessions for test inputs stays in `9_RESTART_computer_A.md`, part 2. |
+| `13_PROMPT_custodian_all_tests.md` | From Saturday 5 December: the one prompt for the one custodian session for the test inputs of all eight test sets, which only you start. It covers the checks of the files, the lines of the freeze page before the tag, and the checks before an attempt (amendment 179, 179.10). It takes the place of the guide in `9_RESTART_computer_A.md`, part 2, for the work before the tag. |
 
 On laptops B and C you can read these files in a browser before the clone exists:
 https://github.com/HaochenShinoah/Sketch2Simulation_FYR_fork/tree/sprint/dec7/docs/optimization/sprint/startup
