@@ -1,0 +1,116 @@
+{
+  "block": {
+    "property_package": {
+      "to": "Peng-Robinson"
+    },
+    "substitute_units": [],
+    "energy_streams": [
+      {
+        "unit_id": "E-102"
+      },
+      {
+        "unit_id": "C-101A/B"
+      },
+      {
+        "unit_id": "E-103"
+      },
+      {
+        "unit_id": "E-105"
+      }
+    ],
+    "tears": []
+  },
+  "required": [
+    "Hydrogen",
+    "Methane",
+    "Benzene",
+    "Toluene"
+  ],
+  "package": "Peng-Robinson",
+  "columns": {
+    "T-101": {
+      "specs": [
+        {
+          "name": "Benzene Purity",
+          "type": "clmcompfracspec",
+          "component": "Benzene",
+          "draw": "Pump discharge product branch to benzene cooler"
+        },
+        {
+          "name": "Benzene Recovery",
+          "type": "clmcomprecoveryspec",
+          "component": "Benzene",
+          "draw": "Pump discharge product branch to benzene cooler"
+        }
+      ],
+      "stages": 20,
+      "feed_stage": 10
+    }
+  },
+  "energy_streams": {
+    "E-102": {
+      "utility": "Refrigeration",
+      "hysys_utility_tag": "Refrigerant 1",
+      "needs_tag": true,
+      "hysys_name": "Q-E-102"
+    },
+    "C-101A/B": {
+      "utility": "Electricity",
+      "hysys_utility_tag": null,
+      "needs_tag": false,
+      "hysys_name": "Q-C-101AB"
+    },
+    "E-103": {
+      "utility": "Fired Heat",
+      "hysys_utility_tag": "Fired Heat (1000)",
+      "needs_tag": true,
+      "hysys_name": "Q-E-103"
+    },
+    "E-105": {
+      "utility": "Refrigeration",
+      "hysys_utility_tag": "Refrigerant 1",
+      "needs_tag": true,
+      "hysys_name": "Q-E-105"
+    }
+  },
+  "defaults": [
+    {
+      "rule": "utility_without_outlet",
+      "kind": "cooling",
+      "unit": "E-102",
+      "utility": "Refrigeration",
+      "reason": "DEFAULT utility_without_outlet: no outlet temperature is answered before round 0, so D0 takes the cooling utility that serves any outlet (Refrigeration), provisional until the export chooses by the solved outlet (utility_by_temperature)",
+      "provisional": true
+    },
+    {
+      "rule": "utility_by_temperature",
+      "unit": "C-101A/B",
+      "utility": "Electricity",
+      "reason": "DEFAULT utility_by_temperature: a pump or compressor runs on electricity"
+    },
+    {
+      "rule": "utility_without_outlet",
+      "kind": "heating",
+      "unit": "E-103",
+      "utility": "Fired Heat",
+      "reason": "DEFAULT utility_without_outlet: no outlet temperature is answered before round 0, so D0 takes the heating utility that serves any outlet (Fired Heat), provisional until the export chooses by the solved outlet (utility_by_temperature)",
+      "provisional": true
+    },
+    {
+      "rule": "utility_without_outlet",
+      "kind": "cooling",
+      "unit": "E-105",
+      "utility": "Refrigeration",
+      "reason": "DEFAULT utility_without_outlet: no outlet temperature is answered before round 0, so D0 takes the cooling utility that serves any outlet (Refrigeration), provisional until the export chooses by the solved outlet (utility_by_temperature)",
+      "provisional": true
+    }
+  ],
+  "fork_writes": [],
+  "inputs": {
+    "basis": {
+      "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_ng3_20261205T0145Z\\basis\\20261205T014817Z-fe9f34\\basis_block.json",
+      "run_id": "20261205T014817Z-fe9f34",
+      "sha256": "c8ca95fb3e5eba7fc3acd6b2841876bf6f6b7b1073e41a1911edbe8cbbebf5bb"
+    }
+  }
+}
