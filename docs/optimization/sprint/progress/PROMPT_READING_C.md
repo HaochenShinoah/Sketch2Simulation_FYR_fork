@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 7 (items 1–6 done; 5 hints so far) · 2026-12-05 20:21:45 +00:00
+State: Reading 3 · commit 61ca97de · on item 8 (items 1–7 done; 5 hints so far) · 2026-12-05 20:22:12 +00:00
 
 # Prompt reading, machine C
 
@@ -756,6 +756,16 @@ Last commit that changed it: 42542a90
 Read: SYSTEM_PROMPT (lines 158–168), a plain string that puts in no name. Lines 1–170 were read to find it.
 
 Looked at, not counted: "All metrics are minimized except purity, which is maximized." fixes the directions for a metric set with one product purity; that matches cs4's one benzene product, but it is the general chain's one-product sheet and carries no value. The cite rules, "Weigh the selection's recommended, knee and TAC-minimal points" and "Write 2 to 5 short trade-off statements" are general.
+
+Verdict: no hint found
+
+### Reading 3, item 7. SYSTEM_PROMPT in sketch2sim\optim\agents\a4_correction.py (changed since the last reading)
+
+Last commit that changed it: 2ec43589
+
+Read: SYSTEM_PROMPT (lines 593–634, an f-string) and the two names it puts in from the same file: LAST_PHASE (line 96, "trust-region BO") and MAX_REASON (line 547, 300). Lines 1–718 were read to find them.
+
+Looked at, not counted: the triggers (crash, cluster, unconverged base) and the actions (continue, reset once or cold for the rest of the run, restart, stop, shrink_bound with at least half of the width kept, relax_limit) are general run control. The text names no unit, process, failure or value of any flowsheet.
 
 Verdict: no hint found
 
