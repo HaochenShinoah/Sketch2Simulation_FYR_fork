@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 23 (items 1–20 and 22 done; 17 hints so far) · 2026-12-05 20:49:16 +00:00
+State: Reading 3 · commit 61ca97de · on item 24 (items 1–20, 22 and 23 done; 17 hints so far) · 2026-12-05 20:49:35 +00:00
 
 # Prompt reading, machine C
 
@@ -1286,6 +1286,16 @@ Looked at, not counted: the rest is general and steers away from a case's number
 - "no answer is refused for the cards that it names or leaves out".
 
 Verdict: 1 hint (22.1, weak)
+
+### Reading 3, item 23. sketch2sim\optim\agents\instructions\reviewer_cards.md (new)
+
+Last commit that changed it: 2bcd65b7
+
+Read whole (10 lines).
+
+Looked at, not counted: the text speaks of "the kinds of unit that this case holds", "a check id or a name of the inputs" and the cards' own numbers ("The numbers of the cards shown count as numbers of the inputs: a remark may repeat them, in the card's unit"). It names no unit, column, layout or number, and it keeps the cards apart from the case ("A card is no value of this case: it names no flowsheet").
+
+Verdict: no hint found
 
 ### Reading 3: Not read
 
