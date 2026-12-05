@@ -136,17 +136,19 @@ class Record:
             "overrides": [
                 {"path": "run.run_name", "provenance": "launcher:--run-folder"},
                 {"path": "optimizer.seed", "provenance": "launcher:--seed"},
-                # the initial design rule (amendment 77): 2 searched variables (x1, x2) at the
-                # workbook's 2 guarantee 3 + 2 x 3 = 9 pair subjects (the base row with one
-                # Morris trajectory, at least 3, and the Sobol points), so the rule gives 7 (24)
-                {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 7,
+                # the initial design rule (amendments 77 and 152): 2 searched variables (x1, x2)
+                # at the workbook's 2 guarantee 3 + 2 x 3 = 9 pair subjects (the base row with
+                # one Morris trajectory, at least 3, and the Sobol points), so the rule gives 13
+                # (42: F1's 20 pairs kept when half give none and the drill takes one more)
+                {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 13,
                  "provenance": rc.INIT_RULE_PROVENANCE},
             ],
             rc.INIT_RULE_KEY: {
-                "searched": 2, "start": 2, "value": 7, "by": "rule", "stored": False,
-                "pairs_needed": 23, "pairs_floor": 24,
+                "searched": 2, "start": 2, "value": 13, "by": "rule", "stored": False,
+                "pairs_needed": 42, "pairs_floor": 42,
             },
-            "crash_drill": {"after_rows": CRASH_ROW - 1, "budget": 150},
+            # --crash-drill-after init2 (146.2, item 2; 150.4, item 3)
+            "crash_drill": {"after_rows": CRASH_ROW - 1, "given": "init2", "budget": 150},
         }
 
     def write(self):
@@ -180,7 +182,7 @@ class Record:
                 "optimizer": {
                     "solve_budget": {"value": 150, "provenance": "workbook:optimizer.solve_budget"},
                     "morris_r": {"value": 4, "provenance": "workbook:optimizer.morris_r"},
-                    "sobol_factor": {"value": 7, "provenance": rc.INIT_RULE_PROVENANCE},
+                    "sobol_factor": {"value": 13, "provenance": rc.INIT_RULE_PROVENANCE},
                     "seed": {"value": 1, "provenance": "launcher:--seed"},
                 },
             },
@@ -364,6 +366,23 @@ ITEM_DAMAGES = {
     "seed 2": (1, *manifest_change(lambda e: e["launcher"].update(seed=2)), "seed is 2"),
     "agents off": (1, *manifest_change(lambda e: e["launcher"].update(agents=False)), "agents is False"),
     "no drill": (1, *manifest_change(lambda e: e["launcher"].update(crash_drill=None)), "no --crash-drill-after"),
+    # 150.4, item 3: a run of record carries --crash-drill-after init2 (146.2, item 2) and
+    # --try-of-record (TIMELINE.md, section 6, point 4)
+    "a drill row given as a number": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].update(given=CRASH_ROW - 1)),
+        "invocation 1: crash_drill.given is 29, not 'init2'",
+    ),
+    "a drill planned by a launcher before init2": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].pop("given")),
+        "invocation 1: crash_drill.given is None, not 'init2'",
+    ),
+    "not a try of record": (
+        1,
+        *manifest_change(lambda e: e["launcher"].update(try_of_record=False)),
+        "invocation 1: try_of_record is False, not True",
+    ),
     "a budget override": (
         1,
         *manifest_change(lambda e: e["launcher"]["overrides"].append({"provenance": "launcher:--solve-budget"})),
@@ -462,6 +481,15 @@ def test_each_damage_fails_its_item(tmp_path, damage):
     assert statuses(result)[number] == "fail", (damage, result["items"][number - 1])
     assert words in details(result, number)
     assert result["passed"] is False
+
+
+def test_item_1_asks_the_drill_for_the_launcher_s_own_word():
+    """The word that item 1 asks of the plan's ``crash_drill.given`` is the one that the
+    launcher records for ``--crash-drill-after init2`` (150.4, item 3). Failing first: item 1
+    had no such word."""
+    from sketch2sim.optim import run_search as rs
+
+    assert rc.RECORD_DRILL == rs.DRILL_INIT2 == "init2"
 
 
 def test_the_call_log_and_its_links(tmp_path):
@@ -972,23 +1000,39 @@ def test_a_resume_with_another_sheet_is_not_the_same_command(tmp_path):
 
 
 def test_the_initial_design_rule_is_a_function_of_the_searched_count_only():
-    """Condition (a) of amendment 77: the least sobol_factor at or above the workbook's whose
-    design guarantees F1's 20 usable eps pairs and 3 more (the base row with one Morris
-    trajectory, at least n + 1 distinct rows as the base can repeat one of its points, and
-    sobol_factor x (min(n, 6) + 1) Sobol points); the workbook's value stands where it already
-    gives them, and is never lowered."""
+    """Condition (a) of amendment 77, with the aim of amendment 152 (152.3, item 1): the least
+    sobol_factor at or above the workbook's whose design guarantees the pair subjects that keep
+    F1's 20 usable eps pairs when half of them give no pair and the drill takes one more: 42
+    (the base row with one Morris trajectory, at least n + 1 distinct rows as the base can
+    repeat one of its points, and sobol_factor x (min(n, 6) + 1) Sobol points); the workbook's
+    value stands where it already gives them, and is never lowered. Failing first: the rule
+    kept 3 pairs above the 20 (23), as if every row converged."""
+    import math
+    from fractions import Fraction
+
     from sketch2sim.optim import pareto_verification
 
-    assert rc.F1_MIN_PAIRS == pareto_verification._MIN_PAIRS == 20 and rc.INIT_RULE_MARGIN == 3
-    at_two = {n: rc.initial_design_factor(n, 2) for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 20)}
-    assert at_two == {1: 11, 2: 7, 3: 5, 4: 4, 5: 3, 6: 3, 7: 3, 8: 2, 10: 2, 20: 2}
-    assert [rc.initial_design_factor(n, 1) for n in (7, 14, 15)] == [3, 2, 1]
-    assert rc.initial_design_factor(1, 12) == 12  # never lowered
-    for n in range(1, 30):
+    assert rc.F1_MIN_PAIRS == pareto_verification._MIN_PAIRS == 20
+    assert (rc.INIT_RULE_LOSS, rc.INIT_RULE_DRILL_ROWS) == (Fraction(1, 2), 1)
+    assert rc.INIT_RULE_PAIRS_NEEDED == rc.initial_design_rows_needed() == 42
+    # two thirds give no pair (152.3, item 2): 63; with no loss: the 20 and the drill's row
+    assert rc.initial_design_rows_needed(Fraction(2, 3), 1) == 63
+    assert rc.initial_design_rows_needed(Fraction(0), 1) == 21
+    for loss in (Fraction(0), Fraction(1, 3), Fraction(1, 2), Fraction(2, 3), Fraction(3, 4)):
+        for drill in (0, 1, 2):
+            need = rc.initial_design_rows_needed(loss, drill)
+            assert need - math.ceil(need * loss) - drill >= 20, (loss, drill)  # the 20 kept
+            assert (need - 1) - math.ceil((need - 1) * loss) - drill < 20, (loss, drill)  # least
+    at_two = {n: rc.initial_design_factor(n, 2) for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 20, 26, 27)}
+    assert at_two == {1: 20, 2: 13, 3: 10, 4: 8, 5: 6, 6: 5, 7: 5, 8: 5, 10: 5, 20: 3, 26: 3, 27: 2}
+    assert [rc.initial_design_factor(n, 1) for n in (27, 33, 34)] == [2, 2, 1]
+    assert rc.initial_design_factor(1, 20) == 20  # the workbooks' maximum, for one variable
+    assert rc.initial_design_factor(3, 12) == 12  # never lowered
+    for n in range(1, 40):
         for start in (1, 2, 3):
             value = rc.initial_design_factor(n, start)
-            assert rc.initial_design_floor(n, value) >= 23
-            assert value == start or rc.initial_design_floor(n, value - 1) < 23
+            assert rc.initial_design_floor(n, value) >= 42
+            assert value == start or rc.initial_design_floor(n, value - 1) < 42
     pairs = ((1, 11), (2, 7), (6, 3), (7, 2), (7, 3), (8, 2), (10, 2))
     assert [rc.initial_design_floor(n, f) for n, f in pairs] == [24, 24, 28, 22, 29, 23, 25]
     for bad in (0, -1, 2.0, True, None, "2"):
@@ -996,6 +1040,12 @@ def test_the_initial_design_rule_is_a_function_of_the_searched_count_only():
             rc.initial_design_factor(bad, 2)
         with pytest.raises(ValueError, match="initial design rule"):
             rc.initial_design_factor(2, bad)
+    for loss, drill in (  # a share of 1 or more, below 0 or not exact; a drill count not whole
+        (Fraction(1), 1), (Fraction(-1, 2), 1), (0.5, 1),
+        (Fraction(1, 2), -1), (Fraction(1, 2), True),
+    ):
+        with pytest.raises(ValueError, match="initial design rule"):
+            rc.initial_design_rows_needed(loss, drill)
 
 
 def _searched(count):
@@ -1020,10 +1070,11 @@ def _sobol(value, provenance):
 
 def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
     """Condition (c) of amendment 77: the fixture's run (2 searched variables, the workbook's
-    2, the rule's 7 in the record, the overrides and the frozen settings) passes item 1; a
+    2, the rule's 13 in the record, the overrides and the frozen settings) passes item 1; a
     count that needs no more, the record from before the rule, an override by another value
-    or by --optimizer, a record made with other constants of the rule, the rule's provenance
-    on another setting, and frozen settings that differ each fail it."""
+    or by --optimizer, a record made with other constants of the rule (the record of the rule
+    before amendment 152 among them), the rule's provenance on another setting, and frozen
+    settings that differ each fail it."""
     assert statuses(Record(tmp_path / "fixture").check())[1] == "tag pending"
 
     def item1(name, *edits):
@@ -1033,25 +1084,26 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         result = record.check()
         return statuses(result)[1], details(result, 1)
 
-    status, text = item1("eight", ("variables.json", _searched(8)))  # the rule gives 2 for 8
+    status, text = item1("eight", ("variables.json", _searched(8)))  # the rule gives 5 for 8
     assert status == "fail"
     assert (
-        "initial_design holds sobol_factor 7 for 2 searched variables (by 'rule'; pairs 24 of 23); "
-        "the rule gives 2 for the 8 of variables.json and the start 2 (pairs 23 of 23)"
+        "initial_design holds sobol_factor 13 for 2 searched variables (by 'rule'; pairs 42 of 42); "
+        "the rule gives 5 for the 8 of variables.json and the start 2 (pairs 44 of 42)"
     ) in text
     assert "the overrides of optimizer.sobol_factor are" in text and "settings_resolved.json" in text
 
-    eight = {"searched": 8, "start": 2, "value": 2, "by": "rule", "stored": False,
-             "pairs_needed": 23, "pairs_floor": 23}  # fmt: skip
+    # the workbook's 2 stands from 27 searched variables up: 28 + 2 x 7 = 42
+    many = {"searched": 27, "start": 2, "value": 2, "by": "rule", "stored": False,
+            "pairs_needed": 42, "pairs_floor": 42}  # fmt: skip
 
-    def as_eight(launcher):
-        launcher[rc.INIT_RULE_KEY] = eight
+    def as_many(launcher):
+        launcher[rc.INIT_RULE_KEY] = many
         launcher["overrides"] = [o for o in launcher["overrides"] if o["path"] != "optimizer.sobol_factor"]
 
     status, text = item1(
-        "eight stands",
-        ("variables.json", _searched(8)),
-        ("run_manifest.json", _launcher_edit(as_eight)),
+        "twenty-seven stand",
+        ("variables.json", _searched(27)),
+        ("run_manifest.json", _launcher_edit(as_many)),
         ("settings_resolved.json", _sobol(2, "workbook:optimizer.sobol_factor")),
     )
     assert (status, text) == (  # the note line of the readers' l_launch-2 follows the tag's line
@@ -1059,16 +1111,32 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         "the tag sprint-freeze does not exist yet | the handbook switch of this run: cards None (133.3, item 2)",
     )
 
-    # seven searched variables at the workbook's 2 guarantee 8 + 2 x 7 = 22: the rule gives 3
-    status, text = item1("seven", ("variables.json", _searched(7)))
-    assert status == "fail" and "the rule gives 3 for the 7 of variables.json" in text
+    # twenty-six searched variables at the workbook's 2 guarantee 27 + 2 x 7 = 41: the rule gives 3
+    status, text = item1("twenty-six", ("variables.json", _searched(26)))
+    assert status == "fail" and "the rule gives 3 for the 26 of variables.json" in text
 
     def other_constants(launcher):
-        launcher[rc.INIT_RULE_KEY]["pairs_needed"] = 20
+        launcher[rc.INIT_RULE_KEY]["pairs_needed"] = 23
 
     status, text = item1("needed", ("run_manifest.json", _launcher_edit(other_constants)))
     assert status == "fail"
-    assert "(by 'rule'; pairs 24 of 20); the rule gives 7 for the 2 of variables.json" in text
+    assert "(by 'rule'; pairs 42 of 23); the rule gives 13 for the 2 of variables.json" in text
+
+    def before_152(launcher):  # the record of the rule before amendment 152: 3 pairs above the 20
+        launcher["overrides"][-1]["launcher"] = 7
+        launcher[rc.INIT_RULE_KEY].update(value=7, pairs_needed=23, pairs_floor=24)
+
+    status, text = item1(
+        "before 152",
+        ("run_manifest.json", _launcher_edit(before_152)),
+        ("settings_resolved.json", _sobol(7, rc.INIT_RULE_PROVENANCE)),
+    )
+    assert status == "fail"
+    assert (
+        "initial_design holds sobol_factor 7 for 2 searched variables (by 'rule'; pairs 24 of 23); "
+        "the rule gives 13 for the 2 of variables.json and the start 2 (pairs 42 of 42)"
+    ) in text
+    assert "settings_resolved.json: optimizer.sobol_factor is 7" in text
 
     def elsewhere(launcher):
         launcher["overrides"].append({"path": "optimizer.morris_r", "workbook": 4, "launcher": 5,
@@ -1096,7 +1164,7 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         ("run_manifest.json", _launcher_edit(another_value)),
         ("settings_resolved.json", _sobol(6, rc.INIT_RULE_PROVENANCE)),
     )
-    assert status == "fail" and "the rule gives 7" in text
+    assert status == "fail" and "the rule gives 13" in text
     assert "the overrides of optimizer.sobol_factor are" in text
     assert "settings_resolved.json: optimizer.sobol_factor is 6" in text
 

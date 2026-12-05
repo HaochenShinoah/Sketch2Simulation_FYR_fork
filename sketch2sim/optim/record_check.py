@@ -20,13 +20,15 @@ The other streams' code comes through :class:`Seams` (B-S2's ``summarize``,
 by :func:`default_seams` when the command runs, so that the tests use stand-ins.
 
 The run of record's command (item 1) is fixed by the definition of done, as amendment
-10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
+10, item 4, and the amendments after it change it: arm engine, ``--agents on --live-llm
+--try-of-record --crash-drill-after init2`` (the plan's ``crash_drill.given`` reads
+:data:`RECORD_DRILL`; 146.2, item 2, and 150.4, item 3),
 seed 1, the search profile that the run's own workbook gives (no override but the run
 folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
 no other setting whose provenance is the launcher's), a wall deadline of
 :data:`RECORD_DEADLINE_MIN` (amendment 100); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
-(:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
+(:func:`initial_design_factor`, amendments 77 and 152): item 1 accepts exactly the rule's value for
 the run's count of searched variables and the workbook's value, and no other. A resume is
 the same command: item 1 compares the launcher's records of every invocation, A4's caps
 and the restart limits included (amendment 84, 84.4, item 5).
@@ -65,6 +67,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -87,6 +90,7 @@ __all__ = [
     "default_seams",
     "initial_design_factor",
     "initial_design_floor",
+    "initial_design_rows_needed",
     "main",
     "write",
 ]
@@ -117,6 +121,13 @@ off, and ``["a1"]``, A1's cards on, as the advising session proposes. The two va
 with the stop time's amendment, on Haochen's word where the profile's fixed lines change. Item 1
 fails any other value and prints the run's value; the tuple ``same`` keeps a resume on one
 value. An older launcher record without the key reads as null, which is meant."""
+RECORD_DRILL = "init2"
+"""What the launcher's plan records as ``crash_drill.given`` when the command carries
+``--crash-drill-after init2``, the word that the definition of done asks of a run of record
+(amendment 146, 146.2, item 2): the drill's crash falls on the initial design's second row.
+Item 1 fails a plan that was given a number, and one made by a launcher before the word, which
+records no ``given`` (amendment 150, 150.4, item 3). The launcher's own name for the word is
+``run_search.DRILL_INIT2``; a test holds the two equal."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -152,9 +163,44 @@ INIT_RULE_PATH = "optimizer.sobol_factor"
 """The one setting that the rule sets; its provenance on any other is an override."""
 INIT_RULE_BY = "rule"
 """``by`` of a value that the rule gave (the others say why the rule did not act)."""
-INIT_RULE_MARGIN = 3
-"""The pair subjects that the rule keeps above F1's minimum of usable eps pairs, for rows that
-fail and pairs that are lost."""
+INIT_RULE_LOSS = Fraction(1, 2)
+"""The share of the pair subjects (the rows of origin base, screening and init) that the rule
+allows to give no pair: a row that does not converge gives none, and a pair is lost when its
+re-solve does not converge (amendment 152, 152.3, item 1: half). Measured on the separation
+section's searches of 4 and 5 Dec: 18 of 37 rows on machine B (17 ``column_unconverged`` and
+the drill's crash), 9 of 37 on machine C, and 1 of 37 on machine A (a re-solve); 1 of 59 in
+each of machine A's four searches of the whole case. It replaces amendment 77's margin of 3
+pairs above F1's minimum, which counted as if every row converged."""
+INIT_RULE_DRILL_ROWS = 1
+"""The rows of the initial design that the crash drill takes by plan, beyond the share above:
+since amendment 146 its crash falls on the design's second row, which gives no pair. The rule
+counts it in every run, as it is a function of the number of searched variables only."""
+
+
+def initial_design_rows_needed(
+    loss: Fraction = INIT_RULE_LOSS, drill_rows: int = INIT_RULE_DRILL_ROWS
+) -> int:
+    """The least count of pair subjects that keeps F1's minimum of usable eps pairs when the
+    share ``loss`` of them, rounded up, gives no pair and the drill takes ``drill_rows`` more:
+    42 at a half with one drill row, 63 at two thirds (amendment 152, 152.3)."""
+    if not isinstance(loss, Fraction) or not 0 <= loss < 1:
+        raise ValueError(
+            f"the initial design rule takes an exact share of at least 0 and below 1, not {loss!r}"
+        )
+    if isinstance(drill_rows, bool) or not isinstance(drill_rows, int) or drill_rows < 0:
+        raise ValueError(
+            f"the initial design rule takes a whole count of drill rows, not {drill_rows!r}"
+        )
+    rows = F1_MIN_PAIRS + drill_rows
+    while rows - math.ceil(rows * loss) - drill_rows < F1_MIN_PAIRS:
+        rows += 1
+    return rows
+
+
+INIT_RULE_PAIRS_NEEDED = initial_design_rows_needed()
+"""The pair subjects that the initial design must guarantee (:func:`initial_design_floor`): 42,
+the launcher record's ``pairs_needed``. A record that holds another count was made with other
+constants of the rule, and item 1 names it so."""
 
 
 def initial_design_floor(searched: int, factor: int) -> int:
@@ -174,17 +220,20 @@ def initial_design_floor(searched: int, factor: int) -> int:
 
 def initial_design_factor(searched: int, start: int) -> int:
     """The launcher's initial design rule: the least ``sobol_factor`` at or above ``start``
-    (the workbook's value) whose design guarantees F1's minimum of usable eps pairs and
-    ``INIT_RULE_MARGIN`` more (:func:`initial_design_floor`). A function of the number of
-    searched variables only, with no case name; ``start`` stands wherever it already gives the
-    pairs (at ``start`` 2: from 8 searched variables up; at ``start`` 1: from 15 up)."""
+    (the workbook's value) whose design guarantees :data:`INIT_RULE_PAIRS_NEEDED` pair subjects
+    (:func:`initial_design_floor`), so that F1's minimum of usable eps pairs remains when the
+    share :data:`INIT_RULE_LOSS` of them gives no pair and the drill takes
+    :data:`INIT_RULE_DRILL_ROWS` more (amendment 152). A function of the number of searched
+    variables only, with no case name; ``start`` stands wherever it already gives the pairs (at
+    ``start`` 2: from 27 searched variables up; at ``start`` 1: from 34 up). For one searched
+    variable the rule gives 20, the workbooks' maximum."""
     for name, value in (("searched", searched), ("start", start)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(
                 f"the initial design rule takes a whole {name} of at least 1, not {value!r}"
             )
     factor = start
-    while initial_design_floor(searched, factor) < F1_MIN_PAIRS + INIT_RULE_MARGIN:
+    while initial_design_floor(searched, factor) < INIT_RULE_PAIRS_NEEDED:
         factor += 1
     return factor
 
@@ -518,6 +567,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "seed": RECORD_SEED,
         "agents": True,
         "live_llm": True,
+        "try_of_record": True,  # TIMELINE.md, section 6, point 4 (150.4, item 3)
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
     }
@@ -530,6 +580,11 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         drill = record.get("crash_drill")
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
+        elif drill.get("given") != RECORD_DRILL:  # 146.2, item 2 (150.4, item 3)
+            problems.append(
+                f"invocation {n}: crash_drill.given is {drill.get('given')!r}, not "
+                f"{RECORD_DRILL!r}: the command did not carry --crash-drill-after {RECORD_DRILL}"
+            )
         extra = [
             _override_shown(o)
             for o in record.get("overrides") or []
@@ -624,8 +679,9 @@ def _initial_design_problems(f: Folder) -> list[str]:
             continue
         wants.add((start, want))
         # the record's own count of pairs too, so that a run made with other constants of the
-        # rule (F1's minimum, the margin, KEEP_DEFAULT) is named as such
-        needed, floor = F1_MIN_PAIRS + INIT_RULE_MARGIN, initial_design_floor(searched, want)
+        # rule (F1's minimum, the share without a pair, the drill's rows, KEEP_DEFAULT; the
+        # margin of 3 before amendment 152) is named as such
+        needed, floor = INIT_RULE_PAIRS_NEEDED, initial_design_floor(searched, want)
         held = tuple(design.get(k) for k in ("searched", "value", "by", "pairs_needed", "pairs_floor"))
         if held != (searched, want, INIT_RULE_BY, needed, floor):
             problems.append(
