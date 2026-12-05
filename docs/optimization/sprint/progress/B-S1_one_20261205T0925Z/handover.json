@@ -1,0 +1,917 @@
+{
+ "format": "s2s-handover-1",
+ "book": "closed",
+ "label": "case study developed with access",
+ "remark": "a published design exists",
+ "chain": {
+  "chain_run_id": "new_cs4_one_20261205T0925Z",
+  "code_commit": "c03f4143d8fdf4071329c6415a12df61986c8b13",
+  "user_sheet": {
+   "answers_sha256": "4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e",
+   "reactions_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+   "workbook_sha256": "d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010"
+  },
+  "fork_input_sha256": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+  "basis_block_sha256": "31b65c8f57f143878ec9142d8bf1e823eb027624e31cdb35254d439a42fe0037",
+  "write_log_sha256": "8ad75a7d6ef6c7a9668276a8e07250840a0ef9de4bbf7b6e51642c0528215d1f",
+  "llm_calls_sha256": "8f0d059d9fc4e321bd2fd3fd0f8af08fc2e4249d4a5d33e15334a66c9e0b8d40",
+  "model_pin_sha256": "f741b24374d88bba073892cd5db3cda3154f9ddc29553c80752f879b49530453",
+  "fork_written_by": "stage",
+  "fork_code_commit": "5da8789c48f13ebcdade599a9760a40d7a324ba3",
+  "fork_source_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_try_f62_20261203T2159Z\\fork"
+ },
+ "attempts": {
+  "checks": [
+   {
+    "run_id": null,
+    "exit": 0
+   }
+  ],
+  "fork": [
+   {
+    "run_id": null,
+    "exit": 0
+   }
+  ],
+  "basis": [
+   {
+    "run_id": "20261205T092554Z-06a972",
+    "exit": 0
+   }
+  ],
+  "d0": [
+   {
+    "run_id": "20261205T092629Z-aca1d7",
+    "exit": 0
+   }
+  ],
+  "loop": [
+   {
+    "run_id": "20261205T092704Z-fe7ca9",
+    "exit": 0
+   }
+  ],
+  "accept": [
+   {
+    "run_id": "20261205T093219Z-979c7b",
+    "exit": 0
+   }
+  ]
+ },
+ "choices": [
+  {
+   "what": "package",
+   "value": "Peng-Robinson",
+   "reason": "A cubic equation of state suits the pressurized hydrogen/methane gas and benzene/toluene hydrocarbons across feed heating, effluent cooling and vapor–liquid separation.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "substitution.H-101",
+   "value": "fired_heater_as_heater",
+   "reason": "Only the heat added to the process feed between S4 and S6 is needed; combustion is not modeled.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "substitution.R-101",
+   "value": "conversion_reactor_as_two_beds",
+   "reason": "S6 is the hot top feed. S7 bypasses both feed heaters and enters at the side, making it the interbed cold shot for limiting reactor temperature. The two adiabatic beds use the supplied kinetic rate law.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "reactor_beds.R-101",
+   "value": 2,
+   "reason": "S6 is the hot top feed. S7 bypasses both feed heaters and enters at the side, making it the interbed cold shot for limiting reactor temperature. The two adiabatic beds use the supplied kinetic rate law.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "tear.P-101A/B return to V-101",
+   "value": "P-101A/B return to V-101",
+   "reason": "Cutting the valved return breaks the pump circulation loop while leaving the forward toluene feed intact.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "tear.S11",
+   "value": "S11",
+   "reason": "The net column bottoms close the liquid recycle loop where recovered toluene rejoins fresh toluene in storage.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "tear.S_TEE_FROM_C-101A/B",
+   "value": "S_TEE_FROM_C-101A/B",
+   "reason": "The compressor discharge is common to both gas recycle paths before the split to S5 and S7, so one tear cuts both cycles.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "column.T-101.stages",
+   "value": 24,
+   "reason": "Assuming a benzene/toluene relative volatility of 2.4 and 1 mol% benzene in the recycle bottoms, the 99.6 mol% benzene product requires about 12 theoretical stages at total reflux. Use twice that count. Start the feed at mid-column and check its location against the composition profile once S10 is solved.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "column.T-101.feed_stage",
+   "value": 12,
+   "reason": "Assuming a benzene/toluene relative volatility of 2.4 and 1 mol% benzene in the recycle bottoms, the 99.6 mol% benzene product requires about 12 theoretical stages at total reflux. Use twice that count. Start the feed at mid-column and check its location against the composition profile once S10 is solved.",
+   "call_id": "20261205T092554Z-ff95b8"
+  },
+  {
+   "what": "column.T-101.stages_basis",
+   "value": "theoretical",
+   "reason": "Assuming a benzene/toluene relative volatility of 2.4 and 1 mol% benzene in the recycle bottoms, the 99.6 mol% benzene product requires about 12 theoretical stages at total reflux. Use twice that count. Start the feed at mid-column and check its location against the composition profile once S10 is solved.",
+   "call_id": "20261205T092554Z-ff95b8"
+  }
+ ],
+ "values": [
+  {
+   "object_kind": "column_flowsheet",
+   "object_name": "Benzene column",
+   "member": "MaximumIterations",
+   "value": 1000,
+   "unit": "",
+   "source": "repair",
+   "ref": "column step"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Condenser Temperature",
+   "member": "SpecifiedStage",
+   "value": "Condenser",
+   "unit": "",
+   "source": "rule",
+   "ref": "condenser_temperature_spec"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Benzene Purity",
+   "member": "IsActive",
+   "value": true,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Benzene Recovery",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Btms Prod Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Condenser Temperature",
+   "member": "IsActive",
+   "value": true,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Distillate Rate",
+   "member": "IsActive",
+   "value": true,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Ovhd Vap Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Reflux Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Reflux Ratio",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+distillate_rate"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh hydrogen to the mixed-feed line",
+   "member": "Temperature.SetValue",
+   "value": 25,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a12"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh hydrogen to the mixed-feed line",
+   "member": "Pressure.SetValue",
+   "value": 2550,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a13"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh hydrogen to the mixed-feed line",
+   "member": "MolarFlow.SetValue",
+   "value": 301,
+   "unit": "kgmole/h",
+   "source": "answer",
+   "ref": "a10"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh hydrogen to the mixed-feed line",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    0,
+    0.950166,
+    0.049834,
+    0
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "a11"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh toluene",
+   "member": "Temperature.SetValue",
+   "value": 25,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a08"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh toluene",
+   "member": "Pressure.SetValue",
+   "value": 190,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a09"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh toluene",
+   "member": "MolarFlow.SetValue",
+   "value": 108.7,
+   "unit": "kgmole/h",
+   "source": "answer",
+   "ref": "a06"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Fresh toluene",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    1,
+    0,
+    0,
+    0
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "a07"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "P-101A/B outlet to tee",
+   "member": "Pressure.SetValue",
+   "value": 2550,
+   "unit": "kPa",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "heater",
+   "object_name": "Feed preheater",
+   "member": "PressureDrop.SetValue",
+   "value": 41,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "HX-DP"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Preheated mixed feed",
+   "member": "Temperature.SetValue",
+   "value": 300,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "C-101A/B outlet to tee",
+   "member": "Pressure.SetValue",
+   "value": 2550,
+   "unit": "kPa",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "cooler",
+   "object_name": "Reactor effluent cooler",
+   "member": "PressureDrop.SetValue",
+   "value": 10,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "HX-DP-PHASE"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Cooled reactor effluent",
+   "member": "Temperature.SetValue",
+   "value": 40,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "vessel",
+   "object_name": "High-pressure phase separator",
+   "member": "VesselPressureDrop.SetValue",
+   "value": 0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "VESSEL-DP"
+  },
+  {
+   "object_kind": "vessel",
+   "object_name": "Low-pressure phase separator",
+   "member": "VesselPressureDrop.SetValue",
+   "value": 0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "VESSEL-DP"
+  },
+  {
+   "object_kind": "heater",
+   "object_name": "Tower feed heater",
+   "member": "PressureDrop.SetValue",
+   "value": 41,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "HX-DP"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Heated benzene-column feed",
+   "member": "Temperature.SetValue",
+   "value": 90,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "tray_section",
+   "object_name": "Benzene column/Main Tower",
+   "member": "TopStagePressure.SetValue",
+   "value": 120,
+   "unit": "kPa",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "tray_section",
+   "object_name": "Benzene column/Main Tower",
+   "member": "BottomStagePressure.SetValue",
+   "value": 130,
+   "unit": "kPa",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "condenser",
+   "object_name": "Benzene column/Condenser",
+   "member": "VesselPressureDropValue",
+   "value": 0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "CONDENSER-DP"
+  },
+  {
+   "object_kind": "reboiler",
+   "object_name": "Benzene column/Reboiler",
+   "member": "VesselPressureDropValue",
+   "value": 0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "REBOILER-DP"
+  },
+  {
+   "object_kind": "cooler",
+   "object_name": "Product cooler",
+   "member": "PressureDrop.SetValue",
+   "value": 41,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "HX-DP"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Benzene",
+   "member": "Temperature.SetValue",
+   "value": 35,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "heater",
+   "object_name": "Fired feed heater",
+   "member": "PressureDrop.SetValue",
+   "value": 41,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "HX-DP"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Hot feed to the reactor top",
+   "member": "Temperature.SetValue",
+   "value": 620,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Valved toluene return to storage RCY",
+   "member": "Temperature.SetValue",
+   "value": 25.0,
+   "unit": "C",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Valved toluene return to storage RCY",
+   "member": "Pressure.SetValue",
+   "value": 190.0,
+   "unit": "kPa",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Valved toluene return to storage RCY",
+   "member": "MolarFlow.SetValue",
+   "value": 1.087,
+   "unit": "kgmole/h",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Valved toluene return to storage RCY",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "unit": "",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Net column bottoms returned to toluene storage RCY",
+   "member": "Temperature.SetValue",
+   "value": 25.0,
+   "unit": "C",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Net column bottoms returned to toluene storage RCY",
+   "member": "Pressure.SetValue",
+   "value": 190.0,
+   "unit": "kPa",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Net column bottoms returned to toluene storage RCY",
+   "member": "MolarFlow.SetValue",
+   "value": 1.087,
+   "unit": "kgmole/h",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Net column bottoms returned to toluene storage RCY",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "unit": "",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "C-101A/B outlet to tee RCY",
+   "member": "Temperature.SetValue",
+   "value": 25.0,
+   "unit": "C",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "C-101A/B outlet to tee RCY",
+   "member": "Pressure.SetValue",
+   "value": 2550.0,
+   "unit": "kPa",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "C-101A/B outlet to tee RCY",
+   "member": "MolarFlow.SetValue",
+   "value": 3.0100000000000002,
+   "unit": "kgmole/h",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "C-101A/B outlet to tee RCY",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    0.0,
+    0.950166,
+    0.049834,
+    0.0
+   ],
+   "unit": "",
+   "source": "rule",
+   "ref": "recycle_step.cold_seed"
+  },
+  {
+   "object_kind": "tee",
+   "object_name": "Tee from P-101AB",
+   "member": "SplitsValue",
+   "value": [
+    0,
+    1
+   ],
+   "unit": "",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "tee",
+   "object_name": "Tee from C-101AB",
+   "member": "SplitsValue",
+   "value": [
+    0.9,
+    0.1
+   ],
+   "unit": "",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "tee",
+   "object_name": "Tee from V-102 (overhead)",
+   "member": "SplitsValue",
+   "value": [
+    0.8,
+    0.2
+   ],
+   "unit": "",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ReactantStoichCoefValue",
+   "value": [
+    -1.0,
+    -1.0,
+    1.0,
+    1.0
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ComponentForwardOrderValue",
+   "value": [
+    1.0,
+    0.5,
+    0.0,
+    0.0
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ComponentReverseOrderValue",
+   "value": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "Basis",
+   "value": 3,
+   "unit": "",
+   "source": "rule",
+   "ref": "basis_from_the_unit_of_k0"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ForwardFrequencyFactor",
+   "value": 28330000.0,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ForwardActivationEnergy",
+   "value": 148113.837077052,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ForwardTemperatureExponent",
+   "value": 0.0,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ReverseFrequencyFactor",
+   "value": 0.0,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ReverseActivationEnergy",
+   "value": 148113.837077052,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ReverseTemperatureExponent",
+   "value": 0.0,
+   "unit": "",
+   "source": "answer",
+   "ref": "reactions.json:hydrodealkylation of toluene"
+  },
+  {
+   "object_kind": "kinetic_reaction",
+   "object_name": "hydrodealkylation of toluene",
+   "member": "ReactionPhase",
+   "value": 0,
+   "unit": "",
+   "source": "rule",
+   "ref": "gas_phase_from_the_regime"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 1",
+   "member": "PressureDropValue",
+   "value": 0.0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:PFR-PRESSURE-DROP"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 1",
+   "member": "TubeDiameterValue",
+   "value": 1.0,
+   "unit": "m",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:PFR-DIAMETER"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 1",
+   "member": "TubeLengthValue",
+   "value": 141.30134189655172,
+   "unit": "m",
+   "source": "rule",
+   "ref": "bed_sizing_by_trial"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 1",
+   "member": "ReactionSet",
+   "value": "R-101 kinetic set",
+   "unit": "",
+   "source": "repair",
+   "ref": "reaction_set_attach"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 2",
+   "member": "PressureDropValue",
+   "value": 0.0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:PFR-PRESSURE-DROP"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 2",
+   "member": "TubeDiameterValue",
+   "value": 1.0,
+   "unit": "m",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:PFR-DIAMETER"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 2",
+   "member": "TubeLengthValue",
+   "value": 0.12733384994392302,
+   "unit": "m",
+   "source": "rule",
+   "ref": "bed_sizing_by_trial"
+  },
+  {
+   "object_kind": "pfr",
+   "object_name": "R-101 bed 2",
+   "member": "ReactionSet",
+   "value": "R-101 kinetic set",
+   "unit": "",
+   "source": "repair",
+   "ref": "reaction_set_attach"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Reflux Ratio",
+   "member": "GoalValue",
+   "value": 1.7030879286141936,
+   "unit": "",
+   "source": "rule",
+   "ref": "kept: the specification CurrentValue read at the switch"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Distillate Rate",
+   "member": "Goal.SetValue",
+   "value": 25.364416120229183,
+   "unit": "kgmole/h",
+   "source": "rule",
+   "ref": "kept: the specification CurrentValue read at the switch"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Condenser Temperature",
+   "member": "Goal.SetValue",
+   "value": 80.0,
+   "unit": "C",
+   "source": "llm",
+   "ref": "20261205T092828Z-d3e4cc"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-1",
+   "member": "MaximumIterationsValue",
+   "value": 30.0,
+   "unit": "",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:RECYCLE-CAP-DEFAULT"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-1",
+   "member": "IsIgnored",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "recycle:RCY-1"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-3",
+   "member": "MaximumIterationsValue",
+   "value": 30.0,
+   "unit": "",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:RECYCLE-CAP-DEFAULT"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-3",
+   "member": "IsIgnored",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "recycle:RCY-3"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Benzene column/Benzene Purity",
+   "member": "GoalValue",
+   "value": 0.996,
+   "unit": "",
+   "source": "answer",
+   "ref": "a05"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-2",
+   "member": "MaximumIterationsValue",
+   "value": 30.0,
+   "unit": "",
+   "source": "DEFAULT",
+   "ref": "step_defaults.csv:RECYCLE-CAP-DEFAULT"
+  },
+  {
+   "object_kind": "recycle",
+   "object_name": "RCY-2",
+   "member": "IsIgnored",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "recycle:RCY-2"
+  }
+ ],
+ "origin_counts": {
+  "repair": 14,
+  "rule": 19,
+  "answer": 18,
+  "llm": 13,
+  "DEFAULT": 16
+ },
+ "fallbacks": [],
+ "d0_removed_energy_streams": [
+  {
+   "unit_id": "R-101",
+   "member": "conversion_reactor_as_two_beds",
+   "to": [
+    "pfreactorop",
+    "mixerop",
+    "pfreactorop"
+   ],
+   "energy_streams": [
+    "E-Reactor"
+   ],
+   "adiabatic": true
+  }
+ ]
+}
