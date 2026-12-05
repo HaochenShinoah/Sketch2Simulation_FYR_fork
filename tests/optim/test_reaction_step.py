@@ -3180,9 +3180,10 @@ def test_the_halvings_row_given_to_a_closed_loop_call_reaches_its_search() -> No
     """The advising session's readers on build 7b4d6b8, h_r_end-4 (1) (amendment 136, 136.5, item 2 (b)): the jump of
     ``_Jump`` under a budget of four trials, called with the row BED-LOOP-HALVINGS-MAX at 6 (its value on disk) and at
     8. At H = 6 the third pass finds its longest short length about 0.0051 doublings below U, within 2**-6, and ends
-    ``past_limit_bound`` with nothing written (eight releases); at H = 8 that gap lies above 2**-8, so the third pass
-    writes its trials towards U and the fourth ends ``past_limit_bound`` within 2**-8 (twelve releases). So the call
-    passes the H of the rows it was given to its search, not the H on disk. Stand-in numbers, not HYSYS results."""
+    ``past_limit_bound`` with nothing written (the call: eight releases); at H = 8 that gap lies above 2**-8, so the
+    third pass writes the middle, which reads past the limit, then three Illinois trials, and the fourth ends
+    ``past_limit_bound`` within 2**-8 (the call: twelve releases). So the call passes the H of the rows it was given
+    to its search, not the H on disk. Stand-in numbers, not HYSYS results."""
     rows = rs.load_defaults()
     assert rs._halvings(rows) == 6
     ends = {}
@@ -3203,8 +3204,8 @@ def test_the_halvings_row_given_to_a_closed_loop_call_reaches_its_search() -> No
 def test_a_gap_of_2_to_the_minus_h_below_u_ends_the_search_and_a_gap_just_above_writes_one_middle() -> None:
     """The advising session's readers on build 7b4d6b8, h_r_end-4 (2) (amendment 136, 136.5, item 2 (b)): the edge of
     the rule, at H = 6. A longest short length 2**-6 doublings below U ends the search ``past_limit_bound`` with
-    nothing written; one 1.01 times 2**-6 below writes one middle, half way to U in doublings, and then ends so, its
-    gap half the first. Stand-in numbers, not HYSYS results."""
+    nothing written; one 1.01 times 2**-6 below writes one middle, half way to U in doublings, and then ends so, the
+    gap left half of 1.01 times 2**-6. Stand-in numbers, not HYSYS results."""
 
     def search(gap: float):
         written: list[float] = []
@@ -4073,7 +4074,8 @@ def test_with_the_ceiling_given_alone_the_walk_makes_the_same_steps_and_no_row_r
 
 class _LateJump(_Shaped):
     """As ``_Jump``, but 20 K hotter from 2**0.45 times 64 m3 on: under a move ceiling of a quarter of a doubling its
-    search reads 2**0.375 times that inside the limit and 2**0.625 past it. Stand-in numbers, not HYSYS results."""
+    search reads 2**0.375 times 64 m3 inside the limit and 2**0.625 times it past the limit. Stand-in numbers, not
+    HYSYS results."""
 
     def shape(self, V):
         k = _k(V)
@@ -4432,8 +4434,11 @@ def test_a_guarded_bed_past_its_limit_whose_first_step_fells_the_loop_is_written
     stand-in's second armed release) fells the loop. No whole trial lies inside the limit, so the last whole length is
     written back: the start, past the limit. The loop reads whole again and the bed ends ``loop_bound`` there, not
     met, its ``last_whole_length_m`` its start length and its ceiling half of the move that fell (two releases; no
-    bed stands at another length, so the passes end ``no_bed_moved`` after the first). Stand-in numbers, not HYSYS
-    results."""
+    bed stands at another length, so the passes end ``no_bed_moved`` after the first). A second case tells the rule
+    from a write-back of the trial before the one that fell (the review of the pins, low 1): there the first step down
+    reads unknown with the loop whole, and the next trial, half way back towards the start (about 2**-0.061 times
+    it), fells the loop; the last whole length, the start, is written back, not the length of the trial before (three
+    releases). Stand-in numbers, not HYSYS results."""
     falls = type("_FallsOnTheFirstTrial", (_FallsOnce,), {"fall_on": 2})
     _built, record, releases = _closed_from(_PastBand, V0, params={rs.GUARD_KEY: True}, block_class=falls)
     result = record["result"]
@@ -4447,6 +4452,17 @@ def test_a_guarded_bed_past_its_limit_whose_first_step_fells_the_loop_is_written
     assert bed["fell_at"]["trial"] == 1 and bed["fell_at"]["move_doublings"] == pytest.approx(0.125)
     assert bed["move_ceiling_doublings"] == pytest.approx(0.0625)
     assert releases == 2 and result["passes_end"] == "no_bed_moved" and len(result["passes"]) == 1
+    unknown = type("_UnknownThenFalls", (_ReadsUnknownOn,), {"unknown_on": 2, "fall_on": 3})
+    _built, record, releases = _closed_from(_PastBand, V0, params={rs.GUARD_KEY: True}, block_class=unknown)
+    [bed] = record["result"]["beds"]
+    trials = bed["trials"]
+    assert [t["known"] for t in trials] == [True, False, True, True]
+    assert [t.get("loop_whole") for t in trials] == [None, True, False, True]
+    assert [_k(t["volume_m3"]) for t in trials] == pytest.approx(
+        [0.0, -0.125, math.log2((1.0 + 2.0**-0.125) / 2.0), 0.0], abs=1e-12)
+    assert bed["search_end"] == rs.LOOP_BOUND and bed["restored"] is True and bed["fell_at"]["trial"] == 2
+    assert bed["last_whole_length_m"] == pytest.approx(trials[0]["length_m"])
+    assert bed["last_whole_length_m"] != pytest.approx(trials[1]["length_m"]) and releases == 3
 
 
 def test_a_loop_not_whole_at_the_calls_start_ends_the_call_loop_fell_after_two_releases() -> None:
