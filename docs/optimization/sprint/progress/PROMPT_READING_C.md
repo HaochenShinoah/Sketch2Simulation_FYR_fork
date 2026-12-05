@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 35 (items 1–20 and 22–34 done; 18 hints so far) · 2026-12-05 21:02:22 +00:00
+State: Reading 3 · commit 61ca97de · on item 36 (items 1–20 and 22–35 done; 18 hints so far) · 2026-12-05 21:02:57 +00:00
 
 # Prompt reading, machine C
 
@@ -1538,6 +1538,23 @@ Looked at, not counted: the problem texts are general.
 
 Verdict: no hint found
 
+### Reading 3, item 35. sketch2sim\optim\web_wrapper.py (new)
+
+Last commit that changed it: de0550ba
+
+Read: SEARCH_PROMPT (204–207) and the lines that assemble the search call, search_request (860–875), with SEARCH_MAX_OUTPUT_TOKENS, SOURCES_INCLUDE and SEARCH_EFFORT, which it puts in.
+
+I read lines 1–220 and 760–1033 to find them. The rest of those lines (the module docstring, the log, the block list, the fetch) is not named in the brief and was not judged. Lines 221–759 were not read.
+
+Looked at, not counted:
+- SEARCH_PROMPT: "Search the web for the query below. Then list the pages that you found, one per line, each with its address and its title.\n\nQuery: {query}". It carries no process knowledge: no process, species, unit, value or source.
+- search_request sends that text as the whole input, with the endpoint's web-search tool and no other, an output cap of 8000 tokens, no stored response, the sources asked for, and the effort "low" for a reasoning model. No system text is added.
+- The only thing put in is the query, which the builder's web values step writes (items 11 and 13).
+
+Confirmed: SEARCH_PROMPT carries no process knowledge.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1575,3 +1592,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - Registry.require_verified and UnverifiedMember of sketch2sim\optim\hysys\com_facts.py, whose text check_proposal adds for a member that the registry has not verified.
   - templates.DefaultRow, whose value and rule come from defaults.csv (item 8). templates.py is on the list only for the names of item 18.
 - Item 34: none outside the list. The registry's is_verified (com_facts.py) gives only true or false; the tee's products come from the case's D0 record and the open case.
+- Item 35: none outside the list (the query is written by the builder's web values step, items 11 and 13).
