@@ -2035,6 +2035,42 @@ def test_a_handle_with_a_word_the_lookup_does_not_serve_is_refused_before_hysys(
     assert rs._handle_problems(parsed, plan) == ["v1 (column_energy_stream 'Q-cond')"]
 
 
+def test_a_tray_section_read_takes_its_column_before_the_last_slash():
+    # amendment 169, 169.1, item 3 (a): the column of a tray_section name is the part before
+    # its last "/", as E1's evaluator takes it (name.rpartition("/")); a made-up column whose
+    # own name holds a slash
+    plan = pb.LookupPlan(lookup_names={"stream": frozenset({"S1"})}, column="Made/up column")
+    reads = {
+        "costing": {
+            "top": types_ns(object="tray_section", name="Made/up column/Main section"),
+            "bare": types_ns(object="tray_section", name="Made/up column"),
+        }
+    }
+    assert rs.unserved_reads(reads, plan) == ["costing.bare (tray_section 'Made/up column')"]
+    variable = types_ns(
+        id="v1", hysys_handle=types_ns(object="tray_section", name="Made/up column/Main section")
+    )
+    assert rs._handle_problems(types_ns(all_variables=lambda: [variable]), plan) == []
+
+
+def test_a_column_spec_takes_its_column_as_the_evaluator_does():
+    # amendment 170, 170.4: E1 reaches a column specification through a variable's handle
+    # only (evaluator._resolve: the column's flowsheet by the handle's whole name, the spec
+    # apart); a read of the word reaches nothing in E1; a made-up column whose own name holds
+    # a slash
+    plan = pb.LookupPlan(lookup_names={"stream": frozenset({"S1"})}, column="Made/up column")
+    handles = [
+        types_ns(id=vid, hysys_handle=types_ns(object="column_spec", name=name, spec="Made-up spec"))
+        for vid, name in (("v1", "Made/up column"), ("v2", "Made/up column/Made-up spec"), ("v3", "Made"))
+    ]
+    assert rs._handle_problems(types_ns(all_variables=lambda: handles), plan) == [
+        "v2 (column_spec 'Made/up column/Made-up spec')",
+        "v3 (column_spec 'Made')",
+    ]
+    reads = {"costing": {"spec": types_ns(object="column_spec", name="Made/up column")}}
+    assert rs.unserved_reads(reads, plan) == ["costing.spec (column_spec 'Made/up column')"]
+
+
 def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(
     tmp_path, chooser_hook, observer_hook
 ):

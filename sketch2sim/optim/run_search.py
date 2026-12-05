@@ -3166,14 +3166,20 @@ def run(
 def _lookup_serves(plan: pb.LookupPlan, word: str, name: str) -> bool:
     """Whether the plain base's lookup reaches the object ``word`` ``name``: a word of the
     lookup itself by the names that ``lookup.json`` lists for it; E1's own words
-    ``tray_section`` and ``column_spec`` through the lookup's one column."""
+    ``tray_section`` and ``column_spec`` through the lookup's one column, each as E1's
+    evaluator takes its column: a tray section's column is the part of its name before the
+    last "/"; a column specification's handle names the column itself, its spec apart."""
     if word in plan.lookup_names:
         # only the words the lookup itself serves (review of the launcher, N3: the
         # plan's column_energy_stream is no word of base_lookup.GATE_WORDS)
         return word in base_lookup.GATE_WORDS and name in plan.lookup_names[word]
     if word == "tray_section":
-        return plan.column is not None and name.split("/", 1)[0] == plan.column
+        # name.rpartition("/"), as the evaluator's read of a tray section (amendment 169,
+        # 169.1, item 3 (a)): a column whose own name holds a slash is reached
+        return plan.column is not None and name.rpartition("/")[0] == plan.column
     if word == "column_spec":
+        # the whole name, as the evaluator resolves a handle (the column's flowsheet by the
+        # handle's name, then its spec; amendment 170, 170.4)
         return plan.column is not None and name == plan.column
     return False
 
@@ -3195,13 +3201,17 @@ def unserved_reads(reads: Mapping[str, Mapping[str, Any]], plan: pb.LookupPlan) 
     outlet temperatures) whose object the plain base's lookup does not serve, as its group,
     key, word and name. E1 would stop at the first row with the lookup's own error; the
     launcher refuses it before HYSYS starts, in the dry run too (amendment 166, 166.1, item 3
-    (e))."""
+    (e)). A read of the word ``column_spec`` is never served: E1 reaches a column
+    specification through a variable's handle only, which names its spec apart, and its
+    reads reach no such object (amendment 170, 170.4)."""
     problems = []
     for group, entries in sorted(reads.items()):
         for key, read in sorted(entries.items()):
             word, name = getattr(read, "object", None), getattr(read, "name", None)
-            if not (isinstance(word, str) and isinstance(name, str)) or not _lookup_serves(
-                plan, word, name
+            if (
+                not (isinstance(word, str) and isinstance(name, str))
+                or word == "column_spec"
+                or not _lookup_serves(plan, word, name)
             ):
                 problems.append(f"{group}.{key} ({word} {name!r})")
     return problems
