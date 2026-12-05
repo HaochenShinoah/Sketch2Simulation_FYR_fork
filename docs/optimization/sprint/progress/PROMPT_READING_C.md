@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 15 (items 1–14 done; 9 hints so far) · 2026-12-05 20:38:52 +00:00
+State: Reading 3 · commit 61ca97de · on item 16 (items 1–15 done; 13 hints so far) · 2026-12-05 20:40:49 +00:00
 
 # Prompt reading, machine C
 
@@ -1016,6 +1016,72 @@ Item 14 in all: 2 hints (14.7.1, and the weak 14.7.3), both in basis_agent.py.
 
 Verdict for item 14: 2 hints
 
+### Reading 3, item 15. sketch2sim\instructions\configuration_instructions_simple_v5.txt (new; for verdicts only)
+
+Last commit that changed it: 970f7e69
+
+Read whole (364 lines). This is frozen fork text, so I list the hints and propose no wording.
+
+Hint 15.1 (an example drawn from cs4: its column)
+- Text (section 7.1, lines 302–312):
+```
+7.1 Case study 4, T-101 Benzene Column after coupling (paper, Figure 10)
+streams_in:  S10 "Column Feed" (side)
+streams_out: S14 "Product Flow" (side, integrated_via P-102),
+             S11 "Recycle Toluene" (bottom, integrated_via E-106),
+             S19 "Fuel Gas" (overhead, integrated_via V-104)
+
+# --- T-101 (Benzene Column) ---
+connect_column_feed("T-101", "S10")
+connect_column_product("T-101", "S14", "distillate")        # product flow via the reflux pumps (JSON order kept)
+connect_column_product("T-101", "S11", "bottoms")           # recycle toluene via the reboiler
+connect_column_product("T-101", "S19", "overhead_vapour")   # fuel gas from the reflux drum
+```
+- Why: the worked column example is cs4's T-101, with its own tags: reflux pumps P-102, reboiler E-106, reflux drum V-104. It also has its three products:
+  - the benzene product drawn from the reflux pumps, as the distillate;
+  - the toluene recycled from the reboiler, as the bottoms;
+  - a fuel gas from the reflux drum, as overhead vapour.
+
+  On cs4 the configuration agent can copy this answer, and it learns to connect another drawing's column from cs4's. A string search finds the tags.
+
+Hint 15.2 (an example drawn from cs4: its fired heater)
+- Text (lines 314–320):
+```
+The fired heater H-101 of the same sketch, with S4 "Preheated Feed" in, S6 "Hot Feed" out
+and S20 "Flue Gas" out:
+
+# --- H-101 (Feed Heater) ---
+connect("H-101", "S4", "fired_in")
+connect("H-101", "S6", "fired_out")
+connect("H-101", "S20", "flue_gas_out")
+```
+- Why: this is cs4's feed heater H-101, the fired heater that brings the preheated reactor feed to the reactor's inlet temperature, with its own streams. It is the only fired-heater example. A string search finds the tag.
+
+Hint 15.3 (an example drawn from cs4: its reactor)
+- Text (lines 322–327):
+```
+and the reactor R-101 with S6 in and S7 "Reactor Effluent" out (gas-phase dealkylation):
+
+# --- R-101 (Reactor) ---
+connect("R-101", "S6", "multi_in")
+connect("R-101", "S7", "vapour_out")   # gas-phase reaction: single effluent leaves the top port
+connect_energy("R-101")
+```
+- Why: this is cs4's reactor R-101 with cs4's reaction (gas-phase dealkylation), and it is the only reactor example. It shows section 3's rule on cs4's own unit: a single effluent of a gas-phase reaction leaves by "vapour_out". A string search finds the tag.
+
+Hint 15.4 (an example drawn from cs4, with no tag; weak)
+- Text (section 3, lines 148–150): "A stream in streams_in that carries integrated_via (e.g. recycle toluene coming from an absorbed reboiler) is an ordinary inlet of the current unit: use the unit's inlet role; integrated_via only documents where it came from."
+- Why: the example is cs4's toluene recycle, which leaves T-101 through its absorbed reboiler E-106 (S11 in 7.1). The rule itself is general (it fits any column bottoms recycled upstream), so the weight is low. But the example is cs4's own stream, and it carries no tag that a string search for cs4's units would find.
+
+Looked at, not counted:
+- Section 3's list of gas-phase reactions ("hydrogen co-feed, cracking, dealkylation, reforming, oxidation, combustion, or a gas-like stream name") includes cs4's reaction: dealkylation with a hydrogen co-feed. The rule it serves (a single effluent of a gas-phase reaction is "vapour_out") is right for any gas-phase reactor.
+- The heat-exchanger pairing example ("Reactor effluent" -> "Cooled reactor effluent") is a general naming rule, and so is the rule that the inlet "Mixer outlet to <unit>" made by the normaliser is the process side. The names are common to many drawings.
+- The worked examples of section 6 (case study 1, crude oil desalting) and section 7.2 (case study 3, a crude column with side cuts) come from other case studies of the paper.
+- The template facts (10 stages on the default template; side draws on stages 2, 4, 6 and 8) are simulator template values, not cs4's.
+- No text names Oracle 3.
+
+Verdict: 4 hints
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1030,3 +1096,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - templates.calls_per_part. sketch2sim\optim\spec_loop\templates.py is on the list only for the names of item 18.
   - The case's own files answers.json, reactions.json and acceptance.json.
   - The `context` that the caller of web_values.py passes in.
+- Item 15: docs/HYSYS_COM_FACTS.md, named in the header as the record of the live checks; the paper's Figures 7, 9 and 10, which the examples cite.
