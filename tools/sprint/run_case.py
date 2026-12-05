@@ -96,9 +96,9 @@ whether a retry may follow, after "An AspenHysys.exe may be left: ask Haochen. "
 census left one.
 
 It runs no check and no stage before search; search gets all of --deadline-min but the
-audit's reserve (the stage's cap of 1260 does not cut it; a test's search line takes
---deadline-min 1275, so that its search gets those 1260: amendment 100, 100.2, item 2, with
-the numbers of amendment 177, 177.1, item 2; it
+audit's reserve (the stage's cap of 1665 does not cut it; a test's search line takes
+--deadline-min 1680, so that its search gets those 1665: amendment 100, 100.2, item 2, with
+the numbers of amendment 179, 179.8, item 5; it
 is refused with any other, a retry included: amendment 117, 117.6, item 2 (c)); then audit
 runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
@@ -128,7 +128,7 @@ Flags:
                        no marker
   --deadline-min       the wall deadline of the whole chain, in minutes; for a development
                        command at least its least deadline (below, after "Deadlines"); a
-                       test's --search-only line takes 1275 exactly (above)
+                       test's --search-only line takes 1680 exactly (above)
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
                        search. With --live-llm these four children, and no other, get
                        S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
@@ -210,7 +210,7 @@ names and --fork-from must lie outside it; a page that cannot be read refuses th
 The chain reads the page, never a bench file.
 
 Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 1260; fork 95 and d0 50 for every
+then gets up to 15 more), export 10, dry_run 10, search 1665; fork 95 and d0 50 for every
 case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
 each deadline); a stage with no time left is not started, and a reviewer with no time left
@@ -240,10 +240,10 @@ of checks, plus the caps of the stages it runs after checks, plus the reviewer's
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
 below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 1635 through search. The search's wait for F1 (above) adds nothing: it
+--stop-after fork, 2040 through search. The search's wait for F1 (above) adds nothing: it
 comes after the last stage before the audit and shortens no stage's cap. A test (its
 deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
-test's --search-only line takes --deadline-min 1275 exactly (117.6, item 2 (c); 177.1, item 2).
+test's --search-only line takes --deadline-min 1680 exactly (117.6, item 2 (c); 179.8, item 5).
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
@@ -473,7 +473,7 @@ Exit codes:
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
     is not new or that another command took first or still runs in, a part of the web
     block list that is missing or not well formed, a development command's --deadline-min
-    below its least deadline, a test's --search-only line without --deadline-min 1275, or
+    below its least deadline, a test's --search-only line without --deadline-min 1680, or
     with --search-only one that holds no finished base-case attempt of the same command, a
     search command whose search may not start again, or a retry whose line differs from
     the stopped command's (the reason is printed)
@@ -668,10 +668,13 @@ STAGE_CAP_MIN = {
     "dry_run": 10.0,
     # amendment 100, 100.2, item 2: Haochen's word on the set of 98.5, item 1 (with the agents'
     # waits at their caps, at least three times the need: a search 243, its verification 85,
-    # the trade-off agent 31); amendment 177, 177.1, item 2 (Haochen's "deadlines yes"): 1260 in place
-    # of 1080, a provisional number, at least three times the measured need at T = 261 minutes (the
-    # search's time up to F1's start); a test's search line takes --deadline-min 1275, this and the reserve
-    "search": 1260.0,
+    # the trade-off agent 31); amendment 177, 177.1, item 2 (Haochen's "deadlines yes"): a provisional
+    # number, at least three times the measured need at T = 261 minutes (the search's time up to F1's
+    # start), rising by 3 minutes for each minute of T above 261; amendment 179, 179.8, item 5: that rule
+    # applied to the longer T of the two whole-case searches from ced449f, 396.5 minutes by A-S1's count,
+    # so 1665 in place of 1260 (1080 before amendment 177); a test's search line takes --deadline-min
+    # 1680, this and the reserve
+    "search": 1665.0,
     "audit": 15.0,
 }
 REVIEWER_CAP_MIN = 15.0
@@ -681,11 +684,11 @@ GRACE_S = 300.0
 search child gets it after its wait for the launcher's cold verification (Chain.search_wait;
 amendment 117, 117.6, item 2 (a))."""
 TEST_SEARCH_DEADLINE_MIN = STAGE_CAP_MIN["search"] + RESERVE_MIN
-"""The --deadline-min of a test's --search-only line, 1275: the search stage's cap of 1260
-and the audit's reserve of 15 (amendment 100, 100.2, item 2; the numbers of amendment 177,
-177.1, item 2, in place of 1095 and 1080; a4f8129 names the number in its texts only). A
-test's search line with any other is refused, a retry included (amendment 117, 117.6, item
-2 (c))."""
+"""The --deadline-min of a test's --search-only line, 1680: the search stage's cap of 1665
+and the audit's reserve of 15 (amendment 100, 100.2, item 2; the numbers of amendment 179,
+179.8, item 5, in place of 1275 and 1260, which amendment 177, 177.1, item 2, set in place of
+1095 and 1080; a4f8129 names the number in its texts only). A test's search line with any
+other is refused, a retry included (amendment 117, 117.6, item 2 (c))."""
 CLIENT_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
 PIN_LONGEST = "*"
 """The pin reader's name for the longest deadline per try over every entry of the
@@ -2872,7 +2875,7 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         )
     if args.kind == "test":
         if args.search_only and args.deadline_min != TEST_SEARCH_DEADLINE_MIN:
-            # amendment 117, 117.6, item 2 (c): a retry too; else the stage's cap of 1260 never reaches the line
+            # amendment 117, 117.6, item 2 (c): a retry too; else the stage's cap of 1665 never reaches the line
             raise Refused(
                 f"a test's --search-only line takes --deadline-min {TEST_SEARCH_DEADLINE_MIN:g} (the search stage's cap of "
                 f"{STAGE_CAP_MIN['search']:g} and the audit's reserve of {RESERVE_MIN:g}; amendment 100, 100.2, item 2), "
