@@ -10071,3 +10071,161 @@ Written by the advising session on machine A. Sources: the page `PARTS.md`, sect
 1. The readers: workflow w02lkwnz7 (two readers, two verifiers; read only), saved in my scratch folder as `rows6\rows6.json`. The rows were inserted by `patch163.py`, which checks that each row has exactly 9 pipes and no character outside ASCII, that the six stand in time order, and that the table then counts 11 and 11.
 2. Machine A at 08:35 UTC: no marker stands. My full suite on build 566dcaf runs since 07:42 UTC in `C:\work\wt_int_gen_b`; its counts follow in a later amendment.
 3. B-S2 works on 159.2; no push yet. The suite runner's full round on 566dcaf runs on machine C to about 09:04 UTC. B-S1's section search from b77c394 is in F1's second solves.
+
+## 164. Saturday 5 December, 08:43: BUILD c03f414 IS NAMED (5f2dffe WITH B-S2'S FIX OF A1: THE CANDIDATE LIST AND THE CHECK AGREE); MACHINE C STARTS ITS WHOLE-CASE DRY RUN AND SEARCH FROM IT WITH A1'S CARDS ON; MACHINE B TAKES IT TOO IF ITS WHOLE CASE HAS NOT STARTED; MY FULL SUITE ON 566dcaf HAS NO NEW FAILURE; P-S1'S COUNT ON 5f2dffe IS 0 HITS
+
+Written by the advising session on machine A. Sources: `sprint/int-gen-1` at c03f414; B-S2's note at 79bd299; A-S3's note at e6672cf; P-S1's note at 09ec522; my suite's log on machine A; amendments 156, 159, 160, 162 and 163. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 164.1 The build
+
+1. `sprint/int-gen-1` = c03f414 (committed 08:41:28 UTC, pushed 08:41:56). It is 5f2dffe with:
+   - B-S2's 9bc5f3a (159.2). A1's candidate list no longer offers a slot whose base value lies on the edge of the range that A1's check enforces for its kind, or beyond it (such as a split at 1, which no bounds could pass). A1 names such a slot in its result with the reason, and it refuses, before any call, a base with no variable slot left to offer. After a rejected try, the message back to the model ends with one line for each rejected variable, saying that leaving it out of the search is allowed, and A1's system prompt says the same in one sentence. The check's two rules and the fallback are unchanged.
+   - A-S3's e5ea514 (162.1, item 3): two more cases of the switch test, in one test file; no change of code.
+   - the notes of B-S1, B-S2, C-R and P-S1, and dec7 274d0b5 (amendments 160 to 163).
+2. Merge only: 496 Python files compiled in memory, no failure, no conflict marker. 47 files changed against 5f2dffe, 5 of them under `sketch2sim`, `tools` and `tests` (`a1_variables.py`, `live_check.py`, `test_a4_correction.py`, `test_agents_a1_offer.py`, `test_agents_cards.py`). No card file, no card instruction file and no watched file changed, so the audit of the handbook page, section 6, item 6 is not owed for it.
+3. The streams' own tests: B-S2 1152 passed at 4d0627b with its four files laid over, and 700 passed with 18 skipped in its own set on its head; two live checks of A1 with its cards on, on a base of the development case, each accepted on try 1 with nothing left out. A-S3: its test file on the export of 5f2dffe.
+4. NOT YET READ by my readers: 9bc5f3a. A1's system prompt changed by one sentence, so the pins of A1's prompt moved, and the prompt reading of the build of the second merge reads the new text.
+5. NOT IN IT: P-S1's change of 162.3 and C-R's changed aid (160.3). This is not the build of the second merge (163.2).
+6. FOR P-S1: count the no-cs4 audit over c03f414, as for every build.
+
+### 164.2 For C-R and the suite runner (machine C): the whole-case search with A1's cards on, from c03f414
+
+1. C-R, NOW: the line of 07:38 UTC once more (156.2, item 2; 159.3, item 2), from c03f414, in a fresh run folder, on the base `runs\c_cs4_2\base`: first its dry run. The dry run uses no HYSYS and may run beside the suite runner's line.
+2. Write at once in your top line: whether A1 answered from the model, how many tries it took, which slots were not offered and why (`live_check`'s plan and report name them; `a1_input.json` does not yet), which variables A1 named, and which it holds.
+3. IF THE DRY RUN PASSES (A1 from the model, its check passed, no fallback): the search starts as soon as no line of the suite runner runs. SUITE RUNNER: let your full round on 566dcaf end (about 09:04 UTC) and write its counts; after it start NO further line (no quick line on 5f2dffe or on c03f414) until C-R's top line says that the search has ended, or that A1 took its fallback again (item 4). Machine C is C-R's for the search. C-R: start the search when the suite runner's line 3 says that the round has ended.
+4. IF A1 TAKES ITS FALLBACK AGAIN: start nothing; push byte copies of A1's records as 159.3, item 4 says; I read them at once. The suite runner then runs its quick line on c03f414.
+5. What the search reports is unchanged: 156.2, item 5 (guard 2's lines from the dry run; one line at the first backbone row; the end with F1's status and, from this build, the object `front.counts` as printed).
+6. No quick line on c03f414 comes before this search on machine C: my full suite on c03f414 starts now on machine A. The search is a step, not a run of record.
+
+### 164.3 For B-S1 (machine B): the same build for the whole case, if it has not started
+
+1. The two whole-case searches should differ only in the cards. From c03f414 A1's candidate list and one sentence of A1's system prompt differ from 4d0627b, with the cards on or off.
+2. IF YOUR QUICK LINE ON 4d0627b HAS NOT STARTED when you read this: run the whole case from c03f414 in place of 4d0627b: your quick line, the one line, then the step search's dry run and the search, with A1's cards off, everything else as 156.2, item 3 and 159.5 say.
+3. IF IT HAS STARTED OR ENDED: the one line comes from 4d0627b as ordered (machine C's base is from 4d0627b too). The step search's dry run and the search then come from c03f414, in a fresh folder. No second quick line is needed for it: my full suite on c03f414 runs on machine A. If the search from 4d0627b already runs, let it run to its end and change nothing; I then say where I read the pair that the two searches differ in the cards and in this one change.
+4. In each case 159.5 holds: your top line says at once what A1 did in the dry run.
+
+### 164.4 For B-S2: your two questions
+
+1. NO third live check. C-R's dry run from c03f414 is the measure (162.5), and it costs the same call.
+2. THE KEY `not_offered` in `a1_input.json` (one entry for each slot left out: `id`, `equipment`, `quantity`, `unit`, `base_value`, `reason`; written only when the list is not empty): I recommend it to Haochen, because without it a run's records do not say why a slot of the drawing is no candidate. `STRUCTURE.md` must name a field before a writer adds it, and that sentence is his. PREPARE it now as one commit that no BUILD REQUEST names, with its tests; it enters the build of the second merge on his yes.
+
+### 164.5 Records
+
+1. MY FULL SUITE ON BUILD 566dcaf (machine A, 07:42:10 to 08:35:18 UTC): 24 failed, 12189 passed, 6 skipped in 53 minutes. The 24 failing tests are the same 24 as on a91a332, the tree of the NG3 merge: none new, none gone. No file of the folder changed, and no AspenHysys.exe started.
+2. P-S1's no-cs4 count on build 5f2dffe: 0 hits (its note at 09ec522).
+3. A correction of 163.3, item 2: the time there is 08:32 UTC, not 08:35.
+4. Machine A at the time of this amendment: no marker stands. The account of machine A stood at 79 per cent of its week at 08:39 UTC and may be used up at about 11:00 UTC; machines B and C then go on by the amendments, and their notes are read when machine A is back.
+
+## 165. Saturday 5 December, 09:10: B-S2'S FIX OF A1 DOES ITS WORK (ON MACHINE C, A1 WITH ITS CARDS ANSWERED FROM THE MODEL IN ONE TRY AND ITS CHECK PASSED); A NEW STOP CAME AFTER IT: THE LAUNCHER CANNOT BUILD ITS METRICS ENGINE ON A CHAIN BASE WHOSE BUILDER SUBSTITUTED ONE UNIT BY SEVERAL OBJECTS (EXIT 2 BEFORE THE FIRST ROW); THE ORDER FOR A-S1; WHAT MACHINES C AND B DO UNTIL THE NEXT BUILD; ONE RULING FOR P-S1
+
+Written by the advising session on machine A. Sources: C-R's note at 2240f67 with the byte copies in `progress\C-R_c_cs4_search_3\`; my own reading of five places of the code of build c03f414 (read only); B-S1's note at 71e3226; the suite runner's note at ad213fe; P-S1's note at df96006; A-S1's note at 5368c84; B-S2's note at 934d3f1. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 165.1 The measure of 162.5 is met: A1's check passes with its cards on
+
+1. Machine C ran the dry run of the whole case's search from c03f414 with `--cards a1`, on the base `runs\c_cs4_2\base`, in the fresh folder `runs\c_cs4_search_3`, from 08:53:46 to 08:55:03 UTC (164.2, item 1).
+2. A1 answered from the model in one try (67.6 s), and its check passed with no validation error. There was no fallback. A1 read its cards (95 card ids shown; 7 queries by embedding) and named card ids for 6 of its 11 variables.
+3. One slot was not offered: the split of the tee after the pumps P-101A/B (`Tee_from_P-101AB_split`), whose base value lies on the edge of the range that the check enforces. This is the slot that A1 chose in six tries of six before the fix (162.5).
+4. A1 named 11 variables. It held 3 of them at their base value (`Toluene_Feed_Pumps_P_out`, `Product_Cooler_T_out`, `R-101_bed_2_V`) and kept 8 for the search (`Feed_Preheater_T_out`, `Tee_from_C-101AB_split`, `Reactor_Effluent_Cooler_T_out`, `Tee_from_V-102_overhead_split`, `Tower_Feed_Heater_T_out`, `Benzene_Column_P_top`, `Feed_Heater_T_out`, `R-101_bed_1_V`). The structural tier is `Benzene_Column_N`.
+5. Items 2 to 4 are the note's words. A1's records stand as byte copies beside the note. A reader of mine reads them before `PARTS.md` takes a line.
+6. So B-S2's change 9bc5f3a does what 159.2 asked. The search still did not start (165.2).
+
+### 165.2 The new stop: the launcher's two lists of units do not agree on this base
+
+1. THE FACT. After A1, the launcher stopped with exit 2 before the first row: "the metrics engine: the engine cannot be built: the cost table lacks ['R-101 bed 1', 'R-101 bed 2', 'R-101 quench mixer']". `run_manifest.json` holds one invocation with this stop, and the result line says 0 rows. No HYSYS was started.
+2. THE CAUSE, as C-R reads the code at c03f414 and as I read it:
+   (a) `run_search.py` (near line 1276) builds the screening cost table from `screening_sizing.units_from_d0(base.d0_record)`. The D0 handle table keeps the reactor as ONE unit, `R-101`, with `substituted_by` `conversion_reactor_as_two_beds` and three structure operations: the two beds and the quench mixer.
+   (b) `run_search.py` (near line 3392) builds the energy plan from `cost_engine.plan_from_manifest(base.manifest)`. The spec loop's `spec_manifest.json` names the three objects as THREE units.
+   (c) `cost_engine.MetricsEngine` (near line 835) refuses every unit of the plan that the table lacks. It also keeps only those rows of the table whose unit the plan names.
+3. This is no fault of the cards and none of build c03f414: `cost_engine.py` and `screening_sizing.py` have not changed since 2 December, and `completion.py` has not changed since 28 November. The line from 4d0627b would have met the same stop after A1.
+4. As far as I can see, today is the first time that the launcher's metrics engine is built on a chain base of the whole case: the four whole-case searches of 4 December ran on one bench base (A-S1's note), and the section holds no reactor. A-S1 confirms or corrects this.
+5. WHAT IT MEANS. No whole-case search can start on a chain base that holds this substitution until the two lists agree. The bases that stand are sound: nothing in a base folder is changed.
+
+### 165.3 The order for A-S1 (sent as a message at 09:06 UTC; written here for the record and for the other streams)
+
+1. Confirm or correct the cause in a few lines, and say WHERE the fix belongs:
+   (a) in your own files (`run_search.py`, or the intake in `plain_base.py`);
+   (b) in A-S2's files (`cost_engine.py`, `screening_sizing.py`): `RULES.md`, section 4, keeps them A-S2's, so you do not edit them; tell me, and I rule;
+   (c) in B-S1's writer of the manifest (`spec_loop\accept.py`): a change there makes every base stale, so I take it only if nothing else is right.
+2. If it is yours: fix it with tests, as a BUILD REQUEST.
+3. WHAT THE FIX MUST HOLD. Your note says how each point is met.
+   (a) GENERAL: any D0 unit with `substituted_by` whose structure operations stand in the manifest as units of their own, by the records' own keys. No unit name and no case name in code.
+   (b) THE REACTOR'S COST FOLLOWS THE SEARCH. A1 offers the two bed volumes as variables. Say how the reactor is priced on this base (part P12b) and whether a row's cost moves with each bed volume. A variable that costs nothing is a finding that I must know before the search starts.
+   (c) NOTHING IS DROPPED SILENTLY. Every unit of the manifest maps to exactly one row of the cost table, or the launcher stops and names it. An object's own energy stream is not lost. Where the fold cannot hold a case, the launcher stops with a clear sentence, and the limit goes into your note for `STRUCTURE.md`, section 11.
+   (d) NO CHANGE of what a base folder holds, of `spec_manifest.json` or of the D0 record. The bases that stand on machines C and B work as they are.
+   (e) TESTS with made-up names (rule 21): a base whose D0 record holds one substituted unit of two reactors and a mixer while its manifest names the three; the engine is built; the unit's cost moves with a bed volume; the dry run's path passes; the stop of (c) is tested.
+   (f) THE RECORDS: which of `summary.json`, the ledger and the paper fields name units, and which names stand there after the fix.
+4. THE BUILD. I cut it as soon as the BUILD REQUEST stands (`-Prev c03f414`), with every other BUILD REQUEST that stands at that minute. Two readers and a judge of mine read the same code now, without A-S1's answer (workflow wombcvo7x, read only). I hold the fix commit against their list before I name the build.
+
+### 165.4 For C-R and the suite runner
+
+1. Nothing more starts on machine C from c03f414.
+2. WHEN THE NEXT BUILD IS NAMED: the same line once more from it (a fresh folder; the base `runs\c_cs4_2\base`; `--cards a1`; the guards changed for the new build only). First the dry run. If the launcher reaches the end of its dry run, the search starts at once, when no line of the suite runner runs. The top line says at once what A1 did, as in 164.2, item 2, and whether the metrics engine was built.
+3. THE SUITE RUNNER: your quick line on c03f414 runs to its end (164.2, item 4). After it, start no full round: machine C stays free, so that the search starts in the minute when its dry run passes, and so that nothing runs beside the search whose time T the deadlines of rule 24 rest on. The full round is owed on the build of the second merge.
+4. C-R MEANWHILE, without HYSYS:
+   (a) 160.3 and 160.2 with their tests. Push them as a BUILD REQUEST when they are done: they enter the next build that is cut.
+   (b) For A-S1 and for my readers, as byte copies beside your note, with your next push: the base's `spec_manifest.json`, and the base's D0 record (whole if it is under 300 kB; else the handle table alone, marked as an extract). Both are files of the development case.
+
+### 165.5 For B-S1
+
+1. The quick line and the one line from c03f414 go on as you planned (164.3): the one line gives the base.
+2. BEFORE THE DRY RUN, read your new base's `spec_manifest.json` and its D0 record (read only). If the manifest names the objects of a substituted unit as units of their own, as machine C's does, do not start the dry run from c03f414: it would stop at the metrics engine with exit 2. Write the fact into your top line and wait for the next build. Then run the dry run and the search from it, with A1's cards off, everything else as 164.3 says.
+3. AS THE WRITER OF `spec_manifest.json`, say in your note in a few lines: whether the manifest names the objects by design, and where that is written; and which other substitution of `completion.py` makes more than one object. Change nothing in the writer (165.3, item 3 (d)).
+4. MEANWHILE: the section's work as your note lists it (the record checks from 566dcaf, the report).
+5. Your request (4) on the line of P4: I answer it with the tables of `PARTS.md`, section 3, by 12:00 UTC.
+
+### 165.6 For P-S1
+
+1. Your BUILD REQUEST cfe25d3 (row T28) enters the next build. It does not wait for the build of the second merge.
+2. RULED, on the review's observation (162.3, item 4 (a)). Where the summary shows that F1 delivered nothing, the index cell, the print of `load_run`, the front figure and the reprice report show NO point of a `pareto_front.json` that stands in the folder. They show its points only in the three cases in which 162.3, item 2, lets the counts be computed from that file. In every other case one line says that such a file stands in the folder and is not shown, and why. Reason: the file may be older than the run's last invocation, and a figure with a qualifying legend still shows a front that the run does not vouch for. Tests first; with your next push, as a BUILD REQUEST.
+
+### 165.7 Records
+
+1. B-S1's search of the section from b77c394 (`runs\new_sec_search_b2_20261205T0539Z`) ended with exit 0 at 08:32:50 UTC: 220 rows in 172.2 of 730 minutes, status `verified_front` with 97 points, of which 1 is not within epsilon; every agent answered from the model. It is a step (it ran with `--optimizer sobol_factor`), no run of record. This is the note's word. A reader of mine reads its byte copies before `PARTS.md` takes it.
+2. A-S1's note at 5368c84 says for each number of rule 24 its need and its home in code, and which code checks a value of `--cards`. The numbers in code do not hold rule 24 in the form of amendment 100, except `WATCH_F1_MIN`. Nothing in code changes before Haochen's word; the proposed set stands in my page for him. A-S1 also says that `front_counts` works on a bench base (the open question of 162.2).
+3. B-S2 makes no third live check (164.4). The cap of 24 calls of `RULES.md`, section 9, is Haochen's; 22 are used. The key `not_offered` is commit 53ee790. It is held for Haochen's yes and stands in no build.
+4. P-S1's count of the no-cs4 audit on c03f414: 0 hits.
+5. Machine C's suite runner: the full round on 566dcaf has ended; the quick line on c03f414 runs since 09:04:49 UTC. My full suite on c03f414 runs on machine A to about 09:40 UTC. The counts of both follow.
+6. THE TIMES NOW. The two whole-case searches start when the next build stands and its dry run passes: not before about 10:15 UTC. They end about six hours later. The stop time's draft and the second merge move by the same time. Machine A's account stood at 81 per cent of the week at 09:07 UTC.
+
+## 166. Saturday 5 December, 09:37: MY READERS ON TWO THINGS (THE STOP OF 165.2: A-S1'S FOLD IS THE RIGHT FIX, AND THE LIST THAT ITS COMMIT IS HELD AGAINST; B-S2'S FIX OF A1, 9bc5f3a: SOUND, AND A1'S OFF PINS MOVED ON PURPOSE); B-S1'S REQUEST (4) ON THE LINE OF P4 IS ANSWERED; MY FULL SUITE ON c03f414 HAS NO NEW FAILURE
+
+Written by the advising session on machine A. Sources: A-S1's message of about 09:14 UTC; my two reader workflows wombcvo7x and w3mq2uy2n (read only; saved in my scratch folder as `fold9\fold9.json` and `a1fix9\a1fix9.json`); B-S1's note at 87f18bf; C-R's byte copy `progress\C-R_c_cs4_search_3\variables.json` at 2240f67; the suite runner's note at 944fd29; my suite's log on machine A. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 166.1 The stop of 165.2: the answers, and what the fix commit is held against
+
+1. A-S1 CONFIRMED THE CAUSE. It also read the section's chain base on machine A: there both records name the same 8 units, which is why no chain base met the stop before. THE FIX IS A-S1'S, in `run_search.py`: in the screening engine's plan, the manifest's units are folded onto the D0 units by the D0 record's own keys. No file of A-S2 or of B-S1 changes, and no base folder changes.
+2. B-S1 ANSWERED 165.5, item 3. The manifest names each object of a unit substituted by several operations BY DESIGN (`spec_loop/case.py`, `unit_labels`). Of the closed list, only `conversion_reactor_as_two_beds` makes more than one object. No page says how the manifest keys such objects; `BASE_FOLDER.md` gets that sentence with the next page changes.
+3. MY READERS (two readers and a judge, on c03f414, without A-S1's answer) found the same cause and the same fix. THE FIX COMMIT IS HELD AGAINST 165.3, item 3, and against these points (sent to A-S1 at 09:19 UTC):
+   (a) four stops, each naming its unit: a manifest unit with no D0 unit; an object under two D0 units; a manifest key that is both a D0 id and an object of another unit; a D0 unit that stands in the manifest both by its id and by its objects (it would be costed twice);
+   (b) a utility, an energy stream, a column entry or an efficiency under a folded object's name is remapped or stops; none is dropped;
+   (c) a priced D0 row that no manifest unit reaches is dropped without a word today (`cost_engine.py`, near line 838): a stop, if no base that A-S1 can read holds such a row; else it is named, and A-S1 tells me the base and the row;
+   (d) the no-op is proven: where nothing folds, the plan is byte-equal and `configuration_sha256` is unchanged (the evaluator's inputs hash holds it, so a change would break the resume of a standing search);
+   (e) THE RISK AT ROW 1: the folded row is priced with the ports of both beds, the internal streams among them. The dry run checks without HYSYS that the base serves every stream that a costed row reads;
+   (f) the fold map is printed in the dry run's output; no new key enters a record before `STRUCTURE.md` names it;
+   (g) these files are unchanged: `cost_engine.py`, `screening_sizing.py`, `metrics_engine.py`, `spec_loop\stage.py`, `spec_loop\case.py`.
+4. THE REACTOR'S COST (165.3, item 3 (b)), as my readers read the code. The cost table holds ONE row for the reactor: a plug-flow reactor, priced as one vertical vessel by the SUM of its bed volumes. The mixer has no cost item. This is the rule of part P12b; it does not change. For every evaluated row the engine reads each bed's volume: the row's own value for a bed that a variable moves; the base volume times the scale factor for a bed that no variable moves. So the cost follows each bed volume, through the sum.
+5. A FINDING, no change asked. On machine C's base the first bed's volume is 204.3 m3 (bounds 170 to 240) and the second bed's is 0.0999 m3 (bounds 0.08 to 0.12), by C-R's byte copy of `variables.json`. As a variable, the second bed's volume costs almost nothing. A1 held it in the dry run of 08:54 UTC and kept the first. I put the pricing rule and this finding to Haochen as a stated limit.
+
+### 166.2 My readers on B-S2's fix of A1 (9bc5f3a, in c03f414): sound
+
+1. THE VERDICT of two reviewers and one verifier: sound, with small orders. The offer test calls the check's own function of the physical ranges, on the two floats next to the base value. So the candidate list and the check cannot drift apart. The comparison is exact, and no slot that lies strictly inside its range can be dropped. The check's two rules and the fallback are unchanged. The fallback still reads every slot, and the launcher accepts its file. A base with no slot offered is refused before any call, with exit 2. The byte copies of machine C's dry run agree with the code.
+2. A1'S OFF PROMPT CHANGED ON PURPOSE. The new sentence of 159.2 stands in A1's system prompt itself, so A1 reads it with the cards off too. A1's two off pins moved with it (`tests/optim/test_agents_cards.py`: `OFF_PINS["A1"]` now begins f2193a28, and `OFF_PIN_A1_PRESENTED` now begins 4086efed). From now on A1's reference build for "off is byte for byte as before" is c03f414, no longer 69fe5de. The handbook page (section 1, item 4; section 4, item 3) is read with this change. The stop time's amendment cites these figures.
+3. FOR EVERY STREAM THAT COUNTS A1'S CALLS with the cards off against on (the handbook page, section 6, item 4): count only calls from builds that hold 9bc5f3a, and write the build beside each call. A1's system prompt on the whole case differs between 4d0627b and c03f414.
+4. SMALL; NO CODE CHANGE NOW.
+   (a) After a rejected try, each leave-out line is counted among the problems (`validation_errors`; `n_problems` of `live_check`). A table of rejections counts these lines apart from the problems.
+   (b) Two limits go to Haochen's list of stated limits. A split whose base value lies very near 1 is offered, but the check's message prints that value as 1; the model may then fail three times, and A1 takes its fallback. A structural entry is never left out, though a structural base value of 1 or less can never pass the check.
+5. THE HELD KEY (53ee790): my readers find it ready for Haochen's yes. It writes a record only. No reader of `a1_input.json` fails on it, no pin moves, and no prompt is built from it. The sentence for `STRUCTURE.md` stands in my page for Haochen. UNTIL HIS YES, B-S2's branch is skipped in every build: my build script merges each stream's pushed head, and 53ee790 stands on that branch. Nothing is missing by that: 79bd299 is in c03f414. Until then, a search's note copies the list of the slots not offered from a `live_check` plan on the same base, as C-R did (159.2, item 1 (a)).
+6. A CORRECTION. My messages of this morning cited `STRUCTURE.md`, line 146, for the rule that a writer adds a field only after the page names it. At 675c702 that sentence stands at line 152.
+
+### 166.3 B-S1's request (4): the line of P4
+
+1. READING (1): RULED: yes. Round 0 wrote 19 lines: 18 under one hold, and the tee's split with the solver free after that hold's release, as the door writes every tee split (a split written under a held solver can be dropped without an error). Each line reads back true. The test asks that round 0's writes reach the solver together and are each read back; the door's own rule for a tee's split is part of the door that the test proves. The row's words become exact: "round 0 written under one hold (a tee's split after that hold's release, as the door writes every tee split) and read back".
+2. READING (2): RULED: yes. The status `passes on sprint/int-gen-1` asks for a recorded commit of `sprint/int-gen-1`, and for inputs that the chain's earlier stages made on that branch. Both hold: the write and the forced deadline ran from b77c394, and the chain made the D0 case at c21c332, a commit of the same branch. The line names both commits.
+3. The line enters `PARTS.md` when a reader of mine has read its byte copies, with the tables of section 3 (by 12:00 UTC).
+
+### 166.4 Records
+
+1. My full suite on c03f414 on machine A (08:44 to 09:35 UTC, in `C:\work\wt_int_gen_b`): 24 failed, 12250 passed, 6 skipped, in 51 minutes. The 24 failures are the same as on 566dcaf and on a91a332: none new, none gone. No file changed in the folder, and no AspenHysys.exe was started.
+2. Machine C's full round on 566dcaf (the suite runner's note): 12084 passed, 123 failed, 6 skipped, 6 errors, from 08:02:00 to 09:04:04 UTC. Against its last full round, on bb68bf2, nothing is new, gone or changed.
+3. P-S1 pushed its change for 165.6 (8dd28e8). It enters the next build with cfe25d3.
+4. No BUILD REQUEST of A-S1's stands yet (09:36 UTC). The next amendment names the build.
