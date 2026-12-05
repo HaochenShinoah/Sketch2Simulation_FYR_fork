@@ -1,0 +1,99 @@
+A-S1: TWO LAUNCHER TESTS FOR THE SAVE FIX, THE READERS' TWO TEST GAPS ON (a) `48ad5c9e`, AS A
+PATCH DOCUMENT, NOT BUILT, TESTS ONLY (the advising session's message of about 20:56 UTC, item 1:
+its readers found no blocker in (a) and (b) and named two test gaps, for A-S1's note or for a
+later commit if time allows; Sat 5 Dec 2026). The last lines of each test run.
+
+THE CHANGE: `tests/optim/test_run_search.py` only, 130 lines added at its end, nothing else
+changed; no module changes. Two launcher tests on the stand-in, built as (a)'s
+`test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing` and (c)'s
+`test_a_restart_that_hysys_refuses_in_f1_ends_9_and_the_same_command_continues` are (the flat
+base with the initial design rule, a budget of 60 rows, the real F1 and its cold verification):
+  1. `test_two_saves_that_wrote_no_file_in_one_f1_are_both_set_aside` (the readers' first gap,
+     two lost saves in one F1): the first two verify saves return and write nothing; the run
+     ends 0 with a verified front; front.counts names two subjects as `verify_unsaved`;
+     `verified_unsaved.jsonl` holds two lines, which name the two lost cases in their order; a
+     second start of the same command ends 0, adds no row to the ledger and writes no third
+     line.
+  2. `test_an_f1_stopped_after_a_line_of_unsaved_cases_resumes_and_keeps_its_line` (the
+     readers' second gap, a resume of an F1 that stopped after a line was written): the first
+     verify save is lost (its line written, its subject set aside); the session refuses the
+     restart for F1's third verify (`RestartLimit`); the run ends 9, its invocation's ended
+     starts "stop: F1/F2 failed: F1 stopped at the session's restart limit", and the one line
+     names the first verify's subject and case. The same command again, with a session that
+     solves and saves: exit 0 (the run's and the JSON line's), a verified front that names one
+     subject as `verify_unsaved`, no search row added, the first two verify rows kept and
+     first, the lost subject not solved again, the refused one solved, and no second line.
+The two tests pin (a) and (c) as built; nothing in them is new behaviour.
+
+WHERE: fresh exports of 61ca97d, the read build (`git archive` of the whole tree), in A-S1's
+scratchpad. `ex_gap_ff`: the build with the patched test file only, so without (a) and (c)
+(run 1). `ex_gap`: the six files of sprint/a-s1-launcher at `c7d1719b` laid over the build,
+which hold (a) `48ad5c9e`, (b) `803a3af3` and (c) `c7d1719b` (a copy of `ex_c`, the export of
+(c)'s runs), with the patched test file (runs 2 and 3). Each run's log names every file of the
+export that differs from 61ca97d (the files of the run and no other). The patch is the diff
+of the test file at `c7d1719b` (blob d24a02f) and the patched one; `git apply --check` passes on
+sprint/a-s1-launcher at its tip, whose test file is that of `c7d1719b`, without offset.
+HOW: the fork's .venv (Python 3.13.17, pytest 9.2.0); PYTHONPATH = the export;
+python -B -m pytest -q -p no:cacheprovider, a --basetemp in the scratchpad. No HYSYS_IN_USE_*
+marker stood at any start (checked before each). No HYSYS, no model call.
+
+SHA-256 OF THE FILES (LF line ends):
+  gap_tests.patch                          abf780dcb925ced82e80689dd616166b5f83390051d7c4ff9f1676696ac163e4
+                                           (138 lines, 6785 bytes; 130 lines added, none removed)
+  tests/optim/test_run_search.py           f06e1dd82479073b6710f9c617938070e48a90c232dbc25e47f25dd5680189f7
+                                           (the patched file; at `c7d1719b` 25283fc0)
+The logs print the first 16 hex digits of each differing file's SHA-256 (of its LF bytes).
+
+1. FAILING FIRST: `ex_gap_ff`, the build's modules with the patched test file; the two new
+tests: both fail at the first lost save, where the build's F1 stops ("successful verify N
+lacks its saved case", exit 9): test 1 on its exit (9 in place of 0), test 2 on its ended
+(the lost save's stop in place of the stop at the restart limit).
+  START 2026-12-05 21:02:06 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_gap_ff); laid over now: ; files: tests/optim/test_run_search.py; -k: two_sav ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    f06e1dd82479073b tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  E       AssertionError: ["initial design: sobol_factor 8 for 4 searched variables, by the launcher's initial design rule (the workbook gives 1...04e3b879b212dbc701bde68c9d323 after db6a2505fe803c4 ...
+  E       assert 9 == 0
+  E       AssertionError: stop: F1/F2 failed: successful verify 108 lacks its saved case
+  E       assert False
+  FAILED tests/optim/test_run_search.py::test_two_saves_that_wrote_no_file_in_one_f1_are_both_set_aside
+  FAILED tests/optim/test_run_search.py::test_an_f1_stopped_after_a_line_of_unsaved_cases_resumes_and_keeps_its_line
+  2 failed, 246 deselected, 22 warnings in 42.10s
+  END 2026-12-05 21:03:10 UTC exit 1
+
+2. PASSING, THE SAME 2 TESTS: `ex_gap`, with (a), (b) and (c).
+  START 2026-12-05 21:03:18 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_gap); laid over now: ; files: tests/optim/test_run_search.py; -k: two_saves_ ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    bca8a489f8063f94 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    52519dd51e050eb2 sketch2sim/optim/run_search.py
+    46abbe159922751a tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    f06e1dd82479073b tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  2 passed, 246 deselected, 23 warnings in 47.28s
+  END 2026-12-05 21:04:08 UTC exit 0
+
+3. PASSING, THE CHANGED TEST FILE ALONE: `ex_gap`, test_run_search.py whole.
+  START 2026-12-05 21:04:12 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_gap); laid over now: ; files: tests/optim/test_run_search.py; -k:
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    bca8a489f8063f94 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    52519dd51e050eb2 sketch2sim/optim/run_search.py
+    46abbe159922751a tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    f06e1dd82479073b tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  248 passed, 46 warnings in 351.63s (0:05:51)
+  END 2026-12-05 21:10:07 UTC exit 0
+
+4. RUFF (0.17.4), the file read as its path in the worktree (`--stdin-filename`), the
+patched file against the file at `c7d1719b` (A-S1's `ruff_compare.py`): 0 new findings (1
+before and after) and 0 new format lines (2469 before and after).
+
+5. AN EARLIER RUN, NOT COUNTED: the first form of the two tests (the same tests; two lines
+laid out differently, which ruff's format changed) with their two neighbours, (a)'s and
+(c)'s launcher tests, on `ex_gap`: 4 passed (20:59:05 to 21:01:01 UTC).
