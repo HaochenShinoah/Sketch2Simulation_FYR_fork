@@ -10676,3 +10676,70 @@ RULED: (a). The rehearsal's search line DROPS `--optimizer sobol_factor=10`, as 
 
 1. The account of machine A's sessions stood at 93 per cent of its week at 12:06 UTC (91 at 11:42 UTC). When it is used up, every session on machine A stops until Haochen changes the account: no amendment, no build and no reading come from machine A in that time.
 2. Machines B and C go on by the amendments that stand. Each step that 170.2, 172.2 and this amendment name needs no further word of mine: a machine whose search ends does its own work on the ended search (F1, the record check, the copies, the fields of 175.3, item 2) and then starts its next step. No run of record starts without an amendment that orders it.
+
+## 176. Saturday 5 December, 12:15: THE READERS' ROUND ON THE PARTS TABLE: three rows rise to `passes on sprint/int-gen-1` on the section (P4, P6, P11); four more are proven and wait for their owner's line (P0, P14, P15, P16); thirteen rows stay; no chain part reaches `passed in the chain` from a chain run alone; the orders for each stream before the runs of record; thirteen points go to Haochen; machine C's step (b) takes ffc5bcc
+
+Written by the advising session on machine A. Sources: my round of readers on `PARTS.md`, section 3 (four readers, each followed by a verifier who opened the committed files and tried to refute the reader; the pages at bbd1fb3, the build ffc5bcc, the streams' branches as fetched at 11:32 UTC); my own check of two facts (the row "Sun, after NG5" of `TIMELINE.md`; the difference between ced449f and ffc5bcc under `sketch2sim`). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 176.1 What the round found
+
+1. Each of the twenty rows of section 3 was read against committed files only, by a reader and then by a verifier.
+2. PROVEN to rise to `passes on sprint/int-gen-1` on the section: P0, P4, P6, P11, P14, P15, P16. Each from a chain run or a search on machine B from the build b77c394.
+3. UNCHANGED: P1, P12 and P17 (the reader proposed a raise, and the verifier refuted it); P5, P8, P9 and P13 (a note reports the pass, and no committed file proves it yet; 176.4 orders the copies); P2, P3, P7, P10, P12b and P18 (no change claimed).
+4. THE FINDING THAT ALL FOUR GROUPS SHARE: `record_check` takes one search run folder and prints one verdict over every search item and every link (`record_check.py` 2668 to 2753 at ffc5bcc). So by the words of section 2 a chain part reaches `passed in the chain` only through a search of record on its chain base in which every item passes. No whole-case search has a committed record check yet. Whether a chain part is judged by its own links is Haochen's (176.6, point 2).
+5. No row reads `passed in the chain` today, and none can before the runs of record.
+
+### 176.2 Changed in `PARTS.md` with this amendment
+
+1. P4, P6 and P11 read `passes on sprint/int-gen-1` (section). The status cell and the evidence cell begin with the verifier's text; the old text stays behind the words "BEFORE AMENDMENT 176". Their lines stood before: P4 by 166.3, P6 and P11 by the lines in the streams' notes.
+2. P4 besides: the sentence on bench input leaves the cell of its cs4 test (169.4, item 5), and its pass words follow 12.2, item 1.1 (every line that writes a value reads `read_back_ok` true).
+3. P2 and P3: the words "Not yet built (2 Dec, 18:40)." leave the cell "Pass means", because the fold is in ffc5bcc. P3's owner cell names machine B for the chain half.
+4. B-S2's proposed line for P2 on the section (its note, line 22) is not copied: the section holds neither of the two units that P2's pass words name.
+
+### 176.3 Four rows that are proven and wait for their owner's line (section 2, rule 2)
+
+1. P0: the custodian of the cs4 sheet commits one line in rule 2's form for version 3 of the sheets, with the run folder `runs\new_sec_ng3_20261205T0533Z` and the commit b77c394, citing the record check's copy on `sprint/b-s1-spec-loop`. Before the tag.
+2. P14 and P16: A-S1 commits new lines for P14 and for P16 (F1 and F2) that name the run folder `runs\new_sec_search_b2_20261205T0539Z` and the commit b77c394. Its lines of today name `runs\new_sec_search_1` at a91a332, which is the commit of the NG3 merge and no build of section 5. B-S2 commits lines for its halves, A2 (call 20261205T054856Z-60b787) and A3 (call 20261205T083138Z-860ab5), with the same run folder and commit.
+3. P15: A-S3 commits one line that names the same run folder and commit, the drill before eval id 19 and A4's call 20261205T055100Z-0325f6.
+4. Each stream writes its line with its next push. No session is started or woken for a line. When a line stands, I copy the verifier's text at my next look.
+
+### 176.4 Orders before the runs of record
+
+FOR B-S1 (copies only where a run is named; no run is touched):
+
+1. Every chain run that may become a run of record starts from a detached worktree whose `git status --porcelain` is empty, and a byte copy of its `run_case_command.json` shows the empty `git_status` (169.5).
+2. With the whole-cs4 chain run of record: byte copies of `handover.json`, `run_case_command.json`, `d0_record.json`, `loop_result.json`, the pass-test line and the step record of the part `reaction`, the basis agent's records under `agents`, and the record check's output, with the folder's SHA-256 list.
+3. For P5 and P8: byte copies of `steps/1_column.json`, `steps/2_column.json`, `slots.json` and `agents/llm_calls.jsonl` of the loop `20261205T053507Z-4aa924` of `runs\new_sec_ng3_20261205T0533Z`, each equal to its entry in that run's list; and its P5 and P8 lines name that run and b77c394.
+4. For P9: byte copies of `steps/1_recycle.json`, `3_column.json`, `4_recycle.json`, `5_recycle.json`, `7_column.json` and `8_recycle.json` of the loop `20261205T092704Z-fe7ca9` of the whole case in one line of 09:25 UTC, so that the order in which the recycles closed can be read.
+5. For P1: the comparison of `runs\new_cs4_try_f62_20261203T2159Z\fork` with `progress/R-S1_fork62_20261202T200722Z_sha256.json` on `sprint/r-s1-steps` (equal names, SHA-256 and sizes), as a list beside its note. The whole-cs4 chain run of record takes a folder that equals that list.
+6. For P10: a byte copy of `accept/20261205T053756Z-1eb0f2/review.json` of `runs\new_sec_ng3_20261205T0533Z`.
+
+FOR C-R:
+
+1. If machine C ever starts a whole-case chain run on cs4 that may become a run of record, it takes `--fork-from` from a folder equal to the list of F62-1 (section 2, rule 6), from its run worktree. `runs\c_cs4_1` and `runs\c_cs4_2` took R-S1's stored fork of 2 December, 07:26 UTC: they stay development steps.
+2. Without a date: a byte copy of `base/handover.json` of `runs\c_cs4_2`.
+3. MACHINE C'S STEP (b) (170.2; 172.2: the whole-case search once more on `runs\c_cs4_2\base`, with no `--cards`) TAKES ffc5bcc, not ced449f. The reading of ffc5bcc stands (175.1). Under `sketch2sim` the two builds differ in `run_search.py` alone; the engine folder and the agents are the same, so the two arms still compare one engine. The gain: a whole-case search from the build that the merge will hold, with its new stop before HYSYS (the read plan against the lookup), before any run of record. If an amendment names a build with the rule of 175.3, item 3, before the step starts, the step takes that build.
+
+FOR R-S1: its lines for P1, P3 and P7 (138.2, item 2) and one line for P9 that names the whole case in one line of 09:25 UTC, the commit c03f414 and that run's list on `sprint/b-s1-spec-loop`. With its next push; no session is woken for it.
+
+FOR B-S2, without a date: right after the whole-cs4 chain run of record, the check of `tests/optim/b_s2_basis_diff.py` with `--check-folder` on that run's basis folder, and the SHA-256 of `basis_diff.json` in a line for P2.
+
+### 176.5 An order that the round proposed and that I do not give
+
+One dry run of the search command with A1 live on machine B's whole base, from ffc5bcc, to show the new stop passing on a whole-case chain base. It would be a live call without HYSYS, which `RULES.md`, section 9, counts under a cap that only Haochen raises. The stop is shown instead by machine C's step (b) from ffc5bcc (176.4), a run with HYSYS. A-S1's check of the read plan against the real lookups of six bases passed (175.7).
+
+### 176.6 Thirteen points that go to Haochen (my recommendation beside each is on his page; nothing changes before his word)
+
+1. P7: the chain runs one package, the one that the basis agent picks; the row's test names two.
+2. Section 2: whether a chain part is judged by its own links instead of the one verdict of `record_check`.
+3. P4: the forced deadline cannot run inside one chain command.
+4. P6: its runs (2) and (3) have not run and are not planned.
+5. Section 2 holds no rule for the section's fork, as rule 6 holds one for P1.
+6. P5: "every slot filled once" does not fit the code as built.
+7. P10: its pass rule needs bench copies; a chain form is missing.
+8. P12b: its pass rule cannot be met on a chain base.
+9. The two whole-case searches from ced449f (168.6): his word decides P13 and the whole halves of P11 and P12.
+10. Rule 6 names F62-1; whether a base built from another stored fork may count for a row.
+11. P17: its pass rule cannot be met from `sprint/int-gen-1`.
+12. P14: a search whose backbone is lost holds no model-based step, and the record check does not fail it (with 175.4).
+13. P18: the web step enters no result; whether its mechanics run on the section is made.
