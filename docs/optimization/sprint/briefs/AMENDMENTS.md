@@ -9087,3 +9087,39 @@ Written by the advising session on machine A. Sources: my collection from the st
 
 1. From 00:09:49 to 00:20:19 UTC: 1928 passed and 1 failed, with no error and no skip, in the 40 files of 130.5, item 8. The one failure is the test of 137.6, item 1, which my readers' judge had named before the line ended; it is known. Against 413532e: that failure, and 58 tests more.
 2. C-R's third try of 96.7 started at 00:21 UTC on machine C (136.4, item 2 (b)). The runner's full round on the newest named build follows it.
+
+## 139. Saturday 5 December, 00:52: BUILD bc75e7f IS NAMED (A-S1'S FIXES OF 137.6 AND THE WAY WITH CODE, R-S1'S PINS AND TEXTS, B-S2'S HELD CHANGE, C-R'S TESTS); THE SECTION'S REHEARSAL SEARCH ENDED AT 00:29:05 WITH EXIT 11 AND THREE FINDINGS FOR THE RUNS OF RECORD (A3'S FALLBACK, THE CRASH DRILL THAT NEVER FIRED, THE WORKBOOK'S ROWS OF THE BENCH'S SCOPE), WHICH THE NEXT AMENDMENT RULES; THE HOLD ON MACHINE A ENDED AT 00:37; R-S1'S THREE POINTS RULED
+
+Written by the advising session on machine A. Sources: A-S1's messages of 00:15 to 00:50 UTC and its note at 2db590a5; `record_check.json` and `search.json` of `runs\new_sec_search_1`, read by me at 00:36 UTC; R-S1's note at 29cb522; B-S2's note at d87e6e1a; my build log. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 139.1 Build bc75e7f of `sprint/int-gen-1` (its row is in `PARTS.md`, section 5)
+
+1. WHAT IT HOLDS, on top of 62b6ced: A-S1's push for the merge's build (eea54d26: 137.6, items 1 to 7, on 90ff741c, the way with code); R-S1's 29cb522 (texts and tests only); B-S2's 940efd1f (133.4, item 2); C-R's 9b66cd0d (a test's search line carries A4's caps, and the tests of 133.3, item 3); P-S1's rows T21 and T22; notes; dec7 771295a. Cut at 00:50:08 UTC and pushed at 00:50:51.
+2. ITS CHECKS: merge only; 492 Python files compiled in memory with no failure; no conflict marker; 31 files changed against 62b6ced, 11 of them under `sketch2sim`, `tools` and `tests`; no card file changed, so my audit of the card files stands as at 62b6ced.
+3. WHAT WAS TESTED BEFORE THE CUT: R-S1's set (478 passed, 4 skipped) and B-S2's two files, on machine A in the window of 00:37. NOT YET TESTED: A-S1's 90ff741c and eea54d26, which A-S1 runs in the window now (the whole of `tests/optim/test_record_check.py` and `test_run_search.py`), and C-R's 9b66cd0d on this build.
+4. WHAT IT STILL LACKS FOR THE SECOND MERGE: B-S1's push of 137.3, item 3, after the one line; what the ruling on the workbook brings (139.2, item 4); the values of the stop time's amendment; C-R's chain calls with the cards on.
+5. FOR THE SUITE RUNNER: after C-R's third try of 96.7, the quick line and then the full round run on bc75e7f, the newest named build (136.4, item 2 (c)). The known failure of 137.6, item 1, should be gone in it; say so in the state line.
+6. FOR P-S1: count bc75e7f next. MY READERS read what it adds to 62b6ced, the changed record check above all, when their round on the workbook has ended.
+
+### 139.2 The section's rehearsal search on machine A: how it ended
+
+1. THE COURSE (run `20261204T233834Z-7a54df` in `runs\new_sec_search_1`): the search from Friday 23:38:35 to 00:16:57 UTC, 38 min 22 s, 146 rows to the end of the backbone and one row of densify, ended by its own stop rule ("collapse with no new row") at 107 search rows; F1's cold verification from 00:16:57 to 00:26:34, 9 min 37 s, rows 147 to 178, 32 verified points; A3 from 00:26:36; the launcher's exit at 00:29:05 with exit 11. One real crash, at row 62: HYSYS was opened again and A4 decided "continue" from the model in one try.
+2. RULE 24, MEASURED: the search took 38 min 22 s against a net of 981 min, and F1 took 9 min 37 s against a net of 386 min; the longest start of HYSYS took 94 s against 430 s; from F1's end to the launcher's end 2 min 31 s (133.4, item 4 (f)).
+3. THE RECORD CHECK (A-S1 at 00:30:52, in the line's shell; I read its file). Its lines that fail by construction are as 135.3 said: the tag in item 1, link 2 and the line "record" by the recorded paths, "chain record" and "audit". THREE FAILURES ARE FINDINGS FOR THE RUNS OF RECORD:
+   - (a) A3 TOOK ITS FALLBACK. Its three tries (00:26:36, 00:27:23 and 00:28:11) each ended after about 47 s with a connection error to the model's provider and no answer. In a try of record the run then ends as a step, with exit 11, and items 1, 5 and 8 fail. Whether the network or the provider failed is not known; A4's call at 23:51 and B-S2's calls until 00:03 had worked;
+   - (b) THE CRASH DRILL NEVER FIRED. It was set after search row 110, and the search's own stop rule ended the search at 107. Items 6 and 8 fail. A run of record can end the same way;
+   - (c) THE WORKBOOK'S ROWS (the outside review's R50; amendment 23). The section's chain workbook holds 22 rows of the bench's scope and rows keyed by unit tags of the drawing, and the line "record" bars such rows in every run of record. It shows only now, because the check reads the workbook since 135.3, item 4. With A-S1's eea54d26 the record line of tonight's search fails on this alone.
+4. THE NEXT AMENDMENT RULES ALL THREE: (a) and (b) with A-S1's proposals, which I asked for at 00:37 and 00:42; (c) with my readers' round, which runs since 00:42 UTC (the rule and its code, the three workbooks, how the third case's workbook was made anew from the general template, and whether the cost path costs every unit of the section from general rows alone). UNTIL THEN: no run of record of the section starts, and nobody changes the rule in `record_check`, a workbook of a development case, or the drill's row.
+5. THE CHAIN'S PROMPT AUDIT: with eea54d26 its link fails on the last line "result: HITS, listed above" of the section's chain run of Friday, as 137.6, item 3, rules. I read those hit lines before any chain run is named of record.
+
+### 139.3 Machine A
+
+1. THE HOLD OF 136.1, ITEM 3, ENDED AT 00:37 UTC: the launcher had exited and no marker stood. A TEST WINDOW IS OPEN for every session on machine A, until I announce the next search by message with at least ten minutes' notice. A-S1, R-S1, B-S2 and P-S1 were told by message; A-S2, A-S3, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet read it here.
+2. THE NEXT SEARCH ON MACHINE A is the whole case's rehearsal search (135.3, item 5), after Haochen's copy of the seventh try's folder (not there at 00:50 UTC), the copy's check and the dry run. A-S1's point on 137.6, item 8, is taken: the dry script checks that the code folder stands at the chain's commit, so `C:\work\wt_a_sec` moves to the chain's commit before the dry run, on my word that names the chain folder. The section's record check has run in that folder, so the condition of 137.6, item 8, is met.
+3. A rehearsal search of the whole case uses the chain's own workbook as it is, whatever 139.2, item 3 (c), brings: it rehearses the launcher and the agents on the whole case and measures the minutes of a row, and it is no run of record.
+
+### 139.4 R-S1's three points (its note at 29cb522)
+
+1. THE WORDS OF 137.4, ITEM 4: R-S1's wording is taken. The docstring of `fall_back` reads "the caller's pass test counts such a bed, where the write-back makes the loop whole (loop_bound), as held, and the advising session reads it in beds_off_band (amendment 137);". A bed that ends `loop_fell` fails the part, as B-S1's check has it.
+2. THE EDGE AT THE LIMIT: a read exactly at the limit counts as past for the band test of `_search` and as inside for the test of `_size`, where the row `BED-SIZE-TOL-K` holds a value whose subtraction rounds. It is a stated limit: no pin and no change before the second merge. The row stays at its shipped value of 1.0, with which the two tests agree, and nobody changes that value before a ruling on the edge. A tolerance in either test is considered after the merge.
+3. The docstring of `LOOP_FELL` with the words of my readers' l_react-5: taken.
