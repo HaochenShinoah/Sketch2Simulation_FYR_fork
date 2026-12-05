@@ -1,0 +1,11 @@
+{
+  "source": "llm",
+  "call_id": "20261205T053929Z-82748d",
+  "fallback_reason": null,
+  "tries": 1,
+  "skeleton": null,
+  "skeleton_sha256": null,
+  "variables_sha256": "6724fd52e0991a389d516850ce65243c362f57e60531607d8449f58db3053c23",
+  "outlet_entries": [],
+  "sheet_sha256": null
+}

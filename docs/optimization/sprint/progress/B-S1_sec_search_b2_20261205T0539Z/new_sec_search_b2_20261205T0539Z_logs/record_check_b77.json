@@ -1,0 +1,213 @@
+{
+  "format": "a-s1-record-check-1",
+  "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_search_b2_20261205T0539Z",
+  "search_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_search_b2_20261205T0539Z\\search\\14e60156e982e20cc326e32988481a318a75225d9d910d200643b595c171b62b",
+  "chain_run": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_ng3_20261205T0533Z",
+  "checked_utc": "2026-12-05T08:33:09+00:00",
+  "items": [
+    {
+      "item": 1,
+      "name": "one command, one folder, one commit",
+      "status": "fail",
+      "details": [
+        "invocation 1: overrides beyond the run folder and the seed: ['launcher:--optimizer sobol_factor']",
+        "invocation 2: overrides beyond the run folder and the seed: ['launcher:--optimizer sobol_factor']",
+        "invocation 1: initial_design holds sobol_factor 10 for 3 searched variables (by '--optimizer sobol_factor'; pairs 44 of 23); the rule gives 10 for the 3 of variables.json and the start 10 (pairs 44 of 23)",
+        "invocation 1: the overrides of optimizer.sobol_factor are [{'path': 'optimizer.sobol_factor', 'workbook': 2, 'launcher': 10, 'provenance': 'launcher:--optimizer sobol_factor'}], not []",
+        "invocation 2: initial_design holds sobol_factor 10 for 3 searched variables (by '--optimizer sobol_factor'; pairs 44 of 23); the rule gives 10 for the 3 of variables.json and the start 10 (pairs 44 of 23)",
+        "invocation 2: the overrides of optimizer.sobol_factor are [{'path': 'optimizer.sobol_factor', 'workbook': 2, 'launcher': 10, 'provenance': 'launcher:--optimizer sobol_factor'}], not []",
+        "settings_resolved.json: optimizer.sobol_factor is 10 ('launcher:--optimizer sobol_factor'); the rule gives 10 (the workbook's)",
+        "settings: optimizer.sobol_factor was set by the launcher (launcher:--optimizer sobol_factor), not by the run's workbook"
+      ]
+    },
+    {
+      "item": 2,
+      "name": "the pin and the call log",
+      "status": "pass",
+      "details": [
+        "4 call ids linked"
+      ]
+    },
+    {
+      "item": 3,
+      "name": "A1 drove",
+      "status": "pass",
+      "details": [
+        "0 held variables still held"
+      ]
+    },
+    {
+      "item": 4,
+      "name": "A2 drove",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "item": 5,
+      "name": "A3 drove",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "item": 6,
+      "name": "A4 decided at the crash, from the model",
+      "status": "pass",
+      "details": [
+        "6 A4 lines pass"
+      ]
+    },
+    {
+      "item": 7,
+      "name": "the search and the front",
+      "status": "pass",
+      "details": [
+        "201 converged rows with the three objectives; stop rule solve_budget",
+        "backbone runs (search.json's backbone_runs): run 1 (min capex_MUSD (augmented)) ended on call_limit after 24 calls, n 3, 17 model steps; run 2 (min opex_MUSD_y (augmented)) ended on call_limit after 24 calls, n 3, 17 model steps; run 3 (min co2e_kg_t (augmented)) ended on call_limit after 24 calls, n 3, 17 model steps; run 4 (min OpEx under CapEx cap) ended on call_limit after 24 calls, n 3, 17 model steps; run 5 (min OpEx under CapEx and CO2e caps) ended on call_limit after 24 calls, n 3, 17 model steps",
+        "use beside limits: search rows: base 1 rows; search rows: screening 16 rows; search rows: init 40 rows; search rows: backbone 115 rows; search rows: densify 48 rows; search rows in all 220 of 220 rows; minutes of this invocation 172.2 of 730.0 min; HYSYS restarts of this invocation 1 restarts; most HYSYS restarts in a row 1 of 12 restarts; A4 calls 5 of 30 calls; A4 seconds 63.001 of 1000.0 s; A4 restarts 0 of 2 restarts; backbone run 1: calls 24 of 24 calls; backbone run 2: calls 24 of 24 calls; backbone run 3: calls 24 of 24 calls; backbone run 4: calls 24 of 24 calls; backbone run 5: calls 24 of 24 calls",
+        "the user sheet: none given to the search (where the plain base holds no handover.json, this check cannot tell whether the case's sheet gives a limit; 121.2, item 5)"
+      ]
+    },
+    {
+      "item": 8,
+      "name": "counts",
+      "status": "pass",
+      "details": [
+        "A4 at the other triggers: fallbacks {}, errors {}, not asked {}, not decided {}"
+      ]
+    }
+  ],
+  "links": [
+    {
+      "link": 10,
+      "name": "the search ran on this base folder",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 8,
+      "name": "the base folder's files hash to plain_base.json",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 7,
+      "name": "the accepted case is the base, made by the chain",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 1,
+      "name": "the drawing",
+      "status": "pass",
+      "details": [
+        "image: read from git at b77c394a0748:docs/optimization/sprint/oracle2/cs4_separation.png; the stored form matches"
+      ]
+    },
+    {
+      "link": 2,
+      "name": "the user sheet",
+      "status": "pass",
+      "details": [
+        "answers: read from git at b77c394a0748:docs/optimization/sprint/dev_cases/cs4_separation/answers.json; the stored form matches",
+        "workbook: read from git at b77c394a0748:docs/optimization/sprint/dev_cases/cs4_separation/setting_cs4_separation.xlsx; the stored form matches"
+      ]
+    },
+    {
+      "link": 3,
+      "name": "the fork record",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 4,
+      "name": "the basis block",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 5,
+      "name": "D0's completed case",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 6,
+      "name": "the write log",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 12,
+      "name": "the chain run's call log and pin",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": 13,
+      "name": "the search's workbook",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": "run ids",
+      "name": "the stage results are those of status.jsonl",
+      "status": "pass",
+      "details": []
+    },
+    {
+      "link": "prompt audit",
+      "name": "the chain run's prompt audit",
+      "status": "fail",
+      "details": [
+        "prompt_audit.txt: result: HITS, listed above: a run of record needs 'result: no hit' or 'result: no hit that is not ...', or an amendment that has read its hit lines (133.4, item 5 (b))"
+      ]
+    },
+    {
+      "link": "record",
+      "name": "link 2 against the record; the bench list; the workbook's rows",
+      "status": "pass",
+      "details": [
+        "answers: read from git at b77c394a0748:docs/optimization/sprint/dev_cases/cs4_separation/answers.json; the stored form matches",
+        "source sheet: read from git at b77c394a0748:docs/optimization/sprint/dev_cases/cs4_separation/source.json; the stored form matches",
+        "workbook: read from git at b77c394a0748:docs/optimization/sprint/dev_cases/cs4_separation/setting_cs4_separation.xlsx; the stored form matches"
+      ]
+    },
+    {
+      "link": "chain record",
+      "name": "the chain run was a run of record",
+      "status": "fail",
+      "details": [
+        "not a commit of sprint/dec7: the chain run ran at b77c394a0748acc1fb55ee1141ce3124343e1582",
+        "not a commit of sprint/dec7: the search ran at b77c394a0748acc1fb55ee1141ce3124343e1582"
+      ]
+    },
+    {
+      "link": "audit",
+      "name": "both audits read 0 hits",
+      "status": "pass",
+      "details": []
+    }
+  ],
+  "chain_info": [
+    "label: case study developed with access",
+    "remark: a published design exists; its feed is a solved stream of that design",
+    "book: closed",
+    "free_rounds: on",
+    "fork_written_by: stage",
+    "fork_source_folder: C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_fork_20261205T0145Z",
+    "fork_code_commit: d29c41962547dc5f34e4a6b8b9433646c8ceb947",
+    "attempts: {\"accept\": [{\"exit\": 0, \"run_id\": \"20261205T053756Z-1eb0f2\"}], \"basis\": [{\"exit\": 0, \"run_id\": \"20261205T053341Z-a1ab24\"}], \"checks\": [{\"exit\": 0, \"run_id\": null}], \"d0\": [{\"exit\": 0, \"run_id\": \"20261205T053406Z-ab619d\"}], \"fork\": [{\"exit\": 0, \"run_id\": null}], \"loop\": [{\"exit\": 0, \"run_id\": \"20261205T053507Z-4aa924\"}]}",
+    "M7 (review.json): 1 notes, 3 concerns",
+    "values with origin user_added: 0",
+    "answers of the sheet not used: 0: none"
+  ],
+  "passed": false,
+  "llm_calls_sha256": "1541103a0fbf669cd1f17d1349220adc3aaef63fbda1792c47a4b81dcce3c74d",
+  "audit_sha256": {
+    "the chain run": "0c85dfdabc0d3a39802f1bc5b71774ba11cd5dc91ee1d4ec73457352b88455f9",
+    "the search": "233e4f1066ee6ce055d66c4d9a45895b5c77b0c71a3204e9db2b175103613924"
+  },
+  "code_commits": [
+    "b77c394a0748acc1fb55ee1141ce3124343e1582"
+  ]
+}

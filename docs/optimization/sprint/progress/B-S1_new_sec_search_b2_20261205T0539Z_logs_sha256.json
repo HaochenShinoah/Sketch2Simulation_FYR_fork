@@ -1,0 +1,88 @@
+{
+ "run_folder": "runs\\new_sec_search_b2_20261205T0539Z_logs",
+ "machine": "B",
+ "listed_utc": "2026-12-05T08:35Z",
+ "names": "every token of the audit's list in a name is written <token N>, as the audit prints it (its token list's SHA-256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622); 0 names so written",
+ "files": {
+  "checks.txt": {
+   "bytes": 5512,
+   "sha256": "087729290f42a208e533b737285cc8f0cdc1734e6d42455427b10d51540cfd4f"
+  },
+  "dryrun.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dryrun.txt": {
+   "bytes": 1523,
+   "sha256": "70f13001eff32753277624058cfbfc20f66cd9d62c18bcc6381509de1197433c"
+  },
+  "help.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "help.out.txt": {
+   "bytes": 5147,
+   "sha256": "02bca0ab9ee99eb8d0f53bf43d36c67178cea68a6e6b67ec177c641c4e06a9ee"
+  },
+  "line.json": {
+   "bytes": 2535,
+   "sha256": "06b616e54836420f8a5320ad32f0cc753e4ebbcdd26ee1e5e858f0ae8ea3fb9f"
+  },
+  "plain_base.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "plain_base.out.txt": {
+   "bytes": 405,
+   "sha256": "9e0ac6cdce2a2ca240dd550ee4044cf12905adb71c6e6058caeef2419925ac23"
+  },
+  "record_check.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "record_check.out.txt": {
+   "bytes": 6330,
+   "sha256": "ded238ad2919d72d8041074d241a2eb9e39ca874d1bde24dc73b4dc77bf92689"
+  },
+  "record_check_566_flag.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "record_check_566_flag.json": {
+   "bytes": 8859,
+   "sha256": "1374cff97e920b29e9685a5a5f42605044dd76a28c4d7b31637ace768e7f9e9a"
+  },
+  "record_check_566_flag.out.txt": {
+   "bytes": 6195,
+   "sha256": "b2657bfbacb29883d8dcbbf4b83ce8b73621d234c8b38ac2f32f917e05711bda"
+  },
+  "record_check_566_noflag.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "record_check_566_noflag.json": {
+   "bytes": 8912,
+   "sha256": "b8cc71920b378d260994f2ee86307b29c0e42fc6ceeacb4b8ac45ff2742a84b2"
+  },
+  "record_check_566_noflag.out.txt": {
+   "bytes": 6397,
+   "sha256": "fb77b34b9fd6fc7fa681a5c77b496122db2f28819568aec6459f30c07ab5cfa2"
+  },
+  "record_check_b77.json": {
+   "bytes": 8845,
+   "sha256": "88a5e549e7f45d1e9d148eda3de8fdceba5bab8a56b6d2072fe3866cb1b26474"
+  },
+  "search.err.txt": {
+   "bytes": 15300,
+   "sha256": "67ea393001ed02b42a307c8be780a0a8fcb7d4cf3178015b0e20ed37316f91bb"
+  },
+  "search.out.txt": {
+   "bytes": 1745,
+   "sha256": "e8be13749ce161e8c123f6dafbebecbe50b20c8797cc5daa9421a15bb2bfe86d"
+  },
+  "start.txt": {
+   "bytes": 1904,
+   "sha256": "58d55973a7871ab88b8da310e4cb3a0e979c485cad1b00d67025ed6efa4aa823"
+  }
+ }
+}
