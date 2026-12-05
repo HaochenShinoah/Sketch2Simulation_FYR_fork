@@ -1,0 +1,120 @@
+{
+  "solved": true,
+  "rounds": 13,
+  "stop_reason": null,
+  "unsolved": null,
+  "active_pair": [
+    "purity",
+    "distillate_rate"
+  ],
+  "calls_used": 15,
+  "call_ids": [
+    "20261204T224827Z-f5b3ca",
+    "20261204T224909Z-7d5b92",
+    "20261204T225122Z-93353a",
+    "20261204T225208Z-73da6b",
+    "20261204T225249Z-be5fc3",
+    "20261204T225340Z-eb2eed",
+    "20261204T225422Z-f0c6ec",
+    "20261204T225549Z-21470a",
+    "20261204T225632Z-8511f5",
+    "20261204T225806Z-00fd02",
+    "20261204T225850Z-10c7b4",
+    "20261204T225935Z-be844e",
+    "20261204T230000Z-f1477c",
+    "20261204T230220Z-dec616",
+    "20261204T230315Z-7de609"
+  ],
+  "call_limit": {
+    "limit": 120,
+    "form": 132,
+    "fill_calls": 2,
+    "parts": 10,
+    "calls_per_part": 13,
+    "cap": 40,
+    "override": 120,
+    "override_from": "S2S_LOOP_CALL_LIMIT"
+  },
+  "seconds": 946.886,
+  "free_rounds": "on",
+  "book": "closed",
+  "inputs": {
+    "d0": {
+      "run_id": "20261204T224651Z-7dce27",
+      "sha256": "20ee1e5ea96d8fa8f7b1049544b866020c6da07da11ebb75e93e6dcb8cc9832e",
+      "driver_sha256": "d5ce9c694453048a98dda746e9878b2915a49755c01e84105cf76b1d4b4df5ed"
+    },
+    "fork": {
+      "fork_input_sha256": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+      "script_sha256": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+      "step7_sha256": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+      "step9_sha256": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75"
+    },
+    "answers_sha256": "8cc1478c91e93d8648c2dae094acca89e6237653c7b03c10c9d06fc693113406",
+    "image_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14",
+    "reactions_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+    "workbook_sha256": "f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c"
+  },
+  "answers_unused": [],
+  "beds_off_band": {
+    "reaction": [],
+    "reaction_resize": [
+      {
+        "bed": "R-101 bed 2",
+        "met": true,
+        "search_end": "two_steps_no_closer",
+        "reason": "exit_no_closer",
+        "conversion": 0.0010848485807267716,
+        "outlet_temperature_C": 622.8658867463024,
+        "sizing_met": true,
+        "off_after_pass": false,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 0,
+        "n": 6
+      }
+    ],
+    "reaction_closed": [
+      {
+        "bed": "R-101 bed 1",
+        "met": false,
+        "search_end": "loop_bound",
+        "reason": "loop_bound",
+        "conversion": 0.9462372679414097,
+        "outlet_temperature_C": 649.1898537344136,
+        "sizing_met": false,
+        "off_after_pass": true,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 13,
+        "n": 24
+      },
+      {
+        "bed": "R-101 bed 2",
+        "met": true,
+        "search_end": "two_steps_no_closer",
+        "reason": "short_at_full_conversion",
+        "conversion": 0.0009685514041264387,
+        "outlet_temperature_C": 623.8748423258271,
+        "sizing_met": true,
+        "off_after_pass": false,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 13,
+        "n": 24
+      }
+    ]
+  }
+}
