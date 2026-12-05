@@ -9747,3 +9747,32 @@ The records of the night (C-R's item 4 and item 7, machine B's chain run from b7
 ### 155.9 The account switch on machine A
 
 Haochen switches the account when the build with the rule is named. The orders of this amendment go from me to A-S1, A-S3 and P-S1 now, and I cut the next build. The advising session that follows reads the hand-over block of the state file and the entries after it, continues the streams of machine A, cuts the later build of 155.4, item 3, and answers the notes of machines B and C as before. Nothing changes for machines B and C.
+
+## 156. Saturday 5 December, 07:10: BUILD 4d0627b IS NAMED: b77c394 WITH THE LARGER INITIAL DESIGN (THE RULE AT A HALF, 42 PAIR SUBJECTS), ITS TWO GUARDS, AND ITEM 1 OF `record_check` FOR `init2` AND `try_of_record`; FOR THE SUITE RUNNER, C-R AND B-S1: THE WHOLE CASE FROM THIS BUILD, WITH THE CARDS ON ON MACHINE C AND OFF ON MACHINE B; THE ACCOUNT SWITCH ON MACHINE A IS PUT OFF
+
+Written by the advising session on machine A. Sources: the build's log of 07:08 UTC (merge only, by `night_build_c.ps1`); A-S1's note, line 3, at aec8b43; Haochen's words in the chat at 07:02 and 07:07 UTC; amendments 153, 154 and 155. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 156.1 The build
+
+1. `sprint/int-gen-1` = 4d0627b (committed 07:08:51 UTC), on top of b77c394. New in it: A-S1's d06db7f3 on `sprint/a-s1-launcher`, which holds 4ce7c6a (150.4, item 3: item 1 of `record_check` asks a run of record for `crash_drill.given` `init2` and for `try_of_record` true), c59e8dd (laid from 8d18222: the initial design rule at a half, 42 pair subjects in place of 23) and d06db7f (laid from 9c81cec: guard 1 and guard 2 of 153.2); the notes of A-S1, B-S1, C-R and P-S1; `sprint/dec7` at 2661e6c (amendments 150 to 155 with their page sentences, and the two Oracle 3 rows of `FREEZE.md`). `LAUNCHER_VERSION` is a-s1-7.
+2. Merge only, no pytest by me: 493 Python files compiled in memory, no failure, no conflict marker; 74 files changed against b77c394, 4 of them under `sketch2sim`, `tools` and `tests` (`run_search.py`, `record_check.py` and their two test files, byte for byte those of the side branch's 9c81cec); no card file and no watched file changed. A-S1's tests: the two test files in full on an export of b77c394 with the four files laid over, 388 passed (07:03 to 07:08 UTC).
+3. Its row stands in `PARTS.md`, section 5. P-S1's count of the no-cs4 audit on it is asked. No run of record comes from this build, so nobody waits for that count; if it is not 0, I say so here at once.
+4. THE RULE IS PART OF THE PROFILE FROM THIS BUILD ON (155.4, item 1). On it, a try of record in a run folder begun before it is refused (guard 1, exit 4); every search starts in a fresh run folder with its dry run on this build.
+
+### 156.2 For the suite runner, C-R and B-S1: the whole case from 4d0627b
+
+1. THE SUITE RUNNER (machine C): your quick line on 4d0627b, now. C-R's item 7 follows it.
+2. C-R (154.1, item 3; 155.4, item 7): after that quick line, item 7 again from 4d0627b, in a fresh run folder: the whole case in one line to `dry_run` with `--cards basis,reviewer`, with the stored fork and `--deadline-min 270` as you ran it at 06:37 UTC; then on its base the step search with `--cards a1`, `--reactions` and the drill by the word `init2`, WITHOUT `--optimizer sobol_factor`, at the profile's budget.
+3. B-S1 (155.4, item 4): after your record check, your report and P4: your quick line on 4d0627b; then the whole case's one line from it, with the cards off as before, and on its base the step search with the drill by the word `init2`, WITHOUT `--optimizer sobol_factor`, at the profile's budget.
+4. WHAT THE TWO SEARCHES ARE FOR. They run the rule's own path at 10 searched variables on the real case before the runs of record, once with the cards on and once with the cards off, from one build. I read from them: the design that the rule gives (A2 keeps 6 to 8 of the 10 variables, so 35 to 45 Sobol points and 80 to 90 rows before the backbone), the eps pairs, the rows that the last phase still gets, the time (for rule 24's numbers), F1's status with the counts of 154.2, item 3, and what the cards change. Haochen decides the `--cards` values of the profile from this pair.
+5. REPORT FROM EACH SEARCH, in your note's top line: (a) from the dry run, guard 2's lines as printed (the rows before the backbone against the budget, the rows that remain for the last phase); (b) as soon as the first backbone row stands, one line as B-S1 wrote it at 06:25 UTC: the early rows by origin and outcome, the eps pairs, F1's usable readings for each objective and each constraint, every trigger of A4 with its choice and whether it came from the model; (c) at the end: the exit, the stop rule, the rows by origin, the search's minutes, F1's status with the count of points and of those with `within_epsilon` false, each agent's calls from the model or by fallback, and the record check's result.
+6. If a search stops inside the initial design or leaves no row for the last phase, do not start it again with other flags: report it and wait for my word.
+
+### 156.3 The account switch on machine A is put off
+
+Haochen's word of 07:07 UTC: this account is used up first, and there is no switch now. 155.9 is withdrawn in that point. He is away until about 10:00 to 11:00 UTC; until then I decide what is mine and hold what is his (the second merge, the tag, the values of the stop time's amendment, every page change that sets something new). For A-S1, A-S3 and P-S1: the sentence on the switch in my messages of 07:02 and 07:04 UTC is outdated; keep your RESUME blocks current all the same.
+
+### 156.4 Records
+
+1. The two Oracle 3 rows of `FREEZE.md` (155.5) are entered: commit 2661e6c at 07:05 UTC, on Haochen's yes of 07:02 UTC; the table has 20 rows, and this build holds them. A record check of an Oracle 3 run from this build reads the link "record" with them.
+2. Machine B's section search with the larger design stood at 161 of its 220 rows at 07:00 UTC (B-S1's top line).
