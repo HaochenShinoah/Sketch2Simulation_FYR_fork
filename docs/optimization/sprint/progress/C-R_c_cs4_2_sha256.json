@@ -55,11 +55,14 @@
   "C-R_c_cs4_2/hysys_census.csv": "runs\\c_census_cs4_2\\hysys_census.csv",
   "C-R_c_cs4_2/no_cs4_audit.json": "runs\\c_cs4_2\\audit\\no_cs4_audit.json",
   "C-R_c_cs4_2/prompt_audit.txt": "runs\\c_cs4_2\\prompt_audit.txt",
-  "C-R_c_cs4_2/review.json": "runs\\c_cs4_2\\accept\\20261205T073055Z-10a34a\\review.json"
+  "C-R_c_cs4_2/review.json": "runs\\c_cs4_2\\accept\\20261205T073055Z-10a34a\\review.json",
+  "C-R_c_cs4_2/level.json": "runs\\c_cs4_2\\level.json",
+  "C-R_c_cs4_2/run_case_command.json": "runs\\c_cs4_2\\run_case_command.json",
+  "C-R_c_cs4_2/spec_manifest.json": "runs\\c_cs4_2\\base\\spec_manifest.json",
+  "C-R_c_cs4_2/d0_record.json": "runs\\c_cs4_2\\base\\d0_record.json"
  },
  "not_copied": {
   "spec_loop_log.jsonl": "its bytes hold the case's name; its SHA-256 stands in the list",
-  "level.json": "its bytes hold the case's name; its SHA-256 stands in the list",
   "handover.json": "its bytes hold the case's name; its SHA-256 stands in the list",
   "accept/20261205T073055Z-10a34a/acceptance.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "accept/20261205T073055Z-10a34a/accepted.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
@@ -79,13 +82,11 @@
   "answer_check.txt": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/base.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/base_reads.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
-  "base/d0_record.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/gate_inputs.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/gate_record.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/lookup.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/physical.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "base/plain_base.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
-  "base/spec_manifest.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "basis/20261205T072532Z-d84232/basis_block.json": "the basis block (it names card ids, which C-R's notes give by count only); its SHA-256 stands in the list",
   "command.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "d0/20261205T072610Z-c9febd/completed.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
@@ -159,7 +160,6 @@
   "loop/20261205T072648Z-628090/work.bk0": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "loop/20261205T072648Z-628090/work.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "loop/20261205T072648Z-628090/write_log.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
-  "run_case_command.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "stage_accept.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "stage_accept.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
   "stage_audit.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
@@ -737,5 +737,21 @@
  "updated": {
   "utc": "2026-12-05T08:19Z",
   "by": "amendment 160, 160.4, item 5: three more byte copies where no order keeps the file out, and one reason under not_copied for each file of the list that has no byte copy"
+ },
+ "updated_163": {
+  "utc": "2026-12-05T08:42Z",
+  "by": "amendment 163, 163.1, item 4",
+  "added": [
+   "level.json (its bytes hold the case's name 1 time(s), the fork's flowsheet file name; copied because 163.1, item 4 names the file)",
+   "run_case_command.json"
+  ]
+ },
+ "updated_165": {
+  "utc": "2026-12-05T09:16Z",
+  "by": "amendment 165, 165.4, item 4 (b): the base's spec_manifest.json and the base's D0 record, whole if under 300 kB, for A-S1 and the advising session's readers",
+  "added": [
+   "base/spec_manifest.json as spec_manifest.json, whole (3916 bytes, under 300 kB) (no case name)",
+   "base/d0_record.json as d0_record.json, whole (38749 bytes, under 300 kB) (its bytes hold the case's name 1 time(s), the fork's flowsheet file name in inputs.case_path; copied because 165.4, item 4 (b) names the file)"
+  ]
  }
 }
