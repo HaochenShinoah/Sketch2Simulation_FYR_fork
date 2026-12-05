@@ -611,9 +611,65 @@ def test_a_start_whose_initial_set_failed_is_passed_over_while_another_remains()
     assert result.completed
 
 
-def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip():
+def test_one_run_passes_over_two_starts_and_names_both_in_rank_order():
+    """(a2) 177.2, item 3 (a): two eligible starts each lead into the failed point at the
+    bound inside their initial set: the base row at 0.04 is moved onto the bound (call 1),
+    and an init row at 0.08 is moved to 0.1, whose set (0.1, 0.2 and 0.0) meets the bound
+    at call 3. Run 3 passes over both, in its subproblem's rank order, and its report
+    names both. It starts from run 2's row at 0.1, whose initial set meets the failed
+    point too, so runs 4 and 5 pass over three starts. Run 4 fails after its initial set
+    (call 4), so run 5 takes run 4's start again: the rule sets aside only a start whose
+    initial set failed."""
+    port, space, prefix = _fixture(
+        _Problem(
+            values=_rising,
+            candidates=(Candidate("x", 0, 1, 0.04),),
+            crash=lambda x: x[0] == 0,
+        ),
+        initial=[{"x": 0.08}, {"x": 0.7}],
+    )
+    base, second, _ = (row["eval_id"] for row in prefix)
+    result = _run(
+        port, space, prefix, settings=replace(SETTINGS, backbone_evals_per_run=4)
+    )
+    runs = result.runs
+    third = runs[2].selected_start["eval_id"]
+    at = {row["eval_id"]: row["x"]["x"] for row in port.rows}
+    assert [run.selected_start["eval_id"] for run in runs[:2]] == [base, second]
+    assert at[third] == pytest.approx(0.1)
+    assert [run.reason for run in runs] == ["hidden_failure"] * 5
+    assert [run.objective_calls for run in runs] == [1, 3, 3, 4, 4]
+    assert [report.get(SKIPPED) for report in _reports(result)] == [
+        None,
+        [base],
+        [base, second],
+        [base, second, third],
+        [base, second, third],
+    ]
+    assert runs[3].selected_start["eval_id"] == runs[4].selected_start["eval_id"]
+    assert [backbone._initial_set_failure(run) for run in runs] == [True] * 3 + [
+        False
+    ] * 2
+    failed = [row for row in port.rows if row["gate"]["status"] == "failed"]
+    assert [row["x"] for row in failed] == [{"x": 0.0}]
+    assert result.completed
+
+
+def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip(
+    monkeypatch,
+):
     """(b) The base row is the only eligible start (the case of the test above at 534):
-    each run takes it as before, and no report holds the key."""
+    each run takes it as before, and no report holds the key. 177.2, item 3 (b): after
+    each run the rule sets the start aside (its decision, read as the backbone makes it),
+    and the next run takes it all the same, since no other eligible start remains."""
+    decided = []
+    rule = backbone._initial_set_failure
+
+    def watched(run):
+        decided.append((run.selected_start["eval_id"], rule(run)))
+        return decided[-1][1]
+
+    monkeypatch.setattr(backbone, "_initial_set_failure", watched)
     port, space, prefix = _fixture(
         _Problem(candidates=(Candidate("x", 0, 1, 0.04),), crash=lambda x: x[0] == 0)
     )
@@ -622,6 +678,7 @@ def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip()
     assert {run.selected_start["eval_id"] for run in result.runs} == {
         prefix[0]["eval_id"]
     }
+    assert decided == [(prefix[0]["eval_id"], True)] * 5
     assert not any(SKIPPED in report for report in _reports(result))
     assert len(port.rows) == 2 and result.completed
 
@@ -664,8 +721,11 @@ def test_a_healthy_backbone_writes_the_same_bytes_with_and_without_the_rule(
     monkeypatch,
 ):
     """(d) With no hidden failure inside an initial set the rule never acts: the reports
-    and the rows are byte-equal with the rule switched off. The control: on the case of
-    (a) the switch does change the reports."""
+    and the rows are byte-equal with the rule switched off. 177.2, item 3 (c): the healthy
+    half can fail, since the same healthy case writes other bytes where the rule is forced
+    to set aside each run's start (a later run then passes over an earlier run's start);
+    so the equality says that the rule did not act there. The control of the switch: on
+    the case of (a) it does change the reports."""
 
     def healthy():
         port, space, prefix = _fixture(initial=[{"x": 0.15}, {"x": 0.8}])
@@ -680,6 +740,10 @@ def test_a_healthy_backbone_writes_the_same_bytes_with_and_without_the_rule(
     result, *with_rule = written(healthy)
     assert all(run.reason != "hidden_failure" for run in result.runs)
     _, *control = written(_shared_failed_start)
+    monkeypatch.setattr(backbone, "_initial_set_failure", lambda run: True)
+    forced, *acted = written(healthy)
+    assert acted != with_rule
+    assert any(SKIPPED in report for report in _reports(forced))
     monkeypatch.setattr(backbone, "_initial_set_failure", lambda run: False)
     assert list(written(healthy)[1:]) == with_rule
     assert list(written(_shared_failed_start)[1:]) != control
