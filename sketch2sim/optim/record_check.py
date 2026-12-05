@@ -2,7 +2,7 @@
 sprint stream A-S1, step 7, part 3).
 
 ``python -m sketch2sim.optim.record_check <search run folder> [--chain-run DIR]
-[--fork-root FORK]``
+[--fork-root FORK] [--prompt-audit-read N:SHA256]``
 
 reads one launcher run folder and prints one line per item 1 to 8 of the definition of
 done: PASS, FAIL with its reasons under it, or, for item 1 only, TAG PENDING while the
@@ -92,6 +92,7 @@ __all__ = [
     "initial_design_floor",
     "initial_design_rows_needed",
     "main",
+    "prompt_audit_read_value",
     "write",
 ]
 
@@ -1802,6 +1803,28 @@ ATTEMPT = "_attempt"
 PROMPT_AUDIT = "prompt_audit.txt"
 """The chain run's prompt audit (C-R's ``tools/sprint/run_case.py``); its result line is
 its last line that begins with ``result: `` (amendment 21A, 21A.6, R12 (b))."""
+PROMPT_AUDIT_READ = "prompt_audit_read"
+"""The key of the link ``prompt audit`` in ``record_check.json`` when the command names the
+amendment that has read the hit lines of the chain run's prompt audit
+(``--prompt-audit-read``; amendment 155, 155.2, item 2 (d)): ``amendment``, a whole number,
+and ``sha256``, the 64 hex digits of the file that it read. Without the flag the key is
+absent, never null."""
+
+
+def prompt_audit_read_value(text: str) -> tuple[int, str]:
+    """The value of ``--prompt-audit-read`` (155.2, item 2 (a)): a whole amendment number, a
+    colon and the 64 hex digits of the SHA-256 of the ``prompt_audit.txt`` that the
+    amendment read, upper case read as lower case. Anything else is refused with
+    ``argparse.ArgumentTypeError``, which the parser turns into a usage error (exit 2)."""
+    match = re.fullmatch(r"([1-9][0-9]*):([0-9A-Fa-f]{64})", text)
+    if match is None:
+        raise argparse.ArgumentTypeError(
+            "takes N:SHA256, a whole amendment number, a colon and the 64 hex digits of the "
+            f"SHA-256 of the prompt_audit.txt that it read, not {text!r}"
+        )
+    return int(match.group(1)), match.group(2).lower()
+
+
 GATE_FILES = ("gate_inputs.json", "gate_record.json")
 """The checker's gate files, which ``base/`` holds as byte copies of the accept folder's
 (``ACCEPTANCE.md``, line 59; amendment 21A, 21A.6, R7 (3))."""
@@ -2059,10 +2082,12 @@ def chain_links(
     chain: ChainRun,
     git: Callable[[Sequence[str]], tuple[int, str]],
     git_bytes: Callable[[Sequence[str]], tuple[int, bytes]] | None = None,
+    prompt_audit_read: tuple[int, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The lines of STRUCTURE.md 3.3, points 2 to 5: one per link, then the run ids, the
     record of the inputs, the chain run as a run of record and the two audits. The chain's
-    recorded inputs are read as :class:`ChainInputs` reads them (136.1, item 5)."""
+    recorded inputs are read as :class:`ChainInputs` reads them (136.1, item 5).
+    ``prompt_audit_read`` is ``--prompt-audit-read``'s amendment and SHA-256 (155.2, item 2)."""
     from sketch2sim.optim import plain_base as pb
     from sketch2sim.optim.completion_run import read_block
 
@@ -2256,16 +2281,32 @@ def chain_links(
     # as a chain run whose prompt audit reads HITS is of record only after an amendment has read
     # its hit lines
     last = found[-1] if found else None
+    notes = found[-1:]
+    # 155.2, item 2 (b): with --prompt-audit-read, the file must be the one that the named
+    # amendment read (its SHA-256), whatever its result line; then a HITS line passes
+    digest = _sha256(audit)
     if last is None:
         problems = [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
-    elif last.startswith("result: HITS"):
+    elif prompt_audit_read is not None and digest != prompt_audit_read[1]:
+        problems = [
+            f"{PROMPT_AUDIT}: SHA-256 {str(digest)[:12]}, where --prompt-audit-read names "
+            f"{prompt_audit_read[1][:12]} as read by amendment {prompt_audit_read[0]}"
+        ]
+    elif last.startswith("result: HITS") and prompt_audit_read is None:
         problems = [
             f"{PROMPT_AUDIT}: {last}: a run of record needs 'result: no hit' or 'result: no hit that is not ...', "
-            "or an amendment that has read its hit lines (133.4, item 5 (b))"
+            "or an amendment that has read its hit lines (133.4, item 5 (b)), named by "
+            "--prompt-audit-read <amendment>:<sha256> (155.2, item 2)"
         ]
+    elif last.startswith("result: HITS"):
+        problems, notes = [], [f"{last} (read by amendment {prompt_audit_read[0]})"]
     else:
         problems = []
-    out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
+    entry = _link("prompt audit", "the chain run's prompt audit", problems, notes)
+    if prompt_audit_read is not None:  # 155.2, item 2 (d)
+        amendment, sha256 = prompt_audit_read
+        entry[PROMPT_AUDIT_READ] = {"amendment": amendment, "sha256": sha256}
+    out.append(entry)
     out.append(_record_line(chain, git, structure, _search_inputs(f), inputs))
     out.append(_chain_record_line(f, chain, git))
     out.append(_audit_line(f, chain, git, structure))
@@ -2631,12 +2672,14 @@ def check(
     seams: Seams | None = None,
     git: Callable[[Sequence[str]], tuple[int, str]] | None = None,
     git_bytes: Callable[[Sequence[str]], tuple[int, bytes]] | None = None,
+    prompt_audit_read: tuple[int, str] | None = None,
 ) -> dict[str, Any]:
     """The eight items of one search run folder, then the hash chain to its chain run
     folder; an item or a link whose file is missing or unreadable fails with the reason.
     ``git_bytes`` gives a development chain run's inputs at its commit (136.1, item 5); by
     default it asks the same repository as ``git``, and where only ``git`` is given, those
-    inputs cannot be read and their links fail."""
+    inputs cannot be read and their links fail. ``prompt_audit_read`` (the amendment and the
+    SHA-256 of ``--prompt-audit-read``, 155.2, item 2) goes to the link ``prompt audit``."""
     seams = seams or default_seams()
     folder = Folder(Path(run_folder), seams.events_file)
     if git is None:
@@ -2668,7 +2711,7 @@ def check(
     else:
         try:
             chain = ChainRun(Path(chain_run))
-            links = chain_links(folder, chain, git, git_bytes)
+            links = chain_links(folder, chain, git, git_bytes, prompt_audit_read)
             info = chain_info(chain)
             audits = audit_hashes(folder, chain, git)
         except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
@@ -2721,6 +2764,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("run_folder", type=Path)
     parser.add_argument("--chain-run", type=Path, help="the chain run folder (default: the base folder's parent)")
     parser.add_argument("--fork-root", type=Path, help="the repository git is asked about")
+    parser.add_argument(
+        "--prompt-audit-read",
+        type=prompt_audit_read_value,
+        metavar="N:SHA256",
+        help="the amendment that has read the hit lines of the chain run's prompt audit, and the "
+        "SHA-256 of the prompt_audit.txt that it read (amendment 155, 155.2, item 2)",
+    )
     args = parser.parse_args(argv)
     try:
         result = check(
@@ -2728,6 +2778,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             chain_run=args.chain_run,
             git=git_runner(args.fork_root) if args.fork_root is not None else None,
             git_bytes=git_bytes_runner(args.fork_root) if args.fork_root is not None else None,
+            prompt_audit_read=args.prompt_audit_read,
         )
     except RecordCheckError as error:
         print(f"refused: {error}")

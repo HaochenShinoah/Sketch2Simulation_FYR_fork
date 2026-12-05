@@ -27,8 +27,8 @@ verification); 7 plain base refused, or --reactions missing where its hand-over 
 reactions sheet (133.3, item 1); 8 stopped because more than one point in ten could
 not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
 ``front`` says why); 10 stopped by A4 (its ``stop``, or the switch for the tries of record
-when the crash trigger got no decision from the model; resumable); 11 a try of record
-ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
+when the drill's crash trigger got no decision from the model; resumable); 11 a try of
+record ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
 evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
 Exit 1 is the run-level watchdog's (:class:`Watchdog`): a launcher that hung (a HYSYS start
 that never returns, or past the run's limit) is ended with the traceback of every thread in
@@ -4172,7 +4172,7 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
         "--try-of-record",
         action="store_true",
         help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
-        "crash trigger): no HYSYS time on a run that cannot count",
+        "drill's crash trigger): no HYSYS time on a run that cannot count",
     )
     parser.add_argument(
         "--crash-drill-after",
