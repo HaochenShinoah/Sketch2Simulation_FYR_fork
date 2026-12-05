@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 4 (items 1–3 done; 5 hints so far) · 2026-12-05 20:20:27 +00:00
+State: Reading 3 · commit 61ca97de · on item 7 (items 1–6 done; 5 hints so far) · 2026-12-05 20:21:45 +00:00
 
 # Prompt reading, machine C
 
@@ -728,6 +728,36 @@ Hint 3.1 (layout, weak)
 Looked at, not counted: the five blocking lines B1 to B5 and the benchmark lines M1 to M6 are named without values; "the gate's results with and without the purity pin" names one purity but no value; the list of origins and proposers, the concern rules ("a Recycle near its limit", "many values set by default rows or by an agent") and the rules on numbers ("no value from your own knowledge of a process") are general.
 
 Verdict: 1 hint
+
+### Reading 3, item 4. SYSTEM_PROMPT in sketch2sim\optim\agents\a1_variables.py (changed since the last reading)
+
+Last commit that changed it: 53ee7900
+
+Read: SYSTEM_PROMPT (lines 879–893, an f-string) and the two names it puts in from the same file: ABSOLUTE_ZERO_C (line 196, -273.15) and LEAVE_OUT_RULE (lines 218–221: "Leaving a variable out of the search is allowed: answer it with keep false, and it stays at its base value."). Lines 1–349 and 860–999 were read to find them.
+
+Looked at, not counted: the physical sides (pressures, flows, volumes and ratios above 0; a split fraction strictly between 0 and 1; a temperature above absolute zero) are physics. The example "a cooling-water temperature beside a cooler outlet temperature" fits cs4's water-cooled coolers but nearly every flowsheet too. "A reactor bed's variable is its volume in m3, written as the tube length (volume divided by the bed's flow area in context); its context also gives the void fraction." applies only where a bed exists and carries no value. The advice on ranges ("wide enough to show the trade-offs and narrow enough that the base case still converges at the edges", "Hold a variable when no trade-off opposes it") and LEAVE_OUT_RULE are general.
+
+Verdict: no hint found
+
+### Reading 3, item 5. SYSTEM_PROMPT in sketch2sim\optim\agents\a2_strategy.py (unchanged since the last reading)
+
+Last commit that changed it: 2a1dfc6f
+
+Read: SYSTEM_PROMPT (lines 68–83, an f-string) and the one name it puts in from the same file, REASON_MAX (line 54, 300). Its other names, KEEP_DEFAULT, E4_OFFER and LOG_RATIO, are imported from sketch2sim\optim\engine\config.py (lines 41–48), which is item 27 and is judged there. Lines 1–110 were read to find them.
+
+Looked at, not counted: the Morris-screening reading (normalized mu*, the score as the largest normalized mu*, under-sampled variables), the rule "keep {KEEP_DEFAULT}, {KEEP_DEFAULT + 1} or {E4_OFFER} of the {E4_OFFER} highest-ranked variables" and the log-scale rule ("upper / lower >= {LOG_RATIO:g}", a decade) are general search method. cs4's published design has no count of searched variables for them to land on; whether the counts were tuned on runs of a development case cannot be told from the text.
+
+Verdict: no hint found
+
+### Reading 3, item 6. SYSTEM_PROMPT in sketch2sim\optim\agents\a3_tradeoff.py (changed since the last reading)
+
+Last commit that changed it: 42542a90
+
+Read: SYSTEM_PROMPT (lines 158–168), a plain string that puts in no name. Lines 1–170 were read to find it.
+
+Looked at, not counted: "All metrics are minimized except purity, which is maximized." fixes the directions for a metric set with one product purity; that matches cs4's one benzene product, but it is the general chain's one-product sheet and carries no value. The cite rules, "Weigh the selection's recommended, knee and TAC-minimal points" and "Write 2 to 5 short trade-off statements" are general.
+
+Verdict: no hint found
 
 ### Reading 3: Not read
 
