@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 25 (items 1–20 and 22–24 done; 17 hints so far) · 2026-12-05 20:49:50 +00:00
+State: Reading 3 · commit 61ca97de · on item 26 (items 1–20 and 22–25 done; 17 hints so far) · 2026-12-05 20:50:31 +00:00
 
 # Prompt reading, machine C
 
@@ -1309,6 +1309,29 @@ Looked at, not counted: the advice on ranges is general:
 - "a card of the block is no handbook row".
 
 It names no unit kind, slot, number or order that lands on cs4.
+
+Verdict: no hint found
+
+### Reading 3, item 25. The code that writes a card block, in sketch2sim\optim\agents\handbook.py (new)
+
+Last commit that changed it: 1fc06ed8
+
+Read:
+- PROMPT_FIELDS (line 139);
+- BLOCK_HEADING (447–450), RELATED_HEADING (452–455) and BLOCK_END (458);
+- Card.as_prompt (503–505);
+- render_block (605–617) and block_without (620–630);
+- the line of assemble that sets the block (791, `block=render_block(cards),`).
+
+I read lines 1–999 in parts to find them. That part also took in STAND_IN_CARDS (lines 945–971), which the brief says not to read: I came on it before I knew where it lay. I did not judge it, and I stopped reading the file there, so FIXTURE_CARDS was not read.
+
+Looked at, not counted:
+- The headings steer the model away from treating a card as a value of the case:
+  - "Handbook cards (DEFAULT handbook rules: general rules of design in plain words, each named by its card_id; a card is no value of this case):";
+  - "Related handbook cards, for context only (DEFAULT handbook rules: ...; a card is no value of this case):";
+  - "End of the handbook cards."
+- The block shows one JSON object per card with only the nine fields of PROMPT_FIELDS (card_id, unit_kind, topic, text, quantity, unit, low, high, typical), never the source, locator or marker.
+- Nothing in these lines names a unit, a process or a number. The cards' own content is item 21.
 
 Verdict: no hint found
 
