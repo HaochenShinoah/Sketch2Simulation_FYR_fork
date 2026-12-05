@@ -32,6 +32,39 @@ BUILD REQUEST (earlier, kept; its tests have now run, the block under "Pushed wi
 
 BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
+## 155.4, item 2: RULE 24'S FOUR DEADLINE NUMBERS COUNTED AGAIN FOR THE BUILD THAT HOLDS THE LARGER INITIAL DESIGN: PROPOSED 1275, 1260, 255 AND 785 (NOTHING CHANGES BEFORE THE STOP TIME'S AMENDMENT) (Sat 5 Dec, written from 07:13 by the clock; amendment 155 read at the tip of `sprint/dec7`, 2661e6cd; the agents' limits and the deadline constants read at b77c394 and at the tip of `sprint/c-r-rehearsal`, 7b57a56f; the rows of machine A's two whole-case searches of 220 of 4 Dec read only; no HYSYS, no model call)
+
+**WHAT STAYS AS AT 147.3:**
+- The calls, at b77c394: `MAX_TRIES` 3; a try's deadline A1 600 s, A2 300 s, A3 600 s, A4 120 s; A1, A2 and A3 wait 120 s and then 240 s after a connection error. One call's worst case: A1 36 min, A2 21 min, A3 36 min, and A4 22.7 min at the line's cap. The next build takes them unchanged: `d06db7f3` touches none of them, and C-R's pushes touch only its own files.
+- The deadline constants: `RECORD_DEADLINE_MIN` 730, `WATCH_F1_MIN` 255, `STAGE_CAP_MIN['search']` 1080 (the same at C-R's tip).
+- F, the verification: 85 min. F1 re-solves at most the 220 search rows, and the larger design does not change that bound.
+- A, A3 with F2 and the audit: 37 min. A1 in a test's search stage: 36 min.
+
+**WHAT THE LARGER DESIGN ADDS TO T, THE SEARCH UP TO F1'S START (249 min at 147.3):**
+- The whole case is the higher case. At the workbook's `sobol_factor` 2, the rule gives 5 for 10 searched variables, so the design has 3 x (k + 1) more Sobol rows: 21, 24 or 27 where A2 keeps 6, 7 or 8 variables. Each one that converges gets one more eps pair, a re-solve outside the 220 rows.
+- MEASURED in machine A's two whole-case searches of 220 of 4 Dec (`cs4_agents_220_1` and `cs4_rehearsal_1`, their ledgers read only):
+  - an init row took 4.5 s and 4.3 s on average (14 of 14 converged each time; the longest 8.9 s);
+  - an eps pair took 21.2 s and 21.8 s (58 of 58 converged; the longest 66.6 s).
+- So the design adds at most 27 x (4.5 + 21.8) s = 710 s, 11.8 min, counted as 12. This counts the extra rows on top, as if no row of the last phase were saved:
+  - a search that spends its budget gives up as many rows of the last phase, which cost more (the 86 densify rows of `cs4_agents_220_1` took 61.7 s on average, 30 of them converged), so it ends sooner;
+  - a search that ends before its budget (`cs4_rehearsal_1` ended at 166 rows) gets them on top.
+- NEW T: 249 + 12 = 261 min.
+- Oracle 3 (2 searched variables, `sobol_factor` 7 to 13: 18 more design rows) stays lower: its 218 with the caps and the waits, plus 18 x about 26 s (8 min), is about 226.
+
+**THE SET, each at least three times its need (147.3's form: A1's whole call inside a test's search stage):**
+- `RECORD_DEADLINE_MIN`: 3 x 261 = 783, so **785** (now 730; 750 at 147.3).
+- `WATCH_F1_MIN`: 3 x 85 = 255, so **255** (unchanged).
+- `STAGE_CAP_MIN['search']`: 3 x (36 + 261 + 85 + 37) = 1257, so **1260** (now 1080; 1225 at 147.3).
+- A test's search line `--deadline-min` (`TEST_SEARCH_DEADLINE_MIN`: the stage's cap plus the audit's reserve of 15): **1275** (now 1095; 1240 at 147.3).
+- In 98.5's form (A1's waits of 6 min in place of its call): 3 x (6 + 261 + 85 + 37) = 1167, so 1170 and 1185, with 785 and 255.
+
+**AT WORST, FOR THE STOP TIME'S AMENDMENT TO WEIGH (not in the set):** if all 27 extra design rows failed, each taking as long as the longest row of `cs4_agents_220_1` (91.2 s, a backbone row; a failed row gets no eps pair), they would add 41 min in place of 12, so T would be 290. The set above still holds that T, but at less than three times (785 is 2.7 times 290).
+
+**WHO CHANGES WHAT, ON THE STOP TIME'S AMENDMENT ONLY (as at 147.3):**
+- `RECORD_DEADLINE_MIN` is A-S1's: `record_check.py`, its docstring, and the fixture's literal in `test_record_check.py`. A-S1's dry and start scripts carry the number in their lines and check it against the build, so they move with it.
+- `STAGE_CAP_MIN['search']` is C-R's (`run_case.py`); the test line's number follows from it.
+- `WATCH_F1_MIN` stays.
+
 ## 153.2, items 3 to 6: TWO GUARDS OF THE INITIAL DESIGN RULE, BUILT, TESTED AND PUSHED AS `9c81cecc` ON THE SIDE BRANCH `sprint/a-s1-init-rule`, ON TOP OF 8d182221 (pushed by 06:09:24 UTC); NO BUILD TAKES THE SIDE BRANCH BEFORE THE ADVISING SESSION'S WORD, AFTER HAOCHEN'S ANSWER AT 07:00 UTC (Sat 5 Dec, written from 06:10 by the clock; the advising session's message read at about 05:56; amendment 153 read at the tip of `sprint/dec7`, eaeeda34; the code at 8d182221, on an export of b77c394a; no HYSYS, no model call)
 
 **THE RULING (153.2, items 1 and 2):** the rule is taken as prepared, at a half; two thirds is not. It enters a build only on Haochen's yes, because the initial design rule is part of the profile (amendment 77, 77.7, item 5).
@@ -3897,8 +3930,9 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12, 21:30, 21:58, 23:08, 23:22, 23:29, 23:36, 23:40, 23:53, 00:01 (Sat 5 Dec), 00:16, 00:35, 00:48, 00:59, 01:01, 01:31, 01:45, 01:53, 01:57, 02:19, 02:30, 03:02, 05:09, 05:29, 06:10 and 07:08; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12, 21:30, 21:58, 23:08, 23:22, 23:29, 23:36, 23:40, 23:53, 00:01 (Sat 5 Dec), 00:16, 00:35, 00:48, 00:59, 01:01, 01:31, 01:45, 01:53, 01:57, 02:19, 02:30, 03:02, 05:09, 05:29, 06:10, 07:08 and 07:13; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
+- **SINCE ABOUT 07:09 (amendment 155, `sprint/dec7` 2661e6cd, read): 155.4, ITEM 2'S COUNT IS DONE: rule 24's four numbers proposed as 1275, 1260, 255 and 785 (the section at the top); they change only on the stop time's amendment. NOW, IN THIS ORDER: `record_check`'s flag `--prompt-audit-read` (155.2, item 2, (a) to (f)), with its tests failing first and a BUILD REQUEST line; then the words of 155.3, item 3 (the module docstring of `run_search.py` and the help of `--try-of-record` say "the drill's crash trigger"). Items 6, 7 and 8 of `record_check` stay as built (155.3, item 3). Nothing of 155.7 before its own amendment; until then a front that A-S1 reports carries the count of its points with `within_epsilon` false (154.2, item 3).**
 - **SINCE ABOUT 07:03 (the advising session's message, after Haochen's yes of 07:02 UTC to the larger initial design; amendment 155, not yet read when this was written): THE SIDE BRANCH IS LAID ON THIS BRANCH AS `c59e8dde` AND `d06db7f3`, THE BUILD REQUEST (pushed by 07:08:27 UTC; 388 passed).** The advising session cuts the next build from it. NEXT, IN THIS ORDER: (1) count rule 24's four deadline numbers again on the build that holds the rule, and propose them in this note (155.4, item 2); (2) build `record_check`'s flag `--prompt-audit-read` (155.2, item 2, (a) to (f)); (3) change the words that 155.3, item 3 names. A later amendment names a few counts about the front in the run's summary (Haochen's answer to a sixth point, on what F1's status guarantees): nothing of it before that amendment names the fields. Haochen switches the account on machine A after the build is named; this block is kept current after each push. With the next change of `tests/optim/test_record_check.py`, its init2 test goes through `h.launcher()` (153.1, item 6).
 - **SINCE ABOUT 05:56 (the advising session's message; amendment 153, `sprint/dec7` eaeeda34): 153.2, ITEMS 3 TO 6 ARE DONE (the word came: the bullet above). The two guards are `9c81cecc` on the side branch `sprint/a-s1-init-rule`, on top of 8d182221 (pushed by 06:09:24 UTC; 388 passed); the section at the top.** The rule is taken at a half (two thirds is not). It enters a build only on Haochen's yes at 07:00 UTC and the advising session's word. ON A YES: lay the side branch's two commits (8d182221, `9c81cecc`) on `sprint/a-s1-launcher` by cherry-pick, write a BUILD REQUEST line, and count rule 24's four deadline numbers again on the build that holds them. ON A NO: the side branch stays as it is, and 4ce7c6ad alone enters the next build. With the next change of `tests/optim/test_record_check.py`, its init2 test goes through `h.launcher()` (153.1, item 6). A-S1 stopped by 06:50 UTC for the account switch at 07:00.
 - **SINCE ABOUT 05:07 (the advising session's message; amendment 152, `sprint/dec7` 8257ae56): 152.3 IS DONE (amendment 153 took it at a half: the bullet above). The initial design rule's change is proposed with its tables in the section at the top and prepared as `8d182221` on the side branch `sprint/a-s1-init-rule` (pushed by 05:28:03 UTC; 384 passed).** It enters a build only on the advising session's word, after it has read the table; Haochen is told at 07:00 UTC. Until that word every build keeps `INIT_RULE_MARGIN` 3. On the word: a build merges the side branch at `8d182221`, and A-S1 lays the same change on `sprint/a-s1-launcher` by cherry-pick before its next code change. If the word is two thirds, the side branch takes one more commit (`INIT_RULE_LOSS = Fraction(2, 3)` and its tests). Then the four deadline numbers of rule 24 are counted again on the build that holds the rule.
@@ -4575,6 +4609,13 @@ Working folder: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\a-s1-launc
 ## Decisions received
 
 This section was rewritten on 1 Dec, about 21:40, as amendment 5 ("Progress notes") asks: no quotation, no path outside the repository, nothing of a test. The entries of 2 Dec afternoon come first, newest first; the rest follows in the order received.
+
+**Amendment 155 (`sprint/dec7` 2661e6cd, 07:04) read at about 07:09 (Sat 5 Dec): Haochen's six answers of 07:02 UTC, and the orders that follow for A-S1.**
+- 155.4, item 2: the side branch laid on this branch with a BUILD REQUEST line (done: `c59e8dde`, `d06db7f3`), then rule 24's four numbers counted again on the build that holds the rule and proposed in this note (done: 1275, 1260, 255 and 785); the advising session names them in the stop time's amendment.
+- 155.2, item 2: `record_check` takes `--prompt-audit-read <N>:<sha256>`, as (a) to (f) say, with tests that fail first and a BUILD REQUEST line. A later build takes it.
+- 155.3, item 3: items 6, 7 and 8 of `record_check` stay as built; only the words change, in the module docstring of `run_search.py` and the help of `--try-of-record`.
+- 155.7: nothing is ordered yet; until its own amendment, a reported front carries the count of points with `within_epsilon` false (154.2, item 3).
+- 155.9: Haochen switches the account on machine A when the build with the rule is named.
 
 **Haochen's yes of 07:02 UTC to the larger initial design, and the advising session's message read at about 07:03 (Sat 5 Dec; it stands in amendment 155): the side branch enters the next build.**
 - First: lay 8d182221 and 9c81cecc on `sprint/a-s1-launcher`, run the tests, push with a BUILD REQUEST line, and say so in one line. Done as `c59e8dde` and `d06db7f3`.
