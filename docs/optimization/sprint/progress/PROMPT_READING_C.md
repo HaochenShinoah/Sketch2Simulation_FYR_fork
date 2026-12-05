@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 13 (items 1–12 done; 7 hints so far) · 2026-12-05 20:26:29 +00:00
+State: Reading 3 · commit 61ca97de · on item 14 (items 1–13 done; 7 hints so far) · 2026-12-05 20:26:46 +00:00
 
 # Prompt reading, machine C
 
@@ -839,6 +839,16 @@ Last commit that changed it: 3a8fd44f
 Read: CLASSES (lines 73–90), REPAIR_MENU (91–97), READER_SYSTEM (159–164) and FILLER_SYSTEM (479–488); the two texts are plain strings that put in no name. Lines 1–200 and 400–599 were read to find them.
 
 Looked at, not counted: both texts are general ("List every value printed on it ... Do not compute, convert or guess a value"; "give one value in the slot's unit with its source: 'answer' ..., 'drawing' ..., 'DEFAULT' ..., or 'llm' ..."; a tee's splits in the order of the slot's products). CLASSES (temperature, pressure, pressure drop, flow, composition, purity, stage count, feed stage, condenser type, property package, component name, duty, power, reflux, boil-up, other) and REPAIR_MENU (change_one_value, switch_spec_pair, reset_and_run, raise_cap_once, stop) are general lists with no value.
+
+Verdict: no hint found
+
+### Reading 3, item 13. VALUES_SYSTEM in sketch2sim\optim\spec_loop\web_values.py (changed since the last reading)
+
+Last commit that changed it: 9e77a9d8
+
+Read: VALUES_SYSTEM (lines 98–110), a plain string that puts in no name. Lines 1–160 were read to find it.
+
+Looked at, not counted: the text is a general rule for quoting values from saved pages ("Answer a slot only where a page prints the value of that slot's quantity for that kind of object, in the slot's unit", "Never convert a unit, compute, round or estimate"), with no process, species, value or example.
 
 Verdict: no hint found
 
