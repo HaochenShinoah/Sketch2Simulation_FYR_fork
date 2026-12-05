@@ -46,9 +46,9 @@ Optional (decoding)
     S2S_LLM_SEED                Default 42 (Chat Completions only); "" or
                                 "off" disables it.
     S2S_LLM_REASONING_EFFORT    Effort sent to reasoning-capable models
-                                (default "high"; the highest level the API
-                                offers is "max"; a model that rejects a level
-                                is retried one level lower, see llm.py; set ""
+                                (default "max", the highest level the API
+                                offers; a model that rejects a level is
+                                retried one level lower, see llm.py; set ""
                                 to send nothing).
     S2S_*_MAX_OUTPUT_TOKENS     Per-agent output caps (see below). A cap above
                                 the maximum of the model is clamped to the
@@ -173,20 +173,18 @@ def _env_optional_float(name: str, default: float | None) -> float | None:
 # ---------------------------------------------------------------------------
 # Models (OpenAI platform defaults; override per agent through the environment)
 # ---------------------------------------------------------------------------
-# Two models of the OpenAI API, both in its model list on 5 December 2026 (Haochen's
-# table of that day): GPT-6.2 Astra ("gpt-6.2-astra", the default of every agent
-# from 2 December, when it replaced "gpt-6-astra", to 5 December) for the sketch
-# readers and the harder code, and GPT-6.2 Sol ("gpt-6.2-sol") for the simpler code
-# agents and the description validator. Each of the four roles below can still be
-# given another model through the environment.
+# Every agent runs on GPT-6.2 Astra ("gpt-6.2-astra", in the model list of the
+# OpenAI API on 2 December 2026, when it replaced "gpt-6-astra" as the default);
+# the four roles below are kept so that a cheaper or different model can still
+# be assigned per role through the environment.
 # Interpretation layer (sketch + text; needs image input).
 DEFAULT_VISION_MODEL = "gpt-6.2-astra"
 # Code synthesis for the simpler agents (basis, instantiation).
-DEFAULT_CODE_MODEL = "gpt-6.2-sol"
+DEFAULT_CODE_MODEL = "gpt-6.2-astra"
 # Harder code reasoning (configuration, fixer).
 DEFAULT_REASONING_CODE_MODEL = "gpt-6.2-astra"
 # Auxiliary description validator (text only).
-DEFAULT_LIGHT_MODEL = "gpt-6.2-sol"
+DEFAULT_LIGHT_MODEL = "gpt-6.2-astra"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
 
 DESCRIPTOR_MODEL = _env_str("S2S_DESCRIPTOR_MODEL", DEFAULT_VISION_MODEL)
@@ -225,10 +223,9 @@ LLM_POLL_INTERVAL = _env_float("S2S_LLM_POLL_INTERVAL", 5.0)
 # ---------------------------------------------------------------------------
 LLM_TEMPERATURE: float | None = _env_optional_float("S2S_LLM_TEMPERATURE", 0.0)
 LLM_SEED: int | None = _env_optional_int("S2S_LLM_SEED", 42)
-# "high" since 5 December 2026 (Haochen's table; "max" before). The API's ladder
-# is none, minimal, low, medium, high, xhigh, max; llm.py steps down one level
-# when a model rejects a level.
-LLM_REASONING_EFFORT = _env_str("S2S_LLM_REASONING_EFFORT", "high") or None
+# "max" is the top of the API's ladder (none, minimal, low, medium, high,
+# xhigh, max); llm.py steps down one level when a model rejects a level.
+LLM_REASONING_EFFORT = _env_str("S2S_LLM_REASONING_EFFORT", "max") or None
 
 # Output caps. The original pipeline used num_predict=5000 for the code
 # agents. With a reasoning model at effort "max" the cap also covers the

@@ -46,10 +46,8 @@ and no pytest. Under pytest a call without an injected fake ``ctx.call`` raises
 ``LiveCallRefused`` before any network use. Without ``ctx.live`` and the flag the fallback
 is taken with the reason ``llm_disabled`` and nothing is called.
 
-The model is the harness's own, one id for every agent (``OPTIM_MODEL``, which
-``configured_model`` returns; Haochen's table of 5 December 2026, amendment 185, in place of
-amendment 6's rule that the harness names no model of its own). The fork's roles may name
-other ids, and no environment variable sets this one. Images are passed on only for the
+The model is the one that the fork's configuration already uses (``configured_model``);
+the harness names no model of its own (amendment 6). Images are passed on only for the
 agent ``reader`` (the reader call of B-S1's value agent), and for the agent ``builder`` when
 the call's context carries ``book`` = ``"open"`` (an open-book run, RULES.md rule 23);
 every other agent refuses an image (RULES.md rule 16). The call record names the book.
@@ -116,12 +114,6 @@ MAX_TRIES = 3
 DEFAULT_EFFORT = "high"  # DEFAULT (brief B-S2 section 7; fixed at L0)
 DEFAULT_MAX_OUTPUT_TOKENS = 32000  # DEFAULT (brief B-S2 section 5)
 DEFAULT_DEADLINE_S = 600.0  # DEFAULT (brief B-S2 section 5: 600 s per try)
-
-OPTIM_MODEL = "gpt-6.2-astra"
-"""The one model of every agent of the harness (Haochen's table of 5 December 2026, amendment
-185). Three of the fork's roles moved to ``gpt-6.2-sol`` with that table; our agents did not,
-so the harness names its model itself and reads it from no setting of the fork and from no
-environment variable."""
 
 LIVE_ENV = "S2S_OPTIM_LIVE_LLM"
 """The environment flag a live call needs besides ``AgentContext.live``."""
@@ -277,8 +269,8 @@ class LiveCallRefused(RuntimeError):
 
 
 class PinMismatch(RuntimeError):
-    """A call does not keep the folder's pin, or a live call names another model than the
-    harness's (``OPTIM_MODEL``)."""
+    """A call does not keep the folder's pin, or names another model than the
+    fork's configuration."""
 
 
 class HarnessError(ValueError):
@@ -290,8 +282,7 @@ class HarnessError(ValueError):
 class PinEntry:
     """What an agent's calls are pinned to: effort, output cap and deadline per try.
 
-    The model is not part of it: it is the harness's one model for every agent
-    (``OPTIM_MODEL``, which ``configured_model`` returns)."""
+    The model is not part of it: it is the fork's configuration's (``configured_model``)."""
 
     effort: str
     max_output_tokens: int
@@ -329,11 +320,18 @@ def pin_entry_for(agent: str) -> PinEntry:
 
 
 def configured_model() -> str:
-    """The one model id of our agents: ``OPTIM_MODEL``. The harness names it itself
-    (amendment 185); the fork's roles (``config.model_table()``) may name other ids, and
-    this function reads none of them. Its name stays for its callers (``live_check`` and
-    the seam of ``record_check``)."""
-    return OPTIM_MODEL
+    """The one model id that the fork's configuration uses for its language-model roles
+    (``config.model_table()`` without the embeddings). Several ids: ``PinMismatch``,
+    because the pin would then be a choice nobody made."""
+    table = {role: model for role, model in config.model_table().items() if role != "embeddings"}
+    ids = sorted({model for model in table.values() if model})
+    if len(ids) != 1:
+        raise PinMismatch(
+            "the fork's configuration does not name one model for its roles "
+            f"({', '.join(f'{role}={model}' for role, model in sorted(table.items()))}); "
+            "the pin needs one: ask Haochen"
+        )
+    return ids[0]
 
 
 @dataclass(frozen=True)
@@ -341,7 +339,7 @@ class AgentContext:
     """Where an agent logs and how it may call the model.
 
     ``model``, ``effort``, ``max_output_tokens`` and ``deadline_s`` left at ``None`` take
-    the harness's model (``OPTIM_MODEL``) and the agent's own ``AGENT_PIN`` entry, so one
+    the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
     context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests.
     ``book`` is ``"open"`` only in an open-book run (``STRUCTURE.md`` section 9): then,
     and only then, the ``builder`` may send the drawing as an image.
@@ -379,13 +377,16 @@ class AgentContext:
             model = configured_model()
             if self.model is not None and self.model != model:
                 raise PinMismatch(
-                    f"{agent}: a live call names the model {self.model!r}; the harness "
-                    f"pins {model!r} (OPTIM_MODEL), and no stream names another model"
+                    f"{agent}: a live call names the model {self.model!r}; the fork's "
+                    f"configuration uses {model!r}, and no stream names another model"
                 )
         elif self.model is not None:
             model = self.model
         else:
-            model = configured_model()
+            try:
+                model = configured_model()
+            except PinMismatch:
+                model = config.DEFAULT_REASONING_CODE_MODEL
         return {
             "model": model,
             "effort": self.effort if self.effort is not None else entry.effort,
@@ -1690,7 +1691,6 @@ __all__ = [
     "LiveCallRefused",
     "MAX_TRIES",
     "OPEN_BOOK_IMAGE_AGENTS",
-    "OPTIM_MODEL",
     "PIN_FILE",
     "PIN_KEYS",
     "PIN_NOT_KEPT",

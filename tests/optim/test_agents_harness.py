@@ -372,11 +372,13 @@ def test_with_both_live_switches_the_call_goes_to_llm_complete(log_dir, monkeypa
     refusal, which the harness logs as a failed try)."""
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(h.LIVE_ENV, "1")
-    fork_table_of_two_ids(monkeypatch)
+    for name in ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
+                 "INSTANTIATION_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL"):
+        monkeypatch.setattr(config, name, "configured-model")
     out = call(AgentContext(log_dir=log_dir, live=True))
     assert out.fallback_reason == "llm_error"
     got = lines(log_dir)
-    assert all(x["live"] is True and x["requested_model"] == h.OPTIM_MODEL for x in got)
+    assert all(x["live"] is True and x["requested_model"] == "configured-model" for x in got)
     assert all("live LLM call in a test" in x["validation_errors"][0] for x in got)
     assert h.read_pin(log_dir)["agents"]["A2"]["live"] is True
 
@@ -384,34 +386,21 @@ def test_with_both_live_switches_the_call_goes_to_llm_complete(log_dir, monkeypa
 def test_a_live_call_naming_another_model_is_refused(log_dir, monkeypatch):
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(h.LIVE_ENV, "1")
-    fork_table_of_two_ids(monkeypatch)
+    for name in ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
+                 "INSTANTIATION_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL"):
+        monkeypatch.setattr(config, name, "configured-model")
     with pytest.raises(PinMismatch, match="no stream names another model"):
         call(AgentContext(log_dir=log_dir, live=True, model="another-model"))
-    # an id of the fork's table is another model too
-    with pytest.raises(PinMismatch, match="no stream names another model"):
-        call(AgentContext(log_dir=log_dir, live=True, model="fork-model-2"))
 
 
-def fork_table_of_two_ids(monkeypatch):
-    """The fork's seven roles on two ids, as in Haochen's table of 5 December 2026 (amendment
-    185): four on one id, three on another."""
-    for name in ("DESCRIPTOR_MODEL", "EXTRACTOR_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL"):
-        monkeypatch.setattr(config, name, "fork-model-1")
-    for name in ("DESCRIPTION_VALIDATOR_MODEL", "BASIS_MODEL", "INSTANTIATION_MODEL"):
-        monkeypatch.setattr(config, name, "fork-model-2")
-
-
-def test_configured_model_is_optim_model_under_a_table_of_two_ids(monkeypatch):
-    """Our agents keep the harness's one model when the fork's roles name two ids (amendment
-    185): ``configured_model`` returns ``OPTIM_MODEL`` and reads no setting of the fork."""
-    fork_table_of_two_ids(monkeypatch)
-    assert len({m for role, m in config.model_table().items() if role != "embeddings"}) == 2
-    assert h.configured_model() == "gpt-6.2-astra"
-    assert h.OPTIM_MODEL == "gpt-6.2-astra"
-    # nor does a table of one other id move it (the old rule returned that id)
-    for name in ("DESCRIPTION_VALIDATOR_MODEL", "BASIS_MODEL", "INSTANTIATION_MODEL"):
-        monkeypatch.setattr(config, name, "fork-model-1")
-    assert h.configured_model() == h.OPTIM_MODEL
+def test_the_configured_model_must_be_one(monkeypatch):
+    for name in ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
+                 "INSTANTIATION_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL"):
+        monkeypatch.setattr(config, name, "m1")
+    assert h.configured_model() == "m1"
+    monkeypatch.setattr(config, "FIXER_MODEL", "m2")
+    with pytest.raises(PinMismatch, match="one model"):
+        h.configured_model()
 
 
 def test_only_the_reader_call_may_send_an_image(log_dir):
@@ -597,6 +586,8 @@ def test_the_guard_blocks_the_model_layer():
 REAL_COMPLETE = llm.complete  # the fork's own, taken at import (the guard replaces it in each test)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LAYER = ("_invoke_with_param_fallback", "_wait_for_background_response")
+CONFIGURED = ("DESCRIPTOR_MODEL", "DESCRIPTION_VALIDATOR_MODEL", "EXTRACTOR_MODEL", "BASIS_MODEL",
+              "INSTANTIATION_MODEL", "CONFIGURATION_MODEL", "FIXER_MODEL")
 RESPONSE = SimpleNamespace(model="model-z-2026-01-01", id="resp_1")
 TOO_BIG = {"choice": "left", "size": 20.0, "note": None}
 
@@ -610,11 +601,11 @@ def _layer_left_as_found(monkeypatch):
 
 
 def as_live(monkeypatch, complete=None):
-    """Both live switches, as outside pytest, under a fork table of two ids;
-    ``complete`` stands in for ``llm.complete``."""
+    """Both live switches, as outside pytest; ``complete`` stands in for ``llm.complete``."""
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.setenv(h.LIVE_ENV, "1")
-    fork_table_of_two_ids(monkeypatch)
+    for name in CONFIGURED:
+        monkeypatch.setattr(config, name, "configured-model")
     if complete is not None:
         monkeypatch.setattr(llm, "complete", complete)
 
