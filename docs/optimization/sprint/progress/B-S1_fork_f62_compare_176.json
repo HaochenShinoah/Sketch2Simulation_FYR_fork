@@ -1,0 +1,259 @@
+{
+ "format": "b-s1-fork-compare-176-1",
+ "order": "amendment 176, 176.4, item 5 (for P1)",
+ "machine": "B",
+ "compared_utc": "2026-12-05T12:26:06Z",
+ "folder_machine_b": "runs\\new_<token 40>_try_f62_20261203T2159Z\\fork",
+ "list_r_s1": "docs/optimization/sprint/progress/R-S1_fork62_20261202T200722Z_sha256.json at origin/sprint/r-s1-steps 25c283aa (its fork/ entries; the list holds names and SHA-256 values, no sizes)",
+ "list_r_s1_file_sha256": "cac3c7d689cf2dc09c8295812e65a0ec641090745362c99d0e7796d6f03199bd",
+ "names": "every token of the audit's list in a name is written <token N>, as the audit prints it (its token list's SHA-256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622)",
+ "sizes": "R-S1's list gives no sizes: each size here is machine B's; a file whose SHA-256 equals its entry holds the same bytes, so the same size",
+ "r_s1_entries_outside_the_fork_folder": [
+  "command.jsonl",
+  "spec_loop_log.jsonl"
+ ],
+ "r_s1_entries_outside_the_fork_folder_note": "not compared: outside the fork folder that 176.4, item 5 names",
+ "counts": {
+  "machine_b_files": 39,
+  "r_s1_fork_entries": 39,
+  "names_equal": true,
+  "sha256_equal": 39,
+  "all_equal": true
+ },
+ "files": {
+  "fork/fork_input.json": {
+   "bytes_machine_b": 804,
+   "sha256_machine_b": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+   "sha256_r_s1_list": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+   "equal": true
+  },
+  "fork/logs/basis_prompt_debug.txt": {
+   "bytes_machine_b": 9628,
+   "sha256_machine_b": "d21ed56efaae4122ddb4269483631e4b69306e2d0c034846ec389233ce4db725",
+   "sha256_r_s1_list": "d21ed56efaae4122ddb4269483631e4b69306e2d0c034846ec389233ce4db725",
+   "equal": true
+  },
+  "fork/logs/executor_run_20261202_202853.log": {
+   "bytes_machine_b": 552,
+   "sha256_machine_b": "bc6d3e8be9a8116e80d358d766af582bafa071d527b02748d326511d20986567",
+   "sha256_r_s1_list": "bc6d3e8be9a8116e80d358d766af582bafa071d527b02748d326511d20986567",
+   "equal": true
+  },
+  "fork/logs/executor_run_20261202_203129.log": {
+   "bytes_machine_b": 1790,
+   "sha256_machine_b": "a5be625becfbe5b319594619ae38c024f6afb92056af201db0822fa0ddae8b00",
+   "sha256_r_s1_list": "a5be625becfbe5b319594619ae38c024f6afb92056af201db0822fa0ddae8b00",
+   "equal": true
+  },
+  "fork/logs/executor_run_20261202_203753.log": {
+   "bytes_machine_b": 8249,
+   "sha256_machine_b": "c8ffdab33ff15fe148510cc769be345413b7c0c7b19bd69f3a0a522d4337f669",
+   "sha256_r_s1_list": "c8ffdab33ff15fe148510cc769be345413b7c0c7b19bd69f3a0a522d4337f669",
+   "equal": true
+  },
+  "fork/logs/llm_calls.jsonl": {
+   "bytes_machine_b": 3963,
+   "sha256_machine_b": "f20e8c845a04491695c50334e3f27ac98d94e31f0da48798fbb9cfa3b32ff1ae",
+   "sha256_r_s1_list": "f20e8c845a04491695c50334e3f27ac98d94e31f0da48798fbb9cfa3b32ff1ae",
+   "equal": true
+  },
+  "fork/logs/runtime_fixed_code.py": {
+   "bytes_machine_b": 36587,
+   "sha256_machine_b": "d2f167949f9c70a2268c5e915305826877f4ab31363b784b11265761621bacbb",
+   "sha256_r_s1_list": "d2f167949f9c70a2268c5e915305826877f4ab31363b784b11265761621bacbb",
+   "equal": true
+  },
+  "fork/logs/step0_run_config.json": {
+   "bytes_machine_b": 1374,
+   "sha256_machine_b": "f5bdbbae4a6892c8c387884d8c2c4884ac3c8848d87ab24aeeb8bf9702878e95",
+   "sha256_r_s1_list": "f5bdbbae4a6892c8c387884d8c2c4884ac3c8848d87ab24aeeb8bf9702878e95",
+   "equal": true
+  },
+  "fork/logs/step1_descriptor_result.txt": {
+   "bytes_machine_b": 3765,
+   "sha256_machine_b": "ee34bb311d15b8762bdab16ec104b56d4fc7529639fe5597ba84d4492f060d01",
+   "sha256_r_s1_list": "ee34bb311d15b8762bdab16ec104b56d4fc7529639fe5597ba84d4492f060d01",
+   "equal": true
+  },
+  "fork/logs/step2_description_validation.json": {
+   "bytes_machine_b": 1996,
+   "sha256_machine_b": "f1ae8414cf03f0556623dad5cac496ea23876db34fcb5cb8cdac8694dc51857c",
+   "sha256_r_s1_list": "f1ae8414cf03f0556623dad5cac496ea23876db34fcb5cb8cdac8694dc51857c",
+   "equal": true
+  },
+  "fork/logs/step3_extraction.json": {
+   "bytes_machine_b": 8200,
+   "sha256_machine_b": "201ce68a847ee063780c12b8fae7391a8254eeee88139ed710cffda97308039a",
+   "sha256_r_s1_list": "201ce68a847ee063780c12b8fae7391a8254eeee88139ed710cffda97308039a",
+   "equal": true
+  },
+  "fork/logs/step4A_mixing_points_normalized.json": {
+   "bytes_machine_b": 8533,
+   "sha256_machine_b": "263f08299b8b697908e4931cc8970c76c3964434f792813f173be2a7b37c09b6",
+   "sha256_r_s1_list": "263f08299b8b697908e4931cc8970c76c3964434f792813f173be2a7b37c09b6",
+   "equal": true
+  },
+  "fork/logs/step4B_coupled_structure.json": {
+   "bytes_machine_b": 7290,
+   "sha256_machine_b": "955ed971823f8e4d0291507e9ed4487ed6d11f991cd8e96067fa04967004c29d",
+   "sha256_r_s1_list": "955ed971823f8e4d0291507e9ed4487ed6d11f991cd8e96067fa04967004c29d",
+   "equal": true
+  },
+  "fork/logs/step4B_removed_streams.json": {
+   "bytes_machine_b": 163,
+   "sha256_machine_b": "0ae68abf3c3c29fc22c3efa6b327c30ca0948cfd571d5b4a36691411843e299e",
+   "sha256_r_s1_list": "0ae68abf3c3c29fc22c3efa6b327c30ca0948cfd571d5b4a36691411843e299e",
+   "equal": true
+  },
+  "fork/logs/step4C_splitting_points_normalized.json": {
+   "bytes_machine_b": 8339,
+   "sha256_machine_b": "efcca85d19bbbdbca8c90f54fefe56ca9c3c55455d32536a38cf90d5704e71b7",
+   "sha256_r_s1_list": "efcca85d19bbbdbca8c90f54fefe56ca9c3c55455d32536a38cf90d5704e71b7",
+   "equal": true
+  },
+  "fork/logs/step5_basis_latest_code.py": {
+   "bytes_machine_b": 31350,
+   "sha256_machine_b": "d30b57d7e82a924c3f10f1ddf227be7c5bd21b125fdd157cabc6caddd237975d",
+   "sha256_r_s1_list": "d30b57d7e82a924c3f10f1ddf227be7c5bd21b125fdd157cabc6caddd237975d",
+   "equal": true
+  },
+  "fork/logs/step5_basis_prompt_debug.txt": {
+   "bytes_machine_b": 9581,
+   "sha256_machine_b": "d818ba378d45bb00f9943ed43f2e9871678f569cfd5018b7a1e8440e252b99ac",
+   "sha256_r_s1_list": "d818ba378d45bb00f9943ed43f2e9871678f569cfd5018b7a1e8440e252b99ac",
+   "equal": true
+  },
+  "fork/logs/step5_basis_raw_output.txt": {
+   "bytes_machine_b": 4178,
+   "sha256_machine_b": "99bbc166003bbdf4616b8560f81ee102b60152ffe14930d5e93de0c2548b71e4",
+   "sha256_r_s1_list": "99bbc166003bbdf4616b8560f81ee102b60152ffe14930d5e93de0c2548b71e4",
+   "equal": true
+  },
+  "fork/logs/step6_instantiation_latest_code.py": {
+   "bytes_machine_b": 33751,
+   "sha256_machine_b": "ac65eb853cc194dfbb4d7cff776b36b6a068e473e350d6b218a7199cdbf35eed",
+   "sha256_r_s1_list": "ac65eb853cc194dfbb4d7cff776b36b6a068e473e350d6b218a7199cdbf35eed",
+   "equal": true
+  },
+  "fork/logs/step6_instantiation_prompt_debug.txt": {
+   "bytes_machine_b": 61875,
+   "sha256_machine_b": "52f74d286e56e2487b991680ae24f25dbb689379bf1a4463a4c079ee5183d8fa",
+   "sha256_r_s1_list": "52f74d286e56e2487b991680ae24f25dbb689379bf1a4463a4c079ee5183d8fa",
+   "equal": true
+  },
+  "fork/logs/step6_instantiation_raw_output.txt": {
+   "bytes_machine_b": 2909,
+   "sha256_machine_b": "e19b28659aaa9612b8abb461df348552891ccdabcb384f258f8f218aee26a64b",
+   "sha256_r_s1_list": "e19b28659aaa9612b8abb461df348552891ccdabcb384f258f8f218aee26a64b",
+   "equal": true
+  },
+  "fork/logs/step7_unit_view.json": {
+   "bytes_machine_b": 14780,
+   "sha256_machine_b": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+   "sha256_r_s1_list": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+   "equal": true
+  },
+  "fork/logs/step8_configuration_latest_code.py": {
+   "bytes_machine_b": 36864,
+   "sha256_machine_b": "2360574e1399b700f08bffe9e3eedfbea14505457246cb3bcde728350ea49a7d",
+   "sha256_r_s1_list": "2360574e1399b700f08bffe9e3eedfbea14505457246cb3bcde728350ea49a7d",
+   "equal": true
+  },
+  "fork/logs/step8_configuration_prompt_debug.txt": {
+   "bytes_machine_b": 76159,
+   "sha256_machine_b": "392182efb93ced27c1443c16fa0960c76e1dc30aaf95e7dd21c9a2477610bd20",
+   "sha256_r_s1_list": "392182efb93ced27c1443c16fa0960c76e1dc30aaf95e7dd21c9a2477610bd20",
+   "equal": true
+  },
+  "fork/logs/step8_configuration_raw_output.txt": {
+   "bytes_machine_b": 3291,
+   "sha256_machine_b": "eab4ed7c9f92ed2738abf68adb4ba6b8f5229c97b9db83cee68eac1bc3e8a02f",
+   "sha256_r_s1_list": "eab4ed7c9f92ed2738abf68adb4ba6b8f5229c97b9db83cee68eac1bc3e8a02f",
+   "equal": true
+  },
+  "fork/logs/step9_executor_stderr.txt": {
+   "bytes_machine_b": 810,
+   "sha256_machine_b": "a79555ba5f5638ffa468846df7c30977c147900684c35e92f5053a8be9012728",
+   "sha256_r_s1_list": "a79555ba5f5638ffa468846df7c30977c147900684c35e92f5053a8be9012728",
+   "equal": true
+  },
+  "fork/logs/step9_executor_summary.txt": {
+   "bytes_machine_b": 310,
+   "sha256_machine_b": "8a41d072bb23e43611bf5f578262594ff5b02264eef929ee3f35098add4de345",
+   "sha256_r_s1_list": "8a41d072bb23e43611bf5f578262594ff5b02264eef929ee3f35098add4de345",
+   "equal": true
+  },
+  "fork/logs/step9_latest_executor_run_file_used.txt": {
+   "bytes_machine_b": 115,
+   "sha256_machine_b": "91733f758517493450c07bdb98789f3c77fa79d1eaabef60911afba960ecb75c",
+   "sha256_r_s1_list": "91733f758517493450c07bdb98789f3c77fa79d1eaabef60911afba960ecb75c",
+   "equal": true
+  },
+  "fork/logs/step9_runtime_issues_for_fixer.txt": {
+   "bytes_machine_b": 3000,
+   "sha256_machine_b": "a170232df30b5f6846915cbe58348e78dbb3df2ece0e2ac1a66a44b5803fd460",
+   "sha256_r_s1_list": "a170232df30b5f6846915cbe58348e78dbb3df2ece0e2ac1a66a44b5803fd460",
+   "equal": true
+  },
+  "fork/logs/step9_topology.json": {
+   "bytes_machine_b": 4064,
+   "sha256_machine_b": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+   "sha256_r_s1_list": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+   "equal": true
+  },
+  "fork/outputs/<token 118>_<token 42>.hsc": {
+   "bytes_machine_b": 385678,
+   "sha256_machine_b": "fbecf7fce4409321b9118dceffa4c33613feeb256f8801ce120433c91268b6a2",
+   "sha256_r_s1_list": "fbecf7fce4409321b9118dceffa4c33613feeb256f8801ce120433c91268b6a2",
+   "equal": true
+  },
+  "fork/outputs/<token 118>_<token 42>_attempt3.hsc": {
+   "bytes_machine_b": 385678,
+   "sha256_machine_b": "fbecf7fce4409321b9118dceffa4c33613feeb256f8801ce120433c91268b6a2",
+   "sha256_r_s1_list": "fbecf7fce4409321b9118dceffa4c33613feeb256f8801ce120433c91268b6a2",
+   "equal": true
+  },
+  "fork/outputs/<token 118>_<token 42>_attempt3_topology.json": {
+   "bytes_machine_b": 4064,
+   "sha256_machine_b": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+   "sha256_r_s1_list": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75",
+   "equal": true
+  },
+  "fork/outputs/hysys_basis_20261202_202737.py": {
+   "bytes_machine_b": 31350,
+   "sha256_machine_b": "d30b57d7e82a924c3f10f1ddf227be7c5bd21b125fdd157cabc6caddd237975d",
+   "sha256_r_s1_list": "d30b57d7e82a924c3f10f1ddf227be7c5bd21b125fdd157cabc6caddd237975d",
+   "equal": true
+  },
+  "fork/outputs/hysys_combined_latest.py": {
+   "bytes_machine_b": 36589,
+   "sha256_machine_b": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+   "sha256_r_s1_list": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+   "equal": true
+  },
+  "fork/outputs/hysys_configuration_20261202_202852.py": {
+   "bytes_machine_b": 36864,
+   "sha256_machine_b": "2360574e1399b700f08bffe9e3eedfbea14505457246cb3bcde728350ea49a7d",
+   "sha256_r_s1_list": "2360574e1399b700f08bffe9e3eedfbea14505457246cb3bcde728350ea49a7d",
+   "equal": true
+  },
+  "fork/outputs/hysys_configuration_20261202_202852_fixed.py": {
+   "bytes_machine_b": 36438,
+   "sha256_machine_b": "b08821e82bf06e2a08ccdebbac0918c18355cfbeba23162225a2526f7d575946",
+   "sha256_r_s1_list": "b08821e82bf06e2a08ccdebbac0918c18355cfbeba23162225a2526f7d575946",
+   "equal": true
+  },
+  "fork/outputs/hysys_configuration_20261202_202852_fixed_fixed.py": {
+   "bytes_machine_b": 36587,
+   "sha256_machine_b": "d2f167949f9c70a2268c5e915305826877f4ab31363b784b11265761621bacbb",
+   "sha256_r_s1_list": "d2f167949f9c70a2268c5e915305826877f4ab31363b784b11265761621bacbb",
+   "equal": true
+  },
+  "fork/outputs/hysys_instantiation_20261202_202812.py": {
+   "bytes_machine_b": 33751,
+   "sha256_machine_b": "ac65eb853cc194dfbb4d7cff776b36b6a068e473e350d6b218a7199cdbf35eed",
+   "sha256_r_s1_list": "ac65eb853cc194dfbb4d7cff776b36b6a068e473e350d6b218a7199cdbf35eed",
+   "equal": true
+  }
+ }
+}

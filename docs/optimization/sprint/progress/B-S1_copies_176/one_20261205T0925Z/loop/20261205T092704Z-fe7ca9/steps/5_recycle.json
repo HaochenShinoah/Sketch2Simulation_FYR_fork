@@ -1,0 +1,92 @@
+{
+  "step": "recycle",
+  "n": 5,
+  "round": 0,
+  "params": {
+    "recycle": "RCY-3"
+  },
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    189,
+    190
+  ],
+  "result": {
+    "step": "recycle",
+    "mode": "close",
+    "params": {
+      "recycle": "RCY-3"
+    },
+    "result": {
+      "recycle": "RCY-3",
+      "hysys_name": "RCY-3",
+      "state": "converged",
+      "code": 1,
+      "is_ignored": false,
+      "iterations": 6,
+      "max_iterations": 30,
+      "settings_before": {
+        "max_iterations": 10.0,
+        "flow": 10.0,
+        "temperature": 10.0,
+        "pressure": 10.0,
+        "composition": 10.0,
+        "enthalpy": 10.0,
+        "vapour_fraction": 10.0
+      },
+      "settings_written": {
+        "max_iterations": 30.0
+      },
+      "columns_converged": {
+        "Benzene column": true
+      },
+      "columns": {
+        "Benzene column": {
+          "converged": true,
+          "runs": 0,
+          "idle_after_run": null,
+          "run_deadline_s": null
+        }
+      },
+      "others": {
+        "RCY-1": "converged",
+        "RCY-2": "ignored"
+      },
+      "start": {
+        "is_ignored": true,
+        "code": 2,
+        "state": "ignored"
+      },
+      "release": {
+        "seconds": 0.791,
+        "settle_reads": 1
+      },
+      "idle": {
+        "seconds": 0.002,
+        "settle_reads": 1
+      }
+    },
+    "ok": true,
+    "seconds": 0.900644,
+    "error": null,
+    "release_deadline": {
+      "seconds": 300.0,
+      "call_s": 300.0,
+      "close_s": 1260.0,
+      "waits": 3,
+      "runs": 1,
+      "read_back_s": 60.0,
+      "per_pass_s": 10.0,
+      "cap": 30.0,
+      "pass_s": null,
+      "columns": 1,
+      "rule": "recycle_step.recycle_release_deadline",
+      "door_s": 240.0,
+      "in_effect_s": 300.0,
+      "applied": true
+    }
+  },
+  "ok": true,
+  "seconds": 0.903,
+  "error": null
+}

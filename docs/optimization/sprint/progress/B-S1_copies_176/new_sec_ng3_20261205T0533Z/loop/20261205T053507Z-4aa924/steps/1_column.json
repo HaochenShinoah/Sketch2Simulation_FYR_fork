@@ -1,0 +1,191 @@
+{
+  "step": "column",
+  "n": 1,
+  "round": 0,
+  "params": {
+    "start_pair": [
+      "reflux_ratio",
+      "distillate_rate"
+    ],
+    "final_pair": [
+      "purity",
+      "reflux_ratio"
+    ],
+    "start_goals": {
+      "reflux_ratio": 1.4120956666832305,
+      "distillate_rate": 107.45762102818375
+    },
+    "iteration_cap": 1000,
+    "condenser_temperature_C": 90.0
+  },
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    31,
+    123
+  ],
+  "result": {
+    "converged": true,
+    "degrees_of_freedom": 0,
+    "active": [
+      "Distillate Rate",
+      "Benzene Purity",
+      "Condenser Temperature"
+    ],
+    "errors": {
+      "Distillate Rate": -4.001656173671118e-08,
+      "Benzene Purity": 1.6242527579816644e-05,
+      "Condenser Temperature": 3.9227892625604e-07
+    },
+    "products_known": {
+      "Net column bottoms": true,
+      "Reflux-drum gas contribution to common fuel-gas outlet 16": true,
+      "Pump discharge product branch to benzene cooler": true
+    },
+    "active_pair": [
+      "purity",
+      "distillate_rate"
+    ],
+    "final_pair_active": true,
+    "purity_goal": 0.8365358742249578,
+    "purity_goal_is_sheet": false,
+    "runs": 25,
+    "ramp": {
+      "from": 0.8365358742249578,
+      "from_source": "specification",
+      "read": 0.8365358742249578,
+      "stream_fraction": 0.8365358742249578,
+      "read_while_active": false,
+      "target": 0.996,
+      "steps": 4,
+      "goals": [
+        0.9353480185057058,
+        0.974429382035231,
+        0.9898865202892834,
+        0.996
+      ],
+      "done": 0,
+      "reached": 0.8365358742249578,
+      "halvings": 3,
+      "halved": [
+        {
+          "failed_at": 0.9353480185057058,
+          "step": 0.5
+        },
+        {
+          "failed_at": 0.8971978617217082,
+          "step": 0.25
+        },
+        {
+          "failed_at": 0.870367975941645,
+          "step": 0.125
+        }
+      ],
+      "failed_at": 0.8544315092983779,
+      "left_on": 0.8365358742249578,
+      "set_back": true,
+      "left_converged": true
+    },
+    "pairs_tried": [
+      {
+        "pair": [
+          "purity",
+          "reflux_ratio"
+        ],
+        "ramp": {
+          "from": 0.8368512608020015,
+          "from_source": "specification",
+          "read": 0.8368512608020015,
+          "stream_fraction": 0.8368512608020015,
+          "read_while_active": false,
+          "target": 0.996,
+          "steps": 4,
+          "goals": [
+            0.9354415954081288,
+            0.9744540618337867,
+            0.9898914020425752,
+            0.996
+          ],
+          "done": 5,
+          "reached": 0.9943369996160342,
+          "halvings": 3,
+          "halved": [
+            {
+              "failed_at": 0.996,
+              "step": 0.5
+            },
+            {
+              "failed_at": 0.996,
+              "step": 0.25
+            },
+            {
+              "failed_at": 0.9949566660722394,
+              "step": 0.125
+            }
+          ],
+          "position": 3.625,
+          "failed_at": 0.9949566660722394,
+          "left_on": 0.9943369996160342,
+          "set_back": true,
+          "left_converged": true
+        },
+        "start_set_back": {
+          "took": true,
+          "converged": true,
+          "run": true
+        }
+      },
+      {
+        "pair": [
+          "purity",
+          "distillate_rate"
+        ],
+        "ramp": {
+          "from": 0.8365358742249578,
+          "from_source": "specification",
+          "read": 0.8365358742249578,
+          "stream_fraction": 0.8365358742249578,
+          "read_while_active": false,
+          "target": 0.996,
+          "steps": 4,
+          "goals": [
+            0.9353480185057058,
+            0.974429382035231,
+            0.9898865202892834,
+            0.996
+          ],
+          "done": 0,
+          "reached": 0.8365358742249578,
+          "halvings": 3,
+          "halved": [
+            {
+              "failed_at": 0.9353480185057058,
+              "step": 0.5
+            },
+            {
+              "failed_at": 0.8971978617217082,
+              "step": 0.25
+            },
+            {
+              "failed_at": 0.870367975941645,
+              "step": 0.125
+            }
+          ],
+          "failed_at": 0.8544315092983779,
+          "left_on": 0.8365358742249578,
+          "set_back": true,
+          "left_converged": true
+        }
+      }
+    ]
+  },
+  "ok": false,
+  "seconds": 49.377,
+  "error": {
+    "class": "stop",
+    "code": "purity_ramp_stopped",
+    "problems": [
+      "on the pair purity+reflux_ratio: the switch at the purity read (0.836851) converged, and 5 steps, to 3.625 of 4 planned steps to the sheet's purity (0.996); the step was halved 3 of 3 times (after 0.996, 0.996, 0.994957); the step to 0.994957 did not converge; the column stands on the purity goal 0.994337, set back and run once more: converged True; set back on the start pair and run: converged True; then on the pair purity+distillate_rate: the switch at the purity read (0.836536) converged, and 0 steps, to 0 of 4 planned steps to the sheet's purity (0.996); the step was halved 3 of 3 times (after 0.935348, 0.897198, 0.870368); the step to 0.854432 did not converge; the column stands on the purity goal 0.836536, set back and run once more: converged True"
+    ]
+  }
+}
