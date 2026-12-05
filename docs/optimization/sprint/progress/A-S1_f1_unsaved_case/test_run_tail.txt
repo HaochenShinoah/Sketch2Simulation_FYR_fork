@@ -1,65 +1,274 @@
-A-S1: B-S1'S REQUEST (10), F1'S SET-ASIDE OF A VERIFY WHOSE CASE WAS NOT WRITTEN, AS A PATCH
-DOCUMENT, NOT BUILT (the advising session's message of 16:52 UTC, Sat 5 Dec 2026, item (2)).
-The last lines of each test run.
+A-S1: F1'S SET-ASIDE OF A VERIFY WHOSE CASE WAS NOT WRITTEN, IN ITS FINAL FORM (amendment 180,
+180.5, item 1: variant 1 of 3e0dd32 with the three additions (a), (b) and (c); Sat 5 Dec 2026),
+BUILT AS `48ad5c9e` ON sprint/a-s1-launcher, commit (a) of the advising session's order of about
+19:10 UTC, on Haochen's word of 19:04 UTC (the page's point 10, "save fix yes": the 8 changed
+lines of pareto_verification.py, the new reason in F1's rule and the new state `verify_unsaved`,
+STRUCTURE.md 4.10). The last lines of each test run.
 
-WHERE: two fresh exports of 07189bca (`git archive` of the whole tree) in A-S1's scratchpad,
-`ex_f1` and `ex_f1b`, with the patch's two files laid over; each run's log names every file of
-the export that differs from 07189bca (the files laid over and no other). The two files are the
-same blobs at ced449f, c2b8d98 and 07189bca (c9cbaabf95bf and 9749f7816986) and on
-sprint/a-s1-launcher. No file under sketch2sim or tests changes on sprint/a-s1-launcher.
+THE CHANGE. Variant 1, unchanged from 3e0dd32 (B-S1's request (10); the advising session's
+message of 16:52 UTC): where a verify solve of F1 converged and E1 appended its row, but its case
+was not written (nothing under `verified/<subject>.hsc`, or one ordinary empty file), F1 writes
+one synced line to `verified_unsaved.jsonl` in the search folder (`_record_unsaved`: event
+`verified_case_missing`, the subject, the verify row's eval id, the case, the verifying run, the
+time) and sets the subject aside as not verified, disposition `verify_unsaved`, in place of the
+stop "successful verify N lacks its saved case". A later verification accepts a converged verify
+row without its case only where a line names that row by subject and verify eval id; a folder or
+a second name under the case's name, a line for another row and a line cut short still stop it,
+with no solve. The three additions of 180.5, item 1:
+  (a) `_verify_current`, its start check: where the record names a subject's converged verify
+      row and `verified/<subject>.hsc` is not an unwritten case (`_case_unwritten`: it stands
+      and is not empty, or it is no ordinary file), F1 stops with `VerificationError`
+      "verified_unsaved.jsonl names the verify row V of subject S as unsaved, but verified/S.hsc
+      is not an unwritten case (nothing, or one ordinary empty file)": before any solve, with or
+      without a port, and nothing is written to the record. 8 lines added to variant 1 (two of
+      them a comment), none changed. Its test:
+      `test_a_record_line_whose_row_has_a_case_that_stands_stops_f1`.
+  (b) `record_check.py`, item 7: the new `_unsaved_lines` lists each line of the record beside
+      `_set_aside_lines`, as information and never as a problem: "F1 set aside as not verified
+      (verified_unsaved.jsonl line N): <event>, subject S, verify row V, <case>, verifying run R,
+      at T"; a line that cannot be read is named "not a readable line"; a search folder without
+      the record prints nothing of it, and no status changes by it. `UNSAVED_RECORD` is imported
+      beside `UNCLAIMED_RECORD` (the one changed line). Its test:
+      `test_item_7_lists_each_unsaved_case_of_f1_as_information`.
+  (c) one launcher test on the stand-in, `test_run_search.py`:
+      `test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing`. The real
+      F1 with its cold verification: the flat base with the initial design rule and a budget of
+      60 rows, so that F1 has its 20 eps pairs and verifies (on the plain base a run of this size
+      does not reach the verification: fewer than 20 pairs, or no feasible point). The stand-in
+      keeps a case in memory and writes no file, so here each verify save writes a file but the
+      first, which returns and writes nothing. The run ends 0 with a verified front,
+      `front.counts.not_delivered_by_disposition.verify_unsaved` is 1, and the record holds one
+      line, for the lost case; a second start of the same command ends 0, adds no row to the
+      ledger (it solves nothing) and writes no second line. No module line is added for it:
+      it passes on variant 1 alone (run 2) and fails on the build, where F1 stops with "the
+      search is stored; F1/F2 did not finish: successful verify 108 lacks its saved case",
+      exit 9 (read with --assert=plain on `ex_u2_ff`, as the -q log cuts the output).
+No binding to `run_id` (180.5, item 1): the pair of subject and verify eval id is unique in one
+ledger, and only F1 writes the line, under its lock.
+
+WHAT IT TOUCHES. Two modules: `sketch2sim/optim/pareto_verification.py` (127 lines added, 8
+existing lines changed, all 8 by variant 1: the import of `Collection`, the docstrings of
+`_read_new_verify` and `_stable_front`, the stop line in `_read_new_verify`, now in an `if`, and
+four lines of call and signature that pass `unsaved`; RULES.md, section 4, gives A-S1 this file
+as additive only; Haochen's word of 19:04 UTC covers them) and `sketch2sim/optim/record_check.py`
+(A-S1's own module, section 4, A-S1's row; 38 lines added, 1 changed: the import). Three test
+files, with added lines only: `tests/optim/test_pareto_verification.py` (137),
+`tests/optim/test_record_check.py` (37) and `tests/optim/test_run_search.py` (49). The new value
+`verify_unsaved` of `front.counts.not_delivered_by_disposition` comes under `verified_front`,
+where STRUCTURE.md 4.10 names the values `dominated`, `verify_failed`,
+`verified_slack_below_tolerance` and `verified_invalid_purity` (his word covers it; the advising
+session writes STRUCTURE.md; the patch does not touch it).
+A LIMIT OF (a): when the file of a lost save appears later under its name (a late write, or a
+hand), the record and the folder disagree, and F1 stops at its next start until a person
+decides; no file is moved or removed by F1.
+
+WHERE: fresh exports of 61ca97d, the read build (`git archive` of the whole tree), in A-S1's
+scratchpad; each run's log names every file of the export that differs from 61ca97d (the files
+of the run and no other):
+  `ex_u2`     variant 1 (`git show 3e0dd32:.../f1_unsaved_case.patch`, SHA-256 3c0a8042, by git
+              apply), then A-S1's scripts for (a) and (b) (`make_u2_patch.py`) and for the
+              three tests (`add_u2_tests.py`); the patch is the diff of its five files against
+              61ca97d (runs 3 and 4);
+  `ex_u2_ff`  the build with the patch's three test files only (git apply --include) (run 1);
+  `ex_u2_v1`  the patch by git apply, then the build's record_check.py put back and variant 1's
+              pareto_verification.py (a048d79c, as in 3e0dd32's document) laid over: variant 1's
+              modules with the final tests (run 2);
+  `ex_a`      the commit: the five files of `48ad5c9e`, as the worktree holds them after git
+              apply of this patch, laid over (runs 5 to 9; run 5 with the three test files only).
+The five files are the same blobs at 61ca97d and on sprint/a-s1-launcher (pareto_verification.py
+c9cbaabf95bf, record_check.py 384a74d5a0c5, test_pareto_verification.py 9749f7816986,
+test_record_check.py 3f5287f03479, test_run_search.py 96d3959ff3ac); at 07189bca record_check.py
+(9815effc15f5) and test_record_check.py (f8c92a85db16) are older blobs. No file under sketch2sim
+or tests changes on sprint/a-s1-launcher.
 HOW: the fork's .venv (Python 3.13.17, pytest 9.2.0); PYTHONPATH = the export;
 python -B -m pytest -q -p no:cacheprovider, a --basetemp in the scratchpad. No HYSYS_IN_USE_*
 marker stood at any start (checked before each). No HYSYS, no model call.
 
 SHA-256 OF THE FILES (LF line ends):
-  f1_unsaved_case.patch                    3c0a8042c79b6a2d246f9e8228bffd159d41e354eaef19083b1395d1fe5abf8d
-                                           (364 lines, 16315 bytes; 232 lines added, 8 removed)
-  sketch2sim/optim/pareto_verification.py  a048d79c27dd59aa536925dac353facf0bfc5a8d5a55d540e1e03e22fe653716
-                                           (119 lines added, 8 removed: 111 new, 8 changed)
-  tests/optim/test_pareto_verification.py  3f721ff6f7eacc774edd7a766d2bbe36f2e67b1d6f4bafcba4815b5c081a45b7
-                                           (113 lines added, none removed)
-The patch, applied with git apply (core.autocrlf false) to the two files of 07189bca, gives these
-bytes (compared with cmp); `git apply --check` passes on sprint/a-s1-launcher.
-The logs print the first 16 hex digits of each differing file's SHA-256 (of its LF bytes).
+  f1_unsaved_case.patch                    3012a945a39808d4001be24d25dc132bd6eae5a6d042397ae627d89f0b60d9e1
+                                           (568 lines, 26522 bytes; 388 lines added, 9 removed)
+  sketch2sim/optim/pareto_verification.py  16a40018319feba2f218057f744ae02728c18234079d7d93b1681fce0bba5405
+                                           (127 lines added, 8 removed)
+  sketch2sim/optim/record_check.py         093f2e6335a5ae810533de8a4b2f53b75430f435cf81691d7873f8e5f5f6e20b
+                                           (38 lines added, 1 removed)
+  tests/optim/test_pareto_verification.py  22b533561daa59c00600794fed96d12e4468cdae1609cb0318004bd432974a64
+                                           (137 lines added, none removed)
+  tests/optim/test_record_check.py         531df2392d7e20e65e739d4cacf21848235a3d5cd2d48925397f19c1d7555ba1
+                                           (37 lines added, none removed)
+  tests/optim/test_run_search.py           30059c27f801c439f3a08a857f16b47937ab34c0291c3c507ddc5adf77d83bf0
+                                           (49 lines added, none removed)
+  (variant 1 of 3e0dd32, for comparison: pareto_verification.py a048d79c27dd59aa..., its test
+  file 3f721ff6f7eacc77...; its patch 3c0a8042, which this file replaces, stays readable at
+  3e0dd32)
+The patch, applied with git apply (core.autocrlf false) to a fresh export of 61ca97d, gives the
+bytes of `ex_u2`'s five files (compared with cmp); `git apply --check` passed on
+sprint/a-s1-launcher at 3f1721c9, before the commit, and the five blobs of `48ad5c9e` hold these
+bytes, LF only (git cat-file, counted in Python: no CR). The logs print the first 16 hex digits
+of each differing file's SHA-256 (of its LF bytes).
 
-1. FAILING FIRST: `ex_f1b`, the build's pareto_verification.py with the new test file; the
-seven new tests, the old test of the saved case and the two of the unclaimed case.
-  START 2026-12-05 17:21:33 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_f1b); laid over now: ; files: tests/optim/test_pareto_verification.py; -k: not_written_is_set_aside or no_record_line_names or no_ordinary_file_still_stops or requires_the_file_its_evaluation_saved or unclaimed
-  tree files 1341, compared 1341, missing from the export 0
-  DIFFER from 07189bca :
-    3f721ff6f7eacc77 tests/optim/test_pareto_verification.py
+1. FAILING FIRST, ON THE BUILD: `ex_u2_ff`, the build's modules with the patch's three test
+files; ten tests: variant 1's seven (the set-aside, [missing] and [empty], which fail on
+the build; the three of a line that names nothing and the two of no ordinary file, which
+pass before and after) and the three of (a), (b) and (c).
+  START 2026-12-05 19:30:27 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_u2_ff); laid over now: ; files: tests/optim/test_pareto_verification.py test ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
   NOT IN THE TREE: 0
   E           sketch2sim.optim.pareto_verification.VerificationError: successful verify 41 lacks its saved case
   E           sketch2sim.optim.pareto_verification.VerificationError: successful verify 41 lacks its saved case
+  E           Failed: DID NOT RAISE VerificationError
+  E       AttributeError: module 'sketch2sim.optim.record_check' has no attribute 'UNSAVED_RECORD'. Did you mean: 'UNCLAIMED_RECORD'?
+  E       AssertionError: ["initial design: sobol_factor 8 for 4 searched variables, by the launcher's initial design rule (the workbook gives 1...04e3b879b212dbc701bde68c9d323 after db6a2505fe803c4 ...
+  E       assert 9 == 0
   FAILED tests/optim/test_pareto_verification.py::test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop[missing]
   FAILED tests/optim/test_pareto_verification.py::test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop[empty]
-  2 failed, 8 passed, 178 deselected in 12.61s
-  END 2026-12-05 17:22:07 UTC exit 1
+  FAILED tests/optim/test_pareto_verification.py::test_a_record_line_whose_row_has_a_case_that_stands_stops_f1
+  FAILED tests/optim/test_record_check.py::test_item_7_lists_each_unsaved_case_of_f1_as_information
+  FAILED tests/optim/test_run_search.py::test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing
+  5 failed, 5 passed, 622 deselected, 12 warnings in 31.40s
+  END 2026-12-05 19:31:18 UTC exit 1
 
-2. PASSING, THE SAME TESTS: `ex_f1b` with the patched pareto_verification.py laid over.
-  START 2026-12-05 17:22:07 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_f1b); laid over now: ; files: tests/optim/test_pareto_verification.py; -k: not_written_is_set_aside or no_record_line_names or no_ordinary_file_still_stops or requires_the_file_its_evaluation_saved or unclaimed
-  tree files 1341, compared 1341, missing from the export 0
-  DIFFER from 07189bca :
+2. ON VARIANT 1: `ex_u2_v1`, variant 1's modules with the final tests: (a) and (b) fail,
+as they are new behaviour; (c) passes, as it is a launcher test of variant 1's
+behaviour.
+  START 2026-12-05 19:31:21 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_u2_v1); laid over now: ; files: tests/optim/test_pareto_verification.py test ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
     a048d79c27dd59aa sketch2sim/optim/pareto_verification.py
-    3f721ff6f7eacc77 tests/optim/test_pareto_verification.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
   NOT IN THE TREE: 0
-  10 passed, 178 deselected in 12.11s
-  END 2026-12-05 17:22:23 UTC exit 0
+  E           Failed: DID NOT RAISE VerificationError
+  E       AttributeError: module 'sketch2sim.optim.record_check' has no attribute 'UNSAVED_RECORD'. Did you mean: 'UNCLAIMED_RECORD'?
+  FAILED tests/optim/test_pareto_verification.py::test_a_record_line_whose_row_has_a_case_that_stands_stops_f1
+  FAILED tests/optim/test_record_check.py::test_item_7_lists_each_unsaved_case_of_f1_as_information
+  2 failed, 8 passed, 622 deselected, 13 warnings in 32.42s
+  END 2026-12-05 19:32:14 UTC exit 1
 
-3. PASSING, THE WHOLE FILE AND ITS READERS: `ex_f1`, the same two files as in run 2.
-  START 2026-12-05 17:11:04 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_f1); laid over now: ; files: tests/optim/test_pareto_verification.py tests/optim/test_pareto_delivery.py tests/optim/test_pareto_run.py tests/optim/test_record_check.py tests/optim/test_chain_report.py tests/optim/test_nominal_report.py tests/optim/test_scenario_run.py tests/optim/test_scenario_evidence.py tests/optim/test_scenario_observation.py tests/optim/test_run_search.py; -k:
-  tree files 1341, compared 1341, missing from the export 0
-  DIFFER from 07189bca :
-    a048d79c27dd59aa sketch2sim/optim/pareto_verification.py
-    3f721ff6f7eacc77 tests/optim/test_pareto_verification.py
+3. PASSING, THE SAME TEN TESTS: `ex_u2`, the patch.
+  START 2026-12-05 19:32:14 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_u2); laid over now: ; files: tests/optim/test_pareto_verification.py tests/o ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
   NOT IN THE TREE: 0
-  951 passed, 2 skipped, 147 warnings in 971.15s (0:16:11)
-  END 2026-12-05 17:27:19 UTC exit 0
+  10 passed, 622 deselected, 13 warnings in 34.02s
+  END 2026-12-05 19:33:07 UTC exit 0
 
-4. RUFF (0.17.4): `ruff check` and `ruff format --diff` on the two patched files, read as
-their paths in the worktree (`--stdin-filename`): no finding, no change.
+4. PASSING, THE F1 FILE AND ITS NINE READERS: `ex_u2`. The ten files:
+test_pareto_verification.py and its readers test_pareto_delivery.py, test_pareto_run.py,
+test_record_check.py, test_chain_report.py, test_nominal_report.py, test_scenario_run.py,
+test_scenario_evidence.py, test_scenario_observation.py and test_run_search.py, as in
+the tails of 3e0dd32 and 3f1721c (on 07189bca: 951 passed, 2 skipped with variant 1).
+It ran at the same time as two runs of the evaluator's readers for A-S1_f1_one_try/
+and, from 19:53 UTC, as runs 5 to 9 (in the export `ex_a`; each run has its own
+--basetemp).
+  START 2026-12-05 19:36:56 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_u2); laid over now: ; files: tests/optim/test_pareto_verification.py tests/o ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  954 passed, 2 skipped, 157 warnings in 1131.40s (0:18:51)
+  END 2026-12-05 19:55:51 UTC exit 0
 
-5. EARLIER RUNS, before ruff's format split one list comprehension of the new test file over
-three lines (the same tokens): on the build's module the seven new tests 2 failed, 5 passed
-(17:09:42 to 17:09:56 UTC); on the patch, with the old test of the saved case and the two of
-the unclaimed case, 10 passed (17:10:03 to 17:10:24 UTC).
+5. THE COMMIT, FAILING FIRST: `ex_a`, the build's modules with the three test files of the
+worktree after git apply of the patch's test half (`--include`); the same ten tests.
+  START 2026-12-05 19:53:33 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_a); laid over now: tests/optim/test_pareto_verification.py tests/optim/test_ ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  E           sketch2sim.optim.pareto_verification.VerificationError: successful verify 41 lacks its saved case
+  E           sketch2sim.optim.pareto_verification.VerificationError: successful verify 41 lacks its saved case
+  E           Failed: DID NOT RAISE VerificationError
+  E       AttributeError: module 'sketch2sim.optim.record_check' has no attribute 'UNSAVED_RECORD'. Did you mean: 'UNCLAIMED_RECORD'?
+  E       AssertionError: ["initial design: sobol_factor 8 for 4 searched variables, by the launcher's initial design rule (the workbook gives 1...04e3b879b212dbc701bde68c9d323 after db6a2505fe803c4 ...
+  E       assert 9 == 0
+  FAILED tests/optim/test_pareto_verification.py::test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop[missing]
+  FAILED tests/optim/test_pareto_verification.py::test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop[empty]
+  FAILED tests/optim/test_pareto_verification.py::test_a_record_line_whose_row_has_a_case_that_stands_stops_f1
+  FAILED tests/optim/test_record_check.py::test_item_7_lists_each_unsaved_case_of_f1_as_information
+  FAILED tests/optim/test_run_search.py::test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing
+  5 failed, 5 passed, 622 deselected, 12 warnings in 39.49s
+  END 2026-12-05 19:54:33 UTC exit 1
+
+6. THE COMMIT, PASSING: `ex_a` with the worktree's five files after git apply of the
+module half (the bytes of `48ad5c9e`); the same ten tests.
+  START 2026-12-05 19:54:40 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_a); laid over now: sketch2sim/optim/pareto_verification.py sketch2sim/optim/ ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  10 passed, 622 deselected, 13 warnings in 39.83s
+  END 2026-12-05 19:55:24 UTC exit 0
+
+7. THE COMMIT, EACH CHANGED TEST FILE ALONE (the advising session's order of about 19:10
+UTC, item 5): test_pareto_verification.py. Runs 7 to 9 ran at the same time.
+  START 2026-12-05 19:55:46 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_a); laid over now: ; files: tests/optim/test_pareto_verification.py; -k:
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  189 passed, 23 warnings in 182.79s (0:03:02)
+  END 2026-12-05 19:58:54 UTC exit 0
+
+8. THE COMMIT, ALONE: test_record_check.py.
+  START 2026-12-05 19:55:46 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_a); laid over now: ; files: tests/optim/test_record_check.py; -k:
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  199 passed in 68.97s (0:01:08)
+  END 2026-12-05 19:56:59 UTC exit 0
+
+9. THE COMMIT, ALONE: test_run_search.py.
+  START 2026-12-05 19:55:46 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_a); laid over now: ; files: tests/optim/test_run_search.py; -k:
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    16a40018319feba2 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    22b533561daa59c0 tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    30059c27f801c439 tests/optim/test_run_search.py
+  NOT IN THE TREE: 0
+  244 passed, 16 warnings in 339.77s (0:05:39)
+  END 2026-12-05 20:01:30 UTC exit 0
+
+10. RUFF (0.17.4), each file read as its path in the worktree (`--stdin-filename`), the
+patched file against the build's own (A-S1's `ruff_compare.py`, which counts what the patch
+adds): `ruff check` 0 new findings and `ruff format --diff` 0 new changed lines in each of
+the five files. pareto_verification.py and test_pareto_verification.py have no finding and
+no format change before and after; record_check.py has 6 findings and 1022 format lines in
+the build, test_record_check.py 0 and 2261, test_run_search.py 1 and 2469, and the same
+after the patch.
+
+11. EARLIER RUNS: drafts of the test (c) on the plain base did not reach F1's verification
+(fewer than 20 eps pairs, then no feasible point), so the test moved to the flat base with
+the initial design rule; two lines (a comment of record_check.py and the stand-in's write in
+test (c)) were reflowed so that ruff format changes nothing. Those drafts' runs are not
+counted; every run above is of the bytes of this patch.

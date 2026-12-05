@@ -1,5 +1,5 @@
 diff --git a/sketch2sim/optim/pareto_verification.py b/sketch2sim/optim/pareto_verification.py
-index c9cbaab..e599897 100644
+index c9cbaab..07b836b 100644
 --- a/sketch2sim/optim/pareto_verification.py
 +++ b/sketch2sim/optim/pareto_verification.py
 @@ -6,7 +6,7 @@ import hashlib
@@ -205,18 +205,26 @@ index c9cbaab..e599897 100644
              )
              _check_measured_slacks([check], variables.outcome_constraints())
              case_pins.update(_observed_cases(record.folder, [check]))
-@@ -1215,7 +1319,10 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
+@@ -1215,7 +1319,18 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
      _check_measured_slacks(rows, constraints)
      subjects = {row["eval_id"]: row for row in rows if row["origin"] in SEARCH_ORIGINS}
      verifies = {idx: row for (origin, idx), row in checks.items() if origin == "verify"}
 +    unsaved = _unsaved_subjects(record.folder, rows)
      for idx, check in verifies.items():
 +        if idx in unsaved:
++            # the record names its row: its case must still be an unwritten one (amendment
++            # 180, 180.5, item 1 (a)); a case there now and the record disagree
++            if not _case_unwritten(record.folder, idx):
++                raise VerificationError(
++                    f"{UNSAVED_RECORD} names the verify row {check['eval_id']} of subject "
++                    f"{idx} as unsaved, but verified/{idx}.hsc is not an unwritten case "
++                    "(nothing, or one ordinary empty file)"
++                )
 +            continue  # its case was not written, and the record names its row
          if converged(check) and not _verified_case_exists(record.folder, idx):
              raise VerificationError(f"successful verify {idx} lacks its saved case")
  
-@@ -1269,6 +1376,7 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
+@@ -1269,6 +1384,7 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
              base,
              evaluator,
              case_pins,
@@ -224,7 +232,7 @@ index c9cbaab..e599897 100644
          )
          nominal = comparison["nearest_rank"]
          statuses = dict(nominal["dispositions"])
-@@ -1412,10 +1520,13 @@ def _observed_files(folder: Path) -> tuple:
+@@ -1412,10 +1528,13 @@ def _observed_files(folder: Path) -> tuple:
  
  
  def _observed_cases(folder, rows):
@@ -238,11 +246,75 @@ index c9cbaab..e599897 100644
              path = ordinary_path(folder / "verified" / f"{idx}.hsc")
              if path.stat().st_size == 0:
                  raise VerificationError(
+diff --git a/sketch2sim/optim/record_check.py b/sketch2sim/optim/record_check.py
+index 384a74d..b621409 100644
+--- a/sketch2sim/optim/record_check.py
++++ b/sketch2sim/optim/record_check.py
+@@ -76,7 +76,7 @@ from sketch2sim.optim.engine.config import KEEP_DEFAULT
+ from sketch2sim.optim.engine.loop import STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU
+ from sketch2sim.optim.evaluator import SEARCH_ORIGINS
+ from sketch2sim.optim.pareto_verification import _MIN_PAIRS as F1_MIN_PAIRS
+-from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD
++from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD, UNSAVED_RECORD
+ from sketch2sim.optim.run_folder import write_json_atomic
+ 
+ __all__ = [
+@@ -1092,6 +1092,7 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
+     always.append(_use_line(f.summary))  # R41: information, never a problem
+     always += _sheet_lines(f.launchers)  # 119.5, point 6: information, never a problem
+     always += _set_aside_lines(f.search)  # 113.3, point (a): information, never a problem
++    always += _unsaved_lines(f.search)  # 180.5, item 1 (b): information, no problem
+     return (FAIL, problems + always) if problems else (PASS, notes + always)
+ 
+ 
+@@ -1134,6 +1135,42 @@ def _set_aside_lines(search: Path) -> list[str]:
+     return out
+ 
+ 
++def _unsaved_lines(search: Path) -> list[str]:
++    """F1's set-asides of a save that wrote no file (amendment 180, 180.5, item 1 (b)): one
++    line of information for each line of ``verified_unsaved.jsonl`` in the search folder,
++    beside :func:`_set_aside_lines`, never a problem. A verify solve converged and E1
++    appended its row, but its case was not written (nothing under its name, or an empty
++    file), and F1 set its subject aside as not verified
++    (``pareto_verification._record_unsaved``); this record is its only trace. Nothing when
++    the record does not exist; a line that cannot be read (a stop in the middle of a line)
++    is named as such."""
++    path = search / UNSAVED_RECORD
++    if not path.is_file():
++        return []
++    head = f"F1 set aside as not verified ({UNSAVED_RECORD}"
++    try:
++        text = path.read_text(encoding="utf-8", errors="replace")
++    except OSError as error:
++        return [f"{head}): the record could not be read: {error}"]
++    out = []
++    for number, raw in enumerate(text.splitlines(), 1):
++        if not raw.strip():
++            continue
++        try:
++            line = json.loads(raw)
++        except ValueError:
++            line = None
++        if not isinstance(line, Mapping):
++            out.append(f"{head} line {number}): not a readable line")
++            continue
++        out.append(
++            f"{head} line {number}): {line.get('event')}, subject {line.get('subject')}, "
++            f"verify row {line.get('verify_eval_id')}, {line.get('case')}, "
++            f"verifying run {line.get('verifying_run_id')}, at {line.get('at_utc')}"
++        )
++    return out
++
++
+ def _backbone_line(record: Any) -> str:
+     """``search.json``'s key ``backbone_runs`` on one line (the advising session's ruling of
+     3 Dec 2026, 02:51): "run <backbone_run> (<name>) ended on <reason> after <objective_calls>
 diff --git a/tests/optim/test_pareto_verification.py b/tests/optim/test_pareto_verification.py
-index 9749f78..edc48fe 100644
+index 9749f78..6f33452 100644
 --- a/tests/optim/test_pareto_verification.py
 +++ b/tests/optim/test_pareto_verification.py
-@@ -560,6 +560,119 @@ def test_converged_verify_requires_the_file_its_evaluation_saved(case):
+@@ -560,6 +560,143 @@ def test_converged_verify_requires_the_file_its_evaluation_saved(case):
      assert not case.calls
  
  
@@ -359,6 +431,138 @@ index 9749f78..edc48fe 100644
 +    assert not (case.folder / "verified_unsaved.jsonl").exists()
 +
 +
++def test_a_record_line_whose_row_has_a_case_that_stands_stops_f1(case):
++    """Amendment 180, 180.5, item 1 (a): a line of the record of unsaved cases names a
++    converged verify row whose case stands and is not empty, so the record and the folder
++    disagree; F1 stops at its start check, with or without a port, solves nothing and writes
++    nothing to the record. Failing first: F1 verified on, and set the subject aside on the
++    record's word though its case stood."""
++    case.design()
++    subject = case.row("backbone", (1, 2, 3), 2)
++    verify = case.row("verify", (1, 2, 3), 2, subject=subject)
++    assert (case.folder / "verified" / f"{subject['eval_id']}.hsc").stat().st_size > 0
++    line = {
++        "event": "verified_case_missing",
++        "subject": subject["eval_id"],
++        "verify_eval_id": verify["eval_id"],
++    }
++    record = case.folder / "verified_unsaved.jsonl"
++    record.write_text(json.dumps(line) + "\n", encoding="utf-8")
++    for port in (True, False):
++        with pytest.raises(f1.VerificationError, match="not an unwritten case"):
++            case.run(port=port)
++    assert not case.calls
++    assert record.read_text(encoding="utf-8") == json.dumps(line) + "\n"
++
++
  @pytest.mark.parametrize(
      "mode", ["wrong_subject", "uncommitted", "wrong_returned", "character_change"]
  )
+diff --git a/tests/optim/test_record_check.py b/tests/optim/test_record_check.py
+index 3f5287f..0ecf948 100644
+--- a/tests/optim/test_record_check.py
++++ b/tests/optim/test_record_check.py
+@@ -1961,6 +1961,43 @@ def test_item_7_names_the_verifying_run_of_a_set_aside_line_written_before_the_k
+     assert "verifying run None" not in details(result, 7)
+ 
+ 
++def test_item_7_lists_each_unsaved_case_of_f1_as_information(tmp_path):
++    """Amendment 180, 180.5, item 1 (b): item 7 lists each line of F1's record of verify
++    solves whose case was not written (``verified_unsaved.jsonl``) beside its set-asides, as
++    information, and names a line that cannot be read; no status changes by it. A search
++    folder without the record prints nothing of it. Failing first: record_check said nothing
++    of an unsaved case."""
++    assert rc.UNSAVED_RECORD == "verified_unsaved.jsonl"
++    record = Record(tmp_path)
++    unsaved = {
++        "event": "verified_case_missing",
++        "subject": 41,
++        "verify_eval_id": 44,
++        "case": "verified/41.hsc",
++        "verifying_run_id": "r-2",
++        "at_utc": "2026-12-05T16:08:00+00:00",
++        "why": "its case was not written",
++    }
++    torn = '{"event": "verified_case_mis'
++    (record.search / rc.UNSAVED_RECORD).write_text(
++        json.dumps(unsaved) + "\n" + torn, encoding="utf-8"
++    )
++    result = record.check()
++    assert statuses(result)[7] == "pass", details(result, 7)
++    text = details(result, 7)
++    assert (
++        "F1 set aside as not verified (verified_unsaved.jsonl line 1): verified_case_missing, "
++        "subject 41, verify row 44, verified/41.hsc, verifying run r-2, "
++        "at 2026-12-05T16:08:00+00:00"
++    ) in text
++    assert (
++        "F1 set aside as not verified (verified_unsaved.jsonl line 2): not a readable line"
++    ) in text
++    plain = Record(tmp_path / "plain").check()
++    assert "verified_unsaved.jsonl" not in details(plain, 7)
++    assert statuses(plain)[7] == "pass"
++
++
+ # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
+ #
+ # A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):
+diff --git a/tests/optim/test_run_search.py b/tests/optim/test_run_search.py
+index 96d3959..d7bd1b4 100644
+--- a/tests/optim/test_run_search.py
++++ b/tests/optim/test_run_search.py
+@@ -2915,6 +2915,55 @@ def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
+     assert case.manifest()["invocations"][-1]["ended"].startswith("stop: F1/F2 failed")
+ 
+ 
++def test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing(
++    short_tmp_path, monkeypatch
++):
++    """Amendment 180, 180.5, item 1 (c): the launcher with the real F1 and its cold
++    verification on the stand-in (the flat base, with the initial design rule, so that F1
++    has its 20 pairs and verifies). The stand-in keeps a case in memory and writes no file,
++    so here each verify save writes a file but the first, which returns and writes nothing
++    (machine B's save of 5 Dec). The run ends with exit 0 and a verified front, front.counts
++    names one subject as verify_unsaved, and the record of unsaved cases holds one line for
++    it; a second start of the same command ends 0, solves nothing (no new row in the ledger)
++    and writes no second line. Failing first: F1 stopped with "lacks its saved case", exit 9."""
++    tmp_path = short_tmp_path
++    backend = fake.FakeHysys()
++    real_save = backend.save
++    lost = []
++
++    def save(path, case_object):
++        real_save(path, case_object)
++        target = Path(path)
++        if target.parent.name == "verified":
++            if lost:
++                data = b"SYNTHETIC verified case " + target.name.encode("ascii")
++                target.write_bytes(data)
++            else:
++                lost.append(target.name)  # the save returned and wrote no file
++
++    monkeypatch.setattr(backend, "save", save)
++    case = Case(tmp_path, budget=60)
++    case.base = h.write_flat_base(tmp_path)
++    case.variables = tmp_path / "flat_variables.json"
++    case.variables.write_text(
++        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
++    )
++    start = dict(arm="engine", verify_front=True, init_rule=True)
++    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
++    front = case.summary()["front"]
++    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
++    assert front["counts"]["not_delivered_by_disposition"].get("verify_unsaved") == 1
++    record = case.search_dir() / "verified_unsaved.jsonl"
++    [line] = record.read_text(encoding="utf-8").splitlines()
++    assert json.loads(line)["case"] == f"verified/{lost[0]}"
++    rows = case.rows()
++    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
++    assert case.summary()["front"]["verification"] == "verified_front"
++    assert case.rows() == rows
++    assert record.read_text(encoding="utf-8").splitlines() == [line]
++    assert len(lost) == 1
++
++
+ def test_an_unexpected_error_records_its_end_and_its_line(tmp_path, monkeypatch):
+     def broken(*args, **kwargs):
+         raise RuntimeError("a synthetic failure")
