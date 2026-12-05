@@ -1,0 +1,60 @@
+{
+ "run_folder": "runs\\new_whole_search_b1_20261205T0948Z_logs",
+ "machine": "B",
+ "listed_utc": "2026-12-05T16:14Z",
+ "names": "every token of the audit's list in a name is written <token N>, as the audit prints it (its token list's SHA-256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622); 0 names so written",
+ "files": {
+  "checks.txt": {
+   "bytes": 8506,
+   "sha256": "91e45994c6f36da2a5045dc28f9bbb8ffe4608de326a99d3ea7565533f652bfc"
+  },
+  "dryrun.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "dryrun.txt": {
+   "bytes": 2962,
+   "sha256": "21852189c1035319e4aecd90a33b441c522f6cfabc78e5751f1efd78d4afdd67"
+  },
+  "help.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "help.out.txt": {
+   "bytes": 5155,
+   "sha256": "46f476b576f95393ebebf6999cd0316551dbfafeab00a3262149a68b2ca2cc11"
+  },
+  "line.json": {
+   "bytes": 2581,
+   "sha256": "126699f1b083069a5bdc8bba342ba8f46e0a99b23638639c6bae591e12d85642"
+  },
+  "plain_base.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "plain_base.out.txt": {
+   "bytes": 394,
+   "sha256": "148e1417fee00326a596d0b1d2d848286ea2135c020dc6f8cb7731db86bdc737"
+  },
+  "record_check.err.txt": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "record_check.out.txt": {
+   "bytes": 5734,
+   "sha256": "bc2244996fc099baa30f0c780abd15f76ca137ad3a3cef272e14264d3cd0fb24"
+  },
+  "search.err.txt": {
+   "bytes": 24882,
+   "sha256": "cebb525821a017e6a27c7ed66fe61af0d648cf3d8f0cc191ec532257170ddd5a"
+  },
+  "search.out.txt": {
+   "bytes": 2906,
+   "sha256": "1b00eadc9a59b6df5daadced00bbc2f2608af86349f815a881c8d07b6ed72386"
+  },
+  "start.txt": {
+   "bytes": 2077,
+   "sha256": "32730160c2a0ab8f3c2df0395211efc49470ca03cd705615c1bed0f8e296989c"
+  }
+ }
+}
