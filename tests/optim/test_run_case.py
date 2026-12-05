@@ -5024,6 +5024,33 @@ def test_a_book_title_or_a_locator_outside_a_harness_records_transcript_is_a_hit
     assert "hits: 2" in lines and _result(lines) == "result: HITS, listed above"
 
 
+def test_a_locator_in_an_errors_cause_or_in_the_vector_cache_takes_the_records_mark_and_does_not_count(tmp_path):
+    """Amendment 160, 160.2, item 3 (c), on amendment 150, 150.4, item 1 (a) and amendment 151,
+    151.1: a locator of the card files found in an error's cause (key error_cause of a line of
+    llm_calls.jsonl) or in the vector cache (agents/handbook_vectors.json) is a hit of that
+    record, as any hit there: it takes the record's mark, stands under the record's heading,
+    named by file, column and row, never by its text, and does not count, so the result is "no
+    hit that is not" and the two records' marks."""
+    root = _stand_in_cards(tmp_path / "tree")
+    try_line = {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+                "error_cause": {"class": "ConnectError", "text": "made-up refusal after Fig. 8.8, note 3"}}
+    cache = {"cards_sha256": "ab" * 32, "model": "made-up model", "text_form": "made-up form after Fig. 8.8, note 3"}
+    lines = _audit_cards(tmp_path, root, None, files={
+        "agents/llm_calls.jsonl": json.dumps(try_line) + "\n",
+        "agents/handbook_vectors.json": json.dumps(cache),
+    })
+    assert _block(lines, CAUSES) == [
+        "  handbook_cards.csv:locator of card_id k07: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
+    ]
+    assert _block(lines, VECTOR) == [
+        "  handbook_cards.csv:locator of card_id k07: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+    ]
+    assert f"{PROMPTS}0" in lines and f"{CARDS}0" in lines and f"{APART}0" in lines and "hits: 0" in lines
+    assert "hits not also a value of the sheet and not printed on the drawing: 0" in lines
+    assert _result(lines) == "result: no hit that is not in an error's cause or in the vector cache"
+    assert "Fig. 8.8" not in "\n".join(lines)
+
+
 @pytest.mark.parametrize(
     ("module", "why"),
     [

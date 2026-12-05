@@ -386,29 +386,40 @@ Files written into the run folder:
                            for each provenance text and citation of the sheet files; a hit is
                            named by the line's id, or by the file and key, never by its value.
                            Hits in the drawing reader's answer and in the fork's script are
-                           listed apart from hits in a prompt, and so are hits in the cause
-                           of an error that a line of llm_calls.jsonl names (key
-                           error_cause, which the model never sees; amendment 146, 146.4,
-                           item 4); one there whose text the drawing prints (under the
-                           source sheet's drawing.printed) is marked
-                           "printed on the drawing". The result line (the last line
-                           that begins with "result: ") rests on the hits marked neither so
-                           nor "also a value of the sheet". The handbook's cards (the page,
-                           section 6, item 5; 121.4, item 5): a card block runs from its
-                           first line (BLOCK_HEADING or RELATED_HEADING of
-                           sketch2sim/optim/agents/handbook.py) to the next last line
-                           (BLOCK_END), read from that module's text, which never runs (a
-                           line says so where it cannot be read, and then no block is
-                           taken); hits inside a block of a prompt are listed apart under a
-                           heading of their own, keep their marks and count toward the
-                           result (in the reader's answer and the fork's script they stay
-                           with the hits reported apart). A book title (column source) or a
-                           locator (locator, locator_prefix) of the card files under
-                           sketch2sim/optim/agents/ found in a part, or in a harness
+                           reported apart from hits in a prompt; one there whose text the
+                           drawing prints (under the source sheet's drawing.printed) is
+                           marked "printed on the drawing". Two parts are records and no
+                           prompt: the cause of an error that a line of llm_calls.jsonl
+                           names (key error_cause, which the model never sees; amendment
+                           146, 146.4, item 4), and the strings of the handbook's vector
+                           cache agents/handbook_vectors.json (amendment 151, 151.1). A hit
+                           in either takes that record's mark ("in an error's cause" or
+                           "in the vector cache"), stands under a heading of its own and
+                           does not count (amendment 150, 150.4, item 1 (a)). The lines
+                           "hits: " and "hits not ..." and the result line (the last line
+                           that begins with "result: ") rest on the other hits, those in a
+                           prompt, inside a card block or reported apart: the result is
+                           HITS where one of these bears no mark; where every hit bears a
+                           mark, it is "no hit that is not" and the marks that the hits
+                           bear, a record's mark too; where none stands, "no hit". The
+                           handbook's cards (the page, section 6, item 5; 121.4, item 5): a
+                           card block runs from its first line (BLOCK_HEADING or
+                           RELATED_HEADING of sketch2sim/optim/agents/handbook.py) to the
+                           next last line (BLOCK_END), read from that module's text, which
+                           never runs (a line says so where it cannot be read, and then no
+                           block is taken); hits inside a block of a prompt are listed
+                           apart under a heading of their own, keep their marks and count
+                           toward the result (in the reader's answer and the fork's script
+                           they stay with the hits reported apart). A book title (column
+                           source) or a locator (locator, locator_prefix) of the card files
+                           under sketch2sim/optim/agents/ found in a part, or in a harness
                            record's strings outside its transcript, is a hit, named by file,
-                           column and row, never by its text, with no mark: a text that
-                           ends in a digit never inside a longer number, and at one place
-                           only the longest listed text (a missing file is said and skipped)
+                           column and row, never by its text, with no mark but a record's
+                           (in an error's cause or in the vector cache it takes that
+                           record's mark, stands under that record's heading and does not
+                           count): a text that ends in a digit never inside a longer
+                           number, and at one place only the longest listed text (a missing
+                           file is said and skipped)
   level.json               the level of RULES.md section 2.1 that the evidence shows (key
                            "level": "L0" to "L4", or null), each stage's evidence read from
                            the run id that status.jsonl gives for it; key
@@ -2384,8 +2395,10 @@ def prompt_audit(
         "and the row where the text stands first (its card_id or row_id, else row N, the Nth row under the header",
         "line), never by its text. A text that ends in a digit is found only where no digit, and no dot or comma",
         "before a digit, follows it; where several of the listed texts begin at one place, only the longest counts",
-        "there. Such a hit takes neither mark and counts; inside a card block of a prompt it is listed with that",
-        "block's hits. A card file that is not in the tree, or cannot be read, is said so in a line and skipped.",
+        "there. Such a hit takes neither mark and counts, except in an error's cause or in the vector cache, where",
+        "it takes that record's mark, is listed under that record's heading and does not count, as every hit there;",
+        "inside a card block of a prompt it is listed with that block's hits. A card file that is not in the tree, or",
+        "cannot be read, is said so in a line and skipped.",
         f"written: {utc()}",
         f"files searched: {len(files)}",
     ]
