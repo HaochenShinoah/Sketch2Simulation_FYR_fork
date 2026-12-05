@@ -1,10 +1,47 @@
 LIVE CHECK OF A1 AT 6da4cf3: PASSED (Fri 4 Dec, 01:04:13 to 01:06:09 UTC; amendment 61, 61.3; 57.5, item 4 (e)). Call 20261204T010413Z-6afdd5 into logs\notes_A\b-s2_a1_4, from C:\work\wt_b-s2_runs detached at 6da4cf3: agents/llm_answers.jsonl holds one line for the call's one try, with answered_model and response_id both filled; the call ended accepted on try 1; the line of llm_calls.jsonl holds the same 26 keys as before. It is the 10th of the 24 agent-check calls. Its SHA-256 list: progress/B-S2_b-s2_a1_4_sha256.json.
 
-BUILD REQUEST: NONE OPEN (Sat 5 Dec, about 09:15 UTC). **B-S2'S BRANCH IS SKIPPED IN EVERY BUILD UNTIL HAOCHEN ANSWERS** (the advising session's message of 09:12, item 2): its build script merges each stream's pushed head, and this head holds the HELD commit 53ee7900, the key `not_offered` in `a1_input.json` (164.4, item 2: one entry for each slot that A1's candidate list leaves out, with `id`, `equipment`, `quantity`, `unit`, `base_value` and `reason`; written only when the list is not empty; no prompt is built from it; with `tests/optim/test_agents_a1_not_offered_key.py`). Nothing of B-S2's code is missing from the builds by that: 9bc5f3a8 is in c03f414 with the notes up to 79bd2999; the commits after it are notes only, but for 53ee7900. On his yes: the branch merges as it is, and the sentence goes into `STRUCTURE.md`. On his no: B-S2 pushes a revert of 53ee7900. If another change of B-S2's must enter a build before his answer: B-S2 tells the advising session first, then pushes a revert of 53ee7900 before that change, and applies the key again on his yes. Until then nothing is reverted or reset. The held commit's tests: the block of about 09:05 below.
+BUILD REQUEST: NONE OPEN (Sat 5 Dec, about 09:15 UTC). **B-S2'S BRANCH IS SKIPPED IN EVERY BUILD UNTIL HAOCHEN ANSWERS** (the advising session's message of 09:12, item 2): its build script merges each stream's pushed head, and this head holds the HELD commit 53ee7900, the key `not_offered` in `a1_input.json` (164.4, item 2: one entry for each slot that A1's candidate list leaves out, with `id`, `equipment`, `quantity`, `unit`, `base_value` and `reason`; written only when the list is not empty; no prompt is built from it; with `tests/optim/test_agents_a1_not_offered_key.py`). Nothing of B-S2's code is missing from the builds by that: 9bc5f3a8 is in c03f414 with the notes up to 79bd2999; the commits after it are notes only, but for 53ee7900. On his yes: the branch merges as it is, and the sentence goes into `STRUCTURE.md`. On his no: B-S2 pushes a revert of 53ee7900. If another change of B-S2's must enter a build before his answer: B-S2 tells the advising session first, then pushes a revert of 53ee7900 before that change, and applies the key again on his yes. Until then nothing is reverted or reset. The held commit's tests: the block of about 09:05 below. Haochen answered "All as you recommend" at about 13:07 UTC, which holds "not_offered yes" for 53ee7900 (the advising session's message of about 13:20); amendment 177 will say so, and the branch then joins the builds. Until 177, nothing changes.
 
 **FOR HAOCHEN** (the advising session's message after amendment 164, item 1): A3's formal live check (103.3, item 4) has not been made, and no agent-check call is left for it: the 24 of `RULES.md`, section 9, are all used, the 23rd and the 24th by A1's two live checks of amendment 159. It needs one call beyond the cap, which only you can raise.
 
 # B-S2 progress (every agent outside the builder: the basis agent, the reviewer agent, A1, A2, A3; the shared harness)
+
+**HANDOVER, Sat 5 Dec, about 13:23 UTC: MACHINE A RESTARTS AND ITS CLAUDE ACCOUNT CHANGES (Haochen's words of about 13:20 UTC, as the advising session relays them). A NEW B-S2 SESSION CONTINUES FROM THIS NOTE. THIS BLOCK IS THE NEWEST STATE; THE SECTION "## RESUME" FURTHER DOWN HOLDS THE LONGER HISTORY.**
+- **Where B-S2 works:**
+  - The worktree `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\b-s2-agents-6adc5e`, on the branch `sprint/b-s2-agents`. It equals `origin/sprint/b-s2-agents` after this push (`git log -1` names the head). Nothing is left uncommitted.
+  - `C:\work\wt_b-s2_runs`: detached at 4d0627b2, clean. Its key file exists (existence only). Live calls run from it with `python -P`; the block of about 08:45 gives the command.
+  - `C:\work\wt_b-s2_test`: detached at c03f4143, clean. It is a scratch tree for laying files over a build and testing them there.
+  - Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, with `$env:PYTHONPATH` set to the folder whose code runs, in the same command line.
+  - The advising session is `local_dd5e4dd2-7a4a-4966-b5c4-793bd105b2ca` ("Sprint advising session Dec 7"). Its orders come as messages and as amendments in `docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`.
+- **Done and pushed on Sat 5 Dec:**
+  - 9bc5f3a8 (amendment 159, 159.2): A1's candidate list and its check agree. It is in build c03f4143 (164.1). The measure of 162.5 is met on machine C (165.1; the block of about 09:15).
+  - Two live checks of A1 with its cards on, on `runs\cs4_base_run6b`: `logs\notes_A\b-s2_159_a1_on_1` and `_2`, each accepted on try 1. Their list is `progress/B-S2_159_a1_on_sha256.json`.
+  - 53ee7900: the key `not_offered` in `a1_input.json` (164.4, item 2), with `tests/optim/test_agents_a1_not_offered_key.py`.
+    - Haochen answered "All as you recommend" at about 13:07 UTC, which holds "not_offered yes" (the advising session's message of about 13:20).
+    - Amendment 177 will say so, and B-S2's branch then joins the builds again.
+    - Change nothing for it now: no revert.
+- **Owed by B-S2, in this order:**
+  1. Read the amendments from 165 on: `git fetch origin sprint/dec7`, then `git show origin/sprint/dec7:docs/optimization/sprint/briefs/AMENDMENTS.md`. Read 176.3 and 177 above all.
+  2. **The lines for the parts table, 176.3, item 2: A2 and A3 on machine B's section search. Owed and not started.**
+  3. When amendment 177 is out, line 3 of this note says that the hold of 53ee7900 has ended and the branch joins the builds. No code changes for it.
+  4. Keep this block and line 3 current at every push.
+- **Owed to B-S2:**
+  - Haochen's word on one agent-check call beyond the cap of 24, for A3's formal live check (the line "FOR HAOCHEN" above).
+  - The sentence of `STRUCTURE.md` that names `not_offered`. It is Haochen's, through the advising session (164.4, item 2).
+- **Counts:**
+  - Live model calls: 49.
+  - Agent-check calls: 24 of the 24, so none is left.
+  - Embedding calls: 11.
+  - Usage of the old account: 80 % (weekly, all models) at about 08:55 UTC. A new account starts now.
+- **Standing rules:**
+  - `RULES.md` wins over every brief.
+  - Before each pytest, look in `logs\notes_A` for `HYSYS_IN_USE_*.md`. While one stands, run no pytest.
+  - Never read `.env`, anything under `C:\work\test sets`, the folders `runs\new_test_*` and `runs\c_test*`, or `C:\work\S2S_handover_*`.
+  - B-S2 starts no HYSYS.
+  - Add files by path. Never merge, rebase, reset, stash or force-push.
+  - Use one review agent for each piece, and fix once.
+  - Never print prompts or card texts.
+  - A live model call needs the advising session's word, and the cap of agent-check calls is used up.
 
 **PARTS (amendment 138, 138.2): B-S2'S LINES, ONE PER PART THAT B-S2 OWNS OR SHARES, IN THE FORM OF `PARTS.md`, SECTION 2, RULE 2.** Written on Sat 5 Dec at about 01:35 UTC. Read only from the two run folders on machine A, the committed lists named below and the records' own fields; nothing started, no HYSYS, no pytest, no model call.
 - **The parts:** those with B-S2 in the owner column of `PARTS.md`, section 3: P2 (the basis agent), P10 (the reviewer's half), P13 (A1), P14 (A2's half, with A-S1), P16 (A3's half) and P18 (the image for `builder`). Where a part has more than one owner, the line covers B-S2's half, beside A-S1's lines of 5a1d5a69.
@@ -2653,7 +2690,7 @@ For all of them, `test_agents_*.py` with `tests/test_config_env.py` and `tests/t
 
 ## RESUME
 
-**CURRENT STATE, Sat 5 Dec, about 09:15 UTC.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; by 127.10 nobody pauses for the usage (Haochen's word of 13:33) and this block is kept current at every push; 65 % at 21:38, rising about 10 points an hour; 97 % at 01:58, and the weekly limit resets on Sun 6 Dec at 14:00 UTC; 62 % (weekly, all models) by the usage card at about 02:26 UTC; it must last until 07:00 UTC, when Haochen switches the account (the advising session's message, which counted 61 %); 79 % (weekly, all models) by the usage card at about 08:39 UTC, with the weekly reset on Sun 6 Dec at 14:00 UTC; 80 % at about 08:55 UTC). The blocks after this one are history.
+**CURRENT STATE, Sat 5 Dec, about 09:15 UTC; at about 13:23 UTC the block HANDOVER at the top of this note is the newest state.** Kept current from amendment 83 on (Haochen reset the usage of machine A's account at about 14:20, 0 % at 14:21 by amendment 104, 104.4; by 127.10 nobody pauses for the usage (Haochen's word of 13:33) and this block is kept current at every push; 65 % at 21:38, rising about 10 points an hour; 97 % at 01:58, and the weekly limit resets on Sun 6 Dec at 14:00 UTC; 62 % (weekly, all models) by the usage card at about 02:26 UTC; it must last until 07:00 UTC, when Haochen switches the account (the advising session's message, which counted 61 %); 79 % (weekly, all models) by the usage card at about 08:39 UTC, with the weekly reset on Sun 6 Dec at 14:00 UTC; 80 % at about 08:55 UTC). The blocks after this one are history.
 - **AMENDMENT 159 (the advising session's message of 07:51; 159.2): A1'S CANDIDATE LIST AND A1'S CHECK AGREE. BUILT IN 9bc5f3a8, WHICH IS IN BUILD c03f4143 (amendment 164, 164.1).**
   - (a) A slot whose base value lies on the edge of the range that the check enforces for its kind is not offered. (b) The message after a rejected try says, for each rejected variable, that leaving it out (keep false) is allowed. (c) One sentence in A1's system prompt says the same. The check's two rules and the fallback are unchanged.
   - Tested on machine A, and reviewed by one agent (the block of about 08:45 at the top).
