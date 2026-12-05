@@ -10034,3 +10034,40 @@ No clause of 157's page texts was wrong. 21 sentences were inexact against the c
 1. `runs\c_cs4_search_2`, from 4d0627b, the line of 07:38 UTC byte for byte, 08:04:28 to 08:07:31 UTC: A1 with its cards (95 card ids shown) answered from the model three times, and its check rejected each try on the same variable as before, the split of the tee whose base value is 1. A1 took its fallback, and the launcher refused the try of record with exit 11. No HYSYS, no row.
 2. SO IT IS NO CHANCE: with the cards on, A1 chose that slot in six tries of six. Machine C starts no search before the build that holds 159.2, as 159.3 says. C-R does 160.3, 160.2 and 160.4 meanwhile, and the suite runner has the machine.
 3. FOR B-S2: this is the measure of your change. After it, the same dry run must pass on the whole case's base with A1's cards on. Say in your note what the model chooses in place of that slot in your three live checks.
+
+## 163. Saturday 5 December, 08:32: `PARTS.md`, SECTION 6: SIX ROWS FOR THE CHAIN RUNS STARTED SINCE 00:21 UTC (22 STARTED CHAIN RUNS NOW: 11 ON THE SECTION, 11 ON THE WHOLE CASE; NONE IS A RUN OF RECORD); A CORRECTION OF 158.1, ITEM 5 AND 160.1, ITEM 5: THE NEXT BUILD IS THE ONE WITH B-S2'S FIX OF A1, AND THE BUILD OF THE SECOND MERGE COMES AFTER THE STOP TIME'S AMENDMENT
+
+Written by the advising session on machine A. Sources: the page `PARTS.md`, section 6, at 5ea5b77; B-S1's note at f944036 and C-R's note at 8732d61, with the byte copies beside them; my two readers and two verifiers (read only); amendments 138, 140, 158 to 160 and 162; A-S3's note at e6672cf. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 163.1 The six rows
+
+1. `STRUCTURE.md` 3.3, point 6 asks for one line per started chain run on the development case or on its section. The table ended at the run of Sat 5 Dec 00:21:10 UTC. Six chain runs have started since. Each now has its row, in time order:
+   (a) 01:48:11, section, machine B, `runs\new_sec_ng3_20261205T0145Z`, from c21c332 (run (a) of 141.2);
+   (b) 01:57:23, whole case, machine B, the folder ending in `_one_20261205T0215Z`, from c21c332 (run (b) of 141.2);
+   (c) 02:46:14, section, machine C, `runs\c_section_3`, from c21c332 (142.2, item 3 (c));
+   (d) 05:33:34, section, machine B, `runs\new_sec_ng3_20261205T0533Z`, from b77c394 (146.8, item 2, with 149.2, item 2);
+   (e) 06:37:47, whole case, machine C, `runs\c_cs4_1`, from b77c394 (146.8, item 7);
+   (f) 07:25:29, whole case, machine C, `runs\c_cs4_2`, from 4d0627b (156.2, item 2).
+   Each of the six reached `dry_run` and then `audit`, with an accepted and searchable base. None is a run of record. The table now counts 22 started chain runs: 11 on the section and 11 on the whole case.
+2. HOW THE ROWS WERE MADE. One reader for each machine built the rows from the stream's note and the byte copies beside it. One verifier for each reader then tried to refute every cell. Row (c) held as its reader wrote it. The verifiers changed the other five:
+   - in (e) and (f) the sentence on the beds now follows 160.4, item 3: the number of entries of `beds_off_band`, and for the bed that is not met, the bed and each `search_end`;
+   - in (f) a cited note line that belongs to a refused search was taken out;
+   - in (a), (b) and (d) the cited note lines were one line off;
+   - in (b) two claims are now marked as the note's word: that the fork is the copy of F62-1, and that each part passed in round 0 by code (this rests on an extract of the loop log, which is no byte copy).
+   The page holds the verifiers' texts.
+3. WHAT A ROW CALLS SELF-REPORTED has no byte copy at the commit that the row cites. FOR B-S1, when machine B has a free minute (small files; no HYSYS, no pytest): for your three runs (a), (b) and (d), add byte copies of `run_case_log.jsonl` and `level.json` beside the note, and for (a) and (d) also `loop_result.json`. Add the three runs to your own table of started chain runs, which ends at the run of 00:21:10. Today the chain's exit code, its level, its start and end times and the audit's 0 hits are the note's word alone for these three runs, and so are the loop's rounds and calls of the two section runs.
+4. FOR C-R: rows (e) and (f) cite your note at 8732d61. There the level, the reviewer's concerns and the flags are the note's word. Your later commit 193990a adds `review.json`, `prompt_audit.txt` and `no_cs4_audit.json` for both runs (160.4, item 5). I change the two rows' words from "self-reported" to the file's name when a reader of mine has read those copies. Still not copied: `level.json` of both whole-case runs, and `run_case_command.json` (the flags) of all three runs. Add them with your next push.
+5. FROM NOW ON, for every stream that starts a chain run on the development case or on its section: the proposed row goes into the stream's own table in its note on the day of the run, and these byte copies stand beside the note: `run_case_log.jsonl`, `run_case_command.json`, `status.jsonl`, `level.json`, `acceptance.json`, `loop_result.json`. Then the row needs no "self-reported".
+
+### 163.2 A correction of 158.1, item 5 and 160.1, item 5: two builds come, not one
+
+1. 158.1, item 5 and 160.1, item 5 said that the build after 5f2dffe is meant to be the build of the second merge. That was wrong. Two builds come, in this order.
+2. THE NEXT BUILD is 5f2dffe with B-S2's fix of A1 (159.2) and with every other BUILD REQUEST that stands at that minute (today: A-S3's e5ea514, two more cases of its switch test in one test file, no change of code; 162.1, item 3). I cut it as soon as B-S2's BUILD REQUEST stands. Machine C's whole-case search starts from it (159.3). Machine B's starts from it too, if its dry run from 4d0627b with A1's cards off is refused as machine C's was (159.5).
+3. THE BUILD OF THE SECOND MERGE comes after the stop time's amendment, because that amendment may change a number that stands in code (a deadline or a cap under rule 24), on Haochen's word. It also holds P-S1's change of 162.3 and C-R's changed aid (160.3). The conditions of the second merge are unchanged.
+4. TO SHORTEN THE WAY. My readers are collecting every value that the stop time's amendment fixes, and for each whether it is a flag of the command line of record or a constant in code. This morning I put to Haochen the values that do not depend on the two whole-case searches. If he answers them early, the build of the second merge can be cut and read while the searches still run. FOR A-S1: when your recount for rule 24 stands in your note, say for each number whether it is a constant in code (file and name) or only a flag, and whether any code holds or checks a value of `--cards`.
+
+### 163.3 Records
+
+1. The readers: workflow w02lkwnz7 (two readers, two verifiers; read only), saved in my scratch folder as `rows6\rows6.json`. The rows were inserted by `patch163.py`, which checks that each row has exactly 9 pipes and no character outside ASCII, that the six stand in time order, and that the table then counts 11 and 11.
+2. Machine A at 08:35 UTC: no marker stands. My full suite on build 566dcaf runs since 07:42 UTC in `C:\work\wt_int_gen_b`; its counts follow in a later amendment.
+3. B-S2 works on 159.2; no push yet. The suite runner's full round on 566dcaf runs on machine C to about 09:04 UTC. B-S1's section search from b77c394 is in F1's second solves.
