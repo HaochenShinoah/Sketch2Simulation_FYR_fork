@@ -1,0 +1,35 @@
+{
+ "format": "b-s2-run-folders-sha256-1",
+ "build": "4d0627b294c23b3791cfecf28a89cf870f1d1885",
+ "laid_over": {
+  "commit": "9bc5f3a8f624f2d7eedd317486ef77e88c39a5dd",
+  "files": {
+   "sketch2sim/optim/agents/a1_variables.py": "ed7013ce8ff371b9560726bed1140bb80c28ff6fe2f96a904ced8fe6cf5c7519",
+   "sketch2sim/optim/agents/live_check.py": "fb741c8c4c7f1fd0f46836def53ae6c168175ee792c29224ee230ac04f3d426b"
+  }
+ },
+ "base": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_base_run6b",
+ "base_list": "progress/B-S2_cs4_base_run6b_sha256.json",
+ "folders": {
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_159_a1_on_1": {
+   "agents/A1_20261205T083433Z-912c2e.json": "4a173441f0b2b10a982181c3b94ef62e6f882f45b693525a881e621ada4900e3",
+   "agents/a1_input.json": "8dfc2f85d8dd25dd847eecb90effb751e2e4190864ba54a6f9a5c0e0cfa6a33b",
+   "agents/handbook_log.jsonl": "62ec1e424f25415b3d97b530192d098adeaf3282f486d0dfe16b0100779be422",
+   "agents/handbook_vectors.json": "685fd579e1080d8dd96dfeb9c2290e560a82439bfcafcf784db08bcecb345e1c",
+   "agents/llm_answers.jsonl": "c7c73a6430892ad3d26abbe89bf6951f41ad5097a55fe3fbcec64db86b67634b",
+   "agents/llm_calls.jsonl": "8ecb1bc84707961d052f3c8b6cac36fea7014375801c46e122250d3a4c199ab8",
+   "agents/model_pin.json": "21c2b58e2dd9a231c97a1d795f7099fd32a5ca5fcf9795ed130f103492df3818",
+   "variables.json": "1877646cb34eb4cb406602152f5004eda4a8357a3cd0fce7ae954f8d3ce3f307"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_159_a1_on_2": {
+   "agents/A1_20261205T083713Z-359697.json": "1bea72ee733e2d02b8e8a1a78f5d894e8715116180bf5f7e04cddf45c1e49ffd",
+   "agents/a1_input.json": "8dfc2f85d8dd25dd847eecb90effb751e2e4190864ba54a6f9a5c0e0cfa6a33b",
+   "agents/handbook_log.jsonl": "fbcb87f0341c87ae9eb2fc600222964d17bc80e5f242cf3134791281721d572e",
+   "agents/handbook_vectors.json": "7399bd14645224ca93e774f25245575dc76cf241fa947611af62766111326f37",
+   "agents/llm_answers.jsonl": "74918d09ed388318f98491013bf418bfe0c3aa054d22690a87ba08bc08bce805",
+   "agents/llm_calls.jsonl": "2ff139a4f3fb2a210a8e20ae73f805a2605c054e3be7d9ac968eb73b37abffb6",
+   "agents/model_pin.json": "cfb42ce25385208433f0148b080259760f79079060cda2d2a008fb60c7d95eb5",
+   "variables.json": "45e7a3814e0fe86fc8ce2c5af811c46a06bd29218fd0db6991ccd7810c751cdf"
+  }
+ }
+}
