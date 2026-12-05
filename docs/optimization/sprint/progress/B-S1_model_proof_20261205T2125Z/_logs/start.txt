@@ -1,0 +1,2 @@
+start 1796505913 at 21:25:13 UTC
+exit 0 at 1796506206 at 21:30:06 UTC after 4.9 min
