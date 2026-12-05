@@ -20,6 +20,71 @@ BUILD REQUEST (earlier, kept; its tests have now run, the block under "Pushed wi
 
 BUILD REQUEST (earlier, kept): `9a5c281c` on `sprint/a-s1-launcher`: 98.3, item 2, an unclaimed verify case recorded, moved aside and solved again (`pareto_verification.py` and its tests). Pushed by 15:13:34 UTC (Fri 4 Dec). The dress rehearsal does not need it: it runs from 69fe5de. The advising session takes it for the next build (amendment 109, 109.6); its reader found it sound (GO, no blocker, nothing high or medium; amendment 113, 113.3), and it goes into the build of the seventh try as it is. The earlier request, `d59a44e0` with `9fd65823`, is in the build 69fe5de (cut 14:37:52).
 
+## PARTS (amendment 138, 138.2): A-S1'S LINES, ONE PER PART THAT A-S1 OWNS, IN THE FORM OF `PARTS.md`, SECTION 2, RULE 2 (Sat 5 Dec, written from 00:52 to 00:59 by the clock, pushed as 5a1d5a69 by 00:59:59; read only from the two run folders on machine A, B-S1's committed list, and `PARTS.md`, `STRUCTURE.md` and `briefs/PARTS_EVIDENCE_2026-12-05_62b6ced.md` at the tip of `sprint/dec7`, 771295ab; nothing started, no HYSYS, no pytest)
+
+The parts with A-S1 in the owner column of `PARTS.md`, section 3: P10 (the checker), P11 (`export-chain` and the folder check), P12 (the evaluation), P14 (with B-S2), P16 (F1 and F2) and P17 (`record_check`). Where a part has more than one owner, the line covers A-S1's half, and the other owner proposes its own. No line proposes `passed in the chain`: no run has a PASS of `record_check` (138.2, item 3).
+
+**THE TWO RUN FOLDERS AND THEIR COMMITTED LISTS (138.2, item 2; `PARTS.md`, section 2, rule 7):**
+- `runs\new_sec_ng3_20261204T1900Z`: B-S1's chain run on the section, from 69fe5dea, a commit of `sprint/int-gen-1`. On machine A it is Haochen's copy. Its list is B-S1's `progress/B-S1_new_sec_ng3_20261204T1900Z_sha256.json` on `sprint/b-s1-spec-loop`. A-S1 checked the copy against that list at 22:34:12 on Fri 4 Dec: 114 files listed and 114 in the copy, each SHA-256 equal.
+- `runs\new_sec_search_1` with `runs\new_sec_search_1_logs`: A-S1's search on that chain run's base folder (run id `20261204T233834Z-7a54df`, exit 11 at 00:29:05; the section "131.3" below). It ran from the NG3 merge commit a91a3329, which `sprint/int-gen-1` holds. ITS LIST IS NEW IN THIS PUSH: `progress/A-S1_new_sec_search_1_sha256.json` beside this note.
+  - Listed at 00:55:53 UTC: 144 files (37,429,193 bytes) and 18 files (66,339 bytes).
+  - It includes `record_check.json` and `chain_inputs_check.txt`, which the record check wrote after the run (00:30:49 to 00:30:53).
+  - The list file's SHA-256 is bb349ea4....
+- The seventh try's folder (from b11c722) is not on machine A yet. Lines for the whole case may follow once Haochen's copy is checked.
+
+**THE LINES:**
+
+`PARTS P10 (A-S1's half, the checker): passes on sprint/int-gen-1; run folder runs\new_sec_ng3_20261204T1900Z; commit 69fe5dea; on the section, the chain's stage accept (run 20261204T190416Z-632c3d, exit 0, checker a-s1-acceptance-3) printed "ACCEPTED: yes" with B1 to B5 passing, "SEARCHABLE: yes" and the benchmark list (5 pass, 0 fail, 1 not measured, of 6) for the chain-built case, and base\acceptance.json (SHA-256 1dd5808c..., equal to the stage's own acceptance.json in B-S1's list) records accepted true, searchable true and converged_only false.`
+- NOT COVERED:
+  - The three broken copies of the pass rule are no part of a chain run. They stay the bench test P10-2 (`passed alone on cs4 (bench input)`). How that half reads at this level is the advising session's ruling (the collector's table, row P10).
+  - The reviewer's half is B-S2's.
+
+`PARTS P11 (A-S1's half, export-chain and the folder check): passes on sprint/int-gen-1; run folder runs\new_sec_ng3_20261204T1900Z; commit 69fe5dea; on the section, the chain's stage export (exit 0) wrote base\ with handover.json (SHA-256 060aee4d...), which holds every field of STRUCTURE.md 4.8, and plain_base.json with its additive changes, plain_base check on that folder ended with exit 0 (Fri 4 Dec, 22:34:20, from a91a3329), and the launcher ran on the folder (runs\new_sec_search_1, whose base row passed the gate with its three numbers).`
+- A-S1's read of `handover.json` against 4.8, at about 00:57 (`chain_facts.py` in A-S1's scratch folder, read only):
+  - `format` s2s-handover-1, `book` closed;
+  - `label` "case study developed with access" (kind development), and `remark` the text of `--remark`;
+  - `chain` with all eleven keys, and `user_sheet` with its three (`reactions_sha256` null);
+  - `attempts` for the six stages before the export, each with exit 0;
+  - 9 `choices`, each with `what`, `value`, `reason` and `call_id`;
+  - 33 `values`, each with the seven keys, and `origin_counts` summing to 33;
+  - `fallbacks` empty;
+  - one key more, `d0_removed_energy_streams` (R40), which is additive.
+- `plain_base.json`: `producer.stage` is "spec_loop". `optional` names `acceptance.json` and `handover.json`, and `sha256` hashes both. `physical.json` has no bed, as the section has no reactor, so a bed's `volume_m3` is not exercised.
+- NOT COVERED:
+  - That `export` refuses a changed recorded hash is shown by stand-in tests only (`tests/optim/test_plain_base.py`).
+  - B-S1's export parts for a reactor and for Recycles are B-S1's half, and the section does not exercise them.
+  - The whole case's export waits for a whole-case chain folder on machine A.
+
+`PARTS P12 (A-S1's half, the evaluation): passes on sprint/int-gen-1; run folder runs\new_sec_search_1; commit a91a3329; on the section's base made by the chain, each of the search's 177 ledger rows that passed the gate carries the three numbers CapEx (study estimate), OpEx and CO2e (engine e2-6-screening, costing screening), the base row reading 4.040 MUSD, 4.113 MUSD/y and 439.4 kg/t, and the one row without them is the eps-pair row 62 that failed at the crash (com_error).`
+- NOT COVERED: the reactor's price from the bed volume (A-S2's half). The section has no reactor, so this needs a whole-case chain base.
+
+`PARTS P14: passes on sprint/int-gen-1; run folder runs\new_sec_search_1; commit a91a3329; on the section's base made by the chain, the agents-on search at the profile 220/4/24 (A1 live, n = 3, no cards) ended at 00:16:57 UTC on Sat 5 Dec inside its deadline (the search 38 min 22 s; the whole invocation 50.5 of its 730 min) on its stop rule "collapse with no new row" at 107 search rows, with rows and a step of their own kind in all four phases (screening 16 Morris rows, 4 x (3 + 1); init 20 Sobol rows; backbone 69 rows in five runs with 17, 14, 6, 6 and 9 model-based steps; densify 1 row proposed by the acquisition) and A2's answer from the model on try 1 (call 20261204T234047Z-f96e89, source llm, 16.8 s).`
+- The records, all in the list:
+  - `search.json`: `stop_rule`, `e4.source` "llm", and `backbone_runs` with `model_steps`;
+  - the ledger `evaluations.jsonl`, with the origins;
+  - `paper_summary.json`: `use_beside_limits` and `agents.outcomes.A2`;
+  - `agents/A2_20261204T234047Z-f96e89.json`.
+- NOT COVERED:
+  - The launcher's exit 11 came after the search, from A3's fallback (P16, B-S2's half).
+  - The crash drill after search row 110 never came, as the search stopped at 107 (P15, A-S3's part; item 6 of the record check).
+  - B-S2 proposes its own half.
+
+`PARTS P16 (A-S1's half, F1 and F2): passes on sprint/int-gen-1; run folder runs\new_sec_search_1; commit a91a3329; on the section's chain base, F1 verified the front (32 points solved again on HYSYS, rows 147 to 178, each passing the gate; pareto_front.json: status verified_front, finished, case 91 recommended) and F2 wrote report.md as the chain report (paper_summary.json front.report "chain"), with neither design_basis.json nor modelling_register.json in the run folder.`
+- The records, all in the list:
+  - `pareto_front.json` (SHA-256 2dc713b0...) and `verified/` (32 cases);
+  - `report.md` (SHA-256 090367d6..., written at 00:26:36), whose two closing lines say what a chain base leaves out;
+  - `paper_summary.json`.
+- NOT COVERED: THE PART AS A WHOLE DID NOT PASS IN THIS RUN.
+  - A3's half (B-S2's) took its fallback after three connection errors (`llm_error`, 00:26:36 to 00:28:58).
+  - So A3's answer is not the model's, and its number check did not run.
+  - That fallback made the launcher's exit 11.
+
+`PARTS P17 (A-S1's piece, record_check): built on stand-ins; run folder runs\new_sec_search_1; commit a91a3329; record_check --chain-run ran for the first time on a search from a chain base (00:30:49 to 00:30:53 UTC on Sat 5 Dec, against runs\new_sec_ng3_20261204T1900Z) and printed no PASS (exit 1, record_check.json SHA-256 2237c1ca...): items 2, 3, 4 and 7 and links 10, 8, 7, 1, 3, 4, 5, 6, 12, 13, "run ids" and "prompt audit" passed, items 1, 5, 6 and 8 failed on the run's course (A3's fallback, the drill row not reached), link 2 and the line "record" failed on the chain's inputs at their recorded machine-B paths, and "chain record" and "audit" failed by construction (no run of record; the audit's one hit in acceptance.py at 69fe5dea and at a91a3329).`
+- NOT COVERED:
+  - A PASS needs the runs of record after the second merge.
+  - Under A-S1's eea54d26, which is not yet in a build, the same check reads the chain's inputs from git, and links 1 and 2 pass. The prompt audit link fails on the chain's HITS line, and the record line fails on R50 alone (the advising session's ruling is asked).
+  - The other pieces of P17 are C-R's (`run_case.py`) and P-S1's (the audit).
+
 ## 131.3: the section's first full run, its search half (a rehearsal, NO RUN OF RECORD): ITS LINE PREPARED, THE COPY AND THE BASE CHECKED, THE START SCRIPTS REVIEWED; THE DRY RUN PASSED (23:25:12 TO 23:27:23 UTC, EXIT 0; A1 FROM THE MODEL, n = 3; THE DRILL AFTER THE MORRIS ROWS AND IN THE MIDDLE THIRD), THE READY MESSAGE SENT AT ABOUT 23:29; STARTED ON THE ADVISING SESSION'S WORD AT 23:38:33 UTC (LAUNCHER PID 51936, RUN ID 20261204T233834Z-7a54df); ENDED WITH EXIT 11 AT 00:29:05 UTC (A3'S FALLBACK AFTER THREE CONNECTION ERRORS: A STEP, AS PLANNED FOR A REHEARSAL); THE DRILL NEVER REACHED (THE SEARCH STOPPED BY COLLAPSE AT 107 SEARCH ROWS); THE RECORD CHECK EXIT 1, WITH NO CODE FINDING (Fri 4 Dec, written from 22:26 by the clock; the advising session's message read at about 22:25, amendment 131, 131.2 and 131.3; the code of the NG3 merge commit a91a3329 in `C:\work\wt_a_sec`, read only, whose code and tests are byte for byte those of the tip of `sprint/dec7`, 38ad77fc; four scripts written outside the repository; no HYSYS, no model call, no marker)
 
 **WHAT IT IS (131.2 and 131.3, item 1):** the search half of the section's first full run. It starts from the NG3 merge commit a91a3329 with an empty status, on the base that B-S1's chain run of NG3 made (`new_sec_ng3_20261204T1900Z`; B-S1 committed the list of its SHA-256s on `sprint/b-s1-spec-loop` as `progress/B-S1_new_sec_ng3_20261204T1900Z_sha256.json`). It is NO RUN OF RECORD: the merged tree holds the audit's one hit in `acceptance.py`. It is for three things: the section's first front from a chain-made base, the joined path tried once, and the measured need of a full search at the tests' profile.
@@ -3403,11 +3468,11 @@ OWED:
 
 ## RESUME (read first; kept current)
 
-**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12, 21:30, 21:58, 23:08, 23:22, 23:29, 23:36, 23:40, 23:53, 00:01 (Sat 5 Dec), 00:16, 00:35 and 00:48; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
+**RESUME (3 Dec, from 23:20 by the clock, updated at 23:50 and on Fri 4 Dec at 00:08, 01:00, 01:40, 01:55, 02:06, 02:48, 02:51, 02:55, 03:01, 03:45, 03:48, 04:24, 04:59, 05:01, 05:28, 05:40, 05:44, 06:04, 06:10, 06:59, 07:35, 07:47, 08:38, 08:53, 09:15, 09:21, 09:27, 09:41, 10:01, 10:09, 12:41, 12:50, 14:36, 15:14, 15:25, 15:43, 15:47, 15:58, 16:28, 16:32, 16:38, 16:40, 17:07, 17:24, 17:55, 18:03, 18:08, 18:13, 18:47, 18:59, 19:26, 19:40, 19:58, 20:09, 20:20, 20:57, 21:04, 21:12, 21:30, 21:58, 23:08, 23:22, 23:29, 23:36, 23:40, 23:53, 00:01 (Sat 5 Dec), 00:16, 00:35, 00:48, 00:59 and 01:01; read this first, then the blocks of about 19:32, 19:05 and 18:00 below, which still hold where this one says nothing).**
 
 - **AMENDMENT 137, 137.6 (A-S1's part of the merge's build): BUILT AND PUSHED as `eea54d26` by 00:47:12, WITHOUT A TEST RUN ON MACHINE A (the section "Amendment 137, 137.6 for A-S1").** OWED after the hold: `test_record_check.py` in full, once, on the export of 62b6ced with A-S1's three files laid over (A-S1's scratch folder, `b62b_new`), with the tests of 445d03fa and 90ff741c; then the new tests on 62b6ced's own `record_check.py` (`b62b_ff`), each failing first.
 - **THE WHOLE CASE'S SEARCH (137.1; 137.6, item 8): THE BASE IS THE SEVENTH TRY'S FOLDER (from b11c722).** Next: the copy's check against B-S1's list (169 files) when the advising session says that Haochen's copy is there; the code folder moves to the chain's commit only on the word that names the chain folder (old and new HEAD, empty status); then the dry run; the start only on the word.
-- **PARTS LINES (138.2): one line per part that A-S1 owns, under "PARTS" in this note, by Saturday 10:00 UTC.**
+- **PARTS LINES (138.2): WRITTEN AND PUSHED in the section "PARTS" at the top, with the new list `progress/A-S1_new_sec_search_1_sha256.json` beside this note.** A-S1's halves of P10, P11, P12, P14 and P16: `passes on sprint/int-gen-1`, on the section. P16 as a whole did not pass, because of A3's fallback. P17: `built on stand-ins`. The advising session reads them from 10:00 UTC. Lines for the whole case may follow after the check of Haochen's copy of the seventh try's folder.
 - **SINCE ABOUT 22:25 (amendment 131, 131.2 and 131.3, on Haochen's yes of about 22:08; "Decisions received"): THE ORDER ON MACHINE A CHANGES. FIRST THE SECTION'S FIRST FULL RUN, ITS SEARCH HALF (a rehearsal, NO RUN OF RECORD; the section at the top), THEN THE BENCH SEARCH.**
   - THE SECTION'S SEARCH HAS ENDED: STARTED on the advising session's start word at 23:38:33 UTC (launcher PID 51936; run_id `20261204T233834Z-7a54df`), EXITED WITH EXIT 11 at 00:29:05 (A3's fallback after three connection errors: a step, as planned for a rehearsal). The folder is kept as it is, and nothing starts again without the advising session's word. Told to it at about 00:30.
   - ITS COURSE: one HYSYS restart at row 62, where A4 decided "continue" from the model; the backbone's end at row 146 (00:10:25); the search's end at 00:16:57 by collapse at 107 search rows, so THE DRILL (after search row 110) NEVER RAN; F1 to 00:26:34 (rows 147 to 178, 32 verified points). The section at the top keeps the run's course, the minutes and the measures.
