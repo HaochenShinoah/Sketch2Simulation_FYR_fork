@@ -2247,11 +2247,11 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
         again. The length whose write fell, where it is known, is never the length written back (ruling 2 after the
         advising session's readers of build 7b4d6b8, h_r_fall-1): a whole trial at that length, within
         ``READ_BACK_REL_TOL``, is not chosen. Where that leaves no whole trial inside the limit, the last whole length
-        is written back, past the limit; the caller's pass test counts such a bed as held, and the advising session
-        reads it in ``beds_off_band`` (amendment 137); where the rule leaves no whole trial, the length of the trial
-        before the one that fell (a kept write to the start, which the rule leaves out: the review of the return of the
-        five commits and ruling 2, low 2, a point for the advising session's word). ``before`` is the search's end where
-        the write of the kept length fell, else None."""
+        is written back, past the limit; the caller's pass test counts such a bed, where the write-back makes the loop
+        whole (``loop_bound``), as held, and the advising session reads it in ``beds_off_band`` (amendment 137); where
+        the rule leaves no whole trial, the length of the trial before the one that fell (a kept write to the start,
+        which the rule leaves out: the review of the return of the five commits and ruling 2, low 2, a point for the
+        advising session's word). ``before`` is the search's end where the write of the kept length fell, else None."""
         fallen, prior = trials[-1], trials[-2]
         gone = fallen["length_m"]  # the length whose write fell (ruling 2 after the readers of build 7b4d6b8)
         whole = [t for t in trials[:-1]
