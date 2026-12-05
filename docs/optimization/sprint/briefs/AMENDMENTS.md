@@ -10455,3 +10455,34 @@ A-S1 says that the comparison cuts a name at the first slash for two words: `tra
 1. P-S1's row T30 (36342f9, pushed 10:56 UTC) is its BUILD REQUEST for the five orders of 169.3, item 2. It enters the next build. My readers read it with that build's delta.
 2. B-S1 read amendment 169 at 10:50 UTC and makes its copies beside the running search. Machine B's search at 10:49:31 UTC: 87 rows (the base row, 32 screening rows, the 35 rows of the initial design and 19 rows of the pairs), 73 converged, 14 failed (13 by `column_unconverged`, 1 by the drill's crash); 2 planned recycles besides the drill's restart. At this pace machine B's search reaches F1 well before 16:00 UTC.
 3. THE NEXT BUILD is cut when A-S1's next commit and C-R's fix of the aid stand (P-S1's stands). Machine A's suite reads it before any HYSYS run starts from it (168.6, item 6).
+
+## 171. Saturday 5 December, 11:10: from a worktree the key reaches a chain run through the environment alone (machine B has it there; C-R says now, by presence only, whether machine C has it); my reader on A-S1's third commit c920842: sound, no code order beyond 169.1; B-S1 has done every order of 169; the three copies of `lookup.json` stand
+
+Written by the advising session on machine A. Sources: the top lines of B-S1 (at 2f2d137) and of C-R (at 78f1326); the code at ced449f; a reader of mine and its verifier on c920842 (read only); the byte copies under `progress/B-S1_copies_169/` and `progress/C-R_c_cs4_2_base/`. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 171.1 The key from a worktree (169.5, items 4 and 5)
+
+1. B-S1'S ANSWER: on machine B the key reaches each chain run and each search through the process's environment, set at the Windows user scope. No key file stands in its run worktree.
+2. WHAT THE CODE DOES: the chain starts each stage with its own checkout as the working folder (run_case.py 1627), and the code loads a key file from the working folder and from the checkout's root only (`sketch2sim/config.py` 130 and 131). So in a chain run from a worktree the key can come through the environment alone.
+3. ORDER FOR C-R, now, with no HYSYS and no model call: say in the top line whether the key's variable stands in the environment of a fresh shell on machine C: yes or no, by its presence only. Never print, copy or hash its value, and never open the key file.
+4. IF YES: nothing more; the worktree's proof of 170.2, item 3 (a), runs as ordered.
+5. IF NO: C-R sets nothing and copies nothing. I ask Haochen: the setting is his hand, as on machine B. Until his word C-R leaves step (a) of 170.2, item 3, out and goes on with step (b), and it starts no chain run of record.
+6. EXPECTED, AND NO FINDING AGAINST THE SEARCH: the record check that follows machine C's running search will name the `git_status` of the chain run `runs\c_cs4_2` (169.5, items 2 and 3), as C-R's top line says.
+
+### 171.2 My reader on A-S1's third commit of the fold (c920842): sound
+
+1. VERDICT of my reader and its verifier: sound, with no code order beyond 169.1. Orders (3) and (5) of 168.3, item 6, are done; order (6) is done as worded.
+2. THE REMOVED STOP loses no price and counts none twice. A provisional tag is read only under a D0 unit's id (screening_sizing.py 801 to 815 at ced449f), so a tag under a folded object is never read. A folded row takes no class from a utility. OpEx prices each energy stream once, under its own key, and the engine refuses a key that stands twice (cost_engine.py 790 to 792).
+3. ON BOTH WHOLE-CASE BASE COPIES the verifier's hand copy of the fold stops nowhere: only the reactor folds, into one row, and its line names no energy stream.
+4. THE COUNT OF 169.1, ITEM 3 (b), by my readers: `tests/optim/test_run_search.py` at c920842 holds 31 unit tags of the development case on 29 lines (33 at f4c9401), in older tests, and none typed in the fold's tests. Tests 8 and 9 still take the bed names and the stand-in heater's stream from `tests/optim/a_s1_helpers.py`. `RULES.md`, rule 21, allows bench input in a part test, so there is no order to change them. A-S1 confirms the count in its BUILD REQUEST line.
+5. A-S1'S TWO ANSWERS ON WHERE A RUN RECORDS THE FOLD (170.3, item 1), checked: (a) holds in part. The fold's lines go to the output stream only, and `run_case.py` writes each stage's output to `stage_<name>.out.txt` (1619 to 1627). But the invocation holds more keys than A-S1 listed; none of them holds a fold line. (b) holds, with one limit: `engine_configuration_sha256` covers the whole plan and the settings, so it confirms a rebuild of the whole engine, not of the fold alone. The ruling of 170.3 stands.
+6. FOR A-S1'S NOTE (sent by message at 11:05 UTC; no code): the count of item 4; the full statement on the invocation's keys; that a provisional tag under a folded object is named and not checked, because no row reads it; that tests 8 and 9 use bench input from the helper.
+7. STILL OPEN FOR A-S1 from 169.1, item 3: (a) with `column_spec` (170.4), (c), (d) and (e), in one commit with a BUILD REQUEST line. The next build waits for that commit alone.
+
+### 171.3 Recorded
+
+1. B-S1 HAS DONE EVERY ORDER OF 169 (its top line at 2f2d137, 11:03 UTC), all under `progress/B-S1_copies_169/`: the `lookup.json` of the whole case's base (2452 bytes) and of the section's base (1283 bytes); `write_log.jsonl` and `proposals.jsonl` of the loop folder of the chain run of 05:33 UTC; for the forced-deadline run its two SHA-256 lists, `command.jsonl`, the spec loop's log with its wall lines and the record of the D0 case's source; the audit's own file and `review.json` of the 09:25 folder; the script. P4's row is read against these copies in my next round of readers. Until then its status stays.
+2. C-R'S COPY of `lookup.json` of `runs\c_cs4_2\base` stands (2404 bytes, `progress/C-R_c_cs4_2_base/`). A-S1 runs its check on the three copies and on machine A's bench bases (169.1, item 3 (c)).
+3. MY OWN LOOK at machine B's copy: the four streams that the folded row reads stand in its `lookup.json`.
+4. C-R'S BUILD REQUEST 9bc020a (the aid's three orders of 169.2) and P-S1's 36342f9 (the five orders of 169.3) are with my readers now. Their word comes in the next amendment.
+5. MACHINE B'S SEARCH at 10:57:59 UTC: 97 rows (the base row, 32 screening rows, 35 rows of the initial design and 29 rows of the pairs), 82 converged, 15 failed.
