@@ -1,0 +1,499 @@
+{
+ "format": "b-s2-a1-input-1",
+ "path": "slots",
+ "hand_over_note": "handover.json",
+ "variables": [
+  {
+   "id": "Toluene_Feed_Pumps_P_out",
+   "equipment": "Toluene Feed Pumps",
+   "unit": "kPa",
+   "unit_kind": "pump",
+   "slot": "outlet_pressure",
+   "quantity": "pressure",
+   "handle": {
+    "object": "stream",
+    "name": "P-101A/B outlet to tee",
+    "member": "Pressure",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 2550.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Feed_Preheater_T_out",
+   "equipment": "Feed Preheater",
+   "unit": "C",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "temperature",
+   "handle": {
+    "object": "stream",
+    "name": "Preheated combined feed",
+    "member": "Temperature",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 250.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "HX-04",
+    "HX-05",
+    "UT-01",
+    "UT-02",
+    "UT-03",
+    "UT-04",
+    "UT-08",
+    "UT-09",
+    "UT-10"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Tee_from_C-101AB_split",
+   "equipment": "Tee from C-101AB",
+   "unit": "-",
+   "unit_kind": "tee",
+   "slot": "split_fraction",
+   "quantity": "split_fraction",
+   "handle": {
+    "object": "operation",
+    "name": "Tee from C-101AB",
+    "member": "SplitsValue",
+    "index": 0
+   },
+   "write_kind": "tee_split",
+   "held": false,
+   "base_value": 0.95,
+   "base_source": "base_reads.json",
+   "handbook_rows": [],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Reactor_Effluent_Cooler_T_out",
+   "equipment": "Reactor Effluent Cooler",
+   "unit": "C",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "temperature",
+   "handle": {
+    "object": "stream",
+    "name": "Cooled reactor effluent",
+    "member": "Temperature",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 35.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "HX-04",
+    "HX-05",
+    "HX-07",
+    "HX-08",
+    "UT-05",
+    "UT-06"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Tee_from_V-102_overhead_split",
+   "equipment": "Tee from V-102 (overhead)",
+   "unit": "-",
+   "unit_kind": "tee",
+   "slot": "split_fraction",
+   "quantity": "split_fraction",
+   "handle": {
+    "object": "operation",
+    "name": "Tee from V-102 (overhead)",
+    "member": "SplitsValue",
+    "index": 0
+   },
+   "write_kind": "tee_split",
+   "held": false,
+   "base_value": 0.8,
+   "base_source": "base_reads.json",
+   "handbook_rows": [],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Tower_Feed_Heater_T_out",
+   "equipment": "Tower Feed Heater",
+   "unit": "C",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "temperature",
+   "handle": {
+    "object": "stream",
+    "name": "Heated benzene-column feed",
+    "member": "Temperature",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 100.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "HX-04",
+    "HX-05",
+    "UT-01",
+    "UT-02",
+    "UT-03",
+    "UT-04",
+    "UT-08",
+    "UT-09",
+    "UT-10"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Benzene_Column_P_top",
+   "equipment": "Benzene Column",
+   "unit": "kPa",
+   "unit_kind": "column",
+   "slot": "top_pressure",
+   "quantity": "pressure",
+   "handle": {
+    "object": "tray_section",
+    "name": "Benzene Column/Main Tower",
+    "member": "TopStagePressure",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 150.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "TW-01",
+    "TW-05"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Product_Cooler_T_out",
+   "equipment": "Product Cooler",
+   "unit": "C",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "temperature",
+   "handle": {
+    "object": "stream",
+    "name": "Benzene product",
+    "member": "Temperature",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 35.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "HX-04",
+    "HX-05",
+    "HX-07",
+    "HX-08",
+    "UT-05",
+    "UT-06"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "Feed_Heater_T_out",
+   "equipment": "Feed Heater",
+   "unit": "C",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "temperature",
+   "handle": {
+    "object": "stream",
+    "name": "Heated reactor feed",
+    "member": "Temperature",
+    "setter": "SetValue"
+   },
+   "write_kind": "set_value",
+   "held": false,
+   "base_value": 620.0,
+   "base_source": "base_reads.json",
+   "handbook_rows": [
+    "HX-04",
+    "HX-05",
+    "UT-01",
+    "UT-02",
+    "UT-03",
+    "UT-04",
+    "UT-08",
+    "UT-09",
+    "UT-10"
+   ],
+   "base_origin": "llm"
+  },
+  {
+   "id": "R-101_bed_1_V",
+   "equipment": "R-101 bed 1",
+   "unit": "m3",
+   "unit_kind": "pfr",
+   "slot": "bed_volume",
+   "quantity": "volume",
+   "handle": {
+    "object": "operation",
+    "name": "R-101 bed 1",
+    "member": "TubeLengthValue",
+    "written_as_rule": true
+   },
+   "write_kind": "bed_length",
+   "held": false,
+   "base_value": 204.33408718903937,
+   "base_source": "physical.json",
+   "handbook_rows": [],
+   "base_origin": "rule",
+   "context": {
+    "flow_area_m2": 0.7853981633974483,
+    "void_fraction": 1.0
+   }
+  },
+  {
+   "id": "R-101_bed_2_V",
+   "equipment": "R-101 bed 2",
+   "unit": "m3",
+   "unit_kind": "pfr",
+   "slot": "bed_volume",
+   "quantity": "volume",
+   "handle": {
+    "object": "operation",
+    "name": "R-101 bed 2",
+    "member": "TubeLengthValue",
+    "written_as_rule": true
+   },
+   "write_kind": "bed_length",
+   "held": false,
+   "base_value": 0.09986026565459409,
+   "base_source": "physical.json",
+   "handbook_rows": [],
+   "base_origin": "rule",
+   "context": {
+    "flow_area_m2": 0.7853981633974483,
+    "void_fraction": 1.0
+   }
+  }
+ ],
+ "structural": [
+  {
+   "id": "Benzene_Column_N",
+   "equipment": "Benzene Column",
+   "unit": "stages",
+   "handle": {
+    "object": "tray_section",
+    "name": "Benzene Column/Main Tower",
+    "member": "NumberOfTrays"
+   },
+   "base_value": 22.0,
+   "base_source": "base_reads.json"
+  }
+ ],
+ "constraints": [],
+ "objectives": [
+  {
+   "id": "capex_MUSD",
+   "direction": "min",
+   "unit": "MUSD (CapEx, study estimate)"
+  },
+  {
+   "id": "opex_MUSD_y",
+   "direction": "min",
+   "unit": "MUSD/y"
+  },
+  {
+   "id": "co2e_kg_t",
+   "direction": "min",
+   "unit": "kg CO2e per tonne of product"
+  }
+ ],
+ "handbook_rows": [
+  {
+   "row_id": "HX-04",
+   "unit_kind": "any",
+   "slot": "outlet_temperature",
+   "quantity": "min_approach_temperature_fluids",
+   "unit": "K",
+   "low": null,
+   "high": null,
+   "typical": 10.0
+  },
+  {
+   "row_id": "HX-05",
+   "unit_kind": "any",
+   "slot": "outlet_temperature",
+   "quantity": "min_approach_temperature_refrigerants",
+   "unit": "K",
+   "low": null,
+   "high": null,
+   "typical": 5.0
+  },
+  {
+   "row_id": "HX-07",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "cooling_water_inlet_temperature",
+   "unit": "C",
+   "low": null,
+   "high": null,
+   "typical": 30.0
+  },
+  {
+   "row_id": "HX-08",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "cooling_water_max_outlet_temperature",
+   "unit": "C",
+   "low": null,
+   "high": null,
+   "typical": 45.0
+  },
+  {
+   "row_id": "TW-01",
+   "unit_kind": "column",
+   "slot": "top_pressure",
+   "quantity": "condensing_temperature_cooling_water",
+   "unit": "C",
+   "low": 38.0,
+   "high": 50.0,
+   "typical": null
+  },
+  {
+   "row_id": "TW-03",
+   "unit_kind": "column",
+   "slot": "stage_count",
+   "quantity": "optimum_stages_over_minimum_stages",
+   "unit": "-",
+   "low": null,
+   "high": null,
+   "typical": 2.0
+  },
+  {
+   "row_id": "TW-04",
+   "unit_kind": "column",
+   "slot": "stage_count",
+   "quantity": "tray_count_safety_margin_fraction",
+   "unit": "-",
+   "low": null,
+   "high": null,
+   "typical": 0.1
+  },
+  {
+   "row_id": "TW-05",
+   "unit_kind": "column",
+   "slot": "top_pressure",
+   "quantity": "pressure_drop_per_tray",
+   "unit": "kPa",
+   "low": null,
+   "high": null,
+   "typical": 0.7
+  },
+  {
+   "row_id": "TW-06",
+   "unit_kind": "column",
+   "slot": "stage_count",
+   "quantity": "tray_efficiency_distillation",
+   "unit": "-",
+   "low": 0.6,
+   "high": 0.9,
+   "typical": null
+  },
+  {
+   "row_id": "UT-01",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "steam_temperature_at_1_to_2_barg",
+   "unit": "C",
+   "low": 121.0,
+   "high": 135.0,
+   "typical": null
+  },
+  {
+   "row_id": "UT-02",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "steam_temperature_at_10_barg",
+   "unit": "C",
+   "low": null,
+   "high": null,
+   "typical": 186.0
+  },
+  {
+   "row_id": "UT-03",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "steam_temperature_at_27.6_barg",
+   "unit": "C",
+   "low": null,
+   "high": null,
+   "typical": 231.0
+  },
+  {
+   "row_id": "UT-04",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "steam_temperature_at_41.3_barg",
+   "unit": "C",
+   "low": null,
+   "high": null,
+   "typical": 252.0
+  },
+  {
+   "row_id": "UT-05",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "cooling_water_supply_temperature",
+   "unit": "C",
+   "low": 27.0,
+   "high": 32.0,
+   "typical": null
+  },
+  {
+   "row_id": "UT-06",
+   "unit_kind": "cooler",
+   "slot": "outlet_temperature",
+   "quantity": "cooling_water_return_temperature",
+   "unit": "C",
+   "low": 45.0,
+   "high": 52.0,
+   "typical": null
+  },
+  {
+   "row_id": "UT-08",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "petroleum_oil_heating_max_temperature",
+   "unit": "C",
+   "low": null,
+   "high": 315.0,
+   "typical": null
+  },
+  {
+   "row_id": "UT-09",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "dowtherm_heating_max_temperature",
+   "unit": "C",
+   "low": null,
+   "high": 400.0,
+   "typical": null
+  },
+  {
+   "row_id": "UT-10",
+   "unit_kind": "heater",
+   "slot": "outlet_temperature",
+   "quantity": "fused_salt_heating_max_temperature",
+   "unit": "C",
+   "low": null,
+   "high": 600.0,
+   "typical": null
+  }
+ ],
+ "answers": null,
+ "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+ "handbook_embedding_model": "text-embedding-3-small"
+}

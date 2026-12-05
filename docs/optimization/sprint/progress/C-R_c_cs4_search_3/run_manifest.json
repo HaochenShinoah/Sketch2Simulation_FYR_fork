@@ -1,0 +1,284 @@
+{
+  "run_name": "c_cs4_search_3",
+  "inputs": {
+    "image": {
+      "sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14",
+      "file_name": "cs4.png",
+      "run_id": "20261205T085502Z-412408",
+      "recorded_at": "2026-12-05T08:55:02Z"
+    }
+  },
+  "invocations": [
+    {
+      "run_id": "20261205T085502Z-412408",
+      "started_at": "2026-12-05T08:55:02Z",
+      "loader_version": "0.3",
+      "workbook_sha256": "d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010",
+      "settings_sha256": "77d83c5b7e377c4f6dfb2d3ad694e0bd0517fb0f77a00c9e68d3973304b06554",
+      "settings_identity_sha256": "269ed0a14b3f1191eb67f36c157d910dd3eb772f0777baaa97bc16413aaa74f5",
+      "settings_changed": [],
+      "new_search_from_settings": null,
+      "launcher": {
+        "arm": "engine",
+        "seed": 1,
+        "overrides": [
+          {
+            "path": "run.run_name",
+            "workbook": "cs4_chain",
+            "launcher": "c_cs4_search_3",
+            "provenance": "launcher:--run-folder"
+          },
+          {
+            "path": "optimizer.seed",
+            "workbook": 0,
+            "launcher": 1,
+            "provenance": "launcher:--seed"
+          },
+          {
+            "path": "optimizer.solve_budget",
+            "workbook": 400,
+            "launcher": 220,
+            "provenance": "launcher:--solve-budget"
+          },
+          {
+            "path": "optimizer.stopping.hv_window",
+            "workbook": 30,
+            "launcher": 1000,
+            "provenance": "launcher:--optimizer stopping.hv_window"
+          },
+          {
+            "path": "optimizer.eval_timeout_s",
+            "workbook": 60.0,
+            "launcher": 120.0,
+            "provenance": "launcher:--optimizer eval_timeout_s"
+          },
+          {
+            "path": "optimizer.morris_r",
+            "workbook": 10,
+            "launcher": 4,
+            "provenance": "launcher:--optimizer morris_r"
+          },
+          {
+            "path": "optimizer.backbone_evals_per_run",
+            "workbook": 30,
+            "launcher": 24,
+            "provenance": "launcher:--optimizer backbone_evals_per_run"
+          },
+          {
+            "path": "optimizer.sobol_factor",
+            "workbook": 2,
+            "launcher": 5,
+            "provenance": "launcher:initial design rule"
+          }
+        ],
+        "initial_design": {
+          "searched": 8,
+          "start": 2,
+          "value": 5,
+          "by": "rule",
+          "stored": false,
+          "pairs_needed": 42,
+          "pairs_floor": 44
+        },
+        "code_commit": "c03f4143d8fdf4071329c6415a12df61986c8b13",
+        "code_dirty": false,
+        "launcher_version": "a-s1-7",
+        "plain_base": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_2\\base",
+        "plain_base_sha256": "03921f16f46945b0a72c5a7d49c9d74c2d65d09ea62a9da40bf9c3a24e9acac2",
+        "base_sha256": "c3488ee547e3ad91744f998979ef71d6cad760a461953618ed6e668091b8586c",
+        "workbook": "C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4\\setting_cs4.xlsx",
+        "workbook_sha256": "d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010",
+        "variables": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_3\\variables.json",
+        "variables_sha256": "cfadfc0709049f16216450fa6c264f6b3e32f55a7a2eecf530e49e8be99d504e",
+        "deadline_min": 730.0,
+        "verify_front": true,
+        "costing": "screening",
+        "dry_run": true,
+        "agents": true,
+        "live_llm": true,
+        "try_of_record": true,
+        "cards": [
+          "a1"
+        ],
+        "sheet_limits": {
+          "file": "C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4\\reactions.json",
+          "sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+          "against": "equal to the hand-over note's chain.user_sheet.reactions_sha256",
+          "applied": [
+            {
+              "limit": "lim01",
+              "quantity": "temperature",
+              "unit_id": "R-101",
+              "bound": "max",
+              "value": 655.0,
+              "unit": "C",
+              "judged_at": "bed_outlets",
+              "entries": [
+                "sheet_limit_lim01_R-101 bed 1",
+                "sheet_limit_lim01_R-101 bed 2"
+              ],
+              "beds": {
+                "R-101 bed 1": [
+                  "sheet_limit_lim01_R-101 bed 1"
+                ],
+                "R-101 bed 2": [
+                  "sheet_limit_lim01_R-101 bed 2"
+                ]
+              },
+              "pairs": []
+            }
+          ],
+          "not_applied": [],
+          "not_judged": "the beds' inlets: a limit that the sheet places at a reactor unit is judged at each bed's outlet only, where the base's build applies it"
+        },
+        "agent_outcomes": {
+          "A1": {
+            "source": "llm",
+            "call_id": "20261205T085354Z-932843",
+            "fallback_reason": null,
+            "tries": 1,
+            "skeleton": null,
+            "skeleton_sha256": null,
+            "variables_sha256": "cfadfc0709049f16216450fa6c264f6b3e32f55a7a2eecf530e49e8be99d504e",
+            "outlet_entries": [
+              {
+                "id": "outlet_V-101_vapour",
+                "kind": "outcome",
+                "type": "upper_limit",
+                "class": "measurable",
+                "read": {
+                  "object": "stream",
+                  "name": "V-101 Vent",
+                  "member": "MolarFlow",
+                  "unit": "kgmole/h"
+                },
+                "limit": {
+                  "value": 0.0007629386903330327,
+                  "unit": "kgmole/h",
+                  "note": "tau = 1e-06 x |762.9386903330327| kgmole/h: the factor and the base-case MolarFlow of Toluene feed-pump suction are those of the term V-101:VapourProduct:no_flow of d0_record.json"
+                },
+                "source": "W16.1: an outlet that D0 adds carries no flow (constraints_outlet_brief.md, approved on 2026-11-27); written by code from d0_record.json, completion.add_outlets.V-101:VapourProduct",
+                "slack_scale": {
+                  "value": 0.0007629386903330327,
+                  "unit": "kgmole/h",
+                  "from": "the limit itself, tau (constraints_outlet_brief.md, point 3)"
+                }
+              }
+            ],
+            "sheet_entries": [
+              {
+                "id": "sheet_limit_lim01_R-101 bed 1",
+                "kind": "outcome",
+                "type": "upper_limit",
+                "class": "measurable",
+                "read": {
+                  "object": "stream",
+                  "name": "R-101 bed 1 Outlet",
+                  "member": "Temperature",
+                  "unit": "C"
+                },
+                "limit": {
+                  "value": 655.0,
+                  "unit": "C",
+                  "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 1 (amendment 119, 119.5)"
+                },
+                "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+                "slack_scale": {
+                  "value": 10.0,
+                  "unit": "K",
+                  "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+                }
+              },
+              {
+                "id": "sheet_limit_lim01_R-101 bed 2",
+                "kind": "outcome",
+                "type": "upper_limit",
+                "class": "measurable",
+                "read": {
+                  "object": "stream",
+                  "name": "Reactor effluent",
+                  "member": "Temperature",
+                  "unit": "C"
+                },
+                "limit": {
+                  "value": 655.0,
+                  "unit": "C",
+                  "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 2 (amendment 119, 119.5)"
+                },
+                "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+                "slack_scale": {
+                  "value": 10.0,
+                  "unit": "K",
+                  "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+                }
+              }
+            ],
+            "sheet_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+            "cards_switch": [
+              "a1"
+            ],
+            "cards": {
+              "Toluene_Feed_Pumps_P_out": [],
+              "Feed_Preheater_T_out": [
+                "UT-08",
+                "HX-04"
+              ],
+              "Tee_from_C-101AB_split": [],
+              "Reactor_Effluent_Cooler_T_out": [
+                "UT-05",
+                "GD-16",
+                "OC-18"
+              ],
+              "Tee_from_V-102_overhead_split": [],
+              "Tower_Feed_Heater_T_out": [
+                "UT-01",
+                "HX-04"
+              ],
+              "Benzene_Column_P_top": [
+                "TW-05",
+                "TW-115",
+                "TW-116"
+              ],
+              "Product_Cooler_T_out": [
+                "UT-05",
+                "GD-16"
+              ],
+              "Feed_Heater_T_out": [
+                "UT-26",
+                "CA-41"
+              ],
+              "R-101_bed_1_V": [],
+              "R-101_bed_2_V": []
+            }
+          }
+        },
+        "outlet_check": {
+          "items": 1,
+          "entries": [
+            "outlet_V-101_vapour"
+          ],
+          "tau": {
+            "outlet_V-101_vapour": 0.0007629386903330327
+          }
+        },
+        "a4_observer": true,
+        "crash_drill": {
+          "after_rows": 38,
+          "given": "init2",
+          "budget": 220,
+          "base_rows": 1,
+          "morris_rows": 36,
+          "after_base_and_morris": true
+        },
+        "restart_limit": 12,
+        "restart_wait_step_s": 30.0,
+        "a4_max_calls": 30,
+        "a4_wall_cap_s": 1000.0,
+        "command": "python -m sketch2sim.optim.run_search --base C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_2\\base --workbook C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4\\setting_cs4.xlsx --reactions C:\\work\\Sketch2Simulation_FYR_fork\\docs\\optimization\\sprint\\dev_cases\\cs4\\reactions.json --arm engine --costing screening --seed 1 --solve-budget 220 --morris-r 4 --backbone-evals 24 --optimizer stopping.hv_window=1000 --optimizer eval_timeout_s=120 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30 --a4-wall-cap-s 1000 --crash-drill-after init2 --agents on --live-llm --cards a1 --verify-front --try-of-record --fork-root C:\\work\\Sketch2Simulation_FYR_fork --marker C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md --run-folder C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_3 --deadline-min 730 --dry-run",
+        "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md"
+      },
+      "ended": "stop: the metrics engine: the engine cannot be built: the cost table lacks ['R-101 bed 1', 'R-101 bed 2', 'R-101 quench mixer']"
+    }
+  ],
+  "created_at": "2026-12-05T08:55:02Z"
+}
