@@ -3,7 +3,9 @@ session's order of 5 December, about 17:00 UTC, amendment 180, its correction of
 17:50 UTC, its order of about 19:17 UTC: the chain's census, the tag and the commit, the
 cards, the window's variables, at most three attempts; and its order of about 20:20 UTC: the
 tag's history, the main checkout and its .venv, git's and Python's variables, what follows a
-line that did not go through).
+line that did not go through; and its order of about 21:32 UTC: the protected cases, the key,
+.env's settings, the package's place, more of the window's variables, texts, a Ctrl+C at a
+line's start, and this repository's .gitignore in a made-up clone).
 
 Stand-ins only. A test's files are empty files in a temporary folder; for the chain's own
 argument checks the two sheets hold an empty JSON object and the reaction sheet its format,
@@ -17,15 +19,18 @@ itself, in made-up repositories in temporary folders, after git's variables that
 another repository, work tree or index are taken from the test's process; one test makes the
 temporary root itself such a repository and gives the process made-up places of git, which
 the helper's own git must not read. No HYSYS, no model call, no start of run_case.py and no
-file of any test: every label and name is made up.
+file of any test: every label and name is made up. A .env is only ever a made-up file in a
+temporary folder.
 """
 
 from __future__ import annotations
 
+import ast
 import builtins
 import importlib.util
 import json
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -102,6 +107,12 @@ REAL_CONSOLE_ATTACHED = start_test.console_attached
 REAL_PROCESS_TABLE = start_test.process_table
 REAL_GIT_TEXT = start_test.git_text
 REAL_GIT_EXIT = start_test.git_exit
+REAL_PACKAGE_FILE = start_test.package_file
+KEY_BOTH_LINE = (
+    "start_test: this window holds OPENAI_API_KEY and the root's .env sets it too: the window's key wins over the "
+    "file's (a variable that the process holds wins: sketch2sim/config.py, load_dotenv)"
+)
+SAME_COPY_LINE = "start_test: run it from the root of the same copy"
 
 
 def stand_in_git(root, args):
@@ -165,11 +176,17 @@ def root(tmp_path, monkeypatch):
     in its place, the checkout's own Python, the console, a process table that lists nothing,
     stand-in git (the tag on HEAD; a commit that --head names follows the tag), a made-up node
     name, no variable of step 8 and none of the model account's beside the key in this
-    process, and no line may start."""
+    process, a made-up key in this process and no .env, the two protected cases as empty files
+    in tools/hysys_probes/results, the package sketch2sim under the root, and no line may
+    start."""
     base = tmp_path / "root"
     (base / "tools" / "sprint").mkdir(parents=True)
     (base / "tools" / "sprint" / "run_case.py").write_bytes(b"")
     (base / ".git").mkdir()
+    results = base / "tools" / "hysys_probes" / "results"
+    results.mkdir(parents=True)
+    for name in start_test.PROTECTED_NAMES:
+        (results / name).write_bytes(b"")
     monkeypatch.chdir(base)
     monkeypatch.setattr(start_test, "load_run_case", lambda where: run_case)
     monkeypatch.setattr(start_test, "profile_flags", lambda where: READ_PROFILE(ROOT))
@@ -179,6 +196,8 @@ def root(tmp_path, monkeypatch):
         monkeypatch.delenv(name)
     for name in start_test.ACCOUNT_SETTINGS:
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "made-up-key")
+    monkeypatch.setattr(start_test, "package_file", lambda: base / "sketch2sim" / "__init__.py")
     monkeypatch.setattr(start_test, "python_refusal", lambda where: None)
     monkeypatch.setattr(start_test, "console_attached", lambda: True)
     monkeypatch.setattr(start_test, "process_table", lambda module: Table())
@@ -582,8 +601,8 @@ def test_a_test_starts_from_a_main_checkout_only(root, tmp_path, capsys):
     order of about 20:20 UTC, item 2)."""
     inputs = make_inputs(tmp_path / "inputs")
     words = (
-        "start_test: refused (exit 2): this folder is no main checkout (its .git is not a folder): a test starts "
-        "from the main checkout of its machine, detached at the tag (amendment 181, 181.2, item 29)\n"
+        "start_test: refused (exit 2): this folder is no full clone (its .git is not a folder): a test starts from a "
+        "full clone, not from a linked worktree and not from a folder without .git\n"
     )
     (root / ".git").rmdir()
     (root / ".git").write_text("gitdir: C:/made_up/.git/worktrees/made_up\n", encoding="utf-8")
@@ -853,7 +872,10 @@ def test_no_test_starts_before_the_freeze_tag(root, tmp_path, monkeypatch, capsy
     then ends with exit 2 and the same reason. --step search stops the same way."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "git_text", tag_git(tag=None))
-    words = "the tag test-freeze does not exist: no frozen test starts before it"
+    words = (
+        "the tag test-freeze does not exist: no frozen test starts before it; or this clone has not fetched it: git "
+        "fetch --tags"
+    )
     assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {words}\n"
     assert not (root / "logs").exists()
     plan = plan_of(root, inputs, "--print-only")
@@ -924,7 +946,10 @@ def test_head_names_a_ruled_commit_after_the_tag(root, tmp_path, monkeypatch, ca
     assert refusal(capsys, inputs, "--head", "5555555") == f"start_test: refused (exit 2): {words}\n"
     monkeypatch.setattr(start_test, "git_text", tag_git(tag=None, named=ruled))
     err = refusal(capsys, inputs, "--head", "1111111")
-    assert err == "start_test: refused (exit 2): the tag test-freeze does not exist: no frozen test starts before it\n"
+    assert err == (
+        "start_test: refused (exit 2): the tag test-freeze does not exist: no frozen test starts before it; or this "
+        "clone has not fetched it: git fetch --tags\n"
+    )
     for value in ("HEAD", "made-up-branch", "123456", "g" * 7, "1" * 41):
         err = refusal(capsys, inputs, "--print-only", "--head", value)
         assert err == f"start_test: refused (exit 2): --head is no commit id (7 to 40 hexadecimal digits): {value}\n"
@@ -1011,10 +1036,16 @@ def test_the_helpers_own_git_has_a_time_limit_and_none_of_gits_places(tmp_path, 
     and GIT_INDEX_FILE in any case of their letters (git_environment; A-S3's review of the
     build of the order of about 20:20 UTC); where git cannot start or does not end in time,
     git_exit gives None, and so does git_text."""
-    assert start_test.OWN_GIT_DROPS == {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}
+    assert start_test.OWN_GIT_DROPS == {
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+    }
     assert start_test.OWN_GIT_DROPS <= set(start_test.FOREIGN_ENV)
     assert start_test.git_environment(
-        {"GIT_DIR": "x", "git_work_tree": "y", "Git_Index_File": "z", "GIT_EDITOR": "e", "PYTHONPATH": "p"}
+        {
+            "GIT_DIR": "x", "git_work_tree": "y", "Git_Index_File": "z", "GIT_EDITOR": "e", "PYTHONPATH": "p",
+            "GIT_CONFIG_COUNT": "1", "GIT_CEILING_DIRECTORIES": "c",
+        }
     ) == {"GIT_EDITOR": "e", "PYTHONPATH": "p"}
     place = str(tmp_path / "made_up_elsewhere")
     for name in start_test.OWN_GIT_DROPS:
@@ -1136,7 +1167,7 @@ def test_gits_places_in_the_window_stop_a_start_by_name(root, tmp_path, monkeypa
 
     (root / ".git").rmdir()
     git("init", "-q")
-    git("add", "tools/sprint/run_case.py")
+    git("add", "tools")
     git("commit", "-q", "-m", "made-up root")
     git("tag", "-a", "test-freeze", "-m", "made-up tag")
     head = git("rev-parse", "HEAD")
@@ -1163,6 +1194,330 @@ def test_gits_places_in_the_window_stop_a_start_by_name(root, tmp_path, monkeypa
         assert str(elsewhere) not in captured.out + captured.err
     assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {reason}\n"
     assert not elsewhere.exists() and not (root / "logs").exists()
+
+
+
+def test_the_protected_cases_are_run_searchs_own():
+    """The helper holds the protected cases' names itself and never imports run_search (which
+    loads config.py and with it .env): they are run_search.PROTECTED_NAMES, read with ast, and
+    the second one is the protected file that git status may show (the order of about 21:45
+    UTC, item (a))."""
+    read = start_test.module_constants(ROOT / "sketch2sim" / "optim" / "run_search.py", ("PROTECTED_NAMES",))
+    assert read == {"PROTECTED_NAMES": start_test.PROTECTED_NAMES}
+    assert start_test.PROTECTED == "tools/hysys_probes/results/" + start_test.PROTECTED_NAMES[1]
+    tree = ast.parse((ROOT / "tools" / "sprint" / "start_test.py").read_text(encoding="utf-8"))
+    imported = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import | ast.ImportFrom) for alias in node.names]
+    imported += [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
+    assert imported and not any("run_search" in name or name.startswith("sketch2sim") for name in imported)
+
+
+def move(source: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    source.rename(target)
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["probe16-missing", "probe11-missing", "probe11-twice", "probe16-one-level-deeper", "two-folders"],
+)
+def test_a_protected_case_not_found_once_stops_the_helper(root, tmp_path, capsys, change):
+    """Each protected case must be found exactly once in a results folder one level under the
+    root's tools folder, and both in one folder, as the chain's light gates find them; else the
+    helper stops (exit 2), --print-only too, before anything is printed, naming the file and
+    the hand step (the order of about 21:32 UTC, item (a))."""
+    inputs = make_inputs(tmp_path / "inputs")
+    results = root / "tools" / "hysys_probes" / "results"
+    first, second = start_test.PROTECTED_NAMES
+    tools = Path.cwd() / "tools"
+    found = {"probe16-missing": (second, 0), "probe11-missing": (first, 0), "probe11-twice": (first, 2)}
+    if change == "probe16-missing":
+        (results / second).unlink()
+    elif change == "probe11-missing":
+        (results / first).unlink()
+    elif change == "probe11-twice":
+        (root / "tools" / "made_up" / "results").mkdir(parents=True)
+        (root / "tools" / "made_up" / "results" / first).write_bytes(b"")
+    elif change == "probe16-one-level-deeper":
+        move(results / second, results / "made_up" / second)
+        found[change] = (second, 0)
+    else:
+        move(results / first, root / "tools" / "made_up" / "results" / first)
+    if change in found:
+        name, times = found[change]
+        words = (
+            f"the protected case {name} is found {times} times in a results folder one level under {tools}, not once: "
+            "the chain's light gates would refuse it, and the attempt would count. Copy it from this machine's main "
+            f"checkout into the same path (tools\\hysys_probes\\results\\{name}), keep no other copy under tools, then "
+            "start the helper again"
+        )
+    else:
+        words = (
+            f"the protected cases lie in 2 folders under {tools}, not one: the chain's light gates would refuse them, "
+            "and the attempt would count. Keep both in tools\\hysys_probes\\results alone, then start the helper again"
+        )
+    for extra in ((), ("--print-only",)):
+        capsys.readouterr()
+        assert start_test.main(argv(inputs, *extra)) == 2
+        assert capsys.readouterr() == ("", f"start_test: refused (exit 2): {words}\n")
+    assert not (root / "logs").exists() and not (root / "runs").exists()
+
+
+def test_the_package_must_lie_under_the_root(root, tmp_path, monkeypatch, capsys):
+    """After run_case.py is loaded, the package sketch2sim that it loaded must lie under the
+    root, else the helper stops (exit 2), --print-only too, before anything is printed; and so
+    where no such package is loaded. package_file reads the package that this process holds:
+    in this test process, the one under this checkout's root, which passes (the order of about
+    21:45 UTC, item (d))."""
+    inputs = make_inputs(tmp_path / "inputs")
+    elsewhere = tmp_path / "made_up_other_clone" / "sketch2sim" / "__init__.py"
+    here = Path.cwd()
+    words = (
+        f"the package sketch2sim that tools\\sprint\\run_case.py loaded lies at {elsewhere}, not under this root "
+        f"({here}): the lines would run that folder's code. Give this copy its own .venv, made in this folder, then "
+        "start the helper again"
+    )
+    none = (
+        "the package sketch2sim is not loaded with tools\\sprint\\run_case.py: no line starts while it is not known "
+        "which folder's sketch2sim the lines would run"
+    )
+    for place, reason in ((elsewhere, words), (None, none)):
+        monkeypatch.setattr(start_test, "package_file", lambda place=place: place)
+        for extra in ((), ("--print-only",)):
+            capsys.readouterr()
+            assert start_test.main(argv(inputs, *extra)) == 2
+            assert capsys.readouterr() == ("", f"start_test: refused (exit 2): {reason}\n")
+    assert not (root / "logs").exists()
+    sibling = root.parent / (root.name + "_other") / "sketch2sim" / "__init__.py"
+    assert start_test.package_refusal(root, sibling) is not None
+    assert start_test.package_refusal(root, root / "sketch2sim" / "__init__.py") is None
+    assert start_test.package_refusal(Path(str(root).upper()), root / "sketch2sim" / "__init__.py") is None
+    assert REAL_PACKAGE_FILE() is not None
+    assert start_test.package_refusal(ROOT, REAL_PACKAGE_FILE()) is None
+    monkeypatch.setitem(sys.modules, "sketch2sim", SimpleNamespace(__file__=str(elsewhere)))
+    assert REAL_PACKAGE_FILE() == elsewhere
+    monkeypatch.delitem(sys.modules, "sketch2sim")
+    assert REAL_PACKAGE_FILE() is None
+
+
+def test_a_start_needs_the_key(root, tmp_path, monkeypatch, capsys):
+    """Where this window holds no OPENAI_API_KEY and no line of the root's .env sets it (no
+    .env at all among them), a start stops (exit 2) before any line and any folder, and
+    --print-only ends with exit 2 and the same reason; where both hold the key, a fact says
+    that the window's wins. Presence only: no value is printed (the order of about 21:32 UTC,
+    item (b))."""
+    inputs = make_inputs(tmp_path / "inputs")
+    value = "made-up-value-0452"
+    monkeypatch.delenv("OPENAI_API_KEY")
+    no_file = (
+        "this window holds no OPENAI_API_KEY and the root holds no .env: the first model call would fail inside the "
+        "fork's stage, and the attempt would count. Put this copy's key file (.env) into the root, then start the "
+        "helper again"
+    )
+    assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {no_file}\n"
+    assert not (root / "logs").exists()
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    assert capsys.readouterr().err == f"{WOULD_BE_REFUSED}{no_file}\n"
+    (root / ".env").write_text(f"# OPENAI_API_KEY={value}\nMADE_UP_NAME={value}\n", encoding="utf-8")
+    no_line = no_file.replace("the root holds no .env", "no line of the root's .env sets it")
+    assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {no_line}\n"
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    (root / ".env").write_text(f"OPENAI_API_KEY={value}\n", encoding="utf-8")
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    captured = capsys.readouterr()
+    assert KEY_BOTH_LINE not in captured.out.splitlines() and value not in captured.out + captured.err
+    monkeypatch.setenv("OPENAI_API_KEY", "made-up-value-0453")
+    for extra in (("--step", "chain"), ("--print-only",)):
+        capsys.readouterr()
+        assert start_test.main(argv(inputs, *extra)) == 0
+        captured = capsys.readouterr()
+        out = captured.out.splitlines()
+        assert out.index(KEY_BOTH_LINE) == out.index(ACCOUNT_START + "none") + 1
+        assert value not in captured.out + captured.err and "made-up-value-0453" not in captured.out + captured.err
+
+
+def test_dot_envs_settings_stop_a_start(root, tmp_path, monkeypatch, capsys):
+    """A line of the root's .env that sets a variable that the window's check would refuse
+    stops a start (exit 2), --print-only last with exit 2, naming each, never a value or a
+    line, the live switch among them (a clean copy's key file holds no S2S_ line: amendment
+    186, 186.2, item 5); the key and any other name stop nothing. The names are read as
+    config.py's load_dotenv reads them (comments, lines without =, "export ", UTF-16 and
+    UTF-8 with their marks), and a .env that cannot be read stops a start with the error's
+    type alone (the order of about 21:32 UTC, item (c))."""
+    inputs = make_inputs(tmp_path / "inputs")
+    value = "made-up-value-0454"
+    dotenv = root / ".env"
+    dotenv.write_text(
+        "\n".join([
+            f"# S2S_COMMENTED={value}",
+            f"OPENAI_API_KEY={value}",
+            f"S2S_FIXER_MODEL={value}",
+            f"export pythonpath = {value}",
+            "  S2S_OPTIM_LIVE_LLM=1",
+            f"DESCRIPTOR_MAX_IMAGE_WIDTH={value}",
+            f"MADE_UP_OTHER={value}",
+            f"no equals sign {value}",
+            f"={value}",
+            "",
+        ]),
+        encoding="utf-8",
+    )
+    assert start_test.env_file_names(dotenv) == [
+        "OPENAI_API_KEY", "S2S_FIXER_MODEL", "pythonpath", "S2S_OPTIM_LIVE_LLM", "DESCRIPTOR_MAX_IMAGE_WIDTH",
+        "MADE_UP_OTHER",
+    ]
+    reason = (
+        "the root's .env sets DESCRIPTOR_MAX_IMAGE_WIDTH, S2S_FIXER_MODEL, S2S_OPTIM_LIVE_LLM and pythonpath (names "
+        "only, never a value), which a test takes from no .env (a clean copy's key file holds its key and no S2S_ line: "
+        "amendment 186, 186.2, item 5): sketch2sim/config.py would load them into each line and stage that does not "
+        "hold them (load_dotenv), with no trace on the command line. Take those lines out of .env by hand, then start "
+        "the helper again"
+    )
+    err = refusal(capsys, inputs)
+    assert err == f"start_test: refused (exit 2): {reason}\n" and value not in err
+    assert not (root / "logs").exists()
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    captured = capsys.readouterr()
+    assert captured.err == f"{WOULD_BE_REFUSED}{reason}\n" and value not in captured.out + captured.err
+    dotenv.write_bytes(f"S2S_MADE_UP={value}\r\nOPENAI_API_KEY={value}\r\n".encode("utf-16"))
+    assert start_test.env_file_names(dotenv) == ["S2S_MADE_UP", "OPENAI_API_KEY"]
+    one = (
+        "the root's .env sets {name} (names only, never a value), which a test takes from no .env (a clean copy's key "
+        "file holds its key and no S2S_ line: amendment 186, 186.2, item 5): sketch2sim/config.py would load it into "
+        "each line and stage that does not hold it (load_dotenv), with no trace on the command line. Take that line "
+        "out of .env by hand, then start the helper again"
+    )
+    assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {one.format(name='S2S_MADE_UP')}\n"
+    dotenv.write_bytes(b"\xef\xbb\xbfS2S_MADE UP=" + value.encode("ascii") + b"\n")
+    assert start_test.env_file_names(dotenv) == ["S2S_MADE UP"]
+    assert "sets a name that is no plain name (not shown) (names only" in refusal(capsys, inputs)
+    dotenv.write_bytes(b"\xff\xfe\x41")  # UTF-16 by its mark, with an odd count of bytes: it does not decode
+    assert refusal(capsys, inputs) == (
+        "start_test: refused (exit 2): the root's .env cannot be read for the names of its lines (UnicodeDecodeError): "
+        "no line starts while it is not known which settings it gives the lines\n"
+    )
+    dotenv.write_text(f"OPENAI_API_KEY={value}\nS2S_OPTIM_LIVE_LLM=1\n", encoding="utf-8")
+    err = refusal(capsys, inputs)
+    assert err == f"start_test: refused (exit 2): {one.format(name='S2S_OPTIM_LIVE_LLM')}\n" and value not in err
+    dotenv.write_text(f"OPENAI_API_KEY={value}\nMADE_UP_OTHER={value}\n", encoding="utf-8")
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+
+    def unreadable(path):
+        raise PermissionError(f"made-up {value}")
+
+    monkeypatch.setattr(start_test, "env_file_names", unreadable)
+    err = refusal(capsys, inputs, "--attempt", "2")
+    assert err == (
+        "start_test: refused (exit 2): the root's .env cannot be read for the names of its lines (PermissionError): no "
+        "line starts while it is not known which settings it gives the lines\n"
+    )
+
+
+def test_a_ctrl_c_while_a_line_starts_waits_for_its_child(tmp_path, monkeypatch):
+    """A Ctrl+C that comes while a line starts is held until the child is in the helper's hand,
+    and counts as one that came while the line ran: the helper waits for the child's own end
+    and starts it once; afterwards, and after a start that fails, the handler of SIGINT is the
+    one it was (the order of about 21:32 UTC, item (g))."""
+    original = signal.getsignal(signal.SIGINT)
+    made = []
+
+    def popen(command, cwd=None):
+        signal.getsignal(signal.SIGINT)(signal.SIGINT, None)
+        made.append(FakeChild(command, cwd, 0))
+        return made[-1]
+
+    monkeypatch.setattr(start_test.subprocess, "Popen", popen)
+    try:
+        answer = REAL_RUN_LINE(["made_up_program", "--made-up"], tmp_path)
+    except KeyboardInterrupt:
+        pytest.fail("a Ctrl+C while the line started reached the helper")
+    assert answer == (7, True)
+    assert len(made) == 1 and made[0].waits == 1 and made[0].ended == []
+    assert signal.getsignal(signal.SIGINT) is original
+    made.clear()
+
+    def popen_then_ctrl_c(command, cwd=None):
+        made.append(FakeChild(command, cwd, 1))
+        return made[-1]
+
+    monkeypatch.setattr(start_test.subprocess, "Popen", popen_then_ctrl_c)
+    assert REAL_RUN_LINE(["made_up_program"], tmp_path) == (7, True)
+    assert len(made) == 1 and made[0].waits == 2
+    assert signal.getsignal(signal.SIGINT) is original
+
+    def refused(command, cwd=None):
+        raise OSError("made-up failure")
+
+    monkeypatch.setattr(start_test.subprocess, "Popen", refused)
+    with pytest.raises(OSError, match="made-up failure"):
+        REAL_RUN_LINE(["made_up_program"], tmp_path)
+    assert signal.getsignal(signal.SIGINT) is original
+
+
+def test_the_last_line_of_a_start_names_the_run_folder_its_level_json_and_the_exit(root, tmp_path, monkeypatch, capsys):
+    """At the end of every start, one line: the run folder (absolute), its level.json ("there"
+    or "not there") and the helper's exit code (the order of about 21:32 UTC, item (f))."""
+    inputs = make_inputs(tmp_path / "inputs")
+
+    def stand_in(command, where):
+        folder = Path(where) / run_folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "level.json").write_bytes(b"{}")
+        return 4, False
+
+    monkeypatch.setattr(start_test, "run_line", stand_in)
+    capsys.readouterr()
+    assert start_test.main(argv(inputs)) == 4
+    out = capsys.readouterr().out.splitlines()
+    assert out[-2] == key_attempt(1)
+    assert out[-1] == end_line(1, "there", 4)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
+def test_a_clean_copys_own_files_stop_nothing_in_the_status_check(tmp_path, monkeypatch):
+    """With git itself and this repository's own .gitignore in a made-up clone: the files that a
+    clean copy holds beside git's (.venv, .env, logs, runs and an egg-info folder) and the
+    protected case that git does not hold stop nothing in the working tree's check, and any
+    other file still does (the order of about 21:32 UTC, item (h)). No global or system
+    configuration of git, and no default excludes file of the machine (XDG_CONFIG_HOME names
+    an empty folder), so that only the repository's .gitignore keeps those files out."""
+    for name in GIT_PLACES:
+        monkeypatch.delenv(name, raising=False)
+    empty = tmp_path / "made_up_gitconfig"
+    empty.write_bytes(b"")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    (tmp_path / "made_up_xdg").mkdir()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "made_up_xdg"))
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "made-up")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "made-up@example.invalid")
+    clone = tmp_path / "made_up_clone"
+    clone.mkdir()
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(clone), *args], capture_output=True, check=True, timeout=60)
+
+    git("init", "-q")
+    shutil.copyfile(ROOT / ".gitignore", clone / ".gitignore")
+    results = clone / "tools" / "hysys_probes" / "results"
+    results.mkdir(parents=True)
+    (results / start_test.PROTECTED_NAMES[0]).write_bytes(b"made up")
+    git("add", ".gitignore", "tools")
+    git("commit", "-q", "-m", "made-up clone")
+    assert start_test.status_refusal(clone) is None
+    for folder in (".venv/Scripts", "logs/notes_A", "runs/made_up_run", "sketch2sim.egg-info"):
+        (clone / folder).mkdir(parents=True)
+        (clone / folder / "made_up.txt").write_bytes(b"made up")
+    (clone / ".env").write_bytes(b"MADE_UP_NAME=made-up\n")
+    (results / start_test.PROTECTED_NAMES[1]).write_bytes(b"made up")
+    assert start_test.status_refusal(clone) is None
+    (clone / "made_up.txt").write_bytes(b"made up")
+    assert start_test.status_refusal(clone).startswith("git status shows 1 untracked path in the working tree ")
 
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
@@ -1436,7 +1791,7 @@ def test_print_only_prints_the_environment_of_the_two_lines(root, tmp_path, caps
         "start_test: OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_ORG_ID and OPENAI_PROJECT_ID, the model account's, "
     )
     assert sentences[4].endswith("the helper reads none of them, and no line")
-    assert sentences[5].startswith("start_test: .env: ") and "the helper never reads .env" in sentences[5]
+    assert sentences[5].startswith("start_test: .env: ") and "the helper reads the names of its lines, never a value" in sentences[5]
     assert block[-1] == sentences[6] == HELD_START + "none"
 
 
@@ -1548,7 +1903,12 @@ def test_the_windows_variables_stop_a_start(root, tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(start_test, "setting_names", lambda where: READ_SETTINGS(ROOT))
     for name in ("S2S_LLM_TIMEOUT", "S2S_MADE_UP", "DESCRIPTOR_MAX_IMAGE_WIDTH"):
         monkeypatch.delenv(name)
-    foreign = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "PYTHONHOME", "PYTHONPATH", "PYTHONINSPECT")
+    foreign = (
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CEILING_DIRECTORIES", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+        "PYTHONHOME", "PYTHONPATH", "PYTHONINSPECT", "PYTHONSAFEPATH", "PYTHONWARNINGS", "PYTHONOPTIMIZE",
+        "PYTHONNOUSERSITE", "PYTHONUSERBASE",
+    )
     assert start_test.FOREIGN_ENV == foreign
     for name in foreign:
         monkeypatch.setenv(name, value)
@@ -1670,9 +2030,20 @@ def answering(answers):
     return stand_in, calls
 
 
+def end_line(attempt: int, there: str, code: int, machine: str = "A") -> str:
+    """The last line of a start (the order of about 21:32 UTC, item (f)), from the working
+    folder, which is the temporary root."""
+    folder = start_test.absolute(Path.cwd() / run_folder(machine, attempt))
+    return (
+        f"start_test: the run folder: {folder}; its level.json: {folder / 'level.json'} ({there}); this helper ends "
+        f"with exit {code}"
+    )
+
+
 def key_attempt(attempt: int) -> str:
     """The sentence on the run folder's level.json after a line 1 that did not end with exit 0."""
     start = f"start_test: the key attempt of {run_folder(attempt=attempt)}\\level.json says whether this attempt counts; "
+    start += "where level.json is missing (exit 1), the attempt counts (96.6, item 1); "
     if attempt < 3:
         return start + f"a new attempt takes --attempt {attempt + 1} and a new folder"
     return start + "it was attempt 3 of at most 3"
@@ -1722,13 +2093,16 @@ def test_what_follows_a_line_that_did_not_go_through(
     assert len(calls) == len(answers)
     assert f"start_test: attempt {attempt} of at most 3: count the attempts of this test over all machines by hand" in out
     assert (key_attempt(attempt) in out) is key
-    assert not any("level.json" in line for line in out if line != key_attempt(attempt))
+    assert not any("level.json" in line for line in out[:-1] if line != key_attempt(attempt))
+    assert out[-1] == end_line(attempt, "not there", code)
     assert (SEARCH_ALONE in out) is alone
+    assert (SAME_COPY_LINE in out) is alone
     if alone:
         assert out[out.index(SEARCH_ALONE) + 1] == start_test.ps_line([
             r".venv\Scripts\python.exe", r"tools\sprint\start_test.py", "--case", LABEL, "--inputs", str(inputs),
             "--machine", "A", "--step", "search", "--attempt", str(attempt),
         ])
+        assert out[out.index(SEARCH_ALONE) + 2] == SAME_COPY_LINE
     shown = [line for line in out if line.startswith("start_test: a Ctrl+C came outside")]
     assert shown == ([] if ctrl_c is None else [CTRL_C_OUTSIDE.format(done=ctrl_c)])
     not_started = [
