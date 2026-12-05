@@ -1,0 +1,98 @@
+{
+  "argv": [
+    "--kind",
+    "development",
+    "--case",
+    "cs4_separation",
+    "--image",
+    "docs\\optimization\\sprint\\oracle2\\cs4_separation.png",
+    "--workbook",
+    "docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx",
+    "--answers",
+    "docs\\optimization\\sprint\\dev_cases\\cs4_separation\\answers.json",
+    "--source-sheet",
+    "docs\\optimization\\sprint\\dev_cases\\cs4_separation\\source.json",
+    "--run-folder",
+    "runs\\c_wt_section_1",
+    "--marker",
+    "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md",
+    "--deadline-min",
+    "270",
+    "--agents",
+    "on",
+    "--live-llm",
+    "--cards",
+    "basis,reviewer",
+    "--fork-from",
+    "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_1\\fork",
+    "--account",
+    "machine-C-account-of-C-R",
+    "--free-rounds",
+    "on",
+    "--stop-after",
+    "dry_run",
+    "--remark",
+    "a published design exists; its feed is a solved stream of that design"
+  ],
+  "kind": "development",
+  "case": "cs4_separation",
+  "book": "closed",
+  "remark": "a published design exists; its feed is a solved stream of that design",
+  "account": "machine-C-account-of-C-R",
+  "fork_from": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_1\\fork",
+  "agents": "on",
+  "live_llm": true,
+  "cards": [
+    "basis",
+    "reviewer"
+  ],
+  "free_rounds": "on",
+  "drawing_to_builder": false,
+  "web": false,
+  "web_block": null,
+  "inputs": {
+    "image": {
+      "path": "C:\\work\\wt_c_runs\\docs\\optimization\\sprint\\oracle2\\cs4_separation.png",
+      "sha256": "aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9"
+    },
+    "workbook": {
+      "path": "C:\\work\\wt_c_runs\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\setting_cs4_separation.xlsx",
+      "sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a"
+    },
+    "answers": {
+      "path": "C:\\work\\wt_c_runs\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\answers.json",
+      "sha256": "a5df08005e243d1455eddd90a825633c5c4287d34c6101dae31fbf6d0fd7187f"
+    },
+    "source sheet": {
+      "path": "C:\\work\\wt_c_runs\\docs\\optimization\\sprint\\dev_cases\\cs4_separation\\source.json",
+      "sha256": "19cf5bcff326758ee1c9260efbe347e2f081ed0efee9c563f140fcc563f0d18a"
+    },
+    "fork_from": {
+      "path": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_section_1\\fork",
+      "sha256": "d7ae7d36ff4e0002628b1b0b1bfecabccaf8f63b9da0cb7d49d41ced0906b1b2",
+      "file": "fork_input.json"
+    }
+  },
+  "bench_page": "docs/optimization/sprint/STRUCTURE.md",
+  "commit": "ffc5bcc5c8531f098c3dd46d1e809ce5d3364d8b",
+  "git_status": "",
+  "machine": "LAPTOP-0K04O3GL",
+  "python": "C:\\work\\Sketch2Simulation_FYR_fork\\.venv\\Scripts\\python.exe",
+  "sketch2sim_file": "C:\\work\\wt_c_runs\\sketch2sim\\__init__.py",
+  "started": "2026-12-05T17:29:04.425797Z",
+  "deadline_min": 270.0,
+  "stop_after": "dry_run",
+  "search_only": false,
+  "stages": [
+    "checks",
+    "fork",
+    "basis",
+    "d0",
+    "loop",
+    "accept",
+    "export",
+    "dry_run",
+    "audit"
+  ],
+  "fake": false
+}
