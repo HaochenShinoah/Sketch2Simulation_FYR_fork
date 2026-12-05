@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 8 (lines 701–800) (items 1–20 and 22–40 done; item 21 parts 1–7 done; 22 hints so far) · 2026-12-05 21:23:54 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 9 (lines 801–860) (items 1–20 and 22–40 done; item 21 parts 1–8 done; 23 hints so far) · 2026-12-05 21:25:22 +00:00
 
 # Prompt reading, machine C
 
@@ -1900,6 +1900,36 @@ Looked at, not counted:
 
 Verdict for part 7: 1 hint (21.3, low weight)
 
+#### Item 21, part 8 (lines 701–800): TW-93 to HX-76
+
+Lines 701–800 hold 100 cards, the first TW-93 and the last HX-76, as the brief gives. All are Douglas (1988), Section A.11 (rules for distillation columns and heat exchangers).
+
+Hint 21.4 (TW-142; general citation that lands on cs4's value; low weight; the same value as 21.1)
+- Card: TW-142 (column, pressure_drop): "For a tray column at atmospheric pressure, allow 3 inches of water of pressure drop per tray." (tray_pressure_drop_atmospheric, in H2O/tray, typical 3)
+- Why: 3 in of water is about 0.75 kPa a tray. Over cs4's 42 trays that is about 0.31 bar, cs4's drop from the top (about 2.5 bar) to the bottom (about 2.8 bar) of T-101 as recalled; it is the same value as TW-05 (21.1). The card is stated for atmospheric pressure, and cs4's column runs at about 2.5 bar, close to it. Its weight is low for the same reason as 21.1: it is one fixed value from a handbook rule that cs4's own design follows. It fits a moderate-pressure tray column like T-101 better than a vacuum or high-pressure column.
+- General wording: "For a tray column near atmospheric pressure, allow about 2 to 4 inches of water (0.5 to 1.0 kPa) of pressure drop per tray, less under vacuum.", with low 2 and high 4 and no typical value.
+
+Looked at, not counted:
+- HX-61 (water supplied at 90 °F), with HX-63 ("A water cooler for very clean materials may cool the process stream to within 10 °F of the inlet cooling-water temperature.", typical 10) and HX-64 (20 °F for materials that are not very clean):
+  - With HX-63 they give 100 °F (37.8 °C) for a clean stream, cs4's 38 °C (as 21.2). With HX-64 they give 110 °F (43 °C).
+  - Unlike GD-16, the approach here is set by service, which is the general form proposed for 21.2. So these cards are not counted.
+  - HX-62 (water back under 120 °F) and HX-69 (a cooler-condenser takes the same approach) are general.
+- TW-123 ("To get a column's actual trays from its theoretical stages, take the overall tray efficiency as 50 percent.", typical 0.50) is Douglas's first assumption.
+  - I recall no tray efficiency in cs4's published design (42 sieve trays). With 0.50 those trays would be 21 theoretical stages.
+  - If the project's cs4 sheet converts its trays at 50 %, this card lands on it; the advising session can check that against the sheet. Noted, not counted.
+  - TW-124 to TW-128 (efficiency above or below the first assumption, O'Connell) are general.
+- TW-121 ("Plan a distillation column with sieve trays, or with valve trays as the alternative.") names cs4's tray type first. It is Douglas's general default, and TW-32 (part 1) says valve trays usually cost less.
+- TW-129 (trays 2.0 ft apart) has cs4's tray spacing as I recall it (about 0.6 m, from T-101's height and tray count; not certain). But it is a sizing value that the simulation does not take, like TW-24 in part 1.
+- TW-112 (overhead condensing at 100 to 130 °F) does not land: cs4's benzene condenses at about 112 °C. TW-116 and HX-73 (30 to 45 °F and 45 °F between steam and bottoms) do not land on cs4's reboiler either: about 37 K, roughly 67 °F, with medium-pressure steam, as recalled.
+- TW-108 (first-estimate recoveries of 99.0 to 99.9 %) is a general range. TW-120 (reflux 1.2 times the minimum) and TW-122 (twice the minimum stages) are relative rules that give each drawing its own value.
+- TW-113 and HX-65 (prefer a total condenser) fit cs4's T-101, as they fit most columns.
+- The rest are general:
+  - TW-93 to TW-107 and TW-109 to TW-111 (vacuum, materials, constant volatility, Kremser, product specifications, non-key splits);
+  - TW-114, TW-115, TW-117 to TW-119, TW-130 to TW-141 and TW-143 to TW-174 (condensers, steam checks, minimum reflux, heights, foundations, vapour velocities, downcomers, diameters, packing, sequencing, near-ambient operation);
+  - HX-59, HX-60, HX-66 to HX-68, HX-70 to HX-72 and HX-74 to HX-76.
+
+Verdict for part 8: 1 hint (21.4, low weight)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1946,4 +1976,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–7): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–8): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
