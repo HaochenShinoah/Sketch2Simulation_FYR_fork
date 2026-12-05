@@ -10743,3 +10743,76 @@ One dry run of the search command with A1 live on machine B's whole base, from f
 11. P17: its pass rule cannot be met from `sprint/int-gen-1`.
 12. P14: a search whose backbone is lost holds no model-based step, and the record check does not fail it (with 175.4).
 13. P18: the web step enters no result; whether its mechanics run on the section is made.
+
+## 177. Saturday 5 December, 13:27: HAOCHEN IS BACK AND RULES "All as you recommend" ON THE NINE POINTS OF HIS PAGE: the backbone's start rule is built (A-S1 applies its patch document, an exception to the frozen engine file), the provisional deadlines 785, 1260 and 1275 stand, the key `not_offered` is named and B-S2's branch joins the builds, the two searches from ced449f stand, the thirteen points of the parts table are ruled; a search is resumed only on the build that started it; machine C's step (b) and machine B's rehearsal wait for the build with the rule; rows P14 and P16 rise on A-S1's lines; MACHINE A RESTARTS NOW AND CHANGES ITS ACCOUNT
+
+Written by the advising session on machine A. Sources: Haochen's words in chat at about 13:07 UTC ("All as you recommend", his answer to my list of the nine points of his page, each with my recommendation and its answer words beside it) and at about 13:20 UTC (machine A restarts, and a new account takes over); my three readers on A-S1's patch document (2d198a0); A-S1's note at 0a8764e; B-S1's note at 30c3111; C-R's note at 1a9f39c; B-S1's byte copies of machine B's section search. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 177.1 Haochen's nine answers, by the answer words of his page
+
+1. "cards texts yes" and "four yes" (1.1): the page texts for the handbook cards are approved as drafted: the ten drafts in five pages, my recommendation in each of the four places of choice, and the four small page points. The advising session writes them into the pages before the cards merge.
+2. "deadlines yes" (1.2): rule 24's numbers stand from now as provisional numbers: `RECORD_DEADLINE_MIN` 785 (was 730), `STAGE_CAP_MIN['search']` 1260 (was 1080), a test's search line 1275 (was 1095), `WATCH_F1_MIN` 255 (unchanged). They are A-S1's count (its note, the section "155.4, item 2"), each at least three times the measured need at T = 261 minutes, T being the search's time up to F1's start. If the two whole-case searches of today measure T above 261 minutes, each of the three rises by 3 minutes for each minute above, before the second merge. The orders are in 177.4.
+3. "report yes" (1.3): one short paragraph of counts goes into `report.md`, with the same addition in the bench file `nominal_report.py`, in one commit (amendment 157, 157.7, item 1). His word covers this additive change of the bench file. The order is in 177.4.
+4. "five yes" (1.4): the five places of 157.7, item 2, take the wording "an epsilon-front that F1 checks (status `verified_front`)". The advising session writes them. Nothing that is built or tested changes.
+5. "custodian reads" (1.5): for a TEST's chain run, the custodian session of that test runs C-R's aid on the run's prompt audit and gives Haochen the table of classes and counts and the SHA-256 of the audit file. Haochen pastes the table to the advising session, which records it in an amendment; `record_check` takes that amendment's number. If the table shows a line that no class explains, the run is not of record until Haochen has looked at that line himself. With it: (a) the SHA-256 of the audit file and the first 16 hex digits of the SHA-256 of each input file may leave the test's folder; (b) a test's chain run is started with `--kind test`, and the start lines that the advising session gives hold it; (c) the aid refuses its full output for a test in every case (the order is in 177.4).
+6. "not_offered yes" (1.6): the key `not_offered` of `agents/a1_input.json` is named in `STRUCTURE.md`, 4.9 (pushed with this amendment). B-S2's commit 53ee790 is no longer held, and its branch joins the builds from the next one.
+7. "runs stand" (1.7): the two whole-case searches that started from ced449f before its reading (amendment 168, 168.6) stand as development steps. Nobody restarts them.
+8. "backbone rule yes" (1.8): see 177.2.
+9. "parts as you recommend" (1.9): see 177.5.
+10. NOT COVERED by his answer, each still his own word at its time: a merge, a tag, a row of `FREEZE.md`, the values of the stop time's amendment, the cap of `RULES.md`, section 9.
+
+### 177.2 The backbone's start rule is built
+
+1. THE READERS' VERDICT on A-S1's patch document (two readers apart, then a judge who tried to refute both; 12:56 UTC): each says sound, with small orders. No fault in the 28 lines of the engine. The judge tried the loop that passes over a start on 20000 random cases: it always takes the best start that is not set aside, and today's start when none is left. Where the rule does not act, the path and the report's keys are those of ffc5bcc. Every reader of the report takes the new key. I ran the two test files myself on a scratch copy: without the rule 6 failed and 168 passed; with it 174 passed (one more test could not run there, because my scratch copy held no `tools` folder). WHAT NO READING SHOWS: how often the rule acts on a real whole case, and whether the next start fails too.
+2. THE EXCEPTION TO THE FROZEN ENGINE FILES (ruling 22.7), on Haochen's word, for this one change: A-S1 applies the patch document `docs/optimization/sprint/progress/A-S1_backbone_start_rule/start_rule.patch` of its commit 2d198a0 on `sprint/a-s1-launcher`, with `git apply`, to exactly its three files: `sketch2sim/optim/engine/backbone.py`, `tests/optim/test_engine_backbone.py` and `tests/optim/test_engine_four_phase.py`. No other line of the engine changes. Before its commit: (a) `git apply --check` passes; if it does not, A-S1 stops and reports; (b) the SHA-256 of the patched `backbone.py`, with LF line ends, begins 85fbf9fa; (c) the two test files and the engine's tests pass, as in its runs on the scratch worktree. Then one commit by path, pushed, with a BUILD REQUEST line.
+3. THREE SMALL ADDITIONS TO THE TESTS, from my readers; tests only, the 28 lines stay as they are; in a second commit, before the tag: (a) a test in which one run passes over two starts, so that the key holds two eval ids; (b) test (b) also asserts that the start was set aside; (c) the healthy half of test (d) is written so that it can fail.
+4. THE PAGES, pushed with this amendment on the same word: `STRUCTURE.md`, 4.9 (the key `skipped_start_eval_ids` of a run's report in `backbone_runs`); `STRUCTURE.md`, section 11, new item 31 (the rule and its limits); `PLAN.md`, the stated limits for the paper (one line).
+5. A SEARCH IS RESUMED ONLY ON THE BUILD THAT STARTED IT. This holds for every machine from now. Two reasons: with the rule, a resumed search can take other starts than the build that started it would take; and `record_check` fails a record whose invocations ran at more than one commit (it does so at ffc5bcc already).
+6. THE BUILD WITH THE RULE: the advising session cuts it when A-S1's commit of item 2 stands, has it counted by P-S1, reads it with machine A's full suite, and names it in an amendment. No HYSYS run starts from it before that amendment (`RULES.md`, section 6).
+
+### 177.3 Machine A restarts; what machines B and C do meanwhile
+
+1. MACHINE A RESTARTS NOW, and its Claude account changes to a new one (Haochen's words). A new advising session takes over from the state file, and new sessions of machine A's streams start from their notes. Until machine A's next amendment, amendment 175, 175.8 holds: machines B and C go on by the amendments, and no run of record starts without an amendment that orders it. I expect the amendment that names the build with the rule at about 15:30 to 16:00 UTC.
+2. MACHINE C. The key file stands in `C:\work\wt_c_runs` since 13:17 UTC (Haochen's copy; C-R saw it by presence alone). So step (a), the worktree's proof, runs from ffc5bcc when the search's own work is done, as C-R's note says. STEP (b) OF 176.4, ITEM 3 WAITS for the build with the rule: it starts from the build that an amendment names. If no amendment has named it by 16:45 UTC, step (b) starts from ffc5bcc, and C-R says so in its note.
+3. MACHINE B. Its whole-case search goes on (F1's start at about 15:35 to 16:10 UTC by B-S1's line of 12:52 UTC). ITS REHEARSAL OF THE SECTION takes the build with the rule that an amendment names. If no amendment has named it by 18:00 UTC, the rehearsal starts from ffc5bcc, and B-S1 says so in its note.
+4. For both: a search line's `--deadline-min` is the `RECORD_DEADLINE_MIN` of the build it starts from: 730 up to ffc5bcc, 785 from the build that holds the new number.
+
+### 177.4 Orders from the answers
+
+1. A-S1 (its new session), in this order, each as its own commit, each pushed when done with a BUILD REQUEST line: (1) 177.2, item 2; (2) `RECORD_DEADLINE_MIN` 785 in `record_check.py`, in its docstring and in the fixture's literal of `test_record_check.py`, with its dry and start scripts, as its own section "155.4, item 2" lists; (3) the report's paragraph of 177.1, item 3: the counts that the summary holds under `front.counts` (amendment 157), in `chain_report.py` and in `nominal_report.py`, with the test that holds the copies equal still passing; (4) 177.2, item 3.
+2. C-R: (1) `STAGE_CAP_MIN['search']` 1260 and the test line's 1275 in `run_case.py`, with its tests; (2) the aid refuses its full output for a run of kind test in every case, not only when the output file stands inside a git checkout (177.1, item 5 (c)). Each pushed with a BUILD REQUEST line.
+3. B-S2 (its new session): nothing to change for 53ee790. Its two lines for the parts table are still owed (176.3, item 2).
+4. P-S1 (its new session): it counts each build as before.
+5. The advising session: the pages of 177.1, items 1 and 4; the new words of 177.5 in `PARTS.md`; the numbers of 177.1, item 2, in the pages that hold the old ones.
+
+### 177.5 The thirteen points of the parts table, as ruled ("parts as you recommend"; the points are those of amendment 176, 176.6, in the order of Haochen's page)
+
+1. ONE VERDICT OR OWN LINKS (section 2): a chain part (P0 to P11) is judged by its own lines of the record check: its links, the link to the record, and the line `chain record`. The search parts (P12 to P17) stay with the search items. The run's overall verdict is still reported beside it.
+2. P7: the chain half is judged on the one package that the basis agent picks. The comparison of the two packages stays the bench half, which has passed.
+3. P4: for `passed in the chain`, the write comes from the run of record and the forced deadline from a part test on the same build.
+4. P6: run (1) alone is the chain test. Runs (2) and (3) become part tests after the tag if a machine is free; if not, the row says "not run".
+5. THE SECTION'S FORK: the section's fork folder counts as rule 6 says for P1, and the row names the fork's commit. Before this sentence is written into section 2, one reader confirms that the difference in `sketch2sim/config.py` between d29c419 and ffc5bcc cannot change what the fork writes.
+6. P5: the words become: every slot is filled once, or is left open with its reason on record, and the case is accepted. The double write of one goal on the whole case (amendment 152) is named in the row as a known limit.
+7. P10: it gets a chain form: accepted yes, the checks B1 to B5 and M1 to M6 written, and the reviewer's record from the model. The broken copies stay its bench half.
+8. P12b: it stays a bench part. The plan's words "P12 to P17 passed in the chain" leave P12b out, and the row says so.
+9. THE TWO WHOLE-CASE SEARCHES FROM ced449f: with "runs stand" they may also prove rows at the level `passes on sprint/int-gen-1` (P13, and the whole halves of P11 and P12).
+10. WHICH FORK A WHOLE-CASE BASE MAY COME FROM: (a) a folder whose files equal the committed list of F62-1 counts as F62-1; (b) bases from the older stored fork (2 December) stay development steps and prove no row. The whole-cs4 run of record runs on machine B.
+11. P17: on the development branch its test reads "every line but `chain record` passes". With the run of record it reads PASS.
+12. P14: its words stay. For each run of record the advising session reads them from the list of the five solver runs, and the row says what was found. The record check does not change before the tag.
+13. P18: the row says "not run". The run is made after the tag only if a machine is free.
+14. The advising session writes these words into `PARTS.md`. Until then the rows read as today.
+
+### 177.6 Rows P14 and P16 of the parts table (176.3, item 2)
+
+1. A-S1's new lines stand in its note at 0a8764e (lines 53 and 60), for its halves: P14, the engine; P16, F1 and F2. Both name `runs\new_sec_search_b2_20261205T0539Z` and b77c394. I checked their main facts against B-S1's byte copies of that run: stop rule `solve_budget`; five backbone runs, each at its call limit of 24 with 17 model steps; A2 from the model; the front `verified_front`, finished, report `chain`; 97 points, each verified, one with `within_epsilon` false (eval id 115).
+2. Both rows now read `passes on sprint/int-gen-1` (section; whole not shown), with the verifier's texts of amendment 176. The old texts stay behind "BEFORE AMENDMENT 177".
+3. B-S2's lines for A2 (P14) and A3 (P16) are still owed. Until they stand, the words on A2 and A3 in the two rows rest on the readers of amendment 176 alone, and each row says so.
+4. P0 (the custodian of the cs4 sheet) and P15 (A-S3) still wait for their owner's line.
+
+### 177.7 Small rulings and records
+
+1. C-R'S QUESTION ON BYTE COPIES (its note at a72c332): byte copies of a development case's files may be committed under `progress/`, as B-S1's copies are; rule 21 names code, prompts and card files. Here they are not needed: C-R quotes the two fields `chain.fork_code_commit` and `fork_source_folder` of the `handover.json` of `runs\c_cs4_2`.
+2. THE RECOUNTS (their notes): machine C's search had 130 rows of its budget at 12:22 UTC and 90 left, its last row at about 14:09 to 15:07 UTC, then F1. Its backbone by the rows, an inference until `search.json` is written: run 1 from eval id 103 with 20 new rows, ended at a failed row; run 2 with 3 new rows; run 3 with 2; runs 4 and 5 with none. Machine B's search had 99 rows of its budget at 12:16 UTC; its backbone holds one row.
+3. GATES NG4 AND NG5: every point is now read from committed files, on development runs: B-S1's byte copies under `progress/B-S1_copies_175/` (the event `pass_test` of the part `open_loop`, `passed` true; the record that `plain_base check` prints) and C-R's copy under `progress/C-R_c_cs4_2_copies_175/`. The NG5 merge, the chain run of record and the tag stay on Haochen's word.
+4. HAOCHEN'S HANDS: the copy on machine C is done. The restart of machine A also ends its two old AspenHysys.exe processes.
+5. The reports at each search's end (175.3, item 2) stay owed by B-S1 and C-R.
