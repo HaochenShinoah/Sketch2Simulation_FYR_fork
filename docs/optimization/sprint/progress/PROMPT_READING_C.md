@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 17 (items 1–16 done; 15 hints so far) · 2026-12-05 20:42:07 +00:00
+State: Reading 3 · commit 61ca97de · on item 18 (items 1–17 done; 15 hints so far) · 2026-12-05 20:43:31 +00:00
 
 # Prompt reading, machine C
 
@@ -1144,6 +1144,30 @@ Looked at, not counted:
 
 Verdict: 2 hints
 
+### Reading 3, item 17. PACKAGE_ALIASES in sketch2sim\optim\spec_loop\d0_driver.py (new; the block is the same as at 02ebc535)
+
+Last commit that changed it: 8fac9dab
+
+Read: PACKAGE_ALIASES (lines 89–96), a literal that no other line builds:
+```
+PACKAGE_ALIASES: Mapping[str, str] = {
+    "srk": "SRK",
+    "soave-redlich-kwong": "SRK",
+    "soave redlich kwong": "SRK",
+    "peng-robinson": "Peng-Robinson",
+    "peng robinson": "Peng-Robinson",
+    "pr": "Peng-Robinson",
+}
+```
+I read lines 1–180 to find it. The other constants in those lines are not part of this item and were not judged.
+
+Looked at, not counted:
+- The list holds two packages, SRK and Peng-Robinson. Both are cubic equations of state that fit cs4's light-gas and aromatic system, but they fit every hydrocarbon process just as well, so the list carries no value of cs4.
+- A drawing that needs an activity model or a special package (aqueous, polar or electrolyte systems) finds no package in it. Per the module's docstring, an unknown name is the named stop UnknownPackage, so such a drawing is stopped, not steered to cs4's package. This is a limit of scope, worth knowing.
+- Where the model sees the names in this order, SRK comes first. I do not recall cs4's package with enough certainty to say that the order lands on it.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1160,3 +1184,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - The `context` that the caller of web_values.py passes in.
 - Item 15: docs/HYSYS_COM_FACTS.md, named in the header as the record of the live checks; the paper's Figures 7, 9 and 10, which the examples cite.
 - Item 16: the same docs/HYSYS_COM_FACTS.md and the paper's Figures 7, 9 and 10; the template's Steps 1–3 and 7 (the helpers add_unit and add_stream), which item 40 may hold.
+- Item 17: none (PACKAGE_ALIASES is a literal).
