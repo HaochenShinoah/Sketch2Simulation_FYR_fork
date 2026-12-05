@@ -1,16 +1,18 @@
 """The start helper of a held-out test, tools/sprint/start_test.py (stream A-S3; the advising
-session's order of 5 December, about 17:00 UTC, amendment 180, and its correction of about
-17:50 UTC).
+session's order of 5 December, about 17:00 UTC, amendment 180, its correction of about
+17:50 UTC, and its order of about 19:17 UTC: the chain's census, the tag and the commit, the
+cards, the window's variables, at most three attempts).
 
 Stand-ins only. A test's files are empty files in a temporary folder; for the chain's own
 argument checks the two sheets hold an empty JSON object and the reaction sheet its format,
 which those checks read. The repository's root is a temporary folder with an empty stand-in
 of tools/sprint/run_case.py; the code that the helper reads (run_case.py and record_check.py)
-is this checkout's. The process list, git, the checks of the Python and of the console, and
-the start of a line are stand-ins, except in the tests of those functions themselves, which
-give them stand-in answers; the working tree's check also meets git itself, in a made-up
-repository in a temporary folder. No HYSYS, no model call, no start of run_case.py and no
-file of any test: every label and name is made up.
+is this checkout's. The process table (given to the chain's own census), git, the node name,
+the checks of the Python and of the console, and the start of a line are stand-ins, except in
+the tests of those functions themselves, which give them stand-in answers; the working tree's
+check and the check of the tag and HEAD also meet git itself, in made-up repositories in
+temporary folders. No HYSYS, no
+model call, no start of run_case.py and no file of any test: every label and name is made up.
 """
 
 from __future__ import annotations
@@ -28,14 +30,21 @@ import pytest
 from sketch2sim.optim import record_check
 from sketch2sim.optim.hysys import processes
 from tests.optim import c_r_helpers
-from tests.optim.fake_hysys import no_real_hysys  # noqa: F401 - the guard, autouse
+from tests.optim.fake_hysys import RealHysysRefused, no_real_hysys  # noqa: F401 - the guard, autouse
 
 ROOT = Path(__file__).resolve().parents[2]
 LABEL = "madeup"
 NAMES = ("drawing.png", "made_up.xlsx", "answers.json", "source.json", "reactions.json")
 """A made-up test folder: one file for each role."""
 HELD_START = "start_test: variables of this window that a test's window holds none of (names only): "
-FACT_STARTS = ("start_test: HEAD: ", "start_test: tag ", "start_test: git status --porcelain: ", HELD_START)
+NODE_START = "start_test: node name of this machine (platform.node()): "
+FACT_STARTS = ("start_test: HEAD: ", "start_test: tag ", "start_test: git status --porcelain: ", NODE_START, HELD_START)
+CENSUS_START = "start_test: the AspenHysys.exe entries, as the chain's census sorts them (decision 16): "
+NOTHING_LISTED = "listed none; running none; ended none; unreadable none"
+TAG_ARGS = ["rev-parse", "-q", "--verify", "refs/tags/test-freeze^{commit}"]
+PRINT_ONLY_FIRST = "start_test: --print-only: nothing starts (the end of this print says whether a start would pass)."
+PRINT_ONLY_PASSES = "start_test: --print-only: a start would pass every check above."
+WOULD_BE_REFUSED = "start_test: --print-only: a start would be refused (exit 2): "
 QUOTES = "'\u2018\u2019\u201a\u201b"
 FOLDER_STARTS = {"A": "a_test", "B": "new_test", "C": "c_test"}
 """Each machine's run folder in runs, in the correction's words (item 1)."""
@@ -62,17 +71,43 @@ READ_ACCOUNT = start_test.account_names
 REAL_RUN_LINE = start_test.run_line
 REAL_PYTHON_REFUSAL = start_test.python_refusal
 REAL_CONSOLE_ATTACHED = start_test.console_attached
+REAL_PROCESS_TABLE = start_test.process_table
 
 
 def stand_in_git(root, args):
-    """git for the helper: a made-up HEAD, no freeze tag, a clean status (both as the facts
-    and as the working tree's check read it)."""
+    """git for the helper: a made-up HEAD with the freeze tag on its commit, and a clean status
+    (both as the facts and as the working tree's check read it); no other commit."""
     args = list(args)
-    if args == ["rev-parse", "HEAD"]:
+    if args in (["rev-parse", "HEAD"], TAG_ARGS):
         return "1" * 40 + "\n"
     if args in (list(start_test.FACT_STATUS_ARGS), list(start_test.STATUS_ARGS)):
         return ""
     return None
+
+
+class Table:
+    """A stand-in of the chain's process table (run_case.processes.ProcessTable) for the
+    chain's own census: the PIDs that tasklist would list and the entries that Get-Process
+    would give (a PID without one has a thread count that cannot be read), a listing that
+    fails, or a Get-Process call that fails (every listed PID unreadable). It ends no process."""
+
+    def __init__(self, listed=(), entries=None, listing_error=None, entries_error=None):
+        self.pids, self.found, self.listing_error = frozenset(listed), dict(entries or {}), listing_error
+        self.entries_error = entries_error
+
+    def listed(self):
+        if self.listing_error is not None:
+            raise run_case.processes.ProcessTableError(self.listing_error)
+        return self.pids
+
+    def entries(self, pids):
+        if self.entries_error is not None:
+            raise run_case.processes.ProcessTableError(self.entries_error)
+        wanted = set(pids)
+        return {pid: entry for pid, entry in self.found.items() if pid in wanted}
+
+    def kill(self, pid, started):
+        raise AssertionError("the helper ends no process")
 
 
 def run_folder(machine: str = "A", attempt: int = 1) -> Path:
@@ -89,8 +124,8 @@ def root(tmp_path, monkeypatch):
     """A temporary repository root, made the working folder: an empty stand-in of
     tools/sprint/run_case.py (step 1 asks only that it is there), this checkout's run_case.py,
     record_check.py, config.py and llm.py read in its place, the checkout's own Python, the
-    console, no HYSYS, stand-in git, no variable of step 8 in this process, and no line may
-    start."""
+    console, a process table that lists nothing, stand-in git (the tag on HEAD), a made-up
+    node name, no variable of step 8 in this process, and no line may start."""
     base = tmp_path / "root"
     (base / "tools" / "sprint").mkdir(parents=True)
     (base / "tools" / "sprint" / "run_case.py").write_bytes(b"")
@@ -103,8 +138,9 @@ def root(tmp_path, monkeypatch):
         monkeypatch.delenv(name)
     monkeypatch.setattr(start_test, "python_refusal", lambda where: None)
     monkeypatch.setattr(start_test, "console_attached", lambda: True)
-    monkeypatch.setattr(start_test, "hysys_running", lambda: False)
+    monkeypatch.setattr(start_test, "process_table", lambda module: Table())
     monkeypatch.setattr(start_test, "git_text", stand_in_git)
+    monkeypatch.setattr(start_test.platform, "node", lambda: "made-up-node")
     monkeypatch.setattr(start_test, "run_line", no_start)
     return base
 
@@ -301,8 +337,9 @@ def test_a_file_named_on_the_line_takes_the_place_of_the_search(root, tmp_path, 
 
 def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_path, monkeypatch, capsys):
     """Each role's file, "none" for a reaction sheet that is not there, and the names of the
-    folder's other top-level files: with --print-only before the two lines, and before the
-    facts and line 1 where the lines start (a reaction sheet under another name shows there)."""
+    folder's other top-level files: with --print-only before the facts, the environment and
+    the two lines, and before the facts and line 1 where the lines start (a reaction sheet
+    under another name shows there); the census's line comes first, as it is taken."""
     inputs = make_inputs(tmp_path / "inputs", [*NAMES[:-1], "rxn.json", "made_up_notes.txt"])
     shown = [
         f"start_test: the drawing: {inputs / 'drawing.png'}",
@@ -315,16 +352,20 @@ def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_p
     capsys.readouterr()
     assert start_test.main(argv(inputs, "--print-only")) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "start_test: --print-only: the checks passed; nothing starts."
-    assert out[1:7] == shown
-    assert out[7] == ENVIRONMENT
-    assert out.index("start_test: line 1, the chain to the accepted base:") > 7
+    assert out[0] == CENSUS_START + NOTHING_LISTED
+    assert out[1] == PRINT_ONLY_FIRST
+    assert out[2:8] == shown
+    assert facts_in(out)[:4] == out[8:12]
+    assert out[12] == ENVIRONMENT
+    assert out.index("start_test: line 1, the chain to the accepted base:") > 12
+    assert out[-1] == PRINT_ONLY_PASSES
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[:6] == shown
-    assert facts_in(out) == out[6:10]
-    assert out[10].startswith("start_test: line 1, the chain to the accepted base, starts at ")
+    assert out[0] == CENSUS_START + NOTHING_LISTED
+    assert out[1:7] == shown
+    assert facts_in(out) == out[7:12]
+    assert out[12].startswith("start_test: line 1, the chain to the accepted base, starts at ")
     assert ENVIRONMENT not in out
 
 
@@ -332,7 +373,7 @@ def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_p
 
 
 @pytest.mark.parametrize("reactions", [False, True], ids=["no-reaction-sheet", "reaction-sheet"])
-@pytest.mark.parametrize("cards", [(), ("basis", "a1", "reviewer")], ids=["no-cards", "cards"])
+@pytest.mark.parametrize("cards", [("basis", "reviewer"), ()], ids=["the-profiles-cards", "no-cards"])
 def test_the_two_lines_are_the_ordered_lists(root, tmp_path, monkeypatch, reactions, cards):
     inputs = make_inputs(tmp_path / "inputs", NAMES if reactions else NAMES[:-1])
     monkeypatch.setattr(start_test, "PROFILE_CARDS", cards)
@@ -348,7 +389,7 @@ def chain_git(args):
 
 
 @pytest.mark.parametrize("reactions", [False, True], ids=["no-reaction-sheet", "reaction-sheet"])
-@pytest.mark.parametrize("cards", [(), ("basis", "a1", "reviewer")], ids=["no-cards", "cards"])
+@pytest.mark.parametrize("cards", [("basis", "reviewer"), ()], ids=["the-profiles-cards", "no-cards"])
 def test_both_lines_pass_the_chains_own_argument_checks(root, tmp_path, monkeypatch, reactions, cards):
     """run_case.parse and run_case.check_arguments refuse neither line: line 1 on its new run
     folder, line 2 on that folder once it holds a finished base-case attempt of line 1 (stand-in
@@ -420,11 +461,37 @@ def test_the_profile_numbers_are_record_checks_own():
     ]
 
 
-def test_the_profiles_cards_are_names_that_the_chain_forwards():
+def test_the_profiles_cards_are_the_basis_agents_and_the_reviewers():
+    """basis and reviewer (the order of about 19:17 UTC, item 5), names that the chain
+    forwards, in its switch's order; A1's never."""
     cards = start_test.PROFILE_CARDS
-    assert isinstance(cards, tuple) and len(set(cards)) == len(cards)
+    assert cards == ("basis", "reviewer") and start_test.NEVER_CARDS == ("a1",)
+    assert not set(cards) & set(start_test.NEVER_CARDS)
     assert all(card in run_case.CARDS_CHILD for card in cards)
     assert list(cards) == [card for card in run_case.CARD_AGENTS if card in cards]
+
+
+def test_both_lines_carry_the_profiles_cards(root, tmp_path):
+    """Both lines of a test carry --cards basis,reviewer, once; the chain gives basis to the
+    basis agent and reviewer to the reviewer, and the search of line 2 takes neither."""
+    inputs = make_inputs(tmp_path / "inputs")
+    for line in plan_of(root, inputs, "--print-only").lines:
+        assert line.count("--cards") == 1 and line[line.index("--cards") + 1] == "basis,reviewer"
+        args = run_case.parse(line)
+        assert args.cards == ("basis", "reviewer")
+        assert run_case.card_flag(args, "basis") == ["--cards", "basis"]
+        assert run_case.card_flag(args, "reviewer") == ["--cards", "reviewer"]
+        assert run_case.card_flag(args, "search") == []
+
+
+def test_a1s_cards_are_never_on_a_tests_line(root, tmp_path, monkeypatch, capsys):
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "PROFILE_CARDS", ("basis", "a1", "reviewer"))
+    for extra in ((), ("--print-only",)):
+        assert refusal(capsys, inputs, *extra) == (
+            "start_test: refused (exit 2): PROFILE_CARDS names a1: A1's cards are never on a test's line\n"
+        )
+    assert not (root / "logs").exists()
 
 
 # ---------------------------------------------------------------- steps 1, 3, 4 and 5: the stops before any line
@@ -469,9 +536,10 @@ def test_the_lines_run_with_the_checkouts_own_python(root, tmp_path, monkeypatch
         (("--case", "x" * 65), "--case is not a label"),
         (("--case", "made/up"), "--case is not a label"),
         (("--account", "made-up@account"), "--account is not a label"),
-        (("--attempt", "0"), "--attempt counts from 1"),
+        (("--attempt", "0"), "--attempt counts from 1 to 3: a test has at most three attempts"),
+        (("--attempt", "4"), "--attempt counts from 1 to 3: a test has at most three attempts"),
     ],
-    ids=["space", "too-long", "slash", "account", "attempt"],
+    ids=["space", "too-long", "slash", "account", "attempt-0", "attempt-4"],
 )
 def test_a_label_that_the_chain_refuses_is_refused(root, tmp_path, capsys, extra, words):
     inputs = make_inputs(tmp_path / "inputs")
@@ -656,6 +724,149 @@ def test_the_working_trees_check_reads_gits_own_status(tmp_path, monkeypatch):
     assert f"start_test: refused (exit 2): {start_test.status_refusal(repo)}\n" == expected
 
 
+def tag_git(tag="1" * 40, head="1" * 40, named=None):
+    """git with HEAD at ``head`` and the freeze tag at ``tag`` (None: no such commit or tag),
+    each commit id of ``named`` resolving to its full commit; else as stand_in_git."""
+
+    def git(where, args):
+        args = list(args)
+        if args == ["rev-parse", "HEAD"]:
+            return None if head is None else head + "\n"
+        if args == TAG_ARGS:
+            return None if tag is None else tag + "\n"
+        if args[:3] == ["rev-parse", "-q", "--verify"] and args[3].endswith("^{commit}"):
+            full = (named or {}).get(args[3][: -len("^{commit}")])
+            return None if full is None else full + "\n"
+        return stand_in_git(where, args)
+
+    return git
+
+
+def test_no_test_starts_before_the_freeze_tag(root, tmp_path, monkeypatch, capsys):
+    """Where the tag test-freeze does not exist, a start stops (exit 2) before any line and
+    any folder; --print-only prints the facts ("no tag"), the environment and both lines, and
+    then ends with exit 2 and the same reason. --step search stops the same way."""
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "git_text", tag_git(tag=None))
+    words = "the tag test-freeze does not exist: no frozen test starts before it"
+    assert refusal(capsys, inputs) == f"start_test: refused (exit 2): {words}\n"
+    assert not (root / "logs").exists()
+    plan = plan_of(root, inputs, "--print-only")
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    captured = capsys.readouterr()
+    out = captured.out.splitlines()
+    assert "start_test: tag test-freeze: no tag" in out and "start_test: HEAD: " + "1" * 40 in out
+    assert out[-1] == start_test.ps_line(commands(plan)[2]) and PRINT_ONLY_PASSES not in out
+    assert captured.err == f"{WOULD_BE_REFUSED}{words}\n"
+    (root / run_folder()).mkdir(parents=True)
+    (root / run_folder() / "run_case_log.jsonl").write_bytes(b"")
+    assert refusal(capsys, inputs, "--step", "search") == f"start_test: refused (exit 2): {words}\n"
+
+
+def test_head_must_be_the_tags_commit(root, tmp_path, monkeypatch, capsys):
+    """The tag on HEAD's commit lets a start pass; on another commit it stops a start (exit 2)
+    with both commits named, and --print-only ends with exit 2 after its print; a HEAD that
+    git cannot read stops a start too."""
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    monkeypatch.setattr(start_test, "git_text", tag_git(tag="1" * 40))
+    assert start_test.main(argv(inputs, "--print-only")) == 0
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    monkeypatch.setattr(start_test, "git_text", tag_git(tag="2" * 40))
+    words = (
+        f"HEAD is {'1' * 40}, not the commit of the tag test-freeze ({'2' * 40}): a test starts from the tag's "
+        "commit, or from a later commit that Haochen has ruled, named with --head"
+    )
+    assert refusal(capsys, inputs, "--step", "chain") == f"start_test: refused (exit 2): {words}\n"
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    captured = capsys.readouterr()
+    assert "start_test: tag test-freeze: " + "2" * 40 in captured.out.splitlines()
+    assert captured.err == f"{WOULD_BE_REFUSED}{words}\n"
+    monkeypatch.setattr(start_test, "git_text", tag_git(head=None))
+    err = refusal(capsys, inputs)
+    assert err == "start_test: refused (exit 2): HEAD cannot be read (git): no line starts while its commit is not known\n"
+    monkeypatch.setattr(start_test, "git_text", tag_git(head=None, tag=None))
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    out = capsys.readouterr().out.splitlines()
+    assert "start_test: HEAD: not read (git)" in out and "start_test: tag test-freeze: no tag, or not read (git)" in out
+
+
+def test_head_names_a_ruled_commit_after_the_tag(root, tmp_path, monkeypatch, capsys):
+    """--head COMMIT: HEAD must be that commit in place of the tag's (equal: a start passes;
+    not equal, or no such commit: exit 2), and the tag must still exist; COMMIT is a commit id
+    of 7 to 40 hexadecimal digits, else a stop at once, --print-only too, and the commit that
+    git reads from it must begin with them (a branch of that name on HEAD's commit: exit 2)."""
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    ruled = {"1111111": "1" * 40, "3" * 40: "3" * 40, "5555555": "1" * 40}
+    monkeypatch.setattr(start_test, "git_text", tag_git(tag="2" * 40, named=ruled))
+    assert start_test.main(argv(inputs, "--print-only", "--head", "1111111")) == 0
+    assert start_test.main(argv(inputs, "--step", "chain", "--head", "1111111")) == 0
+    words = f"HEAD is {'1' * 40}, not the commit that --head names ({'3' * 40})"
+    assert refusal(capsys, inputs, "--head", "3" * 40) == f"start_test: refused (exit 2): {words}\n"
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only", "--head", "3" * 40)) == 2
+    assert capsys.readouterr().err == f"{WOULD_BE_REFUSED}{words}\n"
+    err = refusal(capsys, inputs, "--head", "4444444")
+    assert err == "start_test: refused (exit 2): --head names no commit of this checkout, or more than one: 4444444\n"
+    words = (
+        f"--head 5555555 does not begin the id of the commit that git reads from it ({'1' * 40}: git reads a branch or a "
+        "tag of that name first, and a tag object's id as its commit): give the commit's own id"
+    )
+    assert refusal(capsys, inputs, "--head", "5555555") == f"start_test: refused (exit 2): {words}\n"
+    monkeypatch.setattr(start_test, "git_text", tag_git(tag=None, named=ruled))
+    err = refusal(capsys, inputs, "--head", "1111111")
+    assert err == "start_test: refused (exit 2): the tag test-freeze does not exist: no frozen test starts before it\n"
+    for value in ("HEAD", "made-up-branch", "123456", "g" * 7, "1" * 41):
+        err = refusal(capsys, inputs, "--print-only", "--head", value)
+        assert err == f"start_test: refused (exit 2): --head is no commit id (7 to 40 hexadecimal digits): {value}\n"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
+def test_the_tag_and_head_are_read_by_git_itself(tmp_path, monkeypatch):
+    """With git itself, in a made-up repository with no global or system configuration: no
+    tag stops; an annotated tag on HEAD is read as its commit and lets a start pass; --head
+    takes a part of an id in capital letters; after a later commit, HEAD is not the tag's
+    commit, --head names it, and a branch named with hexadecimal digits on that commit does
+    not stand in for a commit's id."""
+    empty = tmp_path / "made_up_gitconfig"
+    empty.write_bytes(b"")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for role in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{role}_NAME", "made-up")
+        monkeypatch.setenv(f"GIT_{role}_EMAIL", "made-up@example.invalid")
+    repo = tmp_path / "made_up_repo"
+    repo.mkdir()
+
+    def git(*args):
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+        return done.stdout.decode("ascii").strip()
+
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "made-up first")
+    first, tag = git("rev-parse", "HEAD"), "test-freeze"
+    assert start_test.commit_check(repo, tag, None) == (start_test.NO_TAG.format(tag=tag), first, None)
+    git("tag", "-a", tag, "-m", "made-up tag")
+    assert git("rev-parse", f"refs/tags/{tag}") != first  # an annotated tag is an object of its own
+    assert start_test.commit_check(repo, tag, None) == (None, first, first)
+    assert start_test.commit_check(repo, tag, first[:9].upper()) == (None, first, first)
+    git("commit", "-q", "--allow-empty", "-m", "made-up second")
+    second = git("rev-parse", "HEAD")
+    reason, head, tagged = start_test.commit_check(repo, tag, None)
+    assert (head, tagged) == (second, first)
+    assert reason.startswith(f"HEAD is {second}, not the commit of the tag {tag} ({first}): ")
+    assert start_test.commit_check(repo, tag, second[:12]) == (None, second, first)
+    assert start_test.commit_check(repo, tag, first) == (f"HEAD is {second}, not the commit that --head names ({first})", second, first)
+    branch = next(name for name in ("abcdef0", "fedcba9") if not second.startswith(name))
+    git("branch", branch, second)
+    reason, head, tagged = start_test.commit_check(repo, tag, branch)
+    assert reason.startswith(f"--head {branch} does not begin the id of the commit that git reads from it ({second}: ")
+
+
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
 def test_a_standing_marker_is_refused(root, tmp_path, capsys, folder):
     """A marker in logs\\notes_A, or in another logs\\notes_* folder (where the chain reads
@@ -670,48 +881,107 @@ def test_a_standing_marker_is_refused(root, tmp_path, capsys, folder):
     assert f"a HYSYS marker stands ({Path('logs') / folder / 'HYSYS_IN_USE_made-up.md'})" in err
 
 
-def test_a_hysys_process_is_refused(root, tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize(
+    ("table", "shown"),
+    [
+        (Table(), NOTHING_LISTED),
+        (
+            Table([4242], {4242: processes.Entry(threads=0, started=1)}),
+            "listed 4242; running none; ended 4242; unreadable none",
+        ),
+    ],
+    ids=["nothing-listed", "an-entry-with-no-thread"],
+)
+def test_the_chains_census_lets_a_start_pass(root, tmp_path, monkeypatch, capsys, table, shown):
+    """Nothing listed, or an entry with no thread (a process that has ended and that tasklist
+    still lists): the chain's census lets its stages start, so the helper passes, --print-only
+    and a start alike, and prints the census's line first."""
     inputs = make_inputs(tmp_path / "inputs")
-    monkeypatch.setattr(start_test, "hysys_running", lambda: True)
-    assert "tasklist shows an AspenHysys.exe" in refusal(capsys, inputs)
-
-    def unreadable():
-        raise OSError("made-up failure of the list")
-
-    monkeypatch.setattr(start_test, "hysys_running", unreadable)
-    assert "the process list cannot be read (made-up failure of the list)" in refusal(capsys, inputs)
-    assert not (root / "logs").exists()
+    monkeypatch.setattr(start_test, "process_table", lambda module: table)
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    for extra in (("--print-only",), ("--step", "chain")):
+        capsys.readouterr()
+        assert start_test.main(argv(inputs, *extra)) == 0
+        assert capsys.readouterr().out.splitlines()[0] == CENSUS_START + shown
 
 
-def test_hysys_running_reads_tasklists_list(monkeypatch):
-    """The process check asks tasklist for the image of the chain's process table and reads its
-    CSV rows; a list that cannot be read is an OSError."""
-    assert start_test.HYSYS_IMAGE == processes.IMAGE
-    answer = {"code": 0, "out": b""}
-    asked = []
+@pytest.mark.parametrize(
+    ("table", "shown", "words"),
+    [
+        (
+            Table([4242], {4242: processes.Entry(threads=12, started=1)}),
+            "listed 4242; running 4242; ended none; unreadable none",
+            "AspenHysys.exe is running (PID 4242). Close HYSYS and start again.",
+        ),
+        (
+            Table([4242]),
+            "listed 4242; running none; ended none; unreadable 4242",
+            "the thread count of a listed AspenHysys.exe could not be read (PID 4242), so it is counted as running. "
+            "Close HYSYS and start again.",
+        ),
+        (
+            Table([4242, 77], {4242: processes.Entry(threads=0, started=1)}, entries_error="made-up failure"),
+            "listed 77, 4242; running none; ended none; unreadable 77, 4242",
+            "the thread count of a listed AspenHysys.exe could not be read (PID 77, 4242), so it is counted as "
+            "running. Close HYSYS and start again.",
+        ),
+        (
+            Table(listing_error="made-up failure of the list"),
+            NOTHING_LISTED,
+            "the HYSYS processes could not be listed (made-up failure of the list); nothing is started",
+        ),
+    ],
+    ids=["one-running", "one-unreadable", "the-thread-counts-cannot-be-read", "a-listing-error"],
+)
+def test_the_chains_census_stops_a_start_where_the_chain_would_stop(
+    root, tmp_path, monkeypatch, capsys, table, shown, words
+):
+    """An entry with a thread or more, one whose thread count cannot be read, a Get-Process call
+    that failed (every listed entry unreadable, the one with no thread too), or a listing that
+    failed: the chain's census lets no stage start, so the helper stops (exit 2), --print-only
+    too, with the census's own words after its line, before any line and any folder."""
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "process_table", lambda module: table)
+    for extra in ((), ("--print-only",)):
+        capsys.readouterr()
+        assert start_test.main(argv(inputs, *extra)) == 2
+        captured = capsys.readouterr()
+        assert captured.out.splitlines() == [CENSUS_START + shown]
+        assert captured.err == f"start_test: refused (exit 2): {words}\n"
+    assert not (root / "logs").exists() and not (root / "runs").exists()
 
-    def fake_run(command, **kwargs):
-        asked.append(list(command))
-        if answer.get("raise"):
-            raise subprocess.TimeoutExpired(command, 60)
-        return subprocess.CompletedProcess(command, answer["code"], stdout=answer["out"], stderr=b"")
 
-    monkeypatch.setattr(start_test.subprocess, "run", fake_run)
-    answer["out"] = b'"AspenHysys.exe","4242","Console","1","512,000 K"\r\n'
-    assert start_test.hysys_running() is True
-    assert asked[0][:3] == ["tasklist", "/FI", "IMAGENAME eq AspenHysys.exe"]
-    answer["out"] = b"INFO: No tasks are running which match the specified criteria.\r\n"
-    assert start_test.hysys_running() is False
-    answer["out"] = bytes([0xD0, 0xC5, 0xCF, 0xA2]) + b": made-up words of another language, with a comma\r\n"
-    assert start_test.hysys_running() is False
-    answer["out"] = b'"made_up.exe","1","Console","1","1 K"\r\n'
-    assert start_test.hysys_running() is False
-    answer["code"] = 1
-    with pytest.raises(OSError):
-        start_test.hysys_running()
-    answer["raise"] = True
-    with pytest.raises(OSError):
-        start_test.hysys_running()
+def test_the_census_is_the_chains_own(root, tmp_path, monkeypatch, capsys):
+    """The helper's table is the chain's, run_case.processes.WindowsProcessTable() (a stand-in
+    module shows the call; in a test the repository's guard refuses the real table, as it
+    refuses it to the chain), its census is run_case.processes.census, and a census that
+    cannot be taken at all stops the helper (exit 2)."""
+    made = object()
+    assert REAL_PROCESS_TABLE(SimpleNamespace(processes=SimpleNamespace(WindowsProcessTable=lambda: made))) is made
+    with pytest.raises(RealHysysRefused):
+        REAL_PROCESS_TABLE(run_case)
+    assert start_test.HYSYS_IMAGE == run_case.processes.IMAGE == processes.IMAGE
+    inputs = make_inputs(tmp_path / "inputs")
+    table, given = Table(), []
+    real = run_case.processes.census
+
+    def recorded(found):
+        given.append(found)
+        return real(found)
+
+    monkeypatch.setattr(start_test, "process_table", lambda module: table)
+    monkeypatch.setattr(run_case.processes, "census", recorded)
+    assert start_test.main(argv(inputs, "--print-only")) == 0
+    assert given == [table]
+
+    def broken(found):
+        raise ValueError("made-up failure")
+
+    monkeypatch.setattr(run_case.processes, "census", broken)
+    assert refusal(capsys, inputs) == (
+        "start_test: refused (exit 2): the chain's census of the HYSYS processes cannot be taken (ValueError: "
+        "made-up failure): no line starts while it is not known whether an AspenHysys.exe runs\n"
+    )
 
 
 class Stream:
@@ -748,10 +1018,11 @@ def test_a_line_starts_only_with_the_console_passed_through(root, tmp_path, monk
 
 
 def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
-    """--print-only makes the checks, prints both lines and starts nothing: no line, and of
-    git only the working tree's check (no fact); it makes no folder either. The process check
-    and git are the fixture's stand-ins here: the real --print-only also starts tasklist and
-    git status, as steps 4 and 5 ask."""
+    """--print-only makes the checks, prints the facts and both lines and starts nothing: no
+    line, and of git only the working tree's check, HEAD, the tag and the facts' status; it
+    makes no folder either. The process table and git are the fixture's stand-ins here: the
+    real --print-only also starts tasklist (and Get-Process where an entry is listed) and
+    git, as steps 4, 5 and 7 ask."""
     inputs = make_inputs(tmp_path / "inputs")
     plan = plan_of(root, inputs, "--print-only")
 
@@ -773,8 +1044,15 @@ def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out.splitlines()
     for command in commands(plan).values():
         assert start_test.ps_line(command) in out
-    assert facts_in(out) == [HELD_START + "none"]  # no git fact; the window's names, as step 8 prints them
-    assert asked == [list(start_test.STATUS_ARGS)]
+    assert facts_in(out) == [
+        "start_test: HEAD: " + "1" * 40,
+        "start_test: tag test-freeze: " + "1" * 40,
+        "start_test: git status --porcelain: 0 lines",
+        NODE_START + "made-up-node",
+        HELD_START + "none",
+    ]
+    assert asked == [list(start_test.STATUS_ARGS), ["rev-parse", "HEAD"], TAG_ARGS, list(start_test.FACT_STATUS_ARGS)]
+    assert out[-1] == PRINT_ONLY_PASSES
     assert not (root / "logs").exists() and not (root / "runs").exists()
 
 
@@ -791,7 +1069,7 @@ def test_print_only_prints_the_environment_of_the_two_lines(root, tmp_path, caps
     assert start_test.main(argv(inputs, "--print-only")) == 0
     out = capsys.readouterr().out.splitlines()
     first, last = out.index(ENVIRONMENT), out.index("start_test: line 1, the chain to the accepted base:")
-    assert first == 7
+    assert first == 12  # after the census's line, the first line, the six of the roles and the four facts
     block = out[first + 1 : last]
     live, limit = run_case.LIVE_ENV, run_case.CLIENT_TIMEOUT_ENV
     assert (live, limit) == ("S2S_OPTIM_LIVE_LLM", "S2S_LLM_TIMEOUT")
@@ -829,8 +1107,9 @@ def test_the_environment_is_the_chains_as_its_code_reads_it(root, tmp_path, monk
     """The sentences hold what run_case does with the composed lines: the live switch for each
     of its live children, the client's limit for those of CLIENT_TIMEOUT_AGENTS and not for the
     fork or the loop, which keep the window's; the names are those that run_case, config.py
-    and llm.py give, and a run_case or a config.py that gives none stops --print-only, never a
-    start of the lines."""
+    and llm.py give. A config.py that cannot be read stops --print-only and a start alike (a
+    start needs its names for the window's check of step 7); a run_case that names none of
+    its environment stops --print-only, never a start of the lines."""
     inputs = make_inputs(tmp_path / "inputs")
     for line in plan_of(root, inputs, "--print-only").lines:
         args = run_case.parse(line)
@@ -866,43 +1145,86 @@ def test_the_environment_is_the_chains_as_its_code_reads_it(root, tmp_path, monk
         raise OSError("made-up failure")
 
     monkeypatch.setattr(start_test, "setting_names", unreadable)
-    err = refusal(capsys, inputs, "--print-only")
-    assert "sketch2sim/config.py or sketch2sim/llm.py cannot be read for the environment of the two lines" in err.replace(
-        "\\", "/"
-    )
-    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    for extra, words in (
+        (("--print-only",), "sketch2sim/config.py or sketch2sim/llm.py cannot be read for the environment of the two lines"),
+        (("--step", "chain"), "sketch2sim/config.py cannot be read for the check of this window's variables"),
+    ):
+        err = refusal(capsys, inputs, *extra)
+        assert err.replace("\\", "/") == f"start_test: refused (exit 2): {words} (OSError)\n"
     monkeypatch.setattr(start_test, "setting_names", lambda where: READ_SETTINGS(ROOT))
     monkeypatch.delattr(run_case, "CLIENT_TIMEOUT_AGENTS")
     assert "does not name the environment of its children" in refusal(capsys, inputs, "--print-only")
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
 
 
-def test_the_windows_variables_are_named_never_their_values(root, tmp_path, monkeypatch, capsys):
-    """The variables of step 8 that this window holds, every S2S_ variable and each setting
-    that config.py reads without the prefix, are named last in the environment of
-    --print-only and among the facts before line 1, never with a value; they stop nothing.
-    Where config.py cannot be read, the S2S_ variables alone are named."""
+def test_the_windows_variables_stop_a_start(root, tmp_path, monkeypatch, capsys):
+    """Where this window holds a variable that --print-only lists as to be emptied (every S2S_
+    variable but the live switch, and each setting that config.py reads without the prefix),
+    a start stops (exit 2) before any line and any folder, naming each, never a value, with
+    the PowerShell line that clears it for this window; --print-only names them last in the
+    environment, prints both lines, and then ends with exit 2 and the same reason. The live
+    switch (for which --print-only gives no line: the chain sets it itself), the model
+    account's variables, the key's among them, and any other variable stop nothing; the live
+    switch is named among the facts all the same."""
     inputs = make_inputs(tmp_path / "inputs")
     value = "made-up-value-0451"
-    for name in ("S2S_LLM_TIMEOUT", "S2S_MADE_UP", "DESCRIPTOR_MAX_IMAGE_WIDTH", "MADE_UP_OTHER"):
+    for name in ("OPENAI_API_KEY", "MADE_UP_OTHER", run_case.LIVE_ENV):
         monkeypatch.setenv(name, value)
-    named = HELD_START + "DESCRIPTOR_MAX_IMAGE_WIDTH, S2S_LLM_TIMEOUT, S2S_MADE_UP"
-    capsys.readouterr()
-    assert start_test.main(argv(inputs, "--print-only")) == 0
-    out = capsys.readouterr().out
-    lines = out.splitlines()
-    assert lines.index(named) == lines.index("start_test: line 1, the chain to the accepted base:") - 1
-    assert value not in out
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
-    assert start_test.main(argv(inputs, "--step", "chain")) == 0
-    out = capsys.readouterr().out
-    assert facts_in(out.splitlines())[-1] == named and value not in out
+    for extra in (("--print-only",), ("--step", "chain")):
+        capsys.readouterr()
+        assert start_test.main(argv(inputs, *extra)) == 0
+        assert HELD_START + run_case.LIVE_ENV in capsys.readouterr().out.splitlines()
+    shutil.rmtree(root / "logs")
+    for name in ("S2S_LLM_TIMEOUT", "S2S_MADE_UP", "DESCRIPTOR_MAX_IMAGE_WIDTH"):
+        monkeypatch.setenv(name, value)
+    reason = (
+        "this window holds DESCRIPTOR_MAX_IMAGE_WIDTH, S2S_LLM_TIMEOUT and S2S_MADE_UP, which a test's window holds "
+        "none of (names only, never a value): the lines would take them over. Clear them for this window with the "
+        "lines below, then start the helper again:\n"
+        "Remove-Item Env:DESCRIPTOR_MAX_IMAGE_WIDTH\nRemove-Item Env:S2S_LLM_TIMEOUT\nRemove-Item Env:S2S_MADE_UP"
+    )
+    for extra in ((), ("--step", "search")):
+        if extra:
+            (root / run_folder()).mkdir(parents=True)
+            (root / run_folder() / "run_case_log.jsonl").write_bytes(b"")
+        err = refusal(capsys, inputs, *extra)
+        assert err == f"start_test: refused (exit 2): {reason}\n" and value not in err
+    assert not (root / "logs").exists()
+    shutil.rmtree(root / "runs")  # the search's folder above; --print-only of both lines needs a new one
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 2
+    captured = capsys.readouterr()
+    assert captured.err == f"{WOULD_BE_REFUSED}{reason}\n"
+    lines = captured.out.splitlines()
+    named = HELD_START + "DESCRIPTOR_MAX_IMAGE_WIDTH, S2S_LLM_TIMEOUT, S2S_MADE_UP, S2S_OPTIM_LIVE_LLM"
+    assert lines.index(named) == lines.index("start_test: line 1, the chain to the accepted base:") - 1
+    assert value not in captured.out + captured.err
 
     def unreadable(where):
         raise OSError("made-up failure")
 
     monkeypatch.setattr(start_test, "setting_names", unreadable)
-    assert start_test.held_names(root) == ["S2S_LLM_TIMEOUT", "S2S_MADE_UP"]
+    assert start_test.held_names(root) == ["S2S_LLM_TIMEOUT", "S2S_MADE_UP", "S2S_OPTIM_LIVE_LLM"]
+
+
+def test_each_variable_has_the_line_that_clears_it():
+    """One variable in the singular; a name that is no plain name as a literal path, quoted;
+    the model account's names are never among the settings to be emptied, and the live switch
+    never among the names that stop a start, whatever the case of its letters (a run_case
+    that does not name it stops the helper)."""
+    assert start_test.window_refusal([]) is None
+    switch = SimpleNamespace(LIVE_ENV="S2S_MADE_SWITCH")
+    assert start_test.to_empty(switch, ["S2S_MADE_SWITCH", "S2S_MADE_UP", "s2s_made_switch"]) == ["S2S_MADE_UP"]
+    assert start_test.to_empty(run_case, [run_case.LIVE_ENV]) == []
+    with pytest.raises(start_test.Refused, match="does not name the environment of its children"):
+        start_test.to_empty(SimpleNamespace(), ["S2S_MADE_UP"])
+    one = start_test.window_refusal(["S2S_MADE_UP"])
+    assert one.startswith("this window holds S2S_MADE_UP, which a test's window holds none of ")
+    assert one.endswith("Clear it for this window with the line below, then start the helper again:\nRemove-Item Env:S2S_MADE_UP")
+    assert start_test.clear_line("S2S_MADE UP") == "Remove-Item -LiteralPath 'Env:S2S_MADE UP'"
+    assert start_test.clear_line("S2S_MADE[UP]") == "Remove-Item -LiteralPath 'Env:S2S_MADE[UP]'"
+    assert start_test.unprefixed(("S2S_MADE_UP", "MADE_UP_WIDTH", "OPENAI_API_KEY", "openai_made_up")) == ["MADE_UP_WIDTH"]
 
 
 @pytest.mark.parametrize(
@@ -949,45 +1271,38 @@ def test_line_2_starts_only_after_line_1_ended_with_exit_0(root, tmp_path, monke
     assert (root / "logs" / "notes_A").is_dir() and not any((root / "logs" / "notes_A").iterdir())
 
 
-def test_the_facts_are_printed_and_refuse_nothing(root, tmp_path, monkeypatch, capsys):
+def test_the_facts_are_printed_before_line_1(root, tmp_path, monkeypatch, capsys):
+    """HEAD's commit and the tag's, the number of lines of git status --porcelain (its own
+    count, beside the working tree's check), the machine's node name, and the window's names
+    (none, since they stop a start)."""
     inputs = make_inputs(tmp_path / "inputs")
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     capsys.readouterr()
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
     assert facts_in(capsys.readouterr().out.splitlines()) == [
         "start_test: HEAD: " + "1" * 40,
-        "start_test: tag test-freeze: not found",
+        "start_test: tag test-freeze: " + "1" * 40,
         "start_test: git status --porcelain: 0 lines",
+        NODE_START + "made-up-node",
         HELD_START + "none",
     ]
     assert start_test.FACT_STATUS_ARGS == ("--no-optional-locks", "status", "--porcelain")
 
-    def git_with_tag(where, args, status=" M made_up.txt\n?? made_up_other.txt\n"):
-        args = list(args)
-        if args == ["rev-parse", "-q", "--verify", "refs/tags/test-freeze^{commit}"]:
-            return "2" * 40 + "\n"
-        if args == list(start_test.FACT_STATUS_ARGS):
-            return status
-        return stand_in_git(where, args)
+    def git_with_status(where, args, status=" M made_up.txt\n?? made_up_other.txt\n"):
+        return status if list(args) == list(start_test.FACT_STATUS_ARGS) else stand_in_git(where, args)
 
-    monkeypatch.setattr(start_test, "git_text", git_with_tag)
+    monkeypatch.setattr(start_test, "git_text", git_with_status)
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
-    assert facts_in(capsys.readouterr().out.splitlines()) == [
-        "start_test: HEAD: " + "1" * 40,
-        "start_test: tag test-freeze: " + "2" * 40,
-        "start_test: git status --porcelain: 2 lines",
-        HELD_START + "none",
-    ]
-    monkeypatch.setattr(start_test, "git_text", lambda where, args: git_with_tag(where, args, f"?? {PROTECTED}\n"))
+    assert facts_in(capsys.readouterr().out.splitlines())[2] == "start_test: git status --porcelain: 2 lines"
+    monkeypatch.setattr(start_test, "git_text", lambda where, args: git_with_status(where, args, f"?? {PROTECTED}\n"))
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
     assert facts_in(capsys.readouterr().out.splitlines())[2] == "start_test: git status --porcelain: 1 line"
-    monkeypatch.setattr(start_test, "git_text", lambda where, args: "" if tuple(args) == start_test.STATUS_ARGS else None)
+    monkeypatch.setattr(start_test, "git_text", lambda where, args: git_with_status(where, args, None))
+    monkeypatch.setattr(start_test.platform, "node", lambda: "")
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
-    assert facts_in(capsys.readouterr().out.splitlines()) == [
-        "start_test: HEAD: not read (git)",
-        "start_test: tag test-freeze: not read (git)",
+    assert facts_in(capsys.readouterr().out.splitlines())[2:4] == [
         "start_test: git status --porcelain: not read (git)",
-        HELD_START + "none",
+        NODE_START + "not read",
     ]
 
 
@@ -1086,14 +1401,13 @@ def test_a_line_can_be_pasted_into_powershell():
     assert start_test.ps_line([r"C:\made up\python.exe", "--kind", "test"]) == r"& 'C:\made up\python.exe' --kind test"
 
 
-def test_a_whole_line_reads_back_from_its_powershell_text(root, tmp_path, monkeypatch):
+def test_a_whole_line_reads_back_from_its_powershell_text(root, tmp_path):
     """Both composed lines, with paths that hold a space and quotes, the cards and an account,
     come back word for word from the one line that ps_line prints, and a quoted program takes
     the call operator."""
     inputs = make_inputs(tmp_path / "made up's inputs")
     curly = inputs / "made\u2019up answers.json"
     curly.write_bytes(b"")
-    monkeypatch.setattr(start_test, "PROFILE_CARDS", ("basis", "a1", "reviewer"))
     plan = plan_of(root, inputs, "--print-only", "--account", "made-up.account_2", "--answers", str(curly))
     for command in commands(plan).values():
         for program in (command[0], r"C:\made up\python.exe"):
@@ -1102,5 +1416,5 @@ def test_a_whole_line_reads_back_from_its_powershell_text(root, tmp_path, monkey
             assert "\n" not in text and ps_words(text) == whole
             assert text.startswith("& ") == (start_test.ps_word(program) != program)
             assert text.startswith("& ") == (program != command[0])
-            assert "'basis,a1,reviewer'" in text
+            assert "'basis,reviewer'" in text
             assert "made up''s inputs" in text and "made\u2019\u2019up answers.json" in text

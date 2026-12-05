@@ -2,11 +2,13 @@ r"""The start of a held-out test: one PowerShell command on one folder of the te
 
     .venv\Scripts\python.exe tools\sprint\start_test.py --case LABEL --inputs FOLDER
         --machine {A,B,C} [--attempt N] [--step {both,chain,search}] [--account LABEL]
-        [--print-only] [--image FILE] [--workbook FILE] [--answers FILE]
+        [--head COMMIT] [--print-only] [--image FILE] [--workbook FILE] [--answers FILE]
         [--source-sheet FILE] [--reactions FILE]
 
 Stream A-S3, on the advising session's order of 5 December, about 17:00 UTC (amendment
-180), and its correction of about 17:50 UTC. Haochen starts every recorded test himself,
+180), its correction of about 17:50 UTC, and its order of about 19:17 UTC (its readers'
+ruling and Haochen's answers: the chain's census, the tag and the commit, the cards, the
+window's variables, at most three attempts). Haochen starts every recorded test himself,
 by hand, in PowerShell, on any of the three machines: he puts the test's files into one
 folder and runs this command, as the fork's first tool runs on a drawing. Without it a
 test takes two long lines of tools/sprint/run_case.py with about twenty flags each, where a
@@ -22,12 +24,16 @@ What it does, in this order:
    tools\sprint\run_case.py is not there, or where this Python is no virtual
    environment's (or is not the checkout's .venv, where the checkout has one), it stops
    (exit 2), because the chain and each of its stages run with the Python that starts the
-   helper (python_refusal). It loads run_case.py by its path (as
-   tests/optim/c_r_helpers.py, load_run_case, does) and takes from it CASE_LABEL (--case
-   and --account must be such labels), TEST_STOP_AFTER, TEST_SEARCH_DEADLINE_MIN and
-   FREEZE_TAG. From sketch2sim/optim/record_check.py it reads PROFILE_FLAGS and
-   RECORD_SEED with ast, so that nothing of the pipeline runs in its own process (the
-   chain's own process loads none of it either).
+   helper (python_refusal). It loads run_case.py by its path (load_run_case, as
+   tests/optim/c_r_helpers.py loads it): that runs the top level of run_case.py, which
+   puts the repository's root on sys.path and imports sketch2sim.optim.hysys (its modules
+   processes and session; sketch2sim/config.py is not among them, so nothing reads .env).
+   From it the helper takes CASE_LABEL (--case and --account must be such labels),
+   TEST_STOP_AFTER, TEST_SEARCH_DEADLINE_MIN, FREEZE_TAG, its parser (step 6), the names
+   of the lines' environment (step 8) and its census of the HYSYS processes (step 5).
+   From sketch2sim/optim/record_check.py it reads PROFILE_FLAGS and RECORD_SEED with ast,
+   so that record_check.py never runs in the helper's process (run_case.py does not
+   import it either).
 2. It finds the test's files in FOLDER, at its top level only, by role, and never opens
    one: it checks that each exists. The drawing: the one file ending in .png, .jpg or
    .jpeg. The workbook: the one file ending in .xlsx (a name that starts with ~$, Excel's
@@ -41,7 +47,8 @@ What it does, in this order:
    and so does one file found for two roles: the message names the role and the file
    names, never anything a file holds.
 3. The run folder is runs\a_test_LABEL_aN on machine A, runs\new_test_LABEL_aN on
-   machine B and runs\c_test_LABEL_aN on machine C (N is --attempt, 1 unless given;
+   machine B and runs\c_test_LABEL_aN on machine C (N is --attempt, 1 unless given, at
+   most 3, since a test has at most three attempts, MAX_ATTEMPTS; LABEL as it is typed;
    RUN_FOLDERS: rule 15 of RULES.md walls runs\new_test_* on machine B and runs\c_test*
    on machine C by their names, and the stop time's amendment adds runs\a_test* on machine
    A). For --step both or chain it must not exist or be empty, else the helper stops (exit
@@ -52,13 +59,29 @@ What it does, in this order:
    tools\hysys_probes\results\probe16_cs4_oracle.hsc of a main checkout, untracked, or
    none. Any other path stops the helper (exit 2), and so does a status that cannot be
    read: the message gives how many paths of each kind stand there (untracked, modified,
-   added and so on), never a path, which may be a test's file (status_refusal).
+   added and so on), never a path, which may be a test's file (status_refusal). Then the
+   tag test-freeze (run_case.FREEZE_TAG) and HEAD (commit_check): where git rev-parse -q
+   --verify refs/tags/test-freeze^{commit} gives nothing, the helper stops (exit 2: "the
+   tag test-freeze does not exist: no frozen test starts before it"); and HEAD must be the
+   tag's commit, else a stop (exit 2) that names both commits. Where --head COMMIT is
+   given (a change after the tag that Haochen has ruled), HEAD must be that commit in
+   place of the tag's, and the tag must still exist; COMMIT is a commit id of 7 to 40
+   hexadecimal digits that this checkout holds (COMMIT_ID), and the id of the commit that
+   git reads from it must begin with those digits (git reads a branch or a tag of that
+   name first).
 5. The marker is logs\notes_M\HYSYS_IN_USE_test.md (M is --machine). The helper stops
    (exit 2) while a HYSYS_IN_USE_*.md lies in logs\notes_M or in another logs\notes_*
    folder (the folders that the chain reads before each HYSYS stage: run_case.py,
-   Chain.marker_folders), while tasklist shows an AspenHysys.exe, or when tasklist cannot
-   be read (hysys_running): a stop at the chain's first HYSYS stage would count as an
-   attempt. Then it makes the folder logs\notes_M where it is missing.
+   Chain.marker_folders). Then it takes the chain's own census of the AspenHysys.exe
+   entries, as the chain takes it before each HYSYS stage (decision 16):
+   run_case.processes.census of a WindowsProcessTable (process_table: tasklist, and
+   Get-Process for the thread counts). It prints one line with the PIDs listed, running,
+   ended and unreadable ("none" for an empty set; census_line), and where the census lets
+   no stage start (may_start: an entry with a thread or more, one whose thread count
+   cannot be read, or a listing that failed) it stops (exit 2) with the census's own
+   words (refusal). So it stops where the chain would stop at its first HYSYS stage, which
+   would count as an attempt, and nowhere else: an entry with no thread lets it pass. Then
+   it makes the folder logs\notes_M where it is missing.
 6. Line 1, the chain to the accepted base:
      run_case.py --kind test --case LABEL --image ... --workbook ... --answers ...
        --source-sheet ... [--reactions ...] --run-folder ... --marker ...
@@ -67,15 +90,25 @@ What it does, in this order:
        --solve-budget N --morris-r N --backbone-evals N --seed RECORD_SEED
    Line 2, the search: the same, with --deadline-min TEST_SEARCH_DEADLINE_MIN and with
    --search-only in place of --stop-after. The three numbers of the profile are the
-   values of record_check.PROFILE_FLAGS (PROFILE_KEYS). CARDS are PROFILE_CARDS; where
-   that is empty, the lines carry no --cards. Both lines are parsed by the chain's own
-   parser (run_case.parse) before anything starts.
-7. It prints which file took each role ("none" for a reaction sheet that is not there)
-   and, by name, the files of the folder's top level that no role took. Then the commit
-   of HEAD, the commit of the tag test-freeze where the tag exists, the number of lines
-   of git status --porcelain, and the names of the variables of step 8 that this window
-   holds (never a value), as facts that refuse nothing. Then it prints line 1 in
-   full, as one line that can be pasted into PowerShell, and the UTC time; it runs line 1
+   values of record_check.PROFILE_FLAGS (PROFILE_KEYS). CARDS are PROFILE_CARDS,
+   basis,reviewer: the basis agent's and the reviewer's cards; A1's are never on a test's
+   line (NEVER_CARDS: a stop, exit 2), and where PROFILE_CARDS is empty, the lines carry
+   no --cards. Both lines are parsed by the chain's own parser (run_case.parse) before
+   anything starts.
+7. Where this window holds a variable of step 8 that a test's window holds none of (every
+   S2S_ variable but the live switch, which the chain takes from every child and sets
+   itself, so that the window needs no line for it (to_empty), and each setting that
+   sketch2sim/config.py reads without the prefix; never the model account's, the key's
+   among them), the helper stops (exit 2) before any line, names each such variable,
+   never a value, and prints for each the PowerShell line that clears it for this window
+   (window_refusal). Otherwise it prints which file
+   took each role ("none" for a reaction sheet that is not there) and, by name, the files
+   of the folder's top level that no role took. Then the facts: the commit of HEAD, the
+   commit of the tag test-freeze ("no tag" where it does not exist), the number of lines
+   of git status --porcelain, the machine's node name (platform.node()), and the names
+   of the variables of step 8 that this window holds (the live switch at most, since the
+   others stop it; never a value). Then it prints line 1 in full, as one line that can be
+   pasted into PowerShell, and the UTC time; it runs line 1
    with this same Python, with the console passed through, and prints its exit code and
    the UTC time. With --step both, line 2 follows in the same way, only after line 1
    ended with exit 0 and no Ctrl+C came. A line starts only where the helper's input and
@@ -86,8 +119,14 @@ What it does, in this order:
    itself, which ends its child and writes its records: the helper waits for the chain's
    own end, never ends it, and starts no further line.
 8. With --print-only it makes the checks of steps 1 to 5 (and makes no folder), prints
-   which file took each role, then the environment of the two lines as the code reads it,
-   and both lines, and starts nothing. The environment (environment): a sentence for each
+   which file took each role, the facts of step 7, then the environment of the two lines
+   as the code reads it, and both lines, and starts nothing. Last it says whether a start
+   would pass: where a start would stop for the tag or the commit (step 4) or for this
+   window's variables (step 7), it prints each reason after all of that and ends with
+   exit 2; otherwise with exit 0. Every other stop (steps 1 to 6: a marker, the census,
+   the parser, config.py and the like) ends it at once with its own reason alone, as at a
+   start, so that a reason of the tag or the commit that waits shows only in the next run
+   of --print-only. The environment (environment): a sentence for each
    variable, with the one PowerShell line that this window takes before the lines start,
    or with no line where the chain sets the variable itself or the window keeps it (the
    model account). The live switch and the model
@@ -104,19 +143,20 @@ What it does, in this order:
    (held_names; never a value).
 9. It writes no file of its own: the chain takes only a new or empty run folder.
 
-Exit codes: 2 when the helper stopped before a line started (the reason is printed); 0
-with --print-only after its checks; otherwise the exit code of the last line it ran (an
-interrupted chain's 0xC000013A as PowerShell shows it, -1073741510).
+Exit codes: 2 when the helper stopped before a line started (the reason is printed), and
+with --print-only where a start would stop for the tag, the commit or this window's
+variables; 0 with --print-only where a start would pass those checks too; otherwise the
+exit code of the last line it ran (an interrupted chain's 0xC000013A as PowerShell shows
+it, -1073741510).
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
-import csv
 import importlib.util
-import io
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -137,11 +177,25 @@ TEST_CHAIN_DEADLINE_MIN = 370.0
 fork, d0, loop and accept, whose children keep their own deadline; the least deadline that
 run_case.py asks of a development command from checks to dry_run. A test pins it to that
 sum of run_case.py's own constants."""
-PROFILE_CARDS: tuple[str, ...] = ()
+PROFILE_CARDS: tuple[str, ...] = ("basis", "reviewer")
 """--cards of both lines: the agents whose handbook cards a recorded test runs with, in the
-order of run_case.CARD_AGENTS. The stop time's amendment sets it; empty, the lines carry no
---cards. The helper's own line takes no --cards: a recorded test always runs the profile's
-cards."""
+order of run_case.CARD_AGENTS: the basis agent and the reviewer, as Haochen's answers on the
+stop time's page set them (the advising session's order of about 19:17 UTC on 5 December,
+item 5). The chain gives each name to its own child only (run_case.card_flag), so line 2,
+which runs the search alone, passes neither on. Empty, the lines would carry no --cards. The
+helper itself takes no --cards: a recorded test always runs the profile's cards."""
+NEVER_CARDS = ("a1",)
+"""Names that never stand in --cards of a test's line: A1's cards (the same order, item 5).
+compose stops the helper (exit 2) where PROFILE_CARDS holds one."""
+MAX_ATTEMPTS = 3
+"""A test has at most three attempts (the same order, item 7): --attempt counts from 1 to 3."""
+COMMIT_ID = re.compile(r"[0-9a-fA-F]{7,40}")
+"""--head COMMIT: a commit id of 7 to 40 hexadecimal digits, so that no other name of a
+commit (a branch, HEAD itself) can stand in for a ruled commit (the same order, item 4);
+commit_check also asks that the commit git reads from it begins with those digits, since
+git reads a branch or a tag of that name first."""
+NO_TAG = "the tag {tag} does not exist: no frozen test starts before it"
+"""The stop where the freeze tag does not exist (the same order, item 4)."""
 PROFILE_KEYS: tuple[tuple[str, str], ...] = (
     ("--solve-budget", "optimizer.solve_budget"),
     ("--morris-r", "optimizer.morris_r"),
@@ -256,7 +310,10 @@ class Plan:
     """What the checks of steps 1 to 5 leave: the two lines (the arguments of run_case.py),
     the run folder and the marker (both from the repository's root), the freeze tag, the
     test's folder, each role's file, the names of the folder's other top-level files, and,
-    with --print-only, the environment of the two lines (step 8; empty otherwise)."""
+    with --print-only, the environment of the two lines (step 8; empty otherwise); HEAD's
+    commit and the tag's (None where git gave none); and, with --print-only, the reasons for
+    which a start would stop at the tag, the commit or the window's variables, which it
+    prints last (step 8; a start stops at once and leaves none)."""
 
     lines: tuple[list[str], list[str]]
     run_folder: Path
@@ -266,6 +323,9 @@ class Plan:
     files: Mapping[str, Path | None]
     others: tuple[str, ...]
     environment: tuple[tuple[str, str | None], ...]
+    head: str | None = None
+    tagged: str | None = None
+    deferred: tuple[str, ...] = ()
 
 
 # --------------------------------------------------------------------------- the code's constants
@@ -496,6 +556,50 @@ def status_refusal(root: Path) -> str | None:
     )
 
 
+def rev(root: Path, args: Sequence[str]) -> str | None:
+    """The one commit id that a git rev-parse prints, or None where it prints none or fails."""
+    text = git_text(root, args)
+    text = text.strip() if text else ""
+    return text or None
+
+
+def commit_check(root: Path, tag: str, wanted: str | None) -> tuple[str | None, str | None, str | None]:
+    """Why the tag or HEAD stops a start, or None, with HEAD's commit and the tag's (step 4;
+    the advising session's order of about 19:17 UTC, item 4): the tag must exist, and HEAD
+    must be its commit, or the commit that --head names (``wanted``, already a COMMIT_ID),
+    the tag existing all the same. That commit's id must begin with ``wanted``: git reads a
+    branch or a tag of that name before a commit's id, so a branch named with hexadecimal
+    digits would stand in for the commit otherwise."""
+    head = rev(root, ["rev-parse", "HEAD"])
+    tagged = rev(root, ["rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"])
+    if head is None:
+        return "HEAD cannot be read (git): no line starts while its commit is not known", None, tagged
+    if tagged is None:
+        return NO_TAG.format(tag=tag), head, None
+    if wanted is None:
+        if head == tagged:
+            return None, head, tagged
+        return (
+            f"HEAD is {head}, not the commit of the tag {tag} ({tagged}): a test starts from the tag's commit, or "
+            "from a later commit that Haochen has ruled, named with --head",
+            head,
+            tagged,
+        )
+    named = rev(root, ["rev-parse", "-q", "--verify", f"{wanted}^{{commit}}"])
+    if named is None:
+        return f"--head names no commit of this checkout, or more than one: {wanted}", head, tagged
+    if not named.startswith(wanted.lower()):
+        return (
+            f"--head {wanted} does not begin the id of the commit that git reads from it ({named}: git reads a "
+            "branch or a tag of that name first, and a tag object's id as its commit): give the commit's own id",
+            head,
+            tagged,
+        )
+    if head != named:
+        return f"HEAD is {head}, not the commit that --head names ({named})", head, tagged
+    return None, head, tagged
+
+
 # --------------------------------------------------------------------------- HYSYS and its markers
 
 
@@ -516,18 +620,27 @@ def standing_markers(root: Path, machine: str) -> list[Path]:
     return sorted(path.relative_to(root) for path in found)
 
 
-def hysys_running() -> bool:
-    """Whether tasklist shows an AspenHysys.exe; OSError when its list cannot be read. A
-    function of its own, so that the tests replace it."""
-    command = ["tasklist", "/FI", f"IMAGENAME eq {HYSYS_IMAGE}", "/FO", "CSV", "/NH"]
-    try:
-        done = subprocess.run(command, capture_output=True, timeout=60, check=False)
-    except subprocess.SubprocessError as error:
-        raise OSError(f"tasklist: {type(error).__name__}") from None
-    if done.returncode != 0:
-        raise OSError(f"tasklist ended with exit {done.returncode}")
-    rows = csv.reader(io.StringIO(done.stdout.decode("latin-1")))
-    return any(row and row[0].strip().lower() == HYSYS_IMAGE.lower() for row in rows)
+def process_table(run_case: ModuleType) -> Any:
+    """The chain's own table of the AspenHysys.exe entries, as the chain takes it before each
+    HYSYS stage (run_case.py's processes.WindowsProcessTable: tasklist, and Get-Process for
+    the thread counts; decision 16). A function of its own, so that the tests give a
+    stand-in table to the chain's own census."""
+    return run_case.processes.WindowsProcessTable()
+
+
+def pid_list(pids: Any) -> str:
+    """PIDs as the census line gives them: in order, comma-separated, else "none"."""
+    return ", ".join(str(pid) for pid in sorted(pids)) or "none"
+
+
+def census_line(found: Any) -> str:
+    """The chain's census as one line (step 5): the PIDs listed, running, ended and
+    unreadable."""
+    return (
+        f"the {HYSYS_IMAGE} entries, as the chain's census sorts them (decision 16): listed "
+        f"{pid_list(found.listed)}; running {pid_list(found.running)}; ended {pid_list(found.ended)}; unreadable "
+        f"{pid_list(found.unreadable)}"
+    )
 
 
 # --------------------------------------------------------------------------- the two lines
@@ -548,6 +661,9 @@ def compose(
     stops = tuple(run_case.TEST_STOP_AFTER)
     if len(stops) != 1:
         raise Refused(f"{RUN_CASE}: TEST_STOP_AFTER names {len(stops)} stages; the helper takes a test's one stage")
+    never = [name for name in cards if name in NEVER_CARDS]
+    if never:
+        raise Refused(f"PROFILE_CARDS names {in_words(never)}: A1's cards are never on a test's line")
     head = ["--kind", "test", "--case", case]
     for role in ROLES:
         path = files.get(role.key)
@@ -627,8 +743,10 @@ def account_names(root: Path) -> tuple[str, ...]:
 
 
 def unprefixed(settings: Sequence[str]) -> list[str]:
-    """The settings that config.py reads without the S2S_ prefix."""
-    return [name for name in settings if not name.upper().startswith(ENV_PREFIX)]
+    """The settings that config.py reads without the S2S_ prefix, the model account's aside:
+    the key's variable and its like are never among the variables that a test's window holds
+    none of (the advising session's order of about 19:17 UTC, item 6)."""
+    return [name for name in settings if not name.upper().startswith(ENV_PREFIX) and not ACCOUNT.fullmatch(name.upper())]
 
 
 def environment(
@@ -696,8 +814,9 @@ def environment(
 def held_names(root: Path, environ: Mapping[str, str] | None = None) -> list[str]:
     """The names of the variables of step 8 that this process holds, as the window gave them
     and as the lines would inherit them: every S2S_ variable and each setting that config.py
-    reads without the prefix; never a value. A fact that refuses nothing: where config.py
-    cannot be read, the S2S_ variables alone."""
+    reads without the prefix; never a value. The fact of step 7 (held_line), and through
+    to_empty the window's stop; where config.py cannot be read, the S2S_ variables alone (a
+    start has stopped before then: prepare reads config.py before the window's check)."""
     environ = os.environ if environ is None else environ
     try:
         others = {name.upper() for name in unprefixed(setting_names(root))}
@@ -711,13 +830,55 @@ def held_line(root: Path) -> str:
     return HELD.format(names=", ".join(held_names(root)) or "none")
 
 
+def to_empty(run_case: ModuleType, held: Sequence[str]) -> list[str]:
+    """The names of ``held`` that --print-only lists as to be emptied (step 8), the ones that
+    stop a start (step 7): each but the live switch (run_case.LIVE_ENV), for which this
+    window needs no line, since the chain takes it from every child and sets it itself for
+    its live children (run_case.py: child_answer, Chain's environment, Chain.child)."""
+    try:
+        live = str(run_case.LIVE_ENV).upper()
+    except AttributeError as error:
+        raise Refused(f"{RUN_CASE} does not name the environment of its children as the helper reads it ({error})") from None
+    return [name for name in held if name.upper() != live]
+
+
+_NAME = re.compile(r"[A-Za-z0-9_]+")
+
+
+def clear_line(name: str) -> str:
+    """The PowerShell line that clears one variable for this window: its name as it is where
+    it is a plain name, else as a literal path, quoted."""
+    if _NAME.fullmatch(name):
+        return f"Remove-Item Env:{name}"
+    return f"Remove-Item -LiteralPath {ps_word('Env:' + name)}"
+
+
+def window_refusal(held: Sequence[str]) -> str | None:
+    """Why this window's variables stop a start, or None (step 7; the advising session's order
+    of about 19:17 UTC, item 6): the variables of step 8 that a test's window holds none of
+    and that this window holds (``held``: to_empty of held_names), each named, never with a
+    value, and each with the PowerShell line that clears it for this window."""
+    if not held:
+        return None
+    one = len(held) == 1
+    lines = "\n".join(clear_line(name) for name in held)
+    return (
+        f"this window holds {in_words(held)}, which a test's window holds none of (names only, never a value): the "
+        f"lines would take {'it' if one else 'them'} over. Clear {'it' if one else 'them'} for this window with the "
+        f"line{'' if one else 's'} below, then start the helper again:\n{lines}"
+    )
+
+
 # --------------------------------------------------------------------------- steps 1 to 6
 
 
 def prepare(args: argparse.Namespace, root: Path) -> Plan:
-    """The checks of steps 1 to 5, the console's check of step 7 where lines are to start,
-    the two lines of step 6 and, with --print-only, their environment (step 8); Refused
-    stops the helper."""
+    """The checks of steps 1 to 5 (the census's line printed as it is taken), the console's
+    check of step 7 where lines are to start, the two lines of step 6, the window's check of
+    step 7 and, with --print-only, the lines' environment (step 8); Refused stops the
+    helper. With --print-only the stops for the tag, the commit and the window's variables
+    wait in the plan (deferred), so that the facts, the environment and both lines are
+    printed first."""
     if not (root / RUN_CASE).is_file():
         raise Refused(f"no {RUN_CASE} in {root}: start the helper from the repository's root")
     reason = python_refusal(root)
@@ -734,8 +895,10 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         raise Refused("--case is not a label that the chain takes (letters, digits, '.', '_', '-'; run_case.CASE_LABEL)")
     if args.account is not None and not run_case.CASE_LABEL.fullmatch(args.account):
         raise Refused("--account is not a label that the chain takes (letters, digits, '.', '_', '-'; never an address)")
-    if args.attempt < 1:
-        raise Refused("--attempt counts from 1")
+    if not 1 <= args.attempt <= MAX_ATTEMPTS:
+        raise Refused(f"--attempt counts from 1 to {MAX_ATTEMPTS}: a test has at most three attempts")
+    if args.head is not None and not COMMIT_ID.fullmatch(args.head):
+        raise Refused(f"--head is no commit id (7 to 40 hexadecimal digits): {args.head}")
     profile = profile_flags(root)
 
     files = find_inputs(args.inputs, {role.key: getattr(args, role.key) for role in ROLES})
@@ -751,6 +914,12 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
     reason = status_refusal(root)
     if reason is not None:
         raise Refused(reason)
+    deferred: list[str] = []
+    reason, head, tagged = commit_check(root, run_case.FREEZE_TAG, args.head)
+    if reason is not None:
+        if not args.print_only:
+            raise Refused(reason)
+        deferred.append(reason)
 
     notes = Path("logs") / f"notes_{args.machine}"
     standing = standing_markers(root, args.machine)
@@ -760,11 +929,16 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
             "(a stop at the chain's first HYSYS stage would count as an attempt)"
         )
     try:
-        running = hysys_running()
-    except OSError as error:
-        raise Refused(f"the process list cannot be read ({error}): no line starts while it is not known whether an {HYSYS_IMAGE} runs") from None
-    if running:
-        raise Refused(f"tasklist shows an {HYSYS_IMAGE}: no line starts while one runs (a stop at the chain's first HYSYS stage would count as an attempt)")
+        found = run_case.processes.census(process_table(run_case))
+        shown, may_start = census_line(found), bool(found.may_start)
+    except Exception as error:  # noqa: BLE001 - a census that cannot be taken is a stop before any line
+        raise Refused(
+            f"the chain's census of the HYSYS processes cannot be taken ({type(error).__name__}: {error}): no line "
+            f"starts while it is not known whether an {HYSYS_IMAGE} runs"
+        ) from None
+    print(f"start_test: {shown}", flush=True)
+    if not may_start:
+        raise Refused(str(found.refusal()))
     if not args.print_only and not console_attached():
         raise Refused(
             "the helper's input or output is not the console (a pipe or a file: |, >, 2>&1, Tee-Object): start it on "
@@ -787,15 +961,21 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
             run_case.parse(line)
         except SystemExit:
             raise Refused(f"the chain's own parser refuses line {at} as composed (its message is above)") from None
-    variables: tuple[tuple[str, str | None], ...] = ()
-    if args.print_only:
-        try:
-            settings, account = setting_names(root), account_names(root)
-        except (OSError, SyntaxError, ValueError) as error:
-            raise Refused(
-                f"{CONFIG} or {CLIENT} cannot be read for the environment of the two lines ({type(error).__name__})"
-            ) from None
-        variables = environment(run_case, settings, account)
+    try:
+        settings = setting_names(root)
+        account = account_names(root) if args.print_only else ()
+    except (OSError, SyntaxError, ValueError) as error:
+        if args.print_only:
+            what = f"{CONFIG} or {CLIENT} cannot be read for the environment of the two lines"
+        else:
+            what = f"{CONFIG} cannot be read for the check of this window's variables"
+        raise Refused(f"{what} ({type(error).__name__})") from None
+    variables = environment(run_case, settings, account) if args.print_only else ()
+    reason = window_refusal(to_empty(run_case, held_names(root)))
+    if reason is not None:
+        if not args.print_only:
+            raise Refused(reason)
+        deferred.append(reason)
     if not args.print_only:
         (root / notes).mkdir(parents=True, exist_ok=True)
     return Plan(
@@ -807,6 +987,9 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         files=files,
         others=other_files(args.inputs, files),
         environment=variables,
+        head=head,
+        tagged=tagged,
+        deferred=tuple(deferred),
     )
 
 
@@ -834,22 +1017,24 @@ def git_text(root: Path, args: Sequence[str]) -> str | None:
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
 
 
-def facts(root: Path, tag: str) -> list[str]:
-    """The commit of HEAD, the commit of the freeze tag, and the number of lines of git
-    status --porcelain (step 7): facts that refuse nothing (held_line follows them)."""
-    head = git_text(root, ["rev-parse", "HEAD"])
-    tagged = git_text(root, ["rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"])
+def facts(root: Path, plan: Plan) -> list[str]:
+    """The facts of step 7: the commit of HEAD and that of the freeze tag, as step 4 read them
+    ("no tag" where the tag does not exist; where HEAD could not be read either, git may have
+    failed, so "no tag, or not read (git)"), the number of lines of git status --porcelain,
+    and the machine's node name (held_line follows them at a start, and after the
+    environment with --print-only)."""
     status = git_text(root, FACT_STATUS_ARGS)
-    if head is None:
-        tag_text = "not read (git)"
-    else:
-        tag_text = tagged.strip() if tagged and tagged.strip() else "not found"
     shown = None if status is None else sum(1 for line in status.splitlines() if line.strip())
     count = "not read (git)" if shown is None else f"{shown} line{'' if shown == 1 else 's'}"
+    if plan.tagged is not None:
+        tag_text = plan.tagged
+    else:
+        tag_text = "no tag, or not read (git)" if plan.head is None else "no tag"
     return [
-        f"HEAD: {head.strip() if head and head.strip() else 'not read (git)'}",
-        f"tag {tag}: {tag_text}",
+        f"HEAD: {plan.head or 'not read (git)'}",
+        f"tag {plan.freeze_tag}: {tag_text}",
         f"git status --porcelain: {count}",
+        f"node name of this machine (platform.node()): {platform.node() or 'not read'}",
     ]
 
 
@@ -889,6 +1074,7 @@ def parse(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--attempt", type=int, default=1, metavar="N")
     parser.add_argument("--step", choices=STEPS, default="both")
     parser.add_argument("--account", default=None, metavar="LABEL")
+    parser.add_argument("--head", default=None, metavar="COMMIT")
     parser.add_argument("--print-only", action="store_true")
     for role in ROLES:
         parser.add_argument(role.flag, dest=role.key, type=Path, default=None, metavar="FILE")
@@ -905,8 +1091,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return REFUSED
     commands = {at: [sys.executable, str(RUN_CASE), *line] for at, line in enumerate(plan.lines, start=1)}
     if args.print_only:
-        print("start_test: --print-only: the checks passed; nothing starts.", flush=True)
-        for line in role_lines(plan):
+        print("start_test: --print-only: nothing starts (the end of this print says whether a start would pass).", flush=True)
+        for line in [*role_lines(plan), *facts(root, plan)]:
             print(f"start_test: {line}", flush=True)
         print("start_test: the environment of the two lines, as the code reads it:", flush=True)
         for sentence, line in plan.environment:
@@ -917,8 +1103,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         for at, command in commands.items():
             print(f"start_test: line {at}, {LINE_NAMES[at]}:", flush=True)
             print(ps_line(command), flush=True)
+        if plan.deferred:
+            for reason in plan.deferred:
+                print(f"start_test: --print-only: a start would be refused (exit {REFUSED}): {reason}", file=sys.stderr, flush=True)
+            return REFUSED
+        print("start_test: --print-only: a start would pass every check above.", flush=True)
         return 0
-    for line in [*role_lines(plan), *facts(root, plan.freeze_tag), held_line(root)]:
+    for line in [*role_lines(plan), *facts(root, plan), held_line(root)]:
         print(f"start_test: {line}", flush=True)
     steps = STEP_LINES[args.step]
     code = REFUSED
