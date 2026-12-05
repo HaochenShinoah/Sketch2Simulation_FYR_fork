@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 33 (items 1–20 and 22–32 done; 18 hints so far) · 2026-12-05 21:01:14 +00:00
+State: Reading 3 · commit 61ca97de · on item 34 (items 1–20 and 22–33 done; 18 hints so far) · 2026-12-05 21:01:46 +00:00
 
 # Prompt reading, machine C
 
@@ -1504,6 +1504,24 @@ Looked at, not counted: the problem texts are general.
 
 Verdict: no hint found
 
+### Reading 3, item 33. sketch2sim\optim\spec_loop\proposals.py (new)
+
+Last commit that changed it: 48a12e38
+
+Read: SOURCES (23–38) and the problem texts of check_proposal (110–188), with _range_problems (80–107), which it puts in, and FRACTION_TOLERANCE = 1e-6. The file is short (196 lines); I read it whole to find them.
+
+Looked at, not counted:
+- SOURCES: "drawing", "answer", "DEFAULT", "rule", "llm", "repair", "web", "user_added". The closed list of origins. General.
+- The problem texts of check_proposal are general:
+  - the member: "{kind}.{member} ({access}) is not the slot's {kind}.{member} ({access})", "{kind}.{member} waits for probe {pending}", and the registry's own text for a member not verified;
+  - the unit and the source: "unit {unit} is not the slot's {unit}", "source {source} is not one of {SOURCES}";
+  - a DEFAULT: "DEFAULT {ref} is no row of defaults.csv", "DEFAULT {ref} writes no value (rule {rule})", "DEFAULT {ref} is {value}, not {value}", "slot {name} takes DEFAULT {default} (or by service ...), not {ref}";
+  - the reference: "the proposal names no reference (answer id, defaults row or call id)", "an llm value's reference is the call id of its model call, and this write names no model call (its reference is {ref})", "an llm value's reference is its call id {id}, set by the code, not {ref}";
+  - the range (_range_problems): "condenser type code {value} is not 0 or 1", "{slot} must be a list of numbers", "{slot} item {v} lies outside [0, 1]", "{slot} sums to {sum}, not 1", "value {value} is not a finite number", "value {value} lies outside the physical range [{lo}, {hi}] of {slot}".
+  - The bounds shown are the slot's own range (templates.py, item 18: T_RANGE, P_RANGE, DP_RANGE, wide) and the rows of defaults.csv (item 8). No bound of this file lands on a cs4 value.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1537,3 +1555,6 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 30: none (both names are literals; the row BED-PASSES-MAX, named in a docstring, is item 9).
 - Item 31: Reaction of sketch2sim\optim\design_basis.py, whose fields (the reaction's name, type, regime, rate basis, parameter sets and orders, from the case's reactions.json) go into build_law's problems. The values of the rows of step_defaults.csv shown in the texts are item 9.
 - Item 32: none outside the list. The rows' values come through reaction_step.load_defaults and _number (seen while reading item 31; they add no text) from step_defaults.csv (item 9); the component order and the Recycles come from the case's D0 record.
+- Item 33:
+  - Registry.require_verified and UnverifiedMember of sketch2sim\optim\hysys\com_facts.py, whose text check_proposal adds for a member that the registry has not verified.
+  - templates.DefaultRow, whose value and rule come from defaults.csv (item 8). templates.py is on the list only for the names of item 18.
