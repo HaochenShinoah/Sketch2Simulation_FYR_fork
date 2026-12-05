@@ -21,9 +21,13 @@ The fallback reason is the outcome of the last try: ``rejected_3``, ``llm_error`
 ``deadline`` or ``pin_not_kept``; ``llm_disabled`` when no call was made at all (live
 calls not switched on).
 
+After a try that ended ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, an agent of
+``CONNECTION_WAITS_S`` (A1, A2 and A3) waits before its next try, and that try sends the same
+message again (amendment 146).
+
 Files in ``ctx.log_dir`` (``<run folder>/agents``):
 
-- ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``);
+- ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``, then ``LINE_EXTRA_FIELDS`` where they apply);
 - ``llm_answers.jsonl``: one line per live try (``ANSWER_FIELDS``): the model name and the
   response id that the API answered with (amendment 57, 57.5). They are in a file of their
   own because the prompt audit searches ``llm_calls.jsonl`` and the ``*.json`` files of this
@@ -230,6 +234,34 @@ _write_lock = threading.Lock()
 
 _clock = time.monotonic
 """The clock of a call's wall budget (``run_agent``'s ``budget_s``); tests replace it."""
+
+_sleep = time.sleep
+"""The sleep of a wait before a try (``run_agent``'s ``connection_waits_s``); tests replace it."""
+
+CONNECTION_ERROR_CLASS = "APIConnectionError"
+"""The recorded class (``error_class``) of a try after which ``connection_waits_s`` waits: the
+SDK's error for a transport failure that was not a timeout (amendment 140, 140.6, item 2; the
+advising session's message of about 01:42 UTC on Sat 5 Dec). The name is matched, so its
+subclass ``APITimeoutError`` is not it."""
+LINE_EXTRA_FIELDS = ("wait_before_s", "error_cause")
+"""Keys that a line of ``llm_calls.jsonl`` holds after ``TRY_FIELDS``, each only where it applies:
+``wait_before_s`` on a try made after a wait of ``connection_waits_s``, ``error_cause`` on a try
+that ended ``llm_error``. A line without them is what it was before the waits."""
+CONNECTION_WAITS_S: Mapping[str, tuple[float, ...]] = {
+    "A1": (120.0, 240.0),
+    "A2": (120.0, 240.0),
+    "A3": (120.0, 240.0),
+}
+"""Each agent's waits after a connection error, keyed by the agent's name as the harness takes it
+(Haochen's approval of about 02:07 UTC on Sat 5 Dec; amendment 146): A1, A2 and A3 wait 120 s
+before the first try after such an error and 240 s before the second. An agent without an entry
+(A4, the basis agent, the reviewer, the builder, the reader) never waits. ``run_agent`` takes its
+schedule from here when the caller gives none."""
+_URL_QUERY = re.compile(r"(?i)\b((?:https?|wss?)://[^\s?#'\"<>]+)\?[^\s'\"<>]*")
+_SENSITIVE_HEADER = re.compile(
+    r"(?i)\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|openai-organization|openai-project)"
+    r"(['\"]?\s*[:=]\s*['\"]?)[^'\",;}\r\n]+"
+)
 
 
 class LiveCallRefused(RuntimeError):
@@ -961,6 +993,46 @@ def _invoke(fn: Callable[[], llm.LLMResult], deadline_s: float) -> tuple[str, An
     return "ok", box.get("result")
 
 
+def _connection_waits(value: Any) -> tuple[float, ...]:
+    """``connection_waits_s`` as a tuple of seconds, each finite and at least 0; refused otherwise."""
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise HarnessError(f"connection_waits_s must be a sequence of seconds, not {value!r}")
+    waits = []
+    for wait in value:
+        if isinstance(wait, bool) or not isinstance(wait, (int, float)) or not math.isfinite(wait) or wait < 0:
+            raise HarnessError(f"connection_waits_s holds finite seconds of at least 0, not {wait!r}")
+        waits.append(float(wait))
+    return tuple(waits)
+
+
+def _cause_text(cause: BaseException) -> str:
+    """The text of an error's cause for a log line: no query of a URL, no value of a header that
+    carries a key or an identity, and nothing shaped like a key (``redact``)."""
+    text = _URL_QUERY.sub(lambda m: f"{m.group(1)}?<redacted>", str(cause))
+    text = _SENSITIVE_HEADER.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", text)
+    return redact(text)
+
+
+def _error_cause(error: BaseException) -> dict[str, str] | None:
+    """The cause of a try's error (``__cause__``, else the context that Python kept), as its class
+    and its redacted text; None for an error that has none. For the SDK's ``APIConnectionError``
+    the cause is the httpx exception, whose text is the transport's own (for example a failed
+    name lookup)."""
+    cause = error.__cause__
+    if cause is None and not error.__suppress_context__:
+        cause = error.__context__
+    if cause is None:
+        return None
+    return {"class": type(cause).__name__, "text": _cause_text(cause)}
+
+
+def _line(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """A try's line of ``llm_calls.jsonl``: ``TRY_FIELDS``, then each of ``LINE_EXTRA_FIELDS`` that the try has."""
+    line = {key: entry[key] for key in TRY_FIELDS}
+    line.update({key: entry[key] for key in LINE_EXTRA_FIELDS if key in entry})
+    return line
+
+
 def _feedback(attempt: int, outcome: str, problems: Sequence[str], answer_text: str | None, deadline_s: float) -> str:
     lines = ["", "", f"--- Your previous answer (try {attempt} of {MAX_TRIES}) was not accepted. ---"]
     if outcome == DEADLINE:
@@ -1005,6 +1077,7 @@ def run_agent(
     images_b64: tuple[str, ...] = (),
     budget_s: float | None = None,
     retrievals: Mapping[str, Any] | None = None,
+    connection_waits_s: Sequence[float] | None = None,
 ) -> AgentOutcome:
     """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
 
@@ -1023,7 +1096,21 @@ def run_agent(
     card ids shown), passed only when the switch names the agent
     (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): the call record then gets the
     keys ``cards`` (the switch, in ``CARD_AGENTS``'s order) and ``retrievals`` beside ``book``.
-    Without it the record is what it was before the hook; the record's format name is the same."""
+    Without it the record is what it was before the hook; the record's format name is the same.
+
+    ``connection_waits_s`` (optional) is the call's schedule of waits after a connection error
+    (amendment 140, 140.6, item 2; amendment 146). Left out or None, it is the agent's entry of
+    ``CONNECTION_WAITS_S`` (no wait for an agent without one); an empty sequence means no wait,
+    which is the behaviour before the waits. Only before a try that follows a try that ended
+    ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, the harness waits the schedule's next
+    number of seconds (past its end, its last again), and that try sends the message of the try
+    before it, with no feedback block, since the model never saw that try. The wait is no part of
+    the try's ``duration_s``; it is written in that try's line as ``wait_before_s`` and counted in
+    the check against ``budget_s``: a try whose wait and deadline do not fit is not started (no
+    wait is made) and the call ends in its fallback with the reason ``deadline``. Every other
+    outcome takes the path it took before. With or without a schedule, a try's line that ends
+    ``llm_error`` holds ``error_cause``: the error's cause as its class and its redacted text (no
+    key, no header value and no query of a URL), or None."""
     on = _card_switch(agent, ctx, retrievals)
     if budget_s is not None and (
         isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not budget_s > 0
@@ -1031,6 +1118,7 @@ def run_agent(
         raise HarnessError(f"budget_s must be a positive number of seconds or None, not {budget_s!r}")
     if not isinstance(agent, str) or not _AGENT_NAME.match(agent):
         raise HarnessError(f"agent name {agent!r}: letters, digits, '_' and '-', at most 32")
+    waits = _connection_waits(CONNECTION_WAITS_S.get(agent, ()) if connection_waits_s is None else connection_waits_s)
     schema_issues = strict_schema_problems(schema)
     if schema_issues:
         raise HarnessError(f"{agent}: the schema is not strict: {'; '.join(schema_issues)}")
@@ -1087,14 +1175,21 @@ def run_agent(
     prompt = user_prompt
     budget_start = _clock()
     budget_stop = False
+    after_connection_error = False  # the try before ended with CONNECTION_ERROR_CLASS, and a schedule is set
+    waits_made = 0
     for attempt in range(1, MAX_TRIES + 1):
+        wait = waits[min(waits_made, len(waits) - 1)] if after_connection_error else None
         if (
             attempt > 1
             and budget_s is not None
-            and _clock() - budget_start + settings["deadline_s"] > budget_s
+            and _clock() - budget_start + (wait or 0.0) + settings["deadline_s"] > budget_s
         ):
-            budget_stop = True  # this try could not end inside the call's budget
+            budget_stop = True  # this try (with its wait) could not end inside the call's budget
             break
+        if wait is not None:
+            if wait > 0:
+                _sleep(wait)
+            waits_made += 1
         answer_slot: dict[str, Any] | None = {} if live else None  # each try opens its slot empty
         if live:
             _ensure_answer_wrappers()
@@ -1123,6 +1218,7 @@ def run_agent(
         result: llm.LLMResult | None = payload if kind == "ok" else None
         answer_text: str | None = None
         error_class: str | None = None
+        error_cause: dict[str, str] | None = None
         problems: list[str] = []
         if kind == "deadline":
             outcome = DEADLINE
@@ -1130,6 +1226,7 @@ def run_agent(
         elif kind == "error":
             outcome = LLM_ERROR
             error_class = type(payload).__name__
+            error_cause = _error_cause(payload)
             problems = [f"{error_class}: {redact(payload)}"]
         elif not isinstance(result, llm.LLMResult):
             outcome = LLM_ERROR
@@ -1175,13 +1272,19 @@ def run_agent(
                 "_answer_text": answer_text,
             }
         )
+        if wait is not None:
+            tries[-1]["wait_before_s"] = wait
+        if outcome == LLM_ERROR:
+            tries[-1]["error_cause"] = error_cause
         with _write_lock:
-            _append_line(log_dir / LOG_FILE, {key: tries[-1][key] for key in TRY_FIELDS})
+            _append_line(log_dir / LOG_FILE, _line(tries[-1]))
             if answer_slot is not None:  # after the line of llm_calls.jsonl, under the same lock
                 _write_answer(log_dir, call_id, attempt, answer_slot)
         if outcome == ACCEPTED:
             break
-        prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
+        after_connection_error = bool(waits) and outcome == LLM_ERROR and error_class == CONNECTION_ERROR_CLASS
+        if not after_connection_error:  # after a connection error the next try sends this try's message again
+            prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
 
     last = tries[-1]["outcome"]
     if last == ACCEPTED:
@@ -1569,6 +1672,8 @@ __all__ = [
     "AgentContext",
     "AgentOutcome",
     "BOOKS",
+    "CONNECTION_ERROR_CLASS",
+    "CONNECTION_WAITS_S",
     "DEADLINE",
     "DEFAULT_DEADLINE_S",
     "DEFAULT_EFFORT",
@@ -1578,6 +1683,7 @@ __all__ = [
     "HARNESS_VERSION",
     "HarnessError",
     "IMAGE_AGENTS",
+    "LINE_EXTRA_FIELDS",
     "LIVE_ENV",
     "LLM_DISABLED",
     "LLM_ERROR",
