@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 29 (items 1–20 and 22–28 done; 18 hints so far) · 2026-12-05 20:57:19 +00:00
+State: Reading 3 · commit 61ca97de · on item 30 (items 1–20 and 22–29 done; 18 hints so far) · 2026-12-05 20:58:39 +00:00
 
 # Prompt reading, machine C
 
@@ -1424,6 +1424,28 @@ Looked at, not counted:
 
 Verdict: 1 hint (28.1)
 
+### Reading 3, item 29. sketch2sim\optim\spec_loop\case.py (new)
+
+Last commit that changed it: 8fac9dab
+
+Read:
+- _derived (360–373);
+- the texts passed to it as how, with the words they put in: in answers_by_slot (562–568 and 578–584, with the words at 507–508 and 554–556), in relate_condenser (671–677) and in derive_drops (760–766 and 780–786).
+
+I read the whole file (804 lines) in parts to find them. The rest (the module docstring, the mapping of answers to slots, the named stops and their questions) is not named in the brief and was not judged.
+
+Looked at, not counted:
+- _derived makes an entry {id, quantity, location {kind: unit, label}, value, unit: kPa, derived: how}, absolute for a pressure. It adds no text of its own.
+- The how texts are arithmetic on the answers' ids, with the unit's words:
+  - the column's top pressure: "{id} (the reflux drum {drum}) + {drop id}" or "{id} (the condenser of {column}) + {drop id}". The drop is the one answered at part condenser, else the DEFAULT row CONDENSER-DP (answers_by_slot's fallback: ("CONDENSER-DP", 0.0));
+  - the column's bottom pressure: "{top id} + {column drop id}";
+  - the condenser's drop: "{top id} (the top of {column}) minus {id} (the reflux drum {drum})", or the same with "(the condenser of {column})";
+  - a heater's, cooler's or flash drum's drop: "{ids in} minus {ids out}". A pressure carried through an unanswered flash drum upstream adds the row id VESSEL-DP (its DEFAULT drop).
+- Each is a general relation: top = the pressure after the condenser + the condenser's drop; bottom = top + the column's drop; a drop = the pressure in minus the pressure out. They fit any column with a condenser and a reflux drum, and any exchanger or drum. None names a unit of cs4 or a value.
+- Seen in passing, not judged (code, not a text): CaseObjects holds one column, and case_from_d0 keeps the first column of D0's record (line 285, `break`). This is the one-column layout of hints 1.3, 2.1, 3.1, 14.7.3, 20.1 and 22.1, but it reaches the model as no text of this file.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1450,3 +1472,7 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 26: _feedback quotes the problem texts of whichever agent's answer was refused. The list holds the checks of item 14; the check of any other agent that run_agent serves was not read.
 - Item 27: default_e4 takes the scores, the under-sampled test and the usable flag from ScreeningResult (sketch2sim\optim\engine\screening.py) and the searched candidates from SearchSpec (sketch2sim\optim\engine\space.py). They put no text into its rules; they were not read.
 - Item 28: none outside the list. The callables that CLOSED_LIST holds (the build functions of its members) are in the same file; they plan a substitution and were seen in passing, not judged.
+- Item 29:
+  - the values that the caller of answers_by_slot passes as condenser_drop and vessel_default (by the docstring, the DEFAULT rows CONDENSER-DP and VESSEL-DP of defaults.csv, item 8); the caller was not read.
+  - match_stream and match_unit of sketch2sim\optim\spec_loop\d0_driver.py (on the list only for PACKAGE_ALIASES, item 17), which pick an answer's stream and unit and put no text into how.
+  - AnswerSheet of sketch2sim\optim\spec_loop\answers.py, whose entries give the ids and values; the case's own answer sheet.
