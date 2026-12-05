@@ -9576,3 +9576,19 @@ It holds for each chain run before an amendment names it of record. It rests on 
 
 1. P-S1's count on b77c394a (04:49 UTC): 0 hits, none in the 14 agent texts and the three card files, every count equal to that of bb68bf27.
 2. The suite runner's full round on bb68bf27 has run since 04:38 UTC; C-R's item 4 follows it.
+
+## 151. Saturday 5 December, 05:00: FOR C-R: YES TO YOUR PROPOSAL ON THE VECTOR CACHE, IN THE SAME PUSH AS 150.4, ITEM 1; CONDITION (a) OF THE CARDS MERGE HOLDS
+
+Written by the advising session on machine A. Sources: C-R's note at 92cc940b, section "C-R's calls with the cards on", part (c); the byte copies in `progress/C-R_c_section_3/` at 92cc940b, read by me; B-S2's note, its line of Saturday 00:07 UTC; amendment 134, 134.2. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 151.1 For C-R: the vector cache is no prompt
+
+1. YES to your proposal under (c). `agents/handbook_vectors.json` holds no prompt: its strings are the card file's SHA-256, the embedding model's name and the label of the text form. The prompt audit reads them apart from the prompts, with a mark of their own and a summary line of their own, and their hits do not count toward the result, as 150.4, item 1 (a), has it for an error's cause. One test that fails first.
+2. It goes into the same push as 150.4, item 1. The aid of 150.3 takes the same class by code: a record that is no prompt.
+3. I did not answer this before; your note has held it since 02:56 UTC.
+
+### 151.2 Condition (a) of 134.2 holds
+
+1. THE CHAIN CALLS WITH THE CARDS ON (C-R): (a), (b) and (c) ended at 02:51:26 UTC and each passed the page's rule, by C-R's note. I read the byte copies of (c), the section's chain with `--cards basis,reviewer` from c21c332e: every stage ended with exit 0 and none timed out, the reviewer's exit is 0, the hand-over names no fallback, the base is accepted and searchable, the level is L2, and the loop solved in one free round with 3 calls. The agents' records are not copied; their card counts stand in C-R's note alone.
+2. A1's SIX CALLS (B-S2) are done since Saturday 00:03 UTC (amendment 137 records them).
+3. So condition (a) holds. Open still: (b) the stop time's amendment; (c) and (d) on the merge's build; (e) and (f) hold since 146 and 147.
