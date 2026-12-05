@@ -80,7 +80,7 @@ from sketch2sim.optim import base_lookup
 from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
 from sketch2sim.optim.chain_report import write_chain_report
 from sketch2sim.optim.constraints import ConstraintError, Read, parse_constraint
-from sketch2sim.optim.engine.config import KEEP_DEFAULT, optimizer_settings
+from sketch2sim.optim.engine.config import E4_OFFER, KEEP_DEFAULT, optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
 from sketch2sim.optim.engine.record import SEARCH_JSON, RecordError, SearchRecord, read_json
@@ -130,6 +130,7 @@ __all__ = [
     "TooManyUnsized",
     "baseline_search",
     "command_parser",
+    "design_budget_lines",
     "design_lines",
     "design_points",
     "engine_view",
@@ -138,6 +139,7 @@ __all__ = [
     "parse_cards",
     "read_sheet_limits",
     "run",
+    "stored_design_problem",
     "sheet_check",
     "sheet_limits_due",
     "unsized",
@@ -155,7 +157,10 @@ the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 
 ``a-s1-6``: the crash drill's plan records ``given`` (the number or the word ``init2`` that the
 command gave) and no longer the budget's middle third (amendment 146). ``a-s1-7``: the initial
 design rule keeps F1's 20 pairs when half of the base, Morris and Sobol rows give no pair and the
-drill takes one more, 42 pair subjects in place of 23 (amendment 152, 152.3).
+drill takes one more, 42 pair subjects in place of 23 (amendment 152, 152.3); with two guards
+(amendment 153, 153.2, items 3 and 4): a stored record of the rule with other constants is refused
+under ``--try-of-record`` and named otherwise, and the design's lines set the rows before the
+backbone against the budget.
 The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
 and the last line; no code compares it (133.4, item 4 (e))."""
 
@@ -664,6 +669,88 @@ def _earlier_design(run_folder: Path) -> tuple[bool, Mapping[str, Any] | None]:
     return bool(launchers), stored
 
 
+BACKBONE_RUNS = 5
+"""The backbone's runs, one per subproblem (``engine.config.BackbonePhase.runs``), each of at
+most ``optimizer.backbone_evals_per_run`` rows: a fixed allowance, so that a larger initial
+design takes its rows from the last phase (amendment 153, 153.1, item 4)."""
+
+
+def stored_design_problem(stored: Mapping[str, Any], searched: int, start: int) -> str | None:
+    """Guard 1 (amendment 153, 153.2, item 3): the line for a run folder whose first record of
+    the initial design was made by the rule with other constants, its ``pairs_needed`` not
+    :data:`INIT_RULE_PAIRS_NEEDED` or its value not what this build's rule gives for the same
+    count of searched variables and start; None for a record of this rule, and for a value
+    that the rule did not set (``--optimizer sobol_factor``, a run folder from before it)."""
+    if stored.get("by") != INIT_RULE_BY:
+        return None
+    want = initial_design_factor(searched, start)
+    value, needed = stored.get("value"), stored.get("pairs_needed")
+    if needed == INIT_RULE_PAIRS_NEEDED and value == want:
+        return None
+    return (
+        "the run folder's first record of the initial design was made by the rule with other "
+        f"constants: sobol_factor {value!r} for {searched} searched variables (pairs "
+        f"{stored.get('pairs_floor')!r} of {needed!r}), where this build's rule gives "
+        f"sobol_factor {want} (pairs {initial_design_floor(searched, want)} of "
+        f"{INIT_RULE_PAIRS_NEEDED}): start a fresh run folder with a dry run on this build"
+    )
+
+
+def design_budget_lines(
+    record: Mapping[str, Any], *, budget: int, morris_r: int, evals_per_run: int
+) -> list[str]:
+    """Guard 2 (amendment 153, 153.2, item 4): the rows before the backbone (the base row, the
+    Morris rows and the Sobol rows) against the solve budget, as a range over the variables
+    that A2 may keep (every searched variable up to ``KEEP_DEFAULT``; from ``KEEP_DEFAULT`` to
+    ``E4_OFFER`` above it, more only where under-sampled ones are kept), and the rows that
+    remain for the last phase after :data:`BACKBONE_RUNS` full backbone runs. A warning where
+    the budget does not exceed the rows before the backbone, and one where no row may remain
+    for the last phase (item 7 of ``record_check``). Lines only: no refusal, no record."""
+    n, factor = record["searched"], record["value"]
+    kept = range(min(n, KEEP_DEFAULT), min(n, E4_OFFER) + 1)
+    morris = morris_r * (n + 1)
+    before = {k: 1 + morris + factor * (k + 1) for k in kept}
+    backbone = BACKBONE_RUNS * evals_per_run
+    left = {k: max(0, budget - rows - backbone) for k, rows in before.items()}
+    low, high = kept[0], kept[-1]
+
+    def span(a: int, b: int) -> str:
+        return str(a) if a == b else f"{a} to {b}"
+
+    if low == high:
+        sobol, over = f"{factor} x ({low} + 1)", f"the {n} searched variables"
+    else:
+        sobol = f"{factor} x ({low} + 1) to {factor} x ({high} + 1)"
+        over = f"the {low} to {high} variables that A2 may keep" + (
+            " (more if it keeps under-sampled ones)" if n > E4_OFFER else ""
+        )
+    lines = [
+        f"initial design: {span(before[low], before[high])} rows before the backbone of the "
+        f"budget of {budget} (the base row, {morris_r} x ({n} + 1) Morris rows and {sobol} "
+        f"Sobol rows for {over}); {span(left[high], left[low])} rows remain for the last "
+        f"phase after {BACKBONE_RUNS} full backbone runs of {evals_per_run} rows"
+    ]
+
+    def where(failing: list[int]) -> str:
+        return "" if failing[0] == low else f" if A2 keeps {failing[0]} or more variables"
+
+    inside = [k for k in kept if budget <= before[k]]
+    empty = [k for k in kept if left[k] == 0]
+    if inside:
+        lines.append(
+            f"initial design: WARNING: the budget of {budget} does not exceed the rows before "
+            f"the backbone{where(inside)}: the search ends inside the initial design with no eps "
+            "pair, no backbone and no front"
+        )
+    elif empty:
+        lines.append(
+            f"initial design: WARNING: no row may remain for the last phase after "
+            f"{BACKBONE_RUNS} full backbone runs{where(empty)}: item 7 of record_check (the "
+            "search and the front) then finds no rows in the phase densify"
+        )
+    return lines
+
+
 def initial_design(
     run_folder: Path,
     data: dict,
@@ -672,7 +759,8 @@ def initial_design(
     start: int,
     explicit: bool,
     ranges: Mapping[str, Any],
-) -> tuple[dict[str, Any], dict | None]:
+    try_of_record: bool = False,
+) -> tuple[dict[str, Any], dict | None, list[str]]:
     """This invocation's ``optimizer.sobol_factor`` (amendment 77): the rule's record for the
     launcher's record (``INIT_RULE_KEY``) and the override that sets it in ``data`` before C0
     freezes it, or None where ``start`` (the workbook's value, or ``--optimizer``'s) stands.
@@ -687,8 +775,15 @@ def initial_design(
     the value (``explicit``): it stands, and the rule does not act. A run folder whose
     earlier invocations ran before the rule keeps its start, as they ran. The frozen
     settings then hold the value with its provenance, which F1 reads as every setting of
-    the run."""
+    the run.
+
+    Guard 1 (amendment 153, 153.2, item 3): a stored record made by the rule with other
+    constants (:func:`stored_design_problem`) is refused under ``try_of_record`` (exit 4),
+    with a line that says to start a fresh run folder with a dry run on this build; without
+    it the stored value stands and the line comes back as a warning, the third item returned
+    (the design's lines, printed after :func:`design_lines`)."""
     earlier, stored = _earlier_design(run_folder)
+    cautions: list[str] = []
     if stored is not None:
         value = stored.get("value")
         if (
@@ -710,6 +805,11 @@ def initial_design(
                 f"--optimizer sobol_factor={start} is not the run folder's stored sobol_factor "
                 f"{value}: use another run folder",
             )
+        problem = stored_design_problem(stored, searched, start)
+        if problem is not None:
+            if try_of_record:
+                raise _Refused(EXIT_RUN_FOLDER, problem)
+            cautions.append(f"initial design: WARNING: {problem}")
         by, read = stored.get("by"), True
     elif earlier:
         value, by, read = start, DESIGN_BY_EARLIER, False
@@ -738,7 +838,7 @@ def initial_design(
         "pairs_needed": INIT_RULE_PAIRS_NEEDED,
         "pairs_floor": initial_design_floor(searched, value),
     }
-    return record, override
+    return record, override, cautions
 
 
 def design_lines(record: Mapping[str, Any]) -> list[str]:
@@ -3129,17 +3229,25 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
     design = None
     if a["init_rule"] and arm == "engine":
-        design, design_override = initial_design(
+        design, design_override, design_warnings = initial_design(
             run_folder,
             data,
             len(spec.searched),
             start=early.sobol_factor,
             explicit="sobol_factor" in (a["optimizer"] or {}),
             ranges=loaded.ranges,
+            try_of_record=bool(a["try_of_record"]),  # guard 1 (153.2, item 3)
         )
         if design_override is not None:
             overrides.append(design_override)
-        for line in design_lines(design):
+        # guard 2 (153.2, item 4): the rows before the backbone against the budget
+        budget_lines = design_budget_lines(
+            design,
+            budget=early.solve_budget,
+            morris_r=early.morris_r,
+            evals_per_run=early.backbone_evals_per_run,
+        )
+        for line in design_lines(design) + design_warnings + budget_lines:
             echo(line)
 
     # 2. C0 with the launcher's overrides (read and checked above, before A1)
