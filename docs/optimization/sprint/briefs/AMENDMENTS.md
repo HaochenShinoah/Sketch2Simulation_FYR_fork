@@ -9495,3 +9495,29 @@ Written by the advising session on machine A. Sources: B-S1's note at fc82cac5 (
 5. THE NEXT BUILD starts from bb68bf2 and waits for C-R's change of 146.4, item 4. It takes a8c12e85 and 443f5a05.
 6. STILL OWED BY ME: the rows of `PARTS.md`, section 6, for machine B's runs (a) and (b), with my own reading of the byte copies (137.4).
 7. The usage of machine A's account: 63 per cent at 03:37 UTC.
+
+## 149. Saturday 5 December, 04:39: BUILD b77c394 IS NAMED (bb68bf2 WITH THREE SMALL CHANGES); ON MACHINE C THE SECTION'S STEP SEARCH WITH THE CARDS ON, FROM bb68bf2 WITH `init2`, ENDED WITH EXIT 0 AND ITS RECORD CHECK PASSES ITEMS 2 TO 8
+
+Written by the advising session on machine A. Sources: the build's own record (cut at 04:38:19 UTC in `C:\work\wt_int_gen_b`, pushed as the head of `sprint/int-gen-1`); C-R's top line at fa7e78d6 (04:37 UTC); B-S1's top line at bc893747. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 149.1 The build
+
+1. b77c394 stands on bb68bf2 and adds three code commits: C-R's ec01cdd4 (the prompt audit reads `error_cause` apart from the prompts; 146.4, item 4), A-S1's a8c12e85 (`record_check.Folder.crash_decision` takes the drill's crash trigger by `at_eval_id`; 147.3, item 2) and P-S1's 443f5a05 (the same in `tools/paper/load_run.py`, row T25); with them notes and `sprint/dec7` at 80acb32, that is amendment 148 with the corrected page sentences.
+2. Merge only: 493 Python files compiled in memory with no failure, no conflict marker, 30 files changed against bb68bf2, 8 of them under `sketch2sim`, `tools` and `tests`. No card file and no watched file changed. P-S1's count on it is asked by message.
+
+### 149.2 What machines B and C do with it
+
+1. A CHAIN RUN AND THE SEARCH ON ITS BASE COME FROM THE SAME BUILD. A machine changes the build only before a chain run.
+2. MACHINE B. Item 2 of 146.8 (148.1) runs from b77c394 in place of bb68bf2, if the section's chain of item 2 has not started when B-S1 reads this. B-S1's quick line then runs on b77c394: its selection, the five files of the drill and the wait, and `tests/optim/test_run_case.py`. If that chain has started from bb68bf2, the section's part stays on bb68bf2 to its end, and the whole case's one line and step search start from b77c394. Item 3 follows from b77c394.
+3. MACHINE C. The suite runner's full round stays on bb68bf2, where it runs; after it the suite runner's quick line on b77c394. C-R's item 4 (Oracle 3's search with A1's cards on) goes on from bb68bf2 and does not wait for that line. Item 7 starts from b77c394 if the quick line on it has ended with no new failure, else from bb68bf2. The review of item 6 reads the three changes of bb68bf2 as ordered and the three of this build with them.
+
+### 149.3 The section's step search with the cards on, on machine C (146.8, machine C, item 3)
+
+1. BY C-R's TOP LINE OF 04:37 UTC: from bb68bf2 with `--crash-drill-after init2` and `--cards a1`, on the base of C-R's chain run of the section with `--cards basis,reviewer` (`runs\c_section_3`), into `runs\c_sec_search_1`: exit 0, ended at 04:33:32 UTC after 51.8 minutes, on the stop rule "collapse with no new row" at 106 search rows of the budget's 220; the front verified with 32 points; THE DRILL'S CRASH ON ROW 19, THE INITIAL DESIGN'S SECOND ROW, one restart, A4's decision there from the model; no HYSYS left and both protected hashes as before.
+2. ITS RECORD CHECK with `--chain-run`: PASS for items 2 to 8, item 6 among them, and for every link of the hash chain; "tag pending" for item 1; FAIL for three links: the chain run's prompt audit, the record, and the chain record. "Run of record: NO (a step)."
+3. MY READING. It is the first search that passes item 6 as 146.2 and 146.3 changed it, and the first with the cards on from a chain base made with the cards on. The three failing links are what a development step cannot pass: the chain run is of the kind development; its commit c21c332 holds no rows of `FREEZE.md` for version 3; and its prompt audit reads HITS, as that of every chain run so far. I read the byte copies at the next look. HOW THE PROMPT AUDIT'S LINK OF A RUN OF RECORD IS READ is ruled before the stop time's amendment; it is mine to work out and is no question for Haochen yet.
+4. The second half of condition (a) of 134.2 (the chain calls with the cards on) is met by C-R's top lines of 02:58 and 04:37 UTC, subject to my reading of the records.
+
+### 149.4 Machine B
+
+The section's step search from c21c332 has run since 02:32:39 UTC and held 169 ledger rows at 03:48 UTC (B-S1's top line of 03:49). Its report is not in. It is read as it comes; nothing is ordered about it.
