@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 22 (items 1–20 done; 16 hints so far) · 2026-12-05 20:48:31 +00:00
+State: Reading 3 · commit 61ca97de · on item 23 (items 1–20 and 22 done; 17 hints so far) · 2026-12-05 20:49:16 +00:00
 
 # Prompt reading, machine C
 
@@ -1268,6 +1268,24 @@ Looked at, not counted:
 - Seen in passing, not judged (outside the named parts): column_after's refusal text "final_pair holds purity in part {part}: from column_final on the column ends on the pair that holds the product's purity" has the phrase "the product's purity" of hint 2.1. web_step (line 3040) gives web_values the context {"components": the case's component order}.
 
 Verdict: 1 hint (20.1, weak)
+
+### Reading 3, item 22. sketch2sim\optim\agents\instructions\basis_cards.md (new)
+
+Last commit that changed it: 40cc17c1
+
+Read whole (9 lines).
+
+Hint 22.1 (one column; layout, weak)
+- Text: "The cards were looked up only for those of the property package, the column's number of stages and its feed stage that you are asked to choose here." With: "Where the schema has them, `package.cards` and `column.cards` list the card_ids that the choice rests on, each once, and are empty when it rests on none."
+- Why: the advice speaks of one column ("the column's number of stages", `column.cards`), as cs4 has one (T-101). A drawing with two columns has no place for the second column's cards. This is the same layout as hint 3.1 ("the column's stages and feed stage" in reviewer.md) and hint 14.7.3. It is weak because it steers no number.
+- General wording: "The cards were looked up only for the property package and for the number of stages and the feed stage of each column that you are asked to choose here." And "`package.cards` and each column's `cards` list ...".
+
+Looked at, not counted: the rest is general and steers away from a case's numbers:
+- "A card is no value of this case: it names no flowsheet, and the user's sheet, the flowsheet, the lists and the range given come first";
+- "A rule given relative to another quantity (a multiple of a minimum, for example) gives no number by itself";
+- "no answer is refused for the cards that it names or leaves out".
+
+Verdict: 1 hint (22.1, weak)
 
 ### Reading 3: Not read
 
