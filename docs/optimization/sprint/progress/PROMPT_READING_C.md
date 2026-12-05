@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 26 (items 1–20 and 22–25 done; 17 hints so far) · 2026-12-05 20:50:31 +00:00
+State: Reading 3 · commit 61ca97de · on item 27 (items 1–20 and 22–26 done; 17 hints so far) · 2026-12-05 20:54:39 +00:00
 
 # Prompt reading, machine C
 
@@ -1335,6 +1335,41 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 26. sketch2sim\optim\agents\_harness.py (new)
+
+Last commit that changed it: ac3370a8
+
+Read:
+- MAX_TRIES (line 112);
+- cards_field (828–839);
+- with_card_lines (868–872) and with_card_lines_where_read (875–884);
+- _feedback (1036–1051);
+- the lines that assemble the feedback and the problems that it lists: run_agent's lines 1223–1241 and 1285–1287, _check (1314–1334), and the problem texts of schema_problems (508–544), which _check puts in.
+
+I read lines 1–1346 in parts to find them. The other parts of those lines (the pin, the strict check of a schema, the retrieval of cards, the waits after a connection error, the call records) are not named in the brief and were not judged.
+
+Looked at, not counted:
+- _feedback's own text is general. It goes after the user message of the next try:
+  - "--- Your previous answer (try {attempt} of {MAX_TRIES}) was not accepted. ---";
+  - after a deadline: "No answer arrived within {deadline_s:g} s. Answer directly and briefly.";
+  - after a failed call: "The call failed before an answer arrived ({problems}).";
+  - after a setting that the model layer dropped: "The call did not keep the pinned settings; answer again in the same form.";
+  - otherwise: "The checks in code found these problems:", one line "- {problem}" for each, then "Your previous answer was:" and the answer, cut at _MAX_ECHO (20000 characters);
+  - last: "Answer again with one JSON object that follows the schema and fixes every problem above."
+  - The only advice is to answer briefly after a deadline and to fix the problems listed. It names no unit, value or process.
+- MAX_TRIES = 3 shows only as "try n of 3".
+- deadline_s is the agent's own deadline in seconds (settings_for, from the agent's pin entry in this file). A call's time is no value of a design, so its values were not looked up.
+- The problems listed are the agent's own check texts (item 14, for the agents on the list) or the harness's structural ones:
+  - _check: "the answer is not valid JSON ({error})", "the answer must be one JSON object, not {type}", "the check in code failed: {class}: {error}";
+  - schema_problems: "missing key {key}", "key {key} is not in the schema", "{value} is not one of {enum}", "expected {types}, got {type}", "matches none of the allowed forms";
+  - run_agent: "no answer within {deadline} s", "{error class}: {error}", "the model layer returned {class}, not an LLMResult", "stripped by the model layer: {params}".
+  - None names a bound or a value of a process. The enum in "is not one of" is the agent's own schema (item 14).
+- After a connection error with a schedule of waits, the next try sends the same message again, with no feedback (lines 1285–1287).
+- with_card_lines puts the card lines of the agent's own file (basis_cards.md, reviewer_cards.md or a1_cards.md: items 22–24) after the system prompt and a blank line. with_card_lines_where_read gives the system prompt alone when that file cannot be read. Neither adds a text of its own.
+- cards_field is the schema of the answer's field cards: {"type": "array", "items": {"type": "string", "enum": the ids shown}}, with no description, and no field when no card is shown. It adds only the card ids shown.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1358,3 +1393,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - step_calls.RECYCLE_PART, the prefix of a Recycle's part name. sketch2sim\optim\spec_loop\step_calls.py is on the list only for STAGE_KEYS_REFUSED_TEXT and REACTION_PARTS (item 30).
   - The "first-volume rule" of R-S1's reaction step, which reaction_help names as the volume used when the builder gives none. sketch2sim\optim\reaction_step.py is on the list only for its problem texts, SEARCH_ENDS and SHORT_OF_BAND (item 31).
   - recycle_step.load_defaults, through which recycle_cap_range reads the rows of step_defaults.csv. recycle_step.py is on the list only for its problem texts (item 32).
+- Item 26: _feedback quotes the problem texts of whichever agent's answer was refused. The list holds the checks of item 14; the check of any other agent that run_agent serves was not read.
