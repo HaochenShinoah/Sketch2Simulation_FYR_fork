@@ -1,0 +1,2480 @@
+{
+  "base_case_id": "cs4_separation-93e18cdfffa603de",
+  "files_sha256": {
+    "pareto/point_102.hsc": "e997ece73934fce88047e9ae6b26b5f6c72359b219d900971a799a97613aee25",
+    "pareto/point_102.json": "57d39b5214943cd1a9a545ea0580be8d15d177134e3056cc948f687861f0b245",
+    "pareto/point_103.hsc": "e4ae11c778b622bae6db251358d47d5a0beed8ae825fc83ce07a5a98ea9be94d",
+    "pareto/point_103.json": "4a15ce912b07871fc84e71830488eb149c5456beb978e53a7e75fb5144f2483a",
+    "pareto/point_104.hsc": "7aadc921e6a20db49a70c093f63a0315d16b49c5da48695665f4441767333097",
+    "pareto/point_104.json": "32a330c6ae4574de58e4988bae93b0e436b8cdc40b2b768ee766e388a8eaf6ae",
+    "pareto/point_105.hsc": "5f7c42ffd5b922016c562e44b09443de34eab4311d9066f0d47185755dd6e8e2",
+    "pareto/point_105.json": "b83d1f67d1842e60a5a82aca9295666128ffdc90b336a1ca5a5491e9ffa60e0f",
+    "pareto/point_106.hsc": "fd8a1032d971afa6d08c423ec09e54dff12fd5c05ffd04cff33ff52d9415b79c",
+    "pareto/point_106.json": "58fd76c47040ed5a15b1e0b48fa6c1d7d856e514345a024eba9e872447dd131f",
+    "pareto/point_107.hsc": "e0ac138c5adee704b49774cd614e92768c316e8640d9cfbb018f892fd11ade47",
+    "pareto/point_107.json": "e54a8008753fdd942880d71b35cbd862f526b92df8d4e64490871a8060ac5ba1",
+    "pareto/point_109.hsc": "2fcb01d91d24b6a0c520821e5640b2668746ddb8d6b5581b5217a31898f71057",
+    "pareto/point_109.json": "c1a71a4dbbe17e042ba3e0eba541088fcac687d3ca16f47c1f58a772b9842f74",
+    "pareto/point_112.hsc": "5d8eff9bf7d898be27d231efda33721c25bfd442c77c9335c6f9532f4e96a16d",
+    "pareto/point_112.json": "b5391dde681ad03462b6b4bf5b1dd727238e1e2b0c5f760192e67a52055a1d2a",
+    "pareto/point_114.hsc": "bbb8c2133ac9ac486a0938baa39bd2a232206ec1f5b02180bda1a5ef40ce5209",
+    "pareto/point_114.json": "f7d29e60ac3dc0c8a5eec63bed2db78cb7a98e52f4dc4d78133a496f1f6f37c1",
+    "pareto/point_116.hsc": "ff306f725d64bc6424bf2f922485d06be4407dc9ab72b6fd95d4b076fbc8d6e1",
+    "pareto/point_116.json": "5b5a048a324eb1cf8f9919f09c1c701fdef2342a4268f0b7dcc537ff92ff439f",
+    "pareto/point_119.hsc": "15d54f9f5c157303600820459852c716b147f997c6a88bbbcc894f7daea46ffa",
+    "pareto/point_119.json": "0ac4d8607e267b2cd0671a7bfaa1feeb9c5e028fdb14de003638ddae9c2a734b",
+    "pareto/point_122.hsc": "cd6a5a0acece32e7d974b499afe80ee604eb0208aba319ef1151131193695833",
+    "pareto/point_122.json": "672a4640802383173d1eff368d8195325cec25060f612fde3bba6496bce7d9a9",
+    "pareto/point_127.hsc": "920708077d6bf794bd3b970ba679d5b1bff50401ce3c061eec311a8a10b0bd27",
+    "pareto/point_127.json": "85dbe823e64fe46317c2c27ce61b11ae70f12d8f6f498b10cc5ace70fb59af8d",
+    "pareto/point_128.hsc": "c18ef8ae66b67a03fbeee75b213b62ff4a68430e6ba7dc015fbc13786e8eb00a",
+    "pareto/point_128.json": "3b73093741d50e4d7dcd01684c3e62f9602c15478c3bb16217bdf96e2183b0aa",
+    "pareto/point_130.hsc": "97e37d2f436cffcc943ba43af4b4ec183705a1dfe8f208000cd24c46e4d98d99",
+    "pareto/point_130.json": "e4d958c7b58ed485cd2ed6a27573af1d3e0d86fcbf2037b0aa5abc55e9586df9",
+    "pareto/point_132.hsc": "388d556876bc622434c37a8f1187d35eac550a140ef43848dea8f4039c299f51",
+    "pareto/point_132.json": "2d1611f4973b3f9d769fc97e6072a38e385c76846bc0ba8169e721a0d8e78f97",
+    "pareto/point_134.hsc": "3e55f1dd7377a8c186adcdd8cfcce03561c3882caf7af2565d74d93faef2b0f0",
+    "pareto/point_134.json": "d419f615ff744e6e18671a10545c84b017129c31fd21779087da08c7ae45c63f",
+    "pareto/point_2.hsc": "e969b96bf92d05b38b6fa1f207915b235c005f14f674eabe2b39e9dd9a9e2755",
+    "pareto/point_2.json": "2ba6019ec059fde545ba7f19c3ee0fc5588bac74dcbcff7b930e9d0785e8a9a6",
+    "pareto/point_75.hsc": "629a0bf505ae0b5ea0ead9210fe113a29bd084a66e4a0f5e2c1011573dfb9b31",
+    "pareto/point_75.json": "2acfce970d4c3548e69c6de6e13ba5061a1094436e10b89971a473f6131803cf",
+    "pareto/point_76.hsc": "4351c765b7131f0077dbebc71047f606facef933a91216db4a4adcc99ea43855",
+    "pareto/point_76.json": "d2502c3ebfbd5f2ab8a0098dcbd59cfddf6765dc87d021786d758489403fc5a3",
+    "pareto/point_77.hsc": "d3c8b082c21fe3142b2c22b0ae604d085abf2359726e4db56c4aec1704dd9c1d",
+    "pareto/point_77.json": "e324e70b10bfe7e7d40b02e1b9e55d11172505c7c598abd8106498665f938b56",
+    "pareto/point_79.hsc": "2fbd269d651fadfd96f19bc1aa00741781d15c5f1a37315343941a4be0d4e43f",
+    "pareto/point_79.json": "aa00758fe36d4f363001e804b3c08609d44c22e0b2f05b480679e97ea7778d91",
+    "pareto/point_83.hsc": "e66aa07105d8e2ed539ff9aaae320a52b432d86439122225bf46615ef757f53f",
+    "pareto/point_83.json": "a11ea8b74b5388e429bc9862c0278efdcf5b031a330be9921c8d7adb0aa34229",
+    "pareto/point_84.hsc": "8d863f426ee9875bde1ae3751a422b5284d9353b1b028271c4ec09692e8cdc5b",
+    "pareto/point_84.json": "02ce7ee067b13465a87061b2b234359c654ef0745fff54f0003927984812be79",
+    "pareto/point_86.hsc": "70b0c13543513af6b5247a634be2effb267ccee92ac6347296125695f271a612",
+    "pareto/point_86.json": "a2e7de9c4db774da844357c43c5fd7d3c2ee79fbd4c5df1ee7c91493991d1f11",
+    "pareto/point_88.hsc": "64899acdd5206d6051a6a5540499da999a03887409516dc2f574c60b0a0fe9f3",
+    "pareto/point_88.json": "3e0e41e00a1c5d3e2e19a85b5f82bdaaf0399619bfc87e970535344ffae08179",
+    "pareto/point_89.hsc": "6c61b4325b3f358a28fae65973f21b476d2df34a3f74ac6176cc01ee9d159c99",
+    "pareto/point_89.json": "f4197838742702747a45c660dbde7cb72ed90ec3788e8a1c816fadb86e18036f",
+    "pareto/point_93.hsc": "44eb48f51a8e5385923bc58b4d3f443f7741ada2c431ce9100ed698fba8967b3",
+    "pareto/point_93.json": "06bc2cc79304c649089bc0bf061835589e971797bf69d04da4f5ef9a7d4fd4c0",
+    "pareto/point_95.hsc": "0c51f789fe9ac078e9ca49931ce24404113ca906dd778da89dbec078c3485734",
+    "pareto/point_95.json": "049d58e671bf83ed4c303647a3ae748a1f3a5f96549f09cffdfc1d26c2cc4466",
+    "pareto/point_96.hsc": "0773a6a0063bf0e651f7644f5a14eceef1d5d9a7d11abdeacdb381358ea8f658",
+    "pareto/point_96.json": "3252e2175486b9b6d81b4e2b5d246f33fb566a05618ea16332af62858ef68daf",
+    "pareto/point_97.hsc": "bd75b0fc8e05e48b5b3efa5cb2acb7d553449803c0c03a9ddcf0cb294eb53f54",
+    "pareto/point_97.json": "b93eef5bbb0279334ef0d2b5a4a21021b923967e58375844ba83ddf78419bb57",
+    "pareto/point_98.hsc": "9648e4face2c568988b261472661430fb3b75588d6242b38a5be8ff4f2787a71",
+    "pareto/point_98.json": "330e3354f7e052d21d775597bde6939c7aa46b127bce984de254645da814156f",
+    "recommended.hsc": "3e55f1dd7377a8c186adcdd8cfcce03561c3882caf7af2565d74d93faef2b0f0"
+  },
+  "observed_cases_sha256": {
+    "102": "e997ece73934fce88047e9ae6b26b5f6c72359b219d900971a799a97613aee25",
+    "103": "e4ae11c778b622bae6db251358d47d5a0beed8ae825fc83ce07a5a98ea9be94d",
+    "104": "7aadc921e6a20db49a70c093f63a0315d16b49c5da48695665f4441767333097",
+    "105": "5f7c42ffd5b922016c562e44b09443de34eab4311d9066f0d47185755dd6e8e2",
+    "106": "fd8a1032d971afa6d08c423ec09e54dff12fd5c05ffd04cff33ff52d9415b79c",
+    "107": "e0ac138c5adee704b49774cd614e92768c316e8640d9cfbb018f892fd11ade47",
+    "109": "2fcb01d91d24b6a0c520821e5640b2668746ddb8d6b5581b5217a31898f71057",
+    "112": "5d8eff9bf7d898be27d231efda33721c25bfd442c77c9335c6f9532f4e96a16d",
+    "114": "bbb8c2133ac9ac486a0938baa39bd2a232206ec1f5b02180bda1a5ef40ce5209",
+    "116": "ff306f725d64bc6424bf2f922485d06be4407dc9ab72b6fd95d4b076fbc8d6e1",
+    "119": "15d54f9f5c157303600820459852c716b147f997c6a88bbbcc894f7daea46ffa",
+    "122": "cd6a5a0acece32e7d974b499afe80ee604eb0208aba319ef1151131193695833",
+    "127": "920708077d6bf794bd3b970ba679d5b1bff50401ce3c061eec311a8a10b0bd27",
+    "128": "c18ef8ae66b67a03fbeee75b213b62ff4a68430e6ba7dc015fbc13786e8eb00a",
+    "130": "97e37d2f436cffcc943ba43af4b4ec183705a1dfe8f208000cd24c46e4d98d99",
+    "132": "388d556876bc622434c37a8f1187d35eac550a140ef43848dea8f4039c299f51",
+    "134": "3e55f1dd7377a8c186adcdd8cfcce03561c3882caf7af2565d74d93faef2b0f0",
+    "2": "e969b96bf92d05b38b6fa1f207915b235c005f14f674eabe2b39e9dd9a9e2755",
+    "75": "629a0bf505ae0b5ea0ead9210fe113a29bd084a66e4a0f5e2c1011573dfb9b31",
+    "76": "4351c765b7131f0077dbebc71047f606facef933a91216db4a4adcc99ea43855",
+    "77": "d3c8b082c21fe3142b2c22b0ae604d085abf2359726e4db56c4aec1704dd9c1d",
+    "79": "2fbd269d651fadfd96f19bc1aa00741781d15c5f1a37315343941a4be0d4e43f",
+    "83": "e66aa07105d8e2ed539ff9aaae320a52b432d86439122225bf46615ef757f53f",
+    "84": "8d863f426ee9875bde1ae3751a422b5284d9353b1b028271c4ec09692e8cdc5b",
+    "86": "70b0c13543513af6b5247a634be2effb267ccee92ac6347296125695f271a612",
+    "88": "64899acdd5206d6051a6a5540499da999a03887409516dc2f574c60b0a0fe9f3",
+    "89": "6c61b4325b3f358a28fae65973f21b476d2df34a3f74ac6176cc01ee9d159c99",
+    "93": "44eb48f51a8e5385923bc58b4d3f443f7741ada2c431ce9100ed698fba8967b3",
+    "95": "0c51f789fe9ac078e9ca49931ce24404113ca906dd778da89dbec078c3485734",
+    "96": "0773a6a0063bf0e651f7644f5a14eceef1d5d9a7d11abdeacdb381358ea8f658",
+    "97": "bd75b0fc8e05e48b5b3efa5cb2acb7d553449803c0c03a9ddcf0cb294eb53f54",
+    "98": "9648e4face2c568988b261472661430fb3b75588d6242b38a5be8ff4f2787a71"
+  },
+  "points": [
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509567116135387,
+        "capex_grassroots_MUSD": 5.358618800311065,
+        "capex_straight_line_MUSD_y": 0.3999847197418239,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.688119139069159,
+        "tac_USD_t": 71.37818421238063
+      },
+      "eval_id": 2,
+      "hsc": "pareto/point_2.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9998471974182395,
+        "co2e_annual_t_y": 28194.98987836483,
+        "co2e_kg_t": 429.2781650177349,
+        "energy_GJ_t": 8.223031643892787,
+        "opex_MUSD_y": 4.037162427455621,
+        "purity": 0.9959997379443202,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9998471974182395,
+        "co2e_annual_t_y": 28194.98987836483,
+        "co2e_kg_t": 429.2781650177349,
+        "energy_GJ_t": 8.223031643892787,
+        "opex_MUSD_y": 4.037162427455621,
+        "purity": 0.9959997379443202,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1162813418464732,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 35.66666666666667,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509697978673109,
+        "capex_grassroots_MUSD": 5.3586524625383305,
+        "capex_straight_line_MUSD_y": 0.3999927606782705,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.687167086031087,
+        "tac_USD_t": 71.36368888597879
+      },
+      "eval_id": 75,
+      "hsc": "pareto/point_75.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9999318214332322,
+        "co2e_annual_t_y": 28184.138092935133,
+        "co2e_kg_t": 429.1129429496823,
+        "energy_GJ_t": 8.219673988129063,
+        "opex_MUSD_y": 4.036204920237179,
+        "purity": 0.9959999633652983,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.999927606782705,
+        "co2e_annual_t_y": 28184.053115777835,
+        "co2e_kg_t": 429.1116491439987,
+        "energy_GJ_t": 8.219648797350489,
+        "opex_MUSD_y": 4.036197288163776,
+        "purity": 0.9959997379531926,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1148903899405929,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.061666938234821764,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 35.26664929156804,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509211285485383,
+        "capex_grassroots_MUSD": 5.35866121063017,
+        "capex_straight_line_MUSD_y": 0.39996285548875177,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.693080236184919,
+        "tac_USD_t": 71.4537185777241
+      },
+      "eval_id": 76,
+      "hsc": "pareto/point_76.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9996379980078585,
+        "co2e_annual_t_y": 28251.8278566697,
+        "co2e_kg_t": 430.14354227572625,
+        "energy_GJ_t": 8.24054046686017,
+        "opex_MUSD_y": 4.042172857483502,
+        "purity": 0.9959996190334135,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9996285548875177,
+        "co2e_annual_t_y": 28251.678904022592,
+        "co2e_kg_t": 430.14127442178125,
+        "energy_GJ_t": 8.240496533788399,
+        "opex_MUSD_y": 4.0421591076363805,
+        "purity": 0.9959997377593401,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.123094858024104,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.03248035132932377,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 37.529390991364984,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.65093506785986,
+        "capex_grassroots_MUSD": 5.359163353265184,
+        "capex_straight_line_MUSD_y": 0.3999714205921341,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.700336691739821,
+        "tac_USD_t": 71.56420054415075
+      },
+      "eval_id": 77,
+      "hsc": "pareto/point_77.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.999720469240571,
+        "co2e_annual_t_y": 28334.096339648502,
+        "co2e_kg_t": 431.39610748551314,
+        "energy_GJ_t": 8.265740527262398,
+        "opex_MUSD_y": 4.049411791390956,
+        "purity": 0.9959995971513039,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.999714205921341,
+        "co2e_annual_t_y": 28333.981720045052,
+        "co2e_kg_t": 431.39436236365793,
+        "energy_GJ_t": 8.265706229374427,
+        "opex_MUSD_y": 4.0494016238799615,
+        "purity": 0.9959998201135333,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1321572963768527,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.060996715266301856,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 39.79213269116194,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509186429384944,
+        "capex_grassroots_MUSD": 5.358736579299374,
+        "capex_straight_line_MUSD_y": 0.39996132818898045,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.694712316806402,
+        "tac_USD_t": 71.47856755186362
+      },
+      "eval_id": 79,
+      "hsc": "pareto/point_79.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.999614202133854,
+        "co2e_annual_t_y": 28270.268336522808,
+        "co2e_kg_t": 430.4243047582644,
+        "energy_GJ_t": 8.246202431925871,
+        "opex_MUSD_y": 4.043796281823731,
+        "purity": 0.9960004682510508,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9996132818898045,
+        "co2e_annual_t_y": 28270.243582353927,
+        "co2e_kg_t": 430.4239278677516,
+        "energy_GJ_t": 8.246195800219564,
+        "opex_MUSD_y": 4.043793673867908,
+        "purity": 0.9959997376550137,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.125211190728836,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.19987223208700142,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 38.07811315436595,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509221348755031,
+        "capex_grassroots_MUSD": 5.358903357503078,
+        "capex_straight_line_MUSD_y": 0.3999634738331083,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.697239367233424,
+        "tac_USD_t": 71.51704274106919
+      },
+      "eval_id": 83,
+      "hsc": "pareto/point_83.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9996384547646886,
+        "co2e_annual_t_y": 28298.945120175875,
+        "co2e_kg_t": 430.8609183948824,
+        "energy_GJ_t": 8.254989012727757,
+        "opex_MUSD_y": 4.046321261373761,
+        "purity": 0.9960002183747672,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9996347383310833,
+        "co2e_annual_t_y": 28298.909724948644,
+        "co2e_kg_t": 430.8603794906919,
+        "energy_GJ_t": 8.25497949486411,
+        "opex_MUSD_y": 4.046317232357921,
+        "purity": 0.9959998205187423,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.128388205178608,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.10884314683782609,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 38.87811315436595,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509191476299244,
+        "capex_grassroots_MUSD": 5.358752532138733,
+        "capex_straight_line_MUSD_y": 0.39996163830001635,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.694911931428283,
+        "tac_USD_t": 71.48160675134415
+      },
+      "eval_id": 84,
+      "hsc": "pareto/point_84.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9996208658171977,
+        "co2e_annual_t_y": 28272.526939953448,
+        "co2e_kg_t": 430.45869275203177,
+        "energy_GJ_t": 8.246894023307275,
+        "opex_MUSD_y": 4.043996469114777,
+        "purity": 0.996000196196749,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9996163830001636,
+        "co2e_annual_t_y": 28272.494769749923,
+        "co2e_kg_t": 430.4582029499075,
+        "energy_GJ_t": 8.246884967528397,
+        "opex_MUSD_y": 4.043992783798359,
+        "purity": 0.9959998208265186,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1254609211100173,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.10269161340404444,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 38.14225532831826,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509191155411759,
+        "capex_grassroots_MUSD": 5.3587061947794465,
+        "capex_straight_line_MUSD_y": 0.3999616185828695,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.694116835763317,
+        "tac_USD_t": 71.46950115352189
+      },
+      "eval_id": 86,
+      "hsc": "pareto/point_86.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9996280333343526,
+        "co2e_annual_t_y": 28263.582244757705,
+        "co2e_kg_t": 430.32250677158504,
+        "energy_GJ_t": 8.244149848487238,
+        "opex_MUSD_y": 4.0432087221203625,
+        "purity": 0.9959981465485096,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.999616185828695,
+        "co2e_annual_t_y": 28263.474029150955,
+        "co2e_kg_t": 430.32085915272467,
+        "energy_GJ_t": 8.244118552135655,
+        "opex_MUSD_y": 4.043197720222142,
+        "purity": 0.9959997376953266,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1244450143063904,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.4352967299723716,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": false
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 37.88098166089056,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509187193310754,
+        "capex_grassroots_MUSD": 5.358728417958657,
+        "capex_straight_line_MUSD_y": 0.39996137512891444,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.694558332785014,
+        "tac_USD_t": 71.47622309355991
+      },
+      "eval_id": 88,
+      "hsc": "pareto/point_88.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9996193458882714,
+        "co2e_annual_t_y": 28268.541499336276,
+        "co2e_kg_t": 430.39801308368266,
+        "energy_GJ_t": 8.24567210512751,
+        "opex_MUSD_y": 4.043644906038865,
+        "purity": 0.9959993695183419,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9996137512891443,
+        "co2e_annual_t_y": 28268.49347895443,
+        "co2e_kg_t": 430.3972819572843,
+        "energy_GJ_t": 8.245658881202921,
+        "opex_MUSD_y": 4.043639613453939,
+        "purity": 0.9959997376656926,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1250137013210952,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.1007156198317338,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 38.02746326111328,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509382608760985,
+        "capex_grassroots_MUSD": 5.358893644164868,
+        "capex_straight_line_MUSD_y": 0.39997338256238885,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.694514677275044,
+        "tac_USD_t": 71.47555842379786
+      },
+      "eval_id": 89,
+      "hsc": "pareto/point_89.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9997374597336433,
+        "co2e_annual_t_y": 28267.806021015247,
+        "co2e_kg_t": 430.3868151798911,
+        "energy_GJ_t": 8.245446515339605,
+        "opex_MUSD_y": 4.04358009312375,
+        "purity": 0.9960000246432636,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9997338256238884,
+        "co2e_annual_t_y": 28267.775609975222,
+        "co2e_kg_t": 430.3863521616203,
+        "energy_GJ_t": 8.245438667238863,
+        "opex_MUSD_y": 4.043576416398945,
+        "purity": 0.9959997377598153,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1249328161478502,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.07848391211266907,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 104.92325628709347,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 38.006728777364756,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6526428656821246,
+        "capex_grassroots_MUSD": 5.3726296675971055,
+        "capex_straight_line_MUSD_y": 0.4010207884243222,
+        "implied_carbon_price_USD_tCO2e": 6256.514500034125,
+        "tac_MUSD_y": 4.6840397139701535,
+        "tac_USD_t": 71.31607359881477
+      },
+      "eval_id": 93,
+      "hsc": "pareto/point_93.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.010207884243222,
+        "co2e_annual_t_y": 28129.73041253032,
+        "co2e_kg_t": 428.28456779126554,
+        "energy_GJ_t": 8.202752609903056,
+        "opex_MUSD_y": 4.031396848288029,
+        "purity": 0.995999825474506,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.010207884243222,
+        "co2e_annual_t_y": 28129.73041253032,
+        "co2e_kg_t": 428.28456779126554,
+        "energy_GJ_t": 8.202752609903056,
+        "opex_MUSD_y": 4.031396848288029,
+        "purity": 0.995999825474506,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074533077929951,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 98.80989602021873,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6530686480656348,
+        "capex_grassroots_MUSD": 5.376308200144818,
+        "capex_straight_line_MUSD_y": 0.4012824132671128,
+        "implied_carbon_price_USD_tCO2e": 6455.083623529279,
+        "tac_MUSD_y": 4.684460588510225,
+        "tac_USD_t": 71.32248155466237
+      },
+      "eval_id": 95,
+      "hsc": "pareto/point_95.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.012824132671128,
+        "co2e_annual_t_y": 28129.672787813048,
+        "co2e_kg_t": 428.2836904356433,
+        "energy_GJ_t": 8.202735621008054,
+        "opex_MUSD_y": 4.03139194044459,
+        "purity": 0.9959997469070272,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.012824132671128,
+        "co2e_annual_t_y": 28129.672787813048,
+        "co2e_kg_t": 428.2836904356433,
+        "energy_GJ_t": 8.202735621008054,
+        "opex_MUSD_y": 4.03139194044459,
+        "purity": 0.9959997469070272,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074506336754668,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 97.10989602021874,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6536680387652238,
+        "capex_grassroots_MUSD": 5.381487115690668,
+        "capex_straight_line_MUSD_y": 0.40165071290472876,
+        "implied_carbon_price_USD_tCO2e": 6484.642288739037,
+        "tac_MUSD_y": 4.685052187691981,
+        "tac_USD_t": 71.33148885036512
+      },
+      "eval_id": 96,
+      "hsc": "pareto/point_96.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.016507129047287,
+        "co2e_annual_t_y": 28129.582942243895,
+        "co2e_kg_t": 428.2823225067585,
+        "energy_GJ_t": 8.202708964828354,
+        "opex_MUSD_y": 4.031384148926757,
+        "purity": 0.9959997610915491,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.016507129047287,
+        "co2e_annual_t_y": 28129.582942243895,
+        "co2e_kg_t": 428.2823225067585,
+        "energy_GJ_t": 8.202708964828354,
+        "opex_MUSD_y": 4.031384148926757,
+        "purity": 0.9959997610915491,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074461568538463,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 94.70573296418448,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6545108690408992,
+        "capex_grassroots_MUSD": 5.38876937257389,
+        "capex_straight_line_MUSD_y": 0.40216859562348944,
+        "implied_carbon_price_USD_tCO2e": 6640.164169445041,
+        "tac_MUSD_y": 4.68588512119655,
+        "tac_USD_t": 71.3441705419694
+      },
+      "eval_id": 97,
+      "hsc": "pareto/point_97.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.0216859562348946,
+        "co2e_annual_t_y": 28129.46672556285,
+        "co2e_kg_t": 428.2805530688619,
+        "energy_GJ_t": 8.202674333033952,
+        "opex_MUSD_y": 4.0313742521556515,
+        "purity": 0.9959997775429539,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.0216859562348946,
+        "co2e_annual_t_y": 28129.46672556285,
+        "co2e_kg_t": 428.2805530688619,
+        "energy_GJ_t": 8.202674333033952,
+        "opex_MUSD_y": 4.0313742521556515,
+        "purity": 0.9959997775429539,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074400697790663,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 91.30573296418447,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553233875667354,
+        "capex_grassroots_MUSD": 5.395789884330928,
+        "capex_straight_line_MUSD_y": 0.4026678530841523,
+        "implied_carbon_price_USD_tCO2e": 6156.544284916785,
+        "tac_MUSD_y": 4.6866813627240065,
+        "tac_USD_t": 71.3562935859319
+      },
+      "eval_id": 98,
+      "hsc": "pareto/point_98.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026678530841523,
+        "co2e_annual_t_y": 28129.297333748804,
+        "co2e_kg_t": 428.277974021754,
+        "energy_GJ_t": 8.202625469108686,
+        "opex_MUSD_y": 4.031357975157271,
+        "purity": 0.995999824662178,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026678530841523,
+        "co2e_annual_t_y": 28129.297333748804,
+        "co2e_kg_t": 428.277974021754,
+        "energy_GJ_t": 8.202625469108686,
+        "opex_MUSD_y": 4.031357975157271,
+        "purity": 0.995999824662178,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074343485950366,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6552821191906018,
+        "capex_grassroots_MUSD": 5.395438651311854,
+        "capex_straight_line_MUSD_y": 0.40264249545350267,
+        "implied_carbon_price_USD_tCO2e": 24737.107957183514,
+        "tac_MUSD_y": 4.686685256275922,
+        "tac_USD_t": 71.35635286656397
+      },
+      "eval_id": 102,
+      "hsc": "pareto/point_102.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026424954535027,
+        "co2e_annual_t_y": 28129.807451646615,
+        "co2e_kg_t": 428.2857407376159,
+        "energy_GJ_t": 8.20278502050501,
+        "opex_MUSD_y": 4.03140313708532,
+        "purity": 0.9959998247531173,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026424954535027,
+        "co2e_annual_t_y": 28129.807451646615,
+        "co2e_kg_t": 428.2857407376159,
+        "energy_GJ_t": 8.20278502050501,
+        "opex_MUSD_y": 4.03140313708532,
+        "purity": 0.9959998247531173,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1075092727635454,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.16216775374521,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.02400285863129,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.655281673133727,
+        "capex_grassroots_MUSD": 5.3954294680927015,
+        "capex_straight_line_MUSD_y": 0.4026422213708627,
+        "implied_carbon_price_USD_tCO2e": 6147.542755769465,
+        "tac_MUSD_y": 4.686640144005763,
+        "tac_USD_t": 71.35566601714012
+      },
+      "eval_id": 103,
+      "hsc": "pareto/point_103.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026422213708627,
+        "co2e_annual_t_y": 28129.30304391898,
+        "co2e_kg_t": 428.2780609610076,
+        "energy_GJ_t": 8.202627159313382,
+        "opex_MUSD_y": 4.031358470872036,
+        "purity": 0.9959998247589441,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026422213708627,
+        "co2e_annual_t_y": 28129.30304391898,
+        "co2e_kg_t": 428.2780609610076,
+        "energy_GJ_t": 8.202627159313382,
+        "opex_MUSD_y": 4.031358470872036,
+        "purity": 0.9959998247589441,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.107434625645934,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.17,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6552814141365726,
+        "capex_grassroots_MUSD": 5.395429990748077,
+        "capex_straight_line_MUSD_y": 0.4026420622283231,
+        "implied_carbon_price_USD_tCO2e": 10092.196764437913,
+        "tac_MUSD_y": 4.686663000104777,
+        "tac_USD_t": 71.35601400890343
+      },
+      "eval_id": 104,
+      "hsc": "pareto/point_104.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026420622283231,
+        "co2e_annual_t_y": 28129.564079866053,
+        "co2e_kg_t": 428.2820353207377,
+        "energy_GJ_t": 8.20270885629818,
+        "opex_MUSD_y": 4.031381585968204,
+        "purity": 0.9959998247570603,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026420622283231,
+        "co2e_annual_t_y": 28129.564079866053,
+        "co2e_kg_t": 428.2820353207377,
+        "energy_GJ_t": 8.20270885629818,
+        "opex_MUSD_y": 4.031381585968204,
+        "purity": 0.9959998247570603,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074732686235382,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.16793600808711,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.012428316259324,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553285082640532,
+        "capex_grassroots_MUSD": 5.3958246216911245,
+        "capex_straight_line_MUSD_y": 0.40267099953098207,
+        "implied_carbon_price_USD_tCO2e": 32526.7558919587,
+        "tac_MUSD_y": 4.686738308358455,
+        "tac_USD_t": 71.35716060229073
+      },
+      "eval_id": 105,
+      "hsc": "pareto/point_105.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026709995309821,
+        "co2e_annual_t_y": 28129.84634942755,
+        "co2e_kg_t": 428.28633296935976,
+        "energy_GJ_t": 8.202786007014915,
+        "opex_MUSD_y": 4.031409800094402,
+        "purity": 0.9959998151754113,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026709995309821,
+        "co2e_annual_t_y": 28129.84634942755,
+        "co2e_kg_t": 428.28633296935976,
+        "energy_GJ_t": 8.202786007014915,
+        "opex_MUSD_y": 4.031409800094402,
+        "purity": 0.9959998151754113,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074588476376532,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.01659454132628,
+        "Distillation_column_P_top": 179.99385950011165,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.001228099977666,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553192167770395,
+        "capex_grassroots_MUSD": 5.395753848356356,
+        "capex_straight_line_MUSD_y": 0.4026652903144353,
+        "implied_carbon_price_USD_tCO2e": 6155.6464444056055,
+        "tac_MUSD_y": 4.686677241452327,
+        "tac_USD_t": 71.35623083819011
+      },
+      "eval_id": 106,
+      "hsc": "pareto/point_106.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026652903144353,
+        "co2e_annual_t_y": 28129.297904171806,
+        "co2e_kg_t": 428.27798270663527,
+        "energy_GJ_t": 8.20262563795491,
+        "opex_MUSD_y": 4.031358024675288,
+        "purity": 0.9959998246718645,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026652903144353,
+        "co2e_annual_t_y": 28129.297904171806,
+        "co2e_kg_t": 428.27798270663527,
+        "energy_GJ_t": 8.20262563795491,
+        "opex_MUSD_y": 4.031358024675288,
+        "purity": 0.9959998246718645,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.107434376274395,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.01700000000001,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553192609509124,
+        "capex_grassroots_MUSD": 5.395754763258398,
+        "capex_straight_line_MUSD_y": 0.40266531745736794,
+        "implied_carbon_price_USD_tCO2e": 6656.229857135296,
+        "tac_MUSD_y": 4.6866817461088495,
+        "tac_USD_t": 71.35629942309454
+      },
+      "eval_id": 107,
+      "hsc": "pareto/point_107.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.0266531745736796,
+        "co2e_annual_t_y": 28129.348275317727,
+        "co2e_kg_t": 428.2787496242041,
+        "energy_GJ_t": 8.202641403413727,
+        "opex_MUSD_y": 4.0313624851579375,
+        "purity": 0.9959998246712671,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.0266531745736796,
+        "co2e_annual_t_y": 28129.348275317727,
+        "co2e_kg_t": 428.2787496242041,
+        "energy_GJ_t": 8.202641403413727,
+        "opex_MUSD_y": 4.0313624851579375,
+        "purity": 0.9959998246712671,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074418370561776,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.01621677537452,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.00240028586313,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6549069685212707,
+        "capex_grassroots_MUSD": 5.392191733539855,
+        "capex_straight_line_MUSD_y": 0.4024119816072572,
+        "implied_carbon_price_USD_tCO2e": 6751.994210324,
+        "tac_MUSD_y": 4.686277100205005,
+        "tac_USD_t": 71.35013855366938
+      },
+      "eval_id": 109,
+      "hsc": "pareto/point_109.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.024119816072572,
+        "co2e_annual_t_y": 28129.41711796872,
+        "co2e_kg_t": 428.27979777662483,
+        "energy_GJ_t": 8.20265946891247,
+        "opex_MUSD_y": 4.031370131683734,
+        "purity": 0.9959997838351214,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.024119816072572,
+        "co2e_annual_t_y": 28129.41711796872,
+        "co2e_kg_t": 428.27979777662483,
+        "energy_GJ_t": 8.20265946891247,
+        "opex_MUSD_y": 4.031370131683734,
+        "purity": 0.9959997838351214,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074373121100864,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 89.7,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6544875767680071,
+        "capex_grassroots_MUSD": 5.388568122931888,
+        "capex_straight_line_MUSD_y": 0.4021542835301064,
+        "implied_carbon_price_USD_tCO2e": 6634.336018733819,
+        "tac_MUSD_y": 4.685862082665426,
+        "tac_USD_t": 71.3438197726161
+      },
+      "eval_id": 112,
+      "hsc": "pareto/point_112.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.021542835301064,
+        "co2e_annual_t_y": 28129.46975019241,
+        "co2e_kg_t": 428.28059911986,
+        "energy_GJ_t": 8.202675237381065,
+        "opex_MUSD_y": 4.031374505897419,
+        "purity": 0.9959997771365018,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.021542835301064,
+        "co2e_annual_t_y": 28129.46975019241,
+        "co2e_kg_t": 428.28059911986,
+        "energy_GJ_t": 8.202675237381065,
+        "opex_MUSD_y": 4.031374505897419,
+        "purity": 0.9959997771365018,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074402341266376,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 91.4,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553184941791149,
+        "capex_grassroots_MUSD": 5.39576534626928,
+        "capex_straight_line_MUSD_y": 0.4026648463092915,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.686825891176836,
+        "tac_USD_t": 71.35849408003709
+      },
+      "eval_id": 114,
+      "hsc": "pareto/point_114.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026648463092915,
+        "co2e_annual_t_y": 28130.984833434144,
+        "co2e_kg_t": 428.3036667697038,
+        "energy_GJ_t": 8.203153493860158,
+        "opex_MUSD_y": 4.031507396997721,
+        "purity": 0.9959998246573745,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026648463092915,
+        "co2e_annual_t_y": 28130.984833434144,
+        "co2e_kg_t": 428.3036667697038,
+        "energy_GJ_t": 8.203153493860158,
+        "opex_MUSD_y": 4.031507396997721,
+        "purity": 0.9959998246573745,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1076835024797431,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.08,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6553228946210754,
+        "capex_grassroots_MUSD": 5.395787402264745,
+        "capex_straight_line_MUSD_y": 0.4026675501903836,
+        "implied_carbon_price_USD_tCO2e": 8207.790452521389,
+        "tac_MUSD_y": 4.686695748786313,
+        "tac_USD_t": 71.35651261854923
+      },
+      "eval_id": 116,
+      "hsc": "pareto/point_116.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.026675501903836,
+        "co2e_annual_t_y": 28129.46536085007,
+        "co2e_kg_t": 428.28053229065273,
+        "energy_GJ_t": 8.20267805685358,
+        "opex_MUSD_y": 4.031372854165238,
+        "purity": 0.9959998246616999,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.026675501903836,
+        "co2e_annual_t_y": 28129.46536085007,
+        "co2e_kg_t": 428.28053229065273,
+        "energy_GJ_t": 8.20267805685358,
+        "opex_MUSD_y": 4.031372854165238,
+        "purity": 0.9959998246616999,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074592223562687,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 88.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.007999999999996,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6509455473945754,
+        "capex_grassroots_MUSD": 5.358600222039363,
+        "capex_straight_line_MUSD_y": 0.3999778598125637,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.689110569115604,
+        "tac_USD_t": 71.39327906692455
+      },
+      "eval_id": 119,
+      "hsc": "pareto/point_119.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 3.9997785981256366,
+        "co2e_annual_t_y": 28206.3560902446,
+        "co2e_kg_t": 429.4512194008009,
+        "energy_GJ_t": 8.226542118551164,
+        "opex_MUSD_y": 4.038165021721029,
+        "purity": 0.9959997379251951,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 3.9997785981256366,
+        "co2e_annual_t_y": 28206.3560902446,
+        "co2e_kg_t": 429.4512194008009,
+        "energy_GJ_t": 8.226542118551164,
+        "opex_MUSD_y": 4.038165021721029,
+        "purity": 0.9959997379251951,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.117697270109064,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 36.066649291568034,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510023234196017,
+        "capex_grassroots_MUSD": 5.358770508407525,
+        "capex_straight_line_MUSD_y": 0.4000127462221406,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.685383449462138,
+        "tac_USD_t": 71.33653242177432
+      },
+      "eval_id": 122,
+      "hsc": "pareto/point_122.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.000127462221406,
+        "co2e_annual_t_y": 28163.476416204416,
+        "co2e_kg_t": 428.79836200067626,
+        "energy_GJ_t": 8.213267387597721,
+        "opex_MUSD_y": 4.034381126042536,
+        "purity": 0.9959998229386805,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.000127462221406,
+        "co2e_annual_t_y": 28163.476416204416,
+        "co2e_kg_t": 428.79836200067626,
+        "energy_GJ_t": 8.213267387597721,
+        "opex_MUSD_y": 4.034381126042536,
+        "purity": 0.9959998229386805,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1121816404906575,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 34.46664929156803,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510058702240626,
+        "capex_grassroots_MUSD": 5.358784588555248,
+        "capex_straight_line_MUSD_y": 0.40001492557994267,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.685212767686071,
+        "tac_USD_t": 71.33393373456259
+      },
+      "eval_id": 127,
+      "hsc": "pareto/point_127.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.0001492557994265,
+        "co2e_annual_t_y": 28161.505060004383,
+        "co2e_kg_t": 428.7683474422105,
+        "energy_GJ_t": 8.21265499718552,
+        "opex_MUSD_y": 4.034206897462009,
+        "purity": 0.9959998447855607,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.0001492557994265,
+        "co2e_annual_t_y": 28161.505060004383,
+        "co2e_kg_t": 428.7683474422105,
+        "energy_GJ_t": 8.21265499718552,
+        "opex_MUSD_y": 4.034206897462009,
+        "purity": 0.9959998447855607,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1119160203716771,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 34.386649291568034,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510392226523061,
+        "capex_grassroots_MUSD": 5.359082221684069,
+        "capex_straight_line_MUSD_y": 0.40003541920329067,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.68534547162206,
+        "tac_USD_t": 71.3359541964382
+      },
+      "eval_id": 128,
+      "hsc": "pareto/point_128.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.000354192032907,
+        "co2e_annual_t_y": 28162.6288747876,
+        "co2e_kg_t": 428.785457898715,
+        "energy_GJ_t": 8.213004206349463,
+        "opex_MUSD_y": 4.034306248969754,
+        "purity": 0.9959998230199487,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.000354192032907,
+        "co2e_annual_t_y": 28162.6288747876,
+        "co2e_kg_t": 428.785457898715,
+        "energy_GJ_t": 8.213004206349463,
+        "opex_MUSD_y": 4.034306248969754,
+        "purity": 0.9959998230199487,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1120680115621209,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 104.86073057351176,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 34.432526279117106,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510062359176526,
+        "capex_grassroots_MUSD": 5.358786077403572,
+        "capex_straight_line_MUSD_y": 0.40001515028282303,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.6851958197720185,
+        "tac_USD_t": 71.33367569689432
+      },
+      "eval_id": 130,
+      "hsc": "pareto/point_130.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.00015150282823,
+        "co2e_annual_t_y": 28161.309128131987,
+        "co2e_kg_t": 428.76536431382436,
+        "energy_GJ_t": 8.212594117373802,
+        "opex_MUSD_y": 4.034189583854366,
+        "purity": 0.995999844781251,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.00015150282823,
+        "co2e_annual_t_y": 28161.309128131987,
+        "co2e_kg_t": 428.76536431382436,
+        "energy_GJ_t": 8.212594117373802,
+        "opex_MUSD_y": 4.034189583854366,
+        "purity": 0.995999844781251,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1118895287435682,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 34.37864929156804,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510095261377012,
+        "capex_grassroots_MUSD": 5.358815481860233,
+        "capex_straight_line_MUSD_y": 0.40001717198061115,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.685209174632504,
+        "tac_USD_t": 71.33387902911852
+      },
+      "eval_id": 132,
+      "hsc": "pareto/point_132.hsc",
+      "knee": false,
+      "metrics_search": {
+        "capex_MUSD": 4.0001717198061115,
+        "co2e_annual_t_y": 28161.423014360233,
+        "co2e_kg_t": 428.7670982697965,
+        "energy_GJ_t": 8.212629512706089,
+        "opex_MUSD_y": 4.034199648494803,
+        "purity": 0.9959998447726746,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.0001717198061115,
+        "co2e_annual_t_y": 28161.423014360233,
+        "co2e_kg_t": 428.7670982697965,
+        "energy_GJ_t": 8.212629512706089,
+        "opex_MUSD_y": 4.034199648494803,
+        "purity": 0.9959998447726746,
+        "recovery": null
+      },
+      "notes": "CO2e is not lower than every TAC-minimal baseline.",
+      "scale_factor": 1.1119049785091992,
+      "slacks_verified": {},
+      "tac_minimal": false,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 104.98620391619532,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 34.383323729374794,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    },
+    {
+      "at_limit": [],
+      "base_case_id": "cs4_separation-93e18cdfffa603de",
+      "derived": {
+        "annualization": {
+          "cost_year": 2024,
+          "crf": 0.1627453948825116,
+          "interest_rate": 0.1,
+          "mixed_basis": false,
+          "n_dep": 10,
+          "n_life": 10,
+          "price_years": [
+            2024
+          ],
+          "salvage_MUSD": 0.0
+        },
+        "capex_annualized_MUSD_y": 0.6510807183661825,
+        "capex_grassroots_MUSD": 5.35913242530804,
+        "capex_straight_line_MUSD_y": 0.40006091652314196,
+        "implied_carbon_price_USD_tCO2e": null,
+        "tac_MUSD_y": 4.682498904711954,
+        "tac_USD_t": 71.29261426175326
+      },
+      "eval_id": 134,
+      "hsc": "pareto/point_134.hsc",
+      "knee": true,
+      "metrics_search": {
+        "capex_MUSD": 4.0006091652314195,
+        "co2e_annual_t_y": 28129.976685316582,
+        "co2e_kg_t": 428.28831737692724,
+        "energy_GJ_t": 8.202825554224821,
+        "opex_MUSD_y": 4.031418186345771,
+        "purity": 0.9959998230641827,
+        "recovery": null
+      },
+      "metrics_verified": {
+        "capex_MUSD": 4.0006091652314195,
+        "co2e_annual_t_y": 28129.976685316582,
+        "co2e_kg_t": 428.28831737692724,
+        "energy_GJ_t": 8.202825554224821,
+        "opex_MUSD_y": 4.031418186345771,
+        "purity": 0.9959998230641827,
+        "recovery": null
+      },
+      "notes": "",
+      "scale_factor": 1.1074653491959483,
+      "slacks_verified": {},
+      "tac_minimal": true,
+      "verification": {
+        "max_diff_over_range": 0.0,
+        "re_solved_from": "base.hsc",
+        "tolerances": "reporting",
+        "within_epsilon": true
+      },
+      "verified": true,
+      "x": {
+        "Benzene_product_cooler_T_out": 35.0,
+        "Column_feed_heater_T_out": 105.0,
+        "Distillation_column_P_top": 180.0,
+        "Distillation_column_Reflux_Ratio": 2.0,
+        "Feed_cooler_T_out": 33.0,
+        "Gas_compressors_P_out": 3000.0,
+        "Tee_from_V-102_overhead_split": 0.8
+      }
+    }
+  ],
+  "search_id": "26f462ab439a2b29c96f1aa73a9fd1bdc163043b7072e081d489a309e4ad5808",
+  "selection": {
+    "asf_alternatives": {
+      "division": {
+        "ids": [
+          134
+        ],
+        "scores": {
+          "102": 0.9894806144798536,
+          "103": 0.9893794647072914,
+          "104": 0.9893207334002417,
+          "105": 1.0,
+          "106": 0.9978930225012065,
+          "107": 0.9979030395583277,
+          "109": 0.9044098375659337,
+          "112": 0.8093067624599941,
+          "114": 0.9977291630925139,
+          "116": 0.9987270262097784,
+          "119": 0.3772544382998058,
+          "122": 0.16754653849269807,
+          "127": 0.15789058790282678,
+          "128": 0.16339676402452594,
+          "130": 0.1569310476286413,
+          "132": 0.1574888417085032,
+          "134": 0.0367529200378741,
+          "2": 0.3216894979256685,
+          "75": 0.26820035575283707,
+          "76": 0.5986113255201344,
+          "77": 1.0,
+          "79": 0.6892008873459572,
+          "83": 0.8290594341840524,
+          "84": 0.7002357912897709,
+          "86": 0.6561724431035766,
+          "88": 0.6806626800056972,
+          "89": 0.6771602257091829,
+          "93": 0.39099215425850914,
+          "95": 0.4875443961245992,
+          "96": 0.6234648053296195,
+          "97": 0.8145886182929154,
+          "98": 0.9988388086846632
+        },
+        "zero_weight_divisor": 1e-10
+      },
+      "multiplication": {
+        "ids": [
+          134
+        ],
+        "scores": {
+          "102": 0.9894806144798536,
+          "103": 0.9893794647072914,
+          "104": 0.9893207334002417,
+          "105": 1.0,
+          "106": 0.9978930225012065,
+          "107": 0.9979030395583277,
+          "109": 0.9044098375659337,
+          "112": 0.8093067624599941,
+          "114": 0.9977291630925139,
+          "116": 0.9987270262097784,
+          "119": 0.3772544382998058,
+          "122": 0.16754653849269807,
+          "127": 0.15789058790282678,
+          "128": 0.16339676402452594,
+          "130": 0.1569310476286413,
+          "132": 0.1574888417085032,
+          "134": 0.0367529200378741,
+          "2": 0.3216894979256685,
+          "75": 0.26820035575283707,
+          "76": 0.5986113255201344,
+          "77": 1.0,
+          "79": 0.6892008873459572,
+          "83": 0.8290594341840524,
+          "84": 0.7002357912897709,
+          "86": 0.6561724431035766,
+          "88": 0.6806626800056972,
+          "89": 0.6771602257091829,
+          "93": 0.39099215425850914,
+          "95": 0.4875443961245992,
+          "96": 0.6234648053296195,
+          "97": 0.8145886182929154,
+          "98": 0.9988388086846632
+        }
+      }
+    },
+    "asf_scores": {
+      "102": 0.9894806144798536,
+      "103": 0.9893794647072914,
+      "104": 0.9893207334002417,
+      "105": 1.0,
+      "106": 0.9978930225012065,
+      "107": 0.9979030395583277,
+      "109": 0.9044098375659337,
+      "112": 0.8093067624599941,
+      "114": 0.9977291630925139,
+      "116": 0.9987270262097784,
+      "119": 0.3772544382998058,
+      "122": 0.16754653849269807,
+      "127": 0.15789058790282678,
+      "128": 0.16339676402452594,
+      "130": 0.1569310476286413,
+      "132": 0.1574888417085032,
+      "134": 0.0367529200378741,
+      "2": 0.3216894979256685,
+      "75": 0.26820035575283707,
+      "76": 0.5986113255201344,
+      "77": 1.0,
+      "79": 0.6892008873459572,
+      "83": 0.8290594341840524,
+      "84": 0.7002357912897709,
+      "86": 0.6561724431035766,
+      "88": 0.6806626800056972,
+      "89": 0.6771602257091829,
+      "93": 0.39099215425850914,
+      "95": 0.4875443961245992,
+      "96": 0.6234648053296195,
+      "97": 0.8145886182929154,
+      "98": 0.9988388086846632
+    },
+    "carbon_by_baseline": {
+      "102": {
+        "134": 24737.107957183514
+      },
+      "103": {
+        "134": 6147.542755769465
+      },
+      "104": {
+        "134": 10092.196764437913
+      },
+      "105": {
+        "134": 32526.7558919587
+      },
+      "106": {
+        "134": 6155.6464444056055
+      },
+      "107": {
+        "134": 6656.229857135296
+      },
+      "109": {
+        "134": 6751.994210324
+      },
+      "112": {
+        "134": 6634.336018733819
+      },
+      "114": {
+        "134": null
+      },
+      "116": {
+        "134": 8207.790452521389
+      },
+      "119": {
+        "134": null
+      },
+      "122": {
+        "134": null
+      },
+      "127": {
+        "134": null
+      },
+      "128": {
+        "134": null
+      },
+      "130": {
+        "134": null
+      },
+      "132": {
+        "134": null
+      },
+      "134": {
+        "134": null
+      },
+      "2": {
+        "134": null
+      },
+      "75": {
+        "134": null
+      },
+      "76": {
+        "134": null
+      },
+      "77": {
+        "134": null
+      },
+      "79": {
+        "134": null
+      },
+      "83": {
+        "134": null
+      },
+      "84": {
+        "134": null
+      },
+      "86": {
+        "134": null
+      },
+      "88": {
+        "134": null
+      },
+      "89": {
+        "134": null
+      },
+      "93": {
+        "134": 6256.514500034125
+      },
+      "95": {
+        "134": 6455.083623529279
+      },
+      "96": {
+        "134": 6484.642288739037
+      },
+      "97": {
+        "134": 6640.164169445041
+      },
+      "98": {
+        "134": 6156.544284916785
+      }
+    },
+    "estimator_disclosure": {
+      "alternative_estimator": "linear",
+      "components": {
+        "constraints": {},
+        "objectives": {
+          "capex_MUSD": {
+            "count": 28,
+            "linear": 0.0001496364264590433,
+            "nearest_rank": 0.00018478156142265334,
+            "unit": "MUSD (CapEx, study estimate)"
+          },
+          "co2e_kg_t": {
+            "count": 28,
+            "linear": 0.025074200243949463,
+            "nearest_rank": 0.03085350730884784,
+            "unit": "kg CO2e per tonne of product"
+          },
+          "opex_MUSD_y": {
+            "count": 28,
+            "linear": 0.00015513323083240496,
+            "nearest_rank": 0.00019211949998787503,
+            "unit": "MUSD/y"
+          }
+        }
+      },
+      "differences": [],
+      "official_estimator": "nearest_rank",
+      "percentile": 95,
+      "reason": null,
+      "status": "complete"
+    },
+    "extreme_ids": {
+      "capex_MUSD": [
+        79
+      ],
+      "co2e_kg_t": [
+        98
+      ],
+      "opex_MUSD_y": [
+        98
+      ]
+    },
+    "ideal": {
+      "capex_MUSD": 3.9996132818898045,
+      "co2e_kg_t": 428.277974021754,
+      "opex_MUSD_y": 4.031357975157271
+    },
+    "knee_basis": "pymoo.HighTradeoffPoints on the normalized verified front.",
+    "knee_ids": [
+      134
+    ],
+    "nadir": {
+      "capex_MUSD": 4.026709995309821,
+      "co2e_kg_t": 431.39436236365793,
+      "opex_MUSD_y": 4.0494016238799615
+    },
+    "objective_order": [
+      "capex_MUSD",
+      "opex_MUSD_y",
+      "co2e_kg_t"
+    ],
+    "recommendation_status": "selected",
+    "recommended_case_id": 134,
+    "recommended_ids": [
+      134
+    ],
+    "settings_identity_sha256": "3f25cd69f753498c693a9231f06f111030bcc4a2ae41ff8e242361bb7301f738",
+    "status": "verified_front",
+    "tac_minimal_ids": [
+      134
+    ],
+    "weight_convention": "Multiply each ideal\u2013nadir normalized departure by its workbook weight and minimize the largest weighted departure. A zero weight drops the objective.",
+    "weights": {
+      "capex_MUSD": 1.0,
+      "co2e_kg_t": 1.0,
+      "opex_MUSD_y": 1.0
+    }
+  },
+  "verification_sha256": "958057d876db6bae2bd632b08420579a3cd6c3f6016a2f278c830cdad6e0bd52"
+}
