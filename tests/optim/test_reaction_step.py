@@ -3885,11 +3885,10 @@ def test_each_key_of_previous_fields_is_one_that_the_hold_reads() -> None:
     e0d22a3, nit 4): a bed's object in ``previous`` built from exactly the keys of ``PREVIOUS_FIELDS`` holds the bed as
     the last call left it, and a change of any one of them alone (another volume, another exit, a conversion higher
     than the start's by more than 1 - BED-CONV-FULL, no reason, ``met`` false) ends the hold. So each key of the tuple
-    is one that :func:`_held` reads, and a key renamed in the tuple alone fails here. Stand-in numbers, not HYSYS
-    results."""
-    kept = {"volume_m3": 4.0, "outlet_temperature_C": 330.0, "conversion": 0.5,
-            "short_of_band": "conversion_levelling_off", "met": True}
-    other = {"volume_m3": 8.0, "outlet_temperature_C": 320.0, "conversion": 0.9, "short_of_band": None, "met": False}
+    is one that :func:`_held` reads: both objects take their keys from the tuple, so a key renamed in the tuple alone
+    reaches :func:`_held` and fails here on the hold itself. Stand-in numbers, not HYSYS results."""
+    kept = dict(zip(rs.PREVIOUS_FIELDS, (4.0, 330.0, 0.5, "conversion_levelling_off", True), strict=True))
+    other = dict(zip(rs.PREVIOUS_FIELDS, (8.0, 320.0, 0.9, None, False), strict=True))
     start = {"known": True, "volume_m3": 4.0, "outlet_temperature_C": 330.0, "conversion": 0.5}
 
     def held(changed: str | None = None) -> str | None:
