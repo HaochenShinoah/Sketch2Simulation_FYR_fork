@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 16 (items 1–15 done; 13 hints so far) · 2026-12-05 20:40:49 +00:00
+State: Reading 3 · commit 61ca97de · on item 17 (items 1–16 done; 15 hints so far) · 2026-12-05 20:42:07 +00:00
 
 # Prompt reading, machine C
 
@@ -1082,6 +1082,68 @@ Looked at, not counted:
 
 Verdict: 4 hints
 
+### Reading 3, item 16. sketch2sim\instructions\instantiation_instructions_simple_v5.txt (new; for verdicts only)
+
+Last commit that changed it: 970f7e69
+
+Read whole (294 lines). This is frozen fork text, so I list the hints and propose no wording. Hints are counted by example block, as in item 15.
+
+Hint 16.1 (example lines drawn from cs4: its units' categories)
+- Text (section 2.5, lines 143–151):
+```
+2.5 Example lines
+        add_unit("CRUDE_OIL_PUMP", "Crude Oil Pump", TYPES["pump"])
+        add_unit("MIXER_TO_MIXING_VALVE", "Mixer to MIXING_VALVE", TYPES["mixer"])
+        add_unit("E-101", "Feed Preheater", TYPES["heater"])            # 1 process stream in, 1 out
+        add_unit("H-101", "Feed Heater", TYPES["fired_heater"])         # furnace
+        add_unit("V-102", "High-Pres. Phase Sep.", TYPES["separator"])
+        add_unit("V-104", "Caustic Settler", TYPES["separator"])        # two liquid outlets, no vapour: 2-phase vessel
+        add_unit("V-105", "Three-Phase Separator", TYPES["separator_3phase"])  # vapour + two liquids
+        add_unit("T-101", "Benzene Column", TYPES["column_distillation"])
+```
+- Why: four of the eight lines are cs4's units, with cs4's tags and names:
+  - E-101 "Feed Preheater" as a heater with one process stream;
+  - H-101 "Feed Heater" as a fired heater;
+  - V-102 "High-Pres. Phase Sep." (the high-pressure flash) as a separator;
+  - T-101 "Benzene Column" as a distillation column.
+
+  On cs4 the instantiation agent can copy these answers. The other lines come from other cases (the crude desalting of case study 1, a caustic settler, a three-phase separator). A string search finds the tags.
+
+Hint 16.2 (an example drawn from cs4: its column and its fired heater)
+- Text (section 6, lines 253–270):
+```
+6. COLUMN EXAMPLE - case study 4, aromatics plant (paper, Figure 10)
+--------------------------------------------------------------------
+  unit T-101 "Benzene Column" [distillation column, tray column]
+  hysys_overrides: integrated_reboiler {unit_id: E-106}, integrated_overhead_system
+                   {unit_ids: [E-104, V-104, P-102]}, skip_unit_ids [E-106, E-104, V-104, P-102]
+  -> one line:   add_unit("T-101", "Benzene Column", TYPES["column_distillation"])
+  Streams that used to leave E-104 / V-104 / P-102 / E-106 now leave T-101 in STRUCTURED_JSON
+  (e.g. S14 "Product Flow", S19 "Fuel Gas", S11 "Recycle Toluene"): create them with
+  add_stream like any other stream. Do not create E-104, V-104, P-102 or E-106: they are
+  no longer in STRUCTURED_JSON.units.
+  The normaliser folds the whole overhead system when it recognises the condenser and a
+  reflux drum / reflux pump that carry only reflux, vent and distillate streams. When it
+  recognised only the condenser, hysys_overrides reads integrated_condenser {unit_id: E-104}
+  and the drum and pump are still listed in STRUCTURED_JSON.units: then create them like
+  any other unit (V-104 "Reflux Drum" -> TYPES["separator"], P-102 "Reflux Pumps" ->
+  TYPES["pump"]). Rule 2.2 always wins: the unit list in STRUCTURED_JSON decides what exists.
+  The fired heater of the same sketch is a real furnace:
+        add_unit("H-101", "Feed Heater", TYPES["fired_heater"])
+```
+- Why: the only column example is cs4's T-101 with its whole overhead system and reboiler: condenser E-104, reflux drum V-104, reflux pumps P-102, reboiler E-106. It names cs4's products (benzene product, fuel gas, recycle toluene) and how cs4's equipment folds into the column, and it ends with cs4's fired heater. A string search finds the tags.
+
+Looked at, not counted:
+- The category table (2.3) lists "hydrodealkylation", cs4's reactor kind, among other reactor kinds ("fixed bed, packed bed, catalytic, Merox, hydrotreater, hydrodealkylation, conversion" -> "reactor_conversion"). The rule maps every reactor not stated otherwise to a conversion reactor, so it steers no drawing to a choice that it would not get anyway.
+- The rule for unique names gives the example "Cooler (E-105)". E-105 is also a cs4 tag (the product cooler as recalled), but the example only shows how to make a name unique and carries no design choice.
+- 4.5, "the COM spelling of Peng-Robinson is "PengRob"", is a spelling fact for the Fixer. Peng-Robinson is a common package for hydrocarbon processes, so naming it carries no choice that only cs4 needs.
+- The heat-exchanger rule's example ("a feed preheater that the reactor effluent passes through") is a feed-effluent exchanger, which is not cs4's layout (E-101 is steam-heated as recalled).
+- The fired-heater row's note ("this is what the paper's Figures 9 and 10 show") cites the figures, but the rule itself is general.
+- Sections 5 and 6b are other case studies of the paper (1 and 3).
+- No text names Oracle 3.
+
+Verdict: 2 hints
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1097,3 +1159,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - The case's own files answers.json, reactions.json and acceptance.json.
   - The `context` that the caller of web_values.py passes in.
 - Item 15: docs/HYSYS_COM_FACTS.md, named in the header as the record of the live checks; the paper's Figures 7, 9 and 10, which the examples cite.
+- Item 16: the same docs/HYSYS_COM_FACTS.md and the paper's Figures 7, 9 and 10; the template's Steps 1–3 and 7 (the helpers add_unit and add_stream), which item 40 may hold.
