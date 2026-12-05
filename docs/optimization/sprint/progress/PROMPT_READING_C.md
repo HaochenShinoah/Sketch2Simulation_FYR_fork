@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 8 (items 1–7 done; 5 hints so far) · 2026-12-05 20:22:12 +00:00
+State: Reading 3 · commit 61ca97de · on item 9 (items 1–8 done; 6 hints so far) · 2026-12-05 20:23:31 +00:00
 
 # Prompt reading, machine C
 
@@ -769,8 +769,28 @@ Looked at, not counted: the triggers (crash, cluster, unconverged base) and the 
 
 Verdict: no hint found
 
+### Reading 3, item 8. sketch2sim\optim\spec_loop\defaults.csv (changed since the last reading)
+
+Last commit that changed it: 9e77a9d8
+
+Read whole: the header and 19 rows.
+
+Hint 8.1 (general citation that lands on cs4's value)
+- Row: `HX-DP-PHASE,DEFAULT,pressure_drop,10,kPa,value,"Turton et al., Analysis, Synthesis, and Design of Chemical Processes, 4th ed. (2012), Table 11.11 (Heuristics for Heat Exchangers), rule 5, PDF page 386","rule 5's 0.1 bar for boiling, taken also where a side condenses (the advising session's ruling of a lower value where a side boils or condenses); an exchanger takes it when its product goes straight into a vapour-liquid separator"`
+- Why: the handbook rule gives 0.1 bar for boiling only; the row extends it, by a ruling, to condensing service and applies it to every exchanger whose product goes straight into a vapour-liquid separator. In cs4 that is exactly the reactor-effluent cooler E-102, which partly condenses the effluent into the high-pressure flash V-102, and cs4's own drop there is 0.1 bar as recalled (about 24.0 bar at the reactor outlet, about 23.9 bar at V-102). So the row puts cs4's E-102 drop on every cooler or condenser that feeds a separator in another drawing, where the handbook alone would give 0.2 to 0.62 bar (HX-DP, 41 kPa). The handbook citation does not make it general: the part that lands on cs4 is the ruling's extension, not the handbook's words. The recall of E-102's drop is not certain: check against cs4's stream table.
+- General wording: "10 kPa where the exchanger's process side boils (rule 5 as written); every other exchanger, a cooler or partial condenser ahead of a separator included, takes HX-DP (41 kPa) unless the sheet gives its drop." Or a slot range of 10 to 62 kPa with the value marked as a heuristic estimate.
+
+Looked at, not counted:
+- HX-DP (41 kPa, "the middle of 0.2 to 0.62 bar") no longer lands on cs4: cs4's other exchangers drop about 0.2 to 0.3 bar as recalled (H-101 25.2 to 25.0 bar, E-101 about 0.3 bar). Reading 2's hint on this row (20 kPa, the low end) is gone.
+- PUMP-EFF and COMP-EFF write no value and keep HYSYS's 75 percent; cs4's C-101 is about 75 percent, but a simulator default kept for every drawing carries nothing from cs4. VESSEL-DP, CONDENSER-DP and REBOILER-DP (0 kPa) are modelling choices.
+- COLUMN-STAGES-MIN and COLUMN-STAGES-MAX (10 and 100) are a wide range that does not land on T-101 (42 trays).
+- CONDENSER-P-TOL (1 kPa), RELEASE-S (240 s), RELEASE-PER-STAGE-S, the four column caps, COLUMN-PURITY-STEPS (4) and COLUMN-PURITY-HALVINGS (3) are run limits. CALLS_PER_PART (48 calls) was set from counts of calls in loop runs of "the whole case" (which case is not named); it is a call budget, not a process value, and carries no cs4 design value to another drawing.
+
+Verdict: 1 hint
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
 
-- (none yet)
+- Item 5: none outside the list (KEEP_DEFAULT, E4_OFFER and LOG_RATIO come from sketch2sim\optim\engine\config.py, item 27).
+- Item 8 (defaults.csv names, in its source and note columns): case_basis.STAGE_RANGE_MIN and case_basis.STAGE_RANGE_MAX (no path given); the HYSYS registry entries pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put; AMENDMENTS.md (amendments 26, 89, 137; a plan page, not to be read); CALL_LIMIT of sketch2sim\optim\spec_loop\free_rounds.py (not among the parts of free_rounds.py that item 14 names); the loop logs and llm_calls.jsonl of the loops named in CALLS_PER_PART (run folders, not to be read).
