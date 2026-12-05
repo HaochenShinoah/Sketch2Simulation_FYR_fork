@@ -63,7 +63,10 @@ front of the search rows on their search values (157.1, item 5): the size of the
 delivered front is ``front_points``, and a note says when the summary's
 ``front.verified_points`` differs from it (162.3, item 4; only where the file is read). A
 note says when ``paper_summary.json`` holds a ``run_id`` other than that of the last
-invocation (169.3, item 2 (d): the launcher writes no new summary at an error exit).
+invocation with a launcher record on the search folder read (its ``search_id``; 172.4,
+item 6 (a)), and quotes how that invocation ended (its ``ended``; item 6 (b)): an
+invocation that writes no new summary (an error exit, a dry run, a refusal) leaves the
+older one (169.3, item 2 (d)).
 
 Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
 links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
@@ -1301,13 +1304,19 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
             "(amendment 165, 165.6; 169.3)"
         )
         notes.append(front_not_shown)
-    said, last_id = summary.get("run_id"), last.get("run_id")
-    if said is not None and last_id is not None and said != last_id:
-        # amendment 169, 169.3, item 2 (d), RULED: an error exit of the launcher writes no new summary
+    # amendment 169, 169.3, item 2 (d), RULED: an invocation that writes no new summary leaves the older one. The
+    # summary's run_id is compared with the last invocation that has a launcher record on the search folder read
+    # (its search_id; 172.4, item 6 (a)), and the note quotes how that invocation ended (its "ended"; item 6 (b))
+    own = [e for e in launched if search is not None and e.get("search_id") == search.name]
+    said = summary.get("run_id")
+    own_id = own[-1].get("run_id") if own else None
+    if said is not None and own_id is not None and said != own_id:
+        ended = own[-1].get("ended")
+        end = f'which ended "{ended}"' if ended else "whose end is not recorded"
         notes.append(
-            f"{PAPER_SUMMARY} holds run_id {said}, not that of the run's last invocation ({last_id}): the launcher "
-            "writes no new summary at an error exit, so this summary may be older than that invocation "
-            "(amendment 169, 169.3, item 2 (d))"
+            f"{PAPER_SUMMARY} holds run_id {said}, not that of the last invocation with a launcher record on this "
+            f"search folder ({own_id}), {end}: that invocation wrote no new summary, so this summary may be older "
+            "than it (amendment 169, 169.3, item 2 (d); 172.4, item 6)"
         )
     phases = Counter(e["phase"] for e in search_rows)
     record_check = folder / RECORD_CHECK

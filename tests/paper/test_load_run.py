@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 
 import pytest
 
@@ -528,6 +529,64 @@ def test_a3s_choice_is_a_dash_when_the_front_is_hidden(tmp_path):
     folder = s.write_run(tmp_path, "cs_try_27", agents=True)
     assert isinstance(lr.load_run(folder).facts["a3_recommended_eval_id"], int)
     assert lr.load_run(s.without_delivery(folder)).facts["a3_recommended_eval_id"] == "-"
+
+
+def _invocation(folder, **change):
+    """Append one invocation to the stand-in's ``run_manifest.json``: a copy of the first
+    one's record with ``change``; returns the first one."""
+    path = folder / "run_manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    first = manifest["invocations"][0]
+    manifest["invocations"].append({**first, **change})
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return first
+
+
+def _run_id_notes(tables):
+    return [note for note in tables.notes if "run_id" in note]
+
+
+def test_the_summarys_run_id_is_compared_with_the_last_invocation_on_the_search_folder_read(tmp_path):
+    """Amendment 172, 172.4, item 6 (a), RULED: the summary's ``run_id`` is compared with that of
+    the last invocation that has a launcher record and whose ``search_id`` is the name of the
+    search folder read, not with the run folder's last invocation: a run folder with two search
+    folders gives no note when the older one is read, by ``--search-id`` or by its own path."""
+    folder = s.write_run(tmp_path, "cs_try_28")
+    older = _search_of(folder)
+    newer = older.parent / "0000000000000002"
+    shutil.copytree(older, newer)
+    path = newer / "paper_summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    changed = {**summary, "run_id": "20261202T010000Z-second", "search_id": newer.name}
+    path.write_text(json.dumps(changed), encoding="utf-8")
+    first = _invocation(folder, run_id="20261202T010000Z-second", search_id=newer.name)
+    assert first["search_id"] == older.name
+    for t in (lr.load_run(folder, search_id=older.name), lr.load_run(older)):
+        assert t.search_folder == older and _run_id_notes(t) == []
+    assert _run_id_notes(lr.load_run(folder, search_id=newer.name)) == []
+    # an invocation on the older folder that wrote no summary: the note is in that folder's tables only
+    _invocation(folder, run_id="20261202T020000Z-third", ended="error exit: launcher: RuntimeError: made-up")
+    [note] = _run_id_notes(lr.load_run(older))
+    assert f"run_id {first['run_id']}" in note and "(20261202T020000Z-third)" in note
+    assert _run_id_notes(lr.load_run(folder, search_id=newer.name)) == []
+
+
+def test_the_run_id_note_quotes_how_that_invocation_ended(tmp_path):
+    """Amendment 172, 172.4, item 6 (b), RULED: the note quotes the ``ended`` text of that
+    invocation, not fixed words: a dry run after a finished search writes no new summary and is
+    no error exit (the launcher writes its record before the light gate and before the dry
+    run's exit)."""
+    folder = s.write_run(tmp_path, "cs_try_29")
+    first = _invocation(folder, run_id="20261202T010000Z-dry", ended="dry run: every check passed; no HYSYS started")
+    assert first["ended"].startswith("done: ")
+    [note] = _run_id_notes(lr.load_run(folder))
+    assert f"run_id {first['run_id']}" in note and "(20261202T010000Z-dry)" in note
+    assert 'which ended "dry run: every check passed; no HYSYS started"' in note
+    assert "error exit" not in note
+    # an invocation without an ended text: the note says that its end is not recorded
+    _invocation(folder, run_id="20261202T020000Z-open", ended=None)
+    [note] = _run_id_notes(lr.load_run(folder))
+    assert "(20261202T020000Z-open), whose end is not recorded" in note and "error exit" not in note
 
 
 def test_a3s_choice_is_read_from_its_answer(tmp_path):
