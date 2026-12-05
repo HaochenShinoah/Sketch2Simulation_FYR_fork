@@ -1,0 +1,97 @@
+{
+ "format": "b-s2-check-facts-1",
+ "what": "A3's formal live check (103.3, item 4), the seventh call of the order of about 19:15 UTC",
+ "build": "61ca97de (sprint/int-gen-1)",
+ "machine": "A (no HYSYS)",
+ "order": "the advising session's order of about 20:25 UTC on Sat 5 Dec; amendment 181, 181.3, item 9a",
+ "note": "docs/optimization/sprint/progress/B-S2.md, the block of about 19:40 UTC (Sat 5 Dec)",
+ "judged_against_cs4": false,
+ "calls": [
+  {
+   "call": "A3 formal",
+   "run_folder": "logs\\notes_A\\b-s2_a3_3",
+   "input": "runs\\cs4_agents_220_1\\search\\a9b3bde3328c285ae1def55eeb4ebbaef1ce7ae610010169b79d9422f87263d6 (the bench search's verified front, read only)",
+   "call_id": "20261205T193105Z-b7966d",
+   "model_pinned": "gpt-6.2-astra",
+   "model_answered": "gpt-6.2-astra",
+   "response_id_filled": true,
+   "try": 1,
+   "tries": 1,
+   "code_commit": "61ca97de5f78df7ad1bb37508ea1038c114d2f19",
+   "started_utc": "2026-12-05T19:31:05.880Z",
+   "finished_utc": "2026-12-05T19:31:56.864Z",
+   "exit_code": 0,
+   "cards_shown": null,
+   "checks": {
+    "the_call_itself": {
+     "source": "llm",
+     "fallback_reason": null,
+     "try_outcomes": [
+      "accepted"
+     ],
+     "problems_per_try": [
+      0
+     ]
+    },
+    "the_runs_recheck": {
+     "problems": 0
+    },
+    "replay_without_a_call": {
+     "check_answer_problems": 0,
+     "checked_answer_equals_written_answer": true,
+     "recheck_problems": 0,
+     "copies_equal_the_source": [
+      true,
+      true
+     ],
+     "tables_sha256_equal_to_the_written": true,
+     "table_sources_equal": true,
+     "system_prompt_equal_to_the_record": true,
+     "user_prompt_equal_to_the_record": true,
+     "schema_equal_to_the_record": true,
+     "inputs_sha256_equal_to_the_record": true,
+     "how": "b-s2_a3_check_r3.py, run with the build's code"
+    },
+    "check_file": {
+     "applies": false,
+     "why": "A3 has no check_file; its recheck reads the written a3_tradeoff.json again"
+    }
+   },
+   "counts": {
+    "tradeoffs": 5,
+    "relations": 6
+   },
+   "source_files_unchanged": {
+    "sha256_before_equals_after": true,
+    "files": {
+     "a3_tradeoff.json": "0198c51d39ca",
+     "evaluations.jsonl": "7c33191e5c31",
+     "hv_history.csv": "5fcddd6ad4fa",
+     "pareto_front.json": "3c5f598ade35"
+    },
+    "file_counts_before": "top 20 all 282 newest 2026-12-04T12:33:26",
+    "file_counts_after": "top 20 all 282 newest 2026-12-04T12:33:26"
+   },
+   "same_input_as_the_five_development_calls_of_506bd451": true,
+   "development_calls": [
+    "20261204T135937Z-e4bfcd",
+    "20261204T140319Z-85ba9a",
+    "20261204T140425Z-39bd7d",
+    "20261204T140518Z-6d3868",
+    "20261204T140618Z-df37c4"
+   ]
+  }
+ ],
+ "choices_that_differ_in_any_pair": "one call: no pair",
+ "scripts": [
+  "b-s2_a3_check_r3.py"
+ ],
+ "made_from": {
+  "logs\\notes_A\\b-s2_a3_3\\agents\\A3_20261205T193105Z-b7966d.json": "9bd9b8b186ea4e97f5e3dcaedbf6a503499ab8e20a89e8d8ca5fc173f3dd1092",
+  "logs\\notes_A\\b-s2_a3_3\\agents\\llm_answers.jsonl": "3be3abe437bca119909b6492766bba85cb32c5616ed9b81ec69ed55888ecca5d",
+  "scratch\\r3_a3\\a3.out.txt": "e587497388b63c3467615a88de2e44ff47ffd323388c083790901603384d8ea6",
+  "scratch\\r3_a3\\a3_check.txt": "810c563de0717a7d74ec2f0912671622eefabef72b5e617e22890727e769e3ef",
+  "scratch\\r3_a3\\runner.log": "073c46a2b221e9a0438669a8ab41648c86d4f50267b7d09b1f773a7a1cedc5ad"
+ },
+ "made_by": "b2r4_facts.py"
+}
