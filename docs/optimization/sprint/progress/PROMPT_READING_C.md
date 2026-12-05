@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 37 (items 1–20 and 22–36 done; 18 hints so far) · 2026-12-05 21:03:28 +00:00
+State: Reading 3 · commit 61ca97de · on item 38 (items 1–20 and 22–37 done; 18 hints so far) · 2026-12-05 21:03:51 +00:00
 
 # Prompt reading, machine C
 
@@ -1572,6 +1572,24 @@ Confirmed: SMOKE_SYSTEM and SMOKE_USER carry no process knowledge.
 
 Verdict: no hint found
 
+### Reading 3, item 37. tools\sprint\endpoint_check.py (new)
+
+Last commit that changed it: 9fd113ea
+
+Read: INSTRUCTIONS (84–87), PROMPT (88–94) and FUNCTION_DESCRIPTION (95), with FUNCTION_NAME (79), which PROMPT puts in, and the descriptions of FUNCTION_PARAMETERS (96–104), which go with the function.
+
+I read lines 1–200 to find them. The rest of those lines (the module docstring, the run folder, the redaction) is not named in the brief and was not judged.
+
+Looked at, not counted:
+- INSTRUCTIONS: "You are taking part in a check of the tools that this endpoint offers. Follow the user's steps exactly and keep the answer short."
+- PROMPT: "Step 1: if you have a web search tool, use it to find the page of the official Python documentation that describes the standard-library module json. Step 2: call the function report_page with the title and the address of that page. If you have no web search tool, call the function with the title and the address that you know for that page. Do not answer in plain text."
+- FUNCTION_DESCRIPTION: "Report one web page: its title and its address." The parameters: "the title of the page", "the address of the page".
+- None carries process knowledge: the task is a page of Python's documentation, with no process, unit, species or value.
+
+Confirmed: INSTRUCTIONS, PROMPT and FUNCTION_DESCRIPTION carry no process knowledge.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1611,3 +1629,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 34: none outside the list. The registry's is_verified (com_facts.py) gives only true or false; the tee's products come from the case's D0 record and the open case.
 - Item 35: none outside the list (the query is written by the builder's web values step, items 11 and 13).
 - Item 36: none (both texts are literals).
+- Item 37: none (the texts are literals; FUNCTION_NAME is in the same file).
