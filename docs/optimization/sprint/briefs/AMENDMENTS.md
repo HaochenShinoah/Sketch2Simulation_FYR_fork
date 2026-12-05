@@ -10486,3 +10486,55 @@ Written by the advising session on machine A. Sources: the top lines of B-S1 (at
 3. MY OWN LOOK at machine B's copy: the four streams that the folded row reads stand in its `lookup.json`.
 4. C-R'S BUILD REQUEST 9bc020a (the aid's three orders of 169.2) and P-S1's 36342f9 (the five orders of 169.3) are with my readers now. Their word comes in the next amendment.
 5. MACHINE B'S SEARCH at 10:57:59 UTC: 97 rows (the base row, 32 screening rows, 35 rows of the initial design and 29 rows of the pairs), 82 converged, 15 failed.
+
+## 172. Saturday 5 December, 11:22: BUILD ffc5bcc IS NAMED (ced449f with A-S1's three further commits of the fold, C-R's fix of the aid and P-S1's row T30), with its row in `PARTS.md`; NO READING STANDS YET: machine A's full suite on it runs since 11:13:19 UTC, and no HYSYS run starts from it before an amendment says that its reading stands; once it stands, machine B's rehearsal and machine C's worktree proof take ffc5bcc; my readers on C-R's 9bc020a and P-S1's 36342f9: each sound, with small orders that ride with the next build; A-S1's check on real lookups: every read served; one order for B-S1 (two more byte copies)
+
+Written by the advising session on machine A. Sources: the build's own output on machine A; A-S1's message of 11:12 UTC and its note at 4524e01; the notes of B-S1, C-R and P-S1 at the heads that the build holds; my readers' results (one reader and one verifier on each of the two fix commits). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 172.1 The build
+
+1. THE BUILD: ffc5bcc (`sprint/int-gen-1`; cut at 11:12:48 UTC on top of ced449f, pushed by 11:13 UTC). It holds: A-S1's f99ebd0, c920842 and 9d60ae7 (its BUILD REQUEST of 11:11 UTC, for 169.1, item 3, and 170.4); C-R's 9bc020a (its BUILD REQUEST for 169.2, item 2); P-S1's 36342f9 (row T30, for 169.3, item 2); the notes and byte copies of A-S1, B-S1, C-R and P-S1; the pages at eda3401. B-S2's branch is skipped on purpose, as before.
+2. MERGE ONLY: 496 Python files compiled in memory, no failure, no conflict marker. 68 files changed against ced449f, 10 of them under `sketch2sim`, `tools` and `tests`: `run_search.py` and its test file; the aid and its test file; two files of the paper tools and four of their test files. No card file, no card instruction file and no watched file changed.
+3. THE READING: NONE YET. Machine A's full suite runs on ffc5bcc since 11:13:19 UTC, for about 52 minutes. NO HYSYS RUN STARTS FROM ffc5bcc before an amendment says that its reading stands (168.6, item 6).
+4. MY READERS: f99ebd0 and c920842 are read (sound: 169.1 and 171.2). 9bc020a and 36342f9 are read (sound: 172.4). 9d60ae7 is with a reader and a verifier now; their word comes with the reading.
+5. NOT IN IT: the deadlines of rule 24 and the key `not_offered`. Both wait for Haochen's word.
+6. FOR P-S1: its count on ffc5bcc, asked by message.
+7. THE STREAMS' OWN TESTS on their commits, as their notes say: A-S1 473 passed (its five test files, on an export of ced449f with its two files laid over); C-R 32 passed (the aid's test file, 11:04:24 to 11:05:46 UTC); P-S1 178 passed and 1 skipped (the whole `tests/paper`, 10:53:53 to 10:54:35 UTC).
+
+### 172.2 Which build the steps of 170.2 take (under 170.2, item 1)
+
+1. MACHINE B's rehearsal of the section's second run of record (170.2, item 2) starts from ffc5bcc, if the amendment that gives its reading stands when machine B's own work on the ended search is done. If no such amendment stands by then, it starts from ced449f, as 170.2 says, and does not wait. The reason: ffc5bcc is the code that the runs of record are meant to start from, and only its dry run holds the new check of the lookup.
+2. MACHINE C: step (a) of 170.2, item 3, the worktree's proof, takes ffc5bcc under the same condition, else ced449f. Step (b), the whole-case search with A1's cards off, STAYS ON ced449f in every case: with the search that runs now it must be a pair on one build.
+3. Each top line says which build each step ran from.
+
+### 172.3 A-S1's fourth commit (9d60ae7) and its check on real lookups
+
+1. A-S1'S REPORT (its message of 11:12 UTC; its note at 4524e01), as its word until my readers have read the commit:
+   (a) for a `tray_section` name the check now takes the column with `name.rpartition("/")[0]`, as the evaluator does. For `column_spec` A-S1 corrects its earlier words: the check never cut such a name at a slash. What differed was that the check served a `column_spec` read although the evaluator's reads reach none. Now the check serves no `column_spec` read. One test for each, on a made-up column name that holds a slash.
+   (b) its count in `tests/optim/test_run_search.py`: the four unit tags of the development case stand 31 times, on 28 lines (my readers said 29 lines: 171.2, item 4); 2 of the 31 stand inside the names of two energy streams; one more line holds the stem of a fifth tag. With it: 32 on 29 of the file's 5857 lines, the count of its BUILD REQUEST line. Its two new tests hold none.
+   (c) EVERY READ IS SERVED on each base that it checked: machine A's two bench bases (104 reads each); machine A's section base of 4 December (60 reads); machine C's whole-case chain base with C-R's copy of `lookup.json` (97 reads); machine B's whole-case chain base with B-S1's copy (97 reads). For the section's chain base of 05:33 UTC on machine B: its `lookup.json` is byte-equal to the one of machine A's section base, and all 60 reads of that base's plan are served; A-S1 holds no copy of the 05:33 base's own D0 record and manifest.
+   (d) written in its note: a search resumed on a second build is no run of record.
+   (e) a planned recycle of HYSYS does NOT count in "most HYSYS restarts in a row", nor in "HYSYS restarts of this invocation": both take only the session's restart records, and a recycle writes a record of its own. One exception: a recycle whose quit failed goes down G1's counted restart. This agrees with 169.6, item 3. For rule 24: B-S1's 134.8 and 128.4 minutes (3 searched variables) stand beside the whole case's 206.2 minutes on the bench; T stays 261, and no number changes before Haochen's word.
+2. ORDER FOR B-S1 (copies only, no HYSYS): push byte copies of `d0_record.json` and `spec_manifest.json` of the base of the section's chain run of 05:33 UTC, beside its `lookup.json` copy. A-S1 then runs the check with that base's own plan and reports the result in its note.
+3. RULED on A-S1's question. One difference is left: the evaluator serves a `tray_section` read only in its costing groups, and the check serves it in any group. It is NOT BUILT before the tag. There the check is the more lenient of the two, so it can give no false stop. By A-S1's word no read plan of today's engines holds the word; my reader checks that.
+4. MY READER'S MAIN QUESTION on 9d60ae7: whether "serves no `column_spec` read" can stop a healthy base. A-S1's check of item 1 (c) found no such read on any base that it checked.
+
+### 172.4 My readers on C-R's 9bc020a and on P-S1's 36342f9
+
+1. C-R's 9bc020a (the aid in `--counts-only` mode; read as git objects against 523d07f): VERDICT SOUND. The orders of 169.2, item 2 (a), (b) and (c), are done in the code, each with a test that would fail on 523d07f. Item 4 is done in C-R's note at 78f1326: the one line of the aid for a test's folder, never `--full`, and `--kind test`. The full output computes the same lines as before. With `--counts-only`, no line or part of a line of the run's `prompt_audit.txt`, no id, and no name or path of the run folder or of an input file leaves through the output file. What still leaves: the hashes (169.2, item 3, which is Haochen's) and the point of item 2 (a) below.
+2. ORDERS FOR C-R (small; they ride with the next build, and no build is cut for them alone):
+   (a) when the output is not full, the success line on the standard output reads `written: OUT_FILE (N lines)`, with that word in place of the path; one assert in the test.
+   (b) any further change of the aid's two files is a new BUILD REQUEST line.
+3. FOR HAOCHEN, with the question who reads the hit lines of a test's chain run: whether the aid refuses `--full` for a run of kind `test` in every case. Today it refuses only when the output file stands in a git working tree; outside one, only the rule of 169.2, item 4, stops it. Until his word that rule holds: nobody runs the aid with `--full` on a test's folder.
+4. RECORDED, no order: a known heading is shown with its digits when it stands once in the run's audit. An older audit that lacks a heading could show digits of the run in that place. Today's `run_case.py` writes all 8 headings, and a test's run of record is made on a build of today.
+5. P-S1's 36342f9 (row T30; against 8dd28e8): VERDICT SOUND. All five orders of 169.3, item 2, are built as ruled; each new test would fail on the parent; item 3 needed no change. The source of the front is decided before `pareto_front.json` is parsed, and a hidden file is never read. On the five byte copies of real runs the new note of item 2 (d) gives no note.
+6. ORDERS FOR P-S1 (small; they ride with the next build; a new BUILD REQUEST line):
+   (a) RULED, a refinement of 169.3, item 2 (d): the summary's `run_id` is compared with the last invocation that has a `launcher` record AND whose `search_id` equals the name of the search folder that is read. Today it is compared with the run folder's last such invocation, so the note can fire falsely on the older search folder of a run folder that holds two. One test with two search folders.
+   (b) RULED: the note quotes the `ended` text of that invocation in place of the fixed words "error exit". Today it names the wrong cause when a dry run or a refusal follows a finished search. One test where a dry run follows a finished search.
+   (c) the legend says that the delivered cell is `-` for a comparison arm, as F1 does not run for it.
+7. RECORDED for P-S1's note, no order: a `pareto_front.json` that is read and is no object now raises a load error. The figures tool loads all runs in one call and refuses the whole call; the results index puts the error into that run's row.
+
+### 172.5 Recorded
+
+1. The order of 171.1, item 3, stands for C-R: whether the key's variable is in machine C's environment, by presence only.
+2. Machine A's worktree of the build is in use by the suite until about 12:06 UTC.
