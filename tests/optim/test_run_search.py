@@ -4186,9 +4186,12 @@ def test_a_given_file_is_held_to_the_outlets_that_d0_added(tmp_path):
 
 
 def test_f1s_watch_limit_is_three_times_the_measured_verification():
-    """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
-    times the verification's 85 min on cs4's bench search of 4 Dec."""
-    assert rs.WATCH_F1_MIN == 255.0 == 3 * 85
+    """Pins WATCH_F1_MIN (Haochen's word of 5 Dec, about 19:04 UTC, on the page's point 9:
+    amendment 181; rule 24): 375 min, three times F = 125 min, F1's time on machine B's
+    whole-case search of 5 Dec taken by its one whole HYSYS process (the advising session's
+    message of 16:52 UTC, (1)). Before it: 255 min, three times the verification's 85 min on
+    cs4's bench search of 4 Dec (amendment 100)."""
+    assert rs.WATCH_F1_MIN == 375.0 == 3 * 125
 
 
 
