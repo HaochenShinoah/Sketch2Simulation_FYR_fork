@@ -559,6 +559,10 @@ class _Calls:
                     "code_commit": self.commit,
                 }
             )
+        problems = {  # the harness's forms of a refusal (made up): a check of the agent's, or the schema's
+            "fallback": [["a MADE-UP check of the agent failed"]] * 3,
+            "retry": [["$: missing key 'made_up'"], []],
+        }
         record = {
             "format": "b-s2-agent-record-1",
             "agent": agent,
@@ -569,6 +573,8 @@ class _Calls:
             "source": source,
             "fallback_reason": None if source == "llm" else "rejected_3",
             "tries": len(outcomes),
+            "try_outcomes": list(outcomes),
+            "errors": problems["fallback"] if source == "fallback" else (problems["retry"] if retry else [[]]),
             "accepted_try": next((i for i, o in enumerate(outcomes, start=1) if o == "accepted"), None),
         }
         self.records.append(record)
@@ -681,3 +687,210 @@ def _write_agents(
             "answer": {"tradeoffs": [], "relations": [], "recommended_eval_id": recommended, "reason": "made up"},
         },
     )
+
+
+# -- a stand-in chain run folder (tools/sprint/run_case.py's layout), for run_measures --------------------------
+
+CHAIN_TIMES = {
+    "base": ("2026-12-02T00:00:00.000000Z", "2026-12-02T01:00:00.000000Z"),
+    "search": ("2026-12-02T02:00:00.000000Z", "2026-12-02T03:30:00.000000Z"),
+}
+"""The made-up start and end of the chain's two command lines (3600 s and 5400 s)."""
+CHAIN_RUN_IDS = {
+    "basis": "20261202T000500", "d0": "20261202T001000", "loop": "20261202T001500", "accept": "20261202T003000",
+    "search": "20261202T020000",
+}
+TRANSCRIPT_MARK = "MADE-UP-TRANSCRIPT-TEXT"
+"""A string that stands only in transcripts and in the inputs and argv of the command record."""
+
+
+def standin_d0_record() -> dict[str, Any]:
+    """A made-up D0 record: seven operations read back (a tee and a mixer inserted, a Recycle
+    inserted, a unit substituted by two beds), ten material streams, seven connections, three
+    components."""
+    ops = {
+        "Heater One": {"type": "heaterop", "feeds": ["Feed One"], "products": ["Heated"], "energy": ["Q-1"]},
+        "Tee One": {"type": "teeop", "feeds": ["Heated"], "products": ["To Mixer", "Branch"], "energy": []},
+        "Mixer One": {"type": "mixerop", "feeds": ["To Mixer", "Back Out"], "products": ["Mixed"], "energy": []},
+        "Bed A": {"type": "pfreactor", "feeds": ["Mixed"], "products": ["Mid"], "energy": []},
+        "Bed B": {"type": "pfreactor", "feeds": ["Mid"], "products": ["Reacted"], "energy": []},
+        "Flash One": {"type": "flashtank", "feeds": ["Reacted"], "products": ["Vapour", "Liquid"], "energy": []},
+        "RCY-1": {"type": "recycle", "feeds": ["Liquid"], "products": ["Back Out"], "energy": []},
+    }
+    streams = ("Feed One", "Heated", "Branch", "To Mixer", "Mixed", "Reacted", "Vapour", "Liquid", "Back Out")
+    return {
+        "run_name": "standin",
+        "run_id": CHAIN_RUN_IDS["d0"],
+        "inputs": {},
+        "completion": {"property_package": {"to": "MadeUp-PR"}, "tears": [{"stream_id": "S9", "recycle_unit": "RCY-1"}]},
+        "handle_table": {
+            "units": {
+                "U-1": {"hysys_name": "Heater One", "type": "heaterop", "rule": "exact"},
+                "TEE_FROM_U-1": {"hysys_name": "Tee One", "type": "teeop", "rule": "exact"},
+                "MIXER_TO_U-2": {"hysys_name": "Mixer One", "type": "mixerop", "rule": "exact"},
+                "U-3": {"substituted_by": "two beds in series", "internal_streams": ["Mid"],
+                        "objects": [{"role": "bed", "hysys_name": "Bed A", "type": "pfreactor"},
+                                    {"role": "bed", "hysys_name": "Bed B", "type": "pfreactor"}]},
+                "U-2": {"hysys_name": "Flash One", "type": "flashtank", "rule": "exact"},
+                "RCY-1": {"hysys_name": "RCY-1", "type": "recycle", "rule": "added"},
+            },
+            "streams": {f"S{i}": {"hysys_name": name, "type": "material_stream", "rule": "exact"}
+                        for i, name in enumerate(streams, start=1)},
+            "energy_streams": {"U-1": {"hysys_name": "Q-1", "type": "energy_stream", "rule": "exact"}},
+        },
+        "component_order": ["Alpha", "Beta", "Gamma"],
+        "base_case_id": None,
+        "basis_change": {"components_after": ["Alpha", "Beta", "Gamma"], "package_after": "MadeUp-PR"},
+        "structure_operations": ops,
+    }
+
+
+def _put(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _json(path, data)
+
+
+def _record(agent: str, call_id: str, outcomes: list[str], errors: list[list[str]], source: str,
+            reason: str | None = None, **extra: Any) -> dict[str, Any]:
+    return {
+        "format": "b-s2-agent-record-1", "agent": agent, "call_id": call_id, "code_commit": COMMIT,
+        "started_utc": "2026-12-02T00:20:00Z", "live": True, "source": source, "fallback_reason": reason,
+        "tries": len(outcomes), "try_outcomes": outcomes, "errors": errors,
+        "accepted_try": next((i for i, o in enumerate(outcomes, start=1) if o == "accepted"), None),
+        "answer": extra.pop("answer", None),
+        "transcript": {"system_prompt": TRANSCRIPT_MARK, "tries": [{"try": 1, "user_prompt": TRANSCRIPT_MARK}]},
+        **extra,
+    }
+
+
+def write_chain_agents(agents: Path) -> None:
+    """The chain's agents (made up): the basis agent's first answer refused by the schema and
+    accepted after feedback; the reader at once; the builder once refused three times (not
+    JSON, not an object, its own check) into the fallback and once after a model error; the
+    reviewer once with handbook cards (two shown, one of the two cited with a card not shown)
+    and once ended by its own code before any try."""
+    agents.mkdir(parents=True, exist_ok=True)
+    records = [
+        _record("basis", "b1", ["rejected", "accepted"], [["$.package: expected string, got int"], []], "llm"),
+        _record("reader", "r1", ["accepted"], [[]], "llm"),
+        _record("builder", "u1", ["rejected", "rejected", "rejected"],
+                [["the answer is not valid JSON (made up)"], ["the answer must be one JSON object, not list"],
+                 ["a MADE-UP check of the builder"]], "fallback", "rejected_3"),
+        _record("builder", "u2", ["llm_error", "accepted"], [["MadeUpError: made up"], []], "llm"),
+        _record("reviewer", "v1", ["accepted"], [[]], "llm",
+                answer={"remarks": [{"about": "B1", "kind": "note", "text": "made up", "cards": ["K-1", "K-3"]}]},
+                retrievals={"ids": ["K-1", "K-2"], "seqs": [1, 2], "card_file_sha256": "c" * 64}),
+        _record("reviewer", "v2", [], [], "fallback", "agent_error"),
+    ]
+    tries = []
+    for rec in records:
+        for t, outcome in enumerate(rec["try_outcomes"], start=1):
+            tries.append({"call_id": rec["call_id"], "agent": rec["agent"], "try": t, "outcome": outcome,
+                          "usage": {"input_tokens": 900, "output_tokens": 100, "total_tokens": 1000},
+                          "duration_s": 12.5, "live": True, "code_commit": COMMIT})
+        _json(agents / f"{rec['agent']}_{rec['call_id']}.json", rec)
+    _jsonl(agents / "llm_calls.jsonl", tries)
+    _jsonl(agents / "handbook_log.jsonl", [
+        {"seq": 1, "agent": "reviewer", "mode": "embedding", "card_file_sha256": "c" * 64, "cards_refused": 0,
+         "returned": [{"card_id": "K-1", "stage": "exact"}, {"card_id": "K-2", "stage": "nearest"}]},
+        {"seq": 2, "agent": "reviewer", "mode": "exact_only", "card_file_sha256": "c" * 64, "cards_refused": 0,
+         "returned": [{"card_id": "K-2", "stage": "exact"}]},
+    ])
+
+
+def write_chain_run(
+    root: Path,
+    name: str,
+    *,
+    kind: str = "test",
+    search: bool = True,
+    fork: str = "run",
+    fake: bool = False,
+    live: bool = True,
+    agents: str = "on",
+    remark: str | None = None,
+    extra_start: bool = False,
+    stopped_search: bool = False,
+    questions_then_basis: bool = False,
+    acceptance: str = "pass",
+    source: str = "d0",
+    invocations: int = 1,
+) -> Path:
+    """A stand-in chain run folder ``root/name`` in the layout of ``tools/sprint/run_case.py``:
+    the command record (with inputs and argv that hold ``TRANSCRIPT_MARK``), ``status.jsonl``,
+    ``run_case_log.jsonl``, ``level.json``, the accept stage's ``acceptance.json`` (``pass``,
+    ``b5_fail`` or ``none``), D0's record (``source`` ``d0``), or the fork's topology
+    (``topology``), or neither (``none``), the fork's call log, the chain's agents, and with
+    ``search`` the launcher's run folder ``search/<run_id>/`` (``write_run`` with the agents).
+    The rest switch on the signs of autonomy. Every value is made up."""
+    folder = root / name
+    folder.mkdir(parents=True)
+    _json(folder / "run_case_command.json", {
+        "argv": ["--case", TRANSCRIPT_MARK], "kind": kind, "case": CASE, "book": "closed", "remark": remark,
+        "account": None, "fork_from": "C:/made/up/fork" if fork == "copied" else None, "agents": agents,
+        "live_llm": live, "cards": None, "inputs": {"image": {"path": TRANSCRIPT_MARK, "sha256": "8" * 64}},
+        "commit": COMMIT, "git_status": "", "machine": "standin-machine", "started": CHAIN_TIMES["base"][0],
+        "deadline_min": 600, "stop_after": "dry_run" if kind == "test" else None, "search_only": False,
+        "fake": fake,
+    })
+    stages = ["checks", "fork", "basis", "d0", "loop", "accept", "export", "dry_run", "audit"]
+    status = []
+    for i, stage in enumerate(stages):
+        status.append({
+            "stage": stage, "start": f"2026-12-02T00:{i * 5:02d}:00.000000Z", "end": f"2026-12-02T00:{i * 5 + 4:02d}:30.000000Z",
+            "exit_code": 0, "deadline_s": 600.0, "timed_out": False, "run_id": CHAIN_RUN_IDS.get(stage),
+            "mode": "copied" if stage == "fork" and fork == "copied" else "run", "child_started": True,
+        })
+    log = [{"utc": CHAIN_TIMES["base"][0], "event": "start", "pid": 1, "kind": kind, "case": CASE, "search_only": False},
+           {"utc": CHAIN_TIMES["base"][1], "event": "end", "exit": 0}]
+    if extra_start:
+        log += [{"utc": CHAIN_TIMES["base"][1], "event": "start", "pid": 2, "kind": kind, "case": CASE, "search_only": False},
+                {"utc": CHAIN_TIMES["base"][1], "event": "end", "exit": 2}]
+    if search:
+        status += [
+            {"stage": "search", "start": "2026-12-02T02:00:10.000000Z", "end": "2026-12-02T03:20:10.000000Z", "exit_code": 0,
+             "deadline_s": 99900.0, "timed_out": False, "run_id": CHAIN_RUN_IDS["search"], "mode": "run", "child_started": True},
+            {"stage": "audit", "start": "2026-12-02T03:20:10.000000Z", "end": "2026-12-02T03:29:10.000000Z", "exit_code": 0,
+             "deadline_s": 900.0, "timed_out": False, "run_id": None, "mode": "run", "child_started": True},
+        ]
+        log += [{"utc": CHAIN_TIMES["search"][0], "event": "start", "pid": 3, "kind": kind, "case": CASE, "search_only": True},
+                {"utc": CHAIN_TIMES["search"][1], "event": "end", "exit": 0}]
+        write_run(folder / "search", CHAIN_RUN_IDS["search"], agents=True)
+        if invocations > 1:
+            manifest_path = folder / "search" / CHAIN_RUN_IDS["search"] / "run_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["invocations"] = manifest["invocations"] * invocations
+            _json(manifest_path, manifest)
+    _jsonl(folder / "status.jsonl", status)
+    _jsonl(folder / "run_case_log.jsonl", log)
+    _json(folder / "level.json", {
+        "format": "c-r-level-1", "level": "L4" if search else "L2", "evidence": {},
+        "attempt": {"counts": True, "why": "made up", "exit": 0, "interrupted": None, "hysys_stages": []},
+    })
+    if acceptance != "none":
+        blocking = [{"id": f"B{i}", "passed": not (acceptance == "b5_fail" and i == 5), "read": {}, "detail": "made up"}
+                    for i in range(1, 6)]
+        _put(folder / "accept" / CHAIN_RUN_IDS["accept"] / "acceptance.json", {
+            "format": "s2s-acceptance-1", "blocking": blocking, "accepted": acceptance == "pass",
+            "searchable": acceptance == "pass",
+        })
+    if source == "d0":
+        _put(folder / "d0" / CHAIN_RUN_IDS["d0"] / "d0_record.json", standin_d0_record())
+    elif source == "topology":
+        record = standin_d0_record()
+        units = {"U-1": "Heater One", "TEE_FROM_U-1": "Tee One", "MIXER_TO_U-2": "Mixer One", "U-2": "Flash One"}
+        _put(folder / "fork" / "logs" / "step9_topology.json", {"units": {
+            unit: {"name": hysys, "feeds": record["structure_operations"][hysys]["feeds"],
+                   "products": record["structure_operations"][hysys]["products"]} for unit, hysys in units.items()}})
+    (folder / "fork" / "logs").mkdir(parents=True, exist_ok=True)
+    _jsonl(folder / "fork" / "logs" / "llm_calls.jsonl", [
+        {"timestamp": "2026-12-02T00:06:00", "label": "step1", "model": PINNED, "usage": {"total_tokens": 4000}},
+        {"timestamp": "2026-12-02T00:07:00", "label": "step2", "model": PINNED, "usage": {"input_tokens": 700, "output_tokens": 300}},
+    ])
+    (folder / "basis" / CHAIN_RUN_IDS["basis"]).mkdir(parents=True)
+    if questions_then_basis:
+        _put(folder / "basis" / "20261202T000100" / "questions.json", {"format": "b-s2-basis-questions-1"})
+    if stopped_search:
+        (folder / "search_stopped_1").mkdir()
+    write_chain_agents(folder / "agents")
+    return folder

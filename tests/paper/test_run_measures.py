@@ -1,0 +1,452 @@
+"""Tests of ``tools/paper/run_measures.py`` (sprint stream P-S1; the advising session's order of
+Sat 5 Dec, about 21:40 UTC): on stand-in folders (``standin_run.write_chain_run``, every value
+made up) and on copies, in run-folder layout, of the committed development runs under
+``docs/optimization/sprint/progress`` (skipped where this tree does not hold them). Never a
+test's folder; no HYSYS, no model call."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.paper import standin_run as s
+from tools.paper import pack_run, paper_tables
+from tools.paper import run_measures as rm
+
+REPO = Path(__file__).resolve().parents[2]
+DEV = REPO / "docs" / "optimization" / "sprint" / "progress"
+DEV_CHAIN = DEV / "C-R_c_cs4_2"
+DEV_ORACLE = DEV / "C-R_c_oracle3_9"
+DEV_ORACLE_SEARCH = DEV / "C-R_c_oracle3_9_search"
+HEX64 = re.compile(r"[0-9a-f]{64}")
+OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
+
+
+def _load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _launcher(run: Path) -> Path:
+    return run / "search" / s.CHAIN_RUN_IDS["search"]
+
+
+def _search_folder(run: Path) -> Path:
+    return next(p.parent for p in _launcher(run).glob("search/*/paper_summary.json"))
+
+
+# -- one stand-in run of a test's kind: every field ---------------------------------------------------
+
+
+def test_a_chain_run_of_a_test_kind(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    d = rm.measure(run)
+    i = d["identity"]
+    assert (i["case"], i["kind"], i["machine"], i["commit"]) == (s.CASE, "test", "standin-machine", s.COMMIT)
+    assert i["attempt"] == {"counts": True, "exit": 0, "interrupted": None}
+    assert i["level_json_sha256"] == hashlib.sha256((run / "level.json").read_bytes()).hexdigest()
+    search = _search_folder(run)
+    assert i["paper_summary_sha256"] == hashlib.sha256((search / "paper_summary.json").read_bytes()).hexdigest()
+    assert i["pareto_front_sha256"] == hashlib.sha256((search / "pareto_front.json").read_bytes()).hexdigest()
+    assert (d["level"]["value"], d["level"]["source"]) == ("L4", "level.json")
+    c = d["convergence"]
+    assert (c["value"], c["accepted"], c["searchable"]) == ("pass", True, True)
+    assert c["lines"] == {"B1": True, "B2": True, "B5": True}
+    k = d["consistency"]
+    assert k["source"] == "d0_record.json"
+    assert k["counts"] == {"units": 8, "units_inserted": 3, "units_substituted": 1, "streams": 10, "connections": 7,
+                           "components": 3}
+    assert k["property_package"] == "MadeUp-PR"
+    marks = {u["hysys_name"]: u["mark"] for u in k["units"]}
+    assert marks["Tee One"].startswith("inserted") and marks["RCY-1"] == "inserted (Recycle)"
+    assert marks["Bed A"] == "object of the substituted unit U-3"
+    streams = {x["hysys_name"]: (x["from"], x["to"]) for x in k["streams"]}
+    assert streams["Feed One"] == (None, "Heater One") and streams["Back Out"] == ("RCY-1", "Mixer One")
+    assert "Q-1" not in streams  # an energy stream is no material stream
+    assert d["autonomy"] == {"signs": [], "autonomy_auto": "pass", "autonomy_by_hand": None, "value": "pass",
+                             "source": "signs"}
+    front = _load(search / "pareto_front.json")["points"]
+    assert d["front"]["verified_points"] == sum(1 for p in front if p["verified"]) == d["front"]["points"]
+    assert d["front"]["verification"] == "verified"
+    h = d["hypervolume"]
+    assert h["verified_points_used"] == len(front) and h["base_box"] == pytest.approx(s.MARGIN ** 3)
+    assert h["ratio"] == pytest.approx(h["value"] / s.MARGIN ** 3) and h["value"] > 0
+    assert h["final_hv_search_rows"] == _load(search / "paper_summary.json")["final_hv"]
+    w = d["wall_time"]
+    assert (w["chain_s"], w["span_s"], w["commands"], w["fork_mode"]) == (9000.0, 12600.0, 2, "run")
+    assert w["stage_minutes"][0] == {"stage": "checks", "mode": "run", "exit_code": 0, "minutes": 4.5}
+    assert d["api_cost"]["fork_tokens"] == 5000 and d["api_cost"]["fork_tokens_copied"] is False
+    a = d["agents"]["per_agent"]
+    assert (a["basis"]["first_answers_refused"], a["basis"]["refused_then_accepted"]) == (1, 1)
+    assert a["basis"]["first_refusals_by_class"] == {"schema": 1}
+    b = a["builder"]
+    assert (b["calls"], b["first_tries_answered"], b["first_answers_refused"], b["refused_then_fallback"]) == (2, 1, 1, 1)
+    assert b["refused_tries_by_class"] == {"agent_check": 1, "invalid_json": 1, "not_object": 1}
+    assert b["first_tries_other"] == {"llm_error": 1} and b["fallback_reasons"] == {"rejected_3": 1}
+    assert (b["tries"], b["tokens"], b["seconds"]) == (5, 5000, 62.5)
+    r = a["reviewer"]
+    assert (r["calls"], r["calls_without_try"], r["fallback_reasons"]) == (2, 1, {"agent_error": 1})
+    assert (r["retrievals"], r["returned_exact"], r["returned_nearest"]) == (2, 2, 1)
+    assert (r["cards_shown"], r["cards_cited"], r["cited_not_shown"]) == (2, 2, 1)
+    # the launcher's agents (write_run): A2 refused once by the schema, then accepted; A4's cluster call fell back
+    assert (a["A2"]["refused_then_accepted"], a["A4"]["refused_then_fallback"]) == (1, 1)
+    seven, eight = d["agents"]["totals"]["seven"], d["agents"]["totals"]["all_eight"]
+    assert eight["calls"] == seven["calls"] + a["reader"]["calls"] == sum(a[n]["calls"] for n in rm.AGENTS)
+    assert seven["refusal_rate_answered"] == pytest.approx(seven["first_answers_refused"] / seven["first_tries_answered"],
+                                                           abs=1e-4)
+    assert seven["refusal_rate_calls"] == pytest.approx(seven["first_answers_refused"] / seven["calls"], abs=1e-4)
+    assert d["api_cost"]["agent_tokens"] == eight["tokens"]
+    row = d["csv_row"]
+    assert all(row[name] is None for name in rm.BY_HAND)
+    assert {e["field"] for e in d["empty"]} == {*rm.BY_HAND, "api_cost_usd"}
+    assert d["problems"] == []
+
+
+# -- the hypervolume on a made-up frame ---------------------------------------------------------------------------
+
+
+def _made_up_frame(launcher: Path, search: Path) -> None:
+    frame = {"rule": s.RULE, "objectives": list(OBJECTIVES), "margin": 0.5, "base": {k: 1.0 for k in OBJECTIVES},
+             "scale": {k: 1.0 for k in OBJECTIVES}, "reference": {k: 0.5 for k in OBJECTIVES}}
+    digest = s.canonical_sha(frame)
+    (launcher / "hv_frame.json").write_text(json.dumps({"format": "s2s-hv-frame-1", "frame": frame, "sha256": digest}),
+                                            encoding="utf-8")
+    summary = _load(search / "paper_summary.json")
+    summary["hv_frame_sha256"] = digest
+    (search / "paper_summary.json").write_text(json.dumps(summary), encoding="utf-8")
+
+
+def _set_front(search: Path, points: list[tuple[tuple[float, float, float], bool]]) -> None:
+    data = _load(search / "pareto_front.json")
+    kept = data["points"][: len(points)]
+    assert len(kept) == len(points)
+    for point, (values, verified) in zip(kept, points, strict=True):
+        point["metrics_verified"] = {**point["metrics_verified"], **dict(zip(OBJECTIVES, values, strict=True))}
+        point["verified"] = verified
+    data["points"] = kept
+    (search / "pareto_front.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_the_hypervolume_on_a_made_up_frame(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    search = _search_folder(run)
+    _made_up_frame(_launcher(run), search)
+    # in the frame: z = f - 1; the reference is 0.5 on each axis; two boxes of 0.25 that share 0.125, a point
+    # beyond the reference (no volume) and a point not verified (left out)
+    _set_front(search, [((0.5, 1.0, 1.0), True), ((1.0, 0.5, 1.0), True), ((2.0, 2.0, 2.0), True),
+                        ((0.1, 0.1, 0.1), False)])
+    h = rm.measure(run)["hypervolume"]
+    assert h["value"] == pytest.approx(0.375)
+    assert (h["base_box"], h["margin"]) == (pytest.approx(0.125), 0.5)
+    assert h["ratio"] == pytest.approx(3.0)
+    assert (h["verified_points_used"], h["points_beyond_reference"], h["reason"]) == (3, 1, None)
+    _set_front(search, [((0.5, 1.0, 1.0), False)])
+    d = rm.measure(run)
+    assert (d["hypervolume"]["value"], d["hypervolume"]["ratio"], d["hypervolume"]["reason"]) == (0.0, 0.0,
+                                                                                                    "no_verified_front")
+
+
+def test_a_frame_outside_the_run_folders_is_never_read(tmp_path, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    launcher, search = _launcher(run), _search_folder(run)
+    outside = tmp_path / "elsewhere" / "hv_frame.json"
+    outside.parent.mkdir()
+    shutil.move(launcher / "hv_frame.json", outside)
+    summary = _load(search / "paper_summary.json")
+    summary["hv_frame"] = str(outside)
+    (search / "paper_summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    read = []
+    original = rm.lr.read_frame
+    monkeypatch.setattr(rm.lr, "read_frame", lambda path: read.append(Path(path)) or original(path))
+    d = rm.measure(run)
+    assert read == []
+    assert (d["hypervolume"]["value"], d["hypervolume"]["reason"]) == (None, "no_frame_in_run_folder")
+    assert {"field": "hv_verified_front", "reason": "no_frame_in_run_folder"} in d["empty"]
+
+
+# -- convergence, the consistency sheet's sources, autonomy ---------------------------------------------------------
+
+
+def test_convergence_and_the_sources_of_the_consistency_sheet(tmp_path):
+    runs = tmp_path / "runs"
+    d = rm.measure(s.write_chain_run(runs, "b5_fails", acceptance="b5_fail", search=False))
+    assert (d["convergence"]["value"], d["convergence"]["reason"]) == ("fail", "a_line_failed")
+    assert d["convergence"]["lines"]["B5"] is False and d["convergence"]["accepted"] is False
+    assert (d["level"]["value"], d["front"]["verified_points"]) == ("L2", None)
+    assert {"field": "hv_verified_front", "reason": "no_search_folder"} in d["empty"]
+    d = rm.measure(s.write_chain_run(runs, "not_reached", acceptance="none", source="topology", search=False))
+    assert (d["convergence"]["value"], d["convergence"]["reason"]) == ("fail", "not_reached")
+    assert {"field": "accepted", "reason": "not_reached"} in d["empty"]
+    k = d["consistency"]
+    assert (k["source"], k["counts"]["units"], k["counts"]["units_inserted"], k["components"]) == (
+        "step9_topology.json", 4, 2, None)
+    assert {"field": "model_components", "reason": "not_in_source"} in d["empty"]
+    d = rm.measure(s.write_chain_run(runs, "no_source", source="none", search=False))
+    assert d["consistency"]["source"] is None and d["consistency"]["counts"]["units"] == 0
+    assert {"field": "consistency_source", "reason": "no_d0_record_or_topology"} in d["empty"]
+    sheet = rm.consistency_sheet("x", rm.measure(runs / "b5_fails")["consistency"])
+    assert "## Scores (by hand)" in sheet and "| 8 | 3 | 1 | 10 | 7 | 3 |" in sheet
+
+
+def test_every_sign_of_autonomy_and_the_word_by_hand(tmp_path):
+    run = s.write_chain_run(
+        tmp_path / "runs", "signs", fork="copied", fake=True, live=False, agents="off", remark="made up",
+        extra_start=True, stopped_search=True, questions_then_basis=True, invocations=2,
+    )
+    d = rm.measure(run)
+    assert [x["sign"] for x in d["autonomy"]["signs"]] == [x for x in rm.AUTONOMY_SIGNS if x != "no_command_record"]
+    assert (d["autonomy"]["autonomy_auto"], d["autonomy"]["value"]) == ("fail", "fail")
+    assert d["wall_time"]["fork_mode"] == "copied" and d["api_cost"]["fork_tokens_copied"] is True
+    assert {"field": "fork_minutes_stored", "reason": "copied_fork"} in d["empty"]
+    d = rm.measure(run, autonomy_by_hand="pass")
+    assert (d["autonomy"]["value"], d["autonomy"]["source"], d["autonomy"]["autonomy_auto"]) == ("pass", "by hand", "fail")
+    # a development run's one line and its one search line are no sign; a second line of either is
+    d = rm.measure(s.write_chain_run(tmp_path / "runs", "development", kind="development"))
+    assert d["autonomy"]["signs"] == []
+
+
+def test_the_classes_of_a_refusal():
+    assert rm.refusal_class(["the answer is not valid JSON (Expecting value)"]) == "invalid_json"
+    assert rm.refusal_class(["the answer must be one JSON object, not list"]) == "not_object"
+    assert rm.refusal_class(["$.items[0]: missing key 'x'", "$: key 'y' is not in the schema"]) == "schema"
+    assert rm.refusal_class(["$: matches none of the allowed forms"]) == "schema"
+    assert rm.refusal_class(["the check in code failed: KeyError: 'x'"]) == "check_error"
+    assert rm.refusal_class(["a made-up problem the agent's own check found"]) == "agent_check"
+    assert rm.refusal_class([]) == rm.refusal_class(None) == "unknown"
+
+
+# -- the command: its refusals and what it prints ---------------------------------------------------------------------
+
+
+def test_a_search_absent_or_unreadable_a_search_run_that_is_no_launcher_and_a_dot(tmp_path, monkeypatch, capsys):
+    runs = tmp_path / "runs"
+    # the launcher's folder holds no search folder: the search's fields are empty with no_search_folder
+    run = s.write_chain_run(runs, "no_search_inside")
+    holder = run / "search" / s.CHAIN_RUN_IDS["search"] / "search"
+    for folder in list(holder.iterdir()):
+        shutil.rmtree(folder)
+    d = rm.measure(run)
+    assert (d["hypervolume"]["value"], d["hypervolume"]["reason"]) == (None, "no_search_folder")
+    assert {"field": "front_verified_points", "reason": "no_search_folder"} in d["empty"]
+    assert d["identity"]["launcher_commits"] is None
+    # two search folders and a manifest that names neither: load_run refuses, and the reason says so
+    run = s.write_chain_run(runs, "two_searches")
+    launcher = run / "search" / s.CHAIN_RUN_IDS["search"]
+    (only,) = list((launcher / "search").iterdir())
+    shutil.copytree(only, launcher / "search" / "a_second_made_up_search")
+    manifest = json.loads((launcher / "run_manifest.json").read_text(encoding="utf-8"))
+    for entry in manifest["invocations"]:
+        entry["search_id"] = "named_by_none"
+    (launcher / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    d = rm.measure(run)
+    assert (d["hypervolume"]["value"], d["hypervolume"]["reason"]) == (None, "search_unreadable")
+    assert {"field": "pareto_front_sha256", "reason": "search_unreadable"} in d["empty"]
+    assert any(p.endswith("not read (LoadError)") for p in d["problems"])
+    # one search folder read: the launcher's commits are named beside the chain's
+    d = rm.measure(s.write_chain_run(runs, "one_search"))
+    assert d["identity"]["launcher_commits"] == [s.COMMIT] and d["hypervolume"]["reason"] is None
+    # --search-run must name a launcher's run folder
+    assert rm.main([str(run), "--out", str(tmp_path / "o1"), "--search-run", str(run / "accept")]) == 2
+    assert not (tmp_path / "o1").exists()
+    assert capsys.readouterr().out.splitlines() == [
+        "refused: --search-run names no launcher's run folder (run_manifest.json or search/)"]
+    # "." as the run folder: the files take the folder's own name
+    monkeypatch.chdir(run)
+    assert rm.main([".", "--out", str(tmp_path / "o2")]) == 0
+    assert sorted(p.name for p in (tmp_path / "o2").iterdir()) == [
+        "two_searches_consistency_sheet.md", "two_searches_measures.csv", "two_searches_measures.json"]
+
+
+def test_an_out_inside_a_run_folder_or_a_git_tree_is_refused(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    separate = s.write_run(tmp_path / "runs", "separate_launcher", agents=True)
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    for out, extra in ((run / "measures", []), (repo / "deeper" / "out", []),
+                       (separate / "out", ["--search-run", str(separate)])):
+        assert rm.main([str(run), "--out", str(out), *extra]) == 2
+        assert not out.exists()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == ["refused: --out lies inside a run folder", "refused: --out lies inside a git working tree",
+                     "refused: --out lies inside a run folder"]
+    assert rm.main([str(tmp_path / "missing"), "--out", str(tmp_path / "o")]) == 2
+
+
+def _strip(line: str, roots: list[Path]) -> str:
+    for root in roots:
+        for form in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:
+            line = line.replace(form, "")
+    return HEX64.sub("", line).replace(" sha256 ", " ")  # the word before a digest holds digits of its own
+
+
+def test_nothing_printed_holds_a_value_and_no_transcript_is_taken(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    out = tmp_path / "out"
+    assert rm.main([str(run), "--out", str(out), "--api-cost-usd", "12.34"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    names = [f"standin_chain_{x}" for x in ("measures.json", "measures.csv", "consistency_sheet.md")]
+    assert [line.split()[0] for line in lines[:3]] == ["wrote"] * 3
+    assert all(line.startswith(("wrote ", "empty ")) for line in lines)
+    for line, name in zip(lines[:3], names, strict=True):
+        path, digest = line.split()[1], line.split()[3]
+        assert Path(path) == out / name and digest == hashlib.sha256((out / name).read_bytes()).hexdigest()
+    for line in lines:  # past the paths and the digests no digit at all: no value of the made-up run
+        assert not re.search(r"\d", _strip(line, [tmp_path])), line
+    assert "empty api_cost_usd: by_hand" not in lines
+    for name in names:  # the transcripts and the command's inputs and argv hold the mark; no file written does
+        assert s.TRANSCRIPT_MARK not in (out / name).read_text(encoding="utf-8")
+    row = next(csv.DictReader((out / names[1]).read_text(encoding="utf-8").splitlines()))
+    assert list(row) == list(rm.CSV_COLUMNS) and row["api_cost_usd"] == "12.34"
+    assert all(row[name] == "" for name in rm.BY_HAND)
+    assert _load(out / names[0])["format"] == rm.FORMAT
+
+
+def test_combine_sums_the_runs_and_takes_the_costs_file(tmp_path, capsys):
+    runs, out = tmp_path / "runs", tmp_path / "measures"
+    first = s.write_chain_run(runs, "first")
+    second = s.write_chain_run(runs, "second", fork="copied", remark="made up")
+    for run in (first, second):
+        assert rm.main([str(run), "--out", str(out)]) == 0
+    costs = tmp_path / "costs.csv"
+    costs.write_text("run,api_cost_usd\nfirst,1.5\n", encoding="utf-8")
+    table = tmp_path / "table"
+    capsys.readouterr()
+    assert rm.main(["combine", str(out), "--out", str(table), "--costs", str(costs)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[1] for line in lines[:3]] == [str(table / n) for n in
+                                                       ("runs_measures.csv", "runs_agent_counts.csv", "runs_measures.json")]
+    assert lines[3:] == ["empty api_cost_usd of second: by_hand"]
+    rows = list(csv.DictReader((table / "runs_measures.csv").read_text(encoding="utf-8").splitlines()))
+    assert [(r["run_name"], r["api_cost_usd"], r["api_cost_source"]) for r in rows] == [
+        ("first", "1.5", "costs file"), ("second", "", "")]
+    counts = {r["agent"]: r for r in csv.DictReader((table / "runs_agent_counts.csv").read_text(encoding="utf-8").splitlines())}
+    one = _load(out / "first_measures.json")["agents"]
+    assert list(counts) == [*rm.AGENTS, "seven (all but the reader)", "all eight"]
+    for name in rm.AGENTS:
+        assert int(counts[name]["calls"]) == 2 * one["per_agent"][name]["calls"]
+    assert int(counts["all eight"]["first_answers_refused"]) == 2 * one["totals"]["all_eight"]["first_answers_refused"]
+    assert int(counts["seven (all but the reader)"]["tokens"]) == 2 * one["totals"]["seven"]["tokens"]
+    assert rm.main(["combine", str(out), "--out", str(tmp_path / "repo" / "t")]) == 0  # no .git there
+    (tmp_path / "repo2" / ".git").mkdir(parents=True)
+    assert rm.main(["combine", str(out), "--out", str(tmp_path / "repo2" / "t")]) == 2
+
+
+def test_it_runs_from_another_working_folder(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    out = tmp_path / "out"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    done = subprocess.run([sys.executable, "-B", str(REPO / "tools" / "paper" / "run_measures.py"), str(run), "--out",
+                           str(out)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300, check=False)
+    assert done.returncode == 0, done.stdout[-2000:]
+    assert sorted(p.name for p in out.iterdir()) == ["standin_chain_consistency_sheet.md", "standin_chain_measures.csv",
+                                                     "standin_chain_measures.json"]
+
+
+def test_the_test_folder_patterns_of_the_other_paper_tools(tmp_path):
+    assert "a_test_*" in paper_tables.TEST_RUN_PATTERNS and "a_test_*" in pack_run.TEST_RUN_PATTERNS
+    assert paper_tables._forbidden_place(tmp_path / "runs" / "a_test_1_attempt1") == "a test's run folder"
+    assert pack_run._forbidden_name("A_TEST_2") == "a test's run folder"
+    assert paper_tables._forbidden_place(tmp_path / "runs" / "a_testbed") is None
+
+
+# -- copies of the committed development runs, in run-folder layout -------------------------------------------------
+
+
+PLACES = {"acceptance.json": "accept", "review.json": "accept", "d0_record.json": "d0", "loop_result.json": "loop"}
+
+
+def dev_layout(flat: Path, dest: Path, search_flat: Path | None = None) -> Path:
+    """A committed development run's flat files in the layout of a run folder: the command record,
+    ``status.jsonl``, ``run_case_log.jsonl`` and ``level.json`` at the top (those of the search's
+    copy when given: its files hold the attempt's lines and the search's after them), each stage's
+    file under ``<stage>/<run_id>/``, and the search's files in the launcher's run folder
+    ``search/<run_id>/`` with its search folder (and an empty E1 ledger, which is not committed)."""
+    dest.mkdir(parents=True)
+    last = search_flat or flat
+    for source in (flat, last):  # a committed copy may lack its command record
+        if (source / "run_case_command.json").is_file():
+            shutil.copy2(source / "run_case_command.json", dest / "run_case_command.json")
+            break
+    for name in ("status.jsonl", "run_case_log.jsonl", "level.json"):
+        shutil.copy2(last / name, dest / name)
+    lines = [json.loads(x) for x in (dest / "status.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    ids = {x["stage"]: x["run_id"] for x in lines if isinstance(x.get("run_id"), str)}
+    for name, stage in PLACES.items():
+        if (flat / name).is_file() and stage in ids:
+            (dest / stage / ids[stage]).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(flat / name, dest / stage / ids[stage] / name)
+    if search_flat is not None:
+        launcher = dest / "search" / ids["search"]
+        launcher.mkdir(parents=True)
+        shutil.copy2(search_flat / "run_manifest.json", launcher / "run_manifest.json")
+        search_id = _load(search_flat / "paper_summary.json").get("search_id") or next(
+            e["search_id"] for e in reversed(_load(search_flat / "run_manifest.json")["invocations"]) if e.get("search_id"))
+        folder = launcher / "search" / search_id
+        folder.mkdir(parents=True)
+        for name in ("paper_summary.json", "pareto_front.json", "search.json", "a4_summary.json"):
+            if (search_flat / name).is_file():
+                shutil.copy2(search_flat / name, folder / name)
+        (folder / "evaluations.jsonl").write_text("", encoding="utf-8")
+    return dest
+
+
+def _expected_convergence(acceptance: Path) -> str:
+    lines = {x["id"]: x["passed"] for x in _load(acceptance)["blocking"]}
+    return "pass" if all(lines.get(n) is True for n in ("B1", "B2", "B5")) else "fail"
+
+
+@pytest.mark.skipif(not DEV_CHAIN.is_dir(), reason="this tree holds no committed development run")
+def test_a_copy_of_a_committed_development_chain_run(tmp_path):
+    run = dev_layout(DEV_CHAIN, tmp_path / "runs" / "dev_chain")
+    d = rm.measure(run)
+    command = _load(DEV_CHAIN / "run_case_command.json")
+    assert (d["identity"]["kind"], d["identity"]["case"], d["identity"]["commit"]) == (
+        command["kind"], command["case"], command["commit"])
+    level = _load(DEV_CHAIN / "level.json")["level"]
+    assert d["level"]["value"] == (f"L{level}" if isinstance(level, int) else level)
+    assert d["convergence"]["value"] == _expected_convergence(DEV_CHAIN / "acceptance.json")
+    record = _load(DEV_CHAIN / "d0_record.json")
+    k = d["consistency"]
+    assert k["source"] == "d0_record.json"
+    assert k["counts"]["components"] == len(record["basis_change"]["components_after"])
+    assert k["counts"]["units"] >= len(record["structure_operations"]) and k["counts"]["streams"] > 0
+    assert k["counts"]["connections"] > 0
+    copied = any(x.get("stage") == "fork" and x.get("mode") == "copied" for x in
+                 (json.loads(y) for y in (DEV_CHAIN / "status.jsonl").read_text(encoding="utf-8").splitlines() if y.strip()))
+    assert ("copied_fork" in [x["sign"] for x in d["autonomy"]["signs"]]) == (copied or bool(command.get("fork_from")))
+    assert d["front"]["verified_points"] is None and d["hypervolume"]["reason"] == "no_search_folder"
+    assert d["wall_time"]["chain_s"] is not None and d["wall_time"]["commands"] == 1
+    sheet = rm.write_measures(d, tmp_path / "out")
+    assert [p.name for p, _ in sheet] == ["dev_chain_measures.json", "dev_chain_measures.csv",
+                                          "dev_chain_consistency_sheet.md"]
+
+
+@pytest.mark.skipif(not (DEV_ORACLE.is_dir() and DEV_ORACLE_SEARCH.is_dir()),
+                    reason="this tree holds no committed development run with its search")
+def test_a_copy_of_a_committed_development_run_with_its_search(tmp_path):
+    run = dev_layout(DEV_ORACLE, tmp_path / "runs" / "dev_search", DEV_ORACLE_SEARCH)
+    d = rm.measure(run)
+    level = _load(DEV_ORACLE_SEARCH / "level.json")["level"]
+    assert d["level"]["value"] == (f"L{level}" if isinstance(level, int) else level)
+    assert d["convergence"]["value"] == _expected_convergence(DEV_ORACLE / "acceptance.json")
+    summary = DEV_ORACLE_SEARCH / "paper_summary.json"
+    assert d["identity"]["paper_summary_sha256"] == hashlib.sha256(summary.read_bytes()).hexdigest()
+    assert d["wall_time"]["commands"] == 2
+    no_record = not (DEV_ORACLE / "run_case_command.json").is_file() and not (DEV_ORACLE_SEARCH / "run_case_command.json").is_file()
+    assert ("no_command_record" in [x["sign"] for x in d["autonomy"]["signs"]]) == no_record
+    assert not {"live_llm_not_on", "agents_not_on"} & {x["sign"] for x in d["autonomy"]["signs"]} or not no_record
+    if d["front"]["not_shown"] is False and (DEV_ORACLE_SEARCH / "pareto_front.json").is_file():
+        points = _load(DEV_ORACLE_SEARCH / "pareto_front.json")["points"]
+        assert d["front"]["verified_points"] == sum(1 for p in points if p.get("verified") is True)
+    assert d["front"]["verification"] == (_load(summary).get("front") or {}).get("verification")
+    # the run's frame file is not committed: no hypervolume, and a reason
+    assert d["hypervolume"]["value"] is None and d["hypervolume"]["reason"] == "no_frame_in_run_folder"
+    assert d["hypervolume"]["final_hv_search_rows"] == _load(summary).get("final_hv")
