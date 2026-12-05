@@ -1,0 +1,46 @@
+{
+  "solved": true,
+  "rounds": 1,
+  "stop_reason": null,
+  "unsolved": null,
+  "active_pair": [
+    "purity",
+    "reflux_ratio"
+  ],
+  "calls_used": 3,
+  "call_ids": [
+    "20261205T024745Z-a65539",
+    "20261205T024816Z-caf28f",
+    "20261205T024944Z-bbbe34"
+  ],
+  "call_limit": {
+    "limit": 40,
+    "form": 41,
+    "fill_calls": 2,
+    "parts": 3,
+    "calls_per_part": 13,
+    "cap": 40
+  },
+  "seconds": 161.531,
+  "free_rounds": "on",
+  "book": "closed",
+  "inputs": {
+    "d0": {
+      "run_id": "20261205T024642Z-8b2b61",
+      "sha256": "eae191175cdc298dbc1109ff4eb02c3cc4bb8a80f875831abad152ac05035986",
+      "driver_sha256": "663a1e522833532027447da1bbfb2be7e07a8977ddcfa4df688a7be31db28d51"
+    },
+    "fork": {
+      "fork_input_sha256": "d7ae7d36ff4e0002628b1b0b1bfecabccaf8f63b9da0cb7d49d41ced0906b1b2",
+      "script_sha256": "4f34bc234ad72567e3cc379d143b0b449616a73c71ea4870f2101c3c209fe16c",
+      "step7_sha256": "825e7bc59288ecbcf2dda3e10f740ca3f98e705635eee2a070a5c1a2dd1a144d",
+      "step9_sha256": "ac4e0d98c77fed6c84620e876fe8ea9a1089451bc4b2ed8ac4a877b7e85f3d5a"
+    },
+    "answers_sha256": "a5df08005e243d1455eddd90a825633c5c4287d34c6101dae31fbf6d0fd7187f",
+    "image_sha256": "aa384c572fa7c4d5811529ddfae41d32550133ad9e8c32213f358632f58608d9",
+    "reactions_sha256": null,
+    "workbook_sha256": "89c11928e9f055478731e994df475b0b60a61788ef41cdbb8e10c15b87ea643a"
+  },
+  "answers_unused": [],
+  "beds_off_band": {}
+}
