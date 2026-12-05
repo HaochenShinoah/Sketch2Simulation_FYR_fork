@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 2 (item 1 done; 3 hints so far) · 2026-12-05 20:19:26 +00:00
+State: Reading 3 · commit 61ca97de · on item 3 (items 1–2 done; 4 hints so far) · 2026-12-05 20:19:40 +00:00
 
 # Prompt reading, machine C
 
@@ -695,6 +695,24 @@ Looked at, not counted:
 - "take about twice that minimum" is computed from each drawing's own purity and volatility; "A reactor replaced by beds must have exactly one product stream in the graph." is a property of plug-flow beds; "for example a reaction product that the reactions list omits" is a general example.
 
 Verdict: 3 hints
+
+### Reading 3, item 2. sketch2sim\optim\spec_loop\instructions\builder.md (changed since the last reading)
+
+Last commit that changed it: e7c6b814
+
+Read whole (51 lines).
+
+Hint 2.1 (layout, weak)
+- Quote: "The start goals are your own estimates, with the reason in `reason`; a purity goal is the user sheet's purity." With, in "How to choose": "A column that does not converge: start it on an easy pair of specifications, then move to the pair that holds the product's purity."
+- Why: every column's purity goal is the sheet's one product purity. That fits cs4, whose one column (T-101) makes the product (benzene overhead) at the sheet's purity. A drawing with a second column, or a column whose split is not the product (a stabilizer, a recycle or by-product column), is given the product's purity for a split that needs another goal. Same layout assumption as hint 1.3, judged here on its own.
+- General wording: "a purity goal is the purity that the sheet sets for the product stream of that column; where the sheet sets none for it, the goal is your own estimate with its reason." and "... then move to the pair that holds the purity of that column's product."
+
+Looked at, not counted:
+- The order in which loops close: "Then each recycle closes in a part of its own: the loops without a column first, the loops through a column after the column's final pair." It fits cs4's two loops (the gas loop without a column, the toluene loop through T-101), but it is a general build order with no value.
+- The example start pair `reflux_ratio+distillate_rate`, the fallback order of final pairs "(purity with the distillate rate after purity with the reflux ratio)", the ramp of the purity goal in halved steps and `condenser_temperature_C` "for a partial condenser only" are general column practice with no value.
+- The order of sources ("Prefer the user sheet, then a kept drawing value, then a default row; estimate only what none of them gives."), the steps `reaction`, `column`, `recycle` named as what code offers, the bed report (volume, outlet temperature, conversion, target) and "Do not chase a solved number of a published design" carry no value.
+
+Verdict: 1 hint
 
 ### Reading 3: Not read
 
