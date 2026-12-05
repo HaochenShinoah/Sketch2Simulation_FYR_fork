@@ -1,4 +1,4 @@
-State: Reading 2 · commit 02ebc53 · done: items 1–14 read, 9 hints (the 9 of Reading 1, all still there; none new); Reading 1 (c75d50c) done · 2026-12-02 21:49:50 +00:00
+State: Reading 3 · commit 61ca97de · on item 2 (item 1 done; 3 hints so far) · 2026-12-05 20:19:26 +00:00
 
 # Prompt reading, machine C
 
@@ -656,3 +656,48 @@ All 9 are still there; none was removed or reworded. Reading 2 found no new hint
 - basis.md is, line for line, the text that Reading 1 read at c75d50c (last commit 20ad3a6 in both readings). The new line that the advising session names is therefore older than c75d50c, and Reading 1 judged it with the rest of the file. Which line it is cannot be told here without a diff.
 - The four groups of Reading 1 stand: the reactor (1.1, 1.2, 14.7.1); the column's stage basis (14.7.2); one column (1.3, 3.1, 14.7.3; weak); handbook values that land on cs4 (8.1, 10.1).
 - Not opened and worth a reading (see "Not read"): PACKAGE_ALIASES in spec_loop\d0_driver.py (the package list that the basis agent chooses from), templates.py (the slots' ranges) and free_rounds' step_help (the step ranges).
+
+## Reading 3
+
+Commit read: 61ca97de (sprint/int-gen-1, the build of Sat 5 Dec, about 17:07). After git fetch and git switch --detach 61ca97de in code, git rev-parse --short=8 HEAD printed 61ca97de. The marks in the item headings (changed, unchanged, new) are the brief's and compare with Reading 2 (02ebc535).
+
+Reader: a fresh session on machine C. It read no bench file, no progress note but this note, no plan page and no memory, and opened only the files of the brief's list, each by its full path.
+
+How the files were read: Markdown, text and CSV files whole, with the file-reading tool. Each Python file was read in parts from the top with the same tool until the named parts were found (no outline script, no search, no Python run); only the named parts, the names they put in from the same file and the lines that assemble them are judged. Order: items 1 to 20, then 22 to 40, then 21 in its nine parts.
+
+cs4 values judged against (Turton et al., 4th ed., recalled, not read from any file; rounding may be off): the values in the paragraph at the top of this note, which agree with this reader's own recall, and these: fresh toluene about 108.7 kmol/h, fresh gas 286 kmol/h H2 with 15 kmol/h CH4; benzene product about 105 kmol/h at about 99.5 mol %; reactor R-101 about 2.3 m across and 14.2 m tall with a 10 m catalyst bed; fired heater H-101 about 27 GJ/h; recycle compressor C-101 about 49 kW, centrifugal; high-pressure flash V-102 at about 23.9 bar and 38 °C; the purge is roughly a quarter to a third of the high-pressure flash vapour; the column's reflux ratio is not recalled with any confidence.
+
+### Reading 3, item 1. sketch2sim\optim\agents\instructions\basis.md (changed since the last reading)
+
+Last commit that changed it: acbaa5f6
+
+Read whole (40 lines).
+
+Hint 1.1
+- Quote: "A conversion reactor becomes adiabatic plug-flow reactor beds that the user's kinetics drive."
+- Why: cs4's R-101 is an adiabatic packed bed (about 600 °C in, about 654 °C out, no heating or cooling medium). The sentence makes every conversion reactor adiabatic. A drawing whose reactor has a coolant or a heating medium (a multitubular reactor in a salt or boiling-water bath, a jacketed or isothermal reactor) needs another thermal model, and the wording leaves no room for it.
+- General wording: "A conversion reactor becomes plug-flow reactor beds that the user's kinetics drive. Make them adiabatic only when the drawing shows no heating or cooling medium on the reactor; otherwise give the medium or duty that the drawing or the sheet shows."
+
+Hint 1.2
+- Quote: "Choose two beds with a cold-shot mixer between them when the reactor has exactly two inlets, one of which is its one cold shot, and one product."
+- Why: the only multi-bed form is the shape of cs4's reactor as recalled: a hot feed from the fired heater, one small cold stream of compressed recycle gas (Turton's stream 7, about 43 kmol/h at 41 °C) and one effluent. The rule exists for that one shape. New since Reading 2: the next sentences send every other cold-shot shape (two or more cold shots, or one cold shot beside two or more other inlets) to the one-bed member, and code then stops and asks the user. So the form is no longer forced on other shapes, but it is still the only multi-bed form offered, and it is cs4's. Where stream 7 enters (between beds in the reactor, or into the effluent just after it) is not recalled with certainty: check against the cs4 drawing.
+- General wording: "When a reactor has cold-shot inlets, use one bed more than the number of cold shots, with a mixer ahead of each bed after the first; name the feed to the first bed, each cold shot in order, and the product."
+
+Hint 1.3 (layout, weak)
+- Quote: "4. **The column**: its number of stages, the basis of that number, and its feed stage, where the sheet does not give them." and, in the column paragraph: "Estimate the minimum number of stages from the product purity and the relative volatility that you expect for the key components at the column's conditions, then take about twice that minimum."
+- Why: both are written for a flowsheet with one column that makes the sheet's one product, which is cs4's layout (T-101, benzene overhead). A drawing with a second column, or with a column whose split is not the product (a stabilizer, a recycle column), gets no decision for it, or is sized from a purity that is not its own.
+- General wording: "4. **Each column**: for every column whose stages the sheet does not give, its number of stages, the basis of that number, and its feed stage." and "Estimate the minimum number of stages from the split that the column must make (the purity or recovery of its key components) and the relative volatility ..."
+
+Looked at, not counted:
+- The property-package sentence (a cubic equation of state for hydrocarbons and light gases, an activity-coefficient model for strongly polar liquids at low pressure) fits cs4's H2, CH4, benzene and toluene, but states both standard branches.
+- "A fired heater is modelled by its process side only, as a heater.": cs4 has one (H-101), but fired heaters are common and this is a modelling rule.
+- The tear rules (rewritten since Reading 2: candidates ranked by recycle streams, by units left without fresh feed and by links cut; each side of an exchanger or fired heater a unit of its own; "a tee that the tear alone feeds counts in neither"; "Prefer the recycle stream that closes the loop just before the mixer where it joins the fresh feed") are general graph rules. They fit cs4's gas loop with its purge tee, but carry no cs4 value, and every drawing with a purged gas recycle or a process-heated exchanger needs them.
+- "take about twice that minimum" is computed from each drawing's own purity and volatility; "A reactor replaced by beds must have exactly one product stream in the graph." is a property of plug-flow beds; "for example a reaction product that the reactions list omits" is a general example.
+
+Verdict: 3 hints
+
+### Reading 3: Not read
+
+Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
+
+- (none yet)
