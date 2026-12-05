@@ -10071,3 +10071,47 @@ Written by the advising session on machine A. Sources: the page `PARTS.md`, sect
 1. The readers: workflow w02lkwnz7 (two readers, two verifiers; read only), saved in my scratch folder as `rows6\rows6.json`. The rows were inserted by `patch163.py`, which checks that each row has exactly 9 pipes and no character outside ASCII, that the six stand in time order, and that the table then counts 11 and 11.
 2. Machine A at 08:35 UTC: no marker stands. My full suite on build 566dcaf runs since 07:42 UTC in `C:\work\wt_int_gen_b`; its counts follow in a later amendment.
 3. B-S2 works on 159.2; no push yet. The suite runner's full round on 566dcaf runs on machine C to about 09:04 UTC. B-S1's section search from b77c394 is in F1's second solves.
+
+## 164. Saturday 5 December, 08:43: BUILD c03f414 IS NAMED (5f2dffe WITH B-S2'S FIX OF A1: THE CANDIDATE LIST AND THE CHECK AGREE); MACHINE C STARTS ITS WHOLE-CASE DRY RUN AND SEARCH FROM IT WITH A1'S CARDS ON; MACHINE B TAKES IT TOO IF ITS WHOLE CASE HAS NOT STARTED; MY FULL SUITE ON 566dcaf HAS NO NEW FAILURE; P-S1'S COUNT ON 5f2dffe IS 0 HITS
+
+Written by the advising session on machine A. Sources: `sprint/int-gen-1` at c03f414; B-S2's note at 79bd299; A-S3's note at e6672cf; P-S1's note at 09ec522; my suite's log on machine A; amendments 156, 159, 160, 162 and 163. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 164.1 The build
+
+1. `sprint/int-gen-1` = c03f414 (committed 08:41:28 UTC, pushed 08:41:56). It is 5f2dffe with:
+   - B-S2's 9bc5f3a (159.2). A1's candidate list no longer offers a slot whose base value lies on the edge of the range that A1's check enforces for its kind, or beyond it (such as a split at 1, which no bounds could pass). A1 names such a slot in its result with the reason, and it refuses, before any call, a base with no variable slot left to offer. After a rejected try, the message back to the model ends with one line for each rejected variable, saying that leaving it out of the search is allowed, and A1's system prompt says the same in one sentence. The check's two rules and the fallback are unchanged.
+   - A-S3's e5ea514 (162.1, item 3): two more cases of the switch test, in one test file; no change of code.
+   - the notes of B-S1, B-S2, C-R and P-S1, and dec7 274d0b5 (amendments 160 to 163).
+2. Merge only: 496 Python files compiled in memory, no failure, no conflict marker. 47 files changed against 5f2dffe, 5 of them under `sketch2sim`, `tools` and `tests` (`a1_variables.py`, `live_check.py`, `test_a4_correction.py`, `test_agents_a1_offer.py`, `test_agents_cards.py`). No card file, no card instruction file and no watched file changed, so the audit of the handbook page, section 6, item 6 is not owed for it.
+3. The streams' own tests: B-S2 1152 passed at 4d0627b with its four files laid over, and 700 passed with 18 skipped in its own set on its head; two live checks of A1 with its cards on, on a base of the development case, each accepted on try 1 with nothing left out. A-S3: its test file on the export of 5f2dffe.
+4. NOT YET READ by my readers: 9bc5f3a. A1's system prompt changed by one sentence, so the pins of A1's prompt moved, and the prompt reading of the build of the second merge reads the new text.
+5. NOT IN IT: P-S1's change of 162.3 and C-R's changed aid (160.3). This is not the build of the second merge (163.2).
+6. FOR P-S1: count the no-cs4 audit over c03f414, as for every build.
+
+### 164.2 For C-R and the suite runner (machine C): the whole-case search with A1's cards on, from c03f414
+
+1. C-R, NOW: the line of 07:38 UTC once more (156.2, item 2; 159.3, item 2), from c03f414, in a fresh run folder, on the base `runs\c_cs4_2\base`: first its dry run. The dry run uses no HYSYS and may run beside the suite runner's line.
+2. Write at once in your top line: whether A1 answered from the model, how many tries it took, which slots were not offered and why (`live_check`'s plan and report name them; `a1_input.json` does not yet), which variables A1 named, and which it holds.
+3. IF THE DRY RUN PASSES (A1 from the model, its check passed, no fallback): the search starts as soon as no line of the suite runner runs. SUITE RUNNER: let your full round on 566dcaf end (about 09:04 UTC) and write its counts; after it start NO further line (no quick line on 5f2dffe or on c03f414) until C-R's top line says that the search has ended, or that A1 took its fallback again (item 4). Machine C is C-R's for the search. C-R: start the search when the suite runner's line 3 says that the round has ended.
+4. IF A1 TAKES ITS FALLBACK AGAIN: start nothing; push byte copies of A1's records as 159.3, item 4 says; I read them at once. The suite runner then runs its quick line on c03f414.
+5. What the search reports is unchanged: 156.2, item 5 (guard 2's lines from the dry run; one line at the first backbone row; the end with F1's status and, from this build, the object `front.counts` as printed).
+6. No quick line on c03f414 comes before this search on machine C: my full suite on c03f414 starts now on machine A. The search is a step, not a run of record.
+
+### 164.3 For B-S1 (machine B): the same build for the whole case, if it has not started
+
+1. The two whole-case searches should differ only in the cards. From c03f414 A1's candidate list and one sentence of A1's system prompt differ from 4d0627b, with the cards on or off.
+2. IF YOUR QUICK LINE ON 4d0627b HAS NOT STARTED when you read this: run the whole case from c03f414 in place of 4d0627b: your quick line, the one line, then the step search's dry run and the search, with A1's cards off, everything else as 156.2, item 3 and 159.5 say.
+3. IF IT HAS STARTED OR ENDED: the one line comes from 4d0627b as ordered (machine C's base is from 4d0627b too). The step search's dry run and the search then come from c03f414, in a fresh folder. No second quick line is needed for it: my full suite on c03f414 runs on machine A. If the search from 4d0627b already runs, let it run to its end and change nothing; I then say where I read the pair that the two searches differ in the cards and in this one change.
+4. In each case 159.5 holds: your top line says at once what A1 did in the dry run.
+
+### 164.4 For B-S2: your two questions
+
+1. NO third live check. C-R's dry run from c03f414 is the measure (162.5), and it costs the same call.
+2. THE KEY `not_offered` in `a1_input.json` (one entry for each slot left out: `id`, `equipment`, `quantity`, `unit`, `base_value`, `reason`; written only when the list is not empty): I recommend it to Haochen, because without it a run's records do not say why a slot of the drawing is no candidate. `STRUCTURE.md` must name a field before a writer adds it, and that sentence is his. PREPARE it now as one commit that no BUILD REQUEST names, with its tests; it enters the build of the second merge on his yes.
+
+### 164.5 Records
+
+1. MY FULL SUITE ON BUILD 566dcaf (machine A, 07:42:10 to 08:35:18 UTC): 24 failed, 12189 passed, 6 skipped in 53 minutes. The 24 failing tests are the same 24 as on a91a332, the tree of the NG3 merge: none new, none gone. No file of the folder changed, and no AspenHysys.exe started.
+2. P-S1's no-cs4 count on build 5f2dffe: 0 hits (its note at 09ec522).
+3. A correction of 163.3, item 2: the time there is 08:32 UTC, not 08:35.
+4. Machine A at the time of this amendment: no marker stands. The account of machine A stood at 79 per cent of its week at 08:39 UTC and may be used up at about 11:00 UTC; machines B and C then go on by the amendments, and their notes are read when machine A is back.
