@@ -103,6 +103,8 @@ def test_one_table_per_case_and_the_command_line(tmp_path, capsys):
     text = ri.markdown(rows)
     assert text.count("## Case `") == 2 and "## Case `other`" in text and f"## Case `{s.CASE}`" in text
     assert "fail (lines 2)" in text
+    # amendment 140 (140.1, item 5; 140.2, item 7): the index says that rows may lie on different bases and sheets
+    assert "two different accepted bases" in text and "from version 3 of the sheets on" in text
     listing = tmp_path / "runs.txt"
     listing.write_text(f"# the tries\n{a}\n{b}\n", encoding="utf-8")
     out = tmp_path / "index" / "results_index.md"

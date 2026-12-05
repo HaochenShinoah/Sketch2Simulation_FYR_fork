@@ -38,6 +38,12 @@ A launcher run that starts from an accepted base (the bench's runs from D1's run
 evidence of L0 to L2; its level is marked ``*`` (the search levels only). A random or
 Latin-hypercube run is a comparison arm and has no phases: its level is ``-``. When a
 ``level.json`` and the evidence read here disagree, a note says so.
+
+Below the tables a fixed paragraph says that rows of different chain runs are searches on
+different bases (two chain runs from the same inputs gave two different accepted bases,
+amendment 140, 140.1, item 5) and that from version 3 of the sheets the whole case's OpEx
+prices one more feed (140.2, item 7; 46.5, item 4): the index shows neither the base nor
+the version of a row.
 """
 
 from __future__ import annotations
@@ -398,6 +404,13 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
     lines += [
         "Levels: RULES.md section 2.1. `*`: the search levels only (a launcher run from an "
         "accepted base has no evidence of L0 to L2). `-`: a comparison arm, which has no phases.",
+        "",
+        "Bases and sheets (amendment 140): each run searched the base that its own chain run made, and two "
+        "chain runs from the same inputs gave two different accepted bases (140.1, item 5), so rows of "
+        "different chain runs are searches on different bases; from version 3 of the sheets on, the whole "
+        "case's OpEx prices one feed that version 1 left out (140.2, item 7; 46.5, item 4), so runs on the "
+        "two versions do not share one OpEx. The index shows neither the base nor the version of a row; a "
+        "table that sets such rows side by side says so.",
         "",
     ]
     return "\n".join(lines)

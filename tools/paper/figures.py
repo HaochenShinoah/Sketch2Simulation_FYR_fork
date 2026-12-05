@@ -34,6 +34,12 @@ only read; ``--out`` must lie outside them.
    tries and fallbacks per run, with which agents acted from the model and A4's
    fallbacks and errors at triggers other than the crash.
 
+Runs set side by side (the curves of item 1, the fronts and bars of several runs) may be
+searches on different bases, since two chain runs from the same inputs give two different
+accepted bases (amendment 140, 140.1, item 5), and on different versions of the sheets,
+whose OpEx of the whole case differs by one feed (140.2, item 7; 46.5, item 4). The figures
+show neither; a caption of the paper that sets such runs side by side says so.
+
 Every label that shows capital cost says "CapEx, study estimate" (amendment 1). The
 colors are the first three categorical slots of the reference palette of the
 ``dataviz`` guidance (light mode), with ink and gridlines from the same palette.
