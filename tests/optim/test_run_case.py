@@ -54,7 +54,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "2100",  # above 2040, the least deadline through search (22.4, item 13; 100.2, item 2; 179.8, item 5)
+            "--deadline-min", "2200",  # above 2160, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -342,7 +342,7 @@ def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
         (("--stop-after", "basis"), 150.0),
         (("--stop-after", "d0"), 205.0),
         (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
-        (("--stop-after", "search"), 2040.0),  # the search's cap of 1665 (amendment 100, 100.2, item 2; 179.8, item 5)
+        (("--stop-after", "search"), 2160.0),  # the search's cap of 1785 (amendment 100, 100.2, item 2; 181.2, item 11)
     ],
 )
 def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
@@ -389,7 +389,7 @@ def test_basis_the_reviewer_and_a_live_search_get_the_client_limit_from_the_harn
     assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "audit"}
     assert set(limits.values()) == {"3600"}
     assert asked[:2] == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
-    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1665 * 60  # the search stage's cap
+    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1785 * 60  # the search stage's cap
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
     assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0), ("search", "*", 777.0)]
 
@@ -3016,9 +3016,9 @@ def _attempt(tmp_path, stages=None, **kwargs) -> Setup:
     return setup
 
 
-def _search_only(setup: Setup, *extra: str, deadline_min: str = "1680") -> int:
-    """A test's --search-only line, at --deadline-min 1680 unless ``deadline_min`` gives
-    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1680 alone; 179.8, item 5)."""
+def _search_only(setup: Setup, *extra: str, deadline_min: str = "1800") -> int:
+    """A test's --search-only line, at --deadline-min 1800 unless ``deadline_min`` gives
+    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1800 alone; 181.2, item 11)."""
     argv = setup.argv("--search-only", *extra, kind="test")
     argv[argv.index("--deadline-min") + 1] = deadline_min
     return run_case.main(argv, hooks=setup.hooks)
@@ -3048,30 +3048,31 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 
 
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
-    """A development attempt's search line, which takes any deadline (a test's takes 1680
-    alone: amendment 117, 117.6, item 2 (c); 179.8, item 5): at 1800, above the stage's cap of
-    1665, its search gets more than 1784, so the cap does not cut it (179.8, item 8 (2))."""
+    """A development attempt's search line, which takes any deadline (a test's takes 1800
+    alone: amendment 117, 117.6, item 2 (c); 181.2, item 11): at 1900, above the stage's cap of
+    1785 and the reserve, its search gets more than 1884, so the cap does not cut it (179.8,
+    item 8 (2); 184.1, item 6 (5))."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
     argv = setup.argv("--search-only")
+    argv[argv.index("--deadline-min") + 1] = "1900"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert float(search[search.index("--deadline-min") + 1]) > 1884  # not cut to the stage's 1785
+
+
+def test_a_tests_search_line_at_1800_gives_its_search_the_stages_1785(tmp_path):
+    """Amendment 100, 100.2, item 2 (Haochen's word on the set of 98.5, item 1), with the numbers
+    of amendment 181, 181.2, item 11: the search stage's cap is 1785 and a test's search line
+    takes --deadline-min 1800, so that its search gets the cap's 1785 after the audit's reserve
+    of 15, and the audit its own 15."""
+    assert run_case.STAGE_CAP_MIN["search"] == 1785.0 and run_case.RESERVE_MIN == 15.0
+    setup = _attempt(tmp_path)
+    argv = setup.argv("--search-only", kind="test")
     argv[argv.index("--deadline-min") + 1] = "1800"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert float(search[search.index("--deadline-min") + 1]) > 1784  # not cut to the stage's 1665
-
-
-def test_a_tests_search_line_at_1680_gives_its_search_the_stages_1665(tmp_path):
-    """Amendment 100, 100.2, item 2 (Haochen's word on the set of 98.5, item 1), with the numbers
-    of amendment 179, 179.8, item 5: the search stage's cap is 1665 and a test's search line
-    takes --deadline-min 1680, so that its search gets the cap's 1665 after the audit's reserve
-    of 15, and the audit its own 15."""
-    assert run_case.STAGE_CAP_MIN["search"] == 1665.0 and run_case.RESERVE_MIN == 15.0
-    setup = _attempt(tmp_path)
-    argv = setup.argv("--search-only", kind="test")
-    argv[argv.index("--deadline-min") + 1] = "1680"
-    assert run_case.main(argv, hooks=setup.hooks) == 0
-    search = setup.argv_of("search")
-    assert 1664.0 < float(search[search.index("--deadline-min") + 1]) <= 1665.0
+    assert 1784.0 < float(search[search.index("--deadline-min") + 1]) <= 1785.0
     assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]  # the audit after the search
 
 
@@ -3087,7 +3088,7 @@ def test_every_search_carries_the_limit_of_one_evaluation_beside_the_plateau_pai
         setup = Setup(tmp_path)
         assert setup.main("--stop-after", "search", "--solve-budget", "7") == 0
         search = setup.argv_of("search")
-        assert search[search.index("--deadline-min") + 1] == "1665"  # a rehearsal's search: the stage's cap
+        assert search[search.index("--deadline-min") + 1] == "1785"  # a rehearsal's search: the stage's cap
     s = setup.argv_of("search")
     assert [s[i + 1] for i, flag in enumerate(s) if flag == "--optimizer"] == ["stopping.hv_window=1000", "eval_timeout_s=120"]
     assert max(i for i, flag in enumerate(s) if flag == "--optimizer") < s.index("--solve-budget")
@@ -3122,6 +3123,35 @@ def test_a_tests_search_line_carries_a4s_caps(tmp_path):
     assert others and not any(_a4_caps(setup.argv_of(child)) for child in others)
 
 
+RESTART_FLAGS = ("--restart-limit", "--restart-wait-step-s")
+
+
+def _restart_flags(line: list[str]) -> list[str]:
+    """The restart flags in a child's line, each with its value, in their order."""
+    return [item for i, flag in enumerate(line) if flag in RESTART_FLAGS for item in line[i : i + 2]]
+
+
+def test_a_tests_search_line_carries_the_restart_pair(tmp_path):
+    """Amendment 180, 180.5, item 4 (180.3, items 3 and 4): the chain's line of a test's search
+    child carries the restart limit and the wait step of SEARCH_RESTART once, after the fixed
+    flags and A4's caps; no other child's line carries them; a development line's search
+    child carries neither and runs at the session's defaults."""
+    assert run_case.SEARCH_RESTART == ("--restart-limit", "42", "--restart-wait-step-s", "30")
+    assert (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S) == (42, 30.0)
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    assert setup.main(kind="test") == 0
+    s = setup.argv_of("search")
+    assert _restart_flags(s) == list(run_case.SEARCH_RESTART)
+    assert s.index("--restart-limit") > s.index("--a4-wall-cap-s") > max(i for i, flag in enumerate(s) if flag == "--optimizer")
+    others = {c["child"] for c in setup.children()} - {"search"}
+    assert others and not any(_restart_flags(setup.argv_of(child)) for child in others)
+    assert run_case.search_restart(run_case.parse(setup.argv(kind="test"))) == (42, 30.0)
+    assert run_case.search_restart(run_case.parse(setup.argv())) is None
+    development = run_case.child_command(run_case.parse(setup.argv()), "search", 10.0, tmp_path / "d")
+    assert not _restart_flags(development)
+
+
 def test_a_tests_search_only_line_and_its_stop_record_carry_the_a4_caps(tmp_path):
     """130.3, item 2: a test's --search-only command gives its search child the caps too,
     before the profile's flags, and a search that stops keeps that line in its stop record."""
@@ -3131,6 +3161,8 @@ def test_a_tests_search_only_line_and_its_stop_record_carry_the_a4_caps(tmp_path
     assert _a4_caps(s) == list(run_case.TEST_A4_CAPS)
     assert s.index("--a4-wall-cap-s") < s.index("--solve-budget")
     assert _a4_caps(setup.json("stop_record.json")["command"]) == list(run_case.TEST_A4_CAPS)
+    assert _restart_flags(s) == list(run_case.SEARCH_RESTART)  # 180.5, item 4
+    assert _restart_flags(setup.json("stop_record.json")["command"]) == list(run_case.SEARCH_RESTART)
 
 
 def test_a_retry_of_a_tests_stopped_search_carries_the_a4_caps(tmp_path):
@@ -3147,6 +3179,7 @@ def test_a_retry_of_a_tests_stopped_search_carries_the_a4_caps(tmp_path):
     assert _search_only(setup) == 0
     assert (setup.run / "search_stopped_1" / run_case.SEARCH_RECORD).is_file()  # a retry
     assert _a4_caps(setup.argv_of("search")) == list(run_case.TEST_A4_CAPS)
+    assert _restart_flags(setup.argv_of("search")) == list(run_case.SEARCH_RESTART)  # 180.5, item 4
 
 
 @pytest.mark.parametrize("how", ["agents off", "agents on", "search only"])
@@ -3154,7 +3187,8 @@ def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
     """130.3, item 2: on any case but a test A4 keeps its own cap (6 calls per run): the
     search line of a development case carries neither flag, in a rehearsal (--stop-after
     search) with its agents off (no A4 observer: the launcher would refuse the caps) or on,
-    and on a --search-only command after a development attempt."""
+    and on a --search-only command after a development attempt; nor does it carry the restart
+    pair (180.5, item 4; 184.1, item 8 (a))."""
     setup = Setup(tmp_path)
     if how == "search only":
         assert setup.main() == 0
@@ -3165,6 +3199,7 @@ def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
         assert setup.main("--stop-after", "search", agents=(how == "agents on")) == 0
     s = setup.argv_of("search")
     assert _a4_caps(s) == [] and s[s.index("--agents") + 1] == ("on" if how == "agents on" else "off")
+    assert not _restart_flags(s)
 
 
 @pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
@@ -3275,7 +3310,7 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
             setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
     elif how == "figures":
 
-        def figures(eval_timeout_s, timeout_s):
+        def figures(eval_timeout_s, timeout_s, restart=None):
             raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
 
         setup.hooks.verify_wait_s, setup.hooks.launcher_reader = None, figures
@@ -3584,7 +3619,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2100.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2200.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -3686,7 +3721,7 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
     assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
-    assert search["limit"] == 1680.0 and 1664.0 < search["given"] <= 1665.0  # a test's search line (117.6, item 2 (c))
+    assert search["limit"] == 1800.0 and 1784.0 < search["given"] <= 1785.0  # a test's search line (117.6, item 2 (c))
 
 
 # ---------------------------------------------------------------- amendment 26, 26.8: B-S1's loader at stage checks
@@ -4071,6 +4106,7 @@ def test_without_cards_and_without_a_sheet_each_child_line_of_a_test_is_the_one_
             "--marker", marker, "--stream", "C-R", "--agents", "on", "--live-llm",
             "--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120",
             "--a4-max-calls", "30", "--a4-wall-cap-s", "1000",
+            "--restart-limit", "42", "--restart-wait-step-s", "30",
         ],
         "audit": [py, str(helpers.ROOT / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run],
         "audit_open_book": [py, str(helpers.ROOT / "tools" / "paper" / "audit_open_book.py"), "--run-folder", run],
@@ -4308,22 +4344,45 @@ def test_the_searchs_wait_rests_on_the_launchers_figures(tmp_path):
     """117.6, item 2 (a): without a stand-in wait the chain asks for the launcher's figures,
     at the fixed limit of one evaluation (120 s) and within at most the cap of checks, and
     waits WATCH_F1_MIN plus the overrun beyond the search's deadline (made-up figures of 0.05
-    and 0.025 min here: 4.5 s); the log names the figures and their source."""
+    and 0.025 min here: 4.5 s); the log names the figures and their source. A test's line
+    passes the restart pair, and the figures are asked at it (180.5, item 4)."""
     asked = []
 
-    def figures(eval_timeout_s, timeout_s):
-        asked.append((eval_timeout_s, timeout_s))
-        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        asked.append((eval_timeout_s, timeout_s, restart))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [42, 30.0, 120.0]}
 
     setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
     assert _search_only(setup) == 0
     assert len(asked) == 1 and asked[0][0] == 120.0 and 0.0 < asked[0][1] <= run_case.STAGE_CAP_MIN["checks"] * 60.0
+    assert asked[0][2] == (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S)
     wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
     assert wait["verify_s"] == pytest.approx(4.5) and (wait["watch_f1_min"], wait["overrun_min"]) == (0.05, 0.025)
-    assert wait["eval_timeout_s"] == 120.0 and wait["restart"] == [3, 0.0, 120.0] and "run_search.py" in wait["source"]
+    assert wait["eval_timeout_s"] == 120.0 and wait["restart"] == [42, 30.0, 120.0] and "run_search.py" in wait["source"]
+    assert "SEARCH_RESTART" in wait["source"]
     search = [line for line in setup.status() if line["stage"] == "search"][-1]
     assert search["verify_wait_s"] == pytest.approx(4.5)
     assert search["deadline_s"] == pytest.approx(wait["deadline_s"] + 4.5 + 0.5, abs=1e-3)
+
+
+def test_a_development_searchs_wait_is_asked_at_the_sessions_defaults(tmp_path):
+    """180.5, item 4 (amendment 184, 184.1, item 8 (b)): a development command with
+    --stop-after search passes no restart flag to its search, so the chain asks the launcher's
+    figures once with restart=None, and the search_wait entry's source names the session's
+    defaults and not SEARCH_RESTART."""
+    asked = []
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        asked.append((eval_timeout_s, timeout_s, restart))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = Setup(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    assert setup.main("--stop-after", "search") == 0
+    assert len(asked) == 1 and asked[0][0] == 120.0 and asked[0][2] is None
+    assert not _restart_flags(setup.argv_of("search"))
+    wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
+    assert wait["restart"] == [3, 0.0, 120.0] and wait["verify_s"] == pytest.approx(4.5)
+    assert "session_restart_defaults" in wait["source"] and "SEARCH_RESTART" not in wait["source"]
 
 
 def _search_events(setup: Setup) -> list[dict]:
@@ -4341,7 +4400,7 @@ def test_the_launchers_figures_are_read_before_the_search_stages_marker_check_an
     the stage ran."""
     seen: list[list[dict]] = []
 
-    def figures(eval_timeout_s, timeout_s):
+    def figures(eval_timeout_s, timeout_s, restart=None):
         seen.append(_search_events(setup))
         return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
 
@@ -4351,7 +4410,7 @@ def test_the_launchers_figures_are_read_before_the_search_stages_marker_check_an
     after = _search_events(setup)
     assert [e["when"] for e in after if e["event"] == "census" and e["stage"] == "search"] == ["before", "after"]
 
-    def fails(eval_timeout_s, timeout_s):
+    def fails(eval_timeout_s, timeout_s, restart=None):
         raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
 
     failing = _attempt(tmp_path / "fails", verify_wait_s=None, launcher_reader=fails)
@@ -4370,7 +4429,7 @@ def test_one_ctrl_c_in_the_read_of_the_launchers_figures_names_the_search_and_en
     the stop record and the last line name the search, its line says interrupted, nothing is
     ended, and no census of the stage ran."""
 
-    def figures(eval_timeout_s, timeout_s):
+    def figures(eval_timeout_s, timeout_s, restart=None):
         raise KeyboardInterrupt
 
     setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
@@ -4414,17 +4473,25 @@ run_search.py's overrun_s)."""
 def test_the_launchers_figures_are_read_from_its_own_code_in_a_child_process(tmp_path):
     """117.6, item 2 (a): WATCH_F1_MIN, and overrun_s at the limit of one evaluation and the
     session's restart defaults, are the launcher's own, read in a child process (the chain
-    imports nothing of the pipeline), at the 120 s of the search's fixed flag; the chain
-    passes no restart flag, so the launcher runs at those defaults."""
+    imports nothing of the pipeline), at the 120 s of the search's fixed flag; a development
+    line passes no restart flag, so its launcher runs at those defaults; a test's line passes
+    the restart pair, and the overrun is read at it with the session's longest wait (180.5,
+    item 4)."""
     assert run_case.fixed_eval_timeout_s() == 120.0
     root = _stand_in_launcher(tmp_path / "tree", STAND_IN_LAUNCHER)
     figures = run_case.read_launcher_wait(120.0, 120.0, root=root)
     assert figures["watch_f1_min"] == 17.0 and figures["eval_timeout_s"] == 120.0
     assert figures["overrun_min"] == pytest.approx((2 * 120.0 + 2 * 540 + 10.0) / 60.0)
     assert figures["restart"] == [2, 10.0, 60.0] and figures["takes_restarts"] is True
+    at_pair = run_case.read_launcher_wait(120.0, 120.0, restart=(42, 30.0), root=root)
+    waits = sum(min(30.0 * (n - 1), 60.0) for n in range(2, 43))
+    assert at_pair["overrun_min"] == pytest.approx((2 * 120.0 + 42 * 540 + waits) / 60.0)
+    assert at_pair["restart"] == [42, 30.0, 60.0] and at_pair["watch_f1_min"] == 17.0
     setup = Setup(tmp_path / "setup")
     search = run_case.child_command(run_case.parse(setup.argv(kind="test")), "search", 10.0, tmp_path / "s")
-    assert not [flag for flag in search if flag.startswith("--restart")]
+    assert _restart_flags(search) == list(run_case.SEARCH_RESTART)
+    development = run_case.child_command(run_case.parse(setup.argv()), "search", 10.0, tmp_path / "d")
+    assert not [flag for flag in development if flag.startswith("--restart")]
 
 
 @pytest.mark.parametrize(
@@ -4435,10 +4502,11 @@ def test_the_launchers_figures_are_read_from_its_own_code_in_a_child_process(tmp
         (STAND_IN_LAUNCHER.replace("return True, 2, 10.0, 60.0", "return None"), "TypeError"),
     ],
 )
-def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass):
+@pytest.mark.parametrize("restart", [None, (42, 30.0)])  # 184.1, item 8 (c)
+def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass, restart):
     root = _stand_in_launcher(tmp_path / "tree", body)
     with pytest.raises(run_case.ChainError) as caught:
-        run_case.read_launcher_wait(120.0, 120.0, root=root)
+        run_case.read_launcher_wait(120.0, 120.0, restart=restart, root=root)
     message = str(caught.value)
     assert message.startswith("the launcher's figures could not be read") and klass in message
     assert "a text the chain never quotes" not in message
@@ -4470,6 +4538,12 @@ def test_the_launcher_of_this_tree_gives_the_figures_of_its_f1_watch():
     text = RUN_SEARCH.read_text(encoding="utf-8")
     assert re.search(r"watch\.arm\(\s*60\.0 \* \(WATCH_F1_MIN \+ overrun_min\)", text)
     assert re.search(r"overrun_min = overrun_s\(timeout_s, restart_n, restart_step_s, restart_most_s\) / 60\.0", text)
+    pair = (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S)  # 180.5, item 4
+    at_pair = run_case.read_launcher_wait(run_case.fixed_eval_timeout_s(), 300.0, restart=pair)
+    assert at_pair["takes_restarts"] is True and at_pair["restart"][:2] == list(pair)
+    assert run_case.launcher_minutes(at_pair, "overrun_min") > run_case.launcher_minutes(figures, "overrun_min")
+    for flag in run_case.SEARCH_RESTART[::2]:
+        assert f'"{flag}"' in text  # the launcher's parser takes the flag
 
 
 # ---------------------------------------------------------------- amendment 117, 117.6, item 2 (b): the retry's line
@@ -4505,7 +4579,7 @@ def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     case = setup.case
     argv = [
-        "--deadline-min=1680", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
+        "--deadline-min=1800", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
         f"--run-folder={os.path.relpath(setup.run, tmp_path)}", "--marker", str(setup.marker),
         "--source-sheet", str(case["source"]), "--answers", str(case["answers"]),
         "--workbook", str(case["workbook"]), "--image", str(case["image"]),
@@ -4517,7 +4591,7 @@ def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
 
 def test_a_retry_may_change_its_deadline_alone(tmp_path):
     """117.6, item 2 (b): --deadline-min is the one flag that a retry may change (here the
-    search line of a development attempt, which takes any deadline; a test's takes 1680)."""
+    search line of a development attempt, which takes any deadline; a test's takes 1800)."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
     real = run_case.git
@@ -4537,19 +4611,19 @@ def test_a_retry_may_change_its_deadline_alone(tmp_path):
 # ---------------------------------------------------------------- amendment 117, 117.6, item 2 (c): a test's search line
 
 
-def test_a_tests_search_line_is_refused_without_its_deadline_of_1680(tmp_path, capsys):
-    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1680 (100.2, item
-    2, with the numbers of 179.8, item 5: the stage's cap of 1665 and the audit's reserve of
-    15), a retry included; with any other, the old 1275 among them, it is refused (exit 2)
+def test_a_tests_search_line_is_refused_without_its_deadline_of_1800(tmp_path, capsys):
+    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1800 (100.2, item
+    2, with the numbers of 181.2, item 11: the stage's cap of 1785 and the audit's reserve of
+    15), a retry included; with any other, the old 1680 among them, it is refused (exit 2)
     before it writes anything."""
-    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1680.0
+    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1800.0
     setup = _attempt(tmp_path)
     before = _tree_bytes(setup.run)
     capsys.readouterr()
-    for deadline in ("1500", "1275", "1679", "1680.5"):
+    for deadline in ("1500", "1680", "1799", "1800.5"):
         assert _search_only(setup, deadline_min=deadline) == run_case.EXIT["refused"]
         err = capsys.readouterr().err
-        assert "refused: a test's --search-only line takes --deadline-min 1680 " in err
+        assert "refused: a test's --search-only line takes --deadline-min 1800 " in err
         assert f"not {deadline} (amendment 117, 117.6, item 2 (c))" in err
     assert _tree_bytes(setup.run) == before
     assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]

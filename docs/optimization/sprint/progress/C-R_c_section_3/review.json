@@ -1,0 +1,78 @@
+{
+  "format": "s2s-review-1",
+  "run_id": "20261205T025007Z-f11ccf",
+  "call_id": "20261205T025048Z-f16b00",
+  "source": "llm",
+  "fallback_reason": null,
+  "remarks": [
+    {
+      "about": "accepted",
+      "kind": "concern",
+      "text": "Only 5 written values came from the user's sheet; 7 came from defaults, 11 from the agent and 9 from repairs. Confirm those assumptions before using the case as a design basis.",
+      "cards": []
+    },
+    {
+      "about": "M2",
+      "kind": "concern",
+      "text": "M2 was not measured because the checker could not verify the CanModify read. The active Benzene Purity specification does not establish which values can be edited.",
+      "cards": []
+    },
+    {
+      "about": "M6",
+      "kind": "concern",
+      "text": "The product meets the 0.996 purity target, but its total flow is only 84.4 against a feed benzene flow of 116.0 kgmole/h. Trace benzene in the other outlets before judging recovery against the GD-12 guideline; purity and overall material balance do not establish product recovery.",
+      "cards": [
+        "GD-12"
+      ]
+    },
+    {
+      "about": "column.T-101.stages",
+      "kind": "note",
+      "text": "The estimate of 24 theoretical stages follows TW-13 and TW-122, using an assumed relative volatility of 2.3 and an assumed bottoms benzene content of 1 mol%. The bottoms composition was a sizing assumption, not an active column specification.",
+      "cards": [
+        "TW-13",
+        "TW-122"
+      ]
+    },
+    {
+      "about": "column.T-101.feed_stage",
+      "kind": "concern",
+      "text": "Stage 11 was chosen from the benzene share of the incoming aromatics, before the S10 composition was known. Check that location against the composition and phase condition of the Heated column feed rather than the original feed.",
+      "cards": []
+    },
+    {
+      "about": "M4",
+      "kind": "concern",
+      "text": "The Feed cooler and Benzene product cooler both reach 35 °C in the model. With the HX-07 cooling-water supply of 30 °C, neither would meet the HX-04 approach of 10 K; check the actual utility before relying on those outlets.",
+      "cards": [
+        "HX-07",
+        "HX-04"
+      ]
+    },
+    {
+      "about": "Feed cooler",
+      "kind": "note",
+      "text": "The Feed cooler removes 12,957 kW from a stream entering at 654 °C, while the Column feed heater needs 333 kW to reach 95 °C. This is a candidate for the heat-recovery review recommended by OC-57; compare the temperature profiles before assigning a recoverable duty.",
+      "cards": [
+        "OC-57"
+      ]
+    }
+  ],
+  "counts": {
+    "notes": 2,
+    "concerns": 5
+  },
+  "inputs": {
+    "accept_run_id": "20261205T025007Z-f11ccf",
+    "acceptance_sha256": "00a95123b6f6c06ada59909b0da0fb51e304111de7b82a8e50d4501468195b1b",
+    "build_run_id": "20261205T024718Z-b77388",
+    "write_log_sha256": "fed16796aedf1b01588b7a655eb1a42351e61c0b4333b74110ab94cf8f1ac3bc",
+    "rounds_sha256": "e06d9d3c8dc0cc0bbb981437e8866baea27c45f483688724b8ba797453959813",
+    "basis_run_id": "20261205T024618Z-d2be6d",
+    "basis_block_sha256": "be12aacfc5abd40421a148f9c542421fff11c75f6dc30acf6c010e4ebefef1fa",
+    "d0_run_id": "20261205T024642Z-8b2b61",
+    "d0_record_sha256": "eae191175cdc298dbc1109ff4eb02c3cc4bb8a80f875831abad152ac05035986",
+    "handbook_cards_sha256": "8bed63c7bde3c8759e410ece9cd7e808dbfb1ad46896ff312076ece939aea507",
+    "handbook_embedding_model": "text-embedding-3-small"
+  }
+}
