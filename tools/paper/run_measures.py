@@ -25,16 +25,33 @@ in ``runs_measures.json``; ``--costs`` is a hand-written CSV with a header, the 
 its first column and the API cost in US dollars in its second, whose cost takes the place of
 the cost that the run's file holds.
 
-Hard rules. (1) Nothing is printed but the paths written with their SHA-256 and the names
-of the fields left empty with a reason code: no measure and no value of a run; an error is
-printed by its class alone. (2) An ``--out`` inside a run folder or inside a git working
-tree is refused (exit 2). (3) Nothing outside the run folder or folders is read (a frame
-file that the summary names outside them is not read either), and inside them never a
-transcript (the key ``transcript`` of a call record is dropped as the record is parsed), a
-prompt audit, an audit file, the fork's step texts, or the ``inputs`` and ``argv`` of
-``run_case_command.json`` (only the keys of ``COMMAND_KEYS`` are taken). (4) It may read a
-test's run folder, the one paper tool allowed to: a person or a reading session runs it and
-sees no value.
+Hard rules. (1) Nothing is printed but lines of six fixed kinds, none with a measure or a
+value of a run: ``wrote PATH sha256 HEX`` for each file written; ``empty FIELD: REASON`` for
+a field left empty and ``reason FIELD: REASON`` for a field filled with a reason beside it
+(every name and code that may stand there is in ``FIELDS`` and ``REASONS``); ``problems: N``,
+the count of the problems that the JSON file lists; ``refused: WHY`` (exit 2, nothing
+written); ``error: CLASS`` (exit 1: the class of the error alone, never its message). (2) An
+``--out`` is refused (exit 2) where it lies inside a run folder or a git working tree, where
+it or a folder above it holds ``run_case_log.jsonl``, ``status.jsonl`` or
+``run_manifest.json``, or where ``pack_run.check_place`` refuses it (a part of its path named
+like a test's run folder, ``test sets`` or a key folder); paths are compared without a
+long-path prefix. (3) Nothing outside the run folder or folders is read (a frame file that
+the summary names outside them is not read either), and inside them a transcript, a prompt
+audit, an audit file, the fork's step texts and the ``inputs`` and ``argv`` of
+``run_case_command.json`` are never kept, printed or written: the key ``transcript`` of a
+call record is dropped as this tool parses the record (``paper_tables``' handbook reader and
+``load_run``, which it calls, may hold one in memory while they parse), and of a command
+record only the keys of ``COMMAND_KEYS`` are taken. (4) It may read a test's run folder, the
+one paper tool allowed to: a person or a reading session runs it and sees no value.
+
+Refusals besides (2), each before anything is written: a chain folder whose last ``start``
+line of ``run_case_log.jsonl`` has no ``end`` line after it, or that holds no start line
+(the rule of ``run_case.py``: the command may still run); a ``--search-run`` folder inside
+the run folder; a run folder that is or holds a link or a junction (``pack_run._is_link``).
+The three files are written under temporary names first and then renamed. The module sets
+``sys.dont_write_bytecode`` before its imports (run it with ``python -B`` as well, so that the
+packages above it write none either) and calls git with ``--no-optional-locks``. It needs a
+Python that holds numpy and moocore (the engine's hypervolume).
 
 The fields (each with its source in the JSON):
 
@@ -57,23 +74,29 @@ The fields (each with its source in the JSON):
    counts on top. Source: D0's ``d0_record.json`` (``d0/<run_id>/``) first (its handle table,
    its ``structure_operations`` as read back, its ``basis_change``), else the fork's
    ``fork/logs/step9_topology.json``, else none.
-5. autonomy: the signs found (``AUTONOMY_SIGNS``), and ``autonomy_auto`` pass where none is;
+5. autonomy: the signs found (``AUTONOMY_SIGNS``, each with the file where it was found; the
+   four checks of a command record, ``fake``, ``live_llm``, ``agents`` and ``remark``, also on
+   ``run_case_command_search.json``; ``interrupted`` from an end line of ``run_case_log.jsonl``
+   or from ``level.json``'s ``attempt.interrupted``), and ``autonomy_auto`` pass where none is;
    ``--autonomy-by-hand`` overrides it.
 6. front: the verified front's size and the front's verification status (``load_run``'s
    facts ``verified_front_points``, ``front_points``, ``front_verification``).
 7. hypervolume: of the VERIFIED front (its points' verified metrics) in the run's fixed frame
    (``hv_frame.json`` inside the run folders; the engine's ``hypervolume``), the base's own box
    (the margin cubed: the base sits at z = 0) and their ratio; the search rows' ``final_hv``
-   kept apart under its own name; no verified point: 0, reason ``no_verified_front``.
+   kept apart under its own name; no verified point: 0, reason ``no_verified_front``; verified
+   points without an objective are left out and counted (``verified_points_skipped``).
 8. wall time: the sum of the commands' durations from ``run_case_log.jsonl`` (a start line
    with its end line), with the launcher's own (``paper_summary.json``'s ``wall_s``) for a
    separate search run; the span from the first start to the last end; the stage minutes
    from ``status.jsonl``; the fork's mode; for a copied fork the stored fork's minutes are
-   left empty (reason ``copied_fork``).
+   left empty (reason ``copied_fork``); where a command has no end line, both sums are left
+   empty (reason ``command_without_end``).
 9. API cost: ``--api-cost-usd`` or empty (reason ``by_hand``); beside it the token sum of
    our agents' calls from every ``agents/llm_calls.jsonl`` read, and the fork's token sum
-   from ``fork/logs/llm_calls.jsonl`` where the fork wrote one into the run folder (a copied
-   fork's log is the stored fork's: ``fork_tokens_copied`` says so).
+   from ``fork/logs/llm_calls.jsonl`` where the fork wrote one into the run folder; for a
+   copied fork that log is the stored fork's, so ``fork_tokens`` is left empty (reason
+   ``copied_fork``) and its sum kept as ``fork_tokens_stored``.
 10. agents: per harness name (``AGENTS``) and in two totals, the seven agents (all but the
    reader) and all eight: calls; first tries that returned an answer (accepted or refused);
    first answers refused; refused and then accepted after feedback; refused and then the
@@ -94,27 +117,32 @@ Exit codes: 0 written; 2 refused; 1 an error (its class printed).
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import csv
-import datetime as dt
-import hashlib
-import io
-import json
-import math
-import re
-import subprocess
 import sys
-from collections import Counter
-from collections.abc import Iterator, Mapping, Sequence
-from pathlib import Path
-from typing import Any
+
+sys.dont_write_bytecode = True  # before every import below: no __pycache__ beside the code (item (i))
+
+import argparse  # noqa: E402
+import contextlib  # noqa: E402
+import csv  # noqa: E402
+import datetime as dt  # noqa: E402
+import hashlib  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+import math  # noqa: E402
+import os  # noqa: E402
+import re  # noqa: E402
+import subprocess  # noqa: E402
+from collections import Counter  # noqa: E402
+from collections.abc import Iterator, Mapping, Sequence  # noqa: E402
+from pathlib import Path  # noqa: E402
+from typing import Any  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from tools.paper import load_run as lr  # noqa: E402
+from tools.paper import pack_run as pr  # noqa: E402
 from tools.paper import paper_tables as pt  # noqa: E402
 from tools.paper import results_index as ri  # noqa: E402
 
@@ -164,10 +192,14 @@ LINES_OF_KIND = {"test": 2, "development": 2}
 line; a development run's one line, and at most one search line after it. More than one
 line without ``--search-only``, or more than one with it, is a sign as well."""
 AUTONOMY_SIGNS = (
-    "no_command_record", "copied_fork", "fake", "live_llm_not_on", "agents_not_on", "remark", "more_starts_than_lines",
-    "search_stopped_folder", "basis_questions_then_basis_again", "launcher_invocations_more_than_one",
+    "no_command_record", "copied_fork", "fake", "live_llm_not_on", "agents_not_on", "remark", "interrupted",
+    "more_starts_than_lines", "search_stopped_folder", "basis_questions_then_basis_again",
+    "launcher_invocations_more_than_one",
 )
-_SCHEMA_PROBLEM = re.compile(r"^\$[^\s:]*: ")
+RUN_FILES = (LOG_FILE, STATUS_FILE, "run_manifest.json")
+"""Files of a run folder: an ``--out`` at or below a folder that holds one is refused."""
+_SCHEMA_PROBLEM = re.compile(r"^\$.*?: ")
+"""A schema problem of the harness: ``$`` and any text up to the first ``: `` (item (n))."""
 _RUN_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z_.-]*")
 
 AGENT_COUNT_KEYS = (
@@ -189,16 +221,34 @@ CSV_COLUMNS = (
     "model_components", "consistency_source",
     "autonomy", "autonomy_source", "autonomy_signs",
     "front_verified_points", "front_points", "front_verification",
-    "hv_verified_front", "hv_base_box", "hv_ratio", "final_hv_search_rows",
+    "hv_verified_front", "hv_base_box", "hv_ratio", "final_hv_search_rows", "hv_verified_points_skipped",
     "wall_time_s", "wall_span_s", "fork_mode", "fork_minutes_stored",
     "api_cost_usd", "api_cost_source", "agent_tokens", "fork_tokens",
     "calls_seven", "first_answers_refused_seven", "refusal_rate_answered_seven", "refusal_rate_calls_seven",
-    "fallbacks_seven",
+    "fallbacks_seven", "calls_without_record_seven",
     "calls_all", "first_answers_refused_all", "refusal_rate_answered_all", "refusal_rate_calls_all", "fallbacks_all",
+    "calls_without_record_all",
     "handbook_retrievals", "handbook_shown", "handbook_cited", "handbook_cited_not_shown",
+    "reasons", "problems_count",
 )
 BY_HAND = ("consistency_units", "consistency_streams", "consistency_connections", "consistency_components")
 """The four consistency columns: Haochen's scores by hand, always empty here."""
+FIELDS = frozenset({
+    "case", "kind", "machine", "commit", "attempt", "level_json_sha256", "paper_summary_sha256", "pareto_front_sha256",
+    "level", "convergence", "accepted", "searchable", "consistency_source", "model_components", "model_unit_kind",
+    *BY_HAND, "front_verified_points", "front_points", "front_verification", "hv_verified_front",
+    "final_hv_search_rows", "verified_points_skipped", "wall_time_s", "wall_span_s", "launcher_wall_s",
+    "fork_minutes_stored", "fork_mode", "stage_minutes", "api_cost_usd", "fork_tokens",
+})
+"""Every field that a line ``empty FIELD: REASON`` or ``reason FIELD: REASON`` may name."""
+REASONS = frozenset({
+    "not_a_chain_folder", "no_command_record", "no_level_file", "no_attempt_in_level_file", "no_search_folder",
+    "search_unreadable", "no_paper_summary", "no_pareto_front", "not_reached", "a_line_failed", "lines_missing",
+    "no_d0_record_or_topology", "not_in_source", "by_hand", "not_in_paper_summary", "no_frame_in_run_folder",
+    "no_verified_front", "hypervolume_unavailable", "verified_point_without_objective", "no_run_case_log",
+    "command_without_end", "copied_fork", "no_fork_line", "no_status_lines", "no_fork_call_log",
+})
+"""Every reason code that such a line may give: codes only, never a value."""
 AGENT_TABLE_COLUMNS = (
     "agent", *AGENT_COUNT_KEYS, *AGENT_COUNTER_KEYS, "refusal_rate_answered", "refusal_rate_calls", *HANDBOOK_KEYS,
 )
@@ -211,19 +261,61 @@ class Refused(Exception):
 # -- small readers -----------------------------------------------------------------------------------
 
 
+def _resolved(path: Path) -> Path:
+    """The absolute path without a long-path prefix (``\\\\?\\``, ``\\\\?\\UNC\\``)."""
+    text = str(path.resolve())
+    if text.startswith("\\\\?\\UNC\\"):
+        text = "\\\\" + text[8:]
+    elif text.startswith("\\\\?\\"):
+        text = text[4:]
+    return Path(text)
+
+
 def _inside(path: Path, folder: Path) -> bool:
     try:
-        path.resolve().relative_to(folder.resolve())
+        Path(os.path.normcase(str(_resolved(path)))).relative_to(Path(os.path.normcase(str(_resolved(folder)))))
     except ValueError:
         return False
     return True
 
 
 def _git_tree(path: Path) -> Path | None:
-    here = path.resolve()
+    here = _resolved(path)
     for folder in (here, *here.parents):
         if (folder / ".git").exists():
             return folder
+    return None
+
+
+def _run_file_above(path: Path) -> str | None:
+    """The name of a run's file (``RUN_FILES``) in ``path`` or a folder above it, or None."""
+    here = _resolved(path)
+    for folder in (here, *here.parents):
+        for name in RUN_FILES:
+            if (folder / name).exists():
+                return name
+    return None
+
+
+def _check_links(folder: Path, what: str) -> None:
+    """Refuse a run folder that is or holds a link or a junction (``pack_run._is_link``)."""
+    if pr._is_link(folder):
+        raise Refused(f"the {what} is a link or a junction")
+    for here, dirs, files in os.walk(folder, followlinks=False):
+        for name in (*dirs, *files):
+            if pr._is_link(Path(here) / name):
+                raise Refused(f"the {what} holds a link or a junction")
+
+
+def _unfinished(log: Sequence[Mapping[str, Any]]) -> str | None:
+    """Why a chain folder's last command has not ended, or None (``run_case.py``'s rule: the last
+    start line of ``run_case_log.jsonl`` has an end line after it)."""
+    events = [line.get("event") for line in log if isinstance(line, Mapping)]
+    starts = [index for index, event in enumerate(events) if event == "start"]
+    if not starts:
+        return "run_case_log.jsonl of the run folder holds no start line"
+    if "end" not in events[starts[-1] + 1:]:
+        return "the last command in the run folder has no end line after its start line in run_case_log.jsonl"
     return None
 
 
@@ -307,14 +399,31 @@ def _stage_file(run: Path, stage: str, name: str, lines: Sequence[Mapping[str, A
 
 
 class _Empty:
-    """The fields left empty, each with its reason code."""
+    """The fields left empty (``items``) and the fields filled with a reason beside them
+    (``notes``), each with its code; only names of ``FIELDS`` and codes of ``REASONS``."""
 
     def __init__(self) -> None:
         self.items: list[dict[str, str]] = []
+        self.notes: list[dict[str, str]] = []
+
+    @staticmethod
+    def _known(field: str, reason: str) -> None:
+        if field not in FIELDS or reason not in REASONS:
+            raise ValueError("a field or a reason outside FIELDS and REASONS")
 
     def __call__(self, field: str, reason: str) -> None:
+        self._known(field, reason)
         if not any(item["field"] == field for item in self.items):
             self.items.append({"field": field, "reason": reason})
+
+    def note(self, field: str, reason: str) -> None:
+        self._known(field, reason)
+        if not any(item["field"] == field for item in self.notes):
+            self.notes.append({"field": field, "reason": reason})
+
+    def codes(self) -> str | None:
+        """The CSV file's column ``reasons``: ``FIELD:REASON`` for each, codes only."""
+        return "; ".join(f"{x['field']}:{x['reason']}" for x in (*self.items, *self.notes)) or None
 
 
 # -- the search: load_run on the launcher's run folder, its frame read inside the run folders only --
@@ -432,6 +541,7 @@ def _convergence(run: Path, chain: bool, lines: Sequence[Mapping[str, Any]], pro
             return {"value": None, "reason": "not_a_chain_folder"}
         empty("accepted", "not_reached")
         empty("searchable", "not_reached")
+        empty.note("convergence", "not_reached")
         return {"value": "fail", "reason": "not_reached", "accepted": None, "searchable": None, "lines": None}
     blocking = data.get("blocking")
     passed = {}
@@ -440,6 +550,8 @@ def _convergence(run: Path, chain: bool, lines: Sequence[Mapping[str, Any]], pro
             passed[str(line["id"])] = line.get("passed") is True
     ok = all(passed.get(name) is True for name in CONVERGENCE_LINES)
     missing = [name for name in CONVERGENCE_LINES if name not in passed]
+    if not ok:
+        empty.note("convergence", "lines_missing" if missing else "a_line_failed")
     return {
         "value": "pass" if ok else "fail",
         "reason": None if ok else ("lines_missing" if missing else "a_line_failed"),
@@ -501,6 +613,11 @@ def _streams_and_connections(ops: Mapping[str, Mapping[str, Any]], stream_ids: M
     return streams, connections
 
 
+def _kind(kind: Any) -> dict[str, Any]:
+    """A unit's kind, or none with the reason ``not_in_source`` where the source has no type."""
+    return {"kind": kind} if isinstance(kind, str) and kind else {"kind": None, "kind_reason": "not_in_source"}
+
+
 def _from_d0(data: Mapping[str, Any]) -> dict[str, Any]:
     table = data.get("handle_table") if isinstance(data.get("handle_table"), Mapping) else {}
     units_table = table.get("units") if isinstance(table.get("units"), Mapping) else {}
@@ -522,7 +639,7 @@ def _from_d0(data: Mapping[str, Any]) -> dict[str, Any]:
         mark = _inserted(unit_id, op.get("type"))
         if unit_id is None and name in object_of:
             mark = f"object of the substituted unit {object_of[name]}"
-        units.append({"id": unit_id, "hysys_name": name, "kind": op.get("type"), "mark": mark})
+        units.append({"id": unit_id, "hysys_name": name, **_kind(op.get("type")), "mark": mark})
     for key, value in units_table.items():
         if not isinstance(value, Mapping):
             continue
@@ -531,7 +648,7 @@ def _from_d0(data: Mapping[str, Any]) -> dict[str, Any]:
                           "mark": f"substituted by {value.get('substituted_by')}",
                           "objects": _names(value.get("objects"))})
         elif value.get("hysys_name") not in ops:
-            units.append({"id": str(key), "hysys_name": value.get("hysys_name"), "kind": value.get("type"),
+            units.append({"id": str(key), "hysys_name": value.get("hysys_name"), **_kind(value.get("type")),
                           "mark": _inserted(str(key), value.get("type")) or "not among the operations read back"})
     stream_ids = {str(v["hysys_name"]): str(k) for k, v in streams_table.items()
                   if isinstance(v, Mapping) and isinstance(v.get("hysys_name"), str)}
@@ -563,8 +680,7 @@ def _from_topology(data: Mapping[str, Any]) -> dict[str, Any]:
             continue
         name = value.get("name") if isinstance(value.get("name"), str) else str(key)
         kind = value.get("type", value.get("kind"))
-        units.append({"id": str(key), "hysys_name": name, "kind": kind if isinstance(kind, str) else None,
-                      "mark": _inserted(str(key), kind)})
+        units.append({"id": str(key), "hysys_name": name, **_kind(kind), "mark": _inserted(str(key), kind)})
         ops[name] = value
     streams, connections = _streams_and_connections(ops, {}, [], set())
     return {"units": units, "streams": streams, "connections": connections, "components": None,
@@ -591,6 +707,8 @@ def _consistency(run: Path, chain: bool, lines: Sequence[Mapping[str, Any]], pro
     elif got["components"] is None:
         empty("model_components", "not_in_source")
     units = got["units"]
+    if any(u.get("kind_reason") for u in units):
+        empty("model_unit_kind", "not_in_source")
     counts = {
         "units": len(units),
         "units_inserted": sum(1 for u in units if str(u.get("mark") or "").startswith("inserted")),
@@ -623,6 +741,9 @@ def consistency_sheet(name: str, c: Mapping[str, Any]) -> str:
         "",
         "For Haochen's scoring by hand against the drawing; the four scores are not computed here.",
         "",
+        "Streams and units that the builder added carry no mark here, and the connections run through the "
+        "inserted units (tees, mixers, recycles), so the counts can be larger than the drawing's.",
+        "",
         f"Source: {c['source'] or 'none'}" + (f" (`{c['source_file']}`, SHA-256 {c['source_sha256']})" if c["source"] else ""),
         "",
         "| Units | Inserted | Substituted | Material streams | Connections | Components |",
@@ -648,7 +769,8 @@ def consistency_sheet(name: str, c: Mapping[str, Any]) -> str:
         mark = u.get("mark") or ""
         if u.get("objects"):
             mark = f"{mark}: {', '.join(u['objects'])}"
-        out.append(f"| {i} | {_cell(u.get('id'))} | {_cell(u.get('hysys_name'))} | {_cell(u.get('kind'))} | {_cell(mark)} |")
+        kind = _cell(u.get("kind")) or ("not in source" if u.get("kind_reason") else "")
+        out.append(f"| {i} | {_cell(u.get('id'))} | {_cell(u.get('hysys_name'))} | {kind} | {_cell(mark)} |")
     out += ["", "## Material streams", "", "| # | Id | HYSYS name | From | To |", "|---|---|---|---|---|"]
     for i, s in enumerate(c["streams"], start=1):
         out.append(f"| {i} | {_cell(s.get('id'))} | {_cell(s.get('hysys_name'))} | {_cell(s.get('from')) or '-'} | "
@@ -668,9 +790,9 @@ def consistency_sheet(name: str, c: Mapping[str, Any]) -> str:
 # -- 5: autonomy -------------------------------------------------------------------------------------------
 
 
-def _autonomy(run: Path, chain: bool, command: Mapping[str, Any] | None, lines: Sequence[Mapping[str, Any]],
-              log: Sequence[Mapping[str, Any]], launchers: Sequence[Path], by_hand: str | None,
-              problems: list[str]) -> dict[str, Any]:
+def _autonomy(run: Path, chain: bool, command: Mapping[str, Any] | None, search_command: Mapping[str, Any] | None,
+              level: Any, lines: Sequence[Mapping[str, Any]], log: Sequence[Mapping[str, Any]],
+              launchers: Sequence[Path], by_hand: str | None, problems: list[str]) -> dict[str, Any]:
     signs: list[dict[str, Any]] = []
 
     def sign(code: str, where: str) -> None:
@@ -692,6 +814,20 @@ def _autonomy(run: Path, chain: bool, command: Mapping[str, Any] | None, lines: 
             sign("agents_not_on", COMMAND_FILE)
         if command.get("remark"):
             sign("remark", COMMAND_FILE)
+        if search_command:  # the four checks of a command record, on the search line's own (item (d))
+            if search_command.get("fake") is True:
+                sign("fake", SEARCH_COMMAND_FILE)
+            if search_command.get("live_llm") is not True:
+                sign("live_llm_not_on", SEARCH_COMMAND_FILE)
+            if search_command.get("agents") != "on":
+                sign("agents_not_on", SEARCH_COMMAND_FILE)
+            if search_command.get("remark"):
+                sign("remark", SEARCH_COMMAND_FILE)
+        if any(line.get("event") == "end" and line.get("interrupted") for line in log):
+            sign("interrupted", LOG_FILE)
+        attempt = level.get("attempt") if isinstance(level, Mapping) else None
+        if isinstance(attempt, Mapping) and attempt.get("interrupted"):
+            sign("interrupted", LEVEL_FILE)
         starts = [line for line in log if line.get("event") == "start"]
         base = sum(1 for line in starts if line.get("search_only") is not True)
         if base > 1 or len(starts) - base > 1 or len(starts) > LINES_OF_KIND.get(str(command.get("kind")), 2):
@@ -737,8 +873,8 @@ def _front(tables: lr.RunTables | None, empty: _Empty, why: str | None) -> dict[
 
 def _hypervolume(tables: lr.RunTables | None, empty: _Empty, why: str | None) -> dict[str, Any]:
     out: dict[str, Any] = {"value": None, "base_box": None, "ratio": None, "margin": None, "frame_sha256": None,
-                           "verified_points_used": 0, "points_beyond_reference": 0, "final_hv_search_rows": None,
-                           "reason": None}
+                           "verified_points_used": 0, "verified_points_skipped": 0, "points_beyond_reference": 0,
+                           "final_hv_search_rows": None, "reason": None}
     if tables is None:
         out["reason"] = why or "no_search_folder"
         for field in ("hv_verified_front", "final_hv_search_rows"):
@@ -757,22 +893,32 @@ def _hypervolume(tables: lr.RunTables | None, empty: _Empty, why: str | None) ->
     reference = [float(frame["reference"][k]) for k in names]
     out["margin"] = _number(frame.get("margin"))
     out["base_box"] = math.prod(reference)  # the base sits at z = 0 on every axis
+    verified = [p for p in tables.front if p.get("verified")]
     points = []
-    for p in tables.front:
-        if p.get("verified") and all(_number(p.get(k)) is not None for k in names):
+    for p in verified:
+        if all(_number(p.get(k)) is not None for k in names):
             points.append([(float(p[k]) - float(frame["base"][k])) / float(frame["scale"][k]) for k in names])
     out["verified_points_used"] = len(points)
+    out["verified_points_skipped"] = len(verified) - len(points)
     out["points_beyond_reference"] = sum(1 for z in points if any(a >= r for a, r in zip(z, reference, strict=True)))
-    if not points:
+    if out["verified_points_skipped"]:
+        empty.note("verified_points_skipped", "verified_point_without_objective")
+    if not verified:
         out["value"], out["reason"] = 0.0, "no_verified_front"
+        empty("hv_verified_front", "no_verified_front")  # the value stays 0: the line names the reason
+    elif not points:
+        out["reason"] = "verified_point_without_objective"
+        empty("hv_verified_front", out["reason"])
+        return out
     else:
-        try:
+        try:  # the import and the call in one guarded block: numpy or moocore missing or failing
             from sketch2sim.optim.engine.hypervolume import hypervolume
-        except Exception as error:  # noqa: BLE001 - numpy or moocore missing in this Python
+
+            out["value"] = float(hypervolume(points, reference))
+        except Exception as error:  # noqa: BLE001 - the field stays empty with its reason
             out["reason"] = f"hypervolume_unavailable ({type(error).__name__})"
             empty("hv_verified_front", "hypervolume_unavailable")
             return out
-        out["value"] = float(hypervolume(points, reference))
     out["ratio"] = out["value"] / out["base_box"] if out["base_box"] else None
     return out
 
@@ -825,6 +971,10 @@ def _wall_time(run: Path, chain: bool, log: Sequence[Mapping[str, Any]], lines: 
     }
     parts = [v for v in (out["chain_s"], launcher_s) if v is not None]
     out["value_s"] = round(sum(parts), 3) if parts else None
+    if out["commands_without_end"]:  # a sum without that command's time would be too small
+        out["value_s"], out["span_s"] = None, None
+        empty("wall_time_s", "command_without_end")
+        empty("wall_span_s", "command_without_end")
     if out["value_s"] is None:
         empty("wall_time_s", "no_run_case_log" if chain else "not_a_chain_folder")
     if out["span_s"] is None:
@@ -846,14 +996,17 @@ def _cost(run: Path, chain: bool, usd: float | None, agent_tokens: int, fork_mod
           empty: _Empty) -> dict[str, Any]:
     fork_log = run / FORK_CALL_LOG
     fork_tokens = _tokens_of(_jsonl(fork_log, problems, "fork/logs/llm_calls.jsonl")) if chain and fork_log.is_file() else None
+    copied = fork_mode == "copied"
     if usd is None:
         empty("api_cost_usd", "by_hand")
-    if fork_tokens is None:
+    if copied:  # the log is the stored fork's: kept apart, under its own name
+        empty("fork_tokens", "copied_fork")
+    elif fork_tokens is None:
         empty("fork_tokens", "no_fork_call_log" if chain else "not_a_chain_folder")
     return {
         "usd": usd, "source": "--api-cost-usd" if usd is not None else None,
-        "agent_tokens": agent_tokens, "fork_tokens": fork_tokens,
-        "fork_tokens_copied": fork_mode == "copied" if fork_tokens is not None else None,
+        "agent_tokens": agent_tokens, "fork_tokens": None if copied else fork_tokens,
+        "fork_tokens_stored": fork_tokens if copied else None,
     }
 
 
@@ -1037,11 +1190,19 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
     """Every field of one run, as the JSON file holds them."""
     problems: list[str] = []
     empty = _Empty()
+    if search_run is not None and _inside(search_run, run):
+        raise Refused("--search-run lies inside the run folder")
+    _check_links(run, "run folder")
+    if search_run is not None:
+        _check_links(search_run, "--search-run folder")
     chain = (run / COMMAND_FILE).is_file() or (run / STATUS_FILE).is_file() or (run / LOG_FILE).is_file()
     if not chain and not (run / lr.RUN_MANIFEST).is_file():
-        chain = True  # a chain folder that stopped before its records: its fields are empty with reasons
+        chain = True  # a chain folder without its records: the refusal below says so
     lines = _jsonl(run / STATUS_FILE, problems, STATUS_FILE) if chain else []
     log = _jsonl(run / LOG_FILE, problems, LOG_FILE) if chain else []
+    unfinished = _unfinished(log) if chain else None
+    if unfinished:
+        raise Refused(unfinished)
     command = _command(run / COMMAND_FILE, problems) if chain else None
     search_command = _command(run / SEARCH_COMMAND_FILE, problems) if chain else None
     level_data = _json(run / LEVEL_FILE, problems, LEVEL_FILE) if chain else None
@@ -1068,23 +1229,26 @@ def measure(run: Path, *, search_run: Path | None = None, api_cost_usd: float | 
         "level": _level(run, chain, level_data, tables, separate is not None, problems, empty),
         "convergence": _convergence(run, chain, lines, problems, empty),
         "consistency": _consistency(run, chain, lines, problems, empty),
-        "autonomy": _autonomy(run, chain, command, lines, log, launchers, autonomy_by_hand, problems),
+        "autonomy": _autonomy(run, chain, command, search_command, level_data, lines, log, launchers, autonomy_by_hand,
+                              problems),
         "front": _front(tables, empty, why),
         "hypervolume": _hypervolume(tables, empty, why),
         "wall_time": wall,
         "api_cost": _cost(run, chain, api_cost_usd, agents["tokens"], wall["fork_mode"], problems, empty),
         "agents": agents,
     }
-    data["csv_row"] = csv_row(data)
     data["empty"] = empty.items
+    data["reasons"] = empty.notes
+    data["reason_codes"] = empty.codes()
     data["problems"] = problems
+    data["csv_row"] = csv_row(data)
     return data
 
 
 def _tool_commit() -> str | None:
     try:
-        done = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
-                              timeout=30, check=False)
+        done = subprocess.run(["git", "--no-optional-locks", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True,
+                              text=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout.strip() or None if done.returncode == 0 else None
@@ -1092,7 +1256,7 @@ def _tool_commit() -> str | None:
 
 def _tool_dirty() -> bool | None:
     try:
-        done = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", "tools/paper"],
+        done = subprocess.run(["git", "--no-optional-locks", "-C", str(REPO), "status", "--porcelain", "--", "tools/paper"],
                               capture_output=True, text=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -1120,7 +1284,7 @@ def csv_row(d: Mapping[str, Any]) -> dict[str, Any]:
         "front_verified_points": d["front"]["verified_points"], "front_points": d["front"]["points"],
         "front_verification": d["front"]["verification"],
         "hv_verified_front": h["value"], "hv_base_box": h["base_box"], "hv_ratio": h["ratio"],
-        "final_hv_search_rows": h["final_hv_search_rows"],
+        "final_hv_search_rows": h["final_hv_search_rows"], "hv_verified_points_skipped": h.get("verified_points_skipped"),
         "wall_time_s": w["value_s"], "wall_span_s": w["span_s"], "fork_mode": w["fork_mode"],
         "fork_minutes_stored": w["fork_minutes_stored"],
         "api_cost_usd": d["api_cost"]["usd"], "api_cost_source": d["api_cost"]["source"],
@@ -1128,11 +1292,14 @@ def csv_row(d: Mapping[str, Any]) -> dict[str, Any]:
         "calls_seven": seven["calls"], "first_answers_refused_seven": seven["first_answers_refused"],
         "refusal_rate_answered_seven": seven["refusal_rate_answered"],
         "refusal_rate_calls_seven": seven["refusal_rate_calls"], "fallbacks_seven": seven["fallbacks"],
+        "calls_without_record_seven": seven["calls_without_record"],
         "calls_all": eight["calls"], "first_answers_refused_all": eight["first_answers_refused"],
         "refusal_rate_answered_all": eight["refusal_rate_answered"],
         "refusal_rate_calls_all": eight["refusal_rate_calls"], "fallbacks_all": eight["fallbacks"],
+        "calls_without_record_all": eight["calls_without_record"],
         "handbook_retrievals": eight["retrievals"], "handbook_shown": eight["cards_shown"],
         "handbook_cited": eight["cards_cited"], "handbook_cited_not_shown": eight["cited_not_shown"],
+        "reasons": d.get("reason_codes"), "problems_count": len(d.get("problems") or []),
     }
 
 
@@ -1156,40 +1323,79 @@ def _flat(value: Any) -> Any:
     return value
 
 
-def _write(path: Path, text: str) -> tuple[Path, str]:
-    data = text.encode("utf-8")
-    path.write_bytes(data)
-    return path, hashlib.sha256(data).hexdigest()
+def _write_all(out: Path, files: Sequence[tuple[str, str]]) -> list[tuple[Path, str]]:
+    """Write every file under a temporary name first, then rename each (item (l)); no temporary
+    file is left behind, also where a step fails."""
+    staged: list[tuple[Path, Path, str]] = []
+    try:
+        for name, text in files:
+            data = text.encode("utf-8")
+            temp = out / f".{name}.{os.getpid()}.tmp"
+            temp.write_bytes(data)
+            staged.append((temp, out / name, hashlib.sha256(data).hexdigest()))
+        written = []
+        for temp, final, digest in staged:
+            os.replace(temp, final)
+            written.append((final, digest))
+        return written
+    finally:
+        for temp, _final, _digest in staged:
+            if temp.exists():
+                temp.unlink()
 
 
 def check_out(out: Path, runs: Sequence[Path]) -> None:
+    """Refuse an ``--out`` inside a run folder, at or below a folder that holds a run's file, inside a
+    git working tree, or in a place that ``pack_run.check_place`` refuses (item (h))."""
     for run in runs:
         if _inside(out, run):
             raise Refused("--out lies inside a run folder")
+    held = _run_file_above(out)
+    if held is not None:
+        raise Refused(f"--out lies in a run folder: it or a folder above it holds {held}")
     if _git_tree(out) is not None:
         raise Refused("--out lies inside a git working tree")
+    try:
+        pr.check_place(_resolved(out), "--out folder")
+    except pr.Refused as error:
+        raise Refused(str(error)) from None
 
 
 def write_measures(data: Mapping[str, Any], out: Path) -> list[tuple[Path, str]]:
     name = data["identity"]["run_name"]
     out.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    return [
-        _write(out / f"{name}_measures.json", text),
-        _write(out / f"{name}_measures.csv", _csv_text(CSV_COLUMNS, [data["csv_row"]])),
-        _write(out / f"{name}_consistency_sheet.md", consistency_sheet(name, data["consistency"])),
-    ]
+    return _write_all(out, [
+        (f"{name}_measures.json", text),
+        (f"{name}_measures.csv", _csv_text(CSV_COLUMNS, [data["csv_row"]])),
+        (f"{name}_consistency_sheet.md", consistency_sheet(name, data["consistency"])),
+    ])
 
 
 # -- combine ------------------------------------------------------------------------------------------------------
 
 
+COSTS_HEADER = ("run", "cost")
+
+
 def _read_costs(path: Path, problems: list[str]) -> dict[str, float]:
+    """The hand-written costs: the first line is the header ``run,cost`` (else refused); a short
+    line and a run given twice are problems (the first line of a run is kept)."""
     rows = list(csv.reader(path.read_text(encoding="utf-8-sig").splitlines()))
+    if not rows or tuple(cell.strip().lower() for cell in rows[0][:2]) != COSTS_HEADER:
+        raise Refused("the first line of the costs file is not the header run,cost")
     costs: dict[str, float] = {}
+    seen: set[str] = set()
     for number, row in enumerate(rows[1:], start=2):
+        if not any(cell.strip() for cell in row):
+            continue  # an empty line
         if len(row) < 2 or not row[0].strip():
+            problems.append(f"costs file, line {number}: a short line (no run name or no cost); not read")
             continue
+        if row[0].strip() in seen:
+            problems.append(f"costs file, line {number}: a run given twice; the first line is kept")
+            continue
+        seen.add(row[0].strip())
         try:
             value = float(row[1])
         except ValueError:
@@ -1202,12 +1408,20 @@ def _read_costs(path: Path, problems: list[str]) -> dict[str, float]:
     return costs
 
 
-def combine(folder: Path, out: Path, costs_file: Path | None) -> tuple[list[tuple[Path, str]], list[dict[str, str]]]:
+def combine(folder: Path, out: Path,
+            costs_file: Path | None) -> tuple[list[tuple[Path, str]], list[dict[str, str]], list[str]]:
+    """``(the files written, the empty fields, the problems)``; one run's name in two files is
+    refused before anything is written."""
     problems: list[str] = []
     runs = []
+    files_of: dict[str, str] = {}
     for path in sorted(folder.glob("*_measures.json")):
         data = _json(path, problems, path.name)
         if isinstance(data, Mapping) and data.get("format") == FORMAT:
+            name = str(data["identity"]["run_name"])
+            if name in files_of:
+                raise Refused(f"one run name stands in two measures files: {files_of[name]} and {path.name}")
+            files_of[name] = path.name
             runs.append(data)
         else:
             problems.append(f"{path.name}: not a {FORMAT} file (not read)")
@@ -1245,12 +1459,12 @@ def combine(folder: Path, out: Path, costs_file: Path | None) -> tuple[list[tupl
         "costs_file_sha256": _sha256(costs_file) if costs_file is not None else None,
         "empty": empty, "problems": problems,
     }
-    written = [
-        _write(out / "runs_measures.csv", _csv_text(CSV_COLUMNS, rows)),
-        _write(out / "runs_agent_counts.csv", _csv_text(AGENT_TABLE_COLUMNS, table)),
-        _write(out / "runs_measures.json", json.dumps(combined, indent=2, ensure_ascii=False, allow_nan=False) + "\n"),
-    ]
-    return written, empty
+    written = _write_all(out, [
+        ("runs_measures.csv", _csv_text(CSV_COLUMNS, rows)),
+        ("runs_agent_counts.csv", _csv_text(AGENT_TABLE_COLUMNS, table)),
+        ("runs_measures.json", json.dumps(combined, indent=2, ensure_ascii=False, allow_nan=False) + "\n"),
+    ])
+    return written, empty, problems
 
 
 # -- the command --------------------------------------------------------------------------------------------------
@@ -1267,7 +1481,21 @@ def _usd(text: str) -> float:
 
 
 def _say(text: str) -> None:
-    print(text, flush=True)
+    """Print, never failing on a console that cannot show a character (``paper_tables``' rule)."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(text.encode(encoding, errors="replace").decode(encoding, errors="replace"), flush=True)
+
+
+def _report(written: Sequence[tuple[Path, str]], empty: Sequence[Mapping[str, str]],
+            notes: Sequence[Mapping[str, str]], problems: int) -> None:
+    """The lines of rule 1: the files written, the empty fields, the reasons, the count of problems."""
+    for path, digest in written:
+        _say(f"wrote {path} sha256 {digest}")
+    for item in empty:
+        _say(f"empty {item['field']}: {item['reason']}")
+    for item in notes:
+        _say(f"reason {item['field']}: {item['reason']}")
+    _say(f"problems: {problems}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1284,19 +1512,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise Refused("the folder of measures files does not exist")
             if args.costs is not None and not args.costs.is_file():
                 raise Refused("--costs names no file")
-            if _git_tree(args.out) is not None:
-                raise Refused("--out lies inside a git working tree")
-            written, empty = combine(args.folder, args.out, args.costs)
+            args.out = _resolved(args.out)
+            check_out(args.out, [])
+            written, empty, problems = combine(args.folder, args.out, args.costs)
+            _report(written, empty, [], len(problems))
         except Refused as error:
             _say(f"refused: {error}")
             return 2
         except Exception as error:  # noqa: BLE001 - only the class: a message may hold a value
             _say(f"error: {type(error).__name__}")
             return 1
-        for path, digest in written:
-            _say(f"wrote {path} sha256 {digest}")
-        for item in empty:
-            _say(f"empty {item['field']}: {item['reason']}")
         return 0
     parser = argparse.ArgumentParser(prog="run_measures.py", description="The measures of one finished run.")
     parser.add_argument("run_folder", type=Path)
@@ -1309,10 +1534,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.run_folder.is_dir():
             raise Refused("the run folder does not exist")
         # absolute paths: the run's name is its folder's name even when given as "."
-        args.run_folder = args.run_folder.resolve()
-        args.out = args.out.resolve()
+        args.run_folder = _resolved(args.run_folder)
+        args.out = _resolved(args.out)
         if args.search_run is not None:
-            args.search_run = args.search_run.resolve()
+            args.search_run = _resolved(args.search_run)
         if args.search_run is not None and not (
             (args.search_run / lr.RUN_MANIFEST).is_file() or (args.search_run / lr.SEARCH_DIR).is_dir()
         ):
@@ -1321,16 +1546,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         data = measure(args.run_folder, search_run=args.search_run, api_cost_usd=args.api_cost_usd,
                        autonomy_by_hand=args.autonomy_by_hand)
         written = write_measures(data, args.out)
+        _report(written, data["empty"], data["reasons"], len(data["problems"]))
     except Refused as error:
         _say(f"refused: {error}")
         return 2
     except Exception as error:  # noqa: BLE001 - only the class: a message may hold a value
         _say(f"error: {type(error).__name__}")
         return 1
-    for path, digest in written:
-        _say(f"wrote {path} sha256 {digest}")
-    for item in data["empty"]:
-        _say(f"empty {item['field']}: {item['reason']}")
     return 0
 
 

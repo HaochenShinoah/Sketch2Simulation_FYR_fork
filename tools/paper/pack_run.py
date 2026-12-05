@@ -31,7 +31,7 @@ Where archives are kept is Haochen's decision (amendment 21A, 21A.8, item 3): th
 always an argument, and this tool names none.
 
 Refused (exit 2; no list and no archive written): a run folder, a list file or an archive folder
-whose path has a part that is a test's run folder (``new_test_*``, ``c_test*``, ``a_test_*``), a folder named
+whose path has a part that is a test's run folder (``new_test_*``, ``c_test*``, ``a_test*``), a folder named
 ``test sets`` or a name starting with ``.env``; a run folder that holds such a folder at any
 depth, a file whose name starts or ends with ``.env``, a symbolic link or a junction, or a copy
 of one of the light gate's two protected cases (the ``hash-only`` names of
@@ -66,9 +66,9 @@ from tools.paper import audit_no_cs4  # noqa: E402  (its token list names the pr
 FORMAT = "s2s-run-folder-sha256-1"
 READABLE_FORMATS = (FORMAT, "r-s1-run-folder-sha256-1")
 EXIT_DONE, EXIT_DIFFERENT, EXIT_REFUSED = 0, 1, 2
-TEST_RUN_PATTERNS = ("new_test_*", "c_test*", "a_test_*")
-"""The run folders of a test attempt (RULES.md section 4: runs\\new_test_*, runs\\c_test*; and runs\\a_test_*,
-the advising session's order of Sat 5 Dec, about 21:40 UTC)."""
+TEST_RUN_PATTERNS = ("new_test_*", "c_test*", "a_test*")
+"""The run folders of a test attempt (RULES.md section 4: runs\\new_test_*, runs\\c_test*; and runs\\a_test*, as
+rule 15 has it: the advising session's orders of Sat 5 Dec, about 21:40 and 22:52 UTC)."""
 TEST_SETS_FOLDER = "test sets"
 """A folder of this name holds test inputs (RULES.md rule 15); nothing under it is packed."""
 KEY_PREFIX, KEY_SUFFIX = ".env", ".env"

@@ -119,7 +119,7 @@ manifest of its inputs::
 
 It reads run folders, committed pages and the card files only, writes nothing but ``--out``
 and never reads a test's run folder or test inputs. Refused (exit 2): a run folder or campaign file under a
-test's run folder (``new_test_*``, ``c_test*``, ``a_test_*``) or a folder named ``test sets``; a run whose
+test's run folder (``new_test_*``, ``c_test*``, ``a_test*``) or a folder named ``test sets``; a run whose
 ``run_case_command.json`` records ``--kind test``; an output inside a run folder or inside the
 repository (the worktree or its main checkout). Exit codes: 0 every table written with no
 problem; 1 written, with problems (each in ``paper_tables_manifest.json``); 2 refused.
@@ -148,7 +148,7 @@ if __package__ in (None, ""):  # run as a file: make ``tools.paper`` importable
 from tools.paper import load_run, render_parts, values_by_origin  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-TEST_RUN_PATTERNS = ("new_test_*", "c_test*", "a_test_*")
+TEST_RUN_PATTERNS = ("new_test_*", "c_test*", "a_test*")
 TEST_SETS_FOLDER = "test sets"
 LEVEL_COLUMNS = (
     ("built (L1)", 1),

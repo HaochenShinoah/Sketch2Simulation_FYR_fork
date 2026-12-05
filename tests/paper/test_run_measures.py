@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -28,6 +29,11 @@ DEV_CHAIN = DEV / "C-R_c_cs4_2"
 DEV_ORACLE = DEV / "C-R_c_oracle3_9"
 DEV_ORACLE_SEARCH = DEV / "C-R_c_oracle3_9_search"
 HEX64 = re.compile(r"[0-9a-f]{64}")
+LINE = re.compile(
+    r"^(?:wrote (?P<path>.+) sha256 [0-9a-f]{64}|empty (?P<ef>[a-z0-9_]+): (?P<er>[a-z_]+)"
+    r"|reason (?P<rf>[a-z0-9_]+): (?P<rr>[a-z_]+)|problems: \d+|refused: .+|error: [A-Za-z_][A-Za-z0-9_]*)$"
+)
+"""The six kinds of printed line (rule 1): nothing else may be printed."""
 OBJECTIVES = ("capex_MUSD", "opex_MUSD_y", "co2e_kg_t")
 
 
@@ -41,6 +47,21 @@ def _launcher(run: Path) -> Path:
 
 def _search_folder(run: Path) -> Path:
     return next(p.parent for p in _launcher(run).glob("search/*/paper_summary.json"))
+
+
+def _check_printed(lines: list[str], out: Path, name: str) -> None:
+    """Every printed line is of a fixed kind: a file written into ``out``, an empty field or a
+    reason with a known name and code, the count of problems."""
+    files = {f"{name}_measures.json", f"{name}_measures.csv", f"{name}_consistency_sheet.md"}
+    for line in lines:
+        m = LINE.match(line)
+        assert m is not None, line
+        if m["path"]:
+            assert Path(m["path"]).parent == out and Path(m["path"]).name in files, line
+        if m["ef"]:
+            assert m["ef"] in rm.FIELDS and m["er"] in rm.REASONS, line
+        if m["rf"]:
+            assert m["rf"] in rm.FIELDS and m["rr"] in rm.REASONS, line
 
 
 # -- one stand-in run of a test's kind: every field ---------------------------------------------------
@@ -83,7 +104,7 @@ def test_a_chain_run_of_a_test_kind(tmp_path):
     w = d["wall_time"]
     assert (w["chain_s"], w["span_s"], w["commands"], w["fork_mode"]) == (9000.0, 12600.0, 2, "run")
     assert w["stage_minutes"][0] == {"stage": "checks", "mode": "run", "exit_code": 0, "minutes": 4.5}
-    assert d["api_cost"]["fork_tokens"] == 5000 and d["api_cost"]["fork_tokens_copied"] is False
+    assert d["api_cost"]["fork_tokens"] == 5000 and d["api_cost"]["fork_tokens_stored"] is None
     a = d["agents"]["per_agent"]
     assert (a["basis"]["first_answers_refused"], a["basis"]["refused_then_accepted"]) == (1, 1)
     assert a["basis"]["first_refusals_by_class"] == {"schema": 1}
@@ -107,7 +128,10 @@ def test_a_chain_run_of_a_test_kind(tmp_path):
     row = d["csv_row"]
     assert all(row[name] is None for name in rm.BY_HAND)
     assert {e["field"] for e in d["empty"]} == {*rm.BY_HAND, "api_cost_usd"}
-    assert d["problems"] == []
+    assert d["reasons"] == [] and d["problems"] == [] and h["verified_points_skipped"] == 0
+    assert row["reasons"] == "; ".join(f"{e['field']}:{e['reason']}" for e in d["empty"]) and row["problems_count"] == 0
+    assert (row["calls_without_record_seven"], row["calls_without_record_all"]) == (
+        seven["calls_without_record"], eight["calls_without_record"])
 
 
 # -- the hypervolume on a made-up frame ---------------------------------------------------------------------------
@@ -148,10 +172,36 @@ def test_the_hypervolume_on_a_made_up_frame(tmp_path):
     assert (h["base_box"], h["margin"]) == (pytest.approx(0.125), 0.5)
     assert h["ratio"] == pytest.approx(3.0)
     assert (h["verified_points_used"], h["points_beyond_reference"], h["reason"]) == (3, 1, None)
+    _set_front(search, [((0.5, 1.0, 1.0), True), ((None, 0.5, 1.0), True), ((1.0, 1.0, 0.5), True)])
+    d = rm.measure(run)
+    h = d["hypervolume"]
+    assert (h["verified_points_used"], h["verified_points_skipped"], h["value"]) == (2, 1, pytest.approx(0.375))
+    assert d["reasons"] == [{"field": "verified_points_skipped", "reason": "verified_point_without_objective"}]
+    assert d["csv_row"]["hv_verified_points_skipped"] == 1
+    _set_front(search, [((None, 1.0, 1.0), True)])
+    d = rm.measure(run)
+    assert (d["hypervolume"]["value"], d["hypervolume"]["reason"]) == (None, "verified_point_without_objective")
+    assert {"field": "hv_verified_front", "reason": "verified_point_without_objective"} in d["empty"]
     _set_front(search, [((0.5, 1.0, 1.0), False)])
     d = rm.measure(run)
     assert (d["hypervolume"]["value"], d["hypervolume"]["ratio"], d["hypervolume"]["reason"]) == (0.0, 0.0,
                                                                                                     "no_verified_front")
+    assert {"field": "hv_verified_front", "reason": "no_verified_front"} in d["empty"]
+
+
+def test_a_failing_hypervolume_leaves_the_field_empty(tmp_path, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    import importlib
+
+    engine = importlib.import_module("sketch2sim.optim.engine.hypervolume")
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("a made-up failure of the library, 12.5")
+
+    monkeypatch.setattr(engine, "hypervolume", broken)
+    d = rm.measure(run)
+    assert (d["hypervolume"]["value"], d["hypervolume"]["reason"]) == (None, "hypervolume_unavailable (RuntimeError)")
+    assert {"field": "hv_verified_front", "reason": "hypervolume_unavailable"} in d["empty"]
 
 
 def test_a_frame_outside_the_run_folders_is_never_read(tmp_path, monkeypatch):
@@ -179,6 +229,7 @@ def test_convergence_and_the_sources_of_the_consistency_sheet(tmp_path):
     runs = tmp_path / "runs"
     d = rm.measure(s.write_chain_run(runs, "b5_fails", acceptance="b5_fail", search=False))
     assert (d["convergence"]["value"], d["convergence"]["reason"]) == ("fail", "a_line_failed")
+    assert {"field": "convergence", "reason": "a_line_failed"} in d["reasons"]
     assert d["convergence"]["lines"]["B5"] is False and d["convergence"]["accepted"] is False
     assert (d["level"]["value"], d["front"]["verified_points"]) == ("L2", None)
     assert {"field": "hv_verified_front", "reason": "no_search_folder"} in d["empty"]
@@ -189,22 +240,34 @@ def test_convergence_and_the_sources_of_the_consistency_sheet(tmp_path):
     assert (k["source"], k["counts"]["units"], k["counts"]["units_inserted"], k["components"]) == (
         "step9_topology.json", 4, 2, None)
     assert {"field": "model_components", "reason": "not_in_source"} in d["empty"]
+    assert {"field": "model_unit_kind", "reason": "not_in_source"} in d["empty"]  # the topology names no type
+    assert all(u["kind"] is None and u["kind_reason"] == "not_in_source" for u in k["units"])
+    assert "| not in source |" in rm.consistency_sheet("x", k)
     d = rm.measure(s.write_chain_run(runs, "no_source", source="none", search=False))
     assert d["consistency"]["source"] is None and d["consistency"]["counts"]["units"] == 0
     assert {"field": "consistency_source", "reason": "no_d0_record_or_topology"} in d["empty"]
     sheet = rm.consistency_sheet("x", rm.measure(runs / "b5_fails")["consistency"])
     assert "## Scores (by hand)" in sheet and "| 8 | 3 | 1 | 10 | 7 | 3 |" in sheet
+    assert "builder added carry no mark" in sheet and "can be larger than the drawing's" in sheet
 
 
 def test_every_sign_of_autonomy_and_the_word_by_hand(tmp_path):
     run = s.write_chain_run(
         tmp_path / "runs", "signs", fork="copied", fake=True, live=False, agents="off", remark="made up",
-        extra_start=True, stopped_search=True, questions_then_basis=True, invocations=2,
+        extra_start=True, stopped_search=True, questions_then_basis=True, invocations=2, interrupted=True,
     )
     d = rm.measure(run)
-    assert [x["sign"] for x in d["autonomy"]["signs"]] == [x for x in rm.AUTONOMY_SIGNS if x != "no_command_record"]
+    codes = [x["sign"] for x in d["autonomy"]["signs"]]
+    assert list(dict.fromkeys(codes)) == [x for x in rm.AUTONOMY_SIGNS if x != "no_command_record"]
+    where = {(x["sign"], x["where"]) for x in d["autonomy"]["signs"]}
+    for code in ("fake", "live_llm_not_on", "agents_not_on", "remark"):  # the four checks on both records
+        assert {(code, "run_case_command.json"), (code, "run_case_command_search.json")} <= where
+    assert {("interrupted", "run_case_log.jsonl"), ("interrupted", "level.json")} <= where
     assert (d["autonomy"]["autonomy_auto"], d["autonomy"]["value"]) == ("fail", "fail")
-    assert d["wall_time"]["fork_mode"] == "copied" and d["api_cost"]["fork_tokens_copied"] is True
+    assert d["wall_time"]["fork_mode"] == "copied"
+    assert (d["api_cost"]["fork_tokens"], d["api_cost"]["fork_tokens_stored"]) == (None, 5000)
+    assert {"field": "fork_tokens", "reason": "copied_fork"} in d["empty"]
+    assert "fork_tokens:copied_fork" in d["csv_row"]["reasons"] and d["csv_row"]["fork_tokens"] is None
     assert {"field": "fork_minutes_stored", "reason": "copied_fork"} in d["empty"]
     d = rm.measure(run, autonomy_by_hand="pass")
     assert (d["autonomy"]["value"], d["autonomy"]["source"], d["autonomy"]["autonomy_auto"]) == ("pass", "by hand", "fail")
@@ -218,6 +281,8 @@ def test_the_classes_of_a_refusal():
     assert rm.refusal_class(["the answer must be one JSON object, not list"]) == "not_object"
     assert rm.refusal_class(["$.items[0]: missing key 'x'", "$: key 'y' is not in the schema"]) == "schema"
     assert rm.refusal_class(["$: matches none of the allowed forms"]) == "schema"
+    assert rm.refusal_class(["$['a key with spaces'].x: missing key 'y'"]) == "schema"
+    assert rm.refusal_class(["$ and no colon after it"]) == "agent_check"
     assert rm.refusal_class(["the check in code failed: KeyError: 'x'"]) == "check_error"
     assert rm.refusal_class(["a made-up problem the agent's own check found"]) == "agent_check"
     assert rm.refusal_class([]) == rm.refusal_class(None) == "unknown"
@@ -294,12 +359,16 @@ def test_nothing_printed_holds_a_value_and_no_transcript_is_taken(tmp_path, caps
     lines = capsys.readouterr().out.splitlines()
     names = [f"standin_chain_{x}" for x in ("measures.json", "measures.csv", "consistency_sheet.md")]
     assert [line.split()[0] for line in lines[:3]] == ["wrote"] * 3
-    assert all(line.startswith(("wrote ", "empty ")) for line in lines)
+    _check_printed(lines, out, "standin_chain")
+    assert lines[-1] == "problems: 0"
     for line, name in zip(lines[:3], names, strict=True):
         path, digest = line.split()[1], line.split()[3]
         assert Path(path) == out / name and digest == hashlib.sha256((out / name).read_bytes()).hexdigest()
-    for line in lines:  # past the paths and the digests no digit at all: no value of the made-up run
-        assert not re.search(r"\d", _strip(line, [tmp_path])), line
+    for line in lines[:-1]:  # past the paths, the digests and the known names no digit: no value of the made-up run
+        text = _strip(line, [tmp_path])
+        for name in rm.FIELDS:
+            text = text.replace(f" {name}:", " :")
+        assert not re.search(r"\d", text), line
     assert "empty api_cost_usd: by_hand" not in lines
     for name in names:  # the transcripts and the command's inputs and argv hold the mark; no file written does
         assert s.TRANSCRIPT_MARK not in (out / name).read_text(encoding="utf-8")
@@ -316,14 +385,14 @@ def test_combine_sums_the_runs_and_takes_the_costs_file(tmp_path, capsys):
     for run in (first, second):
         assert rm.main([str(run), "--out", str(out)]) == 0
     costs = tmp_path / "costs.csv"
-    costs.write_text("run,api_cost_usd\nfirst,1.5\n", encoding="utf-8")
+    costs.write_text("run,cost\nfirst,1.5\n", encoding="utf-8")
     table = tmp_path / "table"
     capsys.readouterr()
     assert rm.main(["combine", str(out), "--out", str(table), "--costs", str(costs)]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[1] for line in lines[:3]] == [str(table / n) for n in
                                                        ("runs_measures.csv", "runs_agent_counts.csv", "runs_measures.json")]
-    assert lines[3:] == ["empty api_cost_usd of second: by_hand"]
+    assert lines[3:] == ["empty api_cost_usd of second: by_hand", "problems: 0"]
     rows = list(csv.DictReader((table / "runs_measures.csv").read_text(encoding="utf-8").splitlines()))
     assert [(r["run_name"], r["api_cost_usd"], r["api_cost_source"]) for r in rows] == [
         ("first", "1.5", "costs file"), ("second", "", "")]
@@ -351,10 +420,193 @@ def test_it_runs_from_another_working_folder(tmp_path):
 
 
 def test_the_test_folder_patterns_of_the_other_paper_tools(tmp_path):
-    assert "a_test_*" in paper_tables.TEST_RUN_PATTERNS and "a_test_*" in pack_run.TEST_RUN_PATTERNS
+    assert "a_test*" in paper_tables.TEST_RUN_PATTERNS and "a_test*" in pack_run.TEST_RUN_PATTERNS
     assert paper_tables._forbidden_place(tmp_path / "runs" / "a_test_1_attempt1") == "a test's run folder"
     assert pack_run._forbidden_name("A_TEST_2") == "a test's run folder"
-    assert paper_tables._forbidden_place(tmp_path / "runs" / "a_testbed") is None
+    assert paper_tables._forbidden_place(tmp_path / "runs" / "a_testbed") == "a test's run folder"  # rule 15: a_test*
+    assert paper_tables._forbidden_place(tmp_path / "runs" / "the_a_test") is None
+
+
+# -- the order of about 22:52 UTC: refusals, the reasons, the printed lines, the files --------------------------------
+
+
+def test_a_run_not_ended_is_refused_and_an_interrupt_is_a_sign(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "still_running")
+    with (run / "run_case_log.jsonl").open("a", encoding="utf-8") as handle:  # a further command, still running
+        handle.write(json.dumps({"utc": "2026-12-02T04:00:00Z", "event": "start", "pid": 9, "search_only": True}) + "\n")
+    out = tmp_path / "out"
+    assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
+    assert capsys.readouterr().out.splitlines() == [
+        "refused: the last command in the run folder has no end line after its start line in run_case_log.jsonl"]
+    bare = tmp_path / "runs" / "no_log"
+    bare.mkdir()
+    (bare / "status.jsonl").write_text("", encoding="utf-8")
+    with pytest.raises(rm.Refused, match="holds no start line"):
+        rm.measure(bare)
+    d = rm.measure(s.write_chain_run(tmp_path / "runs", "interrupted", interrupted=True))
+    assert [(x["sign"], x["where"]) for x in d["autonomy"]["signs"]] == [
+        ("interrupted", "run_case_log.jsonl"), ("interrupted", "level.json")]
+    assert d["autonomy"]["autonomy_auto"] == "fail"
+
+
+def test_an_earlier_command_without_an_end_and_a_search_run_inside_the_run_folder(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "gap", search_flags={"fake": True, "remark": "made up"})
+    log = [json.loads(x) for x in (run / "run_case_log.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    log.insert(0, {"utc": "2026-12-01T23:00:00Z", "event": "start", "pid": 7, "search_only": False})
+    (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in log), encoding="utf-8")
+    d = rm.measure(run)
+    w = d["wall_time"]
+    assert (w["commands_without_end"], w["value_s"], w["span_s"]) == (1, None, None)
+    assert {"field": "wall_time_s", "reason": "command_without_end"} in d["empty"]
+    assert {"field": "wall_span_s", "reason": "command_without_end"} in d["empty"]
+    where = {(x["sign"], x["where"]) for x in d["autonomy"]["signs"]}
+    assert {("fake", "run_case_command_search.json"), ("remark", "run_case_command_search.json")} <= where
+    assert ("fake", "run_case_command.json") not in where and ("remark", "run_case_command.json") not in where
+    inner = run / "search" / s.CHAIN_RUN_IDS["search"]
+    out = tmp_path / "out"
+    assert rm.main([str(run), "--out", str(out), "--search-run", str(inner)]) == 2 and not out.exists()
+    assert capsys.readouterr().out.splitlines() == ["refused: --search-run lies inside the run folder"]
+
+
+def test_a_copied_forks_tokens_and_the_new_columns_of_the_csv_file(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "copied", fork="copied")
+    out = tmp_path / "out"
+    assert rm.main([str(run), "--out", str(out)]) == 0
+    _check_printed(capsys.readouterr().out.splitlines(), out, "copied")
+    data = _load(out / "copied_measures.json")
+    assert (data["api_cost"]["fork_tokens"], data["api_cost"]["fork_tokens_stored"]) == (None, 5000)
+    row = next(csv.DictReader((out / "copied_measures.csv").read_text(encoding="utf-8").splitlines()))
+    assert row["fork_tokens"] == "" and "fork_tokens:copied_fork" in row["reasons"].split("; ")
+    assert not re.search(r"\d", row["reasons"])  # codes only, no value
+    assert row["problems_count"] == "0" and row["hv_verified_points_skipped"] == "0"
+    totals = data["agents"]["totals"]
+    assert (row["calls_without_record_seven"], row["calls_without_record_all"]) == (
+        str(totals["seven"]["calls_without_record"]), str(totals["all_eight"]["calls_without_record"]))
+
+
+def test_combine_refuses_a_run_twice_and_a_costs_file_without_its_header(tmp_path, capsys):
+    runs, out = tmp_path / "runs", tmp_path / "measures"
+    assert rm.main([str(s.write_chain_run(runs, "first")), "--out", str(out)]) == 0
+    shutil.copy2(out / "first_measures.json", out / "copy_of_first_measures.json")
+    capsys.readouterr()
+    assert rm.main(["combine", str(out), "--out", str(tmp_path / "t1")]) == 2 and not (tmp_path / "t1").exists()
+    (out / "copy_of_first_measures.json").unlink()
+    bad = tmp_path / "bad.csv"
+    bad.write_text("name,usd\nfirst,1\n", encoding="utf-8")
+    assert rm.main(["combine", str(out), "--out", str(tmp_path / "t2"), "--costs", str(bad)]) == 2
+    assert not (tmp_path / "t2").exists()
+    costs = tmp_path / "costs.csv"
+    costs.write_text("run,cost\nfirst,1.5\nfirst,2.5\nshort\n\n", encoding="utf-8")
+    assert rm.main(["combine", str(out), "--out", str(tmp_path / "t3"), "--costs", str(costs)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == [
+        "refused: one run name stands in two measures files: copy_of_first_measures.json and first_measures.json",
+        "refused: the first line of the costs file is not the header run,cost"]
+    assert [line.split()[0] for line in lines[2:5]] == ["wrote"] * 3 and lines[-1] == "problems: 2"
+    rows = list(csv.DictReader((tmp_path / "t3" / "runs_measures.csv").read_text(encoding="utf-8").splitlines()))
+    assert [(r["run_name"], r["api_cost_usd"]) for r in rows] == [("first", "1.5")]  # the first line of a run is kept
+    assert len(_load(tmp_path / "t3" / "runs_measures.json")["problems"]) == 2
+
+
+def test_the_wider_checks_of_out(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    held = tmp_path / "held"
+    held.mkdir()
+    (held / "status.jsonl").write_text("", encoding="utf-8")
+    for out in (held / "deeper", tmp_path / "a_test_results" / "x"):
+        assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
+        assert rm.main(["combine", str(tmp_path), "--out", str(out)]) == 2 and not out.exists()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == lines[1] == "refused: --out lies in a run folder: it or a folder above it holds status.jsonl"
+    assert lines[2] == lines[3] and lines[2].startswith("refused: the --out folder ") and "a test's run folder" in lines[2]
+    if os.name == "nt":  # a long-path prefix is removed before paths are compared
+        assert rm._inside(Path("\\\\?\\" + str(run / "x")), run)
+        assert rm._resolved(Path("\\\\?\\" + str(run))) == run.resolve()
+
+
+def _make_link(link: Path, target: Path) -> bool:
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        pass
+    if os.name == "nt":
+        try:
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(link))
+            return True
+        except OSError:
+            return False
+    return False
+
+
+def test_a_link_or_junction_in_the_run_folder_is_refused(tmp_path, capsys):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    if not _make_link(run / "fork" / "a_link", target):
+        pytest.skip("this machine makes neither a symbolic link nor a junction")
+    out = tmp_path / "out"
+    assert rm.main([str(run), "--out", str(out)]) == 2 and not out.exists()
+    assert capsys.readouterr().out.splitlines() == ["refused: the run folder holds a link or a junction"]
+
+
+def test_a_failure_prints_its_class_alone_and_leaves_no_temporary_file(tmp_path, capsys, monkeypatch):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("a made-up message with a value, 12.34")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rm, "measure", broken)
+        assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 1
+    assert capsys.readouterr().out.splitlines() == ["error: RuntimeError"]
+
+    def no_rename(*_args, **_kwargs):
+        raise PermissionError("made up")
+
+    out = tmp_path / "out2"
+    with monkeypatch.context() as patch:
+        patch.setattr(rm.os, "replace", no_rename)
+        assert rm.main([str(run), "--out", str(out)]) == 1
+    assert capsys.readouterr().out.splitlines() == ["error: PermissionError"]
+    assert list(out.iterdir()) == []  # nothing renamed, no temporary file left
+
+
+def _tree(folder: Path) -> dict[str, tuple[int, int, str] | None]:
+    return {p.relative_to(folder).as_posix(): (p.stat().st_size, p.stat().st_mtime_ns, hashlib.sha256(p.read_bytes()).hexdigest())
+            if p.is_file() else None for p in sorted(folder.rglob("*"))}
+
+
+def test_the_run_folder_is_unchanged_by_a_run(tmp_path):
+    run = s.write_chain_run(tmp_path / "runs", "standin_chain")
+    before = _tree(run)
+    assert rm.main([str(run), "--out", str(tmp_path / "out")]) == 0
+    assert _tree(run) == before
+
+
+def test_git_without_optional_locks_no_bytecode_and_a_print_that_never_fails(monkeypatch):
+    seen = []
+
+    def fake_run(args, **_kwargs):
+        seen.append(list(args))
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rm.subprocess, "run", fake_run)
+        rm._tool_commit()
+        rm._tool_dirty()
+    assert len(seen) == 2 and all(args[:2] == ["git", "--no-optional-locks"] for args in seen)
+    text = (REPO / "tools" / "paper" / "run_measures.py").read_text(encoding="utf-8")
+    assert text.index("sys.dont_write_bytecode = True") < text.index("import argparse") < text.index("from tools.paper")
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="ascii", errors="strict", newline="\n")
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", stream)
+        rm._say("wrote C:/caf\u00e9 sha256 x")
+        stream.flush()
+    assert buffer.getvalue() == b"wrote C:/caf? sha256 x\n"
 
 
 # -- copies of the committed development runs, in run-folder layout -------------------------------------------------

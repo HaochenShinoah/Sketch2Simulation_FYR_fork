@@ -815,6 +815,8 @@ def write_chain_run(
     acceptance: str = "pass",
     source: str = "d0",
     invocations: int = 1,
+    interrupted: bool = False,
+    search_flags: dict[str, Any] | None = None,
 ) -> Path:
     """A stand-in chain run folder ``root/name`` in the layout of ``tools/sprint/run_case.py``:
     the command record (with inputs and argv that hold ``TRANSCRIPT_MARK``), ``status.jsonl``,
@@ -822,7 +824,10 @@ def write_chain_run(
     ``b5_fail`` or ``none``), D0's record (``source`` ``d0``), or the fork's topology
     (``topology``), or neither (``none``), the fork's call log, the chain's agents, and with
     ``search`` the launcher's run folder ``search/<run_id>/`` (``write_run`` with the agents).
-    The rest switch on the signs of autonomy. Every value is made up."""
+    With ``search`` the search line's command record as well (its flags those of the base line,
+    with ``search_flags`` over them). ``interrupted`` gives the base line's end line the key
+    ``interrupted`` and ``level.json`` its ``attempt.interrupted``. The rest switch on the signs of
+    autonomy. Every value is made up."""
     folder = root / name
     folder.mkdir(parents=True)
     _json(folder / "run_case_command.json", {
@@ -833,6 +838,14 @@ def write_chain_run(
         "deadline_min": 600, "stop_after": "dry_run" if kind == "test" else None, "search_only": False,
         "fake": fake,
     })
+    if search:
+        _json(folder / "run_case_command_search.json", {
+            "argv": ["--search-only", TRANSCRIPT_MARK], "kind": kind, "case": CASE, "book": "closed", "remark": remark,
+            "account": None, "fork_from": None, "agents": agents, "live_llm": live, "cards": None,
+            "inputs": {"image": {"path": TRANSCRIPT_MARK, "sha256": "8" * 64}}, "commit": COMMIT, "git_status": "",
+            "machine": "standin-machine", "started": CHAIN_TIMES["search"][0], "deadline_min": 600, "stop_after": None,
+            "search_only": True, "fake": fake, **(search_flags or {}),
+        })
     stages = ["checks", "fork", "basis", "d0", "loop", "accept", "export", "dry_run", "audit"]
     status = []
     for i, stage in enumerate(stages):
@@ -842,7 +855,8 @@ def write_chain_run(
             "mode": "copied" if stage == "fork" and fork == "copied" else "run", "child_started": True,
         })
     log = [{"utc": CHAIN_TIMES["base"][0], "event": "start", "pid": 1, "kind": kind, "case": CASE, "search_only": False},
-           {"utc": CHAIN_TIMES["base"][1], "event": "end", "exit": 0}]
+           {"utc": CHAIN_TIMES["base"][1], "event": "end", "exit": None if interrupted else 0,
+            **({"interrupted": "d0"} if interrupted else {})}]
     if extra_start:
         log += [{"utc": CHAIN_TIMES["base"][1], "event": "start", "pid": 2, "kind": kind, "case": CASE, "search_only": False},
                 {"utc": CHAIN_TIMES["base"][1], "event": "end", "exit": 2}]
@@ -865,7 +879,8 @@ def write_chain_run(
     _jsonl(folder / "run_case_log.jsonl", log)
     _json(folder / "level.json", {
         "format": "c-r-level-1", "level": "L4" if search else "L2", "evidence": {},
-        "attempt": {"counts": True, "why": "made up", "exit": 0, "interrupted": None, "hysys_stages": []},
+        "attempt": {"counts": True, "why": "made up", "exit": 0, "interrupted": "d0" if interrupted else None,
+                    "hysys_stages": []},
     })
     if acceptance != "none":
         blocking = [{"id": f"B{i}", "passed": not (acceptance == "b5_fail" and i == 5), "read": {}, "detail": "made up"}
