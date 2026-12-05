@@ -1,0 +1,39 @@
+{
+  "d0_record": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_ng3_20261205T0533Z\\d0\\20261205T053406Z-ab619d\\d0_record.json",
+  "slots": [
+    "9:composition",
+    "9:molar_flow",
+    "9:pressure",
+    "9:temperature",
+    "C-101A/B:efficiency",
+    "C-101A/B:outlet_pressure",
+    "E-102:duty",
+    "E-102:outlet_temperature",
+    "E-102:pressure_drop",
+    "E-103:duty",
+    "E-103:outlet_temperature",
+    "E-103:pressure_drop",
+    "E-105:duty",
+    "E-105:outlet_temperature",
+    "E-105:pressure_drop",
+    "T-101:bottom_pressure",
+    "T-101:condenser_pressure_drop",
+    "T-101:condenser_temperature",
+    "T-101:final_purity",
+    "T-101:reboiler_pressure_drop",
+    "T-101:top_pressure",
+    "TEE_FROM_V-102_OVERHEAD:splits",
+    "V-102:pressure_drop",
+    "V-103:pressure_drop"
+  ],
+  "by_slot": {
+    "9:composition": "a07",
+    "9:molar_flow": "a06",
+    "9:pressure": "a09",
+    "9:temperature": "a08",
+    "T-101:final_purity": "a05"
+  },
+  "derived": {},
+  "converted": {},
+  "unmapped": []
+}

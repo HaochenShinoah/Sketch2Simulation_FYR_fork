@@ -1,0 +1,162 @@
+{
+  "step": "column",
+  "n": 7,
+  "round": 0,
+  "params": {
+    "start_pair": [
+      "reflux_ratio",
+      "distillate_rate"
+    ],
+    "final_pair": [
+      "purity",
+      "reflux_ratio"
+    ],
+    "start_goals": {
+      "reflux_ratio": 4.48601434186646,
+      "distillate_rate": 25.364315484087363
+    },
+    "iteration_cap": 1000,
+    "condenser_temperature_C": 80.0,
+    "half": "final"
+  },
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    272,
+    329
+  ],
+  "result": {
+    "converged": true,
+    "degrees_of_freedom": 0,
+    "active": [
+      "Distillate Rate",
+      "Benzene Purity",
+      "Condenser Temperature"
+    ],
+    "errors": {
+      "Distillate Rate": 5.415372631112308e-07,
+      "Benzene Purity": 8.044845626481607e-06,
+      "Condenser Temperature": 1.1384110734979913e-08
+    },
+    "products_known": {
+      "Net column bottoms returned to toluene storage": true,
+      "Reflux-drum overhead gas": true,
+      "Pumped reflux-drum liquid, product branch after reflux takeoff": true
+    },
+    "active_pair": [
+      "purity",
+      "distillate_rate"
+    ],
+    "final_pair_active": true,
+    "purity_goal": 0.996,
+    "purity_goal_is_sheet": true,
+    "pairs_tried": [
+      {
+        "pair": [
+          "purity",
+          "reflux_ratio"
+        ],
+        "ramp": {
+          "from": 0.9994598857856656,
+          "from_source": "specification",
+          "read": 0.9994598857856656,
+          "stream_fraction": 0.9994598857856656,
+          "read_while_active": false,
+          "target": 0.996,
+          "steps": 4,
+          "goals": [
+            0.999108996924735,
+            0.9985301507365251,
+            0.9975752531979813,
+            0.996
+          ],
+          "done": 2,
+          "reached": 0.9993483592941643,
+          "halvings": 3,
+          "halved": [
+            {
+              "failed_at": 0.999108996924735,
+              "step": 0.5
+            },
+            {
+              "failed_at": 0.9993062828919752,
+              "step": 0.25
+            },
+            {
+              "failed_at": 0.9993062828919752,
+              "step": 0.125
+            }
+          ],
+          "position": 0.375,
+          "failed_at": 0.9993062828919752,
+          "left_on": 0.9993483592941643,
+          "set_back": true,
+          "left_converged": false
+        },
+        "start_set_back": {
+          "took": true,
+          "converged": true,
+          "run": true
+        }
+      },
+      {
+        "pair": [
+          "purity",
+          "distillate_rate"
+        ],
+        "ramp": {
+          "from": 0.9994601850672166,
+          "from_source": "specification",
+          "read": 0.9994601850672166,
+          "stream_fraction": 0.9994601850672166,
+          "read_while_active": false,
+          "target": 0.996,
+          "steps": 4,
+          "goals": [
+            0.9991093672342677,
+            0.9985305580204943,
+            0.9975755891606366,
+            0.996
+          ],
+          "done": 4,
+          "reached": 0.996,
+          "halvings": 3,
+          "halved": [],
+          "position": 4.0
+        }
+      }
+    ],
+    "ramp": {
+      "from": 0.9994601850672166,
+      "from_source": "specification",
+      "read": 0.9994601850672166,
+      "stream_fraction": 0.9994601850672166,
+      "read_while_active": false,
+      "target": 0.996,
+      "steps": 4,
+      "goals": [
+        0.9991093672342677,
+        0.9985305580204943,
+        0.9975755891606366,
+        0.996
+      ],
+      "done": 4,
+      "reached": 0.996,
+      "halvings": 3,
+      "halved": [],
+      "position": 4.0
+    },
+    "runs": 17,
+    "not_written": {
+      "names": [
+        "start_pair",
+        "start_goals",
+        "condenser_temperature_C"
+      ],
+      "why": "the final half writes only the call's cap, the switch to the final pair and the purity goal (from where the ramp starts, in steps to the sheet's), and runs the column from where it stands: these values of the call were not written"
+    }
+  },
+  "ok": true,
+  "seconds": 31.609,
+  "error": null
+}

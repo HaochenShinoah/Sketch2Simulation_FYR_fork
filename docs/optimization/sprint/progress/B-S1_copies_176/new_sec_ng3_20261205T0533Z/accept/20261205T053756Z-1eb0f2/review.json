@@ -1,0 +1,42 @@
+{
+  "format": "s2s-review-1",
+  "run_id": "20261205T053756Z-1eb0f2",
+  "call_id": "20261205T053828Z-73b9a7",
+  "source": "llm",
+  "fallback_reason": null,
+  "remarks": [
+    {
+      "about": "accepted",
+      "kind": "concern",
+      "text": "Only 5 final values came from the user's sheet; 7 came from defaults, 11 from agent choices and 9 from repairs. Convergence does not validate those values against the intended operating conditions."
+    },
+    {
+      "about": "column.T-101.stages",
+      "kind": "concern",
+      "text": "The 24 theoretical stages and feed stage 11 are starting estimates based on an estimated relative volatility of 2.3 and an assumed 1 mol% benzene in the bottoms. Meeting the active purity specification does not confirm that stage arrangement."
+    },
+    {
+      "about": "M2",
+      "kind": "concern",
+      "text": "M2 was not measured because CanModify is not a verified read. The checker therefore does not establish which values can be modified."
+    },
+    {
+      "about": "gate",
+      "kind": "note",
+      "text": "The gate passed both with and without the purity pin. Without the pin, the balance relative error was 3.77e-16; that read establishes balance closure, not the unpinned purity."
+    }
+  ],
+  "counts": {
+    "notes": 1,
+    "concerns": 3
+  },
+  "inputs": {
+    "accept_run_id": "20261205T053756Z-1eb0f2",
+    "acceptance_sha256": "ae257d0e09da32d38c9ccf0a62259042778be58482829dc4f8b5bf058805a640",
+    "build_run_id": "20261205T053507Z-4aa924",
+    "write_log_sha256": "d63c8479433b1424802a745d90dab231e7be0a383bdba277143af287f0c3109f",
+    "rounds_sha256": "5c946c666d3638ecbe12c61541aefc8ed948010f0e100038f7fd463d60bf52fe",
+    "basis_run_id": "20261205T053341Z-a1ab24",
+    "basis_block_sha256": "fcf417a06b4976c0f68ed67a091c03c66c295a8ef8fe9935b7b5b7970b00f88f"
+  }
+}
