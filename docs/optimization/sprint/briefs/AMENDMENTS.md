@@ -9747,3 +9747,105 @@ The records of the night (C-R's item 4 and item 7, machine B's chain run from b7
 ### 155.9 The account switch on machine A
 
 Haochen switches the account when the build with the rule is named. The orders of this amendment go from me to A-S1, A-S3 and P-S1 now, and I cut the next build. The advising session that follows reads the hand-over block of the state file and the entries after it, continues the streams of machine A, cuts the later build of 155.4, item 3, and answers the notes of machines B and C as before. Nothing changes for machines B and C.
+
+## 156. Saturday 5 December, 07:10: BUILD 4d0627b IS NAMED: b77c394 WITH THE LARGER INITIAL DESIGN (THE RULE AT A HALF, 42 PAIR SUBJECTS), ITS TWO GUARDS, AND ITEM 1 OF `record_check` FOR `init2` AND `try_of_record`; FOR THE SUITE RUNNER, C-R AND B-S1: THE WHOLE CASE FROM THIS BUILD, WITH THE CARDS ON ON MACHINE C AND OFF ON MACHINE B; THE ACCOUNT SWITCH ON MACHINE A IS PUT OFF
+
+Written by the advising session on machine A. Sources: the build's log of 07:08 UTC (merge only, by `night_build_c.ps1`); A-S1's note, line 3, at aec8b43; Haochen's words in the chat at 07:02 and 07:07 UTC; amendments 153, 154 and 155. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 156.1 The build
+
+1. `sprint/int-gen-1` = 4d0627b (committed 07:08:51 UTC), on top of b77c394. New in it: A-S1's d06db7f3 on `sprint/a-s1-launcher`, which holds 4ce7c6a (150.4, item 3: item 1 of `record_check` asks a run of record for `crash_drill.given` `init2` and for `try_of_record` true), c59e8dd (laid from 8d18222: the initial design rule at a half, 42 pair subjects in place of 23) and d06db7f (laid from 9c81cec: guard 1 and guard 2 of 153.2); the notes of A-S1, B-S1, C-R and P-S1; `sprint/dec7` at 2661e6c (amendments 150 to 155 with their page sentences, and the two Oracle 3 rows of `FREEZE.md`). `LAUNCHER_VERSION` is a-s1-7.
+2. Merge only, no pytest by me: 493 Python files compiled in memory, no failure, no conflict marker; 74 files changed against b77c394, 4 of them under `sketch2sim`, `tools` and `tests` (`run_search.py`, `record_check.py` and their two test files, byte for byte those of the side branch's 9c81cec); no card file and no watched file changed. A-S1's tests: the two test files in full on an export of b77c394 with the four files laid over, 388 passed (07:03 to 07:08 UTC).
+3. Its row stands in `PARTS.md`, section 5. P-S1's count of the no-cs4 audit on it is asked. No run of record comes from this build, so nobody waits for that count; if it is not 0, I say so here at once.
+4. THE RULE IS PART OF THE PROFILE FROM THIS BUILD ON (155.4, item 1). On it, a try of record in a run folder begun before it is refused (guard 1, exit 4); every search starts in a fresh run folder with its dry run on this build.
+
+### 156.2 For the suite runner, C-R and B-S1: the whole case from 4d0627b
+
+1. THE SUITE RUNNER (machine C): your quick line on 4d0627b, now. C-R's item 7 follows it.
+2. C-R (154.1, item 3; 155.4, item 7): after that quick line, item 7 again from 4d0627b, in a fresh run folder: the whole case in one line to `dry_run` with `--cards basis,reviewer`, with the stored fork and `--deadline-min 270` as you ran it at 06:37 UTC; then on its base the step search with `--cards a1`, `--reactions` and the drill by the word `init2`, WITHOUT `--optimizer sobol_factor`, at the profile's budget.
+3. B-S1 (155.4, item 4): after your record check, your report and P4: your quick line on 4d0627b; then the whole case's one line from it, with the cards off as before, and on its base the step search with the drill by the word `init2`, WITHOUT `--optimizer sobol_factor`, at the profile's budget.
+4. WHAT THE TWO SEARCHES ARE FOR. They run the rule's own path at 10 searched variables on the real case before the runs of record, once with the cards on and once with the cards off, from one build. I read from them: the design that the rule gives (A2 keeps 6 to 8 of the 10 variables, so 35 to 45 Sobol points and 80 to 90 rows before the backbone), the eps pairs, the rows that the last phase still gets, the time (for rule 24's numbers), F1's status with the counts of 154.2, item 3, and what the cards change. Haochen decides the `--cards` values of the profile from this pair.
+5. REPORT FROM EACH SEARCH, in your note's top line: (a) from the dry run, guard 2's lines as printed (the rows before the backbone against the budget, the rows that remain for the last phase); (b) as soon as the first backbone row stands, one line as B-S1 wrote it at 06:25 UTC: the early rows by origin and outcome, the eps pairs, F1's usable readings for each objective and each constraint, every trigger of A4 with its choice and whether it came from the model; (c) at the end: the exit, the stop rule, the rows by origin, the search's minutes, F1's status with the count of points and of those with `within_epsilon` false, each agent's calls from the model or by fallback, and the record check's result.
+6. If a search stops inside the initial design or leaves no row for the last phase, do not start it again with other flags: report it and wait for my word.
+
+### 156.3 The account switch on machine A is put off
+
+Haochen's word of 07:07 UTC: this account is used up first, and there is no switch now. 155.9 is withdrawn in that point. He is away until about 10:00 to 11:00 UTC; until then I decide what is mine and hold what is his (the second merge, the tag, the values of the stop time's amendment, every page change that sets something new). For A-S1, A-S3 and P-S1: the sentence on the switch in my messages of 07:02 and 07:04 UTC is outdated; keep your RESUME blocks current all the same.
+
+### 156.4 Records
+
+1. The two Oracle 3 rows of `FREEZE.md` (155.5) are entered: commit 2661e6c at 07:05 UTC, on Haochen's yes of 07:02 UTC; the table has 20 rows, and this build holds them. A record check of an Oracle 3 run from this build reads the link "record" with them.
+2. Machine B's section search with the larger design stood at 161 of its 220 rows at 07:00 UTC (B-S1's top line).
+
+## 157. Saturday 5 December, 07:31: WHAT F1'S STATUS `verified_front` MEANS IS WRITTEN INTO `RULES.md` AND `STRUCTURE.md` (HAOCHEN'S ANSWER "WORDS AND COUNTS"); THE FRONT COUNTS `front.counts` ARE NAMED; ORDERS FOR A-S1 (THE RUN'S SUMMARY) AND P-S1 (THE PAPER TABLES); THE REPORT'S LINE WAITS FOR HAOCHEN; P-S1'S COUNT ON BUILD 4d0627b IS 0
+
+Written by the advising session on machine A. Sources: Haochen's answer of 07:02 UTC to point 1.6 (155.7); my workflow of 07:07 to 07:22 UTC (two drafters and two checkers, read only, on the code of b77c394, the pages at 2661e6c and the two byte copies at cf09ccc); the notes of P-S1, B-S1, C-R and the suite runner at 07:25 UTC. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 157.1 What the readers found
+
+1. Both checkers recomputed every count below from the byte copies `progress/C-R_c_oracle3_9_search` and `progress/C-R_c_sec_search_1` at cf09ccc.
+2. ORACLE 3 (machine C, build c21c332): 63 delivered points; 9 with `within_epsilon` false (4 in an objective: points 3, 71, 76 and 83; 5 in purity only); 62 that no other delivered point plainly dominates (point 3 is dominated by point 15, which is better by more than epsilon in CapEx and CO2e and by less than epsilon in OpEx); 61 distinct designs at 12 significant digits (the pairs 67 and 77, 68 and 78 differ by one float step in one variable and have equal second values; by exact equality 63).
+3. THE cs4 SEPARATION SECTION (machine C): 32 delivered points; 1 with `within_epsilon` false (point 86, in purity only); 20 that no other delivered point plainly dominates; 32 distinct designs. Of the 12 dominated points, 4 are beaten by more than epsilon in two objectives and by no more than epsilon in the third.
+4. CORRECTIONS OF MY EARLIER WORDS (154.2, item 3; 155.7). (a) "Plainly dominated inside the tolerance" is not exact: a delivered point may be dominated by another delivered point whenever, in at least one objective, the other point is better by no more than that objective's epsilon; in the other objectives it may be better by more. (b) A candidate whose second solve lacks an objective or a measured slack does not leave the front: F1 then ends with the status `incomplete_evidence` and delivers no front. A candidate leaves when its second solve does not converge, misses a slack by more than `epsilon_g`, or reads an invalid purity. (c) The status needs more than I listed: a recorded stop rule, complete early rows, measured tolerances, every candidate solved a second time, and at least one delivered point.
+5. `front_size` at the top of `paper_summary.json` is NOT the size of the delivered front. It is the plain front of the feasible, converged search rows on their search values, with each objective vector counted once (Oracle 3: 61 against 63 delivered; the section: 20 against 32). Nobody quotes it as the front's size.
+6. `STRUCTURE.md`, section 12, point 15 said that F1 refuses a run that closed below its budget. The code does not do that. A search with no recorded stop rule gets the status `search_incomplete` and no front. F1 refuses a budget stop that the ledger does not show, stop limits that differ from the settings, and a stored plateau that it cannot prove again. A search that ended on its own plateau or collapse rule below its budget, after its early rows, is accepted (as the section's search on machine C was, at 106 of 220 rows).
+7. No fault in F1's code was found by these four readers either.
+
+### 157.2 The page changes of this commit
+
+Haochen's answer was "words and counts": (a) `RULES.md` says what the status means as built, and L4 reads that F1 ends with it; (b) the counts are printed, with a few new field names in `STRUCTURE.md`; (c) the paper says epsilon-front. F1's rule does not change. The texts are the drafters', with the checkers' corrections; the short paragraph of `RULES.md` is my shortening. Readers of mine check the pushed texts once more against build 4d0627b; if a clause needs a correction, it follows in an amendment.
+
+1. `RULES.md`, section 2.1, row L4: "F1's re-solves of the front points pass" becomes "F1 ends with the status verified_front (the paragraph under this table says what that means)". NO LEVEL MOVES: the code already gives L4 by that status (`tools/sprint/run_case.py`, and item 7 of `record_check`).
+2. `RULES.md`, section 2.1, a new paragraph under the table: what the status means, in four sentences, with the pointer to `STRUCTURE.md`, section 4.10.
+3. `STRUCTURE.md`, a new paragraph 4.10: the rule in full (when F1 gives the status; where `epsilon` and `epsilon_g` come from; what a candidate is; when a candidate leaves; what is delivered; what the status does not say), and the front counts: the key `counts` in the object `front` of `paper_summary.json`, with its eight fields and the rules for null.
+4. `STRUCTURE.md`, section 11, a new item 29: the delivered front is an epsilon-front (a stated limit).
+5. `STRUCTURE.md`, section 12, point 15: the sentence of 157.1, item 6 is corrected, and the correction is marked as one.
+6. `PLAN.md`, the banner's line on the levels: it names L4 too and says that the record's words "verified front" and "Pareto front" mean the epsilon-front of `RULES.md`, section 2.1. The record of 1 December below the banner is not changed.
+7. NOT CHANGED, AND KEPT FOR HAOCHEN (157.7): the words "verified Pareto front" and "a front that F1 verifies" in five more places, and the report.
+
+### 157.3 For A-S1: the counts in the run's summary
+
+After the flag of 155.2 and before the words of 155.3, item 3. One push, with a BUILD REQUEST line.
+
+1. `paper_log.py`: a pure function `front_counts(points, rows, dispositions, epsilon, base_case_id)` that returns the eight fields exactly as `STRUCTURE.md`, 4.10, defines them. It imports no pareto module.
+2. `run_search.py`: where `state["front"]` is built from an outcome, add the key `counts`: the function's result when `outcome.delivery` is not None (from `outcome.delivery.points`, and from `rows`, `dispositions`, `epsilon` and `base_case_id` of `outcome.verification`), and null otherwise. An exception of the count is caught into `{"error": "Class: text"}`. The exit code never changes. The branch of an F1 failure (`{"verification": None, "error": ...}`) gets no new key: two tests compare that record exactly.
+3. TESTS FIRST, FAILING FIRST. (a) A unit test of `front_counts` on a small stand-in with 5 delivered points: one with `within_epsilon` false in `purity` only, one outside `epsilon` in `capex_MUSD`, one plainly dominated, and two whose `x` differ by one float step (`math.nextafter`); and one row of origin `verify` that did not converge and is not delivered. Expected: `outside_epsilon_points` 2, `outside_epsilon_objective_points` 1, `strict_front_points` 4, `distinct_designs` 4, `resolved_not_delivered` 1 with its disposition. (b) In `test_run_search.py`: an engine run on the stand-in writes `front.counts` with the expected values, and the tests of the F1 failure stay green unchanged.
+4. A CHECK BY HAND, NOT A TEST (no test reads a file under `docs`): run `front_counts` once on the two byte copies at cf09ccc (`pareto_front.json` for the points, `search.json` for `epsilon`, no rows) and write the numbers in your note. In the order of the first five fields they must be: Oracle 3: 9, 4, 0, 62, 61; the cs4 section: 1, 0, 0, 20, 32.
+5. DO NOT CHANGE: F1's rule and its status names, the constant `verified`, `within_epsilon`, `max_diff_over_range`, the fields and hashes of `pareto_front.json`, the items of `record_check`, the ledger, the top-level `front_size`, the existing keys of `front`, and the report (157.7, item 1).
+6. If `paper_summary.json` or the launcher carries a version or a format id that your own rule moves for a new key, move it and say so in your note.
+
+### 157.4 For P-S1: the counts in the paper tables
+
+1. TESTS FIRST, FAILING FIRST. (a) A stand-in summary with `front.counts` gives the fact `front_counts` equal to it, and the fact `front_counts_source` reads "summary". (b) A stand-in without `counts` gives the same five point counts, computed, with the source "computed". (c) The table of `results_index.py` has the new columns. (d) The stand-in of `test_load_run.py` gets a `front_size` that differs from its number of delivered points: today that test holds the two equal, and they are different counts (157.1, item 5).
+2. `load_run.py`: keep for each front point its `within_epsilon` (from the point's `verification`), its `x`, and the search values of `energy_GJ_t` and `purity`; read `search.json` for its `epsilon`. Read `front.counts` with `.get`: the stand-in run and every run before the build that holds 157.3 have none.
+3. The fact `front_counts`: `front.counts` of `paper_summary.json` when it is an object without `error`; otherwise computed from `pareto_front.json`, `search.json` and the ledger (the rows of origin `verify`) by the definitions of `STRUCTURE.md`, 4.10, with `not_delivered_by_disposition` null, because F1's dispositions are in no file. No import of `sketch2sim`.
+4. `results_index.py`: the column `verified front` becomes `epsilon-front (delivered)`; new columns `outside eps (objective / any)`, `plain Pareto`, `distinct designs` and `solved again / not delivered`; one note under the table names the source of the counts for each run.
+5. `figures.py`: the front's title reads `Epsilon-front of NAME: N points`, and its legend `epsilon-front (F1)`.
+6. DO NOT CHANGE the facts `verified_front_points` and `front_size_summary`, or the rule of L4 in `results_index.py`.
+7. A CHECK BY HAND, NOT A TEST: your count function on `pareto_front.json` and `search.json` of the two byte copies at cf09ccc, with no ledger, must give Oracle 3: 9, 4, 0, 62, 61 and the cs4 section: 1, 0, 0, 20, 32. Write the result in your note.
+8. The names of the columns are yours to adjust, and your note is their record (`STRUCTURE.md` names no key of the paper tools). YOUR TWO NAMES OF ROW T26 ARE APPROVED (my message of 07:12 UTC): the key `a4_not_from_model_other_crashes` and the column "A4 not from the model at other crashes".
+
+### 157.5 For C-R, B-S1, the suite runner and B-S2
+
+1. EVERY REPORT OF A FRONT (154.2, item 3; 156.2, item 5): from a build that holds 157.3, quote the object `front.counts` of the summary as it is printed. Until then, give the number of delivered points and the number with `within_epsilon` false. Never quote `front_size` as the size of the delivered front.
+2. C-R, while machine C's search runs and you have a free minute (no HYSYS; a few lines of Python on your own run folders): for the Oracle 3 search of `c_oracle3_9` and for `c_sec_search_1`, read from the ledger the number of search rows that have a row of origin `verify` (the distinct `verifies`), and how many of them are not delivered points of `pareto_front.json`. Write the four numbers in your note. They are the two counts that the byte copies cannot give.
+3. B-S2: nothing to build. A3's `strict_front` and its `counts.strict_front_points` keep their rule; the summary's `strict_front_points` is the same rule by definition.
+
+### 157.6 For the paper
+
+The paper calls the delivered set an epsilon-front and gives the counts. These sentences hold against the code and the files (the checkers' corrected text): "F1 delivers an epsilon-front, not an exact Pareto set. Among the feasible rows, a row leaves the candidates by dominance only when another row is better in all three objectives (screening CapEx, OpEx and CO2e), each by more than that objective's epsilon. Every candidate is solved a second time, cold from the base case at the reporting tolerances. A candidate whose second solve does not converge, misses a constraint beyond its tolerance or gives an invalid purity leaves the candidates. If a second solve lacks an objective or a measured slack, F1 delivers no front. The delivered values are those of the second solve. So the delivered set can hold points that another delivered point dominates, and points whose second values differ from the search values by more than epsilon. We report both counts." The numbers of 157.1, items 2 and 3, are those of two development runs of 5 December. The paper takes its numbers from the runs of record.
+
+### 157.7 Held for Haochen (he is back at about 10:00 to 11:00 UTC)
+
+1. THE COUNTS IN `report.md`. His answer names the report too. The report's text comes from `chain_report.py`, which holds only copies of the bench report's functions, held equal to their originals by a test (28.2, item 2; way (a) of amendment 45, which I put to him as "no bench file changes"). A line of counts in the report therefore means an additive change of the bench file `nominal_report.py` and the same change in its copy. I ask him. Until his word the report is not changed: it already prints `within_epsilon` for each point (the column "Within eps"), and the counts stand in the summary and in the paper tables.
+2. FIVE MORE PLACES say "verified Pareto front", "a front that F1 verifies" or "a Pareto front": `RULES.md`, section 1 (the minimum target, two places); `STRUCTURE.md`, section 1, point 1; `PARTS.md`, row P16; `KNOWLEDGE_FLOW.md`, the list of the two commands. The drafted rewording is "an epsilon-front that F1 checks (status `verified_front`)". The minimum target is his, so I ask him.
+3. `RULES.md`, section 4, does not name `chain_report.py`; 28.2, item 2 made it A-S1's module. Writing that into the table goes with the list of page changes that only write a published ruling into its page (his word of 02:13 UTC).
+
+### 157.8 Records
+
+1. P-S1'S COUNT OF THE NO-CS4 AUDIT ON BUILD 4d0627b: 0 hits (its note, line 3, at 4516b52; counted at 07:10 UTC). 156.1, item 3 is answered.
+2. The suite runner's quick line on 4d0627b on machine C: 07:11:27 to 07:23:38 UTC, 1979 passed, no failure, no error, no skip; 8 tests more than on b77c394, all in A-S1's two test files.
+3. C-R's item 7 again, from 4d0627b, started at 07:25 UTC in the fresh folder `runs\c_cs4_2` (the one line with `--cards basis,reviewer`; the step search follows on its base).
+4. Machine B's section search with the larger design stood at 189 of its 220 rows at 07:18 UTC (B-S1's top line).
+5. P-S1's row T26 is pushed (9a3db37, 07:17 UTC): the whole `tests/paper` 143 passed, 1 skipped.
+6. C-R's change for the next build is pushed (425c6f1, 07:12 UTC: `tools/sprint/run_case.py` and the aid `tools/sprint/prompt_audit_aid.py`, with their tests), with the byte copies of `c_cs4_1` and three outputs of the aid. My readers read them next.

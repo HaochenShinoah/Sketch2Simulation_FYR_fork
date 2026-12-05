@@ -12,7 +12,7 @@
    - "Light rules", as `RULES.md` now words them.
    - "Development cases": the rules for a development case and the row of Oracle 3.
    - "Protocol of the two tests", items 1 to 5 and 7 to 13; item 6 (the tags) is now `FREEZE.md` rule 11.
-   - "Levels of runs fine", as `RULES.md`, section 2.1, now words levels L1 and L2.
+   - "Levels of runs fine", as `RULES.md`, section 2.1, now words levels L1, L2 and L4. Where the record below says a verified front or a Pareto front, it means the epsilon-front of `RULES.md`, section 2.1 (amendment 157).
    - "Stated limits (for the paper)".
 
 ## The plan of 1 December (record)
