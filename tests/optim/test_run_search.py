@@ -4965,3 +4965,166 @@ def test_the_command_line_takes_reactions_and_hands_it_to_run(monkeypatch):
     assert (
         seen[0]["reactions"] == Path("reactions.json") and seen[1]["reactions"] is None
     )
+
+
+# -- amendment 157, 157.3: the front counts in the run's summary and its JSON line ----------
+
+FRONT_BASE = "SYNTHETIC-base"
+FRONT_EPSILON = {
+    "capex_MUSD": 0.1,
+    "opex_MUSD_y": 0.05,
+    "co2e_kg_t": 1.0,
+    "energy_GJ_t": 0.1,
+    "purity": 0.01,
+}
+FRONT_COUNTS_EXPECTED = {
+    "outside_epsilon_points": 2,
+    "outside_epsilon_objective_points": 1,
+    "within_epsilon_unknown_points": 0,
+    "strict_front_points": 4,
+    "distinct_designs": 4,
+    "resolved_subjects": 6,
+    "resolved_not_delivered": 1,
+    "not_delivered_by_disposition": {"verify_failed": 1},
+}
+
+
+def _front_metrics(capex, opex, co2e, purity=0.95):
+    return {
+        "capex_MUSD": capex,
+        "opex_MUSD_y": opex,
+        "co2e_kg_t": co2e,
+        "energy_GJ_t": 5.0,
+        "purity": purity,
+    }
+
+
+def _delivered(eval_id, a, search, verified, within):
+    """A delivered point with the keys of ``pareto_front.json`` that the counts read."""
+    return {
+        "eval_id": eval_id,
+        "base_case_id": FRONT_BASE,
+        "x": {"a": a, "b": 0.2},
+        "metrics_search": search,
+        "metrics_verified": verified,
+        "verified": True,
+        "verification": {
+            "re_solved_from": "base.hsc",
+            "tolerances": "reporting",
+            "max_diff_over_range": 0.0,
+            "within_epsilon": within,
+        },
+    }
+
+
+def front_standin():
+    """157.3, item 3 (a): five delivered points, with F1's rows and dispositions. Point 11 is
+    outside epsilon in purity only, and point 12 in capex_MUSD; point 14 plainly dominates
+    point 13 (better in capex_MUSD, equal in the other two); points 14 and 15 differ by one
+    float step in ``a``. Subject 16 was solved again, did not converge and is not delivered.
+    The verify row of another base and the rows of other origins count for nothing."""
+    m = _front_metrics
+    step = math.nextafter(0.3, 1.0)
+    points = [
+        _delivered(11, 0.1, m(8.0, 5.0, 40.0), m(8.0, 5.0, 40.0, purity=0.9), False),
+        _delivered(12, 0.2, m(10.0, 2.0, 60.0), m(10.5, 2.0, 60.0), False),
+        _delivered(13, 0.4, m(12.0, 3.0, 50.0), m(12.0, 3.0, 50.0), True),
+        _delivered(14, 0.3, m(11.0, 3.0, 50.0), m(11.0, 3.0, 50.0), True),
+        _delivered(15, step, m(11.0, 3.0, 50.0), m(11.0, 3.0, 50.0), True),
+    ]
+    ok, failed = {"status": "ok"}, {"status": "failed"}
+    rows = [{"eval_id": 1, "origin": "base", "base_case_id": FRONT_BASE, "gate": ok}]
+    rows += [
+        {"eval_id": i, "origin": "init", "base_case_id": FRONT_BASE, "gate": ok}
+        for i in range(11, 17)
+    ]
+    rows += [
+        {
+            "eval_id": 10 + i,
+            "origin": "verify",
+            "verifies": i,
+            "base_case_id": FRONT_BASE,
+            "gate": failed if i == 16 else ok,
+        }
+        for i in range(11, 17)
+    ]
+    rows.append(
+        {
+            "eval_id": 27,
+            "origin": "verify",
+            "verifies": 17,
+            "base_case_id": "SYNTHETIC-other",
+            "gate": ok,
+        }
+    )
+    dispositions = {i: "verified_front" for i in range(11, 16)}
+    dispositions.update({16: "verify_failed", 2: "dominated"})
+    return points, rows, dispositions
+
+
+def test_front_counts_gives_the_eight_fields_of_structure_4_10():
+    """157.3, item 3 (a): the counts of the stand-in's five delivered points, in the order of
+    STRUCTURE.md 4.10. Failing first: paper_log had no front_counts."""
+    points, rows, dispositions = front_standin()
+    counts = paper_log.front_counts(points, rows, dispositions, FRONT_EPSILON, FRONT_BASE)
+    assert counts == FRONT_COUNTS_EXPECTED
+    assert tuple(counts) == paper_log.FRONT_COUNTS
+
+
+def test_front_counts_counts_an_unknown_within_epsilon_and_needs_no_rows():
+    """STRUCTURE.md 4.10: a point whose within_epsilon is null counts as unknown, not as
+    outside; with no rows (the check by hand of 157.3, item 4) nothing was solved again; and an
+    objective without a measured epsilon puts no point outside it. Failing first: paper_log had
+    no front_counts."""
+    points, _, _ = front_standin()
+    points[2]["verification"]["within_epsilon"] = None
+    counts = paper_log.front_counts(points, [], {}, FRONT_EPSILON, FRONT_BASE)
+    assert counts["within_epsilon_unknown_points"] == 1
+    assert counts["outside_epsilon_points"] == 2
+    assert counts["resolved_subjects"] == counts["resolved_not_delivered"] == 0
+    assert counts["not_delivered_by_disposition"] == {}
+    no_capex = {k: v for k, v in FRONT_EPSILON.items() if k != "capex_MUSD"}
+    counts = paper_log.front_counts(points, [], {}, no_capex, FRONT_BASE)
+    assert counts["outside_epsilon_objective_points"] == 0
+
+
+@pytest.mark.parametrize("given", ["delivery", "no_delivery", "count_fails"])
+def test_the_summary_and_the_json_line_carry_f1_s_front_counts(tmp_path, monkeypatch, given):
+    """157.3, items 2 and 3 (b): an engine run on the stand-in whose F1 returns an outcome
+    writes front.counts into paper_summary.json and into the JSON line: the delivery's counts,
+    null where F1 wrote no delivery, and {"error": "Class: text"} where the count fails, the
+    exit code unchanged. The F1 failures keep their front (two tests above). Failing first: the
+    launcher wrote no counts."""
+    from sketch2sim.optim import pareto_run
+
+    points, rows, dispositions = front_standin()
+    outcome = types_ns(
+        report="report.md",
+        finished=True,
+        source_notes=[],
+        delivery=None if given == "no_delivery" else types_ns(points=tuple(points)),
+        verification=types_ns(
+            status="verified_front",
+            front=[{"eval_id": p["eval_id"]} for p in points],
+            rows=tuple(rows),
+            dispositions=dispositions,
+            epsilon=dict(FRONT_EPSILON),
+            base_case_id=FRONT_BASE,
+        ),
+    )
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", lambda *a, **k: outcome)
+    if given == "count_fails":
+
+        def fails(*args, **kwargs):
+            raise RuntimeError("a synthetic count failure")
+
+        monkeypatch.setattr(paper_log, "front_counts", fails)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine") == 0, case.output
+    expected = {
+        "delivery": FRONT_COUNTS_EXPECTED,
+        "no_delivery": None,
+        "count_fails": {"error": "RuntimeError: a synthetic count failure"},
+    }[given]
+    assert case.summary()["front"]["counts"] == expected
+    assert case.line()["front"]["counts"] == expected
