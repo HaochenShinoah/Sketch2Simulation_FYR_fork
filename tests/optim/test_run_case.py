@@ -54,7 +54,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "1700",  # above 1635, the least deadline through search (22.4, item 13; 100.2, item 2; 177.1, item 2)
+            "--deadline-min", "2100",  # above 2040, the least deadline through search (22.4, item 13; 100.2, item 2; 179.8, item 5)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -342,7 +342,7 @@ def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
         (("--stop-after", "basis"), 150.0),
         (("--stop-after", "d0"), 205.0),
         (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
-        (("--stop-after", "search"), 1635.0),  # the search's cap of 1260 (amendment 100, 100.2, item 2; 177.1, item 2)
+        (("--stop-after", "search"), 2040.0),  # the search's cap of 1665 (amendment 100, 100.2, item 2; 179.8, item 5)
     ],
 )
 def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
@@ -389,7 +389,7 @@ def test_basis_the_reviewer_and_a_live_search_get_the_client_limit_from_the_harn
     assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "audit"}
     assert set(limits.values()) == {"3600"}
     assert asked[:2] == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
-    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1260 * 60  # the search stage's cap
+    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1665 * 60  # the search stage's cap
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
     assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0), ("search", "*", 777.0)]
 
@@ -3016,9 +3016,9 @@ def _attempt(tmp_path, stages=None, **kwargs) -> Setup:
     return setup
 
 
-def _search_only(setup: Setup, *extra: str, deadline_min: str = "1275") -> int:
-    """A test's --search-only line, at --deadline-min 1275 unless ``deadline_min`` gives
-    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1275 alone; 177.1, item 2)."""
+def _search_only(setup: Setup, *extra: str, deadline_min: str = "1680") -> int:
+    """A test's --search-only line, at --deadline-min 1680 unless ``deadline_min`` gives
+    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1680 alone; 179.8, item 5)."""
     argv = setup.argv("--search-only", *extra, kind="test")
     argv[argv.index("--deadline-min") + 1] = deadline_min
     return run_case.main(argv, hooks=setup.hooks)
@@ -3048,29 +3048,30 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 
 
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
-    """A development attempt's search line, which takes any deadline (a test's takes 1275
-    alone: amendment 117, 117.6, item 2 (c); 177.1, item 2)."""
+    """A development attempt's search line, which takes any deadline (a test's takes 1680
+    alone: amendment 117, 117.6, item 2 (c); 179.8, item 5): at 1800, above the stage's cap of
+    1665, its search gets more than 1784, so the cap does not cut it (179.8, item 8 (2))."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
     argv = setup.argv("--search-only")
-    argv[argv.index("--deadline-min") + 1] = "1400"
+    argv[argv.index("--deadline-min") + 1] = "1800"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert float(search[search.index("--deadline-min") + 1]) > 1384  # not cut to the stage's 1260
+    assert float(search[search.index("--deadline-min") + 1]) > 1784  # not cut to the stage's 1665
 
 
-def test_a_tests_search_line_at_1275_gives_its_search_the_stages_1260(tmp_path):
+def test_a_tests_search_line_at_1680_gives_its_search_the_stages_1665(tmp_path):
     """Amendment 100, 100.2, item 2 (Haochen's word on the set of 98.5, item 1), with the numbers
-    of amendment 177, 177.1, item 2: the search stage's cap is 1260 and a test's search line
-    takes --deadline-min 1275, so that its search gets the cap's 1260 after the audit's reserve
+    of amendment 179, 179.8, item 5: the search stage's cap is 1665 and a test's search line
+    takes --deadline-min 1680, so that its search gets the cap's 1665 after the audit's reserve
     of 15, and the audit its own 15."""
-    assert run_case.STAGE_CAP_MIN["search"] == 1260.0 and run_case.RESERVE_MIN == 15.0
+    assert run_case.STAGE_CAP_MIN["search"] == 1665.0 and run_case.RESERVE_MIN == 15.0
     setup = _attempt(tmp_path)
     argv = setup.argv("--search-only", kind="test")
-    argv[argv.index("--deadline-min") + 1] = "1275"
+    argv[argv.index("--deadline-min") + 1] = "1680"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert 1259.0 < float(search[search.index("--deadline-min") + 1]) <= 1260.0
+    assert 1664.0 < float(search[search.index("--deadline-min") + 1]) <= 1665.0
     assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]  # the audit after the search
 
 
@@ -3086,7 +3087,7 @@ def test_every_search_carries_the_limit_of_one_evaluation_beside_the_plateau_pai
         setup = Setup(tmp_path)
         assert setup.main("--stop-after", "search", "--solve-budget", "7") == 0
         search = setup.argv_of("search")
-        assert search[search.index("--deadline-min") + 1] == "1260"  # a rehearsal's search: the stage's cap
+        assert search[search.index("--deadline-min") + 1] == "1665"  # a rehearsal's search: the stage's cap
     s = setup.argv_of("search")
     assert [s[i + 1] for i, flag in enumerate(s) if flag == "--optimizer"] == ["stopping.hv_window=1000", "eval_timeout_s=120"]
     assert max(i for i, flag in enumerate(s) if flag == "--optimizer") < s.index("--solve-budget")
@@ -3583,7 +3584,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 1700.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2100.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -3685,7 +3686,7 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
     assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
-    assert search["limit"] == 1275.0 and 1259.0 < search["given"] <= 1260.0  # a test's search line (117.6, item 2 (c))
+    assert search["limit"] == 1680.0 and 1664.0 < search["given"] <= 1665.0  # a test's search line (117.6, item 2 (c))
 
 
 # ---------------------------------------------------------------- amendment 26, 26.8: B-S1's loader at stage checks
@@ -4504,7 +4505,7 @@ def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     case = setup.case
     argv = [
-        "--deadline-min=1275", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
+        "--deadline-min=1680", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
         f"--run-folder={os.path.relpath(setup.run, tmp_path)}", "--marker", str(setup.marker),
         "--source-sheet", str(case["source"]), "--answers", str(case["answers"]),
         "--workbook", str(case["workbook"]), "--image", str(case["image"]),
@@ -4516,7 +4517,7 @@ def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
 
 def test_a_retry_may_change_its_deadline_alone(tmp_path):
     """117.6, item 2 (b): --deadline-min is the one flag that a retry may change (here the
-    search line of a development attempt, which takes any deadline; a test's takes 1275)."""
+    search line of a development attempt, which takes any deadline; a test's takes 1680)."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
     real = run_case.git
@@ -4536,19 +4537,19 @@ def test_a_retry_may_change_its_deadline_alone(tmp_path):
 # ---------------------------------------------------------------- amendment 117, 117.6, item 2 (c): a test's search line
 
 
-def test_a_tests_search_line_is_refused_without_its_deadline_of_1275(tmp_path, capsys):
-    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1275 (100.2, item
-    2, with the numbers of 177.1, item 2: the stage's cap of 1260 and the audit's reserve of
-    15), a retry included; with any other, the old 1095 among them, it is refused (exit 2)
+def test_a_tests_search_line_is_refused_without_its_deadline_of_1680(tmp_path, capsys):
+    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1680 (100.2, item
+    2, with the numbers of 179.8, item 5: the stage's cap of 1665 and the audit's reserve of
+    15), a retry included; with any other, the old 1275 among them, it is refused (exit 2)
     before it writes anything."""
-    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1275.0
+    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1680.0
     setup = _attempt(tmp_path)
     before = _tree_bytes(setup.run)
     capsys.readouterr()
-    for deadline in ("1500", "1095", "1274", "1275.5"):
+    for deadline in ("1500", "1275", "1679", "1680.5"):
         assert _search_only(setup, deadline_min=deadline) == run_case.EXIT["refused"]
         err = capsys.readouterr().err
-        assert "refused: a test's --search-only line takes --deadline-min 1275 " in err
+        assert "refused: a test's --search-only line takes --deadline-min 1680 " in err
         assert f"not {deadline} (amendment 117, 117.6, item 2 (c))" in err
     assert _tree_bytes(setup.run) == before
     assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
