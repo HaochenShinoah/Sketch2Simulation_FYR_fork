@@ -375,9 +375,12 @@ def guarded_search(
 
 class A4Stop(EvaluatorStop):
     """A stop of the search by A4: the action ``stop``, or the switch for the tries of
-    record when the crash trigger got no decision from the model. Like the wall deadline,
-    a resumable stop of the launcher (amendment 6, decision 5 of the list "A-S3"); the
-    engine gets no new stop rule, so the record's ``stop_rule`` stays None."""
+    record when the drill's crash trigger got no decision from the model: the crash
+    trigger whose ``at_eval_id`` is the ``before_eval_id`` of the ``crash_drill`` line. A
+    crash that HYSYS suffers of itself beside the drill never ends a try of record this
+    way (amendment 155, 155.3). Like the wall deadline, a resumable stop of the launcher
+    (amendment 6, decision 5 of the list "A-S3"); the engine gets no new stop rule, so
+    the record's ``stop_rule`` stays None."""
 
     def __init__(self, reason: str) -> None:
         self.reason = str(reason)
@@ -739,8 +742,15 @@ class A4Observer:
     still runs. ``view`` is the launcher's view of a row (so that a point the estimate
     could not size counts as failed). ``on_restart(pid)`` is told each new process id of
     the run's HYSYS (G1's restart after a crash, A4's own restart). ``stop_on_fallback``
-    is the launcher's switch for the tries of record: the crash trigger that ends without
-    a decision from the model stops the run before the next point.
+    is the launcher's switch for the tries of record: the drill's crash trigger (the
+    crash trigger whose ``at_eval_id`` is the ``before_eval_id`` of the first
+    ``crash_drill`` line) that ends without a decision from the model stops the run
+    before the next point, also when a resume's first request decides it. Any other
+    crash trigger, a crash that HYSYS suffers of itself, that the fallback, an error or
+    the caps leave without a decision from the model is counted, and the run goes on;
+    with no ``crash_drill`` line the switch stops the run at no crash (amendment 155,
+    155.3, item 2). The action ``stop``, where A4's menu offers it and the model chooses
+    it, ends the run as before.
 
     ``variables`` (a parsed ``variables.json``, a ``SearchSpec`` or ``VariableView`` s)
     and ``solve_budget`` are what A4 is shown of the run; when they are not given they are
@@ -1025,10 +1035,30 @@ class A4Observer:
             self._fault(f"trigger {trigger.kind}", error)
             decision, why_not = None, f"a4_error: {type(error).__name__}"
         if decision is None or decision.source != "llm":
-            if trigger.kind == "crash" and self.stop_on_fallback:
+            if (
+                trigger.kind == "crash"
+                and self.stop_on_fallback
+                and self._is_drill_crash(trigger)
+            ):
                 raise A4Stop(f"crash trigger not decided by the model: {why_not}")
         if decision is not None:
             self._apply(trigger, decision)
+
+    def _is_drill_crash(self, trigger: a4.Trigger) -> bool:
+        """Whether ``trigger`` is the drill's own crash trigger: its ``at_eval_id`` EQUALS
+        the ``before_eval_id`` of the first ``crash_drill`` line of the events log, a
+        whole number and not a bool (True would equal eval_id 1), as
+        ``record_check.Folder.crash_decision`` and line 4 of ``check_a4`` find the
+        drill's trigger (amendment 155, 155.3, item 2). Equal, never at or above as
+        ``_reserve_held`` reads it: a crash after the drill's is one that HYSYS suffers
+        of itself. With no ``crash_drill`` line no crash is the drill's."""
+        drills = self.events.of("crash_drill")
+        if not drills:
+            return False
+        before = drills[0].get("before_eval_id")
+        if isinstance(before, bool) or not isinstance(before, int):
+            return False
+        return trigger.at_eval_id == before
 
     def _resolve(
         self, trigger: a4.Trigger, request: Any = None
