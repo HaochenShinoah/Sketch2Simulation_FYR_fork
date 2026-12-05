@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 32 (items 1–20 and 22–31 done; 18 hints so far) · 2026-12-05 21:00:30 +00:00
+State: Reading 3 · commit 61ca97de · on item 33 (items 1–20 and 22–32 done; 18 hints so far) · 2026-12-05 21:01:14 +00:00
 
 # Prompt reading, machine C
 
@@ -1487,6 +1487,23 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 32. sketch2sim\optim\recycle_step.py (new)
+
+Last commit that changed it: 6869499e
+
+Read: the problem texts of check_params (243–304), with those it puts in from the same file: _estimate_problems (221–240), _seed_fraction (409–416), _default_cap (419–429) and _pass_rows (432–448), and the constants they name (MODES, SEED_KEYS, CLOSE_KEYS, ESTIMATE_KEYS, COMPOSITION_SUM_TOL = 1e-6, COLD_SEED, SENSITIVITIES' keys, MARGIN_MIN = 3.0).
+
+I read lines 1–629 in parts to find them. The rest of those lines (the module docstring, the loop test, the calls, the deadline of a release, the cold seed) is not named in the brief and was not judged.
+
+Looked at, not counted: the problem texts are general.
+- The mode and the object: "mode {mode} is not one of ('seed', 'close')", "params: not an object", "params: unknown key {k}", "the D0 record holds no Recycle with an estimate stream", "params.recycle: {value} is not a Recycle of the D0 record".
+- An estimate (mode seed): "{where}: neither the answer 'cold_seed' nor an object with at least one of ('T_C', 'P_kPa', 'molar_flow_kgmole_h', 'composition')"; "{where}.T_C: {v} is not a finite number above absolute zero" (above -273.15); "P_kPa ... above 0"; "molar_flow_kgmole_h ... not below 0"; "{where}.composition: not an object of component fractions", "{c} is not a component of the case", "{c}: {v} is not a fraction", "the fractions sum to {sum}, not 1".
+- The cap and the rows (mode close): "params.max_iterations: {cap} is not a whole number from {low} to {high}" (the rows RECYCLE-CAP-MIN and RECYCLE-CAP-MAX of item 9: 10 and 50); the row RECYCLE-CAP-DEFAULT "is not a whole number from {low} to {high}"; RECYCLE-SEED-FRACTION "is not a fraction above 0"; RECYCLE-PASS-S "is not a number of seconds above 0"; RECYCLE-PASS-MARGIN "is not a number of at least 3 (rule 24)".
+- The sensitivities: "params.sensitivity: unknown key {k}" and "params.sensitivity.{k}: {v} is not a finite number above 0".
+- No bound lands on cs4's recycle: the physical bounds are those of any stream, and the cap's range is item 9's.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1519,3 +1536,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - AnswerSheet of sketch2sim\optim\spec_loop\answers.py, whose entries give the ids and values; the case's own answer sheet.
 - Item 30: none (both names are literals; the row BED-PASSES-MAX, named in a docstring, is item 9).
 - Item 31: Reaction of sketch2sim\optim\design_basis.py, whose fields (the reaction's name, type, regime, rate basis, parameter sets and orders, from the case's reactions.json) go into build_law's problems. The values of the rows of step_defaults.csv shown in the texts are item 9.
+- Item 32: none outside the list. The rows' values come through reaction_step.load_defaults and _number (seen while reading item 31; they add no text) from step_defaults.csv (item 9); the component order and the Recycles come from the case's D0 record.
