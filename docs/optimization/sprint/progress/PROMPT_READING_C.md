@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 12 (items 1–11 done; 7 hints so far) · 2026-12-05 20:26:06 +00:00
+State: Reading 3 · commit 61ca97de · on item 13 (items 1–12 done; 7 hints so far) · 2026-12-05 20:26:29 +00:00
 
 # Prompt reading, machine C
 
@@ -829,6 +829,16 @@ Last commit that changed it: c25ca2a4
 Read whole (32 lines).
 
 Looked at, not counted: the text holds no process, species, value, range or example. "Ask for general engineering knowledge that a reference prints: property data of the components, design rules of thumb, typical operating values for this kind of unit in this kind of service." is general; "Do not search for this flowsheet's own published design, its source or its drawing." and "Put no value of your input into a query" guard against carrying a case's numbers; letting component names stand in a query is general.
+
+Verdict: no hint found
+
+### Reading 3, item 12. READER_SYSTEM, FILLER_SYSTEM, CLASSES and REPAIR_MENU in sketch2sim\optim\spec_loop\values_agent.py (changed since the last reading)
+
+Last commit that changed it: 3a8fd44f
+
+Read: CLASSES (lines 73–90), REPAIR_MENU (91–97), READER_SYSTEM (159–164) and FILLER_SYSTEM (479–488); the two texts are plain strings that put in no name. Lines 1–200 and 400–599 were read to find them.
+
+Looked at, not counted: both texts are general ("List every value printed on it ... Do not compute, convert or guess a value"; "give one value in the slot's unit with its source: 'answer' ..., 'drawing' ..., 'DEFAULT' ..., or 'llm' ..."; a tee's splits in the order of the slot's products). CLASSES (temperature, pressure, pressure drop, flow, composition, purity, stage count, feed stage, condenser type, property package, component name, duty, power, reflux, boil-up, other) and REPAIR_MENU (change_one_value, switch_spec_pair, reset_and_run, raise_cap_once, stop) are general lists with no value.
 
 Verdict: no hint found
 
