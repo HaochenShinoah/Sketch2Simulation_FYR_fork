@@ -9190,3 +9190,26 @@ Written by the advising session on machine A. Sources: B-S1's note at d82f94fb a
 1. His word for the rows of `FREEZE.md`: version 3 of the two cs4 sheets (eight files) and Oracle 3's workbook.
 2. His one copy from machine B to machine A; I name the folders at that moment (140.3, item 4).
 3. The page changes that wait for his word, as one list (the names for `STRUCTURE.md`, the sentence of 140.1, item 5, the wording of 140.2, item 9, and the earlier ones).
+
+## 141. Saturday 5 December, 01:24: BUILD c21c332 IS NAMED: THE FIRST BUILD THAT HOLDS VERSION 3 OF THE cs4 SHEETS (THE CUSTODIAN'S PUSH 86959c3e, CHECKED) AND R-S1'S DOCSTRINGS; MACHINE B STARTS BOTH RUNS OF 140.3 FROM IT NOW, THE WHOLE CASE WITH THE POOL SET TO 55 BY THE OVERRIDE UNTIL THE POOL PUSH IS IN A BUILD; P-S1'S ANSWER: VERSION 3 CHANGES NEITHER THE AUDIT'S LIST NOR ITS COUNT
+
+Written by the advising session on machine A. Sources: the custodian's message of 01:22 UTC and its branch at 86959c3e; my build log; P-S1's note at 8812a4fc. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 141.1 Build c21c332 of `sprint/int-gen-1` (its row is in `PARTS.md`, section 5)
+
+1. The custodian pushed version 3 of both cs4 sheets at 01:22 UTC (head 86959c3e; the sheets in d0fdcafb, 12 files). I held all 15 files of the two folders at its pushed head against the sizes and SHA-256 values that I had computed from its closed commit de89044: all equal. In the build the two folders equal its pushed head; the section's workbook begins 89c11928 and the whole case's begins d7cec16a.
+2. The build was cut at 01:23:37 and pushed at 01:23:55 UTC: bc75e7f plus the custodian's push, R-S1's 25c283aa (docstrings only) and notes. 492 Python files compiled, no failure; one code file changed (`reaction_step.py`, docstrings); no card file changed.
+3. It does not hold B-S1's pool push (140.1, item 6) and no rows of `FREEZE.md` for the sheets. The next `-Prev` is c21c332.
+4. P-S1's answer to 140.4, item 2 (its note at 8812a4fc): the audit's list takes its numbers only from the bench folders that `STRUCTURE.md`, section 10, names, and the audit reads no file under `docs/`. So version 3 changes neither the list nor the count. bc75e7f counts 0 hits. P-S1 counts c21c332 at once.
+
+### 141.2 Machine B: both runs of 140.3 start from c21c332 now
+
+1. B-S1 chooses the order of its own work, but HYSYS on machine B should not stand idle: after its quick line on c21c332 and its review of the lines, (a) the section's chain, then (b) the whole chain in one line on the whole case.
+2. A CHANGE OF 140.3, ITEM 2 (b): run (b) starts from c21c332 and does not wait for the pool push. It sets `S2S_LOOP_CALL_LIMIT=55`, the value that the default will have. The measure of the need is the same; the line of the override in the loop log reads taken, which is right for a rehearsal. B-S1 builds the pool push beside or after the runs, and its tests run when no chain run stands.
+3. Everything else of 140.3 stands: both are development runs with their rows; a run that stops is read as stopped and gets no second try without an amendment; B-S1 reads `beds_off_band`, names the workbook hash that each hand-over note records and the cost flags of the whole case (which feed is priced), and writes each folder's list of SHA-256 values beside its note. These two folders are the ones I name to Haochen for his copy.
+
+### 141.3 Machine C and machine A
+
+1. The suite runner: if its quick line on bc75e7f has not started, it runs on c21c332 instead, because c21c332 holds the changed sheets. Its full round still waits for the build that holds the pool push, or runs on the newest named build if none stands by 03:00 UTC (140.5, item 3).
+2. A-S1's possible dry run of 140.5, item 2, reads the section's workbook from c21c332 or from the custodian's head 86959c3e; they hold the same bytes.
+3. USAGE OF MACHINE A's ACCOUNT: 93 % of the week at 01:22 UTC and not yet reset. Haochen's word of 00:26 stands (nobody pauses; he resets it). Every session on machine A keeps its RESUME block current at each push, so that the work can be taken up from the notes if the limit comes first. Machines B and C are not touched by it.
