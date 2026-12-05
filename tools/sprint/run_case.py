@@ -44,13 +44,15 @@ this order:
            --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
            --agents {off,on} [--live-llm] [--cards a1] --optimizer stopping.hv_window=1000
-           --optimizer eval_timeout_s=120 [--a4-max-calls 30 --a4-wall-cap-s 1000]
-           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON] (the
-           fixed flags: the first keeps the launcher's plateau rule off, so a search ends
-           only on its budget, amendment 19, 19.4, point 3; the second is the limit of one
-           evaluation, 120 s, amendment 100, 100.2, item 2; A4's caps, 30 calls and 1000 s
-           of A4's time per run, are no fixed flag: a test's search line alone has them,
-           amendment 130, 130.3, item 2); the chain's wait for it also covers the
+           --optimizer eval_timeout_s=120 [--a4-max-calls 30 --a4-wall-cap-s 1000
+           --restart-limit 42 --restart-wait-step-s 30] [--solve-budget N] [--morris-r N]
+           [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
+           launcher's plateau rule off, so a search ends only on its budget, amendment 19,
+           19.4, point 3; the second is the limit of one evaluation, 120 s, amendment 100,
+           100.2, item 2; A4's caps, 30 calls and 1000 s of A4's time per run, and the
+           restart pair, 42 HYSYS restarts in a row and a wait step of 30 s, are no fixed
+           flags: a test's search line alone has them, amendment 130, 130.3, item 2, and
+           amendment 180, 180.5, item 4); the chain's wait for it also covers the
            launcher's cold verification (below, after "Deadlines")
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
@@ -96,9 +98,9 @@ whether a retry may follow, after "An AspenHysys.exe may be left: ask Haochen. "
 census left one.
 
 It runs no check and no stage before search; search gets all of --deadline-min but the
-audit's reserve (the stage's cap of 1665 does not cut it; a test's search line takes
---deadline-min 1680, so that its search gets those 1665: amendment 100, 100.2, item 2, with
-the numbers of amendment 179, 179.8, item 5; it
+audit's reserve (the stage's cap of 1785 does not cut it; a test's search line takes
+--deadline-min 1800, so that its search gets those 1785: amendment 100, 100.2, item 2, with
+the numbers of amendment 181, 181.2, item 11; it
 is refused with any other, a retry included: amendment 117, 117.6, item 2 (c)); then audit
 runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
@@ -128,7 +130,7 @@ Flags:
                        no marker
   --deadline-min       the wall deadline of the whole chain, in minutes; for a development
                        command at least its least deadline (below, after "Deadlines"); a
-                       test's --search-only line takes 1680 exactly (above)
+                       test's --search-only line takes 1800 exactly (above)
   --agents, --live-llm passed to basis (--live-llm), loop, the reviewer (--live-llm) and
                        search. With --live-llm these four children, and no other, get
                        S2S_OPTIM_LIVE_LLM=1 (the chain removes it from every other child,
@@ -210,7 +212,7 @@ names and --fork-from must lie outside it; a page that cannot be read refuses th
 The chain reads the page, never a bench file.
 
 Deadlines (minutes): checks 5, fork 95, basis 30, d0 50, loop 90, accept 30 (the reviewer
-then gets up to 15 more), export 10, dry_run 10, search 1665; fork 95 and d0 50 for every
+then gets up to 15 more), export 10, dry_run 10, search 1785; fork 95 and d0 50 for every
 case, the tests too (amendment 22, 22.4, items 1 and 3). No stage gets more than what
 is left of --deadline-min after a reserve of 15 for the audit (the log says which rule set
 each deadline); a stage with no time left is not started, and a reviewer with no time left
@@ -224,11 +226,16 @@ its cold verification F1 at any time before its own deadline, and arms F1, from 
 for WATCH_F1_MIN plus one evaluation's overrun of its deadline; so the chain waits for the
 search child its deadline, then WATCH_F1_MIN and that overrun, then the grace. The figures
 are the launcher's own, in sketch2sim/optim/run_search.py of this checkout: WATCH_F1_MIN,
-and overrun_s at the fixed flag's eval_timeout_s=120 and the HYSYS session's restart
-defaults (session_restart_defaults; the chain passes no restart flag). They are read in a
-child process when the search stage begins, before its marker check and its census (the
-chain imports nothing of the pipeline); at 888495e 255 and 31 min, so the chain waits the
-search's deadline and 291 min. A figure that cannot be read stops the stage before its
+and overrun_s at the fixed flag's eval_timeout_s=120, at the restart limit and wait step
+that the search's line passes and at the HYSYS session's longest wait: a test's line
+passes the restart pair of SEARCH_RESTART (amendment 180, 180.5, item 4), a development
+line no restart flag, so that its overrun is counted at the session's restart defaults
+(session_restart_defaults). They are read in a child process when the search stage
+begins, before its marker check and its census (the chain imports nothing of the
+pipeline); with WATCH_F1_MIN 375 (amendment 181, 181.2, item 11; 255 before it) 375 and
+31 min for a development line, so the chain waits the search's deadline and 411 min, and
+375 and 461 min for a test's line, so 841 min. A figure that cannot be read stops the
+stage before its
 child (exit 4; after a --search-only command, a --search-only retry may follow). The launcher's own deadline and nets are unchanged and
 end the run; what the launcher does after F1 (its report, A3, its own audit) has only the
 grace. A search that ends after the chain's --deadline-min but within this wait is no
@@ -240,10 +247,10 @@ of checks, plus the caps of the stages it runs after checks, plus the reviewer's
 accept runs, plus the reserve of 15, plus the grace of 5 for each of those stages whose
 child keeps its own deadline; a fork copied with --fork-from counts nothing. A command
 below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 120 with
---stop-after fork, 2040 through search. The search's wait for F1 (above) adds nothing: it
+--stop-after fork, 2160 through search. The search's wait for F1 (above) adds nothing: it
 comes after the last stage before the audit and shortens no stage's cap. A test (its
 deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
-test's --search-only line takes --deadline-min 1680 exactly (117.6, item 2 (c); 179.8, item 5).
+test's --search-only line takes --deadline-min 1800 exactly (117.6, item 2 (c); 181.2, item 11).
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
@@ -473,7 +480,7 @@ Exit codes:
   2 refused before any stage: flags, files, the bench list, --fork-from, a run folder that
     is not new or that another command took first or still runs in, a part of the web
     block list that is missing or not well formed, a development command's --deadline-min
-    below its least deadline, a test's --search-only line without --deadline-min 1680, or
+    below its least deadline, a test's --search-only line without --deadline-min 1800, or
     with --search-only one that holds no finished base-case attempt of the same command, a
     search command whose search may not start again, or a retry whose line differs from
     the stopped command's (the reason is printed)
@@ -672,9 +679,11 @@ STAGE_CAP_MIN = {
     # number, at least three times the measured need at T = 261 minutes (the search's time up to F1's
     # start), rising by 3 minutes for each minute of T above 261; amendment 179, 179.8, item 5: that rule
     # applied to the longer T of the two whole-case searches from ced449f, 396.5 minutes by A-S1's count,
-    # so 1665 in place of 1260 (1080 before amendment 177); a test's search line takes --deadline-min
-    # 1680, this and the reserve
-    "search": 1665.0,
+    # so 1665 in place of 1260 (1080 before amendment 177); amendment 181, 181.2, item 11: the same
+    # rule with F, F1's time for 220 points, 125 minutes in place of 85 (Haochen's answer to the stop
+    # time's page, point 9), so 1785; a test's search line takes --deadline-min 1800, this and the
+    # reserve
+    "search": 1785.0,
     "audit": 15.0,
 }
 REVIEWER_CAP_MIN = 15.0
@@ -684,11 +693,12 @@ GRACE_S = 300.0
 search child gets it after its wait for the launcher's cold verification (Chain.search_wait;
 amendment 117, 117.6, item 2 (a))."""
 TEST_SEARCH_DEADLINE_MIN = STAGE_CAP_MIN["search"] + RESERVE_MIN
-"""The --deadline-min of a test's --search-only line, 1680: the search stage's cap of 1665
-and the audit's reserve of 15 (amendment 100, 100.2, item 2; the numbers of amendment 179,
-179.8, item 5, in place of 1275 and 1260, which amendment 177, 177.1, item 2, set in place of
-1095 and 1080; a4f8129 names the number in its texts only). A test's search line with any
-other is refused, a retry included (amendment 117, 117.6, item 2 (c))."""
+"""The --deadline-min of a test's --search-only line, 1800: the search stage's cap of 1785
+and the audit's reserve of 15 (amendment 100, 100.2, item 2; the numbers of amendment 181,
+181.2, item 11, in place of 1680 and 1665, which amendment 179, 179.8, item 5, set in place of
+1275 and 1260, which amendment 177, 177.1, item 2, set in place of 1095 and 1080; a4f8129
+names the number in its texts only). A test's search line with any other is refused, a retry
+included (amendment 117, 117.6, item 2 (c))."""
 CLIENT_TIMEOUT_ENV = "S2S_LLM_TIMEOUT"
 PIN_LONGEST = "*"
 """The pin reader's name for the longest deadline per try over every entry of the
@@ -738,6 +748,8 @@ LAUNCHER_SCRIPT = (
     "    from sketch2sim.optim.run_search import WATCH_F1_MIN, overrun_s, session_restart_defaults\n"
     "    timeout_s = float(sys.argv[1])\n"
     "    takes, limit, step, most = session_restart_defaults()\n"
+    "    if len(sys.argv) > 2:  # the restart limit and wait step that the search's line passes\n"
+    "        limit, step = int(sys.argv[2]), float(sys.argv[3])\n"
     "    answer = {'watch_f1_min': WATCH_F1_MIN, 'overrun_min': overrun_s(timeout_s, limit, step, most) / 60.0,\n"
     "              'eval_timeout_s': timeout_s, 'restart': [limit, step, most], 'takes_restarts': takes}\n"
     "    text = json.dumps({'launcher': answer})\n"
@@ -748,7 +760,10 @@ LAUNCHER_SCRIPT = (
 )
 """Run in a child process of its own (read_launcher_wait; amendment 117, 117.6, item 2 (a)):
 the launcher's own figures for the chain's wait for the search child, read from its code in
-this checkout. The chain does not import the launcher: that loads the pipeline (about 500
+this checkout: the overrun at the restart limit and wait step given after the limit of one
+evaluation (those that the search's line passes, SEARCH_RESTART on a test's line), else at
+the session's restart defaults, with the session's longest wait in either case (amendment
+180, 180.5, item 4). The chain does not import the launcher: that loads the pipeline (about 500
 modules, numpy among them; measured at b19600a), which the chain's own process never loads."""
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")
 SEARCH_FIXED: tuple[str, ...] = (
@@ -762,6 +777,23 @@ search of record ends only on its budget (amendment 16B, 16B.7, point 2). The se
 of the placeholder 60 s, a fixed flag of the profile for the tests' search line and the
 run of record alike. The launcher takes --optimizer more than once (each one setting).
 The other numbers of the profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
+SEARCH_RESTART_LIMIT = 42
+SEARCH_RESTART_WAIT_STEP_S = 30.0
+SEARCH_RESTART: tuple[str, ...] = (
+    "--restart-limit", str(SEARCH_RESTART_LIMIT),
+    "--restart-wait-step-s", f"{SEARCH_RESTART_WAIT_STEP_S:g}",
+)
+"""The restart pair of a test's search line (amendment 180, 180.5, item 4; 180.3, items 3 and
+4): the HYSYS restarts in a row before the session stops, and the wait before each restart
+after the first in a row (SEARCH_RESTART_WAIT_STEP_S times (n - 1) s, at most the session's
+longest wait). Without them a test's search runs at the session's own defaults, 3 and no
+wait, and its F1 ends at the third point in a row that times out at both tries (a verify
+solve that times out ends its HYSYS, so k such points use 2k - 1 restarts; 180.3, item 3).
+One pair: the line passes it, and the chain's wait for the search child counts the
+launcher's overrun at it (search_restart, Chain.search_wait). Its numbers are Haochen's
+answer to the stop time's page, point 6 (amendment 181, 181.2, item 6: the limit 42 and the
+wait step 30 in every search of record and every test's search). Only with --kind test: a development rehearsal's line carries neither flag, as with
+TEST_A4_CAPS, and its search runs at the session's defaults."""
 TEST_A4_CAPS: tuple[str, ...] = ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
 """A4's caps on a test's search line (amendment 130, 130.3, item 2; Haochen's word of about
 21:11 UTC on 4 December; RULES.md section 9 and rule 24): the search of every held-out test
@@ -1089,7 +1121,8 @@ class Hooks:
     ``verify_wait_s`` stands in for the search child's wait for the launcher's cold
     verification (WATCH_F1_MIN and the overrun; amendment 117, 117.6, item 2 (a)), as
     ``grace_s`` for the grace; with None the chain reads the launcher's figures, through
-    ``launcher_reader(eval_timeout_s, timeout_s)`` when given, else read_launcher_wait.
+    ``launcher_reader(eval_timeout_s, timeout_s, restart=...)`` when given, else
+    read_launcher_wait (``restart`` the line's pair, search_restart).
     """
 
     child_command: Callable[[str, list[str]], list[str]]
@@ -1102,7 +1135,7 @@ class Hooks:
     freeze_md: Path | None = None
     pin_reader: Callable[[Sequence[str], float], Mapping[str, Any]] | None = None
     verify_wait_s: float | None = 1.0
-    launcher_reader: Callable[[float, float], Mapping[str, Any]] | None = None
+    launcher_reader: Callable[..., Mapping[str, Any]] | None = None
 
 
 # --------------------------------------------------------------------------- the machine
@@ -2875,7 +2908,7 @@ def check_arguments(args: argparse.Namespace, hooks: Hooks | None) -> None:
         )
     if args.kind == "test":
         if args.search_only and args.deadline_min != TEST_SEARCH_DEADLINE_MIN:
-            # amendment 117, 117.6, item 2 (c): a retry too; else the stage's cap of 1665 never reaches the line
+            # amendment 117, 117.6, item 2 (c): a retry too; else the stage's cap of 1785 never reaches the line
             raise Refused(
                 f"a test's --search-only line takes --deadline-min {TEST_SEARCH_DEADLINE_MIN:g} (the search stage's cap of "
                 f"{STAGE_CAP_MIN['search']:g} and the audit's reserve of {RESERVE_MIN:g}; amendment 100, 100.2, item 2), "
@@ -3255,6 +3288,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             *cards,
             *SEARCH_FIXED,
             *(TEST_A4_CAPS if args.kind == "test" else ()),  # A4's caps, on a test's search line alone (130.3, item 2)
+            *(SEARCH_RESTART if search_restart(args) else ()),  # the restart pair, on a test's line alone (180.5, item 4)
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),
@@ -3401,6 +3435,13 @@ def fixed_eval_timeout_s() -> float:
     raise ChainError("the fixed flags of the search name no eval_timeout_s")
 
 
+def search_restart(args: argparse.Namespace) -> tuple[int, float] | None:
+    """The restart limit and wait step that the search's line passes: SEARCH_RESTART's pair on
+    a test's line (amendment 180, 180.5, item 4), None on a development line, whose search
+    runs at the session's restart defaults."""
+    return (SEARCH_RESTART_LIMIT, SEARCH_RESTART_WAIT_STEP_S) if args.kind == "test" else None
+
+
 def launcher_minutes(figures: Any, key: str) -> float:
     """One of the launcher's figures, in minutes: a number of at least 0."""
     value = figures.get(key) if isinstance(figures, Mapping) else None
@@ -3409,18 +3450,23 @@ def launcher_minutes(figures: Any, key: str) -> float:
     return float(value)
 
 
-def read_launcher_wait(eval_timeout_s: float, timeout_s: float, *, root: Path = REPO) -> dict[str, Any]:
+def read_launcher_wait(
+    eval_timeout_s: float, timeout_s: float, *, restart: tuple[int, float] | None = None, root: Path = REPO
+) -> dict[str, Any]:
     """The launcher's own figures for the chain's wait for the search child (amendment 117,
     117.6, item 2 (a)), from sketch2sim/optim/run_search.py of the checkout at ``root``:
     WATCH_F1_MIN, the limit of its cold verification F1 from F1's start, and one
-    evaluation's overrun of its wall deadline, overrun_s at ``eval_timeout_s`` and the
-    restart limit, wait step and longest wait of session_restart_defaults() (the launcher's
-    own defaults, which a search runs at: the chain passes no --restart-limit or
-    --restart-wait-step-s), in minutes ("watch_f1_min", "overrun_min"). Read by
+    evaluation's overrun of its wall deadline, overrun_s at ``eval_timeout_s``, at the
+    restart limit and wait step ``restart`` that the search's line passes (a test's line:
+    SEARCH_RESTART; amendment 180, 180.5, item 4), else at the restart limit and wait step of
+    session_restart_defaults() (the launcher's own defaults, which a search without the
+    flags runs at), and at the session's longest wait in either case, in minutes
+    ("watch_f1_min", "overrun_min"; "restart" the three numbers counted). Read by
     LAUNCHER_SCRIPT in a child process within ``timeout_s``; the child's error output is
     never read, and a failure names only the exit code and the class of the error."""
+    given = [] if restart is None else [f"{int(restart[0])}", f"{float(restart[1]):g}"]
     try:
-        code, answer = child_answer(LAUNCHER_SCRIPT, [f"{eval_timeout_s:g}"], timeout_s, root=root)
+        code, answer = child_answer(LAUNCHER_SCRIPT, [f"{eval_timeout_s:g}", *given], timeout_s, root=root)
     except subprocess.TimeoutExpired:
         raise ChainError(f"the launcher's figures could not be read (not within {timeout_s:g} s)") from None
     if code == 0 and isinstance(answer, Mapping) and isinstance(answer.get("launcher"), Mapping):
@@ -3620,14 +3666,16 @@ class Chain:
         wait (run_search.py: watch.arm(60.0 * (WATCH_F1_MIN + overrun_min), ...)); so the
         chain waits that much more. The figures are the launcher's own (read_launcher_wait,
         in a child process, within the stage's deadline and at most the cap of checks), at
-        the limit of one evaluation that SEARCH_FIXED fixes (fixed_eval_timeout_s); a
+        the limit of one evaluation that SEARCH_FIXED fixes (fixed_eval_timeout_s) and at the
+        restart pair that the line passes (search_restart; 180.5, item 4); a
         stand-in test hands its own (Hooks.verify_wait_s, Hooks.launcher_reader). A figure
         that cannot be read is a ChainError: the child is not started (exit 4)."""
         if self.hooks is not None and self.hooks.verify_wait_s is not None:
             return {"verify_s": float(self.hooks.verify_wait_s), "source": "a stand-in (Hooks.verify_wait_s)"}
         eval_timeout_s = fixed_eval_timeout_s()
         reader = self.hooks.launcher_reader if self.hooks is not None and self.hooks.launcher_reader is not None else read_launcher_wait
-        figures = reader(eval_timeout_s, min(deadline_s, STAGE_CAP_MIN["checks"] * 60.0))
+        restart = search_restart(self.args)
+        figures = reader(eval_timeout_s, min(deadline_s, STAGE_CAP_MIN["checks"] * 60.0), restart=restart)
         f1_min, overrun_min = launcher_minutes(figures, "watch_f1_min"), launcher_minutes(figures, "overrun_min")
         return {
             "verify_s": 60.0 * (f1_min + overrun_min),
@@ -3635,7 +3683,10 @@ class Chain:
             "overrun_min": overrun_min,
             "eval_timeout_s": eval_timeout_s,
             "restart": figures.get("restart"),
-            "source": "sketch2sim/optim/run_search.py: WATCH_F1_MIN + overrun_s(eval_timeout_s, *session_restart_defaults()[1:]) / 60",
+            "source": "sketch2sim/optim/run_search.py: WATCH_F1_MIN + overrun_s(eval_timeout_s, "
+            + ("the line's restart pair (SEARCH_RESTART), the session's longest wait" if restart is not None
+               else "*session_restart_defaults()[1:]")
+            + ") / 60",
         }
 
     def client_timeout_s(self, child: str, timeout_s: float) -> float:
