@@ -1,0 +1,155 @@
+# B-S1, amendment 181, 181.3, item 11 (c): THE START OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
+# B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
+# rec_whole_search_start.tpl.ps1, which make_rec_tpl.py made from search_start_ced.ps1 with these changes only:
+# the build; the run folder new_whole_search_rec_<stamp>; and the stored line checked once more before the
+# start: its interpreter with -u, the restart pair (42, 30), --deadline-min equal to the build's
+# RECORD_DEADLINE_MIN read again now (@@DEADLINE@@), --try-of-record and --verify-front once each, no --cards;
+# and no S2S_LOOP_CALL_LIMIT (181.3, item 11 (d)).
+# It starts only after rec_whole_search_dry_@@C7@@.ps1 passed, on the line of amendment @@AMEND@@, once B-S1's
+# reading of beds_off_band stands in the note with no entry past its limit (181.3, item 12).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File rec_whole_search_start_@@C7@@.ps1 -RunName new_whole_search_rec_<stamp>
+# The header of search_start_ced.ps1 follows.
+# B-S1's start of the whole case's step search from build ced449f (amendment 167, 167.3, item 1),
+# after its dry run (search_dry_ced.ps1): search_start_c03.ps1 with the build ced449f, its first
+# line's words, and one more check before the start: the dry run printed the screening cost's fold,
+# and no line of it names a priced row that no unit of the manifest names (167.2, items 2 and 3;
+# 167.3, item 2). The header of search_start_c03.ps1 follows.
+# B-S1's start of the whole case's step search from build c03f414 (amendment 164, 164.3, item 2:
+# c03f414 in place of 4d0627b), machine B, Sat 5 Dec, after its dry run (search_dry_c03.ps1):
+# search_start_4d0.ps1 with the build c03f414 alone changed (and its first line's words). The
+# header of search_start_4d0.ps1 follows.
+# B-S1's start of the whole case's step search from build 4d0627b (amendment 156, 156.2, item 3),
+# machine B, Sat 5 Dec, after its dry run (search_dry_4d0.ps1): search_start_b77.ps1 with these
+# changes only: the build 4d0627b; the run name of the whole case alone; the section's branch for
+# --optimizer sobol_factor=10 gone, and in its place the start refuses unless no part of the
+# stored line names sobol_factor, the dry run's design line says "by the launcher's initial design
+# rule", guard 2's line of the rows before the backbone stands, no line begins "initial design:
+# WARNING" (156.2, item 6), and the dry run's launcher record holds initial_design by "rule", not
+# stored, with the design line's value, pairs_needed 42 and pairs_floor at least 42 (156.1:
+# 42 pair subjects at a half). The header of search_start_b77.ps1 follows.
+# B-S1's start of a step search from build b77c394 (amendment 146, 146.8, machine B, item 2;
+# amendment 147, 147.2, items 1 and 2; 149.2, item 2: b77c394 in place of bb68bf2), machine B, Sat 5 Dec, after its dry run
+# (search_dry_b77.ps1). As search_start_b.ps1 (reviewed for c21c332, its points fixed once), with
+# these changes only: the build b77c394; the drill is the word init2 in the stored line and in
+# the dry run's line (147.2, item 2), and the dry run's plan must read N = M + 1 = 2 + r x (d + 1)
+# with the crash row N + 1; the dry run's launcher record must agree (code not dirty,
+# crash_drill.given init2, crash_drill.after_rows N, 1 + morris_rows M, the workbook's SHA-256,
+# sheet_limits.sha256 the note's reactions_sha256 or both empty). 144.1's rules for a number do
+# not apply. It takes exactly the stored line, with no --dry-run, and refuses unless: the gate
+# holds; the folder was never started (no search.out.txt; run_manifest.json holds the dry run's
+# invocation alone: no second start or resume); the code folder is at b77c394 with an empty
+# status; the stored line's SHA-256 is the one its checks.txt names; the dry run ended with exit
+# 0 and "dry run: every check passed"; A1's record reads source llm.
+# The launcher runs in this script's own process (the line's environment set here only) and its
+# two streams go to <run>_logs\search.out.txt and search.err.txt. Run this script in the
+# background and leave it: a tree kill of its shell would end the launcher without its gate's
+# close. A refusal is written to <run>_logs\refused.txt.
+# Amendment 152, 152.2, item 1: for the section's search (which sec in the stored line) the start
+# also refuses unless the stored line carries --optimizer sobol_factor=10, the dry run's design
+# line reads sobol_factor 10 as given, and the dry run's launcher record holds initial_design
+# value 10 by "--optimizer sobol_factor". The whole case's line stays as ordered (152.2, item 2).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File search_start_ced.ps1 -RunName <name>
+param([Parameter(Mandatory = $true)][string]$RunName)
+$ErrorActionPreference = 'Stop'
+Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
+if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands (181.3, item 11 (d))' }
+$build = '@@BUILD@@'
+$code = 'C:\work\wt_b_runs'
+$root = 'C:\work\Sketch2Simulation_FYR_fork'
+$run = "$root\runs\$RunName"
+$logs = "$root\runs\${RunName}_logs"
+trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
+if ($RunName -notmatch '^new_whole_search_rec_\d{8}T\d{4}Z$') { throw 'run name' }
+function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\start.txt" -Value $t -Encoding UTF8 }
+function Sha([string]$p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLower() }
+function Read-Dry([string]$l) { (Get-Content -Raw -Encoding UTF8 -LiteralPath "$l\dryrun.txt") + "`n" + (Get-Content -Raw -Encoding UTF8 -LiteralPath "$l\dryrun.err.txt") }
+
+if ((Test-Path "$root\logs\notes_*\HYSYS_IN_USE_*.md") -or (Get-Process AspenHysys -ErrorAction SilentlyContinue) -or (Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'pytest|run_case|sketch2sim\.optim' })) { throw 'gate' }
+if (-not (Test-Path -LiteralPath "$logs\line.json")) { throw 'no stored line' }
+if (Test-Path -LiteralPath "$logs\search.out.txt") { throw 'this folder was started once: no second start or resume (143.2, item 4)' }
+$inv = @((Get-Content -Raw -Encoding UTF8 -LiteralPath "$run\run_manifest.json" | ConvertFrom-Json).invocations)
+if ($inv.Count -ne 1 -or $inv[0].launcher.dry_run -ne $true) { throw 'run_manifest.json does not hold the dry run alone' }
+$head = (git -C $code rev-parse HEAD)
+if ($LASTEXITCODE -ne 0) { throw 'git rev-parse' }
+$st = @(git -C $code status --porcelain)
+if ($LASTEXITCODE -ne 0) { throw 'git status' }
+if ($head -ne $build -or $st.Count -ne 0) { throw "code folder: $head, status lines $($st.Count)" }
+$checks = Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\checks.txt"
+$lineSha = Sha "$logs\line.json"
+if ($checks -notmatch [regex]::Escape("line.json, sha256 $lineSha")) { throw 'the stored line differs from the one its checks name' }
+if ($checks -notmatch 'dry run: \d\d:\d\d:\d\d to \d\d:\d\d:\d\d UTC, exit 0') { throw 'the dry run did not end with exit 0' }
+$dry = Read-Dry $logs
+if ($dry -notmatch 'dry run: every check passed') { throw 'the dry run did not pass its checks' }
+$fl = @([regex]::Matches($dry, '(?m)^the screening cost (folds the manifest''s units|table''s rows ).*$') | ForEach-Object { $_.Value.TrimEnd() })
+if ($fl.Count -eq 0) { throw 'the dry run printed no line of the screening cost''s fold (167.2, item 2)' }
+if (@($fl | Where-Object { $_ -match '^the screening cost table''s rows ' -and $_ -match '\(priced\)' }).Count -ne 0) { throw 'a line of the dry run names a priced row that no unit of the manifest names (167.2, item 3)' }
+$o = Get-Content -Raw -Encoding UTF8 -LiteralPath "$run\agents\a1_outcome.json" | ConvertFrom-Json
+if ($o.source -cne 'llm') { throw "A1: $($o.source)" }
+$line = Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\line.json" | ConvertFrom-Json
+$argv = @($line.argv)
+foreach ($x in $argv) { if ([string]$x -match '\s') { throw "a part of the line holds a space: $x" } }
+if (@($argv | Where-Object { $_ -eq '--dry-run' }).Count -ne 0) { throw 'the stored line holds --dry-run' }
+# 181.3, item 11 (c): the stored line's interpreter, line A's restart pair (181.2, item 6), its --deadline-min
+# equal to the build's RECORD_DEADLINE_MIN read again now (179.8, item 8), --try-of-record and --verify-front
+# once each, and no --cards
+$pyRec = "$root\.venv\Scripts\python.exe"
+if ([string]$line.exe -cne $pyRec -or [string]$argv[0] -cne '-u') { throw 'the stored line''s interpreter' }
+function Get-OptValue([string]$o) {
+    $n = @($argv | Where-Object { [string]$_ -ceq $o }).Count
+    if ($n -ne 1) { throw "the stored line holds $o $n times, not once" }
+    return [string]$argv[[array]::IndexOf($argv, $o) + 1]
+}
+if ((Get-OptValue '--restart-limit') -cne '42' -or (Get-OptValue '--restart-wait-step-s') -cne '30') { throw 'the stored line does not carry the restart pair (42, 30) of 181.2, item 6' }
+foreach ($flag in @('--try-of-record', '--verify-front')) { if (@($argv | Where-Object { [string]$_ -ceq $flag }).Count -ne 1) { throw "the stored line does not carry $flag once" } }
+if (@($argv | Where-Object { [string]$_ -like '--cards*' }).Count -ne 0) { throw 'the stored line carries --cards; line A has none' }
+Push-Location $code
+try {
+    $env:PYTHONPATH = $code; $env:PYTHONDONTWRITEBYTECODE = '1'
+    $dlNow = (& $pyRec -B -c "from sketch2sim.optim import record_check as r; print(float(r.RECORD_DEADLINE_MIN))")
+} finally {
+    Pop-Location
+}
+$dlLine = Get-OptValue '--deadline-min'
+if ($dlNow -cne '@@DEADLINE@@.0' -or ($dlLine + '.0') -cne $dlNow) { throw "the stored line's --deadline-min $dlLine against the build's RECORD_DEADLINE_MIN $dlNow" }
+$recLine = "181.3, item 11 (c): the stored line carries the restart pair (42, 30), --deadline-min $dlLine = the build's RECORD_DEADLINE_MIN read now ($dlNow), --try-of-record and --verify-front once each, no --cards"
+$i = [array]::IndexOf($argv, '--crash-drill-after')
+if ($i -lt 0 -or [string]$argv[$i + 1] -cne 'init2' -or [string]$line.drill -cne 'init2' -or $line.first_run) { throw 'the stored line does not carry --crash-drill-after init2' }
+$pm = [regex]::Match($dry, '(?m)^crash drill: after search row (\d+) of a budget of (\d+) \(init2: 2 \+ (\d+) x \((\d+) \+ 1\)\); the base row is row 1 and the Morris rows end at row (\d+); the drill''s crash falls on row (\d+)\s*$')
+if (-not $pm.Success) { throw 'no plan line of init2 in the dry run' }
+$k = [int]$pm.Groups[1].Value
+$mEnd = [int]$pm.Groups[5].Value
+if ($k -ne $mEnd + 1 -or [int]$pm.Groups[6].Value -ne $k + 1 -or $k -ne 2 + [int]$pm.Groups[3].Value * ([int]$pm.Groups[4].Value + 1)) { throw "the dry run's plan: N $k, M $mEnd" }
+$rule = "147.2, item 2: --crash-drill-after init2, worked out as N = $k = M + 1 (M = $mEnd)"
+if ([string]$line.which -cne 'whole') { throw 'the stored line is not the whole case''s' }
+if (@($argv | Where-Object { [string]$_ -match 'sobol_factor' }).Count -ne 0) { throw 'a part of the stored line names sobol_factor (156.2, item 3)' }
+$dm = [regex]::Matches($dry, '(?m)^initial design: sobol_factor (\d+) for (\d+) searched variables, by the launcher''s initial design rule \(the workbook gives (\d+)\)\s*$')
+if ($dm.Count -ne 1) { throw "the dry run does not show one design line by the launcher's rule (156.2, item 3): $($dm.Count)" }
+if (-not [regex]::IsMatch($dry, '(?m)^initial design: \d+( to \d+)? rows before the backbone of the budget of \d+ ')) { throw 'the dry run lacks guard 2''s line (156.2, item 5 (a))' }
+if ([regex]::IsMatch($dry, '(?m)^initial design: WARNING')) { throw 'the dry run warns on the initial design: not started (156.2, item 6)' }
+$dv = [int]$dm[0].Groups[1].Value
+$id = $inv[0].launcher.initial_design
+if ($null -eq $id -or [string]$id.by -cne 'rule' -or $id.stored -ne $false -or [int]$id.value -ne $dv -or [int]$id.searched -ne [int]$dm[0].Groups[2].Value -or [int]$id.pairs_needed -ne 42 -or [int]$id.pairs_floor -lt 42) { throw 'the dry run launcher record does not hold the rule''s design as its line gives it (156.2, item 3; 156.1)' }
+$design = "156.2, item 3: sobol_factor $dv by the launcher's initial design rule for $($dm[0].Groups[2].Value) searched variables (the workbook gives $($dm[0].Groups[3].Value)), pair subjects $($id.pairs_floor) of $($id.pairs_needed); guard 2's line and no warning; the line names no sobol_factor (the dry run's lines and launcher record)"
+$L = $inv[0].launcher
+$hn = (Get-Content -Raw -Encoding UTF8 -LiteralPath "$($line.chain)\base\handover.json" | ConvertFrom-Json).chain.user_sheet
+if ($L.code_dirty -ne $false -or [string]$L.crash_drill.given -cne 'init2' -or [int]$L.crash_drill.after_rows -ne $k -or 1 + [int]$L.crash_drill.morris_rows -ne $mEnd -or $L.workbook_sha256 -ne $hn.workbook_sha256 -or [string]$L.sheet_limits.sha256 -ne [string]$hn.reactions_sha256) { throw 'the dry run record against the line and the note' }
+Say ("== B-S1 181.3, item 11 (c): the start of the whole case's search of record $RunName from line A, from the merge commit @@C7@@ (amendment @@AMEND@@), " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + " UTC; build $head, status empty; the stored line $lineSha; the dry run exit 0, A1 from the model; $rule; drill after row $k (the crash row $($k + 1)); the dry run's launcher record agrees")
+Say $design
+Say $recLine
+Push-Location $code
+try {
+    foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
+    $proc = Start-Process -FilePath $line.exe -ArgumentList $argv -WorkingDirectory $code -NoNewWindow -PassThru -RedirectStandardOutput "$logs\search.out.txt" -RedirectStandardError "$logs\search.err.txt"
+    $null = $proc.Handle
+    Say ("launcher started at " + (Get-Date).ToUniversalTime().ToString('HH:mm:ss') + " UTC, process id $($proc.Id)")
+    $proc.WaitForExit()
+    $x = $proc.ExitCode
+    Say ("launcher exit $x at " + (Get-Date).ToUniversalTime().ToString('HH:mm:ss') + " UTC")
+} finally {
+    Pop-Location
+}
+Get-Content -Encoding UTF8 -LiteralPath "$logs\search.out.txt", "$logs\search.err.txt" | Select-Object -Last 12 | ForEach-Object { Say "  $_" }
+Say ("markers after: " + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_*.md" -ErrorAction SilentlyContinue).Count)
+Get-Process AspenHysys -ErrorAction SilentlyContinue | ForEach-Object { Say ("AspenHysys.exe stands: id " + $_.Id) }
+$st2 = @(git -C $code status --porcelain)
+Say "git status --porcelain of $code`: $($st2.Count) lines (git exit $LASTEXITCODE); HEAD $(git -C $code rev-parse HEAD)"
