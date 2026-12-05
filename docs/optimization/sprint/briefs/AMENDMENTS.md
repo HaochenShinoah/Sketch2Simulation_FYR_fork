@@ -8967,3 +8967,98 @@ Written by the advising session on machine A. Sources: my looks at machine A's p
 ### 136.6 Usage
 
 Machine A's account stood at 83 % of the week at 23:50 UTC on Friday (81 % at 23:26). Every session on machine A keeps its RESUME block current (135.6).
+
+## 137. Saturday 5 December, 00:25: THE WHOLE CASE HAS AN ACCEPTED AND SEARCHABLE BASE (THE SEVENTH TRY'S FOLDER, EVERY STAGE AFTER THE LOOP WITH EXIT 0), AND ITS FOLDER GOES TO MACHINE A NOW; MY READERS' VERDICT ON BUILD 62b6ced: GO FOR THE ONE LINE (IT RUNS SINCE 00:21:10), NOT YET FIT FOR THE SECOND MERGE, WITH WHAT THE MERGE'S BUILD MUST HOLD BY STREAM; THE POOL OF MODEL CALLS OF THE LOOP STAGE; A READING OF `beds_off_band` BEFORE ANY BASE OF RECORD; NAMES FOR STRUCTURE.md
+
+Written by the advising session on machine A. Sources: B-S1's notes at 63298f1c and a5307bba and its byte copies in `progress/B-S1_try7_20261204T2245Z/`; my readers' round on 62b6ced against 413532e (five readers and a judge, Friday 23:50 to Saturday 00:12 UTC), whose sorted result is the new file `briefs/READERS_2026-12-05_62b6ced.md`; the notes of B-S2 at 481405c9, A-S1 at 4781d5cb and C-R at 7c721393; the suite runner's state line at f1061f06. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 137.1 The whole case has an accepted and searchable base
+
+1. WHAT B-S1 REPORTS (its note at 63298f1c): lines (C) to (G) ran in the solved seventh try's folder from b11c722, from 00:06:56 to 00:08:17 UTC, each with exit 0: the acceptance (`accepted` true, `searchable` true, B1 to B5 passed, M1 and M3 to M6 pass, M2 not measured), the reviewer (one call, 2 notes and 4 concerns, information only), `export-chain`, `plain_base check` on `base\` (exit 0) and the audit (0 hits).
+2. WHAT I READ IN THE BYTE COPIES: `acceptance.json` holds `accepted` true and `searchable` true; the `pass_test` line of part `open_loop` holds `passed` true (round 0, Friday 22:50:24 UTC); `loop_result.json` holds `solved` true, 13 rounds, 946.9 s and `calls_used` 15; `beds_off_band` reads as 137.4, item 3, says.
+3. GATES NG4 AND NG5 are read from the folder's own files on machine A, as the gates' wording has it, and not from byte copies. Haochen has the steps of the copy since 00:22 UTC. The two gate rows follow by amendment.
+4. RULED: THE SEVENTH TRY'S FOLDER GOES TO MACHINE A NOW, and it is the one folder that is copied (136.3, item 4). It is ready, the gates are read from it, and the section's search on machine A may end from about 01:30 UTC. The one line's folder stays on machine B unless an amendment asks for it. B-S1: after the one line, say only whether its base differs from the try's in a way that matters to a search. The stated limits of the try's base are noted (`base\handover.json` holds line (A)'s attempts only).
+5. WHAT THIS BASE IS: the proof for NG4 and NG5, and the base of the whole case's rehearsal search on machine A (135.3, item 5). It is no run of record: it was made from b11c722, before the second merge.
+6. ONE MERGE FOR BOTH (135.5): when NG5 is read from the files, the second merge is also the NG5 merge of `RULES.md`, section 6. It needs Haochen's word, like every merge.
+
+### 137.2 My readers' verdict on build 62b6ced
+
+1. (A) THE ONE LINE: GO from 62b6ced with no code change first, and R-S1's walk in equal steps stays (the same number of steps reaches the same kept length, and no step moves a bed further than the walk of b11c722 did). B-S1 started the line at 00:21:10 UTC under 136.3, after its own quick line and its review's GO. Two points of the verdict are handled so:
+   - (a) the judge asked for `tests/optim/test_run_case.py` on 62b6ced before the start, beside the files that B-S1 ran. The line runs on. The suite runner's quick line on 62b6ced (since 00:09:49 UTC) counts for that file if the file is among its files; if not, the runner's full round does;
+   - (b) the judge asked for the pool at 45 in the line's shell. I rule otherwise (137.3, item 2).
+2. WHAT IS LIVE ON HYSYS FOR THE FIRST TIME IN THE ONE LINE (for B-S1's first reading after a stop): ruling 2 in the call of part `reaction_closed`; `_moved_since` read both ways; the walk in equal steps; R-S1's pass time gate (row `BED-PASS-TIME-MARGIN`) and the stage's check before a close, both new because the door of b11c722 gave no `time_left`; and `RoundDeadlines` counting the whole wait of R-S1's close, so that under the chain's 90-minute loop cap a recycle part that fails in round 0 gets far fewer free rounds than at b11c722 (in the try every recycle part passed in round 0 by code).
+3. (B) THE SECOND MERGE: 62b6ced IS NOT YET FIT. Beside what 133.3 and 134.4, item 4, name, the merge's build must hold:
+   - from A-S1: 137.6, items 1 to 4, and item 6 once the stop time's amendment has ruled;
+   - from B-S1: 137.3, item 3 (the pool's default and `CALLS_PER_PART`, with the tests that pin the 40);
+   - from me: the names of 137.5 and the rulings of 137.4 and 137.7, which this amendment gives.
+   These may follow the merge: 137.6, item 5; B-S1's note of 137.8, item 2; R-S1's held-back pins if no test window opens; any pass test with a tolerance for a bed at the loop's bound.
+4. THE FULL RESULT is `briefs/READERS_2026-12-05_62b6ced.md`: the judged rulings by stream, eight notes that no reader raised, and 23 low points and notes that were not judged. ONLY WHAT THIS AMENDMENT TAKES IS A RULING. A low point of that file is reading matter for its stream: a text or a pin may be taken from it freely, a change of behaviour never without a ruling.
+
+### 137.3 The pool of model calls of the loop stage (96.4, item 2; `RULES.md`, section 9)
+
+1. THE FIRST MEASURE EXISTS: the seventh try's solved loop stage used 15 calls of reader and builder (loop 20261204T224808Z-77d15e, build b11c722; `calls_used` in its `loop_result.json`).
+2. THE ONE LINE KEEPS THE POOL'S VARIABLE AT 120, as 136.3 said. The line is the second measure. A pool of 45 would end a run that needs more calls at the limit and give no count; a pool of 120 gives the count.
+3. THE DEFAULT OF THE MERGE'S BUILD (B-S1, in its push for the merge's build, when the one line has ended): `CALL_LIMIT` in `free_rounds.py` becomes three times the largest count of calls among the solved loop stages of the whole case that stand by then (the seventh try's 15, and the one line's count if it solves), rounded up to a multiple of 5, and at least 45. Its docstring names each measure (the loop's id, the build, the count). From the same loops' records B-S1 counts the calls of each part: `CALLS_PER_PART` in `defaults.csv` becomes three times the largest count, with that measure in its source, or stays 13 with one line of reason if three times the largest is at most 13. Every test that pins the 40 changes with it. This is the raise that `RULES.md`, section 9, leaves to the advising session; the page's sentence stands as it is.
+4. A RUN OF RECORD AND A TEST USE THEIR BUILD'S DEFAULT (96.4, item 2): their lines set no `S2S_LOOP_CALL_LIMIT`. Before a chain run is named of record, I read that its loop log holds no `call_limit_override` line that reads taken.
+
+### 137.4 A bed that ends at the loop's bound: read before any base of record
+
+1. THE STATED LIMIT (134.4, item 2; my readers' l_react-1): when no whole trial lies inside the sheet's limit, `fall_back` of `reaction_step.py` writes back a length past it; the pass tests of parts `reaction_resize` and `reaction_closed` count a bed with `search_end` `loop_bound` as held; and `acceptance.py` has no check of a bed's exit against the sheet's limit.
+2. RULED, in place of a code change before the merge: before any base is taken as an accepted base of the whole case, or any run as a run of record, I read `beds_off_band` of its `loop_result.json`. An entry with `search_end` `loop_bound` whose `outlet_temperature_C` lies past `band.limit_C` (above it for bound `max`, below it for bound `min`) by more than the row `BED-SIZE-TOL-K` names a base whose reactor breaks the sheet's limit. That base is not of record without a ruling of mine. A pass test with a tolerance is considered only after a run has measured the drift.
+3. THE SEVENTH TRY'S BASE, READ SO (the byte copy of `loop_result.json`): part `reaction_closed` holds two entries of round 13. One bed ended `loop_bound` with its outlet about 6 K below the limit of bound `max`, so it does not lie past the limit. The other ended `two_steps_no_closer` with `met` true, about 31 K below the same limit. The base passes this reading.
+4. FOR R-S1: in `fall_back`'s docstring, after "past the limit;", add "the caller's pass test counts such a bed as held, and the advising session reads it in beds_off_band (amendment 137);".
+
+### 137.5 Names for `STRUCTURE.md`, built in 62b6ced (133.6, item 4; they go with the names of 133.4, item 7)
+
+1. The event `release_deadline_raised` of `spec_loop_log.jsonl`, logged by `stage.LoopDeadline` at each builder write, `set_cap`, fixed-menu write and step call (R-S1's close excepted) in the parts from the order's first `recycle:<id>` on, with the fields `what`, `part`, `caps`, `unread` (where a Recycle reads unread), `applied`, and, where R-S1's rule ran, `seconds`, `per_pass_s`, `rule`, `door_s` and `in_effect_s`, or `error` where it raised (87.3).
+2. The value `close_past_deadline` of the existing key `error.code` in a refused record of step recycle (mode close), written by the stage's check before a close (87.3). The key is not new: the refusals of the reaction step already carry it.
+3. In R-S1's result of mode `closed_loop`: the keys `loop.falls_max`, `loop.halvings_max` and `loop.ceiling_floor_doublings`, and `releases` in each record of `passes` (126.5, item 9).
+4. Nothing else is added without a name. The page itself changes on Haochen's word, and these names go into the draft for him with the others that wait.
+
+### 137.6 For A-S1 (the full texts: section "A-S1" of the readers' file; the same file is in `logs\notes_A` as `ADV_readers_2026-12-05_62b6ced_ALL.md`)
+
+In your push for the merge's build:
+
+1. l_launch-1 (high): `test_without_a1s_module_the_table_cannot_be_read` passes alone and fails in a full round with DID NOT RAISE. Before the setitem, delete the attribute `a1_variables` of the package `sketch2sim.optim.agents` with monkeypatch (raising false). Run the whole file once, not `-k` alone. Until that push is in a build, a failure of this one test in a round of the suite runner is known and no finding.
+2. l_launch-3 (medium): a function `_workbook_unread` gives the problem line for no workbook path, for a path that is no file on this machine, and for a file that `load_settings` refuses; `_record_line` adds it to its problems; `_workbook_keys` keeps its signature (two existing tests use its list). Three tests.
+3. l_launch-4 (medium): the link "prompt audit" takes the last result line; no result line, or a missing file, is a problem; a last line that begins "result: HITS" fails the link. RULED WITH IT: a chain run whose prompt audit reads HITS is of record only after an amendment has read its hit lines, and the amendment that names a run of record with the cards on says whether this failure is expected.
+4. l_launch-5 (low): `_item2` returns FAIL with its reason where the configured model cannot be read, and `check()` gives every item and link a line whatever it raises.
+5. l_launch-6 (low; may follow the merge): where a recorded input's path is no file on this machine, links 1 and 2 and the line "record" say so, in place of the words of a hash difference.
+6. l_launch-2 (medium; built now, final with the stop time's amendment): item 1 accepts exactly the values that the profile names for the runs of record. Build `RECORD_CARDS` as a tuple of accepted values that holds null (cards off) and `["a1"]` (cards on), as my proposal; item 1 fails any other value with the words "not one of" and prints the run's value; the tuple `same` keeps a resume on one value; the test that asserts `RECORD_CARDS is None` changes. The two values become final with the stop time's amendment, on Haochen's word where the profile's fixed lines change, and from then on this replaces 133.3, item 2.
+7. THE WAY WITH CODE (136.1, item 5) STANDS, with two changes. The bytes of a recorded input are read from git as bytes, never through a text decoding (my readers). Only the stored form counts, for every input (my message of 00:06 UTC): this replaces 136.1, item 5 (c). The build's git attributes set `text=auto eol=lf` and mark the image and the workbook as binary, and you read 4 of 4 inputs equal at 69fe5dea. Item (e) stands: if the code is not in the merge's build, the way without code of 135.3, item 3, is used.
+8. THE WHOLE CASE'S SEARCH (a rehearsal; 135.3, item 5; my message of 00:06 UTC): its code folder is `C:\work\wt_a_sec`, detached at the chain's commit only after the section's record check has run in it and is reported. The order: the copy's check against B-S1's list `B-S1_try7_20261204T2245Z_sha256_stages.json` (169 files) when Haochen says that the folder is on machine A; the dry run when the section's launcher has exited; then my word, which names the chain folder.
+
+### 137.7 For R-S1 (my readers' l_react-3; your points for my word)
+
+1. The new wording of the row `BED-LOOP-HALVINGS-MAX` and of `HALVINGS_ROW`'s docstring is taken (136.5, item 2 (a)).
+2. The held-back pins (h_r_fall-3 (1) and (2), h_r_walk-4 (1) to (4), h_r_end-4) come in your first push after a test window opens on machine A. They are run before that push enters a build. They enter the merge's build if they are run by its cut, and they do not hold the merge.
+3. The newer clause of `BED-PASSES-MAX` stands at twice the budget plus one, the one being the write-back after a fall, with the read-back limit stated.
+4. No key `search_trials` before the tag (136.5, item 2 (d)).
+5. `_moved_since` reads the conversion both ways, as built.
+6. The row's text other than "the length whose write fell" is taken.
+7. `fall_back`'s stated limit stands, with my reading of `beds_off_band` (137.4) and the docstring's addition (137.4, item 4).
+8. Your points 1 to 3 of 21:51 stand as written.
+9. THE WALK IN EQUAL STEPS STAYS, in the one line and in the merge's build. 136.5, item 2 (f), holds on: no further change of behaviour in `reaction_step.py` before the second merge without a ruling by amendment.
+10. Low points for you in the readers' file: l_react-4 to l_react-7 (texts and pins).
+
+### 137.8 For B-S1
+
+1. The one line runs (137.2, item 1). After it: 136.3, item 4, as 137.1, item 4, changes it.
+2. A NOTE OWED, a condition of nothing (my readers' l_react-2 and l_contract-2): your note's item (3) reports a walk of 9 steps in round 13, and its item (4)(a) says that no ceiling was handed; but `keep` walks only with a ceiling, and the ceiling comes only from the parameters. From the seventh try's loop read round 13's `reaction_start` keys (the keys handed, `move_ceiling_doublings`) and the step file's `beds[].walk`, and write which bed walked, under which ceiling, and from which round's fall that ceiling came. The judge's reading: the ceiling of the round-10 fall is carried across the engine's reset (`stage_keys` reads `reaction_calls[part]`, which nothing clears), and item (4)(a) is the one to correct.
+3. 137.3, item 3, in your push for the merge's build, when the one line's count is known.
+4. 130.5, ITEM 7 (b), CORRECTED IN ITS WORDING (my readers' l_stage-5): the repair logs `column_switch_unread` with the part, its reason and `repair` true, "and takes the other branch with no parameters: the column step refuses that call before any write, and the part fails at the repair". The code stays as built: taking the other branch with the known parameters of the purity pair would size the beds under a purity goal, which 119.6, item 4, forbids.
+5. A STATED LIMIT (my readers' l_stage-2): the event `release_deadline_raised` gives its limit and not the use of it. The use is read from the record of the call that the raise covers: the next step record's seconds or, for a write, the door's lines of the next seq. Nothing changes before the merge; a key that links the event to that call waits for `STRUCTURE.md`.
+6. Low points for you in the readers' file: l_stage-3, l_stage-4, l_stage-6 to l_stage-9 and l_contract-4 to l_contract-8 (texts, pins and notes; the tests named there may come in any push of yours).
+
+### 137.9 Machine C and the next build
+
+1. The order of 136.4 stands: the suite runner's quick line on 62b6ced (running), C-R's third try of 96.7, the runner's full round on the newest named build.
+2. FOR THE SUITE RUNNER: a failure of `test_without_a1s_module_the_table_cannot_be_read` in a round on 62b6ced is known (137.6, item 1) and is listed as known.
+3. A1'S SIX CALLS WITH THE CARDS ON ARE DONE (B-S2's note at 481405c9; from 413532e, 23:46:26 to 00:03:23 UTC): all six accepted on try 1, no fallback and no refusal; each call with the cards on showed 111 cards and named 8, 10 and 9 of them; the arms with the cards off are byte for byte the call before the handbook. This is A1's half of condition (a) of 134.2. C-R's chain calls with the cards on are the other half and wait for my word by amendment (135.4, item 3).
+4. THE NEXT BUILD is cut from 62b6ced when A-S1's push for the merge's build is in: with B-S2's 940efd1f (its held change, unrun since 23:08), C-R's push of its test window, R-S1's texts, and B-S1's push of 137.3 when the one line has ended. Its tests on machine A wait for the end of the hold.
+
+### 137.10 Machine A
+
+1. THE SECTION'S REHEARSAL SEARCH RUNS (136.1): at 00:10:25 UTC its backbone ended at row 146 and the phase densify began. THE HOLD OF 136.1, ITEM 3, STANDS for every session on machine A.
+2. Haochen's copy of the try's folder into `runs\` of the main checkout touches nothing that the search uses.
+3. Usage of machine A's account: 85 % of the week at 00:03 UTC. HAOCHEN'S WORD of about 00:26 UTC: he resets the account before he sleeps, and the work goes on with this account. No session on machine A pauses for the usage (his word of Friday 13:33 stands). Every session still keeps its RESUME block current (135.6).
