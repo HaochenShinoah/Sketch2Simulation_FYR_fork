@@ -10612,3 +10612,67 @@ Written by the advising session on machine A. Sources: the top lines of B-S1 (11
 2. THE SMALL ORDERS OF 172.4 ARE BUILT, and both ride with the next build: C-R's f6062f8 (item 2 (a): the success line names the output file by the word `OUT_FILE` when the output is not full; one line and one assert, which I read myself); P-S1's 46ace55 (row T31, item 6 (a) to (c)).
 3. B-S1 pushed the two byte copies of 172.3, item 2 (`d0_record.json` and `spec_manifest.json` of the base of the section's chain run of 05:33 UTC). A-S1 runs its check on them (172.3, item 2).
 4. The build ffc5bcc still has no reading: machine A's suite runs until about 12:06 UTC.
+
+## 175. Saturday 5 December, 12:07: THE BUILD ffc5bcc IS READ (machine A's full suite: no new failure; 24 failed as on ced449f, 12332 passed): a HYSYS run may start from it; A CORRECTION OF 174.1: a failed backbone row ends ITS OWN RUN (`hidden_failure`), and the next run starts; runs that share a start are served the same failed row and end at once (three readings agree: my two analysts with their judge, and A-S1 with a reproduction); the key `densify_after_unresolved_backbone` will be absent or null; each search ends later than 174 named; what B-S1 and C-R report now and at the end; A-S1 prepares one rule as a patch document and changes no frozen file on a branch; the choice goes to Haochen; B-S1's request (8) is ruled (a); gates NG4 and NG5 read from committed files; machine A's account stands at 93 per cent
+
+Written by the advising session on machine A. Sources: machine A's full suite on ffc5bcc (11:13:19 to 12:05:45 UTC), compared by name with its suite on ced449f; my readers on the backbone (two analysts who worked apart, and a judge who tried to refute both; the code read at ffc5bcc, whose engine folder is the same as at ced449f); A-S1's note at 6ea0a60 (its own reading of the code and of the solver, a reproduction without HYSYS, machine A's records); the top lines of B-S1 (11:35 and 11:43 UTC) and of C-R (11:49 UTC). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 175.1 The suite's reading of ffc5bcc
+
+1. Machine A's full suite (`tests\optim` and `tests\paper`; no HYSYS, no model call) ran on ffc5bcc from 11:13:19 to 12:05:45 UTC: 24 failed, 12332 passed, 6 skipped. Compared by name with the suite on ced449f (24 failed, 12307 passed, 6 skipped): no new failure, none gone, no error. No file of the build's folder changed during the run.
+2. THE READING OF ffc5bcc STANDS FROM 12:05:45 UTC. A HYSYS run may start from ffc5bcc (168.6, item 6; 172.1, item 3).
+3. So, by 172.2: machine B's rehearsal of the section's second run of record takes ffc5bcc. Machine C's proof of the worktree takes ffc5bcc and stays left out until Haochen's copy stands (174.3). Machine C's step (b) stays on ced449f until an amendment says otherwise (175.4, item 4). A run worktree is moved to ffc5bcc only when no run uses its folder. The two whole-case searches go on from ced449f.
+
+### 175.2 A correction of 174.1, item 1 (c) and (d): what the code does with a failed backbone row
+
+1. 174.1, item 1 (c), WAS WRONG. I took it from B-S1's top line without a reader. The rule of `UNRESOLVED_BACKBONE_RUN` is not what happened.
+2. THE MECHANISM (my readers, by file and line in `backbone.py` at ffc5bcc): a backbone row that did not converge gives the solver no value (826); the constraints return no value either (989 to 990); the solver's callback stops the solver (1070 to 1072); the run ends with the reason `hidden_failure` and keeps its best earlier row (1164 to 1165). This is deliberate: `config.py` names it `on_hidden_failure` = "end_run_keep_best". The rule is the same at the first call and at any later call. `hidden_failure` counts as a completed run (133 to 141), so THE NEXT RUN STARTS. A failed row never leads to `numerical_identity_unresolved`.
+3. A-S1 CAME TO THE SAME MECHANISM APART FROM MY READERS (its note at 6ea0a60), and adds why runs that share a start meet the same row. From one start the solver's initial set of points is the same for every run: it depends only on the start, the radius and the bounds. The evaluator serves a stored row at an equal point, failed or not (`evaluator.py` 2280 to 2282). So a failed point in the initial set of a shared start ends every run from that start at the same call: the first run solves it, and the later runs are served it. A-S1 reproduced this without HYSYS (five runs from one start, each `hidden_failure` after one call), and the engine's own test pins it for one start (`test_real_solver_stops_after_terminal_first_moved_point_and_retains_no_fabricated_best`).
+4. MACHINE B, as the code explains it (an inference until the end record shows it): run 1 asked for a new point next to its start, and HYSYS failed on it (eval id 123). Run 1 added no converged row, so runs 2 to 5 chose from the same rows and most likely took the same start. Each got row 123 back and ended with no new row. Five completed runs make a complete backbone, and the last phase started in the ordinary way.
+5. MACHINE C (C-R's top line of 11:49 UTC): 25 backbone rows (eval ids 103 to 127), of which 122, 125 and 127 did not converge (`column_unconverged`), then the drift check and the last phase from eval id 129. Read with the mechanism (an inference until the end record): a run ended at each of the three failed rows, and no run after row 127 added a row. The five runs gave 25 new rows where up to 120 were planned.
+6. WHAT THE END RECORDS WILL SHOW, if this holds: in `search.json`, `backbone_runs` holds five runs; each run that met a failed row has the reason `hidden_failure`. On machine B all five share one `selected_start_eval_id`; run 1 has `new_rows` 1 and runs 2 to 5 have `new_rows` 0; each has either `start_moved` true, one call and `first_eval_id` 123, or `start_moved` false and two calls. THE KEY `densify_after_unresolved_backbone` IS ABSENT OR NULL. So the order of 174.2, item 3, to quote that key is replaced by 175.3, item 2.
+7. 174.1, item 1 (d), WAS WRONG TOO. The rows of the epsilon pairs are check rows and stand outside the budget of 220 (`evaluator.py` 175, 1503 to 1505). So more rows are left for the last phase than 97, and each search ends LATER than the times that 174 names. B-S1 and C-R recount (175.3, item 1).
+8. WHAT STAYS TRUE OF 174: it is no crash; nobody stops or restarts a search; the front of such a search holds few or no backbone rows; a run of record on a whole-case chain base can end the same way.
+9. THE LOSS IS SILENT. The search goes on with its whole budget, and no key of the summary names it. Only `backbone_runs` and the record check's backbone line (information only) show runs that ended on `hidden_failure` after one call.
+
+### 175.3 Orders
+
+1. FOR B-S1 AND C-R, now (copies only; the run is not touched), in the top line:
+   (a) for each backbone run so far, as far as the copies show it: its first eval id, its new rows, and whether it ended at a row that did not converge;
+   (b) the count of rows that count for the budget of 220 so far, the rows left for the last phase, and a new estimate of the search's end and of F1's start.
+   The paper ledger lists rows only, so nothing shows a served call before `search.json` is written at the end: nobody looks for served calls now.
+2. FOR B-S1 AND C-R, at each search's end (this replaces the key's quote of 174.2, item 3): for each of the five backbone runs, from `search.json`: `reason`, `objective_calls`, `new_rows`, `served_calls`, `selected_start_eval_id`, `first_eval_id`, `first_served`, `start_moved`; whether `densify_after_unresolved_backbone` is absent, null or set; the count of rows by origin; the front's size; F1's verdict; the record check's last line; the search's whole time by the clock. With byte copies of `search.json` and `paper_summary.json`.
+3. FOR A-S1 (my message of 12:08 UTC): it PREPARES one rule as a PATCH DOCUMENT and changes no frozen file on a branch.
+   (a) The rule, in the narrower form of its note: a later run does not take a start from which an earlier run ended on `hidden_failure` within its initial set of points, while another eligible start remains; with none left it takes the start as today. If the size of the initial set cannot be had cleanly, it prepares its simple form (any run that ended on `hidden_failure`) and says so.
+   (b) The record: a key `skipped_start_eval_ids` in a run's report, present only when that run passed over a start. A search in which the rule did not act writes the same bytes as today.
+   (c) It works in a scratch worktree of its own at ffc5bcc, runs the new tests and the engine's and the launcher's test files there, and pushes documents only: the patch as one text file under `progress/`, the last lines of the test run, its note.
+   (d) It also names in its note the shortest search line that rehearses the backbone on a whole-case chain base (the calls of a run and the time by the clock).
+   (e) `sketch2sim/optim/engine/backbone.py` and the engine's test files are frozen: no branch holds a change of them before Haochen's word.
+4. FOR MACHINE B: its rehearsal of the section starts when the whole-case search has ended and its own work on it is done, as 170.2 says, later than 174 named.
+
+### 175.4 What goes to Haochen
+
+1. THE CHOICE: (A) no change; the runs of record report the backbone as it ran, from `backbone_runs`, and the limit is stated in the stop time's amendment and in the paper. (E) the rule of 175.3, item 3, in `run_backbone`, with one new key that the page `STRUCTURE.md` must name first. It needs his word, because the file is frozen and the page is his.
+2. WHAT (E) DOES NOT CHANGE: a run still ends at its first failed row. (E) removes only the runs that can add nothing, because they start where an earlier run already met a failed point at once.
+3. THE RISK WITHOUT IT (A-S1's estimate): the whole backbone is lost in about one search in ten to one in five if the points near a start fail as rarely as machine A's backbone rows did (4 of 253), and in most searches if they fail as often as the early rows of a chain base of the whole case do.
+4. IF HE SAYS YES: the patch is applied, my reader reads it, a build takes it, machine A's full suite reads the build, and the backbone is rehearsed on a whole-case chain base before a run of record starts (174.2, item 7). Machine C's step (b) then takes that build, and an amendment says so. Until his word: (A) holds, and nothing of the patch is in a build.
+
+### 175.5 B-S1's request (8): the rehearsal's search line
+
+RULED: (a). The rehearsal's search line DROPS `--optimizer sobol_factor=10`, as 156.2, item 3, ordered for the whole case. The rehearsal of a run of record runs the rule's own path, and a run of record carries no override beyond the run folder and the seed. With 3 searched variables the rule gives the same design; if A1 holds another count with its cards on, the rule gives that count's factor.
+
+### 175.6 Gates NG4 and NG5, read from committed files
+
+1. Three whole-case chain runs of today hold a byte copy of `acceptance.json` with `accepted` true and `searchable` true: machine C's `c_cs4_1` (from b77c394) and `c_cs4_2` (from 4d0627b), and machine B's whole case in one line of 09:25 UTC (from c03f414). Each run folder's committed SHA-256 list names `checkpoints/open_loop.hsc` and `spec_loop_log.jsonl`. So the conditions of NG4 (Sat 12:00 UTC) and of NG5 hold on development runs.
+2. ORDER FOR B-S1 AND C-R (copies only, nothing urgent): for one whole-case chain run each, a byte copy of the `spec_loop_log.jsonl` that holds the event `pass_test` of the part `open_loop`, and of the output of `plain_base check` on its base. I read both gates from a note alone in these two points until then.
+3. The NG5 merge, the chain run of record from its commit and the tag stay on Haochen's word.
+
+### 175.7 Recorded
+
+1. A-S1's check of the read plan against the lookup is complete on six bases (its note at 29153f7): the section's chain base of 05:33 UTC passes with its own plan, 60 reads, each served. 169.1, item 3 (c), is done.
+2. A-S1's records of machine A's own searches (its note at 6ea0a60): 4 of 253 backbone rows failed in five searches of 4 and 5 December; 4 of 25 runs ended on `hidden_failure`, each from a start of its own; no run ended on `numerical_identity_unresolved`.
+
+### 175.8 If machine A falls silent
+
+1. The account of machine A's sessions stood at 93 per cent of its week at 12:06 UTC (91 at 11:42 UTC). When it is used up, every session on machine A stops until Haochen changes the account: no amendment, no build and no reading come from machine A in that time.
+2. Machines B and C go on by the amendments that stand. Each step that 170.2, 172.2 and this amendment name needs no further word of mine: a machine whose search ends does its own work on the ended search (F1, the record check, the copies, the fields of 175.3, item 2) and then starts its next step. No run of record starts without an amendment that orders it.
