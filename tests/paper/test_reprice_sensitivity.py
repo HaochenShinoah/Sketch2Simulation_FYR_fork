@@ -49,6 +49,7 @@ def test_a_run_is_repriced_and_every_output_is_written(tmp_path, capsys):
     assert {float(r["factor"]) for r in single} == {rp.LOW, rp.HIGH}
     report = (out / "reprice_report.md").read_text(encoding="utf-8")
     assert "CapEx, study estimate" in report and "1000 draws" in report
+    assert "# The delivered epsilon-front under a repriced CapEx, study estimate" in report  # amendment 162, 162.3
     assert "stays in" in capsys.readouterr().out
 
 

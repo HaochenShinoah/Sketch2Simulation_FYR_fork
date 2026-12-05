@@ -50,7 +50,7 @@ def test_every_figure_and_its_data_is_written(four_runs, tmp_path, capsys):
     # the CapEx bars: A3's choice on the run with the agents, the recommended id on the other
     bars = sorted(p.name for p in out.glob("capex_by_unit_*.svg"))
     assert len(bars) == 2 and all("cs_engine" in b for b in bars)
-    assert "no verified front and no --point" in printed  # the random runs
+    assert "no delivered epsilon-front and no --point" in printed  # the random runs (amendment 162, 162.3, item 5)
     manifest = json.loads((out / "figures_manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["inputs"]) == 4 and manifest["frame_sha256"]
     assert manifest["outputs"]["hv_curves.png"]

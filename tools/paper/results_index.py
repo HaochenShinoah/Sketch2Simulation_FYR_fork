@@ -16,9 +16,12 @@ than the drill's (amendment 155, 155.3, item 4: such a crash fails no run).
 The front's counts: the points outside epsilon in an objective and in any of the five
 reported metrics (``within_epsilon`` false), the points that no other delivered point
 plainly dominates, the distinct designs, and the rows solved again with those of them
-not delivered. They are the ``front.counts`` of ``paper_summary.json`` when the run wrote
-them, else counted here (``load_run.front_counts``); one note under each table names the
-source for each run. The summary's ``front_size`` is another count (the plain front of
+not delivered. They are the ``front.counts`` of ``paper_summary.json``; they are counted
+here (``load_run.front_counts``) only where ``pareto_front.json`` exists and there is no
+summary, or its count failed, or it comes from a build before amendment 157, 157.3;
+where the summary shows that F1 delivered nothing in its last invocation, or is in no
+known form, there are none (amendment 162, 162.3, item 2). One line under each table
+names, for each run, their source and why. The summary's ``front_size`` is another count (the plain front of
 the search rows on their search values, 157.1, item 5), and no column shows it.
 Below each table, for every run with the agents, the SHA-256 of
 ``agents/llm_calls.jsonl`` and of ``record_check.json`` and what the check says
@@ -114,6 +117,7 @@ class IndexRow:
     front: str = ""
     front_counts: dict[str, Any] | None = None
     front_counts_source: str = ""
+    front_counts_reason: str = ""
     outcome: str = ""
     agents: str = ""
     agents_on: bool = False
@@ -194,7 +198,7 @@ def search_level(tables: lr.RunTables) -> tuple[str, list[str]]:
     level = "L3"
     front = tables.front
     if not front:
-        why.append("no verified front")
+        why.append("no delivered epsilon-front")
     elif not all(p["verified"] for p in front):
         why.append("a front point is not verified")
     if not f.get("f2_tables"):
@@ -345,11 +349,12 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.arm = str(f.get("arm") or "")
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
-        verified = f.get("verified_front_points") or 0
-        row.front = str(verified) if tables.front or f.get("arm") == "engine" else "-"
+        # the number of points of pareto_front.json (amendment 162, 162.3, item 4)
+        row.front = str(f.get("front_points") or 0) if tables.front or f.get("arm") == "engine" else "-"
         counts = f.get("front_counts")
         row.front_counts = dict(counts) if isinstance(counts, Mapping) else None
         row.front_counts_source = str(f.get("front_counts_source") or "")
+        row.front_counts_reason = str(f.get("front_counts_reason") or "")
         row.outcome = _outcome(f)
         row.agents = _agents_text(f)
         row.agents_on = bool(f.get("agents_on"))
@@ -388,6 +393,7 @@ def _cell(text: Any) -> str:
 COUNT_SOURCES: dict[str, str] = {
     "summary": "from paper_summary.json (front.counts)",
     "computed": "computed here from pareto_front.json, search.json and the ledger",
+    "none": "none",
 }
 """What the note under each table says of the source of a run's front counts."""
 
@@ -416,10 +422,13 @@ def _count_cells(r: IndexRow) -> tuple[str, str, str, str]:
 
 
 def _count_source(r: IndexRow) -> str:
-    """Where a run's front counts come from, for the note under its table."""
-    text = COUNT_SOURCES.get(r.front_counts_source)
-    if text is None:
-        return r.front_counts_source or "none (no delivered front read)"
+    """Where a run's front counts come from and why, for the line under its table (amendment
+    162, 162.3, item 4: also when the summary's count failed)."""
+    if not r.front_counts_source:
+        return "none (the run was not read)"
+    text = COUNT_SOURCES.get(r.front_counts_source, r.front_counts_source)
+    if r.front_counts_reason:
+        text += f" ({r.front_counts_reason})"
     disposition = (r.front_counts or {}).get("not_delivered_by_disposition")
     if isinstance(disposition, Mapping) and disposition:
         text += "; not delivered, by F1's disposition: " + ", ".join(f"{k} {v}" for k, v in disposition.items())
@@ -479,13 +488,24 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
         "accepted base has no evidence of L0 to L2). `-`: a comparison arm, which has no phases.",
         "",
         "Front (amendment 157; `STRUCTURE.md`, 4.10): the delivered front is an epsilon-front, not an exact "
-        "Pareto set. `epsilon-front (delivered)`: the points of `pareto_front.json`. `outside eps (objective / "
+        "Pareto set. `epsilon-front (delivered)`: the points of `pareto_front.json` (where the summary shows "
+        "that F1 delivered nothing in its last invocation, that file may be older, and the line under the table "
+        "says so). `outside eps (objective / "
         "any)`: the points whose second solve differs from their search values by more than `epsilon` in one of "
-        "the three objectives / in any of the five reported metrics (`within_epsilon` false). `plain Pareto`: "
-        "the points that no other delivered point plainly dominates. `distinct designs`: the different designs "
-        "among them. `solved again / not delivered`: the search rows solved a second time, and those of them not "
-        "delivered. The summary's `front_size` (the plain front of the search rows on their search values) is "
-        "another count and is not shown.",
+        "the three objectives / in any of the five reported metrics (`within_epsilon` false); `(N unknown)` after the "
+        "second number: N points whose `within_epsilon` is null or missing (no metric was found outside its "
+        "`epsilon`, and a value was missing or invalid, such as a purity outside 0 to 1, or an `epsilon` was "
+        "missing). `plain "
+        "Pareto`: the points with three finite objectives that no other such point plainly dominates. `distinct "
+        "designs`: the different designs among the delivered points. `solved again / not delivered`: the search "
+        "rows of the run's "
+        "base solved a second time, and those of them not delivered. `-`: no count (a run without counts; the "
+        "line under its table says why). The counts are the summary's `front.counts`; they are counted here only "
+        "where `pareto_front.json` exists and there is no `paper_summary.json`, or its count failed, or it comes "
+        "from a build before amendment 157, 157.3; where the summary shows that F1 delivered nothing in its last "
+        "invocation, or is in no known form, there are none (amendment 162, 162.3). The line under each table "
+        "names each run's source and why. The summary's `front_size` (the plain front of the "
+        "search rows on their search values) is another count and is not shown.",
         "",
         "Bases and sheets (amendment 140): each run searched the base that its own chain run made, and two "
         "chain runs from the same inputs gave two different accepted bases (140.1, item 5), so rows of "

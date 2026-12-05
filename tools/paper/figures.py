@@ -29,7 +29,7 @@ only read; ``--out`` must lie outside them.
    to the point's CapEx), units with an item priced at a cost curve's edge or as
    parallel units marked. The point: ``--point``, else A3's recommended point, else the
    front's recommended id, else its first knee, else its first point (a run without a
-   verified front gets bars only with ``--point``). For a front point the costs are
+   delivered epsilon-front gets bars only with ``--point``). For a front point the costs are
    read from its verify row (the values the front reports), else from the search row.
 4. ``agent_calls``: a table (CSV and Markdown) of the agents' calls, tries, accepted
    tries and fallbacks per run, with which agents acted from the model; beside A4 at
@@ -376,7 +376,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
     name = tables.facts["run_name"]
     verified = [p for p in tables.front if p["verified"] and _complete(p)]
     if not verified:
-        output.notes.append(f"{name}: no verified front point; no front views")
+        output.notes.append(f"{name}: no point of a delivered epsilon-front; no front views")
         return
     ids = {p["eval_id"] for p in verified}
     context = [
@@ -441,7 +441,7 @@ def draw_capex(
     if eval_id is None:
         eval_id, _ = _choice(tables)
     if eval_id is None:
-        output.notes.append(f"{name}: no verified front and no --point; no CapEx bars")
+        output.notes.append(f"{name}: no delivered epsilon-front and no --point; no CapEx bars")
         return
     row, source = _point_row(tables, eval_id)
     try:

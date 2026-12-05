@@ -205,3 +205,30 @@ def test_the_check_commands_record_and_every_commit_are_shown(tmp_path):
     row = ri.index_row(folder)
     assert row.commit == f"{'f' * 12} / {s.COMMIT[:12]}"
     assert any("2 commits" in n for n in row.notes)
+
+
+def test_the_front_cell_legend_and_the_line_of_the_sources(tmp_path):
+    """Amendment 162, 162.3, item 4: (a) the cell "epsilon-front (delivered)" is the number of
+    points of ``pareto_front.json``; (b) the legend explains "(N unknown)" and the dash, and
+    the line under the table says when the summary's count failed; item 5: the reason against
+    L4 says "delivered epsilon-front"."""
+    folder = s.write_run(tmp_path, "cs_min_5")
+    path = next((folder / "search").glob("*/pareto_front.json"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["points"][0]["verified"] = False
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert ri.index_row(folder).front == str(len(data["points"]))
+    failed = ri.index_row(s.write_run(tmp_path, "cs_min_6", front_counts="error"))
+    bare = s.write_run(tmp_path, "cs_min_7")
+    next((bare / "search").glob("*/pareto_front.json")).unlink()
+    none = ri.index_row(bare)
+    assert any(note.startswith("not L4: no delivered epsilon-front") for note in none.notes)
+    text = ri.markdown([failed, none])
+    assert (
+        "cs_min_6: computed here from pareto_front.json, search.json and the ledger (the summary's count failed "
+        "(ValueError: made-up))"
+    ) in text
+    assert "cs_min_7: none (" in text
+    assert "`(N unknown)` after the second number" in text and "`-`: no count" in text
+    assert "a purity outside 0 to 1" in text and "the different designs among the delivered points" in text
+    assert "there are none (amendment 162, 162.3)" in text and "that file may be older" in text

@@ -5,7 +5,7 @@ Run from the repository with
 
 The screening CapEx is a study estimate: the textbook gives about -25 % to +40 % on a
 plant total for an estimate of this kind (amendment 1). This script asks whether the
-verified front would change if the cost curves of whole equipment classes were off by
+delivered epsilon-front would change if the cost curves of whole equipment classes were off by
 that much. It reprices the rows that are stored, with no simulator and no model:
 
 - every item of a row keeps its stored bare-module cost (A-S2's
@@ -196,7 +196,7 @@ def reprice(
         raise RepriceError("--draws is at least 1")
     front = [p for p in tables.front if p["verified"]]
     if not front:
-        raise RepriceError(f"{tables.facts['run_name']}: no verified front point to check")
+        raise RepriceError(f"{tables.facts['run_name']}: no point of a delivered epsilon-front to check")
     cands, notes = candidates_of(tables)
     index = {c.eval_id: i for i, c in enumerate(cands)}
     reachable = [p for p in front if p["eval_id"] in index]
@@ -364,7 +364,7 @@ def report_text(result: Result, tables: lr.RunTables) -> str:
     s = result.settings
     f = tables.facts
     lines = [
-        f"# The verified front under a repriced {lr.CAPEX_LABEL}",
+        f"# The delivered epsilon-front under a repriced {lr.CAPEX_LABEL}",
         "",
         f"Run `{f['run_name']}` (search `{f['search_id']}`, commit `{f['code_commit']}`, arm {f['arm']}, seed {f['seed']}).",
         "",
@@ -414,7 +414,7 @@ def report_text(result: Result, tables: lr.RunTables) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m tools.paper.reprice_sensitivity",
-        description="Reprice the stored screening CapEx by equipment class; does the verified front hold?",
+        description="Reprice the stored screening CapEx by equipment class; does the delivered epsilon-front hold?",
     )
     parser.add_argument("run_folder", type=Path)
     parser.add_argument("--out", type=Path, required=True)

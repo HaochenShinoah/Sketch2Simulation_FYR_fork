@@ -143,6 +143,7 @@ def test_tables_are_written_outside_the_run_folder_only(tmp_path, capsys):
     assert lr.main([str(folder), "--out", str(out)]) == 0
     text = capsys.readouterr().out
     assert "cs_try_7: case standin, arm engine, seed 1" in text
+    assert "delivered epsilon-front" in text and "verified point" not in text  # amendment 162, 162.3, item 5
     for name in ("evaluations.csv", "front.csv", "flags.csv", "capex_items.csv", "agents.csv", "facts.json"):
         assert (out / name).is_file()
     header = (out / "evaluations.csv").read_text(encoding="utf-8").splitlines()[0]
@@ -229,10 +230,242 @@ def test_front_counts_come_from_the_summary_else_are_computed(tmp_path):
     assert all("energy_GJ_t_search" in p and "purity_search" in p for p in failed.front)
     # a comparison arm has no delivered front, and no counts
     other = lr.load_run(s.write_run(tmp_path, "cs_random_2", arm="random", seed=2)).facts
-    assert other["front_counts"] is None and other["front_counts_source"] is None
+    assert other["front_counts"] is None and other["front_counts_source"] == "none"  # amendment 162, 162.3
 
 
 # -- the review's findings (2 Dec) ----------------------------------------------------------------
+
+
+def _search_of(folder):
+    return next(p for p in (folder / "search").iterdir() if p.is_dir())
+
+
+def _with_front(folder, change):
+    """Rewrite the stand-in summary's ``front`` as F1 leaves it in each case (or remove the
+    summary); the folder's ``pareto_front.json`` stays."""
+    path = _search_of(folder) / "paper_summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if change == "no summary":
+        path.unlink()
+        return folder
+    front = data["front"]
+    data["front"] = {
+        "summary": {**front, "counts": {"strict_front_points": 99}},
+        "counts error": {**front, "counts": {"error": "ValueError: made-up"}},
+        "before 157.3": front,
+        "front null": None,
+        "counts null": {**front, "counts": None},
+        "verification null": {"verification": None, "error": "RuntimeError: made-up"},
+        "search_incomplete": {**front, "verification": "search_incomplete"},
+    }[change]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize(
+    ("change", "source", "why"),
+    [
+        ("summary", "summary", None),
+        ("no summary", "computed", "no paper_summary.json"),
+        ("counts error", "computed", "the summary's count failed (ValueError: made-up)"),
+        ("before 157.3", "computed", "no front.counts"),
+        ("front null", "none", "front is null"),
+        ("counts null", "none", "front.counts is null"),
+        ("verification null", "none", "front.verification is null"),
+        ("search_incomplete", "none", "search_incomplete"),
+    ],
+)
+def test_the_source_of_the_counts_by_amendment_162(tmp_path, change, source, why):
+    """Amendment 162, 162.3, item 2 (157.4, item 3 changed): ``front.counts`` when it is an
+    object without ``error``; computed from ``pareto_front.json`` only when there is no summary,
+    when ``front.counts`` holds an error, or when ``front`` holds a status other than
+    ``search_incomplete`` and no key ``counts`` (a build before 157.3); where the summary says
+    that F1 delivered nothing, a ``pareto_front.json`` in the folder may be older: no counts,
+    the source ``none`` and a note. One case per parameter."""
+    t = lr.load_run(_with_front(s.write_run(tmp_path, "cs_try_17"), change))
+    f = t.facts
+    assert f["front_counts_source"] == source and f["front_points"] > 0
+    older = [note for note in t.notes if "may be older" in note]
+    if source == "summary":
+        assert f["front_counts"] == {"strict_front_points": 99} and f["front_counts_reason"] is None
+    elif source == "computed":
+        assert f["front_counts"]["strict_front_points"] == f["front_points"] and not older
+        assert why in f["front_counts_reason"]
+    else:
+        assert f["front_counts"] is None
+        assert f["front_counts_reason"].startswith("F1 wrote no delivery in the last invocation")
+        assert why in f["front_counts_reason"]
+        assert len(older) == 1 and "F1 wrote no delivery in the last invocation" in older[0]
+
+
+def test_the_small_rules_of_amendment_162_are_those_of_the_writer():
+    """Amendment 162, 162.3, item 3 (the rows of ``STRUCTURE.md``, 4.10, as 162.4 words them):
+    (a) the design key compares the rounded numbers as numbers (minus zero is zero, 1 is 1.0,
+    true is not 1, null and a missing variable make other designs); (b) unknown is a null or
+    a missing ``within_epsilon`` only; (c) a row of origin ``verify`` counts when its
+    ``verifies`` is a whole number and its base is the run's, each subject once; (e) an
+    objective without a finite ``epsilon`` is not outside, and the count is a number; (f) the
+    strict count looks only at points whose three objectives are finite numbers."""
+    def point(eval_id, objectives, x, search=None, **extra):
+        second = dict(zip(lr.OBJECTIVES, objectives, strict=True))
+        first = dict(zip(lr.OBJECTIVES, search or objectives, strict=True))
+        return {"eval_id": eval_id, "x": x, **second, **{f"{k}_search": v for k, v in first.items()}, **extra}
+
+    front = [
+        point(1, (1.0, 5.0, 5.0), {"a": 0.0, "b": 1}, within_epsilon=None),
+        point(2, (2.0, 4.0, 4.0), {"a": -0.0, "b": 1.0}),  # no within_epsilon; point 1's design
+        point(3, (3.0, 3.0, 3.0), {"a": 0.0, "b": True}, search=(2.5, 3.0, 3.0), within_epsilon="false"),
+        point(4, (2.9, 2.9, -math.inf), {"a": 0.0}, within_epsilon=False),  # would dominate point 3
+        point(5, (4.0, 1.0, 1.0), {"a": None, "b": 1}, search=(4.0, 9.0, 1.0), within_epsilon=True),
+    ]
+    eps = {"capex_MUSD": 0.1, "opex_MUSD_y": math.nan, "co2e_kg_t": 0.1, "energy_GJ_t": 0.1, "purity": 0.001}
+    rows = [
+        {"eval_id": 101, "origin": "verify", "verifies": 1, "base_case_id": "base-1"},
+        {"eval_id": 102, "origin": "verify", "verifies": 1, "base_case_id": "base-1"},  # the same subject again
+        {"eval_id": 103, "origin": "verify", "verifies": 2.0, "base_case_id": "base-1"},  # not a whole number
+        {"eval_id": 104, "origin": "verify", "verifies": True, "base_case_id": "base-1"},  # a bool
+        {"eval_id": 105, "origin": "verify", "verifies": 7, "base_case_id": "base-2"},  # another base
+        {"eval_id": 106, "origin": "verify", "verifies": 8, "base_case_id": "base-1"},  # not delivered
+        {"eval_id": 8, "origin": "Sobol", "base_case_id": "base-1"},
+    ]
+    assert lr.front_counts(front, eps, rows, base_case_id="base-1") == {
+        "outside_epsilon_points": 1,
+        "outside_epsilon_objective_points": 1,
+        "within_epsilon_unknown_points": 2,
+        "strict_front_points": 4,
+        "distinct_designs": 4,
+        "resolved_subjects": 2,
+        "resolved_not_delivered": 1,
+        "not_delivered_by_disposition": None,
+    }
+    # with no epsilon at all no point is outside in an objective, and the count is still a number
+    assert lr.front_counts(front, None, rows, base_case_id="base-1")["outside_epsilon_objective_points"] == 0
+
+
+def test_without_an_epsilon_or_a_ledger_the_counts_say_so(tmp_path):
+    """Amendment 162, 162.3, item 3 (e) and (d): an objective without a finite ``epsilon`` is
+    not outside, the count stays a number, and a note names the missing ``epsilon``; without
+    the ledger the two counts of the rows solved again are null, not 0 (an empty ledger gives
+    0). ``load_run`` finds a search folder by its ledger, so without it no count is made."""
+    folder = s.write_run(tmp_path, "cs_try_18")
+    search = _search_of(folder)
+    spec = json.loads((search / "search.json").read_text(encoding="utf-8"))
+    del spec["epsilon"]["opex_MUSD_y"]
+    (search / "search.json").write_text(json.dumps(spec), encoding="utf-8")
+    t = lr.load_run(folder)
+    counts = t.facts["front_counts"]
+    assert t.facts["front_counts_source"] == "computed"
+    assert counts["outside_epsilon_objective_points"] == 0 and counts["outside_epsilon_points"] == 2
+    assert counts["resolved_subjects"] == len(t.front) and counts["resolved_not_delivered"] == 0
+    assert any("opex_MUSD_y" in note and "epsilon" in note for note in t.notes)
+    alone = lr.front_counts(t.front, spec["epsilon"])
+    assert alone["resolved_subjects"] is None and alone["resolved_not_delivered"] is None
+    assert lr.front_counts(t.front, spec["epsilon"], [])["resolved_subjects"] == 0
+    (search / "evaluations.jsonl").unlink()
+    gone = lr.load_run(folder).facts
+    assert gone["front_counts"] is None and gone["front_counts_source"] == "none"
+    assert gone["front_counts_reason"] == "no search folder with an E1 ledger"
+
+
+@pytest.mark.parametrize(
+    ("form", "what"),
+    [
+        ("a list", "paper_summary.json is not an object"),
+        ("no key front", "it has no key front"),
+        ("front a text", "front is not an object"),
+        ("counts a list", "front.counts is not an object"),
+        ("front empty", "front has no key verification"),
+        ("empty status", "front.verification is '', no status"),
+        ("status a number", "front.verification is 5, no status"),
+    ],
+)
+def test_a_summary_in_no_known_form_gives_no_counts_and_says_so(tmp_path, form, what):
+    """Amendment 162, 162.3, item 2: outside the cases that it names, no count is made; a
+    summary in no known form is named as such (not as a run where F1 delivered nothing), and
+    the ``pareto_front.json`` in the folder is not counted, which a note says."""
+    folder = s.write_run(tmp_path, "cs_try_20")
+    path = _search_of(folder) / "paper_summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    front = data["front"]
+    new = {
+        "a list": [data],
+        "no key front": {k: v for k, v in data.items() if k != "front"},
+        "front a text": {**data, "front": "verified_front"},
+        "counts a list": {**data, "front": {**front, "counts": [1, 2]}},
+        "front empty": {**data, "front": {}},
+        "empty status": {**data, "front": {**front, "verification": ""}},
+        "status a number": {**data, "front": {**front, "verification": 5}},
+    }[form]
+    path.write_text(json.dumps(new), encoding="utf-8")
+    t = lr.load_run(folder)
+    f = t.facts
+    assert f["front_counts"] is None and f["front_counts_source"] == "none" and f["front_points"] > 0
+    assert f["front_counts_reason"] == f"the summary is in no known form: {what}"
+    named = [note for note in t.notes if "is not counted" in note]
+    assert len(named) == 1 and what in named[0] and "may be older" not in named[0]
+    assert not any("F1 wrote no delivery" in note for note in t.notes)
+
+
+def test_a_failed_count_without_a_front_file_says_that_nothing_is_counted(tmp_path):
+    """Amendment 162, 162.3, items 2 and 4: where ``front.counts`` holds an error and there
+    is no ``pareto_front.json``, nothing is counted, and the notes say so."""
+    folder = _with_front(s.write_run(tmp_path, "cs_try_21"), "counts error")
+    (_search_of(folder) / "pareto_front.json").unlink()
+    t = lr.load_run(folder)
+    f = t.facts
+    assert f["front_counts"] is None and f["front_counts_source"] == "none"
+    assert f["front_counts_reason"] == "the summary's count failed (ValueError: made-up); no pareto_front.json"
+    assert not any("computed here" in note for note in t.notes)
+    assert any("holds an error (ValueError: made-up); there is no pareto_front.json" in note for note in t.notes)
+
+
+def test_within_epsilon_is_read_as_it_stands_through_the_front_table(tmp_path):
+    """Amendment 162, 162.3, item 3 (b), through ``_front``: only a null or a missing
+    ``within_epsilon`` is unknown and only false is outside, as A-S1's writer counts them; a
+    text such as "false", a 0 or a true is neither, and the table keeps the value read."""
+    folder = _with_front(s.write_run(tmp_path, "cs_try_22"), "no summary")
+    path = _search_of(folder) / "pareto_front.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    kinds = ["false", None, "missing", False, True, 0]
+    for k, point in enumerate(data["points"]):
+        kind = kinds[k % len(kinds)]
+        if kind == "missing":
+            point["verification"].pop("within_epsilon")
+        else:
+            point["verification"]["within_epsilon"] = kind
+    path.write_text(json.dumps(data), encoding="utf-8")
+    t = lr.load_run(folder)
+    n = len(data["points"])
+    taken = [kinds[k % len(kinds)] for k in range(n)]
+    counts = t.facts["front_counts"]
+    assert t.facts["front_counts_source"] == "computed"
+    assert counts["outside_epsilon_points"] == sum(1 for v in taken if v is False)
+    assert counts["within_epsilon_unknown_points"] == sum(1 for v in taken if v is None or v == "missing")
+    read = [(type(p["within_epsilon"]), p["within_epsilon"]) for p in t.front]
+    assert read == [(type(x), x) for x in (None if v == "missing" else v for v in taken)]
+
+
+def test_a_summary_older_than_the_front_file_is_noted(tmp_path):
+    """Amendment 162, 162.3, item 4 (c): a note where the summary's ``front.verified_points``
+    differs from the number of points of ``pareto_front.json``; none where they agree."""
+    folder = s.write_run(tmp_path, "cs_try_19")
+    assert not any("front.verified_points" in note for note in lr.load_run(folder).notes)
+    path = _search_of(folder) / "paper_summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["front"]["verified_points"] += 1
+    path.write_text(json.dumps(data), encoding="utf-8")
+    t = lr.load_run(folder)
+    n = t.facts["front_points"]
+    differ = [note for note in t.notes if f"front.verified_points is {n + 1}" in note and f"holds {n} point(s)" in note]
+    assert len(differ) == 1 and "the summary may be older than the file" in differ[0]
+    # where F1 wrote no delivery, 4.10 lets verified_points be above 0: the note does not call the summary older
+    data["front"]["counts"] = None
+    path.write_text(json.dumps(data), encoding="utf-8")
+    t = lr.load_run(folder)
+    differ = [note for note in t.notes if f"front.verified_points is {n + 1}" in note]
+    assert len(differ) == 1 and "the summary may be older" not in differ[0]
+    assert "F1 wrote no delivery in the last invocation" in differ[0] and "4.10" in differ[0]
+    assert t.facts["front_counts_source"] == "none"
 
 
 def test_a3s_choice_is_read_from_its_answer(tmp_path):
