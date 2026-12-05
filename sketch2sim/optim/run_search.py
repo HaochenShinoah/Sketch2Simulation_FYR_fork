@@ -23,7 +23,8 @@ fixed frame exists) and ``paper_summary.json``.
 Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
 5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
 reached (resumable: the same command again continues the search; also before a cold
-verification); 7 plain base refused; 8 stopped because more than one point in ten could
+verification); 7 plain base refused, or --reactions missing where its hand-over note names a
+reactions sheet (133.3, item 1); 8 stopped because more than one point in ten could
 not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
 ``front`` says why); 10 stopped by A4 (its ``stop``, or the switch for the tries of record
 when the crash trigger got no decision from the model; resumable); 11 a try of record
