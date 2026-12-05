@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 18 (items 1–17 done; 15 hints so far) · 2026-12-05 20:43:31 +00:00
+State: Reading 3 · commit 61ca97de · on item 19 (items 1–18 done; 15 hints so far) · 2026-12-05 20:44:52 +00:00
 
 # Prompt reading, machine C
 
@@ -1168,6 +1168,33 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 18. TEMPLATES, Slot, T_RANGE, P_RANGE, DP_RANGE, FEED_SLOTS and SPEC_PAIRS in sketch2sim\optim\spec_loop\templates.py (new; changed since 02ebc535)
+
+Last commit that changed it: e7c6b814
+
+Read:
+- the class Slot (lines 49–82);
+- T_RANGE (-200 to 1200 °C), P_RANGE (1 to 100000 kPa) and DP_RANGE (0 to 50000 kPa) (85–87);
+- FEED_SLOTS (89–132);
+- TEMPLATES (195–429), with _exchanger (155–192) and PHASE_CHANGE_DP (135), which build it;
+- SPEC_PAIRS (436–448).
+
+I read lines 1–459 to find them. The module docstring, SEPARATOR_TYPES and by_service (138–152) lie among them; they are not named parts and were not judged.
+
+Looked at, not counted:
+- The ranges are wide physical bounds that land on no design: temperature, pressure and pressure drop as above; flow 1e-6 to 1e7 kgmole/h; a duty of ±1e6 kW; efficiency 1 to 100 %; reflux ratio 0.01 to 1000; purity, recovery, split and composition 0 to 1.
+- The templates hold the usual degrees of freedom of each unit type:
+  - an exchanger's pressure drop, with its outlet temperature or its duty;
+  - a pump's or compressor's efficiency and outlet pressure;
+  - a valve's outlet pressure or pressure drop;
+  - a flash drum's pressure drop;
+  - a tee's splits;
+  - a column's top and bottom pressure, condenser type, the condenser and reboiler drops, the start goals, the final purity with a second goal (recovery or reflux ratio), and a partial condenser's temperature.
+- The default rows that the slots cite (HX-DP, HX-DP-PHASE, PUMP-EFF, COMP-EFF, VESSEL-DP, CONDENSER-DP, REBOILER-DP) are rows of defaults.csv. Hint 8.1 lies in the row HX-DP-PHASE (item 8); the slot only names it.
+- SPEC_PAIRS keeps the order "reflux_ratio + distillate_rate" (the start pair), then "purity + reflux_ratio", "purity + recovery" and "purity + distillate_rate". This is the common practice of starting a column on an easy pair and moving to a purity spec. A column template with one purity goal is general: it fits any column with one key product, not only cs4's benzene column.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1185,3 +1212,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 15: docs/HYSYS_COM_FACTS.md, named in the header as the record of the live checks; the paper's Figures 7, 9 and 10, which the examples cite.
 - Item 16: the same docs/HYSYS_COM_FACTS.md and the paper's Figures 7, 9 and 10; the template's Steps 1–3 and 7 (the helpers add_unit and add_stream), which item 40 may hold.
 - Item 17: none (PACKAGE_ALIASES is a literal).
+- Item 18: none for the named parts. The module docstring (not a named part) names the source of the column's start pair: start_pair and condenser_proposal in the same file, and case_basis.default_reflux (no path given). Those give the start reflux ratio and distillate rate and were not read.
