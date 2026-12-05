@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 14 (items 1–13 done; 7 hints so far) · 2026-12-05 20:26:46 +00:00
+State: Reading 3 · commit 61ca97de · on item 14, at 14.6 (items 1–13 and 14.1–14.5 done; 7 hints so far) · 2026-12-05 20:28:17 +00:00
 
 # Prompt reading, machine C
 
@@ -851,6 +851,62 @@ Read: VALUES_SYSTEM (lines 98–110), a plain string that puts in no name. Lines
 Looked at, not counted: the text is a general rule for quoting values from saved pages ("Answer a slot only where a page prints the value of that slot's quantity for that kind of object, in the slot's unit", "Never convert a unit, compute, round or estimate"), with no process, species, value or example.
 
 Verdict: no hint found
+
+### Reading 3, item 14. User-message templates, answer-schema descriptions and check texts (changed since the last reading)
+
+Each file is judged on its own. In each, the parts named below were read (the brief's named parts, the user message's template and the lines that assemble it, the schema and its descriptions, the problem texts of its check).
+
+#### 14.1 sketch2sim\optim\agents\a1_variables.py
+
+Last commit that changed it: 53ee7900
+
+Read: build_user_prompt (896–916, with the card block `related` after the handbook rows); build_input (817–876), which assembles its data, with objectives_of and constraints_of (805–814), DEFAULT_OBJECTIVES (242–246) and HandbookRow.as_prompt (285–297); build_schema (919–976: no descriptions; the field `cards` from the harness's cards_field, item 26); check_answer (1143–1247) with _physical_problems (982–992), check_file (1120–1140), NO_ANSWER (1058) and LEAVE_OUT_LINE (212–215).
+
+Looked at, not counted: the message's labels ("Objectives (all minimized unless stated):", "Handbook rows (DEFAULT values with their sources; each slot lists the rows that fit it):", "Give keep and bounds for every variable and bounds for every structural entry.") and the default objectives (capex_MUSD, opex_MUSD_y, co2e_kg_t "per tonne of product") are general. The problem texts name bounds, base values, classes, rows and ids, with no process value ("the bounds [...] must contain the base value ... strictly", "a reflux ratio stays above 0", "whole-number bounds with 1 <= lower < ... < upper"). A slot's `context` comes from the slots (a1_slots.py, 14.9) and the case's files.
+
+Verdict: no hint found
+
+#### 14.2 sketch2sim\optim\agents\a2_strategy.py
+
+Last commit that changed it: 2a1dfc6f
+
+Read: build_user_prompt (153–203); SCHEMA (57–66, no descriptions); check_answer (206–266).
+
+Looked at, not counted: screening statistics, ranks, bounds and counts only. The message puts in the default's rule text (`default.rules.get('kept')`) and KEEP_DEFAULT, E4_OFFER and LOG_RATIO from sketch2sim\optim\engine\config.py (item 27). The problem texts ("keeps {count} of the highest-ranked list; keep {low} to {high} of them", "cannot be log-scaled: its lower bound is not above 0") are general.
+
+Verdict: no hint found
+
+#### 14.3 sketch2sim\optim\agents\a3_tradeoff.py
+
+Last commit that changed it: 42542a90
+
+Read: build_user_prompt (806–827) with OBJECTIVES, METRICS, MAXIMIZED, SPEARMAN_NOTE (83–87), STRICT_NOTE, STEPS_NOTE, NO_STEP_NOTE (90–108); SCHEMA (111–156, no descriptions); check_answer (680–733) with text_problems (608–677) and WORDS_ROUTE (602).
+
+Looked at, not counted: "Objectives (minimized): ... Also reported: energy_GJ_t (minimized), purity (maximized)." is general (one purity, as in item 6). The notes on strict points and on the carbon-price steps of TAC against CO2e are general method. The problem texts are about cites, numbers, ids and Spearman signs.
+
+Verdict: no hint found
+
+#### 14.4 sketch2sim\optim\agents\a4_correction.py
+
+Last commit that changed it: 2ec43589
+
+Read: build_prompt (697–757) with _TRIGGER_TEXT (636–647), _row_for_prompt (657–694) and available_actions (504–540); SCHEMA (553–579; its one description: "why, in plain words; at most {MAX_REASON} characters"); validate (793–845), _why_not_available (760–790), shrink_problems (855–891) and _relax_problems (894–908).
+
+Looked at, not counted: run control only (restarts, resets, the Morris-to-Sobol boundary, fractions of an interval); no process value.
+
+Verdict: no hint found
+
+#### 14.5 sketch2sim\optim\spec_loop\values_agent.py
+
+Last commit that changed it: 3a8fd44f
+
+Read: the reader's user message (893–894: "List every printed value with the classes: " and CLASSES); READER_SCHEMA (115–157, no descriptions); validate_reader (212–224); filler_prompt (525–588); FILLER_SCHEMA (490–522, no descriptions); validate_filler (591–677) with citation_problems (684–725), _order_note (728–733) and answer_conflict (790–825); the two calls in fill (888–946).
+
+Looked at, not counted: the filler's message is JSON of the slots (id, object, quantity, unit, range, group, default row; a composition's components, a tee's products), the answers (with `derived`, item 29), the kept drawing values and the default rows (id, value, unit, rule; the run rows such as CALLS_PER_PART left out). The problem texts ("fill exactly one slot of the group", "the value does not equal answer ... in ...", "a composition's values follow the case's component order") are general. The slots' ranges come from templates.py (item 18); check_proposal's texts are item 33.
+
+Verdict: no hint found
+
+(Item 14 continues: 14.6 to 14.10 not yet read.)
 
 ### Reading 3: Not read
 
