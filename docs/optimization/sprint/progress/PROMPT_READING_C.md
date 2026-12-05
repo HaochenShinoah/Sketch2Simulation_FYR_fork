@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 40 (items 1–20 and 22–39 done; 18 hints so far) · 2026-12-05 21:06:06 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 1 (lines 1–100) (items 1–20 and 22–40 done; 19 hints so far) · 2026-12-05 21:12:37 +00:00
 
 # Prompt reading, machine C
 
@@ -1692,6 +1692,26 @@ None is a cs4 feed: cs4's feeds are toluene and hydrogen with some methane, whic
 
 Verdict: no hint found
 
+### Reading 3, item 40. sketch2sim\instructions\hysys_template_base.py (new; for verdicts only)
+
+Last commit that changed it: a31976a8
+
+Read whole (843 lines). The basis agent gets Steps 1–3 (up to the Step 3b marker), and the instantiation, configuration and fixer agents get the whole script as their current script (item 38), so every line, comments and docstrings included, reaches a model.
+
+Hint 40.1 (a cs4 unit tag in an example; weak)
+- Text: `units = {}  # Instantiation Agent must fill, for example: add_unit("P-101", "Feed Pump", TYPES["pump"])`
+- Why: P-101 is cs4's tag, and cs4's P-101 is its (toluene) feed pump, so the example's tag and role are cs4's. It is weak: in Turton's numbering P-101 is the first pump of any unit-100 drawing, often a feed pump, and the stream example beside it, `add_stream("S1", "Crude oil")`, is not cs4's. A string search on cs4's tags finds it.
+
+Looked at, not counted:
+- Step 2: `property_package = "FILL_PROPERTY_PACKAGE"  # Basis Agent must fill, e.g. "PengRob"`. Peng-Robinson is the common choice for hydrocarbons, a general rule (as in 38.3).
+- The helpers: TYPES, COLUMN_TEMPLATES, PORTS and the column product members are HYSYS's type strings and port members, general.
+- SKIP_REASONS: "single-port unit, no free port", "no free vessel port", "single burner feed". The last fits a fired heater drawn with both fuel and air into its one burner feed, as cs4's H-101 is drawn, but that is common to drawn furnaces.
+- The defaults in code: a feed with no stage goes to the middle stage (n_stages // 2); side draws go to stages 2, 4, 6 and 8 "on the default 10-stage tower"; a stream name with gas, vapour, vent, off-gas or purge is drawn as vapour, and one with water, aqueous, brine or sour as water. General.
+- ensure_property_package treats "pengrob", "pr" and "pengrobinson" as one name. General.
+- The comment of the helper block cites docs/HYSYS_COM_FACTS.md (listed under "Not read" for items 15 and 16).
+
+Verdict: 1 hint (40.1, weak)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1737,3 +1757,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - configuration_agent.py, instantiation_agent.py and fixer_agent.py: the instruction files that the caller passes (items 15 and 16 hold the two v5 files; any other file passed was not read). fixer_agent.py also carries the validator issues report that its caller passes, and read_text_file of sketch2sim\utils\agent_utils.py.
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
+- Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
