@@ -1,13 +1,13 @@
-CONTENT AUDIT  case cs4  2026-12-03 02:31 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
-file setting_cs4.xlsx  sha256 f69b4058293dcf9ff94ffe2231f3f9e40d4e43f926e863ec6c2dda6eee9ae38c
-file answers.json  sha256 8cc1478c91e93d8648c2dae094acca89e6237653c7b03c10c9d06fc693113406
-file source.json  sha256 4c0c7aceeba378522a1a4a11273e336eb71f7437abd7b1ad373c6d22e4cc54f9
+CONTENT AUDIT  case cs4  2026-12-03 18:11 UTC  by the custodian of the cs4 sheet (progress/CUSTODIAN.md)
+file setting_cs4.xlsx  sha256 d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010
+file answers.json  sha256 4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e
+file source.json  sha256 2acaf04d4085ee068ea9d2c26af5081e0c24c798db0109e4844835401b715f20
 file reactions.json  sha256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658
-file drawing.json  sha256 403c2b5bcb3f127fe15fe6a67d087d6c18414d5fc9ebddfad4937b1265e4a71b
+file drawing.json  sha256 69b8f2e7e9dca57f372239739d23730106dd0163dde2f10fd146680fb1a40f1b
 file web_block.txt  sha256 9683148dd18080b408a459a04ed86f6e6d1230ef54158800954549fd998f6d69
-values checked 44  (workbook rows changed 8, value cells 11, of which 1 a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
-loader check: exit 0
-  loader remark: Prices dated outside the cost year: prices.hydrogen, prices.toluene
+values checked 45  (workbook rows changed 10, value cells 12, of which 1 a name, not a value; answers.json entries 13 plus product.stream and product.component; reactions.json values 19)
+loader check: exit 0 (the loader of the settings package of commit e6c3355 of sprint/a-s2-screening-capex, exported into a scratch folder: the workbook's version 2 comes from that commit's general template, and the clone's own package still ships the template of 2 December; no file of that package differs at the chain's build 2ee713c)
+  loader remark: Prices dated outside the cost year: prices.feed_1
 format check: 0 problems  (check_source and check_against_source of a scratch copy of sketch2sim/optim/spec_loop/answers.py from origin/sprint/b-s1-spec-loop at 8deda63; this copy accepts "not given" for the property package)
 reactions[0]: Reaction.model_validate ok
 reactions.json fields outside USER_SHEET.md section 2.2: 0
@@ -22,37 +22,15 @@ F8 0
 F9 0
 F10 0
 F11 0
-rows written for a case: 22  (version 1: expected: P12b pending)
-  sizing.tbl_capex_sizing, sheet row 31 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 32 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 34 (scope cs4)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 35 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 36 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  sizing.tbl_capex_sizing, sheet row 37 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 101 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 102 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 103 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 104 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 105 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 106 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 107 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 108 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 109 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 110 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 111 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 112 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 113 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 114 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 115 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
-  correlations.tbl_capex_items, sheet row 116 (scope cs4; keyed by a unit tag of the drawing)  expected: P12b pending
+rows written for a case: 0
 values outside U1 to U9: 0
-class reading of the values: U1 8; U2 4; U3 5; U4 1; U5 18; U6 1; U7 7
+class reading of the values: U1 8; U2 4; U3 5; U4 1; U5 18; U6 1; U7 7; U8 1
 names that are not values of the case (not classed; SOURCES.md, 'Names that are not values of the case'): setting_cs4.xlsx run.run_name (given by the brief); reactions.json kinetics.nominal, parameter_sets[0].id, limits[0].id; the entry ids of answers.json and source.json
 ids and labels that name the book, a problem, a table, an example or a figure: 0
-source cells of the changed workbook rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min, utilities.LP Steam, utilities.MP Steam, utilities.HP Steam, utilities.Cooling Water
+source cells of the changed workbook rows that cite the book (source cells, not ids or labels): run.production_target, run.product_name, run.purity_min, utilities.LP Steam, utilities.MP Steam, utilities.HP Steam, utilities.Cooling Water, prices.feed_1, prices.feed_3
 assisted answers: 0
 values without page and line: 0
 values from a solved table: 0  (Table 1.5 is used only for its feed lines and the production target, the two uses that USER_SHEET.md section 4, point 2 allows)
-reviewer remarks: 56 (three readings of version 2 and a last check of the answers, each by one reviewer subagent per sheet: 19, 16, 19 and 2 remarks; no wrong value); all answered: yes
-pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 57, 58, 59, 60, 61, 62, 191, 192, 252, 253, 264, 265, 266, 267, 268, 269, 270, 271, 386, 392, 400, 434, 435, 436, 450, 451, 452, 481, 482, 842, 843, 1129, 1130, 1132 to 1156 (57 to 62, 266 to 271, 450, 451 and 1132 to 1156 for version 2 of source.json); only in part, as text: 196 (the first lines of Example 6.5), 249 and 250 (the result of Example 8.2), 453 (lines 1 to 3), 1131 (the lines of its supposed conclusion) and 1157 to 1162 (first lines and captions, to find where the example reports end)
+reviewer remarks: 32 (three readings of version 3 and a check of the answers to the last, each by reviewer subagents: the second and the third reading one reader per sheet, 9 and 10 remarks on this sheet; the last check and the check of its answers one reader for both sheets, 8 and 5 remarks on this sheet; no wrong value; the readings of version 2 counted 56); all answered: yes
+pages opened and compared by the custodian (PDF p.): 47, 51 (the drawing), 56, 57, 58, 59, 60, 61, 62, 191, 192, 249, 250, 252, 253, 264, 265, 266, 267, 268, 269, 270, 271, 386, 392, 400, 434, 435, 436, 450, 451, 452, 481, 482, 842, 843, 844, 845, 846, 1129, 1130, 1132 to 1156 (57 to 62, 266 to 271, 450, 451 and 1132 to 1156 for version 2 of source.json; 249, 250, 482, 844 to 846 and 1130 for version 3 of source.json; 265 again for the workbook's version 2); only in part, as text: 196 (the first lines of Example 6.5), 248 (the text under Equation (8.3)), 453 (lines 1 to 3), 1131 (the lines of its supposed conclusion) and 1157 to 1162 (first lines and captions, to find where the example reports end)
 VERDICT: PASS
