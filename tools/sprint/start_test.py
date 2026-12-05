@@ -6,14 +6,15 @@ r"""The start of a held-out test: one PowerShell command on one folder of the te
         [--source-sheet FILE] [--reactions FILE]
 
 Stream A-S3, on the advising session's order of 5 December, about 17:00 UTC (amendment
-180). Haochen starts every recorded test himself, by hand, in PowerShell, on any of the
-three machines: he puts the test's files into one folder and runs this command, as the
-fork's first tool runs on a drawing. Without it a test takes two long lines of
-tools/sprint/run_case.py with about twenty flags each, where a typing mistake can cost an
-attempt. The helper writes those two lines from the files' roles and from the code's own
-constants, and runs them. Every rule of a test's run stays the chain's: the chain checks
-each line again. Run it once with --print-only first: it shows which file took each role
-and both lines, and starts nothing.
+180), and its correction of about 17:50 UTC. Haochen starts every recorded test himself,
+by hand, in PowerShell, on any of the three machines: he puts the test's files into one
+folder and runs this command, as the fork's first tool runs on a drawing. Without it a
+test takes two long lines of tools/sprint/run_case.py with about twenty flags each, where a
+typing mistake can cost an attempt. The helper writes those two lines from the files'
+roles and from the code's own constants, and runs them. Every rule of a test's run stays
+the chain's: the chain checks each line again. Run it once with --print-only first: it
+shows which file took each role, the environment of the two lines and both lines, and
+starts nothing.
 
 What it does, in this order:
 
@@ -39,16 +40,26 @@ What it does, in this order:
    role's files do. A role with no file or with more than one stops the helper (exit 2),
    and so does one file found for two roles: the message names the role and the file
    names, never anything a file holds.
-3. The run folder is runs\new_test_LABEL_aN (N is --attempt, 1 unless given). For --step
-   both or chain it must not exist or be empty, else the helper stops (exit 2: "this run
-   folder is used: an attempt was started there"). For --step search it must exist.
-4. The marker is logs\notes_M\HYSYS_IN_USE_test.md (M is --machine). The helper stops
+3. The run folder is runs\a_test_LABEL_aN on machine A, runs\new_test_LABEL_aN on
+   machine B and runs\c_test_LABEL_aN on machine C (N is --attempt, 1 unless given;
+   RUN_FOLDERS: rule 15 of RULES.md walls runs\new_test_* on machine B and runs\c_test*
+   on machine C by their names, and the stop time's amendment adds runs\a_test* on machine
+   A). For --step both or chain it must not exist or be empty, else the helper stops (exit
+   2: "this run folder is used: an attempt was started there"). For --step search it must
+   exist.
+4. The working tree: git status (--porcelain -z --untracked-files=all, with no optional
+   lock, so that git writes nothing) may show one path only, the protected file
+   tools\hysys_probes\results\probe16_cs4_oracle.hsc of a main checkout, untracked, or
+   none. Any other path stops the helper (exit 2), and so does a status that cannot be
+   read: the message gives how many paths of each kind stand there (untracked, modified,
+   added and so on), never a path, which may be a test's file (status_refusal).
+5. The marker is logs\notes_M\HYSYS_IN_USE_test.md (M is --machine). The helper stops
    (exit 2) while a HYSYS_IN_USE_*.md lies in logs\notes_M or in another logs\notes_*
    folder (the folders that the chain reads before each HYSYS stage: run_case.py,
    Chain.marker_folders), while tasklist shows an AspenHysys.exe, or when tasklist cannot
    be read (hysys_running): a stop at the chain's first HYSYS stage would count as an
    attempt. Then it makes the folder logs\notes_M where it is missing.
-5. Line 1, the chain to the accepted base:
+6. Line 1, the chain to the accepted base:
      run_case.py --kind test --case LABEL --image ... --workbook ... --answers ...
        --source-sheet ... [--reactions ...] --run-folder ... --marker ...
        --deadline-min TEST_CHAIN_DEADLINE_MIN --agents on --live-llm [--cards CARDS]
@@ -59,10 +70,11 @@ What it does, in this order:
    values of record_check.PROFILE_FLAGS (PROFILE_KEYS). CARDS are PROFILE_CARDS; where
    that is empty, the lines carry no --cards. Both lines are parsed by the chain's own
    parser (run_case.parse) before anything starts.
-6. It prints which file took each role ("none" for a reaction sheet that is not there)
+7. It prints which file took each role ("none" for a reaction sheet that is not there)
    and, by name, the files of the folder's top level that no role took. Then the commit
-   of HEAD, the commit of the tag test-freeze where the tag exists, and the number of
-   lines of git status --porcelain, as facts that refuse nothing. Then it prints line 1 in
+   of HEAD, the commit of the tag test-freeze where the tag exists, the number of lines
+   of git status --porcelain, and the names of the variables of step 8 that this window
+   holds (never a value), as facts that refuse nothing. Then it prints line 1 in
    full, as one line that can be pasted into PowerShell, and the UTC time; it runs line 1
    with this same Python, with the console passed through, and prints its exit code and
    the UTC time. With --step both, line 2 follows in the same way, only after line 1
@@ -73,9 +85,24 @@ What it does, in this order:
    at a Ctrl+C, the chain's before it writes its records. A Ctrl+C reaches the chain
    itself, which ends its child and writes its records: the helper waits for the chain's
    own end, never ends it, and starts no further line.
-7. With --print-only it makes the checks of steps 1 to 4 (and makes no folder), prints
-   which file took each role and both lines, and starts nothing.
-8. It writes no file of its own: the chain takes only a new or empty run folder.
+8. With --print-only it makes the checks of steps 1 to 5 (and makes no folder), prints
+   which file took each role, then the environment of the two lines as the code reads it,
+   and both lines, and starts nothing. The environment (environment): a sentence for each
+   variable, with the one PowerShell line that this window takes before the lines start,
+   or with no line where the chain sets the variable itself or the window keeps it (the
+   model account). The live switch and the model
+   client's time limit are named as run_case.py names them (LIVE_ENV, CLIENT_TIMEOUT_ENV),
+   and their children as it lists them. The chain sets the live switch itself, and the
+   time limit itself for its children of CLIENT_TIMEOUT_AGENTS; every other child keeps the
+   window's limit, else .env's, else the code's own default (sketch2sim/config.py,
+   load_dotenv: a variable that a process holds wins over .env's), and a test's lines set
+   no S2S_ variable (amendment 70, 70.2, item 8, and 70.3, item 1): so the window holds
+   none. Each setting that sketch2sim/config.py reads without the S2S_ prefix gets its own
+   line, and the model account's variables that sketch2sim/llm.py reads a sentence (both
+   lists read with ast: nothing of either file runs). .env is checked by hand, since the
+   helper never reads it. Last, the names of those variables that this window holds now
+   (held_names; never a value).
+9. It writes no file of its own: the chain takes only a new or empty run folder.
 
 Exit codes: 2 when the helper stopped before a line started (the reason is printed); 0
 with --print-only after its checks; otherwise the exit code of the last line it ran (an
@@ -103,7 +130,7 @@ from typing import Any
 RUN_CASE = Path("tools") / "sprint" / "run_case.py"
 """The chain command, from the repository's root (step 1)."""
 RECORD_CHECK = Path("sketch2sim") / "optim" / "record_check.py"
-"""The record check, whose profile numbers the lines carry (step 5), read with ast."""
+"""The record check, whose profile numbers the lines carry (step 6), read with ast."""
 TEST_CHAIN_DEADLINE_MIN = 370.0
 """--deadline-min of line 1: the caps of the stages checks to dry_run (5, 95, 30, 50, 90,
 30, 10 and 10), the reviewer's 15, the audit's reserve of 15, and a grace of 5 for each of
@@ -122,11 +149,41 @@ PROFILE_KEYS: tuple[tuple[str, str], ...] = (
 )
 """The chain's flag for each profile number, and its entry in record_check.PROFILE_FLAGS
 (whose value is the one value that the flag may give in a search of record)."""
-MACHINES = ("A", "B", "C")
+RUN_FOLDERS = {"A": "a_test_{case}_a{attempt}", "B": "new_test_{case}_a{attempt}", "C": "c_test_{case}_a{attempt}"}
+"""Each machine's run folder in runs (step 3; the correction of about 17:50 UTC, item 1):
+rule 15 of RULES.md walls a test's run folder by its name, runs\\new_test_* on machine B and
+runs\\c_test* on machine C, and the stop time's amendment adds runs\\a_test* on machine A."""
+MACHINES = tuple(RUN_FOLDERS)
 STEPS = ("both", "chain", "search")
 STEP_LINES = {"both": (1, 2), "chain": (1,), "search": (2,)}
 LINE_NAMES = {1: "the chain to the accepted base", 2: "the search"}
-RUN_FOLDER = "new_test_{case}_a{attempt}"
+PROTECTED = "tools/hysys_probes/results/probe16_cs4_oracle.hsc"
+"""The one path that the working tree may hold before a line starts (step 4; the
+correction's item 3), as git status names it: the protected file of a main checkout, which
+is untracked there."""
+STATUS_ARGS = ("--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all")
+"""git status as step 4 reads it: each path in full, never quoted (-z), and each untracked
+file by itself, never only the folder that holds it (--untracked-files=all); with no
+optional lock, so that git neither takes the index's lock nor writes the index."""
+FACT_STATUS_ARGS = ("--no-optional-locks", "status", "--porcelain")
+"""git status as the facts of step 7 count its lines, with no optional lock as well."""
+UNMERGED = ("DD", "AU", "UD", "UA", "DU", "AA", "UU")
+"""The two letters of an unmerged path in git status --porcelain."""
+KIND_LETTERS = {"M": "modified", "T": "type changed", "A": "added", "D": "deleted", "R": "renamed", "C": "copied"}
+"""The kind of a path in git status --porcelain by its first letter that is no space."""
+KINDS = ("untracked", "modified", "type changed", "added", "deleted", "renamed", "copied", "unmerged", "ignored", "other")
+"""The kinds in the order that a refusal gives them."""
+ENV_PREFIX = "S2S_"
+"""The prefix of the pipeline's settings that sketch2sim/config.py reads from its process's
+environment, else from .env (step 8); a few it reads without it (setting_names)."""
+CONFIG = Path("sketch2sim") / "config.py"
+"""The pipeline's settings (step 8): the names that its _env_ readers take, read with ast."""
+CLIENT = Path("sketch2sim") / "llm.py"
+"""The model client (step 8): the model account's variables that it reads, read with ast."""
+ACCOUNT = re.compile(r"OPENAI_[A-Z0-9_]+")
+"""The name of a variable of the model account, as sketch2sim/llm.py writes it."""
+HELD = "variables of this window that a test's window holds none of (names only): {names}"
+"""The names of the variables of step 8 that the window holds (step 7 and step 8)."""
 MARKER = "HYSYS_IN_USE_test.md"
 MARKER_GLOB = "HYSYS_IN_USE_*.md"
 HYSYS_IMAGE = "AspenHysys.exe"
@@ -196,9 +253,10 @@ ROLES: tuple[Role, ...] = (
 
 @dataclass(frozen=True)
 class Plan:
-    """What the checks of steps 1 to 4 leave: the two lines (the arguments of run_case.py),
+    """What the checks of steps 1 to 5 leave: the two lines (the arguments of run_case.py),
     the run folder and the marker (both from the repository's root), the freeze tag, the
-    test's folder, each role's file, and the names of the folder's other top-level files."""
+    test's folder, each role's file, the names of the folder's other top-level files, and,
+    with --print-only, the environment of the two lines (step 8; empty otherwise)."""
 
     lines: tuple[list[str], list[str]]
     run_folder: Path
@@ -207,6 +265,7 @@ class Plan:
     inputs: Path
     files: Mapping[str, Path | None]
     others: tuple[str, ...]
+    environment: tuple[tuple[str, str | None], ...]
 
 
 # --------------------------------------------------------------------------- the code's constants
@@ -303,7 +362,7 @@ def python_refusal(root: Path) -> str | None:
 
 def console_attached(streams: Sequence[Any] | None = None) -> bool:
     """Whether the helper's input and output are the console, which each line takes over
-    (step 6). A function of its own, so that the tests replace it."""
+    (step 7). A function of its own, so that the tests replace it."""
     streams = (sys.stdin, sys.stdout, sys.stderr) if streams is None else streams
     try:
         return all(stream is not None and stream.isatty() for stream in streams)
@@ -378,9 +437,63 @@ def find_inputs(folder: Path, given: Mapping[str, Path | None]) -> dict[str, Pat
 
 
 def other_files(folder: Path, files: Mapping[str, Path | None]) -> tuple[str, ...]:
-    """The names of the files at the folder's top level that no role took (step 6)."""
+    """The names of the files at the folder's top level that no role took (step 7)."""
     taken = {os.path.normcase(str(path)) for path in files.values() if path is not None}
     return tuple(path.name for path in top_files(folder) if os.path.normcase(str(absolute(path))) not in taken)
+
+
+# --------------------------------------------------------------------------- the working tree
+
+
+def status_entries(text: str) -> list[tuple[str, str]]:
+    """The entries of git status --porcelain -z: each one's two letters and its path. The
+    second path of a rename or a copy, the one it came from, is no entry of its own."""
+    entries: list[tuple[str, str]] = []
+    fields = iter(text.split("\0"))
+    for field in fields:
+        if not field:
+            continue
+        code, path = field[:2], field[3:]
+        entries.append((code, path))
+        if "R" in code or "C" in code:
+            next(fields, None)
+    return entries
+
+
+def status_kind(code: str) -> str:
+    """The kind of one path of git status --porcelain, from its two letters."""
+    if code == "??":
+        return "untracked"
+    if code == "!!":
+        return "ignored"
+    if code in UNMERGED:
+        return "unmerged"
+    for letter in code:
+        if letter in KIND_LETTERS:
+            return KIND_LETTERS[letter]
+    return "other"
+
+
+def status_refusal(root: Path) -> str | None:
+    """Why the working tree stops the helper, or None (step 4): git status may show the
+    protected file of a main checkout, untracked, and nothing else. The message gives how
+    many paths of each kind stand there and never a path, which may be a test's file."""
+    text = git_text(root, STATUS_ARGS)
+    if text is None:
+        return "git status cannot be read: no line starts while it is not known what the working tree holds"
+    counts = dict.fromkeys(KINDS, 0)
+    for code, path in status_entries(text):
+        if code == "??" and path.casefold() == PROTECTED.casefold():
+            continue
+        counts[status_kind(code)] += 1
+    found = [f"{count} {kind} path{'' if count == 1 else 's'}" for kind, count in counts.items() if count]
+    if not found:
+        return None
+    shown = PROTECTED.replace("/", "\\")
+    return (
+        f"git status shows {', '.join(found)} in the working tree (the helper names no path): no line starts while "
+        f"it holds any path but {shown}, the protected file of a main checkout, untracked"
+    )
 
 
 # --------------------------------------------------------------------------- HYSYS and its markers
@@ -431,7 +544,7 @@ def compose(
     account: str | None,
     cards: Sequence[str],
 ) -> tuple[list[str], list[str]]:
-    """Line 1 and line 2 (step 5), as the arguments of run_case.py."""
+    """Line 1 and line 2 (step 6), as the arguments of run_case.py."""
     stops = tuple(run_case.TEST_STOP_AFTER)
     if len(stops) != 1:
         raise Refused(f"{RUN_CASE}: TEST_STOP_AFTER names {len(stops)} stages; the helper takes a test's one stage")
@@ -473,12 +586,138 @@ def ps_line(argv: Sequence[str]) -> str:
     return call + " ".join(words)
 
 
-# --------------------------------------------------------------------------- steps 1 to 5
+# --------------------------------------------------------------------------- the environment of the two lines
+
+
+def in_words(names: Sequence[str]) -> str:
+    """Names as a sentence lists them: "a", "a and b", "a, b and c"."""
+    names = [str(name) for name in names]
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else "".join(names)
+
+
+def setting_names(root: Path) -> tuple[str, ...]:
+    """The variables that sketch2sim/config.py reads: the first argument of each call of its
+    _env_ readers, read with ast (nothing of the file runs, and .env is not read)."""
+    path = root / CONFIG
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    found = {
+        node.args[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id.startswith("_env_")
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+    }
+    return tuple(sorted(found))
+
+
+def account_names(root: Path) -> tuple[str, ...]:
+    """The model account's variables that sketch2sim/llm.py reads (each string of the file
+    that is such a name as a whole), read with ast."""
+    path = root / CLIENT
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    found = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and ACCOUNT.fullmatch(node.value)
+    }
+    return tuple(sorted(found))
+
+
+def unprefixed(settings: Sequence[str]) -> list[str]:
+    """The settings that config.py reads without the S2S_ prefix."""
+    return [name for name in settings if not name.upper().startswith(ENV_PREFIX)]
+
+
+def environment(
+    run_case: ModuleType, settings: Sequence[str], account: Sequence[str]
+) -> tuple[tuple[str, str | None], ...]:
+    """The environment of the two lines as the code reads it (step 8): for each variable a
+    sentence, and the one PowerShell line that this window takes before the lines start, or
+    None where the chain sets the variable itself or the window keeps it. The names are
+    run_case's own, config.py's (``settings``) and llm.py's (``account``)."""
+    try:
+        live, limit = str(run_case.LIVE_ENV), str(run_case.CLIENT_TIMEOUT_ENV)
+        live_children, agent_children = in_words(run_case.LIVE_CHILDREN), in_words(run_case.AGENT_CHILDREN)
+        limit_children = in_words(list(run_case.CLIENT_TIMEOUT_AGENTS))
+    except (AttributeError, TypeError) as error:
+        raise Refused(f"{RUN_CASE} does not name the environment of its children as the helper reads it ({error})") from None
+    variables: list[tuple[str, str | None]] = [
+        (
+            f"{live}, the live switch: the chain sets it itself, from --live-llm, for {live_children} "
+            f"({agent_children} with --agents on, which both lines give), and takes it from every other child; this "
+            "window needs no line for it",
+            None,
+        ),
+        (
+            f"{limit}, the model client's time limit: the chain sets it itself, from the harness's pin, for "
+            f"{limit_children}; every other child (the fork and the loop among them) keeps this window's, else .env's, "
+            "else the code's own default, and a test's lines set none, so this window holds none",
+            f"Remove-Item Env:{limit} -ErrorAction SilentlyContinue",
+        ),
+        (
+            f"every other {ENV_PREFIX} variable (the models, their limits and the like): a test takes none from this "
+            "window (what the chain needs, it sets for its children itself, S2S_HYSYS_KEEP_OPEN among them), so this "
+            "window holds none",
+            f"Get-ChildItem Env:{ENV_PREFIX}* | Remove-Item",
+        ),
+    ]
+    for name in unprefixed(settings):
+        variables.append(
+            (
+                f"{name}, which {CONFIG.as_posix()} reads without the {ENV_PREFIX} prefix: a test takes none from this "
+                "window, so this window holds none",
+                f"Remove-Item Env:{name} -ErrorAction SilentlyContinue",
+            )
+        )
+    if account:
+        variables.append(
+            (
+                f"{in_words(account)}, the model account's, which {CLIENT.as_posix()} reads: the lines take them from "
+                "this window, else from .env, as every live run does (the key always, the others where they are set); "
+                "the helper reads none of them, and no line",
+                None,
+            )
+        )
+    variables.append(
+        (
+            f".env: the code takes from it each variable that its own process does not hold ({CONFIG.as_posix()}, "
+            "load_dotenv), so a variable that the chain takes from a child may come back from it; the helper never "
+            f"reads .env, so its lines for the variables above are checked by hand ({ENV_PREFIX}: amendment 70, 70.3, "
+            "item 1)",
+            None,
+        )
+    )
+    return tuple(variables)
+
+
+def held_names(root: Path, environ: Mapping[str, str] | None = None) -> list[str]:
+    """The names of the variables of step 8 that this process holds, as the window gave them
+    and as the lines would inherit them: every S2S_ variable and each setting that config.py
+    reads without the prefix; never a value. A fact that refuses nothing: where config.py
+    cannot be read, the S2S_ variables alone."""
+    environ = os.environ if environ is None else environ
+    try:
+        others = {name.upper() for name in unprefixed(setting_names(root))}
+    except (OSError, SyntaxError, ValueError):
+        others = set()
+    return sorted(name for name in environ if name.upper().startswith(ENV_PREFIX) or name.upper() in others)
+
+
+def held_line(root: Path) -> str:
+    """The fact of held_names, as the helper prints it."""
+    return HELD.format(names=", ".join(held_names(root)) or "none")
+
+
+# --------------------------------------------------------------------------- steps 1 to 6
 
 
 def prepare(args: argparse.Namespace, root: Path) -> Plan:
-    """The checks of steps 1 to 4, the console's check of step 6 where lines are to start,
-    and the two lines of step 5; Refused stops the helper."""
+    """The checks of steps 1 to 5, the console's check of step 7 where lines are to start,
+    the two lines of step 6 and, with --print-only, their environment (step 8); Refused
+    stops the helper."""
     if not (root / RUN_CASE).is_file():
         raise Refused(f"no {RUN_CASE} in {root}: start the helper from the repository's root")
     reason = python_refusal(root)
@@ -501,13 +740,17 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
 
     files = find_inputs(args.inputs, {role.key: getattr(args, role.key) for role in ROLES})
 
-    run_folder = Path("runs") / RUN_FOLDER.format(case=args.case, attempt=args.attempt)
+    run_folder = Path("runs") / RUN_FOLDERS[args.machine].format(case=args.case, attempt=args.attempt)
     where = root / run_folder
     if args.step == "search":
         if not where.is_dir():
             raise Refused(f"{run_folder} does not exist: --step search runs the search of an attempt whose line 1 ran there")
     elif where.exists() and (not where.is_dir() or any(where.iterdir())):
         raise Refused(f"{run_folder}: {USED}")
+
+    reason = status_refusal(root)
+    if reason is not None:
+        raise Refused(reason)
 
     notes = Path("logs") / f"notes_{args.machine}"
     standing = standing_markers(root, args.machine)
@@ -544,6 +787,15 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
             run_case.parse(line)
         except SystemExit:
             raise Refused(f"the chain's own parser refuses line {at} as composed (its message is above)") from None
+    variables: tuple[tuple[str, str | None], ...] = ()
+    if args.print_only:
+        try:
+            settings, account = setting_names(root), account_names(root)
+        except (OSError, SyntaxError, ValueError) as error:
+            raise Refused(
+                f"{CONFIG} or {CLIENT} cannot be read for the environment of the two lines ({type(error).__name__})"
+            ) from None
+        variables = environment(run_case, settings, account)
     if not args.print_only:
         (root / notes).mkdir(parents=True, exist_ok=True)
     return Plan(
@@ -554,15 +806,16 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         inputs=absolute(args.inputs),
         files=files,
         others=other_files(args.inputs, files),
+        environment=variables,
     )
 
 
-# --------------------------------------------------------------------------- steps 6 and 7
+# --------------------------------------------------------------------------- steps 7 and 8
 
 
 def role_lines(plan: Plan) -> list[str]:
     """Which file took each role, and the names of the folder's other top-level files (step
-    6): printed before anything starts."""
+    7): printed before anything starts."""
     lines = []
     for role in ROLES:
         path = plan.files.get(role.key)
@@ -583,15 +836,16 @@ def git_text(root: Path, args: Sequence[str]) -> str | None:
 
 def facts(root: Path, tag: str) -> list[str]:
     """The commit of HEAD, the commit of the freeze tag, and the number of lines of git
-    status --porcelain (step 6): facts that refuse nothing."""
+    status --porcelain (step 7): facts that refuse nothing (held_line follows them)."""
     head = git_text(root, ["rev-parse", "HEAD"])
     tagged = git_text(root, ["rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"])
-    status = git_text(root, ["status", "--porcelain"])
+    status = git_text(root, FACT_STATUS_ARGS)
     if head is None:
         tag_text = "not read (git)"
     else:
         tag_text = tagged.strip() if tagged and tagged.strip() else "not found"
-    count = "not read (git)" if status is None else f"{sum(1 for line in status.splitlines() if line.strip())} lines"
+    shown = None if status is None else sum(1 for line in status.splitlines() if line.strip())
+    count = "not read (git)" if shown is None else f"{shown} line{'' if shown == 1 else 's'}"
     return [
         f"HEAD: {head.strip() if head and head.strip() else 'not read (git)'}",
         f"tag {tag}: {tag_text}",
@@ -654,11 +908,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("start_test: --print-only: the checks passed; nothing starts.", flush=True)
         for line in role_lines(plan):
             print(f"start_test: {line}", flush=True)
+        print("start_test: the environment of the two lines, as the code reads it:", flush=True)
+        for sentence, line in plan.environment:
+            print(f"start_test: {sentence}{':' if line is not None else ''}", flush=True)
+            if line is not None:
+                print(line, flush=True)
+        print(f"start_test: {held_line(root)}", flush=True)
         for at, command in commands.items():
             print(f"start_test: line {at}, {LINE_NAMES[at]}:", flush=True)
             print(ps_line(command), flush=True)
         return 0
-    for line in [*role_lines(plan), *facts(root, plan.freeze_tag)]:
+    for line in [*role_lines(plan), *facts(root, plan.freeze_tag), held_line(root)]:
         print(f"start_test: {line}", flush=True)
     steps = STEP_LINES[args.step]
     code = REFUSED

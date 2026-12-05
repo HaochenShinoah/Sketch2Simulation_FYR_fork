@@ -1,5 +1,6 @@
 """The start helper of a held-out test, tools/sprint/start_test.py (stream A-S3; the advising
-session's order of 5 December, about 17:00 UTC; amendment 180).
+session's order of 5 December, about 17:00 UTC, amendment 180, and its correction of about
+17:50 UTC).
 
 Stand-ins only. A test's files are empty files in a temporary folder; for the chain's own
 argument checks the two sheets hold an empty JSON object and the reaction sheet its format,
@@ -7,17 +8,20 @@ which those checks read. The repository's root is a temporary folder with an emp
 of tools/sprint/run_case.py; the code that the helper reads (run_case.py and record_check.py)
 is this checkout's. The process list, git, the checks of the Python and of the console, and
 the start of a line are stand-ins, except in the tests of those functions themselves, which
-give them stand-in answers. No HYSYS, no model call, no start of run_case.py and no file of
-any test: every label and name is made up.
+give them stand-in answers; the working tree's check also meets git itself, in a made-up
+repository in a temporary folder. No HYSYS, no model call, no start of run_case.py and no
+file of any test: every label and name is made up.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -30,8 +34,16 @@ ROOT = Path(__file__).resolve().parents[2]
 LABEL = "madeup"
 NAMES = ("drawing.png", "made_up.xlsx", "answers.json", "source.json", "reactions.json")
 """A made-up test folder: one file for each role."""
-FACT_STARTS = ("start_test: HEAD: ", "start_test: tag ", "start_test: git status --porcelain: ")
+HELD_START = "start_test: variables of this window that a test's window holds none of (names only): "
+FACT_STARTS = ("start_test: HEAD: ", "start_test: tag ", "start_test: git status --porcelain: ", HELD_START)
 QUOTES = "'\u2018\u2019\u201a\u201b"
+FOLDER_STARTS = {"A": "a_test", "B": "new_test", "C": "c_test"}
+"""Each machine's run folder in runs, in the correction's words (item 1)."""
+PROTECTED = "tools/hysys_probes/results/probe16_cs4_oracle.hsc"
+"""The protected file of a main checkout, as git status names it (the correction's item 3)."""
+ENVIRONMENT = "start_test: the environment of the two lines, as the code reads it:"
+OUTSIDE_ASCII = chr(0xE9)
+"""A letter outside ASCII for a made-up path, written so that this file stays ASCII."""
 
 
 def _load_helper():
@@ -45,20 +57,27 @@ def _load_helper():
 start_test = _load_helper()
 run_case = start_test.load_run_case(ROOT)
 READ_PROFILE = start_test.profile_flags
+READ_SETTINGS = start_test.setting_names
+READ_ACCOUNT = start_test.account_names
 REAL_RUN_LINE = start_test.run_line
-REAL_GIT_TEXT = start_test.git_text
 REAL_PYTHON_REFUSAL = start_test.python_refusal
 REAL_CONSOLE_ATTACHED = start_test.console_attached
 
 
 def stand_in_git(root, args):
-    """git for the helper's facts: a made-up HEAD, no freeze tag, a clean status."""
+    """git for the helper: a made-up HEAD, no freeze tag, a clean status (both as the facts
+    and as the working tree's check read it)."""
     args = list(args)
     if args == ["rev-parse", "HEAD"]:
         return "1" * 40 + "\n"
-    if args == ["status", "--porcelain"]:
+    if args in (list(start_test.FACT_STATUS_ARGS), list(start_test.STATUS_ARGS)):
         return ""
     return None
+
+
+def run_folder(machine: str = "A", attempt: int = 1) -> Path:
+    """The run folder of an attempt on a machine, from the repository's root."""
+    return Path("runs") / f"{FOLDER_STARTS[machine]}_{LABEL}_a{attempt}"
 
 
 def no_start(argv, root):
@@ -68,15 +87,20 @@ def no_start(argv, root):
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     """A temporary repository root, made the working folder: an empty stand-in of
-    tools/sprint/run_case.py (step 1 asks only that it is there), this checkout's run_case.py
-    and record_check.py read in its place, the checkout's own Python, the console, no HYSYS,
-    stand-in git, and no line may start."""
+    tools/sprint/run_case.py (step 1 asks only that it is there), this checkout's run_case.py,
+    record_check.py, config.py and llm.py read in its place, the checkout's own Python, the
+    console, no HYSYS, stand-in git, no variable of step 8 in this process, and no line may
+    start."""
     base = tmp_path / "root"
     (base / "tools" / "sprint").mkdir(parents=True)
     (base / "tools" / "sprint" / "run_case.py").write_bytes(b"")
     monkeypatch.chdir(base)
     monkeypatch.setattr(start_test, "load_run_case", lambda where: run_case)
     monkeypatch.setattr(start_test, "profile_flags", lambda where: READ_PROFILE(ROOT))
+    monkeypatch.setattr(start_test, "setting_names", lambda where: READ_SETTINGS(ROOT))
+    monkeypatch.setattr(start_test, "account_names", lambda where: READ_ACCOUNT(ROOT))
+    for name in start_test.held_names(ROOT):
+        monkeypatch.delenv(name)
     monkeypatch.setattr(start_test, "python_refusal", lambda where: None)
     monkeypatch.setattr(start_test, "console_attached", lambda: True)
     monkeypatch.setattr(start_test, "hysys_running", lambda: False)
@@ -101,10 +125,10 @@ def plan_of(root: Path, inputs: Path, *extra: str, machine: str = "A"):
     return start_test.prepare(start_test.parse(argv(inputs, *extra, machine=machine)), root)
 
 
-def refusal(capsys, inputs: Path, *extra: str) -> str:
+def refusal(capsys, inputs: Path, *extra: str, machine: str = "A") -> str:
     """The helper's run, which must stop with exit 2 before any line; its message."""
     capsys.readouterr()
-    assert start_test.main(argv(inputs, *extra)) == 2
+    assert start_test.main(argv(inputs, *extra, machine=machine)) == 2
     err = capsys.readouterr().err
     assert err.startswith("start_test: refused (exit 2): ")
     return err
@@ -128,7 +152,7 @@ def expected_lines(files: dict[str, Path], *, cards=(), account=None, attempt=1,
     if files.get("reactions") is not None:
         head += ["--reactions", str(files["reactions"])]
     head += [
-        "--run-folder", str(Path("runs") / f"new_test_{LABEL}_a{attempt}"),
+        "--run-folder", str(run_folder(machine, attempt)),
         "--marker", str(Path("logs") / f"notes_{machine}" / "HYSYS_IN_USE_test.md"),
     ]
     agents = ["--agents", "on", "--live-llm"]
@@ -293,16 +317,18 @@ def test_which_file_took_each_role_is_printed_before_anything_starts(root, tmp_p
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "start_test: --print-only: the checks passed; nothing starts."
     assert out[1:7] == shown
-    assert out[7] == "start_test: line 1, the chain to the accepted base:"
+    assert out[7] == ENVIRONMENT
+    assert out.index("start_test: line 1, the chain to the accepted base:") > 7
     monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[:6] == shown
-    assert facts_in(out) == out[6:9]
-    assert out[9].startswith("start_test: line 1, the chain to the accepted base, starts at ")
+    assert facts_in(out) == out[6:10]
+    assert out[10].startswith("start_test: line 1, the chain to the accepted base, starts at ")
+    assert ENVIRONMENT not in out
 
 
-# ---------------------------------------------------------------- step 5: the two lines
+# ---------------------------------------------------------------- step 6: the two lines
 
 
 @pytest.mark.parametrize("reactions", [False, True], ids=["no-reaction-sheet", "reaction-sheet"])
@@ -401,7 +427,7 @@ def test_the_profiles_cards_are_names_that_the_chain_forwards():
     assert list(cards) == [card for card in run_case.CARD_AGENTS if card in cards]
 
 
-# ---------------------------------------------------------------- steps 1, 3 and 4: the stops before any line
+# ---------------------------------------------------------------- steps 1, 3, 4 and 5: the stops before any line
 
 
 def test_the_helper_runs_from_the_repositorys_root_only(root, tmp_path, capsys):
@@ -455,15 +481,15 @@ def test_a_label_that_the_chain_refuses_is_refused(root, tmp_path, capsys, extra
 
 def test_a_used_run_folder_is_refused(root, tmp_path, capsys):
     inputs = make_inputs(tmp_path / "inputs")
-    folder = root / "runs" / f"new_test_{LABEL}_a1"
+    folder = root / run_folder()
     folder.mkdir(parents=True)
     assert start_test.main(argv(inputs, "--print-only")) == 0  # an empty folder is new to the chain
     (folder / "run_case_log.jsonl").write_bytes(b"")
     for step in ("both", "chain"):
         err = refusal(capsys, inputs, "--step", step)
-        assert f"{Path('runs') / f'new_test_{LABEL}_a1'}: this run folder is used: an attempt was started there" in err
+        assert f"{run_folder()}: this run folder is used: an attempt was started there" in err
     assert start_test.main(argv(inputs, "--print-only", "--attempt", "2")) == 0  # the next attempt's folder is new
-    (root / "runs" / f"new_test_{LABEL}_a2").write_bytes(b"")  # a file in the folder's place
+    (root / run_folder(attempt=2)).write_bytes(b"")  # a file in the folder's place
     assert "this run folder is used: an attempt was started there" in refusal(capsys, inputs, "--attempt", "2")
 
 
@@ -471,10 +497,163 @@ def test_the_search_step_needs_its_attempts_run_folder(root, tmp_path, capsys):
     inputs = make_inputs(tmp_path / "inputs")
     err = refusal(capsys, inputs, "--step", "search")
     assert "does not exist: --step search runs the search of an attempt whose line 1 ran there" in err
-    folder = root / "runs" / f"new_test_{LABEL}_a1"
+    folder = root / run_folder()
     folder.mkdir(parents=True)
     (folder / "run_case_log.jsonl").write_bytes(b"")
     assert start_test.main(argv(inputs, "--step", "search", "--print-only")) == 0
+
+
+@pytest.mark.parametrize("machine", ["A", "B", "C"])
+def test_each_machine_has_its_own_run_folder(root, tmp_path, capsys, machine):
+    """runs\\a_test_LABEL_aN on machine A, runs\\new_test_LABEL_aN on machine B and
+    runs\\c_test_LABEL_aN on machine C (rule 15 of RULES.md walls a test's run folder by its
+    name): on both lines, in the check of a used folder and in that of --step search; another
+    machine's folder is not this machine's."""
+    assert start_test.MACHINES == ("A", "B", "C")
+    inputs = make_inputs(tmp_path / "inputs")
+    own = run_folder(machine, 2)
+    plan = plan_of(root, inputs, "--print-only", "--attempt", "2", machine=machine)
+    assert plan.run_folder == own
+    for line in plan.lines:
+        assert line[line.index("--run-folder") + 1] == str(own)
+        assert line[line.index("--marker") + 1] == str(Path("logs") / f"notes_{machine}" / "HYSYS_IN_USE_test.md")
+    for other in FOLDER_STARTS:
+        if other != machine:
+            (root / run_folder(other, 2)).mkdir(parents=True)
+            (root / run_folder(other, 2) / "run_case_log.jsonl").write_bytes(b"")
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only", "--attempt", "2", machine=machine)) == 0
+    err = refusal(capsys, inputs, "--step", "search", "--attempt", "2", machine=machine)
+    assert f"{own} does not exist: --step search" in err
+    (root / own).mkdir(parents=True)
+    (root / own / "run_case_log.jsonl").write_bytes(b"")
+    err = refusal(capsys, inputs, "--attempt", "2", machine=machine)
+    assert f"{own}: this run folder is used: an attempt was started there" in err
+    assert start_test.main(argv(inputs, "--step", "search", "--print-only", "--attempt", "2", machine=machine)) == 0
+
+
+def status_git(porcelain, asked=None):
+    """git whose status, as the working tree's check reads it, shows ``porcelain`` (None: it
+    cannot be read); every other git command as stand_in_git."""
+
+    def git(where, args):
+        if list(args) == list(start_test.STATUS_ARGS):
+            if asked is not None:
+                asked.append(list(args))
+            return porcelain
+        return stand_in_git(where, args)
+
+    return git
+
+
+def stops_for_the_working_tree(kinds: str) -> str:
+    """The whole stop for a working tree that holds more than the protected file: the kinds
+    and numbers of its paths, and no path."""
+    return (
+        f"start_test: refused (exit 2): git status shows {kinds} in the working tree (the helper names no path): "
+        "no line starts while it holds any path but tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc, the "
+        "protected file of a main checkout, untracked\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "porcelain",
+    ["", f"?? {PROTECTED}\0", f"?? {PROTECTED.upper()}\0"],
+    ids=["clean", "the-protected-file", "the-protected-file-in-other-letters"],
+)
+def test_the_working_tree_may_hold_the_protected_file_alone(root, tmp_path, monkeypatch, capsys, porcelain):
+    """A clean working tree, or one that holds the protected file of a main checkout alone,
+    untracked, lets the lines start (Windows names a path in any case of its letters); the
+    status is read with each path in full (-z) and each untracked file by itself
+    (--untracked-files=all), with no optional lock, so that git writes nothing, once for
+    --print-only and once before a line starts."""
+    assert start_test.STATUS_ARGS == ("--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all")
+    assert start_test.PROTECTED == PROTECTED
+    inputs = make_inputs(tmp_path / "inputs")
+    asked = []
+    monkeypatch.setattr(start_test, "git_text", status_git(porcelain, asked))
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    assert start_test.main(argv(inputs, "--print-only")) == 0
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    assert asked == [list(start_test.STATUS_ARGS)] * 2
+
+
+@pytest.mark.parametrize(
+    ("porcelain", "kinds"),
+    [
+        (f"?? {PROTECTED}\0?? made_up_inputs/drawing.png\0", "1 untracked path"),
+        (f"?? made_up_inputs/drawing.png\0?? made up/answers {OUTSIDE_ASCII}.json\0", "2 untracked paths"),
+        ("?? made_up_inputs/\0", "1 untracked path"),
+        (f"?? {PROTECTED}.made_up\0", "1 untracked path"),
+        (" M sketch2sim/made_up.py\0", "1 modified path"),
+        (f"M  made_up_a.py\0MM made_up_b.py\0?? {PROTECTED}\0?? made_up_c.json\0", "1 untracked path, 2 modified paths"),
+        ("A  made_up.png\0 D made_up.txt\0 T made_up_link\0", "1 type changed path, 1 added path, 1 deleted path"),
+        ("R  made_up_new.json\0made_up_old.json\0", "1 renamed path"),
+        ("C  made_up_copy.json\0made_up_first.json\0?? made_up_c.json\0", "1 untracked path, 1 copied path"),
+        ("UU made_up.py\0AA made_up_b.py\0", "2 unmerged paths"),
+        ("!! made_up_ignored.txt\0", "1 ignored path"),
+        (f"A  {PROTECTED}\0", "1 added path"),
+        (f" M {PROTECTED}\0", "1 modified path"),
+        (f"R  made_up_new.hsc\0{PROTECTED}\0", "1 renamed path"),
+    ],
+    ids=[
+        "a-test-file", "two-files", "a-folder", "a-near-name", "modified", "staged-and-not", "added-deleted-type",
+        "renamed", "copied", "unmerged", "ignored", "the-protected-file-added", "the-protected-file-modified",
+        "renamed-from-the-protected-file",
+    ],
+)
+def test_any_other_path_in_the_working_tree_stops_the_helper(root, tmp_path, monkeypatch, capsys, porcelain, kinds):
+    """Any path of git status but the protected file, untracked, stops the helper (exit 2),
+    --print-only too, before any line and any folder, and so does the protected file itself
+    in any other state: the message gives the paths' kinds and their numbers, and names no
+    path, which may be a test's file (the whole message is known; a rename's or a copy's
+    first path counts once). --step search, whose run folder must stand, stops the same way."""
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "git_text", status_git(porcelain))
+    for extra in ((), ("--print-only",), ("--step", "chain")):
+        assert refusal(capsys, inputs, *extra) == stops_for_the_working_tree(kinds)
+    assert not (root / "logs").exists() and not (root / "runs").exists()
+    (root / run_folder()).mkdir(parents=True)
+    (root / run_folder() / "run_case_log.jsonl").write_bytes(b"")
+    assert refusal(capsys, inputs, "--step", "search") == stops_for_the_working_tree(kinds)
+    assert not (root / "logs").exists()
+
+
+def test_a_status_that_cannot_be_read_stops_the_helper(root, tmp_path, monkeypatch, capsys):
+    inputs = make_inputs(tmp_path / "inputs")
+    monkeypatch.setattr(start_test, "git_text", status_git(None))
+    for extra in ((), ("--print-only",)):
+        err = refusal(capsys, inputs, *extra)
+        assert "git status cannot be read: no line starts while it is not known what the working tree holds" in err
+    assert not (root / "logs").exists()
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git is not on this machine")
+def test_the_working_trees_check_reads_gits_own_status(tmp_path, monkeypatch):
+    """With git itself, in a made-up repository with no global or system configuration: an
+    empty working tree, or the protected file alone in folders that git does not track,
+    stops nothing; a file in an untracked folder counts by itself, a name with a space or a
+    letter outside ASCII as one path, and a file added to the index as added."""
+    empty = tmp_path / "made_up_gitconfig"
+    empty.write_bytes(b"")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    repo = tmp_path / "made_up_repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True, check=True)
+    assert start_test.status_refusal(repo) is None
+    protected = repo.joinpath(*PROTECTED.split("/"))
+    protected.parent.mkdir(parents=True)
+    protected.write_bytes(b"")
+    assert start_test.status_refusal(repo) is None
+    (repo / f"made up {OUTSIDE_ASCII}").mkdir()
+    (repo / f"made up {OUTSIDE_ASCII}" / "made_up drawing.png").write_bytes(b"")
+    expected = stops_for_the_working_tree("1 untracked path")
+    assert f"start_test: refused (exit 2): {start_test.status_refusal(repo)}\n" == expected
+    (repo / "made_up.txt").write_bytes(b"made up")
+    subprocess.run(["git", "-C", str(repo), "add", "made_up.txt"], capture_output=True, check=True)
+    expected = stops_for_the_working_tree("1 untracked path, 1 added path")
+    assert f"start_test: refused (exit 2): {start_test.status_refusal(repo)}\n" == expected
 
 
 @pytest.mark.parametrize("folder", ["notes_A", "notes_B"])
@@ -565,21 +744,28 @@ def test_a_line_starts_only_with_the_console_passed_through(root, tmp_path, monk
     assert start_test.main(argv(inputs, "--print-only")) == 0
 
 
-# ---------------------------------------------------------------- steps 6 and 7: what is printed and started
+# ---------------------------------------------------------------- steps 7 and 8: what is printed and started
 
 
 def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
-    """--print-only makes the checks, prints both lines and starts nothing: no line, no git;
-    it makes no folder either. The process check is the fixture's stand-in here: the real
-    --print-only also starts tasklist, as step 4 asks."""
+    """--print-only makes the checks, prints both lines and starts nothing: no line, and of
+    git only the working tree's check (no fact); it makes no folder either. The process check
+    and git are the fixture's stand-ins here: the real --print-only also starts tasklist and
+    git status, as steps 4 and 5 ask."""
     inputs = make_inputs(tmp_path / "inputs")
     plan = plan_of(root, inputs, "--print-only")
 
     def no_process(*args, **kwargs):
         raise AssertionError("a process started")
 
+    asked = []
+
+    def git(where, args):
+        asked.append(list(args))
+        return stand_in_git(where, args)
+
     monkeypatch.setattr(start_test, "run_line", REAL_RUN_LINE)
-    monkeypatch.setattr(start_test, "git_text", REAL_GIT_TEXT)
+    monkeypatch.setattr(start_test, "git_text", git)
     monkeypatch.setattr(start_test.subprocess, "Popen", no_process)
     monkeypatch.setattr(start_test.subprocess, "run", no_process)
     capsys.readouterr()
@@ -587,8 +773,136 @@ def test_print_only_starts_no_process(root, tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out.splitlines()
     for command in commands(plan).values():
         assert start_test.ps_line(command) in out
-    assert facts_in(out) == []
+    assert facts_in(out) == [HELD_START + "none"]  # no git fact; the window's names, as step 8 prints them
+    assert asked == [list(start_test.STATUS_ARGS)]
     assert not (root / "logs").exists() and not (root / "runs").exists()
+
+
+def test_print_only_prints_the_environment_of_the_two_lines(root, tmp_path, capsys):
+    """After the roles and before the two lines, --print-only prints a sentence for each
+    variable of the lines' environment with the one PowerShell line that the window takes,
+    or with no line where the chain sets the variable itself (the live switch) or the window
+    keeps it (the model account); the client's time limit, which the chain sets for some
+    children only, takes its line, and so does each setting that config.py reads without the
+    prefix; last, the names of those variables that the window holds. A run that starts the
+    lines prints none of the environment."""
+    inputs = make_inputs(tmp_path / "inputs")
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 0
+    out = capsys.readouterr().out.splitlines()
+    first, last = out.index(ENVIRONMENT), out.index("start_test: line 1, the chain to the accepted base:")
+    assert first == 7
+    block = out[first + 1 : last]
+    live, limit = run_case.LIVE_ENV, run_case.CLIENT_TIMEOUT_ENV
+    assert (live, limit) == ("S2S_OPTIM_LIVE_LLM", "S2S_LLM_TIMEOUT")
+    unprefixed = start_test.unprefixed(READ_SETTINGS(ROOT))
+    assert unprefixed == ["DESCRIPTOR_MAX_IMAGE_WIDTH"]
+    assert READ_ACCOUNT(ROOT) == ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID")
+    assert [line for line in block if not line.startswith("start_test: ")] == [
+        f"Remove-Item Env:{limit} -ErrorAction SilentlyContinue",
+        "Get-ChildItem Env:S2S_* | Remove-Item",
+        "Remove-Item Env:DESCRIPTOR_MAX_IMAGE_WIDTH -ErrorAction SilentlyContinue",
+    ]
+    sentences = [line for line in block if line.startswith("start_test: ")]
+    assert len(sentences) == 7 and len(block) == 10
+    assert sentences[0].startswith(f"start_test: {live}, the live switch: the chain sets it itself, from --live-llm, ")
+    assert "for basis, loop, reviewer and search (loop and search with --agents on, which both lines give)" in sentences[0]
+    assert sentences[0].endswith("; this window needs no line for it")
+    assert sentences[1].startswith(f"start_test: {limit}, the model client's time limit: the chain sets it itself, ")
+    assert "for basis, reviewer and search; every other child" in sentences[1] and sentences[1].endswith(":")
+    assert block[block.index(sentences[1]) + 1] == f"Remove-Item Env:{limit} -ErrorAction SilentlyContinue"
+    assert sentences[2].startswith("start_test: every other S2S_ variable") and sentences[2].endswith(":")
+    assert "S2S_HYSYS_KEEP_OPEN among them" in sentences[2]
+    assert '"S2S_HYSYS_KEEP_OPEN": "0"' in (ROOT / "tools" / "sprint" / "run_case.py").read_text(encoding="utf-8")
+    assert block[block.index(sentences[2]) + 1] == "Get-ChildItem Env:S2S_* | Remove-Item"
+    assert sentences[3].startswith("start_test: DESCRIPTOR_MAX_IMAGE_WIDTH, which sketch2sim/config.py reads without ")
+    assert block[block.index(sentences[3]) + 1] == "Remove-Item Env:DESCRIPTOR_MAX_IMAGE_WIDTH -ErrorAction SilentlyContinue"
+    assert sentences[4].startswith(
+        "start_test: OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_ORG_ID and OPENAI_PROJECT_ID, the model account's, "
+    )
+    assert sentences[4].endswith("the helper reads none of them, and no line")
+    assert sentences[5].startswith("start_test: .env: ") and "the helper never reads .env" in sentences[5]
+    assert block[-1] == sentences[6] == HELD_START + "none"
+
+
+def test_the_environment_is_the_chains_as_its_code_reads_it(root, tmp_path, monkeypatch, capsys):
+    """The sentences hold what run_case does with the composed lines: the live switch for each
+    of its live children, the client's limit for those of CLIENT_TIMEOUT_AGENTS and not for the
+    fork or the loop, which keep the window's; the names are those that run_case, config.py
+    and llm.py give, and a run_case or a config.py that gives none stops --print-only, never a
+    start of the lines."""
+    inputs = make_inputs(tmp_path / "inputs")
+    for line in plan_of(root, inputs, "--print-only").lines:
+        args = run_case.parse(line)
+        assert all(run_case.runs_live(args, child) for child in run_case.LIVE_CHILDREN)
+        assert all(run_case.sets_client_timeout(args, child) for child in run_case.CLIENT_TIMEOUT_AGENTS)
+        assert not any(run_case.sets_client_timeout(args, child) for child in ("fork", "loop"))
+    settings = READ_SETTINGS(ROOT)
+    assert {"S2S_LLM_TIMEOUT", "S2S_FIXER_MODEL", "S2S_CONFIGURATION_MODEL", "DESCRIPTOR_MAX_IMAGE_WIDTH"} <= set(settings)
+    made_up = SimpleNamespace(
+        LIVE_ENV="MADE_UP_SWITCH",
+        LIVE_CHILDREN=("made_a", "made_b"),
+        AGENT_CHILDREN=("made_b",),
+        CLIENT_TIMEOUT_ENV="MADE_UP_LIMIT",
+        CLIENT_TIMEOUT_AGENTS={"made_a": "made_a"},
+    )
+    variables = start_test.environment(made_up, ("S2S_MADE_UP", "MADE_UP_WIDTH"), ("OPENAI_MADE_UP",))
+    (live, none), (limit, line), (rest, rest_line), (width, width_line), (account, no_line), (dotenv, nothing) = variables
+    assert none is None and no_line is None and nothing is None
+    assert live.startswith("MADE_UP_SWITCH, the live switch: ") and "for made_a and made_b (made_b with --agents on" in live
+    assert limit.startswith("MADE_UP_LIMIT, the model client's time limit: ") and "for made_a; every other child" in limit
+    assert line == "Remove-Item Env:MADE_UP_LIMIT -ErrorAction SilentlyContinue"
+    assert rest_line == "Get-ChildItem Env:S2S_* | Remove-Item"
+    assert width.startswith("MADE_UP_WIDTH, which sketch2sim/config.py reads without the S2S_ prefix: ")
+    assert width_line == "Remove-Item Env:MADE_UP_WIDTH -ErrorAction SilentlyContinue"
+    assert account.startswith("OPENAI_MADE_UP, the model account's, which sketch2sim/llm.py reads: ")
+    assert dotenv.startswith(".env: ")
+    assert [text for text, _ in start_test.environment(made_up, (), ())] == [live, limit, rest, dotenv]
+    with pytest.raises(start_test.Refused, match="does not name the environment of its children"):
+        start_test.environment(SimpleNamespace(LIVE_ENV="MADE_UP_SWITCH"), (), ())
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+
+    def unreadable(where):
+        raise OSError("made-up failure")
+
+    monkeypatch.setattr(start_test, "setting_names", unreadable)
+    err = refusal(capsys, inputs, "--print-only")
+    assert "sketch2sim/config.py or sketch2sim/llm.py cannot be read for the environment of the two lines" in err.replace(
+        "\\", "/"
+    )
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    monkeypatch.setattr(start_test, "setting_names", lambda where: READ_SETTINGS(ROOT))
+    monkeypatch.delattr(run_case, "CLIENT_TIMEOUT_AGENTS")
+    assert "does not name the environment of its children" in refusal(capsys, inputs, "--print-only")
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+
+
+def test_the_windows_variables_are_named_never_their_values(root, tmp_path, monkeypatch, capsys):
+    """The variables of step 8 that this window holds, every S2S_ variable and each setting
+    that config.py reads without the prefix, are named last in the environment of
+    --print-only and among the facts before line 1, never with a value; they stop nothing.
+    Where config.py cannot be read, the S2S_ variables alone are named."""
+    inputs = make_inputs(tmp_path / "inputs")
+    value = "made-up-value-0451"
+    for name in ("S2S_LLM_TIMEOUT", "S2S_MADE_UP", "DESCRIPTOR_MAX_IMAGE_WIDTH", "MADE_UP_OTHER"):
+        monkeypatch.setenv(name, value)
+    named = HELD_START + "DESCRIPTOR_MAX_IMAGE_WIDTH, S2S_LLM_TIMEOUT, S2S_MADE_UP"
+    capsys.readouterr()
+    assert start_test.main(argv(inputs, "--print-only")) == 0
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+    assert lines.index(named) == lines.index("start_test: line 1, the chain to the accepted base:") - 1
+    assert value not in out
+    monkeypatch.setattr(start_test, "run_line", lambda command, where: (0, False))
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    out = capsys.readouterr().out
+    assert facts_in(out.splitlines())[-1] == named and value not in out
+
+    def unreadable(where):
+        raise OSError("made-up failure")
+
+    monkeypatch.setattr(start_test, "setting_names", unreadable)
+    assert start_test.held_names(root) == ["S2S_LLM_TIMEOUT", "S2S_MADE_UP"]
 
 
 @pytest.mark.parametrize(
@@ -609,7 +923,7 @@ def test_line_2_starts_only_after_line_1_ended_with_exit_0(root, tmp_path, monke
     exit code is the last line's (a Windows code of 2**31 or more as the same 32 bits, signed)."""
     inputs = make_inputs(tmp_path / "inputs")
     if step == "search":
-        folder = root / "runs" / f"new_test_{LABEL}_a1"
+        folder = root / run_folder()
         folder.mkdir(parents=True)
         (folder / "run_case_log.jsonl").write_bytes(b"")
     planned = commands(plan_of(root, inputs, "--print-only", "--step", step))
@@ -644,14 +958,16 @@ def test_the_facts_are_printed_and_refuse_nothing(root, tmp_path, monkeypatch, c
         "start_test: HEAD: " + "1" * 40,
         "start_test: tag test-freeze: not found",
         "start_test: git status --porcelain: 0 lines",
+        HELD_START + "none",
     ]
+    assert start_test.FACT_STATUS_ARGS == ("--no-optional-locks", "status", "--porcelain")
 
-    def git_with_tag(where, args):
+    def git_with_tag(where, args, status=" M made_up.txt\n?? made_up_other.txt\n"):
         args = list(args)
         if args == ["rev-parse", "-q", "--verify", "refs/tags/test-freeze^{commit}"]:
             return "2" * 40 + "\n"
-        if args == ["status", "--porcelain"]:
-            return " M made_up.txt\n?? made_up_other.txt\n"
+        if args == list(start_test.FACT_STATUS_ARGS):
+            return status
         return stand_in_git(where, args)
 
     monkeypatch.setattr(start_test, "git_text", git_with_tag)
@@ -660,13 +976,18 @@ def test_the_facts_are_printed_and_refuse_nothing(root, tmp_path, monkeypatch, c
         "start_test: HEAD: " + "1" * 40,
         "start_test: tag test-freeze: " + "2" * 40,
         "start_test: git status --porcelain: 2 lines",
+        HELD_START + "none",
     ]
-    monkeypatch.setattr(start_test, "git_text", lambda where, args: None)
+    monkeypatch.setattr(start_test, "git_text", lambda where, args: git_with_tag(where, args, f"?? {PROTECTED}\n"))
+    assert start_test.main(argv(inputs, "--step", "chain")) == 0
+    assert facts_in(capsys.readouterr().out.splitlines())[2] == "start_test: git status --porcelain: 1 line"
+    monkeypatch.setattr(start_test, "git_text", lambda where, args: "" if tuple(args) == start_test.STATUS_ARGS else None)
     assert start_test.main(argv(inputs, "--step", "chain")) == 0
     assert facts_in(capsys.readouterr().out.splitlines()) == [
         "start_test: HEAD: not read (git)",
         "start_test: tag test-freeze: not read (git)",
         "start_test: git status --porcelain: not read (git)",
+        HELD_START + "none",
     ]
 
 
