@@ -715,8 +715,19 @@ def test_the_tables_row_ids_are_read_through_a1s_loader_from_the_table_the_build
 
 
 def test_without_a1s_module_the_table_cannot_be_read(monkeypatch):
+    """The readers' l_launch-1 (137.6, item 1): the test before this one imports A1's module,
+    which sets the package's attribute, and a ``from`` import takes that attribute without a
+    look at sys.modules; so the attribute is deleted first. Failing first: in a round of the
+    whole file this test failed with DID NOT RAISE, and alone it passed."""
+    import importlib
     import sys
 
+    try:
+        agents_package = importlib.import_module("sketch2sim.optim.agents")
+    except ImportError:  # a tree without the agents' package: the import fails all the same
+        agents_package = None
+    if agents_package is not None:
+        monkeypatch.delattr(agents_package, "a1_variables", raising=False)
     monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.a1_variables", None)
     with pytest.raises(ImportError):
         rc.shipped_a1_table_ids()
@@ -1144,10 +1155,8 @@ def chain_blobs(chain):
 class ChainGit(Git):
     """git's answers for the hash chain as well: the first-parent history of
     ``origin/sprint/dec7``, three files at a commit, and the chain's commit as the local
-    repository holds it (136.1, item 5): the commits in ``held``, the recorded inputs' bytes
-    of :func:`chain_blobs` (as they stand when this stand-in is made), and the attributes of
-    the build's ``.gitattributes`` (``* text=auto eol=lf``, ``*.png binary``, ``*.xlsx
-    binary``)."""
+    repository holds it (136.1, item 5): the commits in ``held`` and the recorded inputs' bytes
+    of :func:`chain_blobs` (as they stand when this stand-in is made), in their stored form."""
 
     def __init__(self, chain, *, dec7=None, freeze=None, structure=STRUCTURE_TEXT, held=None, blobs=None, **kwargs):
         super().__init__(**kwargs)
@@ -1178,12 +1187,6 @@ class ChainGit(Git):
             self.asked.append(args)
             commit, path = args[2].split(":", 1)
             return (0, "blob\n") if commit in self.held and path in self.blobs else (128, "")
-        if args[0] == "check-attr":
-            self.asked.append(args)
-            path = args[-1]
-            binary = path.endswith((".png", ".xlsx"))
-            values = {"text": "unset" if binary else "auto", "eol": "lf", "binary": "set" if binary else "unspecified"}
-            return (0, "".join(f"{path}: {name}: {values[name]}\n" for name in args[2:-2]))
         return super().__call__(args)
 
     def blob(self, args):
@@ -1557,9 +1560,10 @@ def test_the_users_sheet_is_checked_against_freeze_md_at_the_runs_commit(tmp_pat
     assert problem_lines(result, "record") == [
         f"workbook: {chain.workbook.name} is in no row of FREEZE.md's table of the custodian's inputs at {CHAIN_COMMIT[:12]}"
     ]
-    # each input's line says where its bytes came from, and which form matched (136.1, item 5)
+    # each input's line says where its bytes came from, and whether their stored form matches
+    # (136.1, item 5; 137.6, item 7)
     assert [line.split(";")[-1].strip() for line in where_lines(result, "record")] == [
-        "the stored form matches", "the stored form matches", "no form matches"
+        "the stored form matches", "the stored form matches", "the stored form does not match"
     ]
     assert ["show", f"{CHAIN_COMMIT}:{rc.FREEZE_FILE}"] in git.asked
 
@@ -2500,29 +2504,39 @@ def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_o
     assert statuses(result)[1] == "fail" and "deadline_min" in details(result, 1)
 
 
-@pytest.mark.parametrize("other", [["a1"], []], ids=["a1_on", "an_empty_list"])
-def test_item_1_wants_the_named_value_of_cards_and_fails_another(tmp_path, other):
-    """133.3, item 2 (the handbook page, section 4, item 2; the judge's j_launch-2): cards joins
-    item 1's want as the named constant RECORD_CARDS, null until the stop time's amendment names
-    its value, and a launcher record with another value fails item 1. Failing first: cards was
-    only in the tuple of the resume's sameness, so one invocation with the cards on passed."""
-    assert rc.RECORD_CARDS is None
+@pytest.mark.parametrize(
+    ("value", "accepted"),
+    [(None, True), (["a1"], True), ([], False), (["b1"], False)],
+    ids=["cards_off", "a1_on", "an_empty_list", "another_agent"],
+)
+def test_item_1_accepts_the_two_values_of_cards_and_fails_another(tmp_path, value, accepted):
+    """The readers' l_launch-2 (137.6, item 6, in place of 133.3, item 2): item 1 accepts exactly
+    the values of RECORD_CARDS, null (cards off) and ["a1"] (cards on), as the advising session
+    proposes until the stop time's amendment, fails any other with the words "not one of", and
+    prints the run's value. Failing first: RECORD_CARDS was null alone, so a run with the cards
+    on failed item 1 although the profile names it for a run of record."""
+    assert rc.RECORD_CARDS == (None, ["a1"])
     record = Record(tmp_path)
-    record.edit(*manifest_change(lambda e: e["launcher"].update(cards=other)))
+    record.edit(*manifest_change(lambda e: e["launcher"].update(cards=value)))
     result = record.check()
     text = details(result, 1)
-    assert statuses(result)[1] == "fail", text
-    assert f"invocation 1: cards is {other!r}, not None" in text, text
+    if accepted:
+        assert statuses(result)[1] in ("pass", "tag pending"), text
+        assert f"the handbook switch of this run: cards {value!r} (133.3, item 2)" in text, text
+    else:
+        assert statuses(result)[1] == "fail", text
+        assert f"invocation 1: cards is {value!r}, not one of [None, ['a1']]" in text, text
 
 
 def test_item_1_reads_a_launcher_record_without_cards_as_null(tmp_path):
-    """133.3, item 2: an older launcher record without the key reads as null, which is what
-    RECORD_CARDS wants until the stop time's amendment."""
+    """133.3, item 2: an older launcher record without the key reads as null, one of the values
+    that RECORD_CARDS accepts, and the note line prints it so."""
     record = Record(tmp_path)
     record.edit(*manifest_change(lambda e: e["launcher"].pop("cards", None)))
     result = record.check()
     assert statuses(result)[1] in ("pass", "tag pending"), details(result, 1)
-    assert "cards" not in details(result, 1), details(result, 1)
+    assert "the handbook switch of this run: cards None (133.3, item 2)" in details(result, 1)
+    assert "not one of" not in details(result, 1), details(result, 1)
 
 
 # == the chain's inputs, read from git at the chain's commit (amendment 136, 136.1, item 5) ======
@@ -2535,9 +2549,10 @@ def _bytes_sha(data):
 def test_a_development_chains_inputs_are_read_from_git_at_its_commit_and_each_line_says_where(tmp_path):
     """136.1, item 5 (a): for a chain run of kind development, links 1 and 2 and the record line
     read each recorded input from git at the chain's commit, at its path inside the chain's
-    code folder, and say the commit, the path and the form that matched; no file at a recorded
-    path is read. Failing first: the links hashed the files at the recorded absolute paths, so
-    on another machine they failed for want of the chain machine's worktree."""
+    code folder, as bytes, and say the commit, the path and whether the stored form matches; no
+    file at a recorded path is read. Failing first: the links hashed the files at the recorded
+    absolute paths, so on another machine they failed for want of the chain machine's
+    worktree."""
     record = Record(tmp_path)
     chain = chain_for(record, tmp_path)
     git = ChainGit(chain)  # the chain's commit holds the inputs as they are now
@@ -2548,15 +2563,10 @@ def test_a_development_chains_inputs_are_read_from_git_at_its_commit_and_each_li
     failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
     assert failed == {}, failed
     head = CHAIN_COMMIT[:12]
-    assert where_lines(result, 1) == [
-        f"image: read from git at {head}:images/drawing.png (not a text file for git: text unset, eol lf, "
-        "binary set); the stored form matches"
-    ]
+    assert where_lines(result, 1) == [f"image: read from git at {head}:images/drawing.png; the stored form matches"]
     assert where_lines(result, 2) == [
-        f"answers: read from git at {head}:sheet/answers.json (a text file for git: text auto, eol lf, "
-        "binary unspecified; git reads the content as text); the stored form matches",
-        f"workbook: read from git at {head}:sheet/setting.xlsx (not a text file for git: text unset, eol lf, "
-        "binary set); the stored form matches",
+        f"answers: read from git at {head}:sheet/answers.json; the stored form matches",
+        f"workbook: read from git at {head}:sheet/setting.xlsx; the stored form matches",
     ]
     assert [line.split(":", 1)[0] for line in where_lines(result, "record")] == ["answers", "source sheet", "workbook"]
     assert ["cat-file", "blob", f"{CHAIN_COMMIT}:sheet/answers.json"] in git.asked
@@ -2602,11 +2612,12 @@ def test_an_input_that_git_cannot_give_fails_its_link_and_nothing_is_read_in_its
     assert not any("elsewhere" in " ".join(asked) for asked in git.asked)
 
 
-def test_a_text_file_counts_in_its_stored_form_and_with_crlf_line_ends_and_the_line_says_which(tmp_path):
-    """136.1, item 5 (c): the chain hashed files of a working tree, and git gives the stored
-    form. For a text file that git may check out with other line ends, the stored form and the
-    form with CRLF line ends both count, and the line says which matched; for any other file
-    only the stored form counts."""
+def test_only_the_stored_form_counts_and_a_hash_of_another_form_matches_nothing(tmp_path):
+    """137.6, item 7 (in place of 136.1, item 5 (c)): only the stored form counts, for every
+    input, and git is asked nothing of attributes. A recorded SHA-256 of the same text with
+    CRLF line ends matches nothing: the line says that the stored form does not match, and the
+    link that holds it fails with its problem line. Failing first: the CRLF form of a text file
+    counted as a second form."""
     root = tmp_path / "code"
     stored = b'{\n "a": 1\n}\n'
     run = tmp_path / "runs" / "chain_1"
@@ -2614,72 +2625,72 @@ def test_a_text_file_counts_in_its_stored_form_and_with_crlf_line_ends_and_the_l
         "kind": "development",
         "commit": CHAIN_COMMIT,
         rc.CODE_PACKAGE_KEY: str(root / "sketch2sim" / "__init__.py"),
-        "inputs": {
-            "answers": {"path": str(root / "sheet" / "answers.json"), "sha256": "x"},
-            "image": {"path": str(root / "images" / "drawing.png"), "sha256": "x"},
-        },
+        "inputs": {"answers": {"path": str(root / "sheet" / "answers.json"), "sha256": "x"}},
     })
-    git = ChainGit(None, freeze="", blobs={"sheet/answers.json": stored, "images/drawing.png": stored})
+    git = ChainGit(None, freeze="", blobs={"sheet/answers.json": stored})
     inputs = rc.ChainInputs(rc.ChainRun(run), git, git.blob)
     lf, crlf = _bytes_sha(stored), _bytes_sha(stored.replace(b"\n", b"\r\n"))
-    digest, where, problems = inputs.held("answers", {crlf})
-    assert (digest, problems) == (crlf, []) and where[0].endswith("; the form with CRLF line ends matches"), where
-    digest, where, problems = inputs.held("answers", {lf})
-    assert (digest, problems) == (lf, []) and where[0].endswith("; the stored form matches"), where
-    # the same bytes as a binary file: its CRLF form does not count
-    digest, where, problems = inputs.held("image", {crlf})
-    assert (digest, problems) == (lf, []) and where[0].endswith("binary set); no form matches"), where
+    where = f"answers: read from git at {CHAIN_COMMIT[:12]}:sheet/answers.json; the stored form"
+    assert inputs.held("answers", {crlf}) == (lf, [f"{where} does not match"], [])
+    assert inputs.held("answers", {lf}) == (lf, [f"{where} matches"], [])
+    assert inputs.get("answers").data == stored  # the bytes as git gives them, never decoded
+    assert not any(args[0] == "check-attr" for args in git.asked)
 
 
-@pytest.mark.parametrize(
-    ("attributes", "data", "text"),
-    [
-        ({"text": "auto", "eol": "lf"}, b"a\nb\n", True),
-        ({"text": "auto"}, b"a\r\nb\r\n", True),
-        ({"text": "auto"}, b"a\x00b\n", False),  # a NUL byte
-        ({"text": "auto"}, b"a\rb\n", False),  # a lone CR
-        ({"text": "auto"}, b"x" * 128 + b"\x01", True),  # one non-printable byte in 128 printable ones
-        ({"text": "auto"}, b"x" * 128 + b"\x01\x02", False),
-        ({"text": "auto"}, b"x" * 10 + b"\x1a", True),  # a final ^Z is not counted
-        ({}, b"plain words\n", True),  # unspecified: core.autocrlf may convert it
-        ({"text": "set"}, b"a\x00b", True),  # text set: no look at the content
-        ({"eol": "crlf"}, b"a\x00b", True),  # an eol of its own sets text
-        ({"text": "unset"}, b"a\nb\n", False),
-        ({"text": "unset", "binary": "set"}, b"a\nb\n", False),
-    ],
-)
-def test_git_may_check_out_other_line_ends_as_its_attributes_and_its_content_say(tmp_path, attributes, data, text):
-    """136.1, item 5 (c): a text file is one that git may check out with other line ends, by
-    its attributes at the chain's commit and, where they leave it to git, by git's own test of
-    the content (convert.c)."""
-
-    def git(args):
-        assert args[:2] == ["check-attr", f"--source={CHAIN_COMMIT}"] and args[-2] == "--", args
-        path = args[-1]
-        return 0, "".join(f"{path}: {key}: {attributes.get(key, 'unspecified')}\n" for key in args[2:-2])
-
-    is_text, shown = rc.ChainInputs(rc.ChainRun(tmp_path), git)._text(CHAIN_COMMIT, "sheet/file.json", data)
-    assert is_text is text, shown
-
-
-def test_a_missing_or_unreadable_workbook_fails_the_record_line(tmp_path):
-    """135.3, item 4, and 136.1, item 5 (d): a missing or unreadable workbook is a problem of the
-    record line, also when it is read from git. Failing first: _workbook_keys gave an empty
-    list, and the line passed with no row read."""
-    with pytest.raises(rc.WorkbookUnreadable, match="no workbook file at"):
-        rc._workbook_keys(tmp_path / "none.xlsx")
+def _workbook_record_line(tmp_path, change, *, kind="development", blob=None):
+    """The record line of a stand-in chain whose workbook ``change`` alters (the readers'
+    l_launch-3), with ``blob`` as git's bytes of the workbook at the chain's commit."""
     record = Record(tmp_path)
     chain = chain_for(record, tmp_path)
     git = ChainGit(chain)
-    git.blobs["sheet/setting.xlsx"] = b"SYNTHETIC workbook"  # what git gives at the chain's commit
-    lines = problem_lines(record.check(git=git), "record")
-    assert any(line.startswith("workbook: the settings loader refuses setting.xlsx (") for line in lines), lines
+    if blob is not None:
+        git.blobs["sheet/setting.xlsx"] = blob
     command_path = chain.run / "run_case_command.json"
     command = json.loads(command_path.read_text(encoding="utf-8"))
-    del command["inputs"]["workbook"]
+    command["kind"] = kind
+    change(chain, command)
     command_path.write_text(json.dumps(command), encoding="utf-8")
-    result = record.check(git=ChainGit(chain))
-    assert "workbook: run_case_command.json records no workbook" in problem_lines(result, "record")
+    result = record.check(git=git)
+    return chain, links(result)["record"]
+
+
+def test_a_chain_run_that_names_no_workbook_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3 (137.6, item 2): no workbook path is a problem of the record
+    line, in _workbook_unread's words. Failing first: _workbook_keys gave no key, and the line
+    passed with no row read."""
+    assert rc._workbook_keys(None) == [] and rc._workbook_unread(None) == "workbook: run_case_command.json names no workbook"
+    _, line = _workbook_record_line(tmp_path, lambda chain, command: command["inputs"].pop("workbook"))
+    assert line["status"] == "fail" and "workbook: run_case_command.json names no workbook" in line["details"], line
+
+
+def test_a_workbook_path_with_no_file_on_this_machine_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3: a recorded workbook path that is no file on this machine (a chain
+    run of kind test, which keeps its recorded paths) fails the record line, and _workbook_keys
+    keeps its signature (an empty list). Failing first: the line passed with no row read."""
+    missing = tmp_path / "none.xlsx"
+    assert rc._workbook_keys(missing) == []
+    words = f"workbook: {missing} is not a file on this machine: its rows were not checked"
+    assert rc._workbook_unread(missing) == words
+    chain, line = _workbook_record_line(tmp_path / "run", lambda chain, command: chain.workbook.unlink(), kind="test")
+    expected = f"workbook: {chain.workbook} is not a file on this machine: its rows were not checked"
+    assert line["status"] == "fail" and expected in line["details"], line
+
+
+def test_a_workbook_that_the_settings_loader_refuses_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3: a workbook that load_settings refuses fails the record line with
+    the loader's reason. Read from git (136.1, item 5), the line names the commit and the path
+    in place of the temporary copy. Failing first: the line passed with no row read."""
+    refused = tmp_path / "refused.xlsx"
+    refused.write_bytes(b"SYNTHETIC workbook")
+    assert rc._workbook_keys(refused) == []
+    words = rc._workbook_unread(refused)
+    assert words.startswith(f"workbook: {refused} cannot be read (SettingsError: ") and words.endswith(
+        "): its rows were not checked"
+    ), words
+    _, line = _workbook_record_line(tmp_path / "run", lambda chain, command: None, blob=b"SYNTHETIC workbook")
+    shown = f"workbook: {CHAIN_COMMIT[:12]}:sheet/setting.xlsx cannot be read (SettingsError: "
+    assert line["status"] == "fail" and any(d.startswith(shown) for d in line["details"]), line
+    assert not any("record_check_" in d for d in line["details"]), line  # no temporary path is shown
 
 
 def _git_version():
@@ -2695,16 +2706,15 @@ def _git_version():
 
 
 def test_the_git_questions_hold_on_a_real_repository(tmp_path):
-    """136.1, item 5, asked of git itself (``git check-attr --source`` needs git 2.40): a commit
-    with the build's .gitattributes, a text file written with CRLF line ends and a binary file.
-    The text file is stored with LF line ends, its CRLF form matches the working tree's file,
-    the binary file counts in its stored form only, and a path that the commit does not hold
-    is a problem."""
+    """136.1, item 5, as 137.6, item 7, changes it, asked of git itself: a commit with the
+    build's .gitattributes, a text file written with CRLF line ends and a binary file. The text
+    file is stored with LF line ends, and only that stored form counts: the hash of the working
+    tree's CRLF file matches nothing. The binary file's bytes come as git stores them, never
+    decoded, and a path that the commit does not hold is a problem."""
     import subprocess
 
-    version = _git_version()
-    if version is None or version < (2, 40):
-        pytest.skip(f"git check-attr --source needs git 2.40 (this machine: {version})")
+    if _git_version() is None:
+        pytest.skip("no git on this machine")
     repo = tmp_path / "code"
     (repo / "sheet").mkdir(parents=True)
     (repo / ".gitattributes").write_bytes(b"* text=auto eol=lf\n*.png binary\n*.xlsx binary\n")
@@ -2737,17 +2747,95 @@ def test_the_git_questions_hold_on_a_real_repository(tmp_path):
         },
     })
     inputs = rc.ChainInputs(rc.ChainRun(run), rc.git_runner(repo), rc.git_bytes_runner(repo))
-    digest, where, problems = inputs.held("answers", {_bytes_sha(written)})
-    assert (digest, problems) == (_bytes_sha(written), []), (where, problems)
-    assert where == [
-        f"answers: read from git at {commit[:12]}:sheet/answers.json (a text file for git: text auto, eol lf, "
-        "binary unspecified; git reads the content as text); the form with CRLF line ends matches"
-    ]
-    assert inputs.get("answers").data == written.replace(b"\r\n", b"\n")  # the stored form
+    stored = written.replace(b"\r\n", b"\n")
+    assert inputs.get("answers").data == stored  # the stored form, as git stores it
+    where = f"answers: read from git at {commit[:12]}:sheet/answers.json; the stored form"
+    assert inputs.held("answers", {_bytes_sha(written)}) == (_bytes_sha(stored), [f"{where} does not match"], [])
+    assert inputs.held("answers", {_bytes_sha(stored)}) == (_bytes_sha(stored), [f"{where} matches"], [])
+    assert inputs.get("image").data == picture  # every byte as stored: CR, LF, ^Z and NUL kept
     digest, where, problems = inputs.held("image", {_bytes_sha(picture)})
     assert (digest, problems) == (_bytes_sha(picture), [])
-    assert where[0].endswith("(not a text file for git: text unset, eol lf, binary set); the stored form matches"), where
+    assert where == [f"image: read from git at {commit[:12]}:sheet/drawing.png; the stored form matches"]
     assert inputs.held("workbook", {"x"})[2] == [
         f"workbook: the chain's commit {commit[:12]} holds no file sheet/missing.xlsx: nothing is read in its "
         "place (136.1, item 5)"
     ]
+
+
+# == the readers' round on 62b6ced for A-S1 (amendment 137, 137.6) ================================
+
+
+@pytest.mark.parametrize(
+    ("lines", "fails"),
+    [
+        (["result: HITS, listed above"], True),
+        (["result: PASS (SYNTHETIC: no hit)", "result: HITS, listed above"], True),
+        (["result: HITS, listed above", "result: PASS (SYNTHETIC: no hit)"], False),
+    ],
+    ids=["hits", "hits_last", "hits_before_the_last"],
+)
+def test_a_prompt_audit_whose_last_result_line_reads_hits_fails_the_link(tmp_path, lines, fails):
+    """The readers' l_launch-4 (137.6, item 3): the link takes the last result line, and one that
+    begins "result: HITS" fails it with these words, as a chain run whose prompt audit reads
+    HITS is of record only after an amendment has read its hit lines. Failing first: any result
+    line passed the link."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    (chain.run / rc.PROMPT_AUDIT).write_text("prompt audit (SYNTHETIC)\nhits: 2\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    line = links(record.check(git=ChainGit(chain)))["prompt audit"]
+    if fails:
+        assert line == {
+            "link": "prompt audit",
+            "name": "the chain run's prompt audit",
+            "status": "fail",
+            "details": [
+                "prompt_audit.txt: result: HITS, listed above: a run of record needs 'result: no hit' or 'result: "
+                "no hit that is not ...', or an amendment that has read its hit lines (133.4, item 5 (b))"
+            ],
+        }
+    else:
+        assert line["status"] == "pass" and line["details"] == ["result: PASS (SYNTHETIC: no hit)"], line
+
+
+def test_a_configured_model_that_cannot_be_read_fails_item_2_and_the_result_is_returned(tmp_path):
+    """The readers' l_launch-5 (137.6, item 4): where the configured model cannot be read (a
+    PinMismatch is a RuntimeError), item 2 fails with its reason, and check() gives every item
+    and link a line whatever it raises. Failing first: the error left check() as a traceback,
+    and no record_check.json was written."""
+    record = Record(tmp_path)
+
+    def unreadable():
+        raise RuntimeError("SYNTHETIC: no model configured")
+
+    def broken_check(search, run_folder=None):
+        raise RuntimeError("SYNTHETIC: A4's check broke")
+
+    result = record.check(seams=seams(configured_model=unreadable, check_a4=broken_check))
+    assert statuses(result)[2] == "fail" and details(result, 2) == (
+        "the configured model cannot be read (RuntimeError: SYNTHETIC: no model configured): run record_check "
+        "in the run line's own shell (135.3, item 2 (b))"
+    )
+    assert statuses(result)[6] == "fail" and details(result, 6) == "cannot be checked: RuntimeError: SYNTHETIC: A4's check broke"
+    assert len(result["items"]) == 8 and result["passed"] is False
+
+
+def test_a_recorded_path_with_no_file_on_this_machine_is_named_as_such(tmp_path):
+    """The readers' l_launch-6 (137.6, item 5): where a recorded input's path is no file on this
+    machine (a chain run of kind test keeps its recorded paths), links 1 and 2 and the record
+    line say so, in place of the words of a hash difference. Failing first: the link said that
+    the file does not hash to the recorded SHA-256."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    command_path = chain.run / "run_case_command.json"
+    command = json.loads(command_path.read_text(encoding="utf-8"))
+    command["kind"] = "test"
+    command_path.write_text(json.dumps(command), encoding="utf-8")
+    chain.image.unlink()
+    chain.answers.unlink()
+    result = record.check(git=ChainGit(chain))
+    assert problem_lines(result, 1) == [f"image: {chain.image} is not a file on this machine: not hashed (135.3, item 3)"]
+    assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(result, 2)
+    assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(
+        result, "record"
+    )
+    assert not any("does not hash" in d for d in links(result)[1]["details"] + links(result)[2]["details"])

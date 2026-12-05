@@ -110,11 +110,13 @@ RECORD_DEADLINE_MIN = 730.0
 """The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
 rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
 agents' waits at their caps."""
-RECORD_CARDS: list[str] | None = None
-"""The launcher record's ``cards`` in the run of record (``briefs/HANDBOOK_RAG_2026-12-04.md``,
-section 4, item 2; 133.3, item 2): null, A1's cards off, as the profile stands, until the stop
-time's amendment names the final value on Haochen's word; then this constant and its test's
-expected value change. An older launcher record without the key reads as null, which is meant."""
+RECORD_CARDS: tuple[list[str] | None, ...] = (None, ["a1"])
+"""The launcher record's values of ``cards`` that item 1 accepts in a run of record (the
+readers' l_launch-2; amendment 137, 137.6, item 6, in place of 133.3, item 2): null, A1's cards
+off, and ``["a1"]``, A1's cards on, as the advising session proposes. The two values become final
+with the stop time's amendment, on Haochen's word where the profile's fixed lines change. Item 1
+fails any other value and prints the run's value; the tuple ``same`` keeps a resume on one
+value. An older launcher record without the key reads as null, which is meant."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -512,12 +514,13 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "live_llm": True,
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
-        "cards": RECORD_CARDS,  # 133.3, item 2
     }
     for n, record in enumerate(f.launchers, 1):
         for key, value in want.items():
             if record.get(key) != value:
                 problems.append(f"invocation {n}: {key} is {record.get(key)!r}, not {value!r}")
+        if record.get("cards") not in RECORD_CARDS:  # the readers' l_launch-2 (137.6, item 6)
+            problems.append(f"invocation {n}: cards is {record.get('cards')!r}, not one of {list(RECORD_CARDS)!r}")
         drill = record.get("crash_drill")
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
@@ -576,6 +579,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         problems.append(f"the last invocation ended {last.get('ended')!r}, not done")
     if f.summary.get("exit") != 0:
         problems.append(f"paper_summary.json: exit {f.summary.get('exit')!r}, not 0")
+    notes.append(f"the handbook switch of this run: cards {(f.launchers[0].get('cards') if f.launchers else None)!r} (133.3, item 2)")
     if problems:
         return FAIL, problems
     return (PENDING if pending else PASS), notes
@@ -726,7 +730,13 @@ def _item2(f: Folder, seams: Seams, git: Any) -> Result:
     if pin.get("format") != PIN_FORMAT or not isinstance(pin.get("agents"), Mapping):
         return FAIL, [f"{PIN_FILE}: not a pin file of format {PIN_FORMAT}"]
     entries = pin["agents"]
-    model = seams.configured_model()
+    try:  # the readers' l_launch-5 (137.6, item 4): a line, never a traceback
+        model = seams.configured_model()
+    except Exception as error:  # noqa: BLE001
+        return FAIL, [
+            f"the configured model cannot be read ({type(error).__name__}: {error}): run record_check in the "
+            "run line's own shell (135.3, item 2 (b))"
+        ]
     for agent in AGENTS:
         entry = entries.get(agent)
         if not isinstance(entry, Mapping):
@@ -1566,40 +1576,44 @@ def _git_text(git: Callable[[Sequence[str]], tuple[int, str]], commit: str, path
 CODE_PACKAGE_KEY = "sketch2sim_file"
 """``run_case_command.json``'s key for the package file that the chain ran
 (``sketch2sim.__file__``): the parent of its folder is the chain's code folder."""
-TEXT_ATTRIBUTES = ("text", "eol", "binary")
-"""The git attributes that say whether git may check a file out with other line ends."""
 STORED_FORM = "the stored form"
-CRLF_FORM = "the form with CRLF line ends"
+"""The one form of an input read from git that counts (amendment 137, 137.6, item 7): its bytes
+as git stores them at the chain's commit."""
 AS_IT_IS = "the file as it is"
-_CONTROL = bytes(c for c in range(32) if c not in (8, 9, 10, 12, 13, 27)) + b"\x7f"
-"""The bytes that git counts as non-printable in its test of a file's content."""
+NOT_A_FILE = "is not a file on this machine: not hashed (135.3, item 3)"
+"""The words for a recorded path with no file on this machine (the readers' l_launch-6; 137.6,
+item 5), in place of the words of a hash difference."""
 
 
 @dataclass(frozen=True)
 class InputBytes:
-    """The bytes of one recorded input of the chain run and where they came from. ``forms``
-    holds each form that counts with its SHA-256, the stored form first; ``local`` is the file
-    the bytes were read from, where they came from a file; ``problem`` says why there are no
-    bytes, and then the link that needs them fails."""
+    """The bytes of one recorded input of the chain run and where they came from: ``sha256`` is
+    the SHA-256 of ``data`` in ``form`` (the stored form, read from git, or the file as it is);
+    ``shown`` names the bytes in a line (the commit and the path in git, or the file's path);
+    ``local`` is the file at the recorded path, where the bytes are read from a file;
+    ``problem`` says why there are no bytes, and then the link that needs them fails."""
 
     where: str
     file_name: str
-    forms: tuple[tuple[str, str], ...] = ()
+    shown: str = ""
+    form: str = STORED_FORM
+    sha256: str | None = None
     data: bytes | None = None
     local: Path | None = None
     problem: str | None = None
 
 
 class ChainInputs:
-    """The recorded inputs of a chain run, each read once (amendment 136, 136.1, item 5). For a
-    chain run of kind development, each input is read from git at the chain's commit, at its
-    path inside the chain's code folder, never from the recorded absolute path: the line of
-    each link says the commit and the path, and an input outside that folder, a commit that
-    the local repository does not hold or a path that the commit does not hold is a problem,
-    with no other file hashed in its place. For a text file that git may check out with other
-    line ends, the stored form and the form with CRLF line ends both count, and the line says
-    which matched; for every other file only the stored form counts. A chain run of any other
-    kind (a test's) keeps the recorded paths, as its inputs are no files of the repository."""
+    """The recorded inputs of a chain run, each read once (amendment 136, 136.1, item 5, as
+    amendment 137, 137.6, item 7, changes it). For a chain run of kind development, each input
+    is read from git at the chain's commit, at its path inside the chain's code folder, as bytes
+    and never through a text decoding, and never from the recorded absolute path: the line of
+    each link says the commit and the path, and an input outside that folder, a commit that the
+    local repository does not hold or a path that the commit does not hold is a problem, with
+    no other file hashed in its place. Only the stored form counts, for every input: where a
+    recorded SHA-256 differs from it, the line says so and the link fails with its problem
+    line. A chain run of any other kind (a test's) keeps the recorded paths, as its inputs are
+    no files of the repository; a path with no file there is a problem (l_launch-6)."""
 
     def __init__(
         self,
@@ -1625,19 +1639,16 @@ class ChainInputs:
         return self._read[name]
 
     def held(self, name: str, wanted: Collection[Any]) -> tuple[str | None, list[str], list[str]]:
-        """The SHA-256 to hold against the record (the form that ``wanted`` holds, else the
-        stored form; None without bytes), the line that says where the bytes came from and
-        which form matched, and the problem lines."""
+        """The input's SHA-256 to hold against the record (None without bytes), the line that
+        says where its bytes came from and whether they match one of ``wanted``, and the
+        problem lines."""
         got = self.get(name)
         if got is None:
             return None, [], []
         if got.problem is not None:
             return None, [], [f"{name}: {got.problem}"]
-        for form, digest in got.forms:
-            if digest in wanted:
-                return digest, [f"{name}: {got.where}; {form} matches"], []
-        stored = got.forms[0][1] if got.forms else None
-        return stored, [f"{name}: {got.where}; no form matches"], []
+        matched = "matches" if got.sha256 in wanted else "does not match"
+        return got.sha256, [f"{name}: {got.where}; {got.form} {matched}"], []
 
     def _from_git(self, path: str) -> InputBytes:
         chain, name = self.chain, _file_name(path)
@@ -1664,60 +1675,19 @@ class ChainInputs:
         code, data = self.git_bytes(["cat-file", "blob", f"{commit}:{rel}"])
         if code != 0 or not isinstance(data, bytes):
             return InputBytes(where, name, problem=f"git gave no bytes of {rel} at {commit[:12]} (exit {code})")
-        text, attributes = self._text(commit, rel, data)
-        forms = [(STORED_FORM, hashlib.sha256(data).hexdigest())]
-        if text:
-            crlf = re.sub(rb"(?<!\r)\n", b"\r\n", data)
-            if crlf != data:
-                forms.append((CRLF_FORM, hashlib.sha256(crlf).hexdigest()))
-        kind_of = "a text file" if text else "not a text file"
-        return InputBytes(f"{where} ({kind_of} for git: {attributes})", name, tuple(forms), data)
-
-    def _text(self, commit: str, rel: str, data: bytes) -> tuple[bool, str]:
-        """Whether git may check the file out with other line ends than the stored ones: by its
-        attributes at the chain's commit (``git check-attr --source``) and, where they leave
-        it to git (text auto, or text and eol unspecified, where core.autocrlf decides), by
-        git's own test of the content; with the attributes, as the line shows them."""
-        code, out = self.git(["check-attr", f"--source={commit}", *TEXT_ATTRIBUTES, "--", rel])
-        if code != 0:
-            return False, "its attributes cannot be read, so only the stored form counts"
-        values: dict[str, str] = {}
-        for line in out.splitlines():
-            head, sep, value = line.rpartition(": ")
-            if sep:
-                values[head.rpartition(": ")[2]] = value.strip()
-        text, eol, binary = (values.get(key, "unspecified") for key in TEXT_ATTRIBUTES)
-        shown = f"text {text}, eol {eol}, binary {binary}"
-        if binary == "set" or text == "unset":
-            return False, shown
-        if text == "set" or (text == "unspecified" and eol not in ("unspecified", "unset")):
-            return True, shown  # an eol of its own sets text without a look at the content
-        if _git_sees_binary(data):
-            return False, shown + "; git reads the content as binary"
-        return True, shown + "; git reads the content as text"
-
-
-def _git_sees_binary(data: bytes) -> bool:
-    """git's own test of a file whose attributes leave it to git (``convert.c``,
-    ``gather_stats`` and ``convert_is_binary``): binary with a NUL byte, a lone CR, or more
-    than one non-printable byte in 128 printable ones; a final ^Z is not counted."""
-    nonprintable = len(data) - len(data.translate(None, _CONTROL))
-    printable = len(data) - nonprintable - data.count(b"\r") - data.count(b"\n")
-    if data.endswith(b"\x1a"):
-        nonprintable -= 1
-    lone_cr = data.count(b"\r") - data.count(b"\r\n")
-    return b"\0" in data or lone_cr > 0 or (printable >> 7) < nonprintable
+        return InputBytes(where, name, f"{commit[:12]}:{rel}", STORED_FORM, hashlib.sha256(data).hexdigest(), data)
 
 
 def _from_path(path: str) -> InputBytes:
     """The bytes at the recorded path (a chain run of kind test, or of a kind that the record
-    line refuses): the old way, which no link of a development chain run takes any more."""
+    line refuses): the file as it is. A path with no file on this machine is a problem in the
+    readers' words (l_launch-6), never the words of a hash difference."""
     file = Path(path)
     where = f"the file at the recorded path {path}"
     if not file.is_file():
-        return InputBytes(f"{where} (no file there)", file.name)
+        return InputBytes(where, file.name, path, AS_IT_IS, local=file, problem=f"{path} {NOT_A_FILE}")
     data = file.read_bytes()
-    return InputBytes(where, file.name, ((AS_IT_IS, hashlib.sha256(data).hexdigest()),), data, file)
+    return InputBytes(where, file.name, path, AS_IT_IS, hashlib.sha256(data).hexdigest(), data, file)
 
 
 def _parts(path: str) -> list[str]:
@@ -2220,7 +2190,19 @@ def chain_links(
     found = [
         line for line in audit.read_text(encoding="utf-8").splitlines() if line.startswith("result: ")
     ] if audit.is_file() else []
-    problems = [] if found else [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
+    # the readers' l_launch-4 (137.6, item 3): the last result line; one that reads HITS fails,
+    # as a chain run whose prompt audit reads HITS is of record only after an amendment has read
+    # its hit lines
+    last = found[-1] if found else None
+    if last is None:
+        problems = [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
+    elif last.startswith("result: HITS"):
+        problems = [
+            f"{PROMPT_AUDIT}: {last}: a run of record needs 'result: no hit' or 'result: no hit that is not ...', "
+            "or an amendment that has read its hit lines (133.4, item 5 (b))"
+        ]
+    else:
+        problems = []
     out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
     out.append(_record_line(chain, git, structure, _search_inputs(f), inputs))
     out.append(_chain_record_line(f, chain, git))
@@ -2263,8 +2245,9 @@ def _record_line(
     the search's own: R37), and the workbook's rows (STRUCTURE.md 3.3, point 3, its last
     sentences): a row of a scope other than the general one (R50), a key that is the case
     or a unit tag of the drawing. A development chain run's inputs are read as
-    :class:`ChainInputs` reads them, and the line says where their bytes came from; a missing
-    or unreadable workbook is a problem (135.3, item 4; 136.1, item 5 (d))."""
+    :class:`ChainInputs` reads them, and the line says where their bytes came from; a
+    workbook whose rows cannot be checked is a problem in :func:`_workbook_unread`'s words
+    (135.3, item 4; the readers' l_launch-3)."""
     problems: list[str] = []
     notes: list[str] = []
     inputs = inputs if inputs is not None else ChainInputs(chain, git)
@@ -2283,7 +2266,9 @@ def _record_line(
                 problems.append(f"{name}: {path.name} is in no row of FREEZE.md's table of the custodian's inputs at {commit[:12]}")
     elif kind == "test":  # the checks stage held them against the test's rows (FREEZE.md rule 7)
         for name, path in given:
-            if f"sha256 {_sha(path)}" not in chain.freeze:
+            digest, _, unread = inputs.held(name, ())
+            problems += unread  # a path with no file here, in the readers' words (l_launch-6)
+            if not unread and f"sha256 {digest}" not in chain.freeze:
                 problems.append(f"{name}: {path.name} is not in freeze_check.txt")
     else:
         problems.append(f"run_case_command.json: kind {kind!r} is neither development nor test")
@@ -2307,11 +2292,9 @@ def _record_line(
                 problems.append(f"{name}: {path} lies under {rule.group(1)}")
     case = str(chain.command.get("case") or "").strip().casefold()
     tags = _drawing_tags(chain)
-    try:
-        keys = _chain_workbook_keys(inputs)
-    except WorkbookUnreadable as error:
-        keys = []
-        problems.append(f"workbook: {error}")
+    keys, why = _chain_workbook(inputs)
+    if why:  # the readers' l_launch-3 (137.6, item 2): rows that were not checked are named
+        problems.append(why)
     problems.extend(_scope_problems(keys))
     for where, value in keys:
         key = value.strip().casefold()
@@ -2374,43 +2357,55 @@ def _scope_problems(keys: Sequence[tuple[str, str]]) -> list[str]:
     ]
 
 
-class WorkbookUnreadable(Exception):
-    """The chain's workbook is missing, or the settings loader refuses it (amendment 135,
-    135.3, item 4; 136.1, item 5 (d)): a problem of the record line, never an empty list."""
-
-
-def _chain_workbook_keys(inputs: ChainInputs) -> list[tuple[str, str]]:
-    """The keys of the chain's workbook (:func:`_workbook_keys`), read where its bytes came
-    from: the file itself, or, for bytes from git, a copy under the recorded file name in a
-    temporary folder, as the settings loader reads files."""
+def _chain_workbook(inputs: ChainInputs) -> tuple[list[tuple[str, str]], str | None]:
+    """The keys of the chain's workbook (:func:`_workbook_keys`) and the line that says why its
+    rows were not checked (:func:`_workbook_unread`; None where they were), read where its
+    bytes came from: the file at its recorded path, or, for bytes from git (136.1, item 5), a
+    copy under the recorded file name in a temporary folder, as the settings loader reads files;
+    the line then names the commit and the path in place of the copy."""
     got = inputs.get("workbook")
     if got is None:
-        raise WorkbookUnreadable("run_case_command.json records no workbook")
-    if got.problem is not None:
-        raise WorkbookUnreadable(got.problem)
-    if got.local is not None:
-        return _workbook_keys(got.local)
-    if got.data is None:
-        raise WorkbookUnreadable(f"no bytes of the workbook ({got.where})")
+        return [], _workbook_unread(None)
+    if got.local is not None:  # a file at its recorded path, or none there
+        return _workbook_keys(got.local), _workbook_unread(got.local)
+    if got.problem is not None:  # the same line as the input's own, so it is named once
+        return [], f"workbook: {got.problem}"
     with tempfile.TemporaryDirectory(prefix="record_check_", ignore_cleanup_errors=True) as folder:
         copy = Path(folder) / got.file_name
-        copy.write_bytes(got.data)
-        return _workbook_keys(copy)
+        copy.write_bytes(got.data or b"")
+        why = _workbook_unread(copy)
+        return _workbook_keys(copy), (why.replace(str(copy), got.shown) if why else None)
+
+
+def _workbook_unread(path: Path | None) -> str | None:
+    """Why the workbook's rows were not checked (the readers' l_launch-3; 135.3, item 4): no
+    workbook path, a path that is no file on this machine, or a file that the settings loader
+    refuses (its message's lines joined into one); None where :func:`_workbook_keys` reads its
+    rows. Before, all three gave no key, and the line passed with no row read."""
+    if path is None:
+        return "workbook: run_case_command.json names no workbook"
+    if not path.is_file():
+        return f"workbook: {path} is not a file on this machine: its rows were not checked"
+    from sketch2sim.optim.settings import SettingsError, load_settings
+
+    try:
+        load_settings(path)
+    except (SettingsError, OSError, ValueError) as error:
+        reason = " ".join(line.strip() for line in str(error).splitlines() if line.strip())
+        return f"workbook: {path} cannot be read ({type(error).__name__}: {reason}): its rows were not checked"
+    return None
 
 
 def _workbook_keys(path: Path | None) -> list[tuple[str, str]]:
-    """Every value of a key column of the workbook's tables, with where it stands. A missing
-    file, or one that the settings loader refuses, raises :class:`WorkbookUnreadable` (135.3,
-    item 4): before, it gave no key, and the line passed with no row read."""
-    if path is None or not Path(path).is_file():
-        raise WorkbookUnreadable("no workbook file" + ("" if path is None else f" at {path}"))
-    from sketch2sim.optim.settings import load_settings
+    """Every value of a key column of the workbook's tables, with where it stands."""
+    if path is None or not path.is_file():
+        return []
+    from sketch2sim.optim.settings import SettingsError, load_settings
 
     try:
-        data = load_settings(Path(path)).data
-    except Exception as error:  # noqa: BLE001 - any refusal is named in the line
-        reason = " ".join(line.strip() for line in str(error).splitlines() if line.strip())
-        raise WorkbookUnreadable(f"the settings loader refuses {Path(path).name} ({type(error).__name__}: {reason})") from None
+        data = load_settings(path).data
+    except (SettingsError, OSError, ValueError):  # C0 refuses it: the search never ran on it
+        return []
     found: list[tuple[str, str]] = []
 
     def walk(node: Any, where: str) -> None:
@@ -2595,7 +2590,7 @@ def check(
         except FileNotFoundError as error:
             missing = Path(error.filename).name if error.filename else str(error)
             status, details = FAIL, [f"{missing} is missing"]
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
             status, details = FAIL, [f"cannot be checked: {type(error).__name__}: {error}"]
         items.append({"item": number, "name": NAMES[number], "status": status, "details": details})
     if chain_run is None:
@@ -2614,7 +2609,7 @@ def check(
             links = chain_links(folder, chain, git, git_bytes)
             info = chain_info(chain)
             audits = audit_hashes(folder, chain, git)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
             links = [_link("chain", "the chain run folder", [f"cannot be checked: {type(error).__name__}: {error}"])]
     return {
         "format": FORMAT,
