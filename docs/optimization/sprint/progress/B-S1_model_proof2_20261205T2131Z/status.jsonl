@@ -1,0 +1,3 @@
+{"stage": "checks", "start": "2026-12-05T21:31:10.083092Z", "end": "2026-12-05T21:31:11.197615Z", "exit_code": 0, "deadline_s": 300.0, "timed_out": false, "run_id": null, "mode": "run", "child_started": true, "loader_exit": 0}
+{"stage": "fork", "start": "2026-12-05T21:31:11.955460Z", "end": "2026-12-05T21:37:19.433513Z", "exit_code": 0, "deadline_s": 6000.0, "timed_out": false, "run_id": null, "mode": "run", "child_started": true}
+{"stage": "audit", "start": "2026-12-05T21:37:19.566718Z", "end": "2026-12-05T21:37:32.229107Z", "exit_code": 0, "deadline_s": 900.0, "timed_out": false, "run_id": null, "mode": "run", "child_started": true}
