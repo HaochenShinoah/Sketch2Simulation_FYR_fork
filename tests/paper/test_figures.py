@@ -89,6 +89,18 @@ def test_capital_cost_is_labelled_as_a_study_estimate(four_runs, tmp_path):
         assert "plant cost" not in text.lower()
 
 
+def test_the_front_is_named_an_epsilon_front(four_runs, tmp_path):
+    """Amendment 157, 157.4, item 5 (``STRUCTURE.md``, 4.10): the delivered set is an
+    epsilon-front, and the front's title and legend say so."""
+    runs, folders = four_runs
+    out = tmp_path / "figures"
+    assert fg.main([str(folders[0]), "--out", str(out), "--formats", "svg"]) == 0
+    text = (out / "front_cs_engine_1.svg").read_text(encoding="utf-8")
+    n = lr.load_run(folders[0]).facts["front_points"]
+    assert f"Epsilon-front of cs_engine_1: {n} points" in text and "epsilon-front (F1)" in text
+    assert "verified front" not in text.lower()
+
+
 def test_the_capex_bars_add_up_to_the_points_capex_and_mark_flagged_units(four_runs, tmp_path):
     runs, folders = four_runs
     t = lr.load_run(folders[0])

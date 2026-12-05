@@ -154,6 +154,7 @@ def write_run(
     live: bool = True,
     natural_crash: str | None = None,
     frame_named: str | None = None,
+    front_counts: str | None = None,
 ) -> Path:
     """Write one stand-in run folder ``root/name`` and return it.
 
@@ -166,7 +167,11 @@ def write_run(
     ``live`` False writes the tries of a fake caller (``live`` false);
     ``natural_crash`` adds a crash trigger before the drill's (a crash that HYSYS
     suffered by itself), decided with that source (``llm`` or ``fallback``) or ended by
-    an ``a4_error`` or a ``not_asked`` (amendment 155, 155.3, item 4)."""
+    an ``a4_error`` or a ``not_asked`` (amendment 155, 155.3, item 4). ``front_counts``
+    ``summary`` writes ``front.counts`` into the summary (the counts that the stand-in's
+    front holds by construction), ``error`` a count that failed; by default the summary
+    has no ``counts``, as before the build of amendment 157, 157.3. The summary's
+    ``front_size`` differs from the number of delivered points (157.1, item 5)."""
     folder = root / name
     search_id = hashlib.sha256(f"{name}|{arm}|{seed}".encode()).hexdigest()[:16]
     search = folder / "search" / search_id
@@ -329,7 +334,34 @@ def write_run(
         )
 
     # F1's front and F2's tables
+    known_counts = None
     if front_ids:
+        # amendment 157 (157.4): each point's within_epsilon and search.json's epsilon. By construction the
+        # point of the largest OpEx lies outside epsilon in an objective (its second OpEx is 1.001 times the
+        # first, and epsilon lies between that difference and the next), and the point of the smallest OpEx is
+        # marked outside in purity only (made up); the summary's counts, when asked, say the same
+        opex = {s: next(r for r in rows if r["eval_id"] == s)["metrics"]["opex_MUSD_y"] for s in front_ids}
+        ranked = sorted(front_ids, key=lambda s: opex[s])
+        two = len(ranked) > 1
+        eps_opex = 0.0005 * (opex[ranked[-1]] + opex[ranked[-2]]) if two else 1.0
+        outside = {ranked[-1], ranked[0]} if two else set()
+        _json(
+            search / "search.json",
+            {
+                "search_id": search_id,
+                "epsilon": {"capex_MUSD": 0.01, "opex_MUSD_y": eps_opex, "co2e_kg_t": 0.5, "energy_GJ_t": 0.05, "purity": 1e-4},
+            },
+        )
+        known_counts = {
+            "outside_epsilon_points": len(outside),
+            "outside_epsilon_objective_points": 1 if two else 0,
+            "within_epsilon_unknown_points": 0,
+            "strict_front_points": len(front_ids),
+            "distinct_designs": len(front_ids),
+            "resolved_subjects": len(front_ids),
+            "resolved_not_delivered": 0,
+            "not_delivered_by_disposition": {},
+        }
         points_out = []
         for subject in front_ids:
             row = next(r for r in rows if r["eval_id"] == subject)
@@ -342,7 +374,12 @@ def write_run(
                     "metrics_search": row["metrics"],
                     "metrics_verified": check["metrics"],
                     "verified": True,
-                    "verification": {"re_solved_from": "base.hsc", "tolerances": "reporting"},
+                    "verification": {
+                        "re_solved_from": "base.hsc",
+                        "tolerances": "reporting",
+                        "within_epsilon": subject not in outside,
+                        "max_diff_over_range": {},
+                    },
                     "slacks_verified": {},
                     "at_limit": [],
                     "scale_factor": 1.0,
@@ -405,8 +442,17 @@ def write_run(
         "sizing_failed": 1,
         "sizing_failed_share": 1 / len(origins),
         "final_hv": curve[-1][1] if curve else None,
-        "front_size": len(front_ids),
-        "front": {"verification": "verified", "verified_points": len(front_ids), "finished": True, "notes": []}
+        # the plain front of the search rows on their search values, another count than the delivered points
+        # (amendment 157, 157.1, item 5); made up here so that the two differ
+        "front_size": len(front_ids) + 2 if front_ids else 0,
+        "front": {
+            "verification": "verified",
+            "verified_points": len(front_ids),
+            "finished": True,
+            "notes": [],
+            **({"counts": known_counts} if front_counts == "summary" else {}),
+            **({"counts": {"error": "ValueError: made-up"}} if front_counts == "error" else {}),
+        }
         if front_ids
         else None,
         "objective_labels": {

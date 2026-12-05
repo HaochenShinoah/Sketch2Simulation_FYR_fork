@@ -40,7 +40,9 @@ def test_an_engine_run_with_the_agents_reads_into_every_table(tmp_path):
         assert point["opex_MUSD_y"] == pytest.approx(point["opex_MUSD_y_search"] * 1.001)
     assert [p["recommended"] for p in t.front].count(True) == 1
     assert [p["a3_recommended"] for p in t.front].count(True) == 1
-    assert f["verified_front_points"] == len(t.front) == f["front_size_summary"]
+    assert f["verified_front_points"] == len(t.front) == f["front_points"]
+    # the summary's front_size is the plain front of the search rows, another count (amendment 157, 157.1, item 5)
+    assert f["front_size_summary"] == len(t.front) + 2
     # the flags: edge and parallel items on every costed row, the utility fallback, the unsized row
     flags = {(x["eval_id"], x["flag"]) for x in t.flags}
     assert (1, "priced_at_curve_edge_below") in flags and (1, "priced_as_parallel_units") in flags
@@ -152,6 +154,82 @@ def test_tables_are_written_outside_the_run_folder_only(tmp_path, capsys):
 def test_the_non_dominated_helper():
     points = [(1, 2, 3), (2, 1, 3), (2, 2, 3), (1, 2, 3)]
     assert lr.non_dominated(points) == [True, True, False, True]
+
+
+def test_front_counts_by_the_definitions_of_structure_4_10():
+    """Amendment 157, 157.4 (``STRUCTURE.md``, 4.10): five delivered points, one with
+    ``within_epsilon`` false in purity only, one outside epsilon in CapEx, one plainly
+    dominated, two whose ``x`` differ by one float step; and one row solved again that did
+    not converge and is not delivered. F1's dispositions are in no file: none here."""
+    eps = {"capex_MUSD": 0.1, "opex_MUSD_y": 0.1, "co2e_kg_t": 0.1, "energy_GJ_t": 0.1, "purity": 0.001}
+
+    def point(eval_id, objectives, x, within=True, search=None):
+        second = dict(zip(lr.OBJECTIVES, objectives, strict=True))
+        first = dict(zip(lr.OBJECTIVES, search or objectives, strict=True))
+        return {"eval_id": eval_id, "within_epsilon": within, "x": x, **second,
+                **{f"{k}_search": v for k, v in first.items()}}
+
+    front = [
+        point(1, (1.0, 5.0, 5.0), {"a": 0.1, "b": 1.0}, within=False),  # outside in purity only
+        point(2, (2.0, 4.0, 4.0), {"a": 0.2, "b": 1.0}, within=False, search=(1.5, 4.0, 4.0)),  # CapEx off by 0.5
+        point(3, (3.0, 3.0, 3.0), {"a": 0.3, "b": 1.0}),
+        point(4, (3.0, 3.0, 3.5), {"a": 0.4, "b": 1.0}),  # plainly dominated by point 3
+        point(5, (4.0, 2.0, 2.0), {"a": math.nextafter(0.3, 1.0), "b": 1.0}),  # point 3's design, one float step off
+    ]
+    rows = {100 + k: {"eval_id": 100 + k, "origin": "verify", "verifies": k, "converged": True} for k in range(1, 6)}
+    rows[106] = {"eval_id": 106, "origin": "verify", "verifies": 9, "converged": False}  # left at the second solve
+    rows[9] = {"eval_id": 9, "origin": "Sobol", "converged": True}
+    assert lr.front_counts(front, eps, rows) == {
+        "outside_epsilon_points": 2,
+        "outside_epsilon_objective_points": 1,
+        "within_epsilon_unknown_points": 0,
+        "strict_front_points": 4,
+        "distinct_designs": 4,
+        "resolved_subjects": 6,
+        "resolved_not_delivered": 1,
+        "not_delivered_by_disposition": None,
+    }
+    # a within_epsilon that is null is counted apart; with no ledger the two counts of the rows solved again are None
+    front[2]["within_epsilon"] = None
+    counts = lr.front_counts(front, eps)
+    assert counts["within_epsilon_unknown_points"] == 1 and counts["outside_epsilon_points"] == 2
+    assert counts["resolved_subjects"] is None and counts["resolved_not_delivered"] is None
+    assert list(counts) == list(lr.FRONT_COUNT_FIELDS)
+
+
+def test_front_counts_come_from_the_summary_else_are_computed(tmp_path):
+    """Amendment 157, 157.4, items 1 and 3: the fact ``front_counts`` is ``front.counts`` of
+    ``paper_summary.json`` when it is an object without ``error`` (source ``summary``); else it
+    is computed from ``pareto_front.json``, ``search.json`` and the ledger (source
+    ``computed``), with the same five point counts and no dispositions."""
+    given = lr.load_run(s.write_run(tmp_path, "cs_try_14", front_counts="summary")).facts
+    computed = lr.load_run(s.write_run(tmp_path, "cs_try_15")).facts
+    failed = lr.load_run(s.write_run(tmp_path, "cs_try_16", front_counts="error"))
+    assert given["front_counts_source"] == "summary" and computed["front_counts_source"] == "computed"
+    n = given["verified_front_points"]
+    assert n > 1
+    assert given["front_counts"] == {
+        "outside_epsilon_points": 2,
+        "outside_epsilon_objective_points": 1,
+        "within_epsilon_unknown_points": 0,
+        "strict_front_points": n,
+        "distinct_designs": n,
+        "resolved_subjects": n,
+        "resolved_not_delivered": 0,
+        "not_delivered_by_disposition": {},
+    }
+    five = lr.FRONT_COUNT_FIELDS[:5]
+    assert {k: computed["front_counts"][k] for k in five} == {k: given["front_counts"][k] for k in five}
+    assert computed["front_counts"]["resolved_subjects"] == n and computed["front_counts"]["resolved_not_delivered"] == 0
+    assert computed["front_counts"]["not_delivered_by_disposition"] is None
+    assert failed.facts["front_counts_source"] == "computed"
+    assert any("front.counts holds an error" in note for note in failed.notes)
+    # each delivered point keeps its within_epsilon, its x and the search values of energy and purity
+    assert all(p["within_epsilon"] in (True, False) and p["x"] for p in failed.front)
+    assert all("energy_GJ_t_search" in p and "purity_search" in p for p in failed.front)
+    # a comparison arm has no delivered front, and no counts
+    other = lr.load_run(s.write_run(tmp_path, "cs_random_2", arm="random", seed=2)).facts
+    assert other["front_counts"] is None and other["front_counts_source"] is None
 
 
 # -- the review's findings (2 Dec) ----------------------------------------------------------------

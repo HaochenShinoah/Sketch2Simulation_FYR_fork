@@ -19,8 +19,9 @@ only read; ``--out`` must lie outside them.
    the engine's exact ``hypervolume``, and compared with the run's own
    ``hv_curve.csv``; a difference is noted. A run that stopped before the longest run
    of its arm keeps its last value in the median.
-2. ``front_<run>``: the three pairwise views of the verified front (F1's
-   ``pareto_front.json``, the verified values), the other feasible converged search
+2. ``front_<run>``: the three pairwise views of the delivered epsilon-front (F1's
+   ``pareto_front.json``, the verified values; amendment 157, ``STRUCTURE.md`` 4.10),
+   the other feasible converged search
    rows in gray behind, A3's recommended point (else the front's recommended id)
    ringed and named.
 3. ``capex_by_unit_<run>_<eval_id>``: the screening CapEx of one point by unit (each
@@ -394,7 +395,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
             ax.scatter([e[a] for e in context], [e[b] for e in context], s=10, color=CONTEXT_COLOR,
                        alpha=0.55, linewidths=0, label="other feasible search rows", zorder=2)
         ax.scatter([p[a] for p in verified], [p[b] for p in verified], s=30, color=PLAIN_COLOR,
-                   edgecolors=SURFACE, linewidths=1.0, label="verified front (F1)", zorder=3)
+                   edgecolors=SURFACE, linewidths=1.0, label="epsilon-front (F1)", zorder=3)
         if chosen is not None:
             p = next(p for p in verified if p["eval_id"] == chosen)
             ax.scatter([p[a]], [p[b]], s=110, facecolors="none", edgecolors=INK, linewidths=1.0, zorder=4)
@@ -404,7 +405,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
         ax.set_ylabel(lr.OBJECTIVE_LABELS[b])
     if context:  # two sets: a legend; the front alone is named by the title
         axes[0].legend(loc="best", fontsize=7.5)
-    fig.suptitle(f"Verified front of {name}: {len(verified)} points (all objectives minimized)", color=INK, fontsize=10)
+    fig.suptitle(f"Epsilon-front of {name}: {len(verified)} points (all objectives minimized)", color=INK, fontsize=10)
     fig.tight_layout()
     output.files += _save(fig, out / stem, formats, dpi)
     output.files.append(out / f"{stem}.csv")

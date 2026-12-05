@@ -23,6 +23,7 @@ def test_an_agent_driven_run_of_record_gets_its_level_outcome_agents_and_hashes(
     assert row.agents.startswith("A1, A2, A3 from the model; A4 model at the crash")
     assert "A4 at other kinds of trigger: 1 fallback(s), 0 error(s), 0 not asked" in row.agents
     assert row.a4_not_from_model_other_crashes == "0"
+    assert row.front_counts_source == "computed" and row.front_counts["strict_front_points"] == int(row.front)
     assert row.llm_calls_sha256 == hashlib.sha256((folder / "agents" / "llm_calls.jsonl").read_bytes()).hexdigest()
     assert row.record_check_sha256 == hashlib.sha256((folder / "record_check.json").read_bytes()).hexdigest()
     assert row.record_check == "pass"
@@ -117,6 +118,12 @@ def test_one_table_per_case_and_the_command_line(tmp_path, capsys):
     written = out.read_text(encoding="utf-8")
     assert "| cs_min_1 |" in written and "| cs_random_1 |" in written
     assert "| agents that acted from the model | A4 not from the model at other crashes |" in written
+    # amendment 157, 157.4, item 4: the delivered epsilon-front and its counts, with their source under the table
+    assert (
+        "| level | epsilon-front (delivered) | outside eps (objective / any) | plain Pareto | distinct designs | "
+        "solved again / not delivered | outcome |"
+    ) in written
+    assert "cs_min_1: computed here from" in written and "cs_random_1: none" in written
     rows_json = json.loads((tmp_path / "index" / "rows.json").read_text(encoding="utf-8"))
     assert [r["folder"] for r in rows_json["rows"]] == ["cs_min_1", "cs_random_1"]
     assert ri.main([]) == 2

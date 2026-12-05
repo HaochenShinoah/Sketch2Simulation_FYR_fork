@@ -16,20 +16,34 @@ on 2 Dec 2026; nothing is imported from an unmerged branch):
 - in the search folder: E1's ledger ``evaluations.jsonl`` (A-S2's screening breakdown
   and flags in each row), the paper ledger ``paper_ledger.jsonl`` and
   ``paper_summary.json`` (``paper_log.py``), ``launcher_search.json``,
-  ``pareto_front.json`` (F1's verified front), A3's ``a3_tradeoff.json`` and A4's
-  ``a4_events.jsonl`` and ``a4_summary.json`` when present;
+  ``pareto_front.json`` (F1's delivered front, an epsilon-front), ``search.json`` (its
+  ``epsilon``), A3's ``a3_tradeoff.json`` and A4's ``a4_events.jsonl`` and
+  ``a4_summary.json`` when present;
 - the agents' folder ``agents/`` when present (B-S2's harness): ``llm_calls.jsonl`` (one
   line per try), the agent records ``<agent>_<call_id>.json``, ``summary.json`` and
   ``model_pin.json``; and ``record_check.json`` (the check command of amendment 6).
 
 The tables (lists of dicts with fixed columns): ``evaluations`` (every E1 row: phase,
 arm, seed, converged flag, feasibility, failure class, objectives, timing), ``front``
-(the points of ``pareto_front.json``), ``flags`` (one line per flag of a row: edge-priced
+(the points of ``pareto_front.json``, each with its ``within_epsilon``, its search values
+and its ``x``), ``flags`` (one line per flag of a row: edge-priced
 and parallel-unit items, ``utility_fallback``, ``feed_cost_excluded_no_price``,
 ``sizing_failed``), ``capex_items`` (the per-item screening costs of each costed row),
 ``agents`` (per agent: calls, tries, accepted try, fallbacks by reason, tokens,
 latency), ``agent_records`` and ``a4_events``; and ``facts``, the run's own values
-(commit, arm, seed, case, budget, exit, frame, which agents acted from the model).
+(commit, arm, seed, case, budget, exit, frame, the front's counts, which agents acted
+from the model).
+
+The front's counts (amendment 157, 157.4; ``STRUCTURE.md``, 4.10): the fact
+``front_counts`` holds the eight fields of ``front.counts`` (``FRONT_COUNT_FIELDS``) and
+``front_counts_source`` says where they come from: ``summary`` when the ``front.counts``
+of ``paper_summary.json`` is an object without ``error`` (A-S1's writer, 157.3); else
+``computed`` when ``pareto_front.json`` exists, counted here by ``front_counts`` from its
+points, the ``epsilon`` of ``search.json`` and the ledger's rows of origin ``verify``
+(``not_delivered_by_disposition`` is null: F1's dispositions are in no file); else both
+are null. The summary's ``front_size`` (the fact ``front_size_summary``) is another
+count, the plain front of the search rows on their search values (157.1, item 5): the
+size of the delivered front is ``front_points``.
 
 Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
 links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
@@ -66,11 +80,13 @@ from typing import Any
 __all__ = [
     "AGENTS",
     "CAPEX_LABEL",
+    "FRONT_COUNT_FIELDS",
     "LoadError",
     "OBJECTIVES",
     "OBJECTIVE_LABELS",
     "RunTables",
     "crash_trigger",
+    "front_counts",
     "item_lines",
     "live_linked",
     "load_run",
@@ -91,6 +107,7 @@ LAUNCHER_PIN = "launcher_search.json"
 HV_CURVE = "hv_curve.csv"
 FRAME_FILE = "hv_frame.json"
 FRONT_FILE = "pareto_front.json"
+SEARCH_FILE = "search.json"
 A3_FILE = "a3_tradeoff.json"
 A4_EVENTS = "a4_events.jsonl"
 A4_SUMMARY = "a4_summary.json"
@@ -166,18 +183,37 @@ EVALUATION_COLUMNS: tuple[str, ...] = (
 FRONT_COLUMNS: tuple[str, ...] = (
     "eval_id",
     "verified",
+    "within_epsilon",
     *OBJECTIVES,
     "energy_GJ_t",
     "purity",
     "capex_MUSD_search",
     "opex_MUSD_y_search",
     "co2e_kg_t_search",
+    "energy_GJ_t_search",
+    "purity_search",
     "verify_eval_id",
     "knee",
     "tac_minimal",
     "recommended",
     "a3_recommended",
+    "x",
 )
+FRONT_COUNT_FIELDS: tuple[str, ...] = (
+    "outside_epsilon_points",
+    "outside_epsilon_objective_points",
+    "within_epsilon_unknown_points",
+    "strict_front_points",
+    "distinct_designs",
+    "resolved_subjects",
+    "resolved_not_delivered",
+    "not_delivered_by_disposition",
+)
+"""The eight fields of ``front.counts`` in ``paper_summary.json``, in order (``STRUCTURE.md``,
+4.10; amendment 157)."""
+DESIGN_DIGITS = 12
+"""Two points are one design when their ``x`` values agree at this many significant digits
+(``STRUCTURE.md``, 4.10)."""
 FLAG_COLUMNS: tuple[str, ...] = ("eval_id", "origin", "flag", "subject", "detail")
 ITEM_COLUMNS: tuple[str, ...] = (
     "eval_id",
@@ -591,26 +627,121 @@ def _front(
             raise LoadError(f"{FRONT_FILE}: a point is not an object")
         verified = _mapping(point.get("metrics_verified"))
         search = _mapping(point.get("metrics_search"))
+        within = _mapping(point.get("verification")).get("within_epsilon")
         check = _verify_row(point, rows)
         out.append(
             {
                 "eval_id": point.get("eval_id"),
                 "verified": point.get("verified") is True,
+                "within_epsilon": within if isinstance(within, bool) else None,
                 **{k: _number(verified.get(k)) for k in OBJECTIVES},
                 "energy_GJ_t": _number(verified.get("energy_GJ_t")),
                 "purity": _number(verified.get("purity")),
                 **{f"{k}_search": _number(search.get(k)) for k in OBJECTIVES},
+                "energy_GJ_t_search": _number(search.get("energy_GJ_t")),
+                "purity_search": _number(search.get("purity")),
                 "verify_eval_id": None if check is None else check.get("eval_id"),
                 "knee": point.get("knee") is True,
                 "tac_minimal": point.get("tac_minimal") is True,
                 "recommended": point.get("eval_id") in recommended,
                 "a3_recommended": a3_choice is not None and point.get("eval_id") == a3_choice,
+                "x": dict(_mapping(point.get("x"))),
             }
         )
     unverified = [p["eval_id"] for p in out if not p["verified"]]
     if unverified:
         notes.append(f"{FRONT_FILE}: points not verified: {unverified}")
     return out
+
+
+def _design(x: Any) -> str:
+    """A design's key (``STRUCTURE.md``, 4.10): its variables, each value rounded to
+    ``DESIGN_DIGITS`` significant digits."""
+    values = {}
+    for name, value in _mapping(x).items():
+        number = _number(value)
+        values[str(name)] = value if number is None else float(f"{number:.{DESIGN_DIGITS}g}")
+    return json.dumps(values, sort_keys=True, default=str)
+
+
+def front_counts(
+    front: Sequence[Mapping[str, Any]],
+    epsilon: Mapping[str, Any] | None,
+    rows: Mapping[int, Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """The counts of the delivered front by the definitions of ``STRUCTURE.md``, 4.10
+    (amendment 157), keyed and ordered as ``FRONT_COUNT_FIELDS``, from the entries of the
+    table ``front`` (one per point of ``pareto_front.json``), the ``epsilon`` of
+    ``search.json`` and the ledger's rows (by ``eval_id``).
+
+    A point is outside epsilon when its ``within_epsilon`` is false, and unknown when it is
+    null; it is outside epsilon in an objective when, for at least one of the three
+    objectives, its verified and search values differ by more than that objective's
+    ``epsilon`` (the count is null when an objective has no ``epsilon``). A point is on the
+    strict front when no other point is at least as good in all three verified objectives
+    and better in one: two equal points both count, and a point that lacks an objective is
+    not counted. Two points are one design when their ``x`` holds the same variables with
+    values equal after rounding to 12 significant digits. The subjects solved again are
+    the rows that the ledger's rows of origin ``verify`` name in ``verifies``, each counted
+    once (both counts of them are null without the ledger); ``not_delivered_by_disposition``
+    is null, as F1's dispositions are in no file."""
+    eps = {k: _number(_mapping(epsilon).get(k)) for k in OBJECTIVES}
+
+    def off(point: Mapping[str, Any], key: str) -> bool:
+        second, first, limit = _number(point.get(key)), _number(point.get(f"{key}_search")), eps[key]
+        return second is not None and first is not None and limit is not None and abs(second - first) > limit
+
+    objective_points = (
+        None if any(v is None for v in eps.values())
+        else sum(1 for p in front if any(off(p, k) for k in OBJECTIVES))
+    )
+    complete = [[_number(p.get(k)) for k in OBJECTIVES] for p in front]
+    complete = [v for v in complete if all(x is not None for x in v)]
+    resolved = not_delivered = None
+    if rows is not None:
+        subjects = {
+            r.get("verifies") for r in rows.values() if r.get("origin") == "verify" and r.get("verifies") is not None
+        }
+        resolved = len(subjects)
+        not_delivered = len(subjects - {p.get("eval_id") for p in front})
+    return {
+        "outside_epsilon_points": sum(1 for p in front if p.get("within_epsilon") is False),
+        "outside_epsilon_objective_points": objective_points,
+        "within_epsilon_unknown_points": sum(1 for p in front if p.get("within_epsilon") is None),
+        "strict_front_points": sum(non_dominated(complete)),
+        "distinct_designs": len({_design(p.get("x")) for p in front}),
+        "resolved_subjects": resolved,
+        "resolved_not_delivered": not_delivered,
+        "not_delivered_by_disposition": None,
+    }
+
+
+def _counts_of(
+    summary: Mapping[str, Any],
+    front: Sequence[Mapping[str, Any]],
+    delivered: bool,
+    search: Path | None,
+    rows: Mapping[int, Mapping[str, Any]],
+    notes: list[str],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """``(front_counts, its source)`` (amendment 157, 157.4, item 3): ``front.counts`` of
+    ``paper_summary.json`` when it is an object without ``error`` (``summary``); else, when
+    ``pareto_front.json`` exists, the counts of ``front_counts`` (``computed``); else
+    ``(None, None)``. Runs before A-S1's build of 157.3 have no ``counts``."""
+    given = _mapping(summary.get("front")).get("counts")
+    if isinstance(given, Mapping) and "error" not in given:
+        return dict(given), "summary"
+    if isinstance(given, Mapping):
+        notes.append(f"{PAPER_SUMMARY}: front.counts holds an error ({given.get('error')}); the counts are computed here")
+    if not delivered or search is None:
+        return None, None
+    epsilon = _mapping(_optional_json(search / SEARCH_FILE)).get("epsilon")
+    epsilon = epsilon if isinstance(epsilon, Mapping) else None
+    if epsilon is None or any(_number(epsilon.get(k)) is None for k in OBJECTIVES):
+        notes.append(
+            f"{SEARCH_FILE}: no epsilon for each objective; the points outside epsilon in an objective are not counted"
+        )
+    return front_counts(front, epsilon, rows), "computed"
 
 
 # -- the agents --------------------------------------------------------------------------------------------
@@ -979,7 +1110,9 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     a3_choice = None
     if a3 is not None:  # B-S2's write_tradeoff: the answer holds the choice
         a3_choice = _mapping(a3.get("answer")).get("recommended_eval_id")
-    tables.front = _front(_optional_json(search / FRONT_FILE) if search else None, rows, a3_choice, notes)
+    front_data = _optional_json(search / FRONT_FILE) if search else None
+    tables.front = _front(front_data, rows, a3_choice, notes)
+    counts, counts_source = _counts_of(summary, tables.front, front_data is not None, search, rows, notes)
 
     agents, records, tries = _agent_rows(folder, notes)
     tables.agents, tables.agent_records = agents, records
@@ -1052,6 +1185,8 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "front_verification": _mapping(summary.get("front")).get("verification"),
         "front_points": len(tables.front),
         "verified_front_points": sum(1 for p in tables.front if p["verified"]),
+        "front_counts": counts,
+        "front_counts_source": counts_source,
         "flag_counts": dict(flag_counts),
         "flagged_rows": flagged_rows,
         "sizing_failed": sum(1 for e in search_rows if e["failure_class"] == SIZING_FAILED),
