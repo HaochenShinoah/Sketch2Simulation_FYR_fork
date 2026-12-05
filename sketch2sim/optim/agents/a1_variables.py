@@ -14,6 +14,14 @@ closed menu (amendment 6, decision 11).
   skeleton holds (``opposed_by: []``) stays held. Before any call each slot's handle
   must be one that E1 writes (``evaluator.write_kind``) and whose write the registry of
   verified COM members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
+- **The candidate list** (amendment 159, 159.2, item 1 (a)): the slots that the model is
+  shown and whose answers the check reads. A slot whose base value lies on the edge of the
+  range that the check enforces for its kind, or beyond it, is left out: no bounds can
+  contain its base value strictly and pass the check, so no try could repair a choice of it.
+  Such a slot is not in ``a1_input.json``, the prompt, the schema's ids, the retrieval's
+  queries or the file built from the answer, so the search leaves its base value as the base
+  case has it; ``A1Result.not_offered`` names it with the reason (:func:`not_offered_reason`,
+  the check's own rule). A base whose every candidate is left out is ``A1InputError``.
 - **What A1 reads** of the base folder (``STRUCTURE.md`` 4.8): ``plain_base.json``,
   ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` and its
   ``columns`` (D0's stage count of the column, a held structural entry; on a bench base
@@ -35,14 +43,18 @@ closed menu (amendment 6, decision 11).
 - **The answer**, per variable: ``keep``, ``lower``, ``upper``, ``class`` (``heuristic``
   or ``guess``, never ``hard``), ``handbook_row``, ``justification``, ``confidence``,
   ``opposed_by``; per structural entry whole-number ``lower`` and ``upper``.
-- **The checks in code**: every slot answered once; ``lower < base < upper``; physical
+- **The checks in code**: every offered slot answered once; ``lower < base < upper``; physical
   sides (a pressure, flow, volume or ratio above 0; a split fraction inside (0, 1); a
   temperature above absolute zero); a held variable not kept; a kept one opposed by
   objective or outcome-constraint ids; a named handbook row that exists, fits the slot
   (unit kind, slot, unit) and contains the bounds; at least one variable kept; then the
   built file through ``parse_variables``, ``check_ready_for_search``, ``check_bounds``,
-  ``write_kind`` and the registry, with the skeleton's constraints unchanged.
-- **The fallback** (labelled, ``provenance: default:a1_fallback``): per slot the range of a
+  ``write_kind`` and the registry, with the skeleton's constraints unchanged. The problems of
+  a rejected try end with one line per variable that they name, saying that leaving it out of
+  the search (keep false) is allowed (``LEAVE_OUT_LINE``; 159.2, item 1 (b)); the system
+  prompt says the same in one sentence (``LEAVE_OUT_RULE``; item 1 (c)).
+- **The fallback** (labelled, ``provenance: default:a1_fallback``), on every slot, offered or
+  not, as before amendment 159 (159.2, item 3): per slot the range of a
   handbook row of the slot's own quantity that holds the base value strictly inside it
   and passes the physical checks; else the slot is held at its base value (amendment 18,
   K8: no span is invented around a base value); a structural entry is held with the
@@ -181,6 +193,25 @@ CLASSES = ("heuristic", "guess")
 
 RATIO_SCALE = ("pressure", "flow", "volume", "feed_ratio")
 """Quantities that are positive on a ratio scale: bounds above 0."""
+
+NOT_OFFERED_REASON = (
+    "not offered: its base value lies on the edge of the range that the check enforces for a "
+    "{quantity}, or beyond it, so no bounds can contain it strictly and pass the check; it keeps "
+    "its base value"
+)
+"""Why the candidate list leaves a slot out (amendment 159, 159.2, item 1 (a); :func:`not_offered_reason`)."""
+LEAVE_OUT_LINE = (
+    "{id}: leaving {id} out of the search is allowed: answer it with keep false, and it stays at "
+    "its base value; its bounds must still contain the base value strictly and pass the other checks"
+)
+"""The line that the message after a rejected try holds once for each rejected variable
+(amendment 159, 159.2, item 1 (b); :func:`leave_out_lines`)."""
+LEAVE_OUT_RULE = (
+    "Leaving a variable out of the search is allowed: answer it with keep false, and it stays at "
+    "its base value."
+)
+"""The one general sentence of A1's instruction text that says the same (159.2, item 1 (c)). The
+reason, the line and the sentence name no case, no unit's tag and no number (rule 21)."""
 
 REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
     # E1's write (evaluator.Evaluator._write) -> the registry entry it needs:
@@ -849,7 +880,7 @@ For each variable in "variables" give:
 For each entry in "structural" (an integer held during this search) give whole-number lower and upper with lower < base_value < upper.
 A variable may carry base_origin (who set the base value when the base case was built: the user's sheet, a default row, a rule or an agent) and context. A reactor bed's variable is its volume in m3, written as the tube length (volume divided by the bed's flow area in context); its context also gives the void fraction.
 
-Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it.
+Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it. {LEAVE_OUT_RULE}
 Use each id exactly once. Answer with one JSON object that follows the schema."""
 
 
@@ -952,6 +983,74 @@ def _physical_problems(slot: Slot, lower: float, upper: float) -> list[str]:
     return problems
 
 
+def not_offered_reason(slot: Slot) -> str | None:
+    """Why the candidate list does not offer ``slot``, or None when it does (amendment 159,
+    159.2, item 1 (a)). A slot is left out when its base value lies on the edge of the range
+    that the check enforces for its kind, or beyond it: no bounds can then contain the base
+    value strictly and pass the check, so no try could repair a choice of it. The test is the
+    check's own :func:`_physical_problems` on the tightest bounds, the two numbers next to the
+    base value: each of its rules bounds the lower from below or the upper from above, so when
+    the tightest bounds fail every wider pair fails too. A base value that is not a finite
+    number is left out as well, since no bounds contain it strictly. A structural entry, held
+    during the search, is never left out here."""
+    if slot.structural:
+        return None
+    base = float(slot.base_value)
+    if math.isfinite(base) and not _physical_problems(
+        slot, math.nextafter(base, -math.inf), math.nextafter(base, math.inf)
+    ):
+        return None
+    return NOT_OFFERED_REASON.format(quantity=slot.quantity)
+
+
+def offered_slots(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
+    """The candidate list that A1 shows the model, and the texts ``"<id>: <reason>"`` of the
+    slots that it leaves out (:func:`not_offered_reason`), each in the slots' order."""
+    offered: list[Slot] = []
+    left_out: list[str] = []
+    for slot in slots:
+        reason = not_offered_reason(slot)
+        if reason is None:
+            offered.append(slot)
+        else:
+            left_out.append(f"{slot.id}: {reason}")
+    return offered, tuple(left_out)
+
+
+def candidate_list(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
+    """:func:`offered_slots`, refused with ``A1InputError`` when no variable slot is offered."""
+    offered, left_out = offered_slots(slots)
+    if not any(not s.structural for s in offered):
+        raise A1InputError("no candidate slot is offered: " + "; ".join(left_out))
+    return offered, left_out
+
+
+NO_ANSWER = "no answer for "
+"""The start of the check's problem that lists the variables with no answer."""
+
+
+def _rejects(problem: str, variable_id: str) -> bool:
+    """Whether ``problem`` is about the variable: it starts with the id (``"<id>: ..."``,
+    ``"<id> is ..."``), or it lists the id after :data:`NO_ANSWER`. An id named later in a
+    problem of another variable (an ``opposed_by`` entry, say) is not that variable's."""
+    if problem.startswith((f"{variable_id}: ", f"{variable_id} ")):
+        return True
+    if problem.startswith(NO_ANSWER):
+        return variable_id in [part.strip() for part in problem[len(NO_ANSWER):].split(",")]
+    return False
+
+
+def leave_out_lines(problems: Sequence[str], slots: Sequence[Slot]) -> list[str]:
+    """For each variable of ``slots`` that a problem is about (:func:`_rejects`), in the slots'
+    order, the line that leaving it out of the search is allowed (amendment 159, 159.2, item 1
+    (b)). A structural entry gets none; the problems themselves are not changed."""
+    return [
+        LEAVE_OUT_LINE.format(id=slot.id)
+        for slot in slots
+        if not slot.structural and any(_rejects(problem, slot.id) for problem in problems)
+    ]
+
+
 def _entry_for(slot: Slot, lower: float, upper: float, *, keep: bool, klass: str, confidence: float,
                justification: str, opposed_by: Sequence[str], provenance: str) -> dict[str, Any]:
     base = {k: v for k, v in slot.entry.items()
@@ -1031,7 +1130,7 @@ def check_answer(
         problems.append(f"{v} is answered more than once")
     missing = [v for v in wanted if v not in ids]
     if missing:
-        problems.append(f"no answer for {', '.join(missing)}")
+        problems.append(f"{NO_ANSWER}{', '.join(missing)}")
     entries: dict[str, dict[str, Any]] = {}
     for item in given:
         slot = by_id.get(item.get("id"))
@@ -1106,7 +1205,7 @@ def check_answer(
             problems.append(f"{slot.id}: whole-number bounds with 1 <= lower < {slot.base_value:g} < upper")
         structural_entries[slot.id] = _structural_entry(slot, int(lower), int(upper))
     if problems:
-        return None, problems
+        return None, [*problems, *leave_out_lines(problems, slots)]
     data = {
         "variables": [entries[s.id] for s in slots if not s.structural],
         "structural_tier": [structural_entries[s.id] for s in slots if s.structural],
@@ -1114,7 +1213,7 @@ def check_answer(
     }
     problems = check_file(data, inputs, registry)
     if problems:
-        return None, problems
+        return None, [*problems, *leave_out_lines(problems, slots)]
     return data, []
 
 
@@ -1240,6 +1339,7 @@ class A1Result:
     no_slot: tuple[str, ...] = ()
     held_by_fallback: tuple[str, ...] = ()
     fallback_problems: tuple[str, ...] = ()
+    not_offered: tuple[str, ...] = ()  # "<id>: <reason>" of each slot left out of the candidate list
 
 
 def propose(
@@ -1254,7 +1354,11 @@ def propose(
     """One A1 call: the slots, ``a1_input.json``, the model's answer checked in code, or
     the labelled fallback. Refuses a second call into a folder that holds
     ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file). With
-    A1's cards on (``ctx.cards`` names ``a1``), the call is :func:`card_call`'s."""
+    A1's cards on (``ctx.cards`` names ``a1``), the call is :func:`card_call`'s.
+
+    The model is shown the candidate list of :func:`offered_slots`, and its answer is checked
+    against it; the fallback reads every slot, as before (amendment 159, 159.2, items 1 and
+    3). A base whose every candidate is left out is refused before any call."""
     rows = tuple(load_handbook() if handbook is None else handbook)
     registry = registry or load_registry()
     if inputs.skeleton is None:
@@ -1263,18 +1367,19 @@ def propose(
         slots, no_slot = a1_slots.slots_for(inputs, reader, registry)
     else:
         slots, no_slot = skeleton_slots(inputs, reader, registry), ()
+    offered, not_offered = candidate_list(slots)
     log_dir = Path(ctx.log_dir)
     input_path = log_dir / INPUT_FILE
     if input_path.exists():
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
-    data = build_input(inputs, slots, rows, answers)
+    data = build_input(inputs, offered, rows, answers)
     for forbidden in DROPPED_FROM_SKELETON:  # before any retrieval: a refused input asks none
         if _has_key(data, forbidden):
             raise A1InputError(f"the prompt input holds the key {forbidden!r}")
     if cards_on(ctx, CARD_SWITCH):
-        call = card_call(ctx, inputs, slots, rows, data)
+        call = card_call(ctx, inputs, offered, rows, data)
     else:
-        call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(slots))
+        call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(offered))
     data = call.data  # the two card keys, only when on (none of them is refused)
     log_dir.mkdir(parents=True, exist_ok=True)
     input_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -1282,7 +1387,7 @@ def propose(
     fallback_problems: list[str] = []
 
     def fallback(reason: str) -> dict[str, Any]:
-        file, held = fallback_file(inputs, slots, rows, registry)
+        file, held = fallback_file(inputs, slots, rows, registry)  # every slot, as before (159.2, item 3)
         held_by_fallback.extend(held)
         fallback_problems.extend(check_file(file, inputs, registry))
         return file
@@ -1294,7 +1399,7 @@ def propose(
         user_prompt=call.user_prompt,
         schema=call.schema,
         schema_name=SCHEMA_NAME,
-        validate=lambda answer: check_answer(answer, inputs, slots, rows, registry),
+        validate=lambda answer: check_answer(answer, inputs, offered, rows, registry),
         fallback=fallback,
         retrievals=call.retrievals,
     )
@@ -1304,6 +1409,7 @@ def propose(
         no_slot=tuple(no_slot),
         held_by_fallback=tuple(held_by_fallback),
         fallback_problems=tuple(fallback_problems),
+        not_offered=not_offered,
     )
 
 
@@ -1337,19 +1443,26 @@ __all__ = [
     "HANDBOOK_CSV",
     "HandbookRow",
     "INPUT_FILE",
+    "LEAVE_OUT_LINE",
+    "LEAVE_OUT_RULE",
+    "NOT_OFFERED_REASON",
     "REGISTRY_USE",
     "SYSTEM_PROMPT",
     "Slot",
     "build_input",
     "build_schema",
     "build_user_prompt",
+    "candidate_list",
     "card_call",
     "check_answer",
     "check_file",
     "fallback_file",
     "held_bounds",
+    "leave_out_lines",
     "load_base_inputs",
     "load_handbook",
+    "not_offered_reason",
+    "offered_slots",
     "operations_of",
     "propose",
     "skeleton_slots",
