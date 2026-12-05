@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 10 (items 1–9 done; 6 hints so far) · 2026-12-05 20:24:25 +00:00
+State: Reading 3 · commit 61ca97de · on item 11 (items 1–10 done; 7 hints so far) · 2026-12-05 20:25:44 +00:00
 
 # Prompt reading, machine C
 
@@ -801,6 +801,26 @@ Looked at, not counted:
 - PFR-SEGMENTS, PFR-SEGMENTS-MAX, STEP-RELEASE-S, RECYCLE-SENSITIVITY, RECYCLE-CAP-MIN (10), RECYCLE-CAP-MAX (50), RECYCLE-CAP-DEFAULT (30), RECYCLE-SEED-FRACTION (0.01), RECYCLE-PASS-S (10 s) and RECYCLE-PASS-MARGIN (3) are run limits or simulator defaults.
 
 Verdict: no hint found
+
+### Reading 3, item 10. sketch2sim\optim\agents\handbook_heuristics.csv (unchanged since the last reading)
+
+Last commit that changed it: fd2a1dd3
+
+Read whole: the header and 27 rows. The model sees row_id, unit_kind, slot, quantity, unit, low, high and typical (HandbookRow.as_prompt, a1_variables.py lines 285–297), not source, locator or marker.
+
+Hint 10.1 (general citation that lands on cs4's value; low weight)
+- Row: `TW-05,column,top_pressure,pressure_drop_per_tray,kPa,,,0.7,Turton et al. (2012) Analysis Synthesis and Design of Chemical Processes 4th ed. (adapted from Walas 1988),Table 11.14 rule 3 (0.007 bar); PDF p. 388,DEFAULT`
+- Why: the handbook's single typical value is exactly cs4's column as recalled: about 0.3 bar from the top (about 2.5 bar) to the bottom (about 2.8 bar) of T-101 over 42 trays, 0.0071 bar a tray. As one fixed value it fits a moderate-pressure sieve-tray column like T-101 better than a vacuum column or a packed column, which would need a lower value. The weight is low: cs4 was itself designed with this handbook rule, and every design made with the same handbook lands on it too.
+- General wording: give the drop a tray as a range by service, for example low 0.3 and high 1.0 kPa ("lower under vacuum or with packing"), with the handbook's 0.7 kPa as typical.
+
+Looked at, not counted:
+- HX-07 (cooling water in at 30 °C), UT-02 and UT-04 (steam at 10 barg, 186 °C, and at 41.3 barg, 252 °C) land on cs4's utilities (cooling water from 30 °C; medium-pressure steam on the column feed heater and reboiler; high-pressure steam on E-101), but 30 °C lies inside the file's own supply range (UT-05, 27 to 32 °C) and the steam rows list all four standard levels, with no choice among them. With HX-04 (10 K approach) they give a cooler outlet of 40 °C, not cs4's 38 °C.
+- UT-10 (fused-salt heating up to 600 °C) has the number of cs4's reactor feed temperature (H-101's outlet, 600 °C), but it is the limit of another heating medium. The same handbook rule names direct firing for higher temperatures and the file has no row for it, so a heater whose outlet lies above 400 °C meets only this 600 °C limit; since A1 must keep a base value strictly inside its bounds, the row does not push a bound onto 600 °C. Noted, not counted.
+- HX-01, HX-02 (20 to 62 kPa) and HX-03 (10 kPa, boiling, for a heater) are the handbook's rule 5 as written; cs4's exchangers lie inside the range but the range is the handbook's whole span.
+- TW-02 (reflux 1.2 to 1.5 times the minimum), TW-03 (twice the minimum stages) and TW-04 (10 % more trays) are relative rules that give each drawing its own value. TW-01 (condensing at 38 to 50 °C with cooling water) does not land on cs4 (benzene condenses at about 112 °C at 2.5 bar). TW-06 (tray efficiency 0.6 to 0.9) is general and does not land (cs4's 42 trays suggest about 0.5 to 0.6).
+- VL-01, CP-01, CP-02 (ratio 4 a stage; cs4's C-101 is about 1.07), HX-04, HX-05, HX-08, HX-09, UT-01, UT-03, UT-05 to UT-09 are general values or ranges that do not land on a cs4 design value.
+
+Verdict: 1 hint
 
 ### Reading 3: Not read
 
