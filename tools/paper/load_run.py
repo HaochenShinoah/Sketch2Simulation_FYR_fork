@@ -50,14 +50,20 @@ no delivery in the last invocation (``front`` null, ``front.counts`` null,
 ``front.verification`` null, the status ``search_incomplete``) a ``pareto_front.json``
 in the folder may be older; where the summary is in no known form (not an object, no
 key ``front``, a ``front`` or ``front.counts`` of another type, no status) the run does
-not vouch for that file either. In both cases no point of that file is shown or counted
-(the table ``front`` is empty, so the index cell, the front figure and the reprice
-report show none), and one line, the fact ``front_not_shown`` (also a note), says that
-it stands in the folder and why (amendment 165, 165.6; ``front_not_shown_points`` is
-its number of points); ``front_counts_reason`` gives the reason in each case. The summary's ``front_size`` (the fact ``front_size_summary``) is another
-count, the plain front of the search rows on their search values (157.1, item 5): the
-size of the delivered front is ``front_points``, and a note says when the summary's
-``front.verified_points`` differs from it (162.3, item 4).
+not vouch for that file either. In both cases that file is not read (the source is
+decided before it is parsed, amendment 169, 169.3, item 2 (a)), no point of it is shown
+or counted (the table ``front`` is empty, so the index cell, the front figure and the
+reprice report show none, and no note of its points is written), A3's choice, the fact
+``a3_recommended_eval_id``, is ``-`` (169.3, item 2 (e)), and one line, the fact
+``front_not_shown`` (also a note), says that the file stands in the folder and why
+(amendment 165, 165.6); ``front_counts_reason`` gives the reason in each case. A
+``pareto_front.json`` that is read and is not an object is refused (``LoadError``). The
+summary's ``front_size`` (the fact ``front_size_summary``) is another count, the plain
+front of the search rows on their search values (157.1, item 5): the size of the
+delivered front is ``front_points``, and a note says when the summary's
+``front.verified_points`` differs from it (162.3, item 4; only where the file is read). A
+note says when ``paper_summary.json`` holds a ``run_id`` other than that of the last
+invocation (169.3, item 2 (d): the launcher writes no new summary at an error exit).
 
 Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
 links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
@@ -778,36 +784,32 @@ def _no_delivery(summary_file: Any, block: Any) -> tuple[bool, str]:
     return False, f"front.verification is {status!r}, no status"
 
 
-def _counts_of(
-    summary_file: Any,
-    has_summary: bool,
-    front: Sequence[Mapping[str, Any]],
-    delivered: bool,
-    search: Path | None,
-    rows: Sequence[Mapping[str, Any]] | None,
-    base_case_id: Any,
-    notes: list[str],
-) -> tuple[dict[str, Any] | None, str, str | None]:
-    """``(front_counts, its source, why)`` by amendment 162, 162.3, item 2 (157.4, item 3
-    changed). ``summary``: the ``front.counts`` of ``paper_summary.json`` is an object without
-    ``error``. ``computed``: counted here by ``front_counts``, only when ``pareto_front.json``
-    exists and there is no summary, or ``front.counts`` holds ``error``, or ``front`` holds a
-    status other than ``search_incomplete`` in ``verification`` and no key ``counts`` (a run
-    from a build before 157.3). ``none`` in every other case: then the summary says that F1
-    wrote no delivery in the last invocation (``front`` null, ``front.counts`` null,
-    ``front.verification`` null, or the status ``search_incomplete``), and a
-    ``pareto_front.json`` in the folder may be older; or the summary is in no known form
-    (``_no_delivery``). ``load_run`` then shows no point of such a file, and one line says
-    that it stands in the folder and why (amendment 165, 165.6, item 2).
+def _source_of(
+    summary_file: Any, has_summary: bool, delivered: bool, search: Path | None
+) -> tuple[str, dict[str, Any] | None, str | None, str | None]:
+    """``(source, counts, why, note)`` of the front's counts by amendment 162, 162.3, item 2
+    (157.4, item 3 changed), decided from the summary and from whether ``pareto_front.json``
+    exists, before that file is parsed (amendment 169, 169.3, item 2 (a)). ``summary``: the
+    ``front.counts`` of ``paper_summary.json`` is an object without ``error`` (``counts`` is
+    that object). ``computed``: ``pareto_front.json`` exists and there is no summary, or
+    ``front.counts`` holds ``error``, or ``front`` holds a status other than
+    ``search_incomplete`` in ``verification`` and no key ``counts`` (a run from a build before
+    157.3). ``none`` in every other case: the summary says that F1 wrote no delivery in the
+    last invocation (``front`` null, ``front.counts`` null, ``front.verification`` null, or
+    the status ``search_incomplete``), and a ``pareto_front.json`` in the folder may be
+    older; or the summary is in no known form (``_no_delivery``); or there is no file to
+    count. ``load_run`` never reads a ``pareto_front.json`` of the source ``none``: it shows
+    no point of it, and one line says that it stands in the folder and why (amendment 165,
+    165.6, item 2). ``note`` is the note of a failed count of the summary, or None.
     ``summary_file`` is the parsed ``paper_summary.json`` (None when there is none, as
-    ``has_summary`` says); ``rows`` is None when the ledger file is absent."""
+    ``has_summary`` says)."""
     if search is None:  # _folders finds a search folder by its ledger
-        return None, "none", "no search folder with an E1 ledger"
+        return "none", None, "no search folder with an E1 ledger", None
     summary = summary_file if isinstance(summary_file, Mapping) else {}
     block = summary.get("front")
     given = block.get("counts") if isinstance(block, Mapping) else None
     if isinstance(given, Mapping) and "error" not in given:
-        return dict(given), "summary", None
+        return "summary", dict(given), None, None
     failed = None
     if not has_summary:
         why = f"no {PAPER_SUMMARY}"
@@ -821,15 +823,33 @@ def _counts_of(
         and block.get("verification") not in ("", "search_incomplete")
     ):
         why = f"the summary has no front.counts (a build before amendment 157, 157.3; status {block['verification']})"
-    else:  # the caller shows no point of such a file, and one line says why (amendment 165, 165.6)
+    else:  # the caller reads no such file and says why in one line (amendment 165, 165.6; 169.3, item 2)
         shown, what = _no_delivery(summary_file, block)
-        return None, "none", f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}"
+        return "none", None, f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}", None
     if not delivered:
-        if failed:
-            notes.append(f"{failed}; there is no {FRONT_FILE}, so no counts are made")
-        return None, "none", f"{why}; no {FRONT_FILE}"
-    if failed:
-        notes.append(f"{failed}; the counts are computed here")
+        note = None if failed is None else f"{failed}; there is no {FRONT_FILE}, so no counts are made"
+        return "none", None, f"{why}; no {FRONT_FILE}", note
+    return "computed", None, why, None if failed is None else f"{failed}; the counts are computed here"
+
+
+def _count(
+    decided: tuple[str, dict[str, Any] | None, str | None, str | None],
+    front: Sequence[Mapping[str, Any]],
+    search: Path | None,
+    rows: Sequence[Mapping[str, Any]] | None,
+    base_case_id: Any,
+    notes: list[str],
+) -> tuple[dict[str, Any] | None, str, str | None]:
+    """``(front_counts, its source, why)`` from what ``_source_of`` decided: the summary's
+    counts, or (the source ``computed``) the counts of ``front_counts`` over the entries of
+    the table ``front`` with the ``epsilon`` of ``search.json`` and the ledger's rows (None
+    when the ledger file is absent), a note naming an objective without a finite
+    ``epsilon``; or none."""
+    source, given, why, note = decided
+    if note:
+        notes.append(note)
+    if source != "computed" or search is None:
+        return given, source, why
     epsilon = _mapping(_optional_json(search / SEARCH_FILE)).get("epsilon")
     epsilon = epsilon if isinstance(epsilon, Mapping) else None
     missing = [k for k in OBJECTIVES if _number(_mapping(epsilon).get(k)) is None]
@@ -1208,7 +1228,17 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     a3_choice = None
     if a3 is not None:  # B-S2's write_tradeoff: the answer holds the choice
         a3_choice = _mapping(a3.get("answer")).get("recommended_eval_id")
-    front_data = _optional_json(search / FRONT_FILE) if search else None
+    # amendment 169, 169.3, item 2 (a): the source of the counts is decided before pareto_front.json is parsed,
+    # and a file that will be hidden (the source "none") is never parsed
+    front_path = search / FRONT_FILE if search else None
+    delivered = front_path is not None and front_path.is_file()
+    decided = _source_of(summary_file, search is not None and (search / PAPER_SUMMARY).is_file(), delivered, search)
+    hidden = delivered and decided[0] == "none"
+    front_data = None
+    if delivered and not hidden:
+        front_data = _read_json(front_path)
+        if not isinstance(front_data, Mapping):
+            raise LoadError(f"{FRONT_FILE} is not an object")
     tables.front = _front(front_data, rows, a3_choice, notes)
 
     agents, records, tries = _agent_rows(folder, notes)
@@ -1244,11 +1274,9 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     base_case_id = last.get("base_case_id") or next(
         (r.get("base_case_id") for r in rows_list if r.get("base_case_id")), None
     )
-    counts, counts_source, counts_reason = _counts_of(
-        summary_file,
-        search is not None and (search / PAPER_SUMMARY).is_file(),
+    counts, counts_source, counts_reason = _count(
+        decided,
         tables.front,
-        front_data is not None,
         search,
         rows_list if search is not None and (search / E1_LEDGER).is_file() else None,
         base_case_id,
@@ -1256,30 +1284,31 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     )
     told = _mapping(summary.get("front")).get("verified_points")
     if front_data is not None and isinstance(told, int) and not isinstance(told, bool) and told != len(tables.front):
-        # amendment 162, 162.3, item 4 (c); where F1 wrote no delivery, 4.10 lets verified_points be above 0
-        if counts_source == "none" and str(counts_reason).startswith(NO_DELIVERY):
-            why_differ = (
-                f"{NO_DELIVERY}, and `STRUCTURE.md` 4.10 says that front.verified_points can then be above 0 "
-                "while no point is delivered"
-            )
-        else:
-            why_differ = "the summary may be older than the file"
+        # amendment 162, 162.3, item 4 (c): only where the file is read (the sources summary and computed), so
+        # never where it is hidden (169.3, item 2 (a) and (b))
         notes.append(
             f"{PAPER_SUMMARY}: front.verified_points is {told}, while {FRONT_FILE} holds {len(tables.front)} "
-            f"point(s) ({why_differ}; amendment 162, 162.3, item 4)"
+            f"point(s) (the summary may be older than the file; amendment 162, 162.3, item 4)"
         )
-    front_not_shown = front_not_shown_points = None
-    if counts_source == "none" and front_data is not None:
-        # amendment 165, 165.6, item 2: no point of a pareto_front.json that the run does not vouch for; its
-        # points are shown only where the counts come from the summary or may be computed from that file
+    front_not_shown = None
+    if hidden:
+        # amendment 165, 165.6, item 2: no point of a pareto_front.json that the run does not vouch for; its points
+        # are shown only where the counts come from the summary or may be computed from that file; the file is not
+        # read (169.3, item 2 (a)), so no note of its points names it (item 2 (b))
         older = "; the file may be older than that invocation" if str(counts_reason).startswith(NO_DELIVERY) else ""
-        front_not_shown_points = len(tables.front)
         front_not_shown = (
-            f"{FRONT_FILE} stands in the folder with {front_not_shown_points} point(s) and is not shown or counted: "
-            f"{counts_reason}{older} (amendment 165, 165.6)"
+            f"{FRONT_FILE} stands in the folder and is not read, shown or counted: {counts_reason}{older} "
+            "(amendment 165, 165.6; 169.3)"
         )
         notes.append(front_not_shown)
-        tables.front = []
+    said, last_id = summary.get("run_id"), last.get("run_id")
+    if said is not None and last_id is not None and said != last_id:
+        # amendment 169, 169.3, item 2 (d), RULED: an error exit of the launcher writes no new summary
+        notes.append(
+            f"{PAPER_SUMMARY} holds run_id {said}, not that of the run's last invocation ({last_id}): the launcher "
+            "writes no new summary at an error exit, so this summary may be older than that invocation "
+            "(amendment 169, 169.3, item 2 (d))"
+        )
     phases = Counter(e["phase"] for e in search_rows)
     record_check = folder / RECORD_CHECK
     llm_calls = folder / AGENTS_DIR / CALL_LOG
@@ -1322,7 +1351,6 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "front_counts_source": counts_source,
         "front_counts_reason": counts_reason,
         "front_not_shown": front_not_shown,
-        "front_not_shown_points": front_not_shown_points,
         "flag_counts": dict(flag_counts),
         "flagged_rows": flagged_rows,
         "sizing_failed": sum(1 for e in search_rows if e["failure_class"] == SIZING_FAILED),
@@ -1333,7 +1361,7 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "acted_from_model": acted,
         **a4_counts,
         "a3_source": None if a3 is None else a3.get("source"),
-        "a3_recommended_eval_id": a3_choice,
+        "a3_recommended_eval_id": "-" if hidden else a3_choice,  # amendment 169, 169.3, item 2 (e)
         "a4_summary": _optional_json(search / A4_SUMMARY) if search else None,
         "model_pin": model_pin,
         "llm_calls_sha256": sha256_file(llm_calls),

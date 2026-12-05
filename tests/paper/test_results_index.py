@@ -216,7 +216,7 @@ def test_a_front_file_that_the_run_does_not_vouch_for_is_not_shown(tmp_path):
     text = ri.markdown([row])
     assert (
         "cs_min_9: none (F1 wrote no delivery in the last invocation: front.counts is null); pareto_front.json "
-        "stands in the folder with 14 point(s) and is not shown" in text
+        "stands in the folder and is not shown (it may be older than the run's last invocation)" in text
     )
     # one line: the note of load_run is not repeated under Notes (the legend says only "it stands in the folder")
     assert text.count("pareto_front.json stands in the folder") == 1
@@ -248,3 +248,53 @@ def test_the_front_cell_legend_and_the_line_of_the_sources(tmp_path):
     assert "`(N unknown)` after the second number" in text and "`-`: no count" in text
     assert "a purity outside 0 to 1" in text and "the different designs among the delivered points" in text
     assert "there are none (amendment 162, 162.3)" in text and "that file may be older" in text
+
+
+def _summary_of(folder):
+    return next(p for p in (folder / "search").iterdir() if p.is_dir()) / "paper_summary.json"
+
+
+def test_a_front_file_that_is_a_list_stops_no_row_of_the_index(tmp_path):
+    """Amendment 169, 169.3, item 2 (a): a ``pareto_front.json`` that is a JSON list stops no
+    row of the index: hidden, it is not read; shown, its own row says that it is unreadable."""
+    hidden = s.without_delivery(s.write_run(tmp_path, "cs_min_10"))
+    shown = s.write_run(tmp_path, "cs_min_11")
+    _summary_of(shown).unlink()
+    for folder in (hidden, shown):
+        (_summary_of(folder).parent / "pareto_front.json").write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+    rows = [ri.index_row(hidden), ri.index_row(shown), ri.index_row(s.write_run(tmp_path, "cs_min_12"))]
+    assert rows[0].front == "0" and rows[0].front_counts_source == "none" and rows[0].front_not_shown
+    assert rows[1].outcome == "unreadable: pareto_front.json is not an object"
+    assert rows[2].front == "14"
+
+
+def test_a_summary_in_no_known_form_gives_a_dash_in_the_delivered_cell(tmp_path):
+    """Amendment 169, 169.3, item 2 (c): where the summary is in no known form, the number of
+    points delivered is not known: the cell is ``-``, not 0, and the legend says so; where the
+    summary shows that F1 delivered nothing, the cell is 0."""
+    folder = s.write_run(tmp_path, "cs_min_14")
+    path = _summary_of(folder)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**data, "front": "verified_front"}), encoding="utf-8")
+    row = ri.index_row(folder)
+    assert row.front == "-" and row.front_counts_source == "none"
+    assert row.front_counts_reason == "the summary is in no known form: front is not an object"
+    assert "`-` where the summary is in no known form" in ri.markdown([row])
+    assert ri.index_row(s.without_delivery(s.write_run(tmp_path, "cs_min_15"))).front == "0"
+
+
+def test_a_summary_of_an_earlier_invocation_gets_one_note_in_its_row(tmp_path):
+    """Amendment 169, 169.3, item 2 (d), RULED: an error exit of the launcher writes no new
+    summary, so where ``paper_summary.json`` holds a ``run_id`` that is not the last
+    invocation's, one note in the run's row says so."""
+    folder = s.write_run(tmp_path, "cs_min_13")
+    assert not any("run_id" in note for note in ri.index_row(folder).notes)
+    path = folder / "run_manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    first = manifest["invocations"][0]
+    resumed = {**first, "run_id": "20261202T010000Z-resume", "ended": "error exit: launcher: RuntimeError: made-up"}
+    manifest["invocations"].append(resumed)
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    named = [note for note in ri.index_row(folder).notes if "run_id" in note]
+    assert len(named) == 1 and f"run_id {first['run_id']}" in named[0]
+    assert "20261202T010000Z-resume" in named[0] and "error exit" in named[0]

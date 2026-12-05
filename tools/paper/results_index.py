@@ -118,7 +118,7 @@ class IndexRow:
     front_counts: dict[str, Any] | None = None
     front_counts_source: str = ""
     front_counts_reason: str = ""
-    front_not_shown_points: int | None = None
+    front_not_shown: str = ""
     outcome: str = ""
     agents: str = ""
     agents_on: bool = False
@@ -350,13 +350,19 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.arm = str(f.get("arm") or "")
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
-        # the number of points of pareto_front.json (amendment 162, 162.3, item 4)
-        row.front = str(f.get("front_points") or 0) if tables.front or f.get("arm") == "engine" else "-"
+        # the number of points of pareto_front.json (amendment 162, 162.3, item 4); "-" where the summary is in no
+        # known form, as the number delivered is then not known (amendment 169, 169.3, item 2 (c))
+        unknown = f.get("front_counts_source") == "none" and str(f.get("front_counts_reason") or "").startswith(
+            lr.UNKNOWN_FORM
+        )
+        row.front = (
+            "-" if unknown else str(f.get("front_points") or 0) if tables.front or f.get("arm") == "engine" else "-"
+        )
         counts = f.get("front_counts")
         row.front_counts = dict(counts) if isinstance(counts, Mapping) else None
         row.front_counts_source = str(f.get("front_counts_source") or "")
         row.front_counts_reason = str(f.get("front_counts_reason") or "")
-        row.front_not_shown_points = f.get("front_not_shown_points")
+        row.front_not_shown = str(f.get("front_not_shown") or "")
         row.outcome = _outcome(f)
         row.agents = _agents_text(f)
         row.agents_on = bool(f.get("agents_on"))
@@ -432,11 +438,11 @@ def _count_source(r: IndexRow) -> str:
     text = COUNT_SOURCES.get(r.front_counts_source, r.front_counts_source)
     if r.front_counts_reason:
         text += f" ({r.front_counts_reason})"
-    if r.front_not_shown_points is not None:  # amendment 165, 165.6, item 2
+    if r.front_not_shown:  # amendment 165, 165.6, item 2
         older = " (it may be older than the run's last invocation)" if r.front_counts_reason.startswith(
             lr.NO_DELIVERY
         ) else ""
-        text += f"; {lr.FRONT_FILE} stands in the folder with {r.front_not_shown_points} point(s) and is not shown{older}"
+        text += f"; {lr.FRONT_FILE} stands in the folder and is not shown{older}"
     disposition = (r.front_counts or {}).get("not_delivered_by_disposition")
     if isinstance(disposition, Mapping) and disposition:
         text += "; not delivered, by F1's disposition: " + ", ".join(f"{k} {v}" for k, v in disposition.items())
@@ -499,7 +505,9 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
         "Pareto set. `epsilon-front (delivered)`: the points of `pareto_front.json` that the run vouches for; "
         "where the summary shows that F1 delivered nothing in its last invocation (then that file may be older "
         "than that invocation), or is in no known form, such a file is not shown, and the line under the table "
-        "says that it stands in the folder and why (amendment 165, 165.6). `outside eps (objective / "
+        "says that it stands in the folder and why (amendment 165, 165.6). The cell is 0 where the summary shows "
+        "that F1 delivered nothing, and `-` where the summary is in no known form, as the number of points "
+        "delivered is then not known (amendment 169, 169.3). `outside eps (objective / "
         "any)`: the points whose second solve differs from their search values by more than `epsilon` in one of "
         "the three objectives / in any of the five reported metrics (`within_epsilon` false); `(N unknown)` after the "
         "second number: N points whose `within_epsilon` is null or missing (no metric was found outside its "

@@ -202,6 +202,6 @@ def test_a_front_file_that_the_run_does_not_vouch_for_draws_no_front(tmp_path, c
     printed = capsys.readouterr().out
     assert "no point of a delivered epsilon-front; no front views" in printed
     shown = [line for line in printed.splitlines() if "stands in the folder" in line]
-    assert len(shown) == 1 and "pareto_front.json stands in the folder with 14 point(s) and is not shown" in shown[0]
+    assert len(shown) == 1 and "pareto_front.json stands in the folder and is not read, shown or counted" in shown[0]
     assert not list(out.glob("front_*"))
 
