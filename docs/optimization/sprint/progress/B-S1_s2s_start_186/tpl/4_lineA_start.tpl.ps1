@@ -7,7 +7,8 @@
 # copy (186.2, item 6); the copy is the parent of the worktree's git common directory (its .venv is the stored line's
 # interpreter); the run folders lie under the worktree's runs\ (186.2, item 7); the gate looks for markers in the copy, in the
 # worktree and in machine B's main checkout. A second start of the same folder stays refused (143.2, item 4): after exit 9
-# (A-S1's line A for a person, part (12)) nothing is typed before the advising session's word.
+# (A-S1's line A for a person, part (12)) nothing is typed before the advising session's word; on that word alone,
+# 6_lineA_resume.ps1 starts the same stored line once more in the same folder (amendment 188, 188.9, item 3).
 # Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the script stops if the window holds any of the eight model or effort names of 185.3, item 6, or if the stored line's environment sets one.
 # B-S1, amendment 181, 181.3, item 11 (c): THE START OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
@@ -180,4 +181,4 @@ Say ("markers after: " + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_
 Get-Process AspenHysys -ErrorAction SilentlyContinue | ForEach-Object { Say ("AspenHysys.exe stands: id " + $_.Id) }
 $st2 = @(git -C $code status --porcelain)
 Say "git status --porcelain of $code`: $($st2.Count) lines (git exit $LASTEXITCODE); HEAD $(git -C $code rev-parse HEAD)"
-Say "STEP 6, after the launcher's exit: tell B-S1 the exit; then the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain <the chain's run name> -Folder $code"
+Say "STEP 6, after the launcher's exit: tell B-S1 the exit. On exit 9 type nothing more, not step 6 either, before the advising session's word: on that word, the resume 6_lineA_resume.ps1 (amendment 188, 188.9, item 3) or the record check. Otherwise the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain <the chain's run name> -Folder $code"

@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 
-NAMES = ("1_worktree", "2_chain", "3_lineA_dry", "4_lineA_start", "5_record_check")
+NAMES = ("1_worktree", "2_chain", "3_lineA_dry", "4_lineA_start", "5_record_check", "6_lineA_resume")
 LINE_A_DEADLINE = "1190"
 PROTECTED = ("probe11_cs4_oracle.hsc", "probe16_cs4_oracle.hsc")
 HEX64 = "[0-9a-f]{64}"

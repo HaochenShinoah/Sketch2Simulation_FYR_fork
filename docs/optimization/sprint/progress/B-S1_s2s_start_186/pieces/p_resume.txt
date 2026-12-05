@@ -1,0 +1,98 @@
+@@HEAD
+# PERSON'S SCRIPT, STEP 5b OF C:\work\s2s_start\README.txt: THE RESUME OF LINE A AFTER EXIT 9, THE SAME STORED LINE ONCE MORE
+# IN THE SAME FOLDER (amendment 188, 188.9, item 3; A-S1's line A for a person, parts (8) and (12)). Haochen starts it by hand,
+# ONLY AFTER step 5's launcher ended with exit 9 and ONLY ON THE ADVISING SESSION'S WORD, which -Word names (its amendment and
+# item, or its message and hour); B-S1 never starts it (185.4, item 6). It waits for the launcher as step 5 does. Written by
+# B-S1 on 5 Dec from 4_lineA_start.tpl.ps1 (step 5's template, whose header follows) by exact replacements (make_ps_patch.py,
+# pieces p_resume.txt); its places are filled by fill_person.py with the commit that the amendment naming the tag gives.
+# A-S1's four conditions of part (12), each checked before the line; the script stops where one fails:
+# (1) the start's ended in run_manifest.json (the second and last invocation, after the dry run's) begins "stop: F1/F2 failed:
+#     F1 stopped at the session's restart limit" (run_search.py and pareto_verification.py of the merge's build, c7d1719b), and
+#     step 5's start.txt names one launcher exit, 9; for any other end: report, and type nothing;
+# (2) no marker (the stored line's --marker gone, and none in the copy's, the worktree's or the main checkout's logs\notes_*),
+#     no AspenHysys and no pytest, chain or launcher process (step 5's gate);
+# (3) the same code folder at the commit with an empty status, the start's launcher record at the same commit and not dirty;
+#     exactly the same stored line (its SHA-256 the one that the dry run's checks.txt and step 5's start.txt name, and every
+#     check of step 5 on it again); the same run folder (the line's --run-folder); and the window's environment the stored
+#     line's own (set in this script's process, as in step 5), with sketch2sim loaded from the worktree (A-S1's (3)(e));
+# (4) the advising session's word, once: -Word names it and resume.txt keeps it; a folder resumed once (resume.out.txt there,
+#     which only the launcher's start writes, as search.out.txt for step 5) is refused, so after a second exit 9 nothing more
+#     starts here: report. A refused try writes no resume.out.txt and may be made again once its cause is gone.
+# Not in between: a record check after the start (record_check.out.txt there) stops this script; ask first.
+# The resume's two streams go to <run>_logs\resume.out.txt and resume.err.txt, its lines to resume.txt, and a refusal to
+# refused.txt, marked (resume). What the same line then does (A-S1's part (12)): it adds no search row, the drill does not run
+# again, F1 verifies only the points that have no verify row, a lost save's line is kept; 1190 min count again from its start.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 [-Folder C:\work\s2s_run_cs4] -RunName new_whole_search_rec_<stamp> -Word '<the advising session's word>'
+# The header of 4_lineA_start.tpl.ps1 follows.
+@@OLD1
+param([Parameter(Mandatory = $true)][string]$RunName, [string]$Folder = 'C:\work\s2s_run_cs4')
+@@NEW1
+param([Parameter(Mandatory = $true)][string]$RunName, [Parameter(Mandatory = $true)][string]$Word, [string]$Folder = 'C:\work\s2s_run_cs4')
+@@OLD2
+trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
+@@NEW2
+trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED (resume): $_" -Encoding UTF8 }; break }
+@@OLD3
+function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\start.txt" -Value $t -Encoding UTF8 }
+@@NEW3
+function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\resume.txt" -Value $t -Encoding UTF8 }
+@@OLD4
+if (-not (Test-Path -LiteralPath "$logs\line.json")) { throw 'no stored line' }
+if (Test-Path -LiteralPath "$logs\search.out.txt") { throw 'this folder was started once: no second start or resume (143.2, item 4)' }
+$inv = @((Get-Content -Raw -Encoding UTF8 -LiteralPath "$run\run_manifest.json" | ConvertFrom-Json).invocations)
+if ($inv.Count -ne 1 -or $inv[0].launcher.dry_run -ne $true) { throw 'run_manifest.json does not hold the dry run alone' }
+@@NEW4
+# 188.9, item 3; A-S1's part (12), condition 4: the advising session's word, named, and once
+if ($Word.Trim().Length -lt 3 -or $Word -match '[\r\n]') { throw '-Word must name the advising session''s word for this resume (its amendment and item, or its message and hour)' }
+if (Test-Path -LiteralPath "$logs\resume.out.txt") { throw 'this folder was resumed once: after a second exit 9 nothing more starts here; report (A-S1''s part (12))' }
+if (-not (Test-Path -LiteralPath "$logs\line.json")) { throw 'no stored line' }
+if (-not (Test-Path -LiteralPath "$logs\search.out.txt")) { throw 'this folder was never started: step 5 starts it, not this script' }
+if (Test-Path -LiteralPath "$logs\record_check.out.txt") { throw 'the record check ran after the start: ask the advising session before a resume' }
+$started = Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\start.txt"
+$exits = @([regex]::Matches($started, '(?m)^launcher exit (\S+) at \d\d:\d\d:\d\d UTC\s*$') | ForEach-Object { $_.Groups[1].Value })
+if ($exits.Count -ne 1 -or $exits[0] -cne '9') { throw ("step 5's start.txt names the launcher exits '" + ($exits -join ', ') + "', not one exit 9") }
+# A-S1's part (12), condition 1: the start's ended names F1's stop at the session's restart limit (c7d1719b)
+$inv = @((Get-Content -Raw -Encoding UTF8 -LiteralPath "$run\run_manifest.json" | ConvertFrom-Json).invocations)
+if ($inv.Count -ne 2 -or $inv[0].launcher.dry_run -ne $true -or $inv[1].launcher.dry_run -ne $false) { throw "run_manifest.json holds $($inv.Count) invocations, not the dry run and step 5's one start" }
+$ended = [string]$inv[1].ended
+if (-not $ended.StartsWith('stop: F1/F2 failed: F1 stopped at the session''s restart limit', [System.StringComparison]::Ordinal)) { throw "the start's ended does not name F1's stop at the session's restart limit (A-S1's part (12)): report, and type nothing; ended: $ended" }
+# A-S1's part (12), condition 3: the start ran at the commit, not dirty
+if ([string]$inv[1].launcher.code_commit -cne $build -or $inv[1].launcher.code_dirty -ne $false) { throw "the start ran at $($inv[1].launcher.code_commit), dirty $($inv[1].launcher.code_dirty), not at $build" }
+@@OLD5
+if ($checks -notmatch [regex]::Escape("line.json, sha256 $lineSha")) { throw 'the stored line differs from the one its checks name' }
+@@NEW5
+if ($checks -notmatch [regex]::Escape("line.json, sha256 $lineSha")) { throw 'the stored line differs from the one its checks name' }
+if ($started -notmatch [regex]::Escape("the stored line $lineSha")) { throw 'the stored line differs from the one that step 5 started (its start.txt)' }
+@@OLD6
+if (@($argv | Where-Object { [string]$_ -like '--cards*' }).Count -ne 0) { throw 'the stored line carries --cards; line A has none' }
+@@NEW6
+if (@($argv | Where-Object { [string]$_ -like '--cards*' }).Count -ne 0) { throw 'the stored line carries --cards; line A has none' }
+# A-S1's part (12), conditions 2 and 3: the same run folder, and the stored line's marker gone
+if ((Get-OptValue '--run-folder') -cne $run) { throw "the stored line's --run-folder $(Get-OptValue '--run-folder') is not $run" }
+$mk = Get-OptValue '--marker'
+if (Test-Path -LiteralPath $mk) { throw "the run's marker $mk stands: report (A-S1's part (12): the marker gone)" }
+@@OLD7
+Say ("== B-S1 181.3, item 11 (c): the start of the whole case's search of record $RunName from line A, from the merge commit @@C7@@ (amendment @@AMEND@@), "
+@@NEW7
+Say ("== B-S1 188.9, item 3: THE RESUME after exit 9 of the whole case's search of record $RunName, the same stored line in the same folder, from the merge commit @@C7@@ (amendment @@AMEND@@), on the advising session's word: $Word; the start's ended names F1's stop at the session's restart limit; "
+@@OLD8
+    foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
+@@NEW8
+    foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }
+    # A-S1's (3)(e): in the stored line's environment, sketch2sim loads from the worktree
+    $exe = [string]$line.exe
+    $loaded = @(& $exe -B -c "import sketch2sim; print(sketch2sim.__file__)")
+    if ($LASTEXITCODE -ne 0 -or $loaded.Count -ne 1 -or -not ([string]$loaded[0]).StartsWith("$code\sketch2sim\", [System.StringComparison]::OrdinalIgnoreCase)) { throw "in the stored line's environment sketch2sim loads from '$loaded', not from $code\sketch2sim" }
+    Say "A-S1's (3)(e): in the stored line's environment sketch2sim loads from $($loaded[0])"
+@@OLD9
+-RedirectStandardOutput "$logs\search.out.txt" -RedirectStandardError "$logs\search.err.txt"
+@@NEW9
+-RedirectStandardOutput "$logs\resume.out.txt" -RedirectStandardError "$logs\resume.err.txt"
+@@OLD10
+Get-Content -Encoding UTF8 -LiteralPath "$logs\search.out.txt", "$logs\search.err.txt" | Select-Object -Last 12 | ForEach-Object { Say "  $_" }
+@@NEW10
+Get-Content -Encoding UTF8 -LiteralPath "$logs\resume.out.txt", "$logs\resume.err.txt" | Select-Object -Last 12 | ForEach-Object { Say "  $_" }
+@@OLD11
+Say "STEP 6, after the launcher's exit: tell B-S1 the exit. On exit 9 type nothing more, not step 6 either, before the advising session's word: on that word, the resume 6_lineA_resume.ps1 (amendment 188, 188.9, item 3) or the record check. Otherwise the record check: powershell
+@@NEW11
+Say "AFTER THE RESUME: tell B-S1 the exit. On exit 9 again: report, and start nothing more in this folder (A-S1's part (12)); this script refuses a second resume. Otherwise step 6, the record check: powershell

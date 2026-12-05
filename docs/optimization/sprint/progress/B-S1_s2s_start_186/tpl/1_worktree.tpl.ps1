@@ -10,7 +10,8 @@
 # The line: git -C <copy> worktree add -q --detach <folder> <commit>.
 # Checks after: the folder's HEAD is the commit, detached, its status empty, its git common directory the copy's; the copy's
 # status is unchanged; the copy's python, with the window in the folder and PYTHONPATH the folder, loads sketch2sim from the
-# folder. Then the one step by hand: the key file into the folder (186.2, item 5 (b); A-S1's line A for a person, part (11)).
+# folder. Then the one step by hand: the copy's key file, C:\work\s2s_run\.env, into the folder (186.2, item 5 (b); amendment
+# 188, 188.3, item 4; A-S1's line A for a person, part (11)).
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\1_worktree.ps1 [-Copy C:\work\s2s_run] [-Folder C:\work\s2s_run_cs4] [-Tag test-freeze]
 param(
     [string]$Copy = 'C:\work\s2s_run',
@@ -84,4 +85,4 @@ try {
 if ($fx -ne 0 -or $f.Count -ne 1 -or $f[0] -ine "$Folder\sketch2sim") { throw "the copy's python loads sketch2sim from '$f' (exit $fx), not from $Folder\sketch2sim" }
 Write-Output "check after: $Folder at $build, detached, status empty, its git common directory the copy's; the copy's status still the one line; $py with PYTHONPATH $Folder loads sketch2sim from $($f[0])"
 if (Test-Path -LiteralPath "$Folder\.env") { Write-Output "a file $Folder\.env stands (its existence only)" }
-else { Write-Output "LAST STEP, BY HAND (186.2, item 5 (b)): copy the key file of machine B's account into $Folder\.env (the code reads it from the window's folder and from the code's own folder, never from the copy); .gitignore ignores it, so the status stays empty. Then step 2." }
+else { Write-Output "LAST STEP, BY HAND (186.2, item 5 (b); 188.3, item 4): copy $Copy\.env, the copy's key file, into $Folder\.env (sketch2sim/config.py reads the key file of the window's folder and of the loaded code's root, and the worktree is its own root, never the copy); .gitignore ignores it, so the status stays empty. Then step 2." }
