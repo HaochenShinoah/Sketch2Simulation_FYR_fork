@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 34 (items 1–20 and 22–33 done; 18 hints so far) · 2026-12-05 21:01:46 +00:00
+State: Reading 3 · commit 61ca97de · on item 35 (items 1–20 and 22–34 done; 18 hints so far) · 2026-12-05 21:02:22 +00:00
 
 # Prompt reading, machine C
 
@@ -1522,6 +1522,22 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 34. sketch2sim\optim\spec_loop\writer.py (new)
+
+Last commit that changed it: 9e77a9d8
+
+Read: the problem texts of Door.problems (472–512), with those of _tee_order (514–575), which it puts in. check_proposal's texts, which it also puts in, are item 33.
+
+I read lines 1–578 in parts to find them. The rest of those lines (the held writes, the settle poll, the door's set-up) is not named in the brief and was not judged.
+
+Looked at, not counted: the problem texts are general.
+- "origin web is refused in a closed-book run".
+- A value with no slot: "{kind}.{member}: no template slot; only a code action of source repair is written without one", "source {source} is not one of {SOURCES}", "the proposal names no reference", "{kind}.{member} ({access}) is not verified in the registry".
+- A tee's split (_tee_order): "tee {name}: unit_operation.AttachedProducts.Names (get) is not verified in the registry, so the order of its products is not read before SplitsValue"; "tee {name}: its products could not be read before SplitsValue ({error}), so the order of its fractions is not known"; "tee {name}: SplitsValue takes its fractions in the order of the tee's products in the open case, [...], and this value was given in the order of D0's record, [...]; while the two orders differ the door writes no split on this tee, whatever the order of the value".
+- No bound, value or unit of a process. The tee check holds for any splitter.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1558,3 +1574,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 33:
   - Registry.require_verified and UnverifiedMember of sketch2sim\optim\hysys\com_facts.py, whose text check_proposal adds for a member that the registry has not verified.
   - templates.DefaultRow, whose value and rule come from defaults.csv (item 8). templates.py is on the list only for the names of item 18.
+- Item 34: none outside the list. The registry's is_verified (com_facts.py) gives only true or false; the tee's products come from the case's D0 record and the open case.
