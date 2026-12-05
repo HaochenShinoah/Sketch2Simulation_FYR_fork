@@ -89,7 +89,9 @@ from sketch2sim.optim.record_check import (
     F1_MIN_PAIRS,
     INIT_RULE_BY,
     INIT_RULE_KEY,
-    INIT_RULE_MARGIN,
+    INIT_RULE_DRILL_ROWS,
+    INIT_RULE_LOSS,
+    INIT_RULE_PAIRS_NEEDED,
     INIT_RULE_PATH,
     INIT_RULE_PROVENANCE,
     initial_design_factor,
@@ -143,7 +145,7 @@ __all__ = [
     "with_sheet_entries",
 ]
 
-LAUNCHER_VERSION = "a-s1-6"
+LAUNCHER_VERSION = "a-s1-7"
 """Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
 launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
 A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126). ``a-s1-5``: A1's record
@@ -151,7 +153,9 @@ writes ``cards_switch`` only where ``--cards`` is given and ``cards`` (A1's card
 only where it names a1 (128.3, e_launch-1; 126.7, item 3), and a missing ``--reactions`` where
 the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 133.3, item 1).
 ``a-s1-6``: the crash drill's plan records ``given`` (the number or the word ``init2`` that the
-command gave) and no longer the budget's middle third (amendment 146).
+command gave) and no longer the budget's middle third (amendment 146). ``a-s1-7``: the initial
+design rule keeps F1's 20 pairs when half of the base, Morris and Sobol rows give no pair and the
+drill takes one more, 42 pair subjects in place of 23 (amendment 152, 152.3).
 The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
 and the last line; no code compares it (133.4, item 4 (e))."""
 
@@ -731,7 +735,7 @@ def initial_design(
         "value": value,
         "by": by,
         "stored": read,
-        "pairs_needed": F1_MIN_PAIRS + INIT_RULE_MARGIN,
+        "pairs_needed": INIT_RULE_PAIRS_NEEDED,
         "pairs_floor": initial_design_floor(searched, value),
     }
     return record, override
@@ -756,8 +760,10 @@ def design_lines(record: Mapping[str, Any]) -> list[str]:
         source = f"as given: {record['by']} (the launcher's rule does not act)"
     lines = [f"initial design: sobol_factor {value} for {n} searched variables, {source}"]
     reason = (
-        f"F1 needs {F1_MIN_PAIRS} usable eps pairs and the rule keeps {INIT_RULE_MARGIN} more "
-        f"({needed}), one pair per distinct converged base, Morris or Sobol row"
+        f"F1 needs {F1_MIN_PAIRS} usable eps pairs, kept when {INIT_RULE_LOSS.numerator} in "
+        f"{INIT_RULE_LOSS.denominator} of the base, Morris and Sobol rows give no pair and the "
+        f"drill takes {INIT_RULE_DRILL_ROWS} more ({needed}), one pair per distinct converged "
+        "base, Morris or Sobol row"
     )
     if value > start:
         lines.append(
