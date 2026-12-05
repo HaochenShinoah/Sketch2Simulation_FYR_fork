@@ -1,0 +1,926 @@
+{
+ "manifest_sha256": "75de70420dc9dfa3f215962efdfa154f782977dedd7d2cae55cb85c2356d75be",
+ "variables_sha256": "e30f6e1c6e6652774342ebb7e3c18d7485f9e04aa39da5b3d04b9b2abe6accda",
+ "settings_identity_sha256": "269ed0a14b3f1191eb67f36c157d910dd3eb772f0777baaa97bc16413aaa74f5",
+ "evaluation_code_version": "4",
+ "seed": 1,
+ "stop_rule": "solve_budget",
+ "stop_limits": {
+  "solve_budget": 220,
+  "hv_plateau_pct": 1.0,
+  "hv_window": 1000
+ },
+ "search_id": "bb2312a5b44a441d2b83d84bed98bd3d6d83bef972cc4709b4ff576b6c04c597",
+ "e4": {
+  "active_variables": [
+   "Feed_Preheater_T_out",
+   "Reactor_Effluent_Cooler_T_out",
+   "Tee_from_V-102_overhead_split",
+   "Tower_Feed_Heater_T_out",
+   "Benzene_Column_P_top",
+   "Feed_Heater_T_out",
+   "R-101_bed_1_V"
+  ],
+  "scaling": {},
+  "source": "llm",
+  "rules": {
+   "kept": "A2: The overhead split has the strongest measured effect, and the remaining variables are too sparsely sampled to rule out. All ranges are narrow enough to keep linear.",
+   "Feed_Preheater_T_out": "fewer than half of its r effects: kept",
+   "Reactor_Effluent_Cooler_T_out": "fewer than half of its r effects: kept",
+   "Tower_Feed_Heater_T_out": "fewer than half of its r effects: kept",
+   "Benzene_Column_P_top": "fewer than half of its r effects: kept",
+   "Feed_Heater_T_out": "fewer than half of its r effects: kept",
+   "R-101_bed_1_V": "fewer than half of its r effects: kept",
+   "a2_call_id": "20261205T182748Z-205eb0"
+  }
+ },
+ "reference_point": {
+  "values": {
+   "capex_MUSD": 200.95161411835335,
+   "opex_MUSD_y": 411.6563777525967,
+   "co2e_kg_t": 13281.418391157007
+  },
+  "rule": "feasible",
+  "n_rows": 29
+ },
+ "frame": {
+  "ideal": {
+   "capex_MUSD": 108.24704009714057,
+   "opex_MUSD_y": 368.9403753518889,
+   "co2e_kg_t": 4895.295139370072
+  },
+  "nadir": {
+   "capex_MUSD": 192.52392557097036,
+   "opex_MUSD_y": 407.7731048070778,
+   "co2e_kg_t": 12519.043550085467
+  },
+  "rule": "feasible",
+  "n_rows": 29,
+  "flat": []
+ },
+ "backbone_runs": [
+  {
+   "backbone_run": 1,
+   "name": "min capex_MUSD (augmented)",
+   "caps": {},
+   "reason": "hidden_failure",
+   "allowance": 24,
+   "objective_calls": 14,
+   "remaining_calls": 10,
+   "new_rows": 14,
+   "served_calls": 0,
+   "selected_start_eval_id": 58,
+   "selected_start_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 276.9031119160354,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 40.109111276455224,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590436,
+    "Benzene_Column_P_top": 130.03247329965234,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 607.1587546914816,
+    "R-101_bed_1_V": 167.1140570193529,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "selected_start_unit": [
+    0.9483851986005905,
+    0.6787901418283583,
+    0.8949358779937036,
+    0.2620542468503115,
+    0.16720788832753905,
+    0.0719584897160539,
+    0.02642571274191152
+   ],
+   "first_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 40.109111276455224,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590435,
+    "Benzene_Column_P_top": 130.03247329965234,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "first_unit": [
+    0.9,
+    0.6787901418283583,
+    0.8949358779937036,
+    0.2620542468503115,
+    0.16720788832753905,
+    0.1,
+    0.0
+   ],
+   "start_moved": true,
+   "first_eval_id": 103,
+   "first_served": false,
+   "solver_status": 3,
+   "solver_success": true,
+   "solver_message": "The callback requested to stop the optimization procedure",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 115,
+   "best_eval_id": 115,
+   "least_violating_eval_id": 103,
+   "least_violating_maxcv": 0.0,
+   "n": 7,
+   "model_steps": 0
+  },
+  {
+   "backbone_run": 2,
+   "name": "min opex_MUSD_y (augmented)",
+   "caps": {},
+   "reason": "hidden_failure",
+   "allowance": 24,
+   "objective_calls": 6,
+   "remaining_calls": 18,
+   "new_rows": 6,
+   "served_calls": 0,
+   "selected_start_eval_id": 115,
+   "selected_start_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 40.109111276455224,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590435,
+    "Benzene_Column_P_top": 124.03247329965234,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "selected_start_unit": [
+    0.8999999999999998,
+    0.6787901418283583,
+    0.8949358779937036,
+    0.26205424685031065,
+    0.06720788832753909,
+    0.10000000000000024,
+    0.0
+   ],
+   "first_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 40.109111276455224,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "first_unit": [
+    0.8999999999999998,
+    0.6787901418283583,
+    0.8949358779937036,
+    0.26205424685031065,
+    0.1,
+    0.10000000000000024,
+    0.0
+   ],
+   "start_moved": true,
+   "first_eval_id": 117,
+   "first_served": false,
+   "solver_status": 3,
+   "solver_success": true,
+   "solver_message": "The callback requested to stop the optimization procedure",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 119,
+   "best_eval_id": 119,
+   "least_violating_eval_id": 117,
+   "least_violating_maxcv": 0.0,
+   "n": 7,
+   "model_steps": 0
+  },
+  {
+   "backbone_run": 3,
+   "name": "min co2e_kg_t (augmented)",
+   "caps": {},
+   "reason": "hidden_failure",
+   "allowance": 24,
+   "objective_calls": 6,
+   "remaining_calls": 18,
+   "new_rows": 5,
+   "served_calls": 1,
+   "selected_start_eval_id": 119,
+   "selected_start_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.00911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "selected_start_unit": [
+    0.8999999999999998,
+    0.7787901418283583,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.09999999999999996,
+    0.10000000000000024,
+    0.0
+   ],
+   "first_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.00911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "first_unit": [
+    0.8999999999999998,
+    0.7787901418283583,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.1,
+    0.10000000000000024,
+    0.0
+   ],
+   "start_moved": true,
+   "first_eval_id": 119,
+   "first_served": true,
+   "solver_status": 3,
+   "solver_success": true,
+   "solver_message": "The callback requested to stop the optimization procedure",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 124,
+   "best_eval_id": 124,
+   "least_violating_eval_id": 119,
+   "least_violating_maxcv": 0.0,
+   "skipped_start_eval_ids": [
+    115
+   ],
+   "n": 7,
+   "model_steps": 0
+  },
+  {
+   "backbone_run": 4,
+   "name": "min OpEx under CapEx cap",
+   "caps": {
+    "capex_MUSD": 147.84745718606828
+   },
+   "reason": "hidden_failure",
+   "allowance": 24,
+   "objective_calls": 6,
+   "remaining_calls": 18,
+   "new_rows": 5,
+   "served_calls": 1,
+   "selected_start_eval_id": 124,
+   "selected_start_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.90911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "selected_start_unit": [
+    0.8999999999999998,
+    0.8787901418283577,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.09999999999999996,
+    0.10000000000000024,
+    0.0
+   ],
+   "first_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 274.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.90911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "first_unit": [
+    0.8999999999999998,
+    0.8787901418283577,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.1,
+    0.10000000000000024,
+    0.0
+   ],
+   "start_moved": true,
+   "first_eval_id": 124,
+   "first_served": true,
+   "solver_status": 3,
+   "solver_success": true,
+   "solver_message": "The callback requested to stop the optimization procedure",
+   "solver_maxcv": 0.0,
+   "solver_eval_id": 130,
+   "best_eval_id": 130,
+   "least_violating_eval_id": 124,
+   "least_violating_maxcv": 0.0,
+   "skipped_start_eval_ids": [
+    115
+   ],
+   "n": 7,
+   "model_steps": 0
+  },
+  {
+   "backbone_run": 5,
+   "name": "min OpEx under CapEx and CO2e caps",
+   "caps": {
+    "capex_MUSD": 103.17098880116622,
+    "co2e_kg_t": 4035.463572269531
+   },
+   "reason": "hidden_failure",
+   "allowance": 24,
+   "objective_calls": 6,
+   "remaining_calls": 18,
+   "new_rows": 4,
+   "served_calls": 2,
+   "selected_start_eval_id": 129,
+   "selected_start_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 280.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.90911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "selected_start_unit": [
+    1.0,
+    0.8787901418283577,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.09999999999999996,
+    0.10000000000000024,
+    0.0
+   ],
+   "first_x": {
+    "Toluene_Feed_Pumps_P_out": 2550.0,
+    "Feed_Preheater_T_out": 280.0,
+    "Tee_from_C-101AB_split": 0.95,
+    "Reactor_Effluent_Cooler_T_out": 41.90911127645522,
+    "Tee_from_V-102_overhead_split": 0.8473923053592444,
+    "Tower_Feed_Heater_T_out": 97.66875945590434,
+    "Benzene_Column_P_top": 126.0,
+    "Product_Cooler_T_out": 35.0,
+    "Feed_Heater_T_out": 608.0,
+    "R-101_bed_1_V": 165.0,
+    "R-101_bed_2_V": 0.09986026565459409
+   },
+   "first_unit": [
+    1.0,
+    0.8787901418283577,
+    0.8949358779937036,
+    0.26205424685030976,
+    0.1,
+    0.10000000000000024,
+    0.0
+   ],
+   "start_moved": true,
+   "first_eval_id": 129,
+   "first_served": true,
+   "solver_status": 3,
+   "solver_success": false,
+   "solver_message": "The callback requested to stop the optimization procedure",
+   "solver_maxcv": 0.11309563930714206,
+   "solver_eval_id": 134,
+   "best_eval_id": 134,
+   "least_violating_eval_id": 134,
+   "least_violating_maxcv": 0.11309563930714206,
+   "skipped_start_eval_ids": [
+    115
+   ],
+   "cap_outcome": "no cap-feasible point found, not proof that the caps cannot be met",
+   "n": 7,
+   "model_steps": 0
+  }
+ ],
+ "epsilon": {
+  "capex_MUSD": 1.2778654939189948,
+  "opex_MUSD_y": 1.2665554848807687,
+  "co2e_kg_t": 244.9585001786636,
+  "energy_GJ_t": 4.543069899430009,
+  "purity": 5.052888272238931e-07
+ },
+ "epsilon_g": {
+  "outlet_V-101_vapour": 0.0,
+  "sheet_limit_lim01_R-101 bed 1": 0.058002441953703965,
+  "sheet_limit_lim01_R-101 bed 2": 0.05047245023716873
+ },
+ "epsilon_pairs": {
+  "estimator": "nearest_rank",
+  "percentile": 95,
+  "minimum_usable": 20,
+  "slack_difference": "absolute_scaled",
+  "links": [
+   {
+    "subject": 1,
+    "subject_sha256": "bb8d56968351a2360542c89b0f46a7c14450414df2f259c1b316e6db174bdfee",
+    "check": 74,
+    "check_sha256": "9d90e4a837dc76f4971b11594492644ae41dec56fef9a3ba9703e9807e42928c",
+    "status": "observed"
+   },
+   {
+    "subject": 3,
+    "subject_sha256": "b6d61cadbd28342fb2b65412dca4efa09f1e805756c66a4ad3e7f1c8aaa84b76",
+    "check": 75,
+    "check_sha256": "00408098c84475c38bdfb4cc88c969f578ac70f4ca6c6e72055f3c3bf0a44633",
+    "status": "observed"
+   },
+   {
+    "subject": 4,
+    "subject_sha256": "99ddea0dc40f6b5ff802eb26699745967cabad8ed22c16e2b8fb68233bc2892c",
+    "check": 76,
+    "check_sha256": "9046c33296dde696732f8a30d85043eef663940e04a8854619adc5abc1113188",
+    "status": "observed"
+   },
+   {
+    "subject": 5,
+    "subject_sha256": "88cb9f39dc79a5deee1135e250f0bbb016017808e4c2ae73ff4234028518ecbf",
+    "check": 77,
+    "check_sha256": "96bffbc40a2c7338c06cd20b7303194a267d81647e72240fb247b6dff1e952c9",
+    "status": "observed"
+   },
+   {
+    "subject": 6,
+    "subject_sha256": "15d78e715b390f9d8dc93e74ef27a777e9a4ae513288550ae23bdf06db137cbb",
+    "check": 78,
+    "check_sha256": "2f945c29cea855c07ad5cf00aec4e9b20a6741a6a323a1418178b1bff92b01c5",
+    "status": "observed"
+   },
+   {
+    "subject": 7,
+    "subject_sha256": "7ebfddf40929eb3c319e9893893a510bd9e7a978f2ab2f1a2556672a72a7888b",
+    "check": 79,
+    "check_sha256": "2536b2e0ae6c5ae4b3c24daa48ac5eb8a7bf24a7a58ec041439dc01c7c7e55bf",
+    "status": "observed"
+   },
+   {
+    "subject": 10,
+    "subject_sha256": "99d61c9f26d8709bb9442fdf4cabba29f980b8635125abeeed501298daf58ede",
+    "check": 80,
+    "check_sha256": "3ce6035c482df49a50cccbd20578c3361df5606d60d255b5926fd41f44d87651",
+    "status": "observed"
+   },
+   {
+    "subject": 24,
+    "subject_sha256": "494fed9bae84557a6ffd5edda648b5bea558655d9727a4aafb39b2d25d4b84c1",
+    "check": 81,
+    "check_sha256": "4c1f271bd17a0539c7e43f220fa78439a886e4d7d7d102083d1ce9311030167e",
+    "status": "observed"
+   },
+   {
+    "subject": 25,
+    "subject_sha256": "2953397c2a520e3e1f8389351f9d96eb2b91187154b6d623e0bf969063fd40b1",
+    "check": 82,
+    "check_sha256": "b31a9bd1f70578ad39455aef45e1ccd298d4081d070f5855fd6a80e29598edff",
+    "status": "observed"
+   },
+   {
+    "subject": 32,
+    "subject_sha256": "0ac1659ea1da4465614861fd5fa7933b721f3cd4c639467cdc82a31afeea1d32",
+    "check": 83,
+    "check_sha256": "6a8f905664448f74246a36f42becbc80d781b4602ac83591d2a92836c221b64c",
+    "status": "failed_receipt"
+   },
+   {
+    "subject": 37,
+    "subject_sha256": "52d2cba2e17a97e86c0e1d5acdcba7be6f95cd124c3063e46222bdf93126cfe7",
+    "check": 84,
+    "check_sha256": "e041941873b720ee553c3ab8dfa53c659652c6ab4c82728720dd3563846176a3",
+    "status": "failed_receipt"
+   },
+   {
+    "subject": 38,
+    "subject_sha256": "0f8b1bbbe1a0a967518ee98898e408c24781e1c23aa1c77472c6a66237f9f6c6",
+    "check": 85,
+    "check_sha256": "6002487e3b519f1b27592593b84a01b6beeb705791a9d796190a73d7234a0698",
+    "status": "observed"
+   },
+   {
+    "subject": 43,
+    "subject_sha256": "d211abe5c4cc10bcb7a14ba033ce09c74c77b749cd5300749be9f3a6217dccea",
+    "check": 86,
+    "check_sha256": "0488b9b43705df342bd4b3c8d6d17ee470e372ae6e95cb595a1f2ac3f892d43f",
+    "status": "observed"
+   },
+   {
+    "subject": 44,
+    "subject_sha256": "92b382faa241b1f33c88a834fa1ae04d27ad209bbe351add4a5ab19c36fc88c3",
+    "check": 87,
+    "check_sha256": "2b7681c219b0d1f4267777c3306890514b46fd182706486270ef618c52b49324",
+    "status": "observed"
+   },
+   {
+    "subject": 47,
+    "subject_sha256": "0c91907d2c4076d2232bb52d28548a533bccb9c1829658745d34e6297b6db58c",
+    "check": 88,
+    "check_sha256": "03418495a3ef9b900ef40dd7d3062d96017cd17d6105554ac5180f5f8ad76f0c",
+    "status": "observed"
+   },
+   {
+    "subject": 48,
+    "subject_sha256": "5703d3ed183b05c18703b18663360ba31dffb540f2b1087c091e6e13938031bd",
+    "check": 89,
+    "check_sha256": "31ac36018a220ca17f09940fa0a4b1da85d028954d5082b592fc45a470373bc3",
+    "status": "observed"
+   },
+   {
+    "subject": 49,
+    "subject_sha256": "304c087718b66ca19b16374d9ef36751c300fcc422ba48f73feb8da8c1f2a2f8",
+    "check": 90,
+    "check_sha256": "81d6e29be89986eb1a9e767dff379fc4b62ca4841fa7fd1d2fc44a61199720dc",
+    "status": "observed"
+   },
+   {
+    "subject": 50,
+    "subject_sha256": "766fc281220e64b7a1efbb1f222b6e76e378e2d0aa8858e9988ea8054aee04e4",
+    "check": 91,
+    "check_sha256": "aed019dcf3cd40694b23e2ec066ad0124110757784fcc5544693fbf502998ec4",
+    "status": "observed"
+   },
+   {
+    "subject": 53,
+    "subject_sha256": "1aefad0b27353e77c2fc4a8acb4895d366c616195f9c24087094d36e8542c82a",
+    "check": 92,
+    "check_sha256": "5d1df9c517fa56eb6e9ad148a82207a674640d9af49f2f6821f0348d239fff92",
+    "status": "observed"
+   },
+   {
+    "subject": 54,
+    "subject_sha256": "fb77c3d5c41dc5d30340c16149f8625d66e9d903ab8b5d34a232943ca49daba9",
+    "check": 93,
+    "check_sha256": "0a5d1033d9f49e96ad3d0819c08b3dc741c00fa3491b1b191d2f87411df5e56a",
+    "status": "observed"
+   },
+   {
+    "subject": 57,
+    "subject_sha256": "89efec657c664009d968577b109e7e70275b7c7672c4d5789ad44f7e64d1afee",
+    "check": 94,
+    "check_sha256": "42f1fffecc69e9d09df1415a8a6686fbec6783424329693fab909291eea21e5a",
+    "status": "observed"
+   },
+   {
+    "subject": 58,
+    "subject_sha256": "cb58799fad176fd5d40886bb9bf72d89d3afd7f6d77e5d9c7d093da3346b412f",
+    "check": 95,
+    "check_sha256": "dd944ef7fe48143ffec0a9137ce075849683c8a1a53c3707ae98e1aa71f1d3af",
+    "status": "observed"
+   },
+   {
+    "subject": 63,
+    "subject_sha256": "57af52beff360004f30ec08790a3a80869b4f32aa24c00e0d05b079cbcd25cff",
+    "check": 96,
+    "check_sha256": "0c9df098b2db88677a64ac84f9eec35d4b7ac2e57765f49af3997b2474d2fc0c",
+    "status": "observed"
+   },
+   {
+    "subject": 64,
+    "subject_sha256": "79438437ec43feeb56ee327c6d098b38a928d7c8a6f2490672f9edd613843943",
+    "check": 97,
+    "check_sha256": "9b48c0683aaaca5f6aa1f23153225c4bcf7143ac7297920c5a9e10794fc98348",
+    "status": "failed_receipt"
+   },
+   {
+    "subject": 66,
+    "subject_sha256": "96959ca7afc5bfd737b5c1d1247571bb4f273aa2ca7009bbe3ff19424406bac8",
+    "check": 98,
+    "check_sha256": "f16603f44d369d1cfd0ec33b57ee7a874275fbf58874c0ff0a76b67f5e7ff41d",
+    "status": "observed"
+   },
+   {
+    "subject": 69,
+    "subject_sha256": "0a7f9b3592a61524e4ff91fa2b25c6161de0b03f2bc9def33122431ad1874ea3",
+    "check": 99,
+    "check_sha256": "ed13796e1c3c2b7c5bdc2f1a01e6c5ba386c4afd5e8c5f984777da72e3279c41",
+    "status": "observed"
+   },
+   {
+    "subject": 70,
+    "subject_sha256": "93a4f28e2774c575a38ff5d5b0fbe2b5f9a11fd39f6a72a4792ea982bdd3bc2a",
+    "check": 100,
+    "check_sha256": "19222d9fcf78a895bbd2b1bcf1de5ac5b9324ad4d479432d2fc0fc9e5c2a8ec2",
+    "status": "failed_receipt"
+   },
+   {
+    "subject": 72,
+    "subject_sha256": "1869fbc724014a075c94ba3b9e44a53ef7be2ddac59eb77a303e89085f54d359",
+    "check": 101,
+    "check_sha256": "738a951d4b1e213cb4b937bbccd00e0f5ea91ad299ebf9576291bcbbbc8ed898",
+    "status": "observed"
+   },
+   {
+    "subject": 73,
+    "subject_sha256": "1c660d17de39ee0f0758562b752ed01fddd7857e1c4ba7f5526957653bfa91ba",
+    "check": 102,
+    "check_sha256": "aec064a563404f16c4f0ae67095481b004341942c6437e6166c5bcb735f22206",
+    "status": "observed"
+   }
+  ],
+  "metrics": {
+   "capex_MUSD": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "opex_MUSD_y": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "co2e_kg_t": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "energy_GJ_t": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "purity": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   }
+  },
+  "constraints": {
+   "outlet_V-101_vapour": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "sheet_limit_lim01_R-101 bed 1": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   },
+   "sheet_limit_lim01_R-101 bed 2": {
+    "usable_subjects": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7,
+     10,
+     24,
+     25,
+     38,
+     43,
+     44,
+     47,
+     48,
+     49,
+     50,
+     53,
+     54,
+     57,
+     58,
+     63,
+     66,
+     69,
+     72,
+     73
+    ],
+    "missing_read_subjects": [],
+    "n": 25
+   }
+  },
+  "alternative_metric_widths": {
+   "linear": {
+    "capex_MUSD": 1.2768886043688468,
+    "opex_MUSD_y": 1.2660682488520139,
+    "co2e_kg_t": 244.95576474360058,
+    "energy_GJ_t": 4.543019289267676,
+    "purity": 4.801808802579189e-07
+   },
+   "higher": {
+    "capex_MUSD": 1.2778654939189948,
+    "opex_MUSD_y": 1.2665554848807687,
+    "co2e_kg_t": 244.9585001786636,
+    "energy_GJ_t": 4.543069899430009,
+    "purity": 5.052888272238931e-07
+   }
+  },
+  "alternative_scaled_slack_widths": {
+   "linear": {
+    "outlet_V-101_vapour": 0.0,
+    "sheet_limit_lim01_R-101 bed 1": 0.05799938539379128,
+    "sheet_limit_lim01_R-101 bed 2": 0.05047245023716873
+   },
+   "higher": {
+    "outlet_V-101_vapour": 0.0,
+    "sheet_limit_lim01_R-101 bed 1": 0.058002441953703965,
+    "sheet_limit_lim01_R-101 bed 2": 0.05047245023716873
+   }
+  }
+ }
+}

@@ -1,0 +1,560 @@
+{
+ "arm": "engine",
+ "seed": 1,
+ "run_id": "20261205T174635Z-a32892",
+ "search_id": "bb2312a5b44a441d2b83d84bed98bd3d6d83bef972cc4709b4ff576b6c04c597",
+ "budget": 220,
+ "rows": 220,
+ "checks": 45,
+ "stop_rule": "solve_budget",
+ "wall_s": 21428.9572034,
+ "restarts": 3,
+ "feasible": 70,
+ "feasible_share": 0.3181818181818182,
+ "sizing_failed": 0,
+ "sizing_failed_share": 0.0,
+ "energy_bound": {
+  "K": 100.0,
+  "label": "implausible_energy",
+  "quantity": "energy_GJ_t",
+  "on": true,
+  "off_reason": null,
+  "base_eval_id": 1,
+  "base_energy_GJ_t": 140.40178376292465,
+  "failed": 0,
+  "failed_search_rows": 0,
+  "failed_eval_ids": []
+ },
+ "final_hv": 0.45466175688344296,
+ "front_size": 5,
+ "front": {
+  "verification": "verified_front",
+  "verified_points": 8,
+  "finished": true,
+  "notes": [
+   "D1.2 edits unavailable: no producing C0 invocation records the base key for base/<base key>/spec_edits.jsonl.",
+   "F2's bench report left out: a base made by the chain takes the chain report and loads no bench module (amendment 19, 19.3, D3)"
+  ],
+  "counts": {
+   "outside_epsilon_points": 0,
+   "outside_epsilon_objective_points": 0,
+   "within_epsilon_unknown_points": 0,
+   "strict_front_points": 4,
+   "distinct_designs": 8,
+   "resolved_subjects": 11,
+   "resolved_not_delivered": 3,
+   "not_delivered_by_disposition": {
+    "verify_failed": 3
+   }
+  },
+  "report": "chain"
+ },
+ "densify_after_unresolved": true,
+ "densify_after_unresolved_backbone": null,
+ "objective_labels": {
+  "capex_MUSD": "CapEx, study estimate (MUSD)",
+  "opex_MUSD_y": "OpEx (MUSD/y)",
+  "co2e_kg_t": "CO2e (kg/t)"
+ },
+ "overrides": [
+  {
+   "path": "run.run_name",
+   "workbook": "cs4_chain",
+   "launcher": "c_cs4_search_5",
+   "provenance": "launcher:--run-folder"
+  },
+  {
+   "path": "optimizer.seed",
+   "workbook": 0,
+   "launcher": 1,
+   "provenance": "launcher:--seed"
+  },
+  {
+   "path": "optimizer.solve_budget",
+   "workbook": 400,
+   "launcher": 220,
+   "provenance": "launcher:--solve-budget"
+  },
+  {
+   "path": "optimizer.stopping.hv_window",
+   "workbook": 30,
+   "launcher": 1000,
+   "provenance": "launcher:--optimizer stopping.hv_window"
+  },
+  {
+   "path": "optimizer.eval_timeout_s",
+   "workbook": 60.0,
+   "launcher": 120.0,
+   "provenance": "launcher:--optimizer eval_timeout_s"
+  },
+  {
+   "path": "optimizer.morris_r",
+   "workbook": 10,
+   "launcher": 4,
+   "provenance": "launcher:--optimizer morris_r"
+  },
+  {
+   "path": "optimizer.backbone_evals_per_run",
+   "workbook": 30,
+   "launcher": 24,
+   "provenance": "launcher:--optimizer backbone_evals_per_run"
+  },
+  {
+   "path": "optimizer.sobol_factor",
+   "workbook": 2,
+   "launcher": 5,
+   "provenance": "launcher:initial design rule"
+  }
+ ],
+ "costing": "screening",
+ "engine_version": "e2-6-screening",
+ "engine_configuration_sha256": "bd90d64faa47dcdc7d784520fb5a389056d679954850d6d0e50bd6d9c9d88994",
+ "hv_frame": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_5\\hv_frame.json",
+ "hv_frame_written_by_this_run_folder": true,
+ "hv_frame_sha256": "0a8072723df53a9970d5c080acc5d5d768508f683ae23a62ac127250aea5a56a",
+ "hv_frame_file_sha256": "1a1d45c78a3dd30349db38f91a4995690eb3869caf350482ff43c8807cffb2d4",
+ "screening_basis_sha256": "bcbd1b5808c2554a093fb1de6046a194e2105e5c6bc62f983b2ca0f6c5bf9a4f",
+ "hv_note": null,
+ "audit": {
+  "tool": "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\paper\\audit_no_cs4.py",
+  "limit_s": 900.0,
+  "tool_sha256": "355d93bd4aa290f4175e5e6d4872596a2fae69ffe21d7d8623f0c221cfbbca84",
+  "ran": true,
+  "exit": 0,
+  "seconds": 10.4,
+  "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_5\\audit\\no_cs4_audit.json",
+  "sha256": "8b480d8360a4eaf67035f8a7f37d680b005234cbca3076d2b63cae911c248842",
+  "output": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_5\\work\\20261205T174635Z-a32892\\audit_output.txt"
+ },
+ "exit": 0,
+ "launcher_version": "a-s1-7",
+ "code_commit": "c2b8d98b7031a33c33ee260d675cb524c531a38f",
+ "code_dirty": false,
+ "agents": {
+  "outcomes": {
+   "A1": {
+    "source": "llm",
+    "call_id": "20261205T174445Z-902c59",
+    "fallback_reason": null,
+    "tries": 1,
+    "skeleton": null,
+    "skeleton_sha256": null,
+    "variables_sha256": "023d0e3001cc871c51713d1301042f8f8e1a1e0af9df60e0c752a8c2ae7e5275",
+    "outlet_entries": [
+     {
+      "id": "outlet_V-101_vapour",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+       "object": "stream",
+       "name": "V-101 Vent",
+       "member": "MolarFlow",
+       "unit": "kgmole/h"
+      },
+      "limit": {
+       "value": 0.0007629386903330327,
+       "unit": "kgmole/h",
+       "note": "tau = 1e-06 x |762.9386903330327| kgmole/h: the factor and the base-case MolarFlow of Toluene feed-pump suction are those of the term V-101:VapourProduct:no_flow of d0_record.json"
+      },
+      "source": "W16.1: an outlet that D0 adds carries no flow (constraints_outlet_brief.md, approved on 2026-11-27); written by code from d0_record.json, completion.add_outlets.V-101:VapourProduct",
+      "slack_scale": {
+       "value": 0.0007629386903330327,
+       "unit": "kgmole/h",
+       "from": "the limit itself, tau (constraints_outlet_brief.md, point 3)"
+      }
+     }
+    ],
+    "sheet_entries": [
+     {
+      "id": "sheet_limit_lim01_R-101 bed 1",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+       "object": "stream",
+       "name": "R-101 bed 1 Outlet",
+       "member": "Temperature",
+       "unit": "C"
+      },
+      "limit": {
+       "value": 655.0,
+       "unit": "C",
+       "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 1 (amendment 119, 119.5)"
+      },
+      "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+      "slack_scale": {
+       "value": 10.0,
+       "unit": "K",
+       "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+      }
+     },
+     {
+      "id": "sheet_limit_lim01_R-101 bed 2",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+       "object": "stream",
+       "name": "Reactor effluent",
+       "member": "Temperature",
+       "unit": "C"
+      },
+      "limit": {
+       "value": 655.0,
+       "unit": "C",
+       "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 2 (amendment 119, 119.5)"
+      },
+      "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+      "slack_scale": {
+       "value": 10.0,
+       "unit": "K",
+       "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+      }
+     }
+    ],
+    "sheet_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+    "reused": true,
+    "file": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_5\\variables.json"
+   },
+   "A2": {
+    "source": "llm",
+    "rules": {
+     "kept": "A2: The overhead split has the strongest measured effect, and the remaining variables are too sparsely sampled to rule out. All ranges are narrow enough to keep linear.",
+     "Feed_Preheater_T_out": "fewer than half of its r effects: kept",
+     "Reactor_Effluent_Cooler_T_out": "fewer than half of its r effects: kept",
+     "Tower_Feed_Heater_T_out": "fewer than half of its r effects: kept",
+     "Benzene_Column_P_top": "fewer than half of its r effects: kept",
+     "Feed_Heater_T_out": "fewer than half of its r effects: kept",
+     "R-101_bed_1_V": "fewer than half of its r effects: kept",
+     "a2_call_id": "20261205T182748Z-205eb0"
+    }
+   },
+   "A3": {
+    "source": "llm",
+    "call_id": "20261205T234251Z-a98b06",
+    "fallback_reason": null,
+    "tries": 1
+   }
+  },
+  "summary": {
+   "format": "b-s2-summary-1",
+   "harness_version": "b-s2-1",
+   "log_dir": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_search_5\\agents",
+   "unreadable_lines": 0,
+   "agents": {
+    "A1": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 4407,
+      "output": 2723,
+      "reasoning": 1232,
+      "total": 7130
+     },
+     "latency_s": {
+      "median": 64.387,
+      "max": 64.387
+     }
+    },
+    "A2": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 1417,
+      "output": 137,
+      "reasoning": 0,
+      "total": 1554
+     },
+     "latency_s": {
+      "median": 15.99,
+      "max": 15.99
+     }
+    },
+    "A3": {
+     "calls": 1,
+     "records": 1,
+     "tries": 1,
+     "live_tries": 1,
+     "accepted_on_try": {
+      "1": 1,
+      "2": 0,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 1,
+      "rejected": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 1,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 4257,
+      "output": 2643,
+      "reasoning": 850,
+      "total": 6900
+     },
+     "latency_s": {
+      "median": 41.689,
+      "max": 41.689
+     }
+    },
+    "A4": {
+     "calls": 20,
+     "records": 20,
+     "tries": 21,
+     "live_tries": 21,
+     "accepted_on_try": {
+      "1": 19,
+      "2": 1,
+      "3": 0
+     },
+     "outcomes": {
+      "accepted": 20,
+      "rejected": 0,
+      "llm_error": 1,
+      "deadline": 0,
+      "pin_not_kept": 0
+     },
+     "source_llm": 20,
+     "fallbacks": {
+      "rejected_3": 0,
+      "llm_error": 0,
+      "deadline": 0,
+      "pin_not_kept": 0,
+      "llm_disabled": 0,
+      "agent_error": 0
+     },
+     "tokens": {
+      "input": 81502,
+      "output": 2180,
+      "reasoning": 0,
+      "total": 83682
+     },
+     "latency_s": {
+      "median": 14.911,
+      "max": 51.556
+     }
+    }
+   },
+   "totals": {
+    "calls": 23,
+    "tries": 24,
+    "fallbacks": 0,
+    "tokens": 99266
+   }
+  }
+ },
+ "crash_drill": {
+  "after_rows": 34,
+  "given": "init2",
+  "budget": 220,
+  "base_rows": 1,
+  "morris_rows": 32,
+  "after_base_and_morris": true
+ },
+ "light_gate": {
+  "marker": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_C\\HYSYS_IN_USE_C-R.md",
+  "marker_removed": true,
+  "protected_before": {
+   "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\hysys_probes\\results\\probe11_cs4_oracle.hsc": "e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60",
+   "C:\\work\\Sketch2Simulation_FYR_fork\\tools\\hysys_probes\\results\\probe16_cs4_oracle.hsc": "9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048"
+  },
+  "changed": []
+ },
+ "a4": {
+  "triggers": {
+   "cluster": 19,
+   "crash": 1
+  },
+  "calls": 20,
+  "a4_wall_s": 433.268,
+  "decisions_by_source": {
+   "llm": 20
+  },
+  "decisions_by_action": {
+   "reset": 2,
+   "continue": 17,
+   "restart": 1
+  },
+  "fallbacks_by_kind_and_reason": {},
+  "errors_by_kind": {},
+  "not_asked": {},
+  "not_decided": {},
+  "withheld": {
+   "cluster: stop": 12
+  },
+  "restarts_by_a4": 1,
+  "restarts_by_g1": 3,
+  "drill": {
+   "event": "crash_drill",
+   "pid": 8648,
+   "started": 134409686329823263,
+   "before_eval_id": 35,
+   "search_rows": 34,
+   "after_rows": 34,
+   "utc": "2026-12-05T18:29:34.228+00:00"
+  },
+  "format": "a-s3-a4-summary-1",
+  "file_sha256": "af79757d083ff3c617afe867056854eaa50c7935305da68de065dc266115ce5e"
+ },
+ "use_beside_limits": [
+  {
+   "what": "search rows: base",
+   "use": 1,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: screening",
+   "use": 32,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: init",
+   "use": 40,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: backbone",
+   "use": 34,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows: densify",
+   "use": 113,
+   "limit": null,
+   "unit": "rows"
+  },
+  {
+   "what": "search rows in all",
+   "use": 220,
+   "limit": 220,
+   "unit": "rows"
+  },
+  {
+   "what": "minutes of this invocation",
+   "use": 357.1,
+   "limit": 785.0,
+   "unit": "min"
+  },
+  {
+   "what": "HYSYS restarts of this invocation",
+   "use": 4,
+   "limit": null,
+   "unit": "restarts"
+  },
+  {
+   "what": "most HYSYS restarts in a row",
+   "use": 2,
+   "limit": 12,
+   "unit": "restarts"
+  },
+  {
+   "what": "A4 calls",
+   "use": 20,
+   "limit": 30,
+   "unit": "calls"
+  },
+  {
+   "what": "A4 seconds",
+   "use": 433.268,
+   "limit": 1000.0,
+   "unit": "s"
+  },
+  {
+   "what": "A4 restarts",
+   "use": 1,
+   "limit": 2,
+   "unit": "restarts"
+  },
+  {
+   "what": "backbone run 1: calls",
+   "use": 14,
+   "limit": 24,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 2: calls",
+   "use": 6,
+   "limit": 24,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 3: calls",
+   "use": 6,
+   "limit": 24,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 4: calls",
+   "use": 6,
+   "limit": 24,
+   "unit": "calls"
+  },
+  {
+   "what": "backbone run 5: calls",
+   "use": 6,
+   "limit": 24,
+   "unit": "calls"
+  }
+ ]
+}
