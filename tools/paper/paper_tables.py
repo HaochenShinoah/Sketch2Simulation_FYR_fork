@@ -78,7 +78,7 @@ manifest of its inputs::
    ``search`` gets the key, from the last line of the search (the folder's own search); where
    a line of ``status.jsonl`` cannot be read or is torn, no entry gets it; either is reported
    as a problem. Empty where the line holds no such key, and where the folder holds no
-   ``status.jsonl`` (not reported as a problem).
+   ``status.jsonl`` (reported as a problem, amendment 143).
    ``--test-limits`` is a file ``{"format": "s2s-test-limits-1", "limits": {what: {"limit",
    "unit"}}}`` taken from the tests' command lines once they are fixed at the tag: limits
    only, never a value of a test.
@@ -660,11 +660,15 @@ def search_waits(run: Path, run_name: str, entries: Sequence[dict[str, Any]], pr
     of the search in its use record, paired in their order (amendment 133, 133.4, item 6 (a)).
     Where their numbers differ, on the entry ``search`` alone, from the last line (the folder's
     own search); where a line of the file cannot be read or is torn, or the file itself cannot
-    be read, on none; each is reported. Nothing where the chain wrote no status file or the
-    record holds no search."""
+    be read, on none; each is reported. Nothing where the record holds no search; a missing
+    status file is reported."""
     searches = [e for e in entries if e["what"].rsplit(" ", 1)[-1] == SEARCH_STAGE]
     path = run / CHAIN_STATUS_FILE
-    if not searches or not path.is_file():
+    if not searches:
+        return
+    if not path.is_file():
+        problems.append(f"use beside limits of {run_name}: no {CHAIN_STATUS_FILE} beside the {len(searches)} "
+                        f"entry(ies) of the search in {CHAIN_USE_FILE}; no verify_wait_s")
         return
     try:
         lines, unreadable, torn = _read_jsonl(path)
@@ -1159,8 +1163,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                "with limit and given. The chain waits for the search the deadline it gave it "
                "(given), plus verify_wait_s, plus its grace of 5 minutes: beyond the search's limit by verify_wait_s plus the grace "
                "where given equals the limit (amendment 133, 133.4, item 6 (a)), and by less where given is below it. Empty elsewhere. "
-               "On a row of the search it is also empty where the chain run folder holds no status.jsonl, which is not reported as "
-               "a problem.",
+               "On a row of the search it is also empty where the chain run folder holds no status.jsonl, which is reported as "
+               "a problem (amendment 143).",
                "A limit that is null (A-S1's entries; C-R's for a copied fork) gives no share_of_limit.",
                "test_limit: the limit of the tests' command lines for the same item, when --test-limits gives it."],
     )
