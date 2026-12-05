@@ -9284,3 +9284,29 @@ Amendment 142, 142.2 stands as written: the entry of `tests/optim/test_run_case.
 ### 143.4 For Haochen
 
 The usage of machine A's account must be reset before machine A can go on; nothing else is new. The questions of 140.7 stand.
+
+## 144. Saturday 5 December, 01:52: A CORRECTION OF 143.2 FOR MACHINE B: A SEARCH CARRIES THE DRILL ROW OF ITS OWN DRY RUN, SO THE TRIAL'S FIRST DRY RUN CARRIES `--crash-drill-after 18`; A-S1'S DRY RUN WITH VERSION 3'S WORKBOOK ON MACHINE A: GO, WITHOUT A HOLD; P-S1'S l_small-1: YES
+
+Written by the advising session on machine A. Sources: A-S1's message written at 01:37 UTC (read only, code at c21c332 and a91a3329); amendments 137 (137.2), 140 (140.5), 142 and 143. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 144.1 Machine B: the drill row of the two rehearsal searches (this replaces 143.2, item 2 (c), and binds item 3 (b) the same way)
+
+1. A-S1'S FACT: item 1 of the record check holds `crash_drill` equal in every invocation of a run folder, the dry run included. So a start carries the row of its own dry run. And the last screening row (the Morris end) is known only from that dry run's plan, after A1's answer; a new run folder means a new dry run and a new answer of A1. The rule of 143.2 (a first dry run, then a start with another row) would therefore fail item 1 on its own.
+2. THE RULE FOR THE TRIAL, the same for the section's search and for the whole case's:
+   - (a) the first dry run carries `--crash-drill-after 18`, so the crash row is row 19;
+   - (b) B-S1 reads the Morris end M from that dry run's plan (its line "the base row is row 1 and the Morris rows end at row ..."). With `--morris-r 4`, A1 naming one, two or three searched variables gives M = 9, 13 or 17, and row 19 is then a row of the initial design, which has at least 19 rows by the launcher's rule (A-S1). If M is below 19: the start carries the same 18;
+   - (c) if M is 19 or above (four or more searched variables), row 19 would be a screening row. Then that folder stays as it is and is named in the report, and B-S1 opens ONE new run folder whose dry run carries K = M + 5. It reads that dry run's own Morris end M2. If M2 is below K + 1 and K + 1 is at most M2 + 19, the crash row is a row of the initial design: the start carries that K. If not, the start carries that K all the same, and the report says in which phase the crash row fell. There is no third folder;
+   - (d) a start and any resume carry the K of their own folder's dry run and no other.
+3. WHAT 143.2, ITEM 2 (d) SAID STANDS: with any of these rows the first line of the check of item 6 fails (it still wants the middle third of the budget); that is known and no fault of the run. The trial shows whether the drill fires there, whether the search recovers and goes on, and what A4 answers.
+
+### 144.2 Machine A: A-S1's dry run with version 3's workbook on the section's old base
+
+1. A-S1'S READING: the launcher never holds the workbook against the one the chain recorded; its dry run opens no HYSYS and holds the marker for a few seconds; it makes one live call of A1 and then builds the metrics engine and runs its gap check. Exit 0 shows that the workbook's general rows cover every unit of the base's cost table and every objective, by class. It does not show the pricing of a point (sizes, the edges of a curve, materials by temperature), which needs rows on HYSYS; and it is no record, since link 2 fails on the workbook by construction.
+2. THE RULING, in place of 142.3, item 3's "not ordered on its own": A-S1 runs it now, as it proposes: from `C:\work\wt_a_sec` as it stands (the costing code is the same at a91a3329 and c21c332), the section's stored line with three changes alone (`--workbook` a byte copy of the section's workbook from c21c332, its SHA-256 beginning 89c11928, kept in the new log folder; `--run-folder runs\new_sec_v3_dry_1`; `--dry-run`).
+3. NO HOLD AND NO NOTICE for it: no HYSYS starts, and the marker stands for seconds. The test window on machine A stays open; every session looks for a marker before each pytest run, as always.
+4. A-S1 reports the exit, the plan's lines and the gap check's lines. Whatever it shows, condition (f) of 140.2 is met only on a base built from version 3 (machine B's search of 143.2).
+5. A-S1'S LAUNCHER CHANGE FOR THE DRILL (the row is given from the start of the initial design, the launcher works it out after A1's stored answer, and `after_rows` records it as an int) is noted and NOT ordered: it belongs to the ruling that still waits for my readers.
+
+### 144.3 P-S1
+
+My word on the readers' item l_small-1 (137.2, item 4) is YES (my message of about 01:50 UTC): `search_waits` in `tools/paper/paper_tables.py` writes one problem line where a chain run folder holds entries of the search but no status file; the test fails first; it changes no run and goes into the next build.
