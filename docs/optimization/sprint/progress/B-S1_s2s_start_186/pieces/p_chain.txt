@@ -1,0 +1,140 @@
+@@HEAD
+# PERSON'S SCRIPT, STEP 2 OF C:\work\s2s_start\README.txt: THE WHOLE CASE'S CHAIN LINE OF RECORD (amendment 186, 186.3, item 5 (b);
+# amendment 187, 187.2, items 2, 5 and 6). Haochen starts it by hand (185.1, item 6 (c)); B-S1 never starts it, not even with
+# -Trial (185.4, item 6). Written by B-S1 on 5 Dec from its template rec_whole_chain.tpl.ps1 (181.3, item 11 (b); 185.3, item 6)
+# by exact replacements (make_ps_patch.py, pieces p_chain.txt); its places are filled by fill_person.py with the commit that the
+# amendment naming the tag gives. Changes against the template: the folder is the parameter -Folder, the top of the detached
+# worktree of the clean copy (step 1; 186.2, item 6); the copy is the parent of the worktree's git common directory: its .venv
+# is the interpreter (PYTHONPATH the worktree), its tools\*\results hold the protected cases, and its logs\notes_B holds the
+# run's marker, as FORK's (A-S1's line A for a person, part (11)); the run folder lies under the worktree's runs\ (186.2, item
+# 7); the gate looks for markers in the copy, in the worktree and in machine B's main checkout, since each tool sees only its
+# own marker's folder. The line keeps the stored fork F62-1 (187.2, item 5): check 2 checks F62-1's folder in machine B's main
+# checkout against R-S1's list, copies it once into the worktree's runs\ under the same name (187.2, item 6; -Trial copies it
+# too; a copy that stands already is not copied again), checks the copy against the same list just before the start, and
+# --fork-from names the copy's fork folder. Check 1b checks the protected cases' SHA-256, and reads the fork's table and effort
+# once in the run's own environment (tools\read_table.py), and stops unless they are those of 187.2, item 2: every role of the
+# fork on gpt-6.2-astra, the effort max (the defaults of config.py; no starter sets them, 185.3, item 6).
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\2_chain.ps1 [-Folder C:\work\s2s_run_cs4] [-RunName new_cs4_rec_<stamp>] [-Trial]
+@@OLD1
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File rec_whole_chain_@@C7@@.ps1 -RunName new_cs4_rec_<stamp> [-Trial]
+param(
+    [Parameter(Mandatory = $true)][string]$RunName,
+    [switch]$Trial
+)
+@@NEW1
+# (the template's usage line stood here; this script's usage is in its first lines)
+param(
+    [string]$Folder = 'C:\work\s2s_run_cs4',
+    [string]$RunName = '',
+    [switch]$Trial
+)
+@@OLD2
+$build = '@@BUILD@@'
+$code = 'C:\work\wt_b_runs'
+$root = 'C:\work\Sketch2Simulation_FYR_fork'
+$py = "$root\.venv\Scripts\python.exe"
+$tools = '@@TOOLS@@'
+$f62 = "$root\runs\new_cs4_try_f62_20261203T2159Z"
+@@NEW2
+$build = '@@BUILD@@'
+# THE FORK'S TABLE AND ITS ONE EFFORT FOR THE NINE RUNS (187.2, item 2): every role on gpt-6.2-astra, the effort max
+$expectTable = [ordered]@{ 'basis' = 'gpt-6.2-astra'; 'configuration' = 'gpt-6.2-astra'; 'description_validator' = 'gpt-6.2-astra'; 'descriptor' = 'gpt-6.2-astra'; 'embeddings' = 'text-embedding-3-small'; 'extractor' = 'gpt-6.2-astra'; 'fixer' = 'gpt-6.2-astra'; 'instantiation' = 'gpt-6.2-astra' }
+$expectEffort = 'max'
+# 186.3, item 5 (b): the folder is the parameter -Folder (the top of the detached worktree of the clean copy, 186.2, item 6);
+# $root is the copy that holds it (the parent of its git common directory); $main is machine B's main checkout
+if (-not (Test-Path -LiteralPath $Folder -PathType Container)) { throw "no folder ${Folder}: step 1 makes it" }
+$code = (Resolve-Path -LiteralPath $Folder).Path.TrimEnd('\')
+$top = @(git -C $code rev-parse --show-toplevel)
+if ($LASTEXITCODE -ne 0 -or $top.Count -ne 1 -or ($top[0] -replace '/', '\') -ine $code) { throw "$code is not the top folder of a git worktree" }
+$common = @(git -C $code rev-parse --path-format=absolute --git-common-dir)
+if ($LASTEXITCODE -ne 0 -or $common.Count -ne 1) { throw "git cannot name the common directory of $code" }
+$root = Split-Path -Parent ((Resolve-Path -LiteralPath $common[0]).Path)
+$main = 'C:\work\Sketch2Simulation_FYR_fork'
+if ($root -ieq $code) { throw "$code is the clean copy itself, not its worktree (186.2, item 6)" }
+if ($root -ieq $main) { throw "$code is a worktree of machine B's main checkout, not of the clean copy (186.2, items 5 and 6)" }
+$py = "$root\.venv\Scripts\python.exe"
+$tools = Join-Path $PSScriptRoot 'tools'
+# 187.2, item 6: F62-1's folder in machine B's main checkout, and the place of its copy, which the chain and the record check accept
+$f62Src = "$main\runs\new_cs4_try_f62_20261203T2159Z"
+$f62 = "$code\runs\new_cs4_try_f62_20261203T2159Z"
+@@OLD3
+$run = "$root\runs\$RunName"
+@@NEW3
+if (-not $RunName) { $RunName = 'new_cs4_rec_' + (Get-Date).ToUniversalTime().ToString('yyyyMMdd''T''HHmm''Z''') }
+$run = "$code\runs\$RunName"
+@@OLD4
+the whole case's chain run of record from the merge commit $build (amendment @@AMEND@@)$mode,
+@@NEW4
+the whole case's chain run of record from the commit $build (amendment @@AMEND@@), the stored fork F62-1, from $code (a worktree of $root), run folder $run$mode,
+@@OLD5
+if ((Test-Path "$root\logs\notes_*\HYSYS_IN_USE_*.md") -or
+@@NEW5
+if ((Test-Path "$root\logs\notes_*\HYSYS_IN_USE_*.md") -or (Test-Path "$code\logs\notes_*\HYSYS_IN_USE_*.md") -or (Test-Path "$main\logs\notes_*\HYSYS_IN_USE_*.md") -or
+@@OLD6
+if (-not (Test-Path -LiteralPath "$code\.env")) { throw 'code folder: no .env' }
+Write-Output "check 1: $code at $head, git status empty, a file .env (its existence only)"
+@@NEW6
+if (-not (Test-Path -LiteralPath "$code\.env")) { throw "code folder: no key file .env in $code (step 1's last line: Haochen copies it by hand)" }
+Write-Output "check 1: $code at $head, git status empty, a file .env (its existence only)"
+# check 1b: the copy's interpreter, the protected cases in the copy at their pinned SHA-256, and the fork's table and effort
+# read once in this run's own environment (the window's variables and the key file, as config.py reads them)
+if (-not (Test-Path -LiteralPath $py)) { throw "no $py (the copy's .venv; 186.2, item 5 (a))" }
+$pinned = [ordered]@{ 'probe11_cs4_oracle.hsc' = '@@P11@@'; 'probe16_cs4_oracle.hsc' = '@@P16@@' }
+foreach ($n in $pinned.Keys) {
+    $pc = @(Get-ChildItem -Path "$root\tools\*\results\$n" -File -ErrorAction SilentlyContinue)
+    if ($pc.Count -ne 1) { throw "the protected case $n is found $($pc.Count) times under $root\tools\*\results, not once (186.2, item 5 (c))" }
+    $ph = (Get-FileHash -Algorithm SHA256 -LiteralPath $pc[0].FullName).Hash.ToLower()
+    if ($ph -cne $pinned[$n]) { throw "the protected case $($pc[0].FullName) has SHA-256 $ph, not $($pinned[$n])" }
+}
+Push-Location $code
+try {
+    $tb = @(& $py -B "$tools\read_table.py")
+    $tx = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+if ($tx -ne 0 -or $tb.Count -ne 3) { throw "the table: exit $tx, $($tb.Count) lines" }
+if ([string]$tb[0] -ine "$code\sketch2sim") { throw "sketch2sim loads from $($tb[0]), not from $code\sketch2sim" }
+$got = $tb[1] | ConvertFrom-Json
+$names = @($got.PSObject.Properties | ForEach-Object { $_.Name })
+if (($names -join ',') -cne (@($expectTable.Keys) -join ',')) { throw ('the table names ' + ($names -join ',')) }
+foreach ($k in $expectTable.Keys) { if ([string]$got.$k -cne $expectTable[$k]) { throw "the table gives $k $($got.$k), not $($expectTable[$k]) (a model variable of the fork set in the window or the key file? 185.3, items 6 and 8)" } }
+if ([string]($tb[2] | ConvertFrom-Json) -cne $expectEffort) { throw "the effort reads $($tb[2]), not $expectEffort (185.3, items 6 and 8)" }
+Write-Output "check 1b: $py loads sketch2sim from $($tb[0]); both protected cases found once under $root\tools\*\results at their pinned SHA-256; the table read once in this environment: $($tb[1]), the effort $($tb[2]), as 187.2, item 2 gives them"
+@@OLD7
+# check 2: F62-1's folder against R-S1's list, just before the start (176.4, item 5)
+@@NEW7
+# check 2: F62-1 (187.2, items 5 and 6): its folder in machine B's main checkout, and its copy in the worktree's runs\, each
+# against R-S1's list, the copy just before the start (176.4, item 5)
+@@OLD8
+$fc = @(& $py -I "$tools\check_f62.py" $f62 $f62List)
+$fx = $LASTEXITCODE
+$fc | ForEach-Object { Write-Output "  $_" }
+if ($fx -ne 0 -or @($fc | Where-Object { $_ -ceq 'EQUAL' }).Count -ne 1 -or @($fc | Where-Object { $_ -ceq 'NOT EQUAL' }).Count -ne 0 -or @($fc | Where-Object { $_ -ceq 'missing: []' -or $_ -ceq 'extra: []' -or $_ -ceq 'differ: []' }).Count -ne 3) { throw "F62-1's folder is not equal to R-S1's list (exit $fx)" }
+Write-Output "check 2: $f62 EQUAL to R-S1's list (SHA-256 $ls; $inCode): equal names and SHA-256, no file more or less"
+@@NEW8
+function Test-F62([string]$folder, [string]$what, [string]$then) {
+    $fc = @(& $py -I "$tools\check_f62.py" $folder $f62List)
+    $fx = $LASTEXITCODE
+    $fc | ForEach-Object { Write-Output "  ${what}: $_" }
+    if ($fx -ne 0 -or @($fc | Where-Object { $_ -ceq 'EQUAL' }).Count -ne 1 -or @($fc | Where-Object { $_ -ceq 'NOT EQUAL' }).Count -ne 0 -or @($fc | Where-Object { $_ -ceq 'missing: []' -or $_ -ceq 'extra: []' -or $_ -ceq 'differ: []' }).Count -ne 3) { throw "F62-1's $what $folder is not equal to R-S1's list (exit $fx): nothing started; $then" }
+}
+Test-F62 $f62Src 'folder' 'tell B-S1'
+if (Test-Path -LiteralPath $f62) {
+    Write-Output "check 2: the copy $f62 stands already (from an earlier start or -Trial of this script); it is not copied again and is checked below"
+} else {
+    if (-not (Test-Path -LiteralPath "$code\runs")) { New-Item -ItemType Directory -Path "$code\runs" | Out-Null }
+    Copy-Item -LiteralPath $f62Src -Destination $f62 -Recurse -Force
+    Write-Output ("check 2: F62-1's folder copied to $f62 at " + (Get-Utc) + ' UTC (187.2, item 6)')
+}
+Test-F62 $f62 'copy' 'remove that folder by hand (it holds a copy only) and start this script again'
+Write-Output "check 2: F62-1's folder $f62Src and its copy $f62 each EQUAL to R-S1's list (SHA-256 $ls; $inCode): equal names and SHA-256, no file more or less; --fork-from names $f62\fork (187.2, items 5 and 6)"
+@@OLD9
+Write-Output ("chain exit $x at " + (Get-Utc) + ' UTC')
+@@NEW9
+Write-Output ("chain exit $x at " + (Get-Utc) + ' UTC')
+Write-Output "STEP 3 (186.3, item 5 (c)): tell B-S1 in its chat that the chain $RunName has ended; B-S1 reads $run and says GO or NO GO for line A, with the reason. Steps 4 and 5 wait for GO."
+@@OLD10
+Write-Output ('markers after: ' + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_*.md" -ErrorAction SilentlyContinue).Count)
+@@NEW10
+Write-Output ('markers after: ' + @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_*.md", "$code\logs\notes_*\HYSYS_IN_USE_*.md", "$main\logs\notes_*\HYSYS_IN_USE_*.md" -ErrorAction SilentlyContinue).Count + ' (the copy, the worktree, the main checkout)')
