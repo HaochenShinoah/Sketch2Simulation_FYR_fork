@@ -382,7 +382,7 @@ def test_use_beside_limits_shows_verify_wait_s_beside_the_searchs_limit(tmp_path
     gets the key, from the last line; where a line was left out (torn) or the file cannot be
     read, none does; each is reported. Where the folder holds entries of the search but no
     ``status.jsonl``, none does either, and that is reported too (the readers' l_small-1 on
-    62b6ced, built on the advising session's yes, amendment 143)."""
+    62b6ced, built on the advising session's yes, amendment 144, 144.3)."""
     chain = make_chain_run(tmp_path / "chains")
     uses = [  # C-R's list form, as a retry with --search-only writes it: the attempt's entries hold no search
         {"what": "attempt dry_run", "use": 0.5, "limit": 10.0, "unit": "min", "given": 10.0},
@@ -450,7 +450,7 @@ def test_use_beside_limits_shows_verify_wait_s_beside_the_searchs_limit(tmp_path
     problems = []
     assert waits(problems)["search"] is None
     assert problems == ["use beside limits of c_case_1: status.jsonl unreadable (PermissionError); no verify_wait_s"]
-    # no status file beside entries of the search (the readers' l_small-1; amendment 143): reported, and no key
+    # no status file beside entries of the search (the readers' l_small-1; 144.3): reported, and no key
     (chain / pt.CHAIN_STATUS_FILE).unlink()
     problems = []
     assert waits(problems)["search"] is None

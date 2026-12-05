@@ -34,8 +34,9 @@ latency), ``agent_records`` and ``a4_events``; and ``facts``, the run's own valu
 Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
 links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
 accepted live try with the agent's pinned model in ``llm_calls.jsonl``; A4 is judged at
-the drill's crash trigger, the ``crash`` trigger whose rows hold the ``crash_drill``
-line's ``before_eval_id``, and every other trigger (a crash that happened by itself
+the drill's crash trigger, the ``crash`` trigger whose ``at_eval_id`` is the
+``crash_drill`` line's ``before_eval_id`` (as A-S3's ``check_a4`` takes it, amendment
+147, 147.3, item 2), and every other trigger (a crash that happened by itself
 included) is counted under A4's other triggers. A3's choice is read from
 ``a3_tradeoff.json``'s ``answer`` (B-S2's ``write_tradeoff``). A folder that stopped
 before its search (a try of record ended by A1's fallback) is read from its agents'
@@ -774,25 +775,30 @@ def live_linked(
 
 
 def crash_trigger(events: Sequence[Mapping[str, Any]]) -> tuple[str | None, str]:
-    """The trigger id of the drill's crash: the trigger of kind ``crash`` whose rows hold
-    the ``crash_drill`` line's ``before_eval_id`` (A-S1's ``crash_decision``, A-S3's
-    ``check_a4``); else None and why."""
+    """The trigger id of the drill's crash: the trigger of kind ``crash`` whose
+    ``at_eval_id`` is the ``crash_drill`` line's ``before_eval_id``, as A-S3's ``check_a4``
+    takes it and A-S1's ``crash_decision`` is to take it (amendment 147, 147.3, item 2: the
+    window of a later crash's trigger can hold the drill's row too, so no trigger is taken by
+    its window). One trigger id at that row; else None and why: no drill, no row in its line
+    (a bool would match eval id 1), no trigger or several at the row."""
     drills = [e for e in events if e.get("event") == "crash_drill"]
     if not drills:
         return None, "no crash drill"
     if len(drills) > 1:
         return None, f"{len(drills)} crash_drill lines, not one"
     row = drills[0].get("before_eval_id")
-    triggers = [
-        e
+    if isinstance(row, bool) or not isinstance(row, int):
+        return None, "the crash_drill line holds no row (before_eval_id)"
+    ids = {
+        str(e.get("trigger_id"))
         for e in events
-        if e.get("event") == "trigger"
-        and e.get("kind") == "crash"
-        and (row in (e.get("eval_ids") or []) or e.get("at_eval_id") == row)
-    ]
-    if not triggers:
-        return None, f"no crash trigger holds the drill's row {row}"
-    return str(triggers[0].get("trigger_id")), ""
+        if e.get("event") == "trigger" and e.get("kind") == "crash" and e.get("at_eval_id") == row
+    }
+    if not ids:
+        return None, f"no crash trigger at the drill's row {row}"
+    if len(ids) > 1:
+        return None, f"{len(ids)} crash triggers at the drill's row {row}, not one"
+    return ids.pop(), ""
 
 
 def _acted_from_model(
