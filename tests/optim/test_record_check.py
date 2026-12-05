@@ -526,6 +526,53 @@ def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
     assert statuses(result)[8] == "fail" and "a fallback (llm_error)" in details(result, 8)
 
 
+def test_the_crash_decision_is_the_trigger_at_the_drill_s_row(tmp_path):
+    """147.3, item 2: items 2 and 8 take A4's decision at the crash trigger whose ``at_eval_id``
+    is the drill line's ``before_eval_id``, as A-S3's ``check_a4`` takes it, and no longer the
+    first crash trigger whose window holds the drill's row: the window of a later crash's trigger
+    can hold that row too. Failing first: the first trigger whose window held the row was taken."""
+    events = "search/" + "s" * 64 + "/a4_events.jsonl"
+    late = CRASH_ROW + 2
+    window = [CRASH_ROW, CRASH_ROW + 1, late]
+
+    # (a) no trigger at the drill's own row; a natural crash two rows later has a trigger whose
+    # window holds it: its decision is not taken as the drill's
+    record = Record(tmp_path / "a")
+    record.edit_lines(events, lambda lines: lines[1].update(eval_ids=window, at_eval_id=late))
+    result = record.check()
+    assert statuses(result)[8] == "fail", result
+    assert f"no crash trigger at the drill's row {CRASH_ROW}" in details(result, 8), result
+
+    # (b) that later trigger listed first and decided by a fallback, the drill's own after it and
+    # decided by the model: the drill's own is taken
+    record = Record(tmp_path / "b")
+    natural = [
+        {"event": "trigger", "trigger_id": "t0", "kind": "crash", "eval_ids": window, "at_eval_id": late},
+        {"event": "decision", "trigger_id": "t0", "kind": "crash", "call_id": "a4-t0", "source": "fallback",
+         "fallback_reason": "llm_error", "action": "continue"},
+    ]
+
+    def natural_first(lines):
+        lines[1:1] = natural
+
+    record.edit_lines(events, natural_first)
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert "A4 at the crash trigger" not in details(result, 8), result
+
+    # (c) a drill line whose before_eval_id is no whole number matches no trigger (True would
+    # match row 1)
+    record = Record(tmp_path / "c")
+
+    def at_row_one(lines):
+        lines[0]["before_eval_id"] = True
+        lines[1].update(eval_ids=[1], at_eval_id=1)
+
+    record.edit_lines(events, at_row_one)
+    result = record.check()
+    assert statuses(result)[8] == "fail", result
+    assert "before_eval_id is True, not a whole number" in details(result, 8), result
+
 def test_item_8_prints_the_search_runs_handbook_retrievals_beside_the_fallbacks(tmp_path):
     """Section 3, item 8: item 8 prints the retrievals of the search run's
     agents/handbook_log.jsonl per agent and by mode as a note line; an exact_only retrieval
