@@ -1833,36 +1833,84 @@ def test_the_problems_of_the_readers_tries_in_llm_calls_jsonl_are_part_of_its_an
     assert _result(lines) == "result: HITS, listed above"
 
 
+CAUSES = "hits in the errors' causes, which are no prompt, listed apart and not counted: "
+VECTOR = "hits in the vector cache, which is no prompt, listed apart and not counted: "
+
+
 def test_the_cause_of_an_error_in_llm_calls_jsonl_is_read_apart_from_the_prompts(tmp_path):
-    """Amendment 146, 146.4, item 4: the key error_cause of a try's line in agents/llm_calls.jsonl
-    (the class and the shortened text of an error's cause, as the harness writes it on a try that
-    ended llm_error, or null) never reaches the model, so it is read apart from the prompts, for
-    every agent, the reader too, as the reader's problems are: a hit there is listed apart, marked
-    as those are, and counts unless marked. Every other string of the line is still a prompt;
-    error_cause null adds nothing."""
+    """Amendment 146, 146.4, item 4, and amendment 150, 150.4, item 1: the key error_cause of a
+    try's line in agents/llm_calls.jsonl (the class and the shortened text of an error's cause,
+    as the harness writes it on a try that ended llm_error, or null) never reaches the model, so
+    it is read apart from the prompts, for every agent, the reader too: a hit there is listed
+    under a heading of its own, marked "in an error's cause", and never counts (150.4, item 1
+    (a)). Every other string of the line stays a prompt, also an entry of validation_errors that
+    holds a number on the A3 llm_error line, which the next try's feedback carries (148.2, item
+    6; 150.4, item 1 (b)): a change that took the whole error line out of the prompts fails here.
+    error_cause null adds nothing. The lines of all hits and of the hits not marked rest on the
+    hits in a prompt, inside a card block and reported apart, as P-S1's table reads them."""
     tries = [
         {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+         "validation_errors": ["made-up error of the service, code 77"],
          "error_cause": {"class": "ConnectError", "text": "made-up refusal at port 41"}},
         {"call_id": "c1", "agent": "A3", "try": 2, "outcome": "llm_error", "wait_before_s": 120.0, "error_class": "APIConnectionError", "error_cause": None},
         {"call_id": "r1", "agent": "reader", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
          "error_cause": {"class": "ReadTimeout", "text": "a made-up wait of 3500 ms"}},
         {"call_id": "b1", "agent": "builder", "try": 1, "outcome": "rejected", "validation_errors": ["p9: the value 3500 does not equal answer 'a1'"]},
     ]
-    lines = _audit_files(tmp_path, _drawn_sheet(_line("z9", "comparison only", 41, "kW")), {"agents/llm_calls.jsonl": "".join(json.dumps(one) + "\n" for one in tries)})
-    assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1"]
-    assert _block(lines, APART) == [
-        "  x_flow: agents/llm_calls.jsonl, the errors' causes: 1 (printed on the drawing)",
-        "  z9: agents/llm_calls.jsonl, the errors' causes: 1",
+    sheet = _drawn_sheet(_line("z9", "comparison only", 41, "kW"), _line("z8", "comparison only", 77, "kW"))
+    lines = _audit_files(tmp_path, sheet, {"agents/llm_calls.jsonl": "".join(json.dumps(one) + "\n" for one in tries)})
+    assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1", "  z8: agents/llm_calls.jsonl: 1"]
+    assert f"{APART}0" in lines
+    assert _block(lines, CAUSES) == [
+        "  x_flow: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
+        "  z9: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
     ]
+    assert f"{VECTOR}0" in lines
+    assert "hits: 2" in lines
     assert "hits not also a value of the sheet and not printed on the drawing: 2" in lines
     assert _result(lines) == "result: HITS, listed above"
 
 
+def test_a_hit_that_lies_only_in_an_errors_cause_does_not_count(tmp_path):
+    """Amendment 150, 150.4, item 1 (a): a hit that lies only in an error's cause does not count
+    toward the result: marked "in an error's cause" under its heading, it leaves "result: no hit
+    that is not ..."."""
+    try_line = {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+                "error_cause": {"class": "ConnectError", "text": "made-up refusal at port 41"}}
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("z9", "comparison only", 41, "kW")), {"agents/llm_calls.jsonl": json.dumps(try_line) + "\n"})
+    assert _block(lines, CAUSES) == ["  z9: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)"]
+    assert f"{PROMPTS}0" in lines and f"{APART}0" in lines and "hits: 0" in lines
+    assert "hits not also a value of the sheet and not printed on the drawing: 0" in lines
+    assert _result(lines) == "result: no hit that is not in an error's cause"
+
+
+def test_the_vector_cache_is_read_apart_and_its_hits_do_not_count(tmp_path):
+    """Amendment 151, 151.1: agents/handbook_vectors.json, the run's vector cache, holds no prompt
+    (the card file's SHA-256, the embedding model's name, the label of the text form; its queries
+    stand as keys): its strings are read apart from the prompts, a hit there is marked "in the
+    vector cache" under a heading of its own, and none counts. Its keys are not read, nor a
+    string that is only a hash, nor its numbers."""
+    cache = {"cards_sha256": "ab" * 32, "model": "made-up-embedding-77", "text_form": "made-up form 41",
+             "vectors": {"a made-up query of 3500 kg/h": [0.25, 1.2]}}
+    sheet = _drawn_sheet(_line("z9", "comparison only", 41, "kW"), _line("z8", "comparison only", 77, "kW"))
+    lines = _audit_files(tmp_path, sheet, {"agents/handbook_vectors.json": json.dumps(cache)})
+    assert _block(lines, VECTOR) == [
+        "  z8: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+        "  z9: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+    ]
+    assert f"{PROMPTS}0" in lines and f"{CAUSES}0" in lines and "hits: 0" in lines
+    assert _result(lines) == "result: no hit that is not in the vector cache"
+
+
 def test_the_audit_names_the_errors_causes_among_the_parts_read_apart(tmp_path):
+    """The preamble says how the errors' causes and the vector cache are read (amendment 146,
+    146.4, item 4; amendment 150, 150.4, item 1 (a); amendment 151, 151.1), and both headings
+    stand also with no hit."""
     lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/llm_calls.jsonl": json.dumps({"call_id": "c1", "agent": "A3", "try": 1}) + "\n"})
-    said = [line for line in lines if line.startswith("Amendment 146, 146.4, item 4: ")]
-    assert said and "error_cause" in said[0]
-    assert f"{APART}0" in lines
+    said = [line for line in lines if line.startswith("Amendment 146, 146.4, item 4, and amendment 150, 150.4, item 1 (a): ")]
+    text = " ".join(lines)
+    assert said and "error_cause" in text and "Amendment 151, 151.1: " in text and "agents/handbook_vectors.json" in text
+    assert f"{APART}0" in lines and f"{CAUSES}0" in lines and f"{VECTOR}0" in lines
 
 
 def test_a_number_that_the_drawing_prints_for_another_line_marks_the_hit_too(tmp_path):
