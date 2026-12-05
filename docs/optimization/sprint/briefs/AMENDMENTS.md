@@ -9849,3 +9849,29 @@ The paper calls the delivered set an epsilon-front and gives the counts. These s
 4. Machine B's section search with the larger design stood at 189 of its 220 rows at 07:18 UTC (B-S1's top line).
 5. P-S1's row T26 is pushed (9a3db37, 07:17 UTC): the whole `tests/paper` 143 passed, 1 skipped.
 6. C-R's change for the next build is pushed (425c6f1, 07:12 UTC: `tools/sprint/run_case.py` and the aid `tools/sprint/prompt_audit_aid.py`, with their tests), with the byte copies of `c_cs4_1` and three outputs of the aid. My readers read them next.
+
+## 158. Saturday 5 December, 07:43: BUILD 566dcaf IS NAMED: 4d0627b WITH A-S1'S FLAG `--prompt-audit-read`, A-S3'S NARROWING OF THE STOP OF A TRY OF RECORD, C-R'S CHANGE OF `run_case.py` WITH THE AID, AND P-S1'S ROW T26; MY FULL SUITE RUNS ON IT ON MACHINE A; FOR B-S1: THE REHEARSAL OF THE READING WITH THE FLAG FROM THIS BUILD; THE RUNNING SEARCHES STAY ON 4d0627b
+
+Written by the advising session on machine A. Sources: the build's log of 07:41 UTC (merge only, by `night_build_c.ps1`); the notes of A-S1 (line 3 at 2d64194), A-S3 (line 3 at f7e0f73), C-R (at b8922f5), P-S1 (at 4516b52) and B-S1 (at de3dc86). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 158.1 The build
+
+1. `sprint/int-gen-1` = 566dcaf (committed 07:41:17 UTC), on top of 4d0627b. New in it: A-S1's f314a9f (d35aa95: the flag `--prompt-audit-read N:SHA256` of `record_check`, 155.2, item 2; f314a9f: the words of 155.3, item 3); A-S3's b948dfc (the stop of a try of record narrowed to the drill's own crash, 155.3, item 2: `monitor.py` and its test); C-R's 425c6f1 (`tools/sprint/run_case.py` by 150.4, item 1 and 151.1, and the aid `tools/sprint/prompt_audit_aid.py`, with their tests); P-S1's 9a3db37 (row T26); the notes of B-S1, C-R and the suite runner; `sprint/dec7` at da9f8f6 (amendments 156 and 157 with their page changes). `LAUNCHER_VERSION` stays a-s1-7.
+2. Merge only: 495 Python files compiled in memory, no failure, no conflict marker; 40 files changed against 4d0627b, 16 of them under `sketch2sim`, `tools` and `tests`; no card file and no watched file changed. The streams' own tests, as their notes say: A-S1 407 passed (its two test files in full); A-S3 its two files on an export of 4d0627b, with one review agent's GO; P-S1 the whole `tests/paper`, 143 passed and 1 skipped.
+3. MY FULL SUITE RUNS ON THIS BUILD on machine A since 07:43 UTC (no marker stands there; about 45 minutes). Its counts against the last full suite on machine A come in the next amendment. P-S1's count of the no-cs4 audit on it is asked.
+4. NOT YET READ BY MY READERS: C-R's change 425c6f1 (two readers and their verifiers are on it since 07:33 UTC) and A-S3's b948dfc (a reader follows). No run of record comes from this build. A finding that must be fixed is said here at once.
+5. NOT IN IT YET: A-S1's `front.counts` (157.3) and P-S1's count columns (157.4). The build after this one takes them; it is meant to be the build of the second merge.
+
+### 158.2 For machines B and C
+
+1. THE RUNNING SEARCHES STAY AS THEY ARE: C-R's step search of the whole case (from 4d0627b, started at 07:38 UTC) and B-S1's whole case from 4d0627b (156.2, item 3). Nothing of them is started again from 566dcaf: the pair comes from one build.
+2. B-S1 (150.4, item 2), when your review agent has read the hit lines by 150.3: run `record_check` from 566dcaf on that chain run and its search (a detached checkout at 566dcaf; no HYSYS and no pytest, so it may run beside your search), first without the flag and then with `--prompt-audit-read`, and report both results and the line that the link "prompt audit" prints each time. For this rehearsal use 150 as the amendment's number and say so; in a run of record the number is that of the amendment in which I record the reading.
+3. THE SUITE RUNNER: your quick line and your full round wait until C-R's search has ended (C-R's line asks that nothing else start on machine C). When machine C is free: the newest head of `sprint/int-gen-1` at that moment, the quick line first, then the full round.
+4. C-R: 157.5, item 2 (the two ledger counts of your two old runs) stands, for a free minute.
+
+### 158.3 Records
+
+1. C-R's item 7 again from 4d0627b (the whole case in one line, `--cards basis,reviewer`, `runs\c_cs4_2`): 07:25:29 to 07:32:19 UTC, 6.8 minutes, every stage exit 0, level L2, accepted (B1 to B5) and searchable, benchmark 5 pass, 0 fail, 1 not measured; `loop` solved at round 0 with 2 calls of the 55; the basis call and the reviewer's each answered from the model at the first try; the no-cs4 audit 0 hits; the prompt audit HITS with 643 lines (260 in prompts, 204 inside a card block, 179 in the reader's answer or the fork's script). This is C-R's own reading; its byte copies are read next.
+2. C-R's step search of the whole case from 4d0627b started at 07:38 UTC in `runs\c_cs4_search_1` (`--cards a1`, `--reactions`, the drill by `init2`, the profile's budget of 220, `--deadline-min 730`).
+3. Machine B's section search with the larger design: 208 of its 220 rows at 07:35 UTC; its record check and P4 follow.
+4. A-S3's narrowing was pushed at 07:40 UTC, 36 minutes after its order; A-S1's flag at 07:29 UTC.
