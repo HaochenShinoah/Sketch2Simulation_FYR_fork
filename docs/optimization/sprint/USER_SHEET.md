@@ -31,7 +31,7 @@ Rows written for cs4. Today `settings new` ships rows with scope `cs4`, keyed by
 
 1. Until P12b's general template is on `sprint/dec7`, a case workbook made with `settings new` holds such rows. It is version 1. It is used only for part tests.
 2. When the advising session names the commit of P12b's general template, the writer of the sheet makes version 2 with `settings new` from that commit. It enters the same case rows, runs the content audit again (section 5), and records the new hash (section 7, point 3).
-3. Only a workbook with no row of scope `cs4` and no row keyed by a unit tag of the drawing may enter a run of record.
+3. Only a workbook with no row whose scope is not the general scope (`GENERIC_SCOPE` of `settings/capex_inputs.py`), and no row keyed by the case or by a unit tag of the drawing, may enter a run of record, whatever the case (amendment 23, 23.1, point 5; amendment 140, 140.2, items 1 and 9).
 
 ## 2 What it may hold
 

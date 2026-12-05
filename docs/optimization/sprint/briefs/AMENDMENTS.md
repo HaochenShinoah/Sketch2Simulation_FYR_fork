@@ -9961,3 +9961,33 @@ Written by the advising session on machine A. Sources: the build's own lines (`C
 2. B-S1's section search with the larger initial design (from b77c394) did its 220 rows by 07:49 UTC; F1's second solves were under way at 07:55 UTC. Its record check, its report and P4 follow, then the whole case from 4d0627b with the cards off (156.2, 159.5).
 3. My readers on the page texts of amendment 157 (the same workflow): no clause is wrong; 19 clauses need a more exact wording (for example: the status needs a front of F1 that is not empty, and F2 may still fail to deliver it; a candidate also leaves when its second values are beaten). A drafter and a verifier write the exact replacements now. They come with the next amendment, with what follows for 157.3 and 157.4.
 4. The page-change list (workflow we4u2xeng, 23 items for the time before the second merge): 16 items passed their check and their verifier, 7 are kept for Haochen. The 16 are applied with the next amendment.
+
+## 161. Saturday 5 December, 08:11: ELEVEN PAGE CHANGES OF THE LIST ARE APPLIED (EACH ONLY WRITES PUBLISHED RULINGS INTO `STRUCTURE.md`, `USER_SHEET.md`, `TIMELINE.md`, `KNOWLEDGE_FLOW.md` OR `RULES.md`), ON HAOCHEN'S WORD OF 02:13 UTC; TWELVE ITEMS ARE KEPT FOR HIM, NINE OF THEM THE CARDS' PAGE TEXTS THAT THE HANDBOOK PAGE RESERVES FOR HIS WORD BEFORE THE CARDS MERGE
+
+Written by the advising session on machine A. Sources: the list of page changes of 146.9, item 3 (80 items; 23 of them for the time before the second merge); workflow we4u2xeng (four checkers, each with a verifier that tried to refute it; they read the pages at da9f8f6 and the code of build 4d0627b); Haochen's word of about 02:13 UTC (146.1, item 4). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 161.1 What is applied with this amendment
+
+Each item passed its checker and its verifier, and each sentence writes a ruling that an amendment already published. No name, field, rule or gate is new.
+
+1. `STRUCTURE.md`, section 3.2, two new paragraphs before 3.3. (H5) The search command's `--reactions`: the constraint entries with the prefix `sheet_limit_`, the key `sheet_limits` of each launcher record, what `record_check` compares, and the refusal with exit 7 (amendments 121, 126 and 133). (H4) The fixed flags of a search of record with their values, what item 1 of `record_check` demands, the test's search line, the plateau pair and the restart flags (amendments 19 to 23, 84, 98, 100, 105 to 107, 112, 146, 150 and 153).
+2. `STRUCTURE.md`, section 3.3, point 3. (N2) `record_check` reads each recorded input of a development chain run from git at the chain's commit, as bytes (136.1, item 5, as 137.6, item 7 changes it). (N3) The workbook rule in its general form: no row whose scope is not the general scope, and no row keyed by the case or by a unit tag, whatever the case (140.2, items 1 and 9).
+3. `STRUCTURE.md`, section 6.4. (H10) The pool of calls: `CALL_LIMIT` and `CALLS_PER_PART` with their rule and their defaults 55 and 48, the variable `S2S_LOOP_CALL_LIMIT`, and what a test and a run of record may set (amendments 96, 137, 140 and 147). Section 6.5. (N13) The refused call counts toward the run's call limit; the number 40 is gone from that sentence.
+4. `STRUCTURE.md`, section 11, new item 30. (N5) Two accepted bases of one case, made from the same inputs, can differ, and a search of record runs on the base that its own chain run made (140.1, items 1 and 5; 137.3, item 1). The list gave this item the number 32; it takes 30, because the items that stood before it in the list are kept (161.2).
+5. `USER_SHEET.md`, section 1, rule 3. (N4) The same general workbook rule (140.2, items 1 and 9).
+6. `TIMELINE.md`, section 6, point 4. (N25) The search profile as it stands: 220, 4 and 24 by fixed flags, proposal (A), and the larger initial design rule from build 4d0627b on; the deadlines of amendment 100 until the stop time's amendment names them again.
+7. `KNOWLEDGE_FLOW.md`, row 7 (b). (H31) The full list of the texts that reach a model and that the prompt reading gets (21A.9, item 4; 22.9, item 7; amendment 23). The clause on the card files is not in it (161.2).
+8. `RULES.md`, section 6, merges, point 3. (H36) One sentence: a search on a case whose user sheet gives a limit is a run of record only from a commit that holds the fix of 121.3 (121.2, item 4).
+
+### 161.2 What is kept for Haochen
+
+1. THE CARDS' PAGE TEXTS. The handbook page (section 9) puts each of them "on Haochen's word, from drafts by the advising session, before the cards merge", and 119.2, item 6 lists them as not entered. Two of my four checkers read his word of 02:13 UTC as covering them, and two did not. I take the stricter reading: they go to him as one set of drafts, for one answer, before the second merge. They are: H1 and H2 (`STRUCTURE.md`, sections 2, 3.1, 3.2, 4.3, 4.7, 4.9, 5, 9 and 10: the card files, `--cards`, the card fields); H18 (`STRUCTURE.md`, section 11: the thirteen stated limits of the handbook page's section 10); N32 and N33 (`KNOWLEDGE_FLOW.md`, row 4 and section 5), with the card clause of row 7 (b); H33 (`ACCEPTANCE.md`, section 4, point 4: the reviewer's command with cards); H23 and N27 (`TIMELINE.md`, section 5: K-S1 and K-S2 among the heads built, and the stop time); and H35 (`RULES.md`, rules 14, 22 and 23).
+2. H17 (`STRUCTURE.md`, section 11: the two B3 points): where that limit is stated was put to him in 117.5, item 2, and no answer is recorded.
+3. N40 (`USER_SHEET.md`, step 5 of the content audit): it would widen what the audit counts as a hit, and no amendment rules that.
+4. H22 (`TIMELINE.md`, the row of gate NG5): a change of a gate's row.
+5. I write the drafts into one file for him, with my recommendation beside each, before he is back.
+
+### 161.3 What follows
+
+1. The 57 other items of the list (44 for the time before the tag, 13 that may follow) get the same check next. Four of them are his in any case: H38 and H39 (the disclosures of `FREEZE.md`), and H14 and H40 (new decisions).
+2. FOR EVERY STREAM: nothing to do. No name changed. Where a brief and `STRUCTURE.md` differ on a name, `STRUCTURE.md` wins, as before.
