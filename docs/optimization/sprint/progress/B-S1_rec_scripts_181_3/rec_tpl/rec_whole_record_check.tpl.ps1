@@ -1,3 +1,4 @@
+# Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the line no longer sets S2S_FIXER_MODEL, and the script stops if the window holds any of the eight model or effort names of 185.3, item 6.
 # B-S1, amendment 181, 181.3, item 11 (c), and 176.4, item 2: THE RECORD CHECK OF THE WHOLE CASE'S SEARCH OF RECORD,
 # FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
 # rec_whole_record_check.tpl.ps1, which make_rec_tpl.py made from record_check_ced.ps1 with the build and the two
@@ -26,7 +27,7 @@
 # and reported. The header of record_check_b.ps1 follows.
 # B-S1's record check after a step search of amendment 143, 143.2, item 2 (d) and item 3
 # (c): A-S1's line of 131.3, item 5 (its note), with machine B's paths: run from the code folder
-# C:\work\wt_b_runs at c21c332 (the search's code) with the run's S2S_FIXER_MODEL; --chain-run on
+# C:\work\wt_b_runs at c21c332 (the search's code) with the run's S2S_FIXER_MODEL (no longer set: amendment 185, 185.3, item 6); --chain-run on
 # B-S1's chain run whose base the search took. Its output kept in <run>_logs\record_check.out.txt
 # and .err.txt (record_check.json is written by the check in the run folder). Known before the
 # start and no fault (143.2, item 2 (d); 144.1, item 3): item 6's first line (the crash row not in
@@ -56,7 +57,11 @@ if ($head -ne $build -or $st.Count -ne 0) { throw 'code folder' }
 if (Test-Path -LiteralPath "$logs\record_check.out.txt") { throw 'the record check ran already' }
 if ((Get-Content -Raw -Encoding UTF8 -LiteralPath "$logs\start.txt") -notmatch 'launcher exit \S+ at \d\d:\d\d:\d\d UTC') { throw 'the search has not ended' }
 if (Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'sketch2sim\.optim\.run_search' }) { throw 'a launcher runs' }
-$env:PYTHONPATH = $code; $env:PYTHONDONTWRITEBYTECODE = '1'; $env:S2S_FIXER_MODEL = 'gpt-6.2-astra'
+# amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
+$forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')
+$heldModel = @($forkModel | Where-Object { Test-Path -LiteralPath "Env:$_" })
+if ($heldModel.Count -gt 0) { throw ('a model variable of the fork is set in this window (185.3, item 6): ' + ($heldModel -join ', ')) }
+$env:PYTHONPATH = $code; $env:PYTHONDONTWRITEBYTECODE = '1'
 $t0 = (Get-Date).ToUniversalTime().ToString('HH:mm:ss')
 $p = Start-Process -FilePath $py -ArgumentList @('-B', '-m', 'sketch2sim.optim.record_check', "$root\runs\$RunName", '--fork-root', $root, '--chain-run', "$root\runs\$Chain") -WorkingDirectory $code -NoNewWindow -PassThru -RedirectStandardOutput "$logs\record_check.out.txt" -RedirectStandardError "$logs\record_check.err.txt"
 $null = $p.Handle

@@ -1,3 +1,4 @@
+# Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): S2S_FIXER_MODEL is taken out of the line's environment, so the defaults of the build's config.py are the table, and the script stops if the window holds any of the eight model or effort names of 185.3, item 6.
 # B-S1, amendment 181, 181.3, item 11 (c): THE DRY RUN OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names, on the base of the whole case's chain
 # run of record from the same commit (rec_whole_chain_@@C7@@.ps1); written by make_rec_set.py from
@@ -62,7 +63,7 @@
 # --optimizer eval_timeout_s=120 --restart-limit 12 --restart-wait-step-s 30 --a4-max-calls 30
 # --a4-wall-cap-s 1000 --agents on --live-llm --verify-front --try-of-record --fork-root,
 # --deadline-min 730; PYTHONDONTWRITEBYTECODE 1, S2S_OPTIM_LIVE_LLM 1, S2S_LLM_TIMEOUT 600,
-# S2S_FIXER_MODEL gpt-6.2-astra. The cards off (no --cards). No --stream.
+# S2S_FIXER_MODEL gpt-6.2-astra (taken out of the line by amendment 185, 185.3, item 6). The cards off (no --cards). No --stream.
 # Amendment 152, 152.2, item 1: THE SECTION'S SEARCH (-Which sec) ALSO CARRIES --optimizer
 # sobol_factor=10 (the base row, 16 screening rows and 40 Sobol points in place of 20; init2 keeps
 # its count, which rests on the screening alone); the whole case's line stays as ordered (152.2,
@@ -86,6 +87,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
 if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands (181.3, item 11 (d))' }
+# amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
+$forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')
+$heldModel = @($forkModel | Where-Object { Test-Path -LiteralPath "Env:$_" })
+if ($heldModel.Count -gt 0) { throw ('a model variable of the fork is set in this window (185.3, item 6): ' + ($heldModel -join ', ')) }
 $build = '@@BUILD@@'
 $chainBuild = '@@BUILD@@'
 $code = 'C:\work\wt_b_runs'
@@ -211,7 +216,7 @@ try {
     Say "check 5: plain_base check $chainDir\base exit 0: $($pb.Trim())"
 
     # the line, stored once
-    $envs = [ordered]@{ PYTHONPATH = $code; PYTHONDONTWRITEBYTECODE = '1'; S2S_OPTIM_LIVE_LLM = '1'; S2S_LLM_TIMEOUT = '600'; S2S_FIXER_MODEL = 'gpt-6.2-astra' }
+    $envs = [ordered]@{ PYTHONPATH = $code; PYTHONDONTWRITEBYTECODE = '1'; S2S_OPTIM_LIVE_LLM = '1'; S2S_LLM_TIMEOUT = '600' }
     $argv = @('-u', '-m', 'sketch2sim.optim.run_search', '--base', "$chainDir\base", '--workbook', $wb) + $rxArgs + @(
         '--arm', 'engine', '--costing', 'screening', '--seed', '1', '--solve-budget', '220', '--morris-r', '4', '--backbone-evals', '24',
         '--optimizer', 'stopping.hv_window=1000', '--optimizer', 'eval_timeout_s=120', '--restart-limit', '42', '--restart-wait-step-s', '30',

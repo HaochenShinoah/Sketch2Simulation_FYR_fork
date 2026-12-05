@@ -1,3 +1,4 @@
+# Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the script stops if the window holds any of the eight model or effort names of 185.3, item 6, or if the stored line's environment sets one.
 # B-S1, amendment 181, 181.3, item 11 (c): THE START OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
 # rec_whole_search_start.tpl.ps1, which make_rec_tpl.py made from search_start_ced.ps1 with these changes only:
@@ -53,6 +54,10 @@ param([Parameter(Mandatory = $true)][string]$RunName)
 $ErrorActionPreference = 'Stop'
 Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
 if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands (181.3, item 11 (d))' }
+# amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
+$forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')
+$heldModel = @($forkModel | Where-Object { Test-Path -LiteralPath "Env:$_" })
+if ($heldModel.Count -gt 0) { throw ('a model variable of the fork is set in this window (185.3, item 6): ' + ($heldModel -join ', ')) }
 $build = '@@BUILD@@'
 $code = 'C:\work\wt_b_runs'
 $root = 'C:\work\Sketch2Simulation_FYR_fork'
@@ -136,6 +141,8 @@ if ($L.code_dirty -ne $false -or [string]$L.crash_drill.given -cne 'init2' -or [
 Say ("== B-S1 181.3, item 11 (c): the start of the whole case's search of record $RunName from line A, from the merge commit @@C7@@ (amendment @@AMEND@@), " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + " UTC; build $head, status empty; the stored line $lineSha; the dry run exit 0, A1 from the model; $rule; drill after row $k (the crash row $($k + 1)); the dry run's launcher record agrees")
 Say $design
 Say $recLine
+$storedModel = @($line.env.PSObject.Properties | Where-Object { $forkModel -contains $_.Name } | ForEach-Object { $_.Name })
+if ($storedModel.Count -gt 0) { throw ('the stored line sets a model variable of the fork (185.3, item 6): ' + ($storedModel -join ', ')) }
 Push-Location $code
 try {
     foreach ($p in $line.env.PSObject.Properties) { Set-Item -Path "Env:$($p.Name)" -Value ([string]$p.Value) }

@@ -1,3 +1,4 @@
+# Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): the three lines that set the fork's six S2S_*_MODEL variables are taken out, so the defaults of the build's config.py are the table, and the script stops if the window holds any of the eight model or effort names of 185.3, item 6.
 # B-S1, amendment 181, 181.3, item 11 (a): THE ONE EVALUATION ON THE BASE OF THE SECTION'S CHAIN RUN OF RECORD 1,
 # FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names; written by make_rec_set.py from
 # rec_sec_eval.tpl.ps1. A-S1's launcher with --solve-budget 1, the agents on, no --cards, its dry run first
@@ -40,9 +41,10 @@ if ($Trial) { $mode = ' (TRIAL: every check, then no start)' }
 Write-Output ("== B-S1 181.3, item 11 (a): command $Step of the one evaluation on $Chain\base, from the merge commit $build (amendment @@AMEND@@)$mode, " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + ' UTC')
 
 $env:PYTHONPATH = $code; $env:PYTHONIOENCODING = 'utf-8'
-$env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-astra'
-$env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-astra'
-$env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'
+# amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
+$forkModel = @('S2S_DESCRIPTOR_MODEL', 'S2S_EXTRACTOR_MODEL', 'S2S_DESCRIPTION_VALIDATOR_MODEL', 'S2S_BASIS_MODEL', 'S2S_INSTANTIATION_MODEL', 'S2S_CONFIGURATION_MODEL', 'S2S_FIXER_MODEL', 'S2S_LLM_REASONING_EFFORT')
+$heldModel = @($forkModel | Where-Object { Test-Path -LiteralPath "Env:$_" })
+if ($heldModel.Count -gt 0) { throw ('a model variable of the fork is set in this window (185.3, item 6): ' + ($heldModel -join ', ')) }
 $env:S2S_OPTIM_LIVE_LLM = '1'
 $env:S2S_LLM_TIMEOUT = '600'
 Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
@@ -50,7 +52,7 @@ if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands' }
 
 # check 0: the gate
 if ((Test-Path "$root\logs\notes_*\HYSYS_IN_USE_*.md") -or (Get-Process AspenHysys -ErrorAction SilentlyContinue) -or (Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'pytest|run_case|sketch2sim\.optim' })) { throw 'gate' }
-Write-Output 'check 0: no marker, no AspenHysys.exe, no pytest, chain or launcher process; no S2S_LOOP_CALL_LIMIT'
+Write-Output 'check 0: no marker, no AspenHysys.exe, no pytest, chain or launcher process; no S2S_LOOP_CALL_LIMIT; no model variable of the fork or its effort (185.3, item 6)'
 
 # check 1: the code folder
 $head = (git -C $code rev-parse HEAD)
