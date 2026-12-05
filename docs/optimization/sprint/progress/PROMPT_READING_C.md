@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 2 (lines 101–200) (items 1–20 and 22–40 done; item 21 part 1 done; 20 hints so far) · 2026-12-05 21:16:16 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 3 (lines 201–300) (items 1–20 and 22–40 done; item 21 parts 1–2 done; 20 hints so far) · 2026-12-05 21:17:03 +00:00
 
 # Prompt reading, machine C
 
@@ -1743,6 +1743,32 @@ Looked at, not counted:
 
 Verdict for part 1: 1 hint (21.1)
 
+#### Item 21, part 2 (lines 101–200): HX-30 to TW-38
+
+Lines 101–200 hold 100 cards, the first HX-30 and the last TW-38, as the brief gives. All are Turton et al. (2012), Tables 11.5 to 11.18 (adapted from Walas 1988): fired heaters, utilities, drivers, vessels, pumps, insulation and packing.
+
+Looked at, not counted:
+- HX-30 to HX-36 (fired heaters) are general furnace rules:
+  - the radiant and convection rates, the tube velocity and the equal split of heat are sizing rules that set no simulated value;
+  - the thermal efficiency of 70 to 90 % is the handbook's whole span;
+  - the flue and stack temperatures are general.
+  cs4's H-101 is one fired heater among many.
+- UT-26 ("Above 450 °F, direct firing or electricity provides the heat.") is the rule that cs4's H-101 (600 °C at its outlet) follows, as every furnace does. With it, UT-10's 600 °C (part 1) is not the only limit that a hot heater meets in this file, unlike in item 10.
+- UT-24 (fuel gas of 37,200 kJ/m3 at 0.35 to 0.69 barg) is general. cs4's H-101 burns fuel gas, as most furnaces do.
+- VS-01 and VS-02 (a liquid drum lies horizontal, a gas-liquid separator stands vertical) and VS-03 (length to diameter 2.5 to 5, 3 best) fit cs4's vessels: V-101 and V-104 horizontal, V-102 and V-103 vertical, all about 3, as recalled. But they fit every design made with the handbook, and they set no simulated value.
+- DR-11 (a pressure letdown goes through a throttling valve) is general. cs4 lets V-102's liquid down to V-103 through a valve, as most designs do.
+- The pump cards do not single out cs4's pumps:
+  - PU-10 and PU-19 give efficiency by flow and by power;
+  - PU-01 to PU-09 and PU-11 to PU-18 are general.
+- The other cards are general:
+  - VS-04 to VS-38 (holdups, separator velocities, mesh pads, design pressure and temperature, wall thickness, corrosion allowances, storage tanks);
+  - UT-13 to UT-23, UT-25 and UT-27 (refrigeration, cooling water, air, electricity);
+  - DR-01 to DR-10 (drivers);
+  - IN-01 to IN-08 (insulation);
+  - TW-37 and TW-38 (packing).
+
+Verdict for part 2: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1789,4 +1815,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–2): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
