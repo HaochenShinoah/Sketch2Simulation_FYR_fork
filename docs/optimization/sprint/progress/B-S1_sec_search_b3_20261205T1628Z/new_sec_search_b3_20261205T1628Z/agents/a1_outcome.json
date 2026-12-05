@@ -1,0 +1,35 @@
+{
+  "source": "llm",
+  "call_id": "20261205T162909Z-18f99c",
+  "fallback_reason": null,
+  "tries": 1,
+  "skeleton": null,
+  "skeleton_sha256": null,
+  "variables_sha256": "0a5a9be9dd85e7fc21a3ddf105b5c1be4f9231e014e49db619107e33531641f5",
+  "outlet_entries": [],
+  "sheet_sha256": null,
+  "cards_switch": [
+    "a1"
+  ],
+  "cards": {
+    "Feed_cooler_T_out": [
+      "UT-05",
+      "GD-16"
+    ],
+    "Tee_from_V-102_overhead_split": [],
+    "Gas_compressors_P_out": [],
+    "Feed_heater_T_out": [
+      "UT-01",
+      "HX-04"
+    ],
+    "Distillation_column_P_top": [
+      "TW-01",
+      "TW-115"
+    ],
+    "Distillation_column_Reflux_Ratio": [],
+    "Benzene_product_cooler_T_out": [
+      "UT-05",
+      "GD-16"
+    ]
+  }
+}
