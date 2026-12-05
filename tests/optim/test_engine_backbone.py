@@ -544,6 +544,169 @@ def test_real_solver_stops_after_terminal_first_moved_point_and_retains_no_fabri
     assert len(port.rows) == 2
 
 
+# -- a start set aside after a hidden failure inside the initial set (amendment 175) -------
+#
+# A later run passes over a start from which an earlier run ended on ``hidden_failure``
+# inside COBYQA's initial interpolation set (its first 2n + 1 calls) while another
+# eligible start remains: from that start SciPy builds the same set in the same order, and
+# E1 would serve the later run the same failed row at the same call. With no other
+# eligible start a run takes the start as before. A run's report names the starts that it
+# passed over, under ``skipped_start_eval_ids``, only where it passed over one.
+
+SKIPPED = "skipped_start_eval_ids"
+
+
+def _rising(x):
+    # Every objective rises with x: the row nearest the lower bound ranks first in every
+    # subproblem.
+    return (2 + x[0], 1 + x[0], 3 + x[0])
+
+
+def _shared_failed_start(allowance=4):
+    """The base row at 0.04 ranks first in every subproblem. COBYQA moves it to the bound,
+    where the stand-in fails: the first point of the initial set. One converged init row
+    at 0.7 is the second eligible start."""
+    port, space, prefix = _fixture(
+        _Problem(
+            values=_rising,
+            candidates=(Candidate("x", 0, 1, 0.04),),
+            crash=lambda x: x[0] == 0,
+        ),
+        initial=[{"x": 0.7}],
+    )
+    return port, space, prefix, replace(SETTINGS, backbone_evals_per_run=allowance)
+
+
+def _reports(result):
+    return [run.report(index) for index, run in enumerate(result.runs, 1)]
+
+
+def test_a_start_whose_initial_set_failed_is_passed_over_while_another_remains():
+    """(a) Before the rule all five runs took the base row and were served its failed first
+    point: five ``hidden_failure`` runs and one new backbone row. Now run 1 ends so, and
+    runs 2 to 5 pass over the base row; run 2 starts from the init row, and each later run
+    makes rows of its own. Run 5 starts 0.1 above the bound, so its own initial set meets
+    the failed point, and it is served that row: the rule sets starts aside, not points."""
+    port, space, prefix, settings = _shared_failed_start()
+    base, second = (row["eval_id"] for row in prefix)
+    result = _run(port, space, prefix, settings=settings)
+    first, *later = result.runs
+    assert (first.reason, first.objective_calls, first.new_rows) == (
+        "hidden_failure",
+        1,
+        1,
+    )
+    assert first.selected_start["eval_id"] == base and first.start_moved
+    assert first.failure_row["x"] == {"x": 0.0}
+    reports = _reports(result)
+    assert SKIPPED not in reports[0]
+    assert later[0].selected_start["eval_id"] == second
+    for run, report in zip(later, reports[1:], strict=True):
+        assert run.selected_start["eval_id"] != base and report[SKIPPED] == [base]
+        assert run.new_rows > 0
+    assert [run.reason for run in later] == ["call_limit"] * 3 + ["hidden_failure"]
+    assert later[-1].failure_row["eval_id"] == first.failure_row["eval_id"]
+    failed = [row for row in port.rows if row["gate"]["status"] == "failed"]
+    assert [row["x"] for row in failed] == [{"x": 0.0}]
+    assert result.completed
+
+
+def test_with_one_eligible_start_each_run_takes_it_as_before_and_names_no_skip():
+    """(b) The base row is the only eligible start (the case of the test above at 534):
+    each run takes it as before, and no report holds the key."""
+    port, space, prefix = _fixture(
+        _Problem(candidates=(Candidate("x", 0, 1, 0.04),), crash=lambda x: x[0] == 0)
+    )
+    result = _run(port, space, prefix)
+    assert [run.reason for run in result.runs] == ["hidden_failure"] * 5
+    assert {run.selected_start["eval_id"] for run in result.runs} == {
+        prefix[0]["eval_id"]
+    }
+    assert not any(SKIPPED in report for report in _reports(result))
+    assert len(port.rows) == 2 and result.completed
+
+
+@pytest.mark.parametrize(
+    ("threshold", "calls", "set_aside"),
+    [(0.45, 3, True), (0.35, 4, False)],
+    ids=["last_point_of_the_initial_set", "first_point_after_it"],
+)
+def test_only_a_failure_inside_the_initial_set_sets_the_start_aside(
+    threshold, calls, set_aside
+):
+    """(c) From the base row at 0.5 (n = 1: an initial set of three points, 0.5, 0.6 and
+    0.4) run 1 moves down until the stand-in fails below the threshold. A failure at the
+    set's last point, call 3, sets the base row aside. A failure at the first point after
+    the set, call 4, does not: run 2 takes the base row again, as before, since a run's
+    own steps after its initial set differ."""
+    port, space, prefix = _fixture(
+        _Problem(
+            values=lambda x: (2 + x[0], 1 + (x[0] - 0.5) ** 2, 3 - x[0]),
+            crash=lambda x: x[0] < threshold,
+        ),
+        initial=[{"x": 0.9}],
+    )
+    base = prefix[0]["eval_id"]
+    result = _run(port, space, prefix)
+    first, second = result.runs[:2]
+    assert first.selected_start["eval_id"] == base
+    assert (first.reason, first.objective_calls) == ("hidden_failure", calls)
+    if set_aside:
+        assert second.selected_start["eval_id"] != base
+        assert second.report(2)[SKIPPED] == [base]
+    else:
+        assert second.selected_start["eval_id"] == base
+        assert not any(SKIPPED in report for report in _reports(result))
+    assert backbone._initial_set_failure(first) is set_aside
+
+
+def test_a_healthy_backbone_writes_the_same_bytes_with_and_without_the_rule(
+    monkeypatch,
+):
+    """(d) With no hidden failure inside an initial set the rule never acts: the reports
+    and the rows are byte-equal with the rule switched off. The control: on the case of
+    (a) the switch does change the reports."""
+
+    def healthy():
+        port, space, prefix = _fixture(initial=[{"x": 0.15}, {"x": 0.8}])
+        return port, space, prefix, SETTINGS
+
+    def written(case):
+        port, space, prefix, settings = case()
+        result = _run(port, space, prefix, settings=settings)
+        reports, rows = json.dumps(_reports(result)), json.dumps(port.rows)
+        return result, reports.encode(), rows.encode()
+
+    result, *with_rule = written(healthy)
+    assert all(run.reason != "hidden_failure" for run in result.runs)
+    _, *control = written(_shared_failed_start)
+    monkeypatch.setattr(backbone, "_initial_set_failure", lambda run: False)
+    assert list(written(healthy)[1:]) == with_rule
+    assert list(written(_shared_failed_start)[1:]) != control
+
+
+def test_a_replay_over_the_same_ledger_serves_every_call_and_repeats_each_decision():
+    """(e) Run again over the same ledger, the backbone is served every call and passes
+    over the same start: each report repeats, apart from its counts of new and served
+    calls."""
+    port, space, prefix, settings = _shared_failed_start()
+    first = _reports(_run(port, space, prefix, settings=settings))
+    solves = port.solves
+    replay = _run(port, space, prefix, settings=settings)
+    assert port.solves == solves
+    assert all(
+        run.new_rows == 0 and run.served_calls == run.objective_calls
+        for run in replay.runs
+    )
+    counts = {"new_rows", "served_calls", "first_served"}
+
+    def decisions(reports):
+        return [{k: v for k, v in r.items() if k not in counts} for r in reports]
+
+    assert decisions(_reports(replay)) == decisions(first)
+    assert [r.get(SKIPPED) for r in first] == [None] + [[prefix[0]["eval_id"]]] * 4
+
+
 def _held_screening_case():
     # Phase 0 can measure a lower CapEx by moving a subsequently dropped variable.
     # After screening, run 4 must hold y at its base value.
