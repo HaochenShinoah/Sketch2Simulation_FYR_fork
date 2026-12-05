@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 7 (lines 601–700) (items 1–20 and 22–40 done; item 21 parts 1–6 done; 21 hints so far) · 2026-12-05 21:22:45 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 8 (lines 701–800) (items 1–20 and 22–40 done; item 21 parts 1–7 done; 22 hints so far) · 2026-12-05 21:23:54 +00:00
 
 # Prompt reading, machine C
 
@@ -1872,6 +1872,34 @@ Looked at, not counted:
 
 Verdict for part 6: 1 hint (21.2, low weight)
 
+#### Item 21, part 7 (lines 601–700): RC-12 to TW-92
+
+Lines 601–700 hold 100 cards, the first RC-12 and the last TW-92, as the brief gives. All come from Douglas (1988), whose running example is toluene hydrodealkylation:
+- recycle (Section 6.8);
+- vapor recovery (Section 7.2);
+- the order of distillation columns, and ternary and complex columns (Tables 7.3-3 to 7.3-6);
+- the separation system (Section 7.6);
+- energy integration (Section 8.11);
+- exchanger coefficients and design resistances (Tables A.7-1 and A.7-2);
+- data (Section A.11).
+
+Hint 21.3 (SS-02; general citation that lands on cs4's value; low weight; the same value as 21.2)
+- Card: SS-02 (any, structure): "A compressor, a refrigeration system or both, or a higher reactor pressure when the feed and recycle streams are liquid, can force a phase split in a vapor reactor effluent that stays all vapor after cooling to 100 °F." (effluent_cooling_temperature_for_phase_split, F, typical 100)
+- Why: the card's one typical value, the temperature to which a reactor effluent is cooled before its phase split, is cs4's as recalled: E-102 cools the reactor effluent to 38 °C (100 °F) into the high-pressure flash V-102. Here it stands in one card as a typical value, not as a sum of two cards (21.2). Its weight is low for the same reason as 21.2: this is Douglas's cooling-water convention, which cs4's 38 °C itself follows.
+- General wording: "... in a vapor reactor effluent that stays all vapor after cooling with the available cooling water (to about 35 to 45 °C, set by the site's water temperature and the approach).", with low 35 and high 45 (°C) and no typical value.
+
+Looked at, not counted:
+- RC-12 ("A by-product formed by a reversible reaction of small equilibrium constant should be returned to the reactor with the recycle.") is Douglas's general rule of recycling such a by-product to extinction. The project counts biphenyl among cs4's species (seen in passing in item 28). If cs4 carries it, its one column sends it back with the toluene in the bottoms. The rule has its own condition and no number, so another drawing takes it only if it has such a by-product.
+- RC-13 (a limiting reactant's recycle is F_R(1 - x)/x) and RC-14 (other recycles fixed by molar ratios at the reactor inlet) are general. They give no conversion or ratio; cs4's 75 % and 5 to 1 are its own.
+- SS-08 lists the ways to remove light ends: "by flashing them off after a pressure drop on the feed stream, through a partial condenser on the product column or a pasteurization section within it, or in a stabilizer column". cs4 uses the first (the low-pressure flash V-103), but the card lists every alternative and steers to none.
+- SP-29 (take products overhead) fits cs4's benzene distillate as a general rule. SP-30 ("Recycle streams should leave a distillation train as overhead distillate, most of all those returning to a packed-bed reactor.") steers away from cs4, whose toluene recycle leaves T-101 as bottoms for a packed-bed reactor.
+- TW-55 to TW-90 (ternary and complex columns: side draws, prefractionators, Petlyuk) are general. TW-72 (a side-stream column when the middle component is recycled) fits Douglas's own hydrodealkylation alternatives, not cs4's single simple column.
+- VR-01 to VR-04 and SS-04 to SS-07 (where to put vapor recovery) are general. cs4 has no vapor recovery on its purge.
+- SP-27, SP-28, SP-31 to SP-36, SS-01, SS-03 and SS-09 to SS-12 (the sequence of separations, phase splitters, azeotropes, relative volatility below 1.1) are general. So are TW-91 and TW-92, EI-01 to EI-10 (pinch rules) and PP-19.
+- HX-37 to HX-58 (overall coefficients and design resistances by service, among them "aromatic" liquids and vapours) are general sizing values that set no simulated value.
+
+Verdict for part 7: 1 hint (21.3, low weight)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1918,4 +1946,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–6): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–7): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
