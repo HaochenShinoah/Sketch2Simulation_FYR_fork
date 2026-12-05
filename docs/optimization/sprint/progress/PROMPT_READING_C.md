@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 3 (items 1–2 done; 4 hints so far) · 2026-12-05 20:19:40 +00:00
+State: Reading 3 · commit 61ca97de · on item 4 (items 1–3 done; 5 hints so far) · 2026-12-05 20:20:27 +00:00
 
 # Prompt reading, machine C
 
@@ -711,6 +711,21 @@ Looked at, not counted:
 - The order in which loops close: "Then each recycle closes in a part of its own: the loops without a column first, the loops through a column after the column's final pair." It fits cs4's two loops (the gas loop without a column, the toluene loop through T-101), but it is a general build order with no value.
 - The example start pair `reflux_ratio+distillate_rate`, the fallback order of final pairs "(purity with the distillate rate after purity with the reflux ratio)", the ramp of the purity goal in halved steps and `condenser_temperature_C` "for a partial condenser only" are general column practice with no value.
 - The order of sources ("Prefer the user sheet, then a kept drawing value, then a default row; estimate only what none of them gives."), the steps `reaction`, `column`, `recycle` named as what code offers, the bed report (volume, outlet temperature, conversion, target) and "Do not chase a solved number of a published design" carry no value.
+
+Verdict: 1 hint
+
+### Reading 3, item 3. sketch2sim\optim\agents\instructions\reviewer.md (changed since the last reading)
+
+Last commit that changed it: f420529e
+
+Read whole (24 lines).
+
+Hint 3.1 (layout, weak)
+- Quote: "- the choices that the basis stage made: the property package, the substitutions, the number of reactor beds, the tears, the column's stages and feed stage, with their reasons and origins;"
+- Why: "the column's stages and feed stage" is written for one column, as cs4 has one (T-101). Same layout assumption as hint 1.3, judged here on its own.
+- General wording: "... the tears, the stages and feed stage of each column, with their reasons and origins;"
+
+Looked at, not counted: the five blocking lines B1 to B5 and the benchmark lines M1 to M6 are named without values; "the gate's results with and without the purity pin" names one purity but no value; the list of origins and proposers, the concern rules ("a Recycle near its limit", "many values set by default rows or by an agent") and the rules on numbers ("no value from your own knowledge of a process") are general.
 
 Verdict: 1 hint
 
