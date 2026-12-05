@@ -1506,6 +1506,63 @@ def test_a_block_keeps_no_reads_after_a_release_that_raised_or_ended_it(tmp_path
     assert kept["who"] == "a made-up object" and kept["seconds"] >= 0
 
 
+def test_the_reads_after_a_release_stand_under_the_read_back_deadline(tmp_path):
+    """Amendment 114, 114.2, item 3: the reads after a release stand under the door's
+    read-back deadline (``read_back_s``), so a read that hangs ends there and not at
+    the command's watchdog. An error of the session there (the deadline's end,
+    :class:`SessionTimeout`, among them) is logged in ``block_after_release`` and then
+    raised, as the session is gone, and the block keeps no reads; any other error of a
+    read is logged and the block goes on, as before."""
+    events, session = [], _ReleasingSession()
+    opened: list[float] = []
+
+    @contextmanager
+    def deadline(seconds):
+        opened.append(seconds)
+        try:
+            yield
+        finally:
+            opened.pop()
+
+    session.deadline = deadline
+    door = _block_door(tmp_path, session, {}, events)
+    door.release_deadline_s = wr.READ_BACK_S / 2  # the two deadlines told apart
+    errors = [
+        None,
+        RuntimeError("a made-up E_FAIL"),
+        SessionTimeout("a made-up end of the read-back deadline"),
+    ]
+    under: list[list[float]] = []
+
+    def reads():
+        under.append(list(opened))
+        error = errors[len(under) - 1]
+        if error is not None:
+            raise error
+        return {"column": {"converged": True}}
+
+    opened_as = {"part": "reaction_closed", "round_": 1, "by": "step:reaction"}
+    kept = []
+    with pytest.raises(SessionTimeout, match="end of the read-back deadline"):
+        with door.block("reaction", **opened_as, after_release=reads) as block:
+            for _ in errors:
+                block.hold()
+                try:
+                    block.release()
+                finally:
+                    kept.append(block.loop_state())
+    assert under == [[wr.READ_BACK_S]] * 3 and opened == []
+    after = [r for e, r in events if e == "block_after_release"]
+    assert [(r["hold"], r.get("error")) for r in after] == [
+        (1, None),
+        (2, "RuntimeError: a made-up E_FAIL"),
+        (3, "SessionTimeout: a made-up end of the read-back deadline"),
+    ]
+    assert kept[0]["column"] == {"converged": True}
+    assert kept[1]["error"] == "RuntimeError: a made-up E_FAIL"
+    assert kept[2] is None  # the session is gone: no reads kept
+
+
 def test_a_blocks_kept_reads_stand_through_a_wait_a_free_write_and_a_hold(tmp_path):
     """Amendment 117, 117.4, item 8: the reads kept after a release stand as they were
     through a wait (``wait_idle``), a write with the solver free and its wait, and a

@@ -485,6 +485,62 @@ def test_a_column_that_cannot_be_read_is_unread():
     )
 
 
+class _UnreadGoalSpec(_PuritySpec):
+    """A purity specification whose goal's read raises (made up: as ``GoalValue.get``
+    does while the specification is empty or the column unsolved)."""
+
+    @property
+    def GoalValue(self):  # noqa: N802 - the COM name
+        raise RuntimeError("a made-up E_FAIL on the goal's read")
+
+    @GoalValue.setter
+    def GoalValue(self, value):  # noqa: N802 - the COM name
+        self.__dict__["goal"] = value
+
+
+class _UnreadConvergence(_RampColumn):
+    """The ramp's column whose convergence read raises (made up), its other reads
+    standing."""
+
+    @property
+    def CfsConverged(self):  # noqa: N802 - the COM name
+        raise RuntimeError("a made-up E_FAIL on the convergence read")
+
+    @CfsConverged.setter
+    def CfsConverged(self, value):  # noqa: N802 - the COM name
+        self.__dict__["converged"] = value
+
+
+def test_a_read_that_fails_inside_the_column_state_is_unknown_and_the_rest_stands():
+    """114.2, item 3 (a test gap): a read that fails inside ``column_state``, where the
+    column itself is reached (the test above has the column unreachable). On the final
+    pair, a purity goal whose read raises reads as unknown (None), and so does whether
+    it is the sheet's, never as a goal that differs from it; a convergence read that
+    raises reads as unknown (None) with its error under ``read_errors``; the active pair
+    is named in both."""
+    column, lookup, case, door, events, out = _ramped()
+    _final(door, lookup, case)
+    before = cs.column_state(lookup, case, purity=0.99)
+    assert (
+        before["final_pair_active"] is True and before["purity_goal_is_sheet"] is True
+    )
+    spec = column.specs["A Purity"]
+    spec.__dict__["goal"] = spec.__dict__.pop("GoalValue")
+    spec.__class__ = _UnreadGoalSpec
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["purity_goal"] is None and state["purity_goal_is_sheet"] is None
+    assert state["converged"] is True and "read_errors" not in state
+    assert state["active_pair"] == before["active_pair"]
+    assert state["final_pair_active"] is True
+    column.__class__ = _UnreadConvergence
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["converged"] is None
+    assert "made-up E_FAIL" in state["read_errors"]["CfsConverged"]
+    assert state["degrees_of_freedom"] == before["degrees_of_freedom"]
+    assert state["active_pair"] == before["active_pair"]
+    assert state["final_pair_active"] is True
+
+
 def test_the_step_keeps_each_goals_own_origin():
     """The condenser temperature keeps its answer's origin; a start goal its rule's ref."""
     column, lookup, case, door, events, out = _setup()
@@ -1574,6 +1630,66 @@ def test_a_halved_step_that_converges_lets_the_ramp_go_on_to_the_sheets_purity()
     ]
     assert record["result"]["purity_goal_is_sheet"] is True
     assert pass_column(record["result"])[0] is True
+
+
+class _LinearColumn(_RampColumn):
+    """The ramp's column that moves its purity by at most ``move`` a run (made up), in
+    the purity itself, for a ramp on the linear measure; otherwise as its parent."""
+
+    def __init__(self, names, *, move, **kwargs):
+        super().__init__(names, **kwargs)
+        self.move = move
+
+    def Run(self):  # noqa: N802 - the COM name
+        self.runs += 1
+        active = [n for n, s in self.specs.items() if s.IsActive]
+        self.DegreesOfFreedom = 3 - len(active)
+        ok = len(active) == 3
+        spec = self.specs["A Purity"]
+        if ok and spec.IsActive:
+            goal = spec.GoalValue
+            self.goals_run.append(goal)
+            ok = (
+                goal is not None
+                and self.purity is not None
+                and abs(goal - self.purity) <= self.move
+            )
+            if ok:
+                self.purity = goal
+        elif ok:
+            self.purity = self.start_purity
+        self.CfsConverged = ok
+
+
+def test_a_halved_step_on_the_linear_measure_is_half_a_step_in_the_purity():
+    """114.2, item 3 (a test gap), and 89.3, item 3, on the ramp's other measure: where
+    the purity read before the switch has no impurity (made up: 1.0), the ramp's measure
+    is the purity itself (``ramp_measure``), so a halved step is half the step in the
+    purity. With one planned step from 1.0 to the sheet's 0.99, on a column that moves
+    its purity by at most 0.004 a run (made up), the step and its half do not converge,
+    the quarter does, and the ramp goes on in quarters of the purity to the sheet's
+    goal; ``halved`` lists the two halvings."""
+    made = _setup(make=lambda names: _LinearColumn(names, move=0.004, start_purity=1.0))
+    column, lookup, case, door, events, out = made
+    start = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    assert start["ok"] is True and column.purity == 1.0
+    assert cs.ramp_measure(1.0, 0.99)[0](0.995) == 0.995  # the purity itself
+    row = door.defaults[tpl.PURITY_STEPS]
+    door.defaults[tpl.PURITY_STEPS] = replace(row, value=1.0)
+    record = _final(door, lookup, case)
+    assert record["error"] is None and record["ok"] is True
+    half, quarters = 1.0 - 0.01 / 2, [1.0 - 0.01 * t for t in (0.25, 0.5, 0.75)]
+    assert column.goals_run == pytest.approx(
+        [1.0, 0.99, 1.0, half, 1.0, *quarters, 0.99]
+    )
+    assert column.purity == 0.99
+    ramp = record["result"]["ramp"]
+    assert ramp["from"] == 1.0 and len(ramp["halved"]) == 2
+    assert ramp["halved"][0] == {"failed_at": 0.99, "step": 0.5}
+    assert ramp["halved"][1]["failed_at"] == pytest.approx(half)
+    assert ramp["halved"][1]["step"] == 0.25
+    assert (ramp["done"], ramp["position"], ramp["reached"]) == (4, 1.0, 0.99)
+    assert record["result"]["purity_goal_is_sheet"] is True
 
 
 def test_the_ramp_stops_only_where_a_step_of_the_last_halved_size_fails():

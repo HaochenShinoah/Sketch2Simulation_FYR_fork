@@ -312,7 +312,7 @@ def test_the_loop_stage_builds_the_crop_and_ends_at_built_hsc_and_the_export(cha
         "book",
         "inputs",
         "answers_unused",  # amendment 26, 26.4, item 7
-        "call_limit",  # amendment 29, 29.3, capped at 40 by amendment 31, 31.5
+        "call_limit",  # amendment 29, 29.3, capped by 31.5 (55 since 137.3, item 3)
         "beds_off_band",  # amendment 85, 85.3, (r4); its source: 89.3, item 2
     }
     assert result["beds_off_band"] == {}  # the short order: no reaction part

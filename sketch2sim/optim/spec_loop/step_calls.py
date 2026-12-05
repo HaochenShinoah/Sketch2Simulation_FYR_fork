@@ -101,6 +101,18 @@ before its block opens: the close's whole wait (R-S1's ``close_s`` for the cap t
 will write) is longer than the time left before the caller's deadline, the wall less
 the end reserve (amendment 87, 87.3: no close runs inside a shorter deadline)."""
 
+STAGE_KEYS_REFUSED = "stage_keys_refused"
+STAGE_KEYS_REFUSED_TEXT = (
+    "the stage's own keys of this call were refused by the step's check "
+    "(see the step file)"
+)
+"""The code of the stage's log line ``reaction_start_refused``, and the one problem
+that the caller is shown, where R-S1's check refuses a call's parameters with the
+stage's own keys in them (:func:`make_steps`): the caller neither gives nor sees those
+keys (X2), so R-S1's problems, which name them, stay in the step's record under
+``stage_key_problems``, outside what the builder is shown (amendment 128, 128.12, item
+1)."""
+
 RECYCLE_PART = "recycle:"
 OTHER_PARTS = ("round0", "column_start", "open_loop", "column_final", "column", "done")
 """The parts that call no step of R-S1 through :func:`make_steps` (round 0's seed is
@@ -356,11 +368,13 @@ def _refused_reaction(
     max_passes: int | None,
     stage_keys: Sequence[str] | None = None,
     code: str | None = None,
+    stage_key_problems: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """The record of R-S1's ``run`` for refused parameters (no block opened); with
     ``stage_keys``, the stage's own keys that went in with the caller's (R-S1's check
-    refused the whole, its own keys among them); with ``code``, the stage's own refusal
-    of the call by that name (X4), its parameters as the caller gave them."""
+    refused the whole, its own keys among them; ``stage_key_problems``, R-S1's problems
+    then, which ``problems`` does not show the caller); with ``code``, the stage's own
+    refusal of the call by that name (X4), its parameters as the caller gave them."""
     error: dict[str, Any] = {
         "class": "refused",
         "problems": list(problems),
@@ -371,6 +385,8 @@ def _refused_reaction(
     }
     if stage_keys is not None:
         error["stage_keys"] = list(stage_keys)
+    if stage_key_problems is not None:
+        error["stage_key_problems"] = list(stage_key_problems)
     if code is not None:
         error["code"] = code
     return {
@@ -449,8 +465,10 @@ def make_steps(
     ``stage_keys()`` gives the stage's own keys for this call; those of
     :data:`STAGE_ONLY_KEYS` that R-S1's step takes (its ``CLOSED_LOOP_KEYS``) go in
     beside the caller's, and R-S1's check judges the whole before the block opens
-    (refused: R-S1's refused record, with ``stage_keys`` in its error). A key that the
-    step does not take yet stays out. Mode ``build`` gets neither.
+    (refused: R-S1's refused record, its one problem :data:`STAGE_KEYS_REFUSED_TEXT`,
+    R-S1's problems under ``stage_key_problems`` and the keys that went in under
+    ``stage_keys``, both outside what the builder is shown). A key that the step does not
+    take yet stays out. Mode ``build`` gets neither.
 
     ``close_guard`` (amendment 87, 87.3): in a part ``recycle:<id>``, after the
     caller's parameters pass, ``close_guard(params)`` (the parameters as the close gets
@@ -491,7 +509,13 @@ def make_steps(
                     )
                     if problems:
                         return _refused_reaction(
-                            given, problems, begun, mode, max_passes, sorted(own)
+                            given,
+                            [STAGE_KEYS_REFUSED_TEXT],
+                            begun,
+                            mode,
+                            max_passes,
+                            sorted(own),
+                            stage_key_problems=problems,
                         ), False
             with open_block(REACTION) as block:
                 record = reaction.run(

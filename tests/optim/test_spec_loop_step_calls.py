@@ -880,7 +880,11 @@ class RefusingReference(TakingReaction):
 def test_stage_keys_that_the_step_refuses_give_its_refused_record_and_no_block():
     """X2: where R-S1's check refuses the parameters with the stage's keys in them, the
     call gives R-S1's refused record on those parameters, its error naming the stage's
-    keys that went in, and no block opens."""
+    keys that went in, and no block opens. The caller is shown one problem that names
+    no stage key; R-S1's problems stay in the record under ``stage_key_problems``,
+    outside what the builder is shown (amendment 128, 128.12, item 1)."""
+    from sketch2sim.optim.spec_loop import free_rounds
+
     seen: list[str] = []
     reaction = RefusingReference()
     steps, opener = _keyed_steps("reaction_closed", reaction, seen)
@@ -888,9 +892,20 @@ def test_stage_keys_that_the_step_refuses_give_its_refused_record_and_no_block()
     assert ok is False and opener.names == [] and seen == ["stage_keys"]
     assert [c[0] for c in reaction.calls] == ["check_params", "check_params"]
     assert out["error"]["class"] == "refused" and out["error"]["fatal"] is False
-    assert out["error"]["problems"] == [
+    assert out["error"]["problems"] == [sc.STAGE_KEYS_REFUSED_TEXT]
+    assert out["error"]["stage_key_problems"] == [
         "volume_reference_m3.RX-1: not a number above 0"
     ]
+    shown = free_rounds.last_result(
+        {"step": "reaction", "n": 1, "ok": ok, "result": out}
+    )
+    assert shown["error"] == {
+        "class": "refused",
+        "problems": [sc.STAGE_KEYS_REFUSED_TEXT],
+        "fatal": False,
+        "case_changed": False,
+    }
+    assert not any(key in str(shown) for key in sc.STAGE_ONLY_KEYS)
     assert out["error"]["stage_keys"] == [
         "loop_guard",
         "move_ceiling_doublings",
@@ -1180,14 +1195,31 @@ def test_the_stages_four_keys_from_records_in_r_s1s_shape_pass_r_s1s_check(short
     assert floor is not None and 0 < floor <= 1
     names = [b.name for group in REAL_REACTION.reactor_beds(D0).values() for b in group]
     assert names
+    # in R-S1's shapes (amendment 133, 133.6, item 5): fell_at with the search's end
+    # where the write of the kept length fell (None: it fell in the search), loop_reads
+    # the loop's reads after the release that fell and after the write-back
     guard = {
-        "fell_at": {"pass": 1, "trial": 2, "length_m": 2.5, "move_doublings": floor},
+        "fell_at": {
+            "pass": 1,
+            "trial": 2,
+            "length_m": 2.5,
+            "move_doublings": floor,
+            "search_end": None,
+        },
         "restored": True,
         "last_whole_length_m": 2.0,
         "move_ceiling_doublings": floor,
-        "loop_reads": 3,
+        "loop_reads": {
+            "fell": {"hold": 2, "members": {"RCY-1": False}},
+            "after_write_back": {"hold": 3, "members": {"RCY-1": True}},
+        },
     }
     assert set(guard) == set(REAL_REACTION.GUARD_FIELDS)
+    # the stage's own copies of the two search ends are R-S1's
+    assert (sc.LOOP_BOUND, sc.LOOP_FELL) == (
+        REAL_REACTION.LOOP_BOUND,
+        REAL_REACTION.LOOP_FELL,
+    )
     beds = [
         {
             "name": name,
@@ -1218,6 +1250,14 @@ def test_the_stages_four_keys_from_records_in_r_s1s_shape_pass_r_s1s_check(short
     assert {k: v["short_of_band"] for k, v in keys["previous"].items()} == {
         name: short for name in names
     }
+    # the inner keys of previous lie within the keys that R-S1's mode closed_loop reads:
+    # pinned against R-S1's own tuple PREVIOUS_FIELDS where its module exports one (at
+    # 62b6ced), so that a key renamed by R-S1 is caught here, else the five that its
+    # check names (amendment 133, 133.6, item 5; 133.7, item 2 (b); the review of
+    # b-s1-m114b, should-fix 2)
+    five = ("volume_m3", "outlet_temperature_C", "conversion", "short_of_band", "met")
+    inner = set(getattr(REAL_REACTION, "PREVIOUS_FIELDS", five))
+    assert all(set(then) <= inner for then in keys["previous"].values())
     assert set(keys) == set(sc.STAGE_ONLY_KEYS)
     assert REAL_REACTION.check_params(keys, D0, REACTIONS, mode="closed_loop") == []
 

@@ -1207,8 +1207,11 @@ class LoggedBlock:
         """What the door logged as ``block_after_release`` for the block's last release,
         as the log holds it (:meth:`loop_state`); None before the first release, after
         a release whose settle or read-back raised and after the door's release at an
-        error end, none of which logs reads. Reads that raised are kept as the door
-        logged them, by their ``error``."""
+        error end, none of which logs reads, and after reads that ended in an error of
+        the session (:class:`SessionError`, the end of the read-back deadline among
+        them), which the door logs and then raises out of the release (amendment 114,
+        114.2, item 3). Reads that raised another error are kept as the door logged
+        them, by their ``error``."""
         self.pending: list[dict[str, Any]] = []
         """The block's write-log lines not yet in the log, in seq order: each with the
         ``proposal`` to read back (None when the line needs none) and its ``obj`` and
@@ -1249,7 +1252,9 @@ class LoggedBlock:
         ``settle_reads``. :class:`SessionTimeout` when the solve has not settled; the
         lines are then written without a read-back. Where the block's opener asked for
         reads after a release (``after_release``), they follow the read-back, except
-        where the block ends by an error (:meth:`_read_after_release`)."""
+        where the block ends by an error (:meth:`_read_after_release`); an error of the
+        session in them (the end of the read-back deadline among them) is logged and
+        then raised from here (amendment 114, 114.2, item 3)."""
         if not self.hold_no:
             raise SessionError(f"block {self.label!r} holds no solver to release")
         hold, self.hold_no = self.hold_no, 0
@@ -1269,20 +1274,34 @@ class LoggedBlock:
         Recycle's state after each release inside a call of ``reaction``), logged as
         ``block_after_release`` with the label, the hold whose release they follow (the
         hold that the write-log lines written under it carry) and the seconds they took.
-        Reads only: a read that raises is logged by its error and the block goes on.
-        Nothing is read while a basis change of the block is open."""
+        Reads only: a read that raises is logged by its error and the block goes on. The
+        reads stand under the door's read-back deadline (``read_back_s``), as the
+        read-back does (amendment 114, 114.2, item 3; 117.4, item 8): a read that hangs
+        ends there, not at the command's watchdog. The end of that deadline, or any
+        other error of the session (:class:`SessionError`), is logged the same way and
+        then raised, since the session is gone; the block then keeps no reads, as after
+        a release whose settle raised. Nothing is read while a basis change of the block
+        is open."""
         door = self.door
         record: dict[str, Any] = {"label": self.label, "hold": hold}
+        gone: SessionError | None = None
         if self.basis_open:
             record["not_read"] = "a basis change is open"
         else:
             begun = door.clock()
             try:
-                record.update(reads())
+                with door.session.deadline(door.read_back_s):
+                    record.update(reads())
+            # the deadline's end among them: HYSYS is gone
+            except SessionError as error:
+                record["error"] = f"{type(error).__name__}: {error}"
+                gone = error
             except Exception as error:  # noqa: BLE001 - reads only, logged
                 record["error"] = f"{type(error).__name__}: {error}"
             record["seconds"] = round(door.clock() - begun, 3)
         door.log("block_after_release", record)
+        if gone is not None:
+            raise gone
         self._last_loop = json.loads(json.dumps(record, default=str))
 
     def loop_state(self) -> dict[str, Any] | None:
@@ -1290,12 +1309,13 @@ class LoggedBlock:
         the door logged them in ``block_after_release``: the hold whose release they
         follow (``hold``), the column's state (``column``), each Recycle's
         (``recycles``), each member's verdict (``members``, where the opener reads it)
-        and the seconds of the reads (``seconds``); reads that raised give ``error`` in
-        their place (with ``hold`` and ``seconds``: the reads raise nothing out of the
-        release), a release under an open basis change ``not_read``. None where the
-        block's opener asked for no reads, before the block's first release, after a
-        release whose settle or read-back raised, and after the door's release at an
-        error end. A later hold, a
+        and the seconds of the reads (``seconds``); reads that raised an error other than
+        the session's give ``error`` in their place (with ``hold`` and ``seconds``), a
+        release under an open basis change ``not_read``. None where the block's opener
+        asked for no reads, before the block's first release, after a release whose
+        settle or read-back raised, after reads that ended in an error of the session
+        (logged, then raised out of the release: amendment 114, 114.2, item 3), and
+        after the door's release at an error end. A later hold, a
         wait or a solve with the solver free leaves it as it is: ``hold`` says which
         release it follows. It reads nothing in HYSYS, and it gives a copy: a step's
         change of it leaves the door's record as it was."""

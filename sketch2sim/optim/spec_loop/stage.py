@@ -91,7 +91,8 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
    (``recycle_<id>.hsc`` for a Recycle's part); a limit of 6.4 (the wall deadline less
-   the end reserve, 40 calls or a development try's override (amendment 96, 96.4), a
+   the end reserve, the call limit (at most ``free_rounds.CALL_LIMIT``, 55 since
+   amendment 137, 137.3, item 3) or a development try's override (amendment 96, 96.4), a
    release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
@@ -123,7 +124,7 @@ from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import column_step, d0_driver, start_rule, step_calls, web_values
+from . import column_step, components, d0_driver, start_rule, step_calls, web_values
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -195,6 +196,11 @@ SWITCH_UNREAD = "switch_unread"
 """The stop of the cure's switch in part ``reaction_closed`` where the start pair's
 specifications read no value to keep, or the rule's parameters of the column are not
 known: the part fails on it, and the fixed menu or the free rounds take it."""
+KEPT_GOAL_REF = "kept: the specification CurrentValue read at the switch"
+"""The ref of a start goal that a rule's call writes at the value that the cure's switch
+read from its specification and kept (the switch's own call, the repair's calls on the
+switch's parameters): no rule computed it, so the start rule's formulas are not its ref
+(amendment 128, 128.12, item 5)."""
 FINAL_PAIR = ("purity", "reflux_ratio")
 LOOP_OWNED = frozenset(
     {
@@ -282,8 +288,11 @@ class RoundDeadlines:
     single calls, not a forecast; no cap and no deadline changes. R-S1's close counts its
     whole wait (amendment 87, 87.3; :func:`close_wait_s`): a part ``recycle:<id>``'s
     action at the default cap, its free round's call and the fixed menu's raise at
-    RECYCLE-CAP-MAX. Stated limits: the reads between the calls have no deadline and are
-    not counted; R-S1's other steps count as one block of the door each, since their own
+    RECYCLE-CAP-MAX. Stated limits: the reads between the calls are not counted, those
+    with no deadline and those that stand under the door's read-back deadline since
+    amendment 114, 114.2, item 3 alike (the reads after a release where a block's opener
+    asks for them, ``block_after_release``, and a guarded call's start digest); R-S1's
+    other steps count as one block of the door each, since their own
     deadlines inside a step are R-S1's; a write or a block made while a Recycle iterates
     counts the door's own deadline, not the raised one that it stands under
     (:class:`LoopDeadline`). So part ``reaction_closed``'s action deadline holds the cure's
@@ -294,12 +303,22 @@ class RoundDeadlines:
     (:meth:`.writer.Door.time_left`: the free rounds' deadline less the clock) and
     stops a further pass that the time left does not hold (the row
     ``BED-PASS-TIME-MARGIN``; the confirmation of the 87.3 port, should-fix 1). The
-    stage's wall less its end reserve must hold round 0's fixed action before round 0
-    starts: with the row
-    ``RELEASE-S`` at 240 s that action counts 1620 s (the short order's part ``column``
-    1680 s), so a loop stage on less than about 45 minutes stops before round 0 with
-    "wall deadline (less the end reserve)"; no line of the plan gives the loop stage less
-    than the chain's 90 minutes (amendment 129, 129.2, item 4)."""
+    stage's wall less its end reserve must hold round 0's fixed check before round 0
+    starts: with the row ``RELEASE-S`` at 240 s round 0's action counts 1500 s and its
+    check, with the checkpoint's save, 1620 s (the short order's part ``column``: 1560 s
+    and 1680 s), so the loop stage's wall must be at least 2520 s (42 minutes, with the
+    end reserve :data:`END_RESERVE_S`) plus the time before round 0, which the code does
+    not fix; on less, the stage stops before round 0 with "wall deadline (less the end
+    reserve)". In the same way the cure's action in part ``reaction_closed`` counts
+    2820 s and its check 2940 s (1740 s and 1860 s with ``RELEASE-S`` at 120 s). Those
+    figures, and the margin of one call of reaction that the column step's time left
+    keeps in part ``reaction_closed``, leave out the two read-back deadlines of each
+    guarded call (its start digest and the reads after its counted release): with
+    ``writer.READ_BACK_S`` at 60 s the cure may wait up to 240 s more than it counts, and
+    its last call up to 120 s more than that margin (the review of b-s1-m114b,
+    should-fix 3; counting them would change when a round starts, which waits for a
+    ruling). No line of the plan gives the loop stage less than the chain's 90 minutes
+    (amendment 129, 129.2, item 4; amendment 133, 133.6, item 2)."""
 
     write_s: float
     io_s: float
@@ -2198,31 +2217,30 @@ LOOP_HALVINGS_ROW = "BED-LOOP-HALVINGS-MAX"
 """R-S1's row of ``step_defaults.csv`` (H, a placeholder of 6: amendment 118, 118.3,
 item 8): the floor of a bed's move ceiling in mode ``closed_loop`` is 2^-H doublings."""
 
-HALVINGS_MAX = 29
-"""The largest H that R-S1's own check of :data:`LOOP_HALVINGS_ROW` takes
-(``reaction_step.HALVINGS_MAX`` at b412ef6f), where its module names none."""
 
-
-def halvings_max(reaction: Any) -> int:
-    """The largest H of :data:`LOOP_HALVINGS_ROW`: R-S1's module's own
-    ``HALVINGS_MAX`` where it names one, else :data:`HALVINGS_MAX`."""
+def halvings_max(reaction: Any) -> int | None:
+    """The largest H of :data:`LOOP_HALVINGS_ROW` that R-S1's own check takes: its
+    module's ``HALVINGS_MAX``; None where it names none, and then no floor is armed (the
+    stage keeps no copy of R-S1's bound: the readers of 7f2b498, b_cure-13)."""
     top = getattr(reaction, "HALVINGS_MAX", None)
     if isinstance(top, int) and not isinstance(top, bool) and top >= 0:
         return top
-    return HALVINGS_MAX
+    return None
 
 
 def loop_ceiling_floor(reaction: Any) -> float | None:
     """The floor of a bed's move ceiling, 2^-H doublings with H R-S1's row
     :data:`LOOP_HALVINGS_ROW` read through its module's ``load_defaults``; None where it
     does not read as a whole number from 0 to :func:`halvings_max` (R-S1's own check's
-    range), and then X4's stop at the floor is not armed (the stage says so in its
-    log)."""
+    range), or where R-S1's module names no such bound, and then X4's stop at the floor is
+    not armed (the stage says so in its log)."""
     try:
         value = float(reaction.load_defaults()[LOOP_HALVINGS_ROW]["value"])
     except Exception:  # noqa: BLE001 - no row: no floor
         return None
     top = halvings_max(reaction)
+    if top is None:
+        return None
     if not math.isfinite(value) or value != int(value) or not 0 <= value <= top:
         return None
     return 2.0 ** -int(value)
@@ -2893,7 +2911,14 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
-    limit_terms: dict[str, Any] | None = None  # the run's call limit, once known
+    # the run's call limit, whose terms are known after the fill; until then the
+    # override as read (amendment 114, 114.2, item 3), so that a stop before the parts
+    # records it in loop_result.json too, not in the log's line only
+    limit_terms: dict[str, Any] | None = None
+    if pool is not None:
+        limit_terms = {"limit": pool, "override": pool, "override_from": CALL_LIMIT_ENV}
+    elif pool_refused is not None:
+        limit_terms = {"limit": None, "override_refused": dict(pool_refused)}
     # the accepted values: the fill's, and every value the door writes (26.4, item 7)
     accepted: list[Proposal] = []
     written: list[Proposal] = []
@@ -3017,7 +3042,7 @@ def run_loop_stage(
             )
             accepted.extend(i.proposal for i in web_items)
         web_slots = {i.proposal.slot for i in web_items}
-        # the run's call limit (29.3, capped at 40 by 31.5): the calls made so far (the
+        # the run's call limit (29.3, capped by 31.5 at CALL_LIMIT, 55 since 137.3, item 3): the calls made so far (the
         # fill's and the web step's) and CALLS_PER_PART for each part of the order
         limit_terms = call_limit(
             len(calls_made), len(plan.parts), per_part, override=pool
@@ -3056,6 +3081,12 @@ def run_loop_stage(
         # since the last call, the column stands as this one left it (the review of the
         # 88.3/89.3 piece, should-fix 2)
         kept_call: dict[str, Any] = {}
+        # the cap that the column's last call wrote with its first write (the start
+        # half's preparation, the final half's cap) and the resets before it; and the
+        # one that the last checkpoint saved, as kept_call (column_cap_now)
+        cap_ran: dict[str, Any] = {}
+        kept_cap: dict[str, Any] = {}
+        switch_params: dict[str, Any] = {}  # the parameters of the cure's last switch
         # the column step's first named stop in each part: an unsolved run's result
         # keeps the one of the part where the run ended, though it ended on another
         # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
@@ -3080,18 +3111,22 @@ def run_loop_stage(
         ceiling_floor = (
             loop_ceiling_floor(reaction_mod) if reaction_mod is not None else None
         )
-        if reaction_mod is not None and ceiling_floor is None:
-            log(
-                "loop_ceiling_floor",
-                {
-                    "armed": False,
-                    "row": LOOP_HALVINGS_ROW,
-                    "why": (
-                        "the row does not read as a whole number from 0 to"
-                        f" {halvings_max(reaction_mod)}"
-                    ),
-                },
-            )
+        if reaction_mod is not None:
+            # logged armed or not, the floor beside its row (rule 24; the readers of
+            # 7f2b498, b_cure-12)
+            floor_record: dict[str, Any] = {
+                "armed": ceiling_floor is not None,
+                "row": LOOP_HALVINGS_ROW,
+                "floor_doublings": ceiling_floor,
+            }
+            if ceiling_floor is None:
+                top = halvings_max(reaction_mod)
+                floor_record["why"] = (
+                    "R-S1's module names no HALVINGS_MAX"
+                    if top is None
+                    else f"the row does not read as a whole number from 0 to {top}"
+                )
+            log("loop_ceiling_floor", floor_record)
         # the stage-only keys that R-S1's step takes (step_calls.make_steps)
         taken_keys = set(getattr(reaction_mod, "CLOSED_LOOP_KEYS", ())) & set(
             step_calls.STAGE_ONLY_KEYS
@@ -3372,6 +3407,26 @@ def run_loop_stage(
             rule_refs.update({k: str(v) for k, v in pair["rules"].items()})
             return rounds.call_step("column", params, part, by="rule", call_id=None)
 
+        def goal_refs_of(params: Mapping[str, Any]) -> dict[str, str]:
+            # the refs of the start goals that a rule's call writes: the start rule's
+            # formulas; where they are the goals that the cure's switch read and kept
+            # (its own call, the repair's calls on its parameters), that read
+            # (amendment 128, 128.12, item 5)
+            kept = switch_params.get("start_goals")
+            if kept is not None and params.get("start_goals") == kept:
+                return dict.fromkeys(START_PAIR, KEPT_GOAL_REF)
+            return dict(rule_refs)
+
+        def column_cap_now() -> int | None:
+            # the cap that the column runs on: the one that its last call wrote where
+            # no reset has come since that call, else the one that the last checkpoint
+            # saved (as start_params reads kept_call); None where no call has written
+            # one (amendment 128, 128.12, item 6)
+            cap = (cap_ran if cap_ran.get("resets") == rounds.resets else kept_cap).get(
+                "cap"
+            )
+            return cap if isinstance(cap, int) else None
+
         def column_call(
             half: str = "both", part: str = "column", *, reset: bool | None = None
         ) -> Callable[[Mapping[str, Any]], tuple[dict[str, Any], bool, Any]]:
@@ -3415,7 +3470,7 @@ def run_loop_stage(
                         and condenser_t.source == "llm"
                         else None
                     ),
-                    goal_refs=dict(rule_refs) if by_rule else None,
+                    goal_refs=goal_refs_of(params) if by_rule else None,
                     by=str(rounds.calling.get("by") or "rule"),
                     call_id=call_id,
                     # the column's estimates from D0 cleared after round 0, as before
@@ -3443,6 +3498,13 @@ def run_loop_stage(
                 )
                 error = record.get("error")
                 refused = isinstance(error, Mapping) and error.get("class") == "refused"
+                if not refused and record.get("write_seq") is not None:
+                    # the call's first write holds its cap (column_cap_now). A stated
+                    # limit: a call whose first write failed counts too
+                    cap_ran.clear()
+                    cap_ran.update(
+                        cap=int(params["iteration_cap"]), resets=rounds.resets
+                    )
                 if half in ("start", "both") and not refused:
                     # the start half's last call (a refused one wrote nothing): what it
                     # gave, who gave it, whether its start half converged and the
@@ -3756,7 +3818,11 @@ def run_loop_stage(
                     )
                 except Exception:  # noqa: BLE001 - not known
                     value = None
-                known = value is not None and math.isfinite(value) and value != -32767.0
+                known = (
+                    value is not None
+                    and math.isfinite(value)
+                    and value != components.UNKNOWN
+                )
                 out[str(name)] = value if known else None
             return out
 
@@ -3811,8 +3877,16 @@ def run_loop_stage(
                 ) as block:
                     block.wait_idle()
                 read_at = rounds.clock()
+                digest: dict[str, Any]
+                gone: SessionError | None = None
                 try:
-                    digest: dict[str, Any] = start_digest(part)
+                    # under the door's read-back deadline, as the reads after a
+                    # release (amendment 114, 114.2, item 3): a read that hangs ends
+                    # there, not at the command's watchdog
+                    with door.session.deadline(door.read_back_s):
+                        digest = start_digest(part)
+                except SessionError as error:  # the deadline's end among them
+                    digest, gone = {"error": f"{type(error).__name__}: {error}"}, error
                 except Exception as error:  # noqa: BLE001 - reads only, logged
                     digest = {"error": f"{type(error).__name__}: {error}"}
                 digest["settle_s"] = round(read_at - begun, 3)
@@ -3821,6 +3895,17 @@ def run_loop_stage(
                 digest["settle_deadline_s"] = door.release_deadline_s
                 digest["seconds"] = round(rounds.clock() - read_at, 3)
                 digest = json.loads(json.dumps(digest, default=str))
+                if gone is not None:  # logged, then raised: the session is gone
+                    log(
+                        "reaction_start",
+                        {
+                            "part": part,
+                            "round": rounds.round_,
+                            **digest,
+                            "refused": None,
+                        },
+                    )
+                    raise gone
                 refusal = (
                     x4_refusal(part, digest) if part == "reaction_closed" else None
                 )
@@ -3910,11 +3995,18 @@ def run_loop_stage(
             if ceiling_floor is None:
                 return []
             given = call.get("keys", {}).get("move_ceiling_doublings") or {}
+
+            def handed(bed: str) -> Any:
+                # a ceiling not handed (a part's first call) is 1.0, as R-S1 works
+                # with it (the readers of 7f2b498, b_x2-5)
+                value = given.get(bed)
+                return 1.0 if value is None else value
+
             return [
                 bed
                 for bed in step_calls.beds_that_fell(call["record"])
-                if isinstance(given.get(bed), int | float)
-                and given[bed] <= ceiling_floor * (1.0 + REL_TOL)
+                if isinstance(handed(bed), int | float)
+                and handed(bed) <= ceiling_floor * (1.0 + REL_TOL)
             ]
 
         def at_floor(part: str, beds: Sequence[str]) -> str:
@@ -3982,12 +4074,23 @@ def run_loop_stage(
 
         def noting(part: str, fn: Any) -> Any:
             # each call of reaction in a part of mode closed_loop that ran, kept with
-            # the start digest that the guard read and the keys that the stage gave
+            # the start digest that the guard read and the keys that the stage gave; a
+            # call that R-S1's check refused on the stage's own keys, after the guard
+            # logged its start, logged once more by that name (amendment 128, 128.12,
+            # item 1), so the log does not read as if the call ran
             def step(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool]:
                 try:
                     record, ok = fn(params)
                 finally:
                     start = starting.pop(part, None)
+                error = record.get("error") if isinstance(record, Mapping) else None
+                if isinstance(error, Mapping) and "stage_key_problems" in error:
+                    # the part and the code only (128.12, item 1): no field that no
+                    # page or amendment names (133.6, item 4)
+                    log(
+                        "reaction_start_refused",
+                        {"part": part, "code": step_calls.STAGE_KEYS_REFUSED},
+                    )
                 if start is not None and step_calls.reaction_ran(record):
                     reaction_calls.setdefault(part, []).append(
                         {
@@ -4169,8 +4272,6 @@ def run_loop_stage(
             return passed
 
         # -- the cure at part reaction_closed (the other order of 89.3) ----------------
-        switch_params: dict[str, Any] = {}  # the parameters of the cure's last switch
-
         def spec_values(roles: Sequence[str]) -> dict[str, float | None]:
             # each role's specification's CurrentValue as HYSYS gives it (in its
             # internal unit), as probe 35 read it for its switch
@@ -4185,7 +4286,11 @@ def run_loop_stage(
                     )
                 except Exception:  # noqa: BLE001 - not known
                     value = None
-                known = value is not None and math.isfinite(value) and value != -32767.0
+                known = (
+                    value is not None
+                    and math.isfinite(value)
+                    and value != components.UNKNOWN
+                )
                 out[role] = value if known else None
             return out
 
@@ -4199,11 +4304,14 @@ def run_loop_stage(
             # the rule's own call (FreeRounds.call_step's fn). The parameters are the
             # rule's, else those of the start half's last call (a builder's call where
             # the rule stopped: amendment 76, 76.4, item 2 (a)), so that the switch
-            # keeps the cap and a partial condenser's temperature that the column ran
-            # on; its pairs are the rule's (the start pair, and the first purity pair
-            # of the brief's order for the ramp) and its start goals the values kept
-            # (the review of X4 of 4 Dec, should-fix 2: a builder's call on another
-            # pair leaves its pairs and goals out)
+            # keeps a partial condenser's temperature that the column ran on; its cap
+            # the one that the column runs on (column_cap_now: a raise after
+            # column_start is kept, not written back to the start cap: amendment 128,
+            # 128.12, item 6); its pairs are the rule's (the start pair, and the first
+            # purity pair of the brief's order for the ramp) and its start goals the
+            # values kept, cited by that read (KEPT_GOAL_REF; the review of X4 of 4
+            # Dec, should-fix 2: a builder's call on another pair leaves its pairs and
+            # goals out)
             switch_params.clear()  # a switch that reads no value leaves none behind
             base = dict(column_params) or dict(start_call.get("params") or {})
             base.pop("half", None)
@@ -4239,6 +4347,9 @@ def run_loop_stage(
                 "final_pair": list(FINAL_PAIR),
                 "start_goals": dict(goals),
             }
+            cap = column_cap_now()
+            if cap is not None:
+                params["iteration_cap"] = cap
             switch_params.update(params)
             return rounds.call_step(
                 "column",
@@ -4577,7 +4688,9 @@ def run_loop_stage(
             # inside a call are not counted and are bounded only by the wall watchdog
             # until L3: within a pass, as between R-S1's passes its own check on the
             # door's time left stops a further pass (87.3; the confirmation of the
-            # 87.3 port, should-fix 1)
+            # 87.3 port, should-fix 1); nor are a guarded call's two read-back
+            # deadlines, its start digest and the reads after its counted release
+            # (114.2, item 3; RoundDeadlines' stated limits)
             return write_s + (release_s if name in guarded else 0.0)
 
         def column_time_left(part: str) -> float:
@@ -4732,6 +4845,9 @@ def run_loop_stage(
                 if ok and start_call and start_call.get("resets") == rounds.resets:
                     kept_call.clear()
                     kept_call.update(start_call)
+                if ok and cap_ran and cap_ran.get("resets") == rounds.resets:
+                    kept_cap.clear()
+                    kept_cap.update(cap_ran)
                 return ok, detail
 
             # every other field kept (the cap's raise, the part's own repair: X4)
