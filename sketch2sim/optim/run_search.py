@@ -1193,6 +1193,27 @@ def _require_outcome(outcome: Any) -> None:
         raise ValueError(F1_NO_OUTCOME)
 
 
+def _front_counts(outcome: Any) -> dict[str, Any] | None:
+    """``front.counts`` of the JSON line and of ``paper_summary.json`` (``STRUCTURE.md`` 4.10;
+    amendment 157, 157.3, item 2): :func:`paper_log.front_counts` of F1's delivery, null where
+    F1 wrote no delivery, and ``{"error": "Class: text"}`` where the count fails. The counts
+    are printed and never checked, so they never change the exit code."""
+    try:
+        delivery = outcome.delivery
+        if delivery is None:
+            return None
+        verification = outcome.verification
+        return paper_log.front_counts(
+            delivery.points,
+            verification.rows,
+            verification.dispositions,
+            verification.epsilon,
+            verification.base_case_id,
+        )
+    except Exception as error:  # noqa: BLE001 - a count never ends a run (157.3, item 2)
+        return {"error": f"{type(error).__name__}: {error}"}
+
+
 def _takes_step_9s_call(hook: Any, verify_front: bool) -> bool:
     """Step 1: whether ``hook``, F1 and F2 of a bench base, can be called and takes step 9's
     call, ``(search_dir, run_id=..., evaluator=..., bench_report=True)``, the evaluator only
@@ -3963,6 +3984,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "verified_points": len(outcome.verification.front),
                 "finished": outcome.finished,
                 "notes": list(outcome.source_notes),
+                "counts": _front_counts(outcome),
             }
             if chain_report is not None or chain_error is not None:
                 state["front"]["report"] = (

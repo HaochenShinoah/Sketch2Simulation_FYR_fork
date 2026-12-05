@@ -10,7 +10,8 @@ Three files in the search folder, beside E1's ledger:
 * ``paper_summary.json``: the run's arm, seed, budget, rows, checks, stop rule, wall
   time, restarts, feasible share, final hypervolume, front size and exit code; with the
   handbook's switch ``--cards``, also the handbook's retrievals per agent and by mode
-  (:func:`handbook_counts`).
+  (:func:`handbook_counts`); and under ``front``, the counts of F1's delivered front
+  (:func:`front_counts`; ``STRUCTURE.md`` 4.10).
 
 The hypervolume frame has one definition only, A-S2's ``hv_frame`` module
 (``fixed_frame``, ``normalise``, ``hypervolume_curve``, ``write_frame``); this module
@@ -33,6 +34,7 @@ from sketch2sim.optim.evaluator import SEARCH_ORIGINS
 
 __all__ = [
     "FIELDS",
+    "FRONT_COUNTS",
     "HANDBOOK_KEY",
     "HANDBOOK_LOG",
     "HV_CURVE",
@@ -44,6 +46,7 @@ __all__ = [
     "RunFacts",
     "CAPEX_LABEL",
     "OBJECTIVE_LABELS",
+    "front_counts",
     "front_size",
     "handbook_counts",
     "hv_curve",
@@ -109,6 +112,22 @@ FIELDS: tuple[str, ...] = (
     "launcher_version",
 )
 """The keys of a paper-ledger line, in order."""
+
+FRONT_COUNTS: tuple[str, ...] = (
+    "outside_epsilon_points",
+    "outside_epsilon_objective_points",
+    "within_epsilon_unknown_points",
+    "strict_front_points",
+    "distinct_designs",
+    "resolved_subjects",
+    "resolved_not_delivered",
+    "not_delivered_by_disposition",
+)
+"""The fields of ``front.counts`` in ``paper_summary.json`` and in the launcher's JSON line, in
+the order of ``STRUCTURE.md`` 4.10 (amendment 157, 157.3): printed, never checked."""
+DESIGN_DIGITS = 12
+"""Two delivered points are one design when their ``x`` holds the same variables and each
+value is equal after rounding to this many significant digits (``STRUCTURE.md`` 4.10)."""
 
 
 @dataclass(frozen=True)
@@ -376,6 +395,89 @@ def front_size(lines: Sequence[Mapping[str, Any]]) -> int:
         )
 
     return sum(1 for p in set(points) if not dominated(p))
+
+
+def _finite(value: Any) -> bool:
+    """A finite number that is no bool (A3's rule for the values that it counts)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _design(x: Mapping[str, Any]) -> tuple[tuple[str, Any], ...]:
+    """A point's design: its variables, each number rounded to :data:`DESIGN_DIGITS`
+    significant digits, any other value as its JSON text."""
+    return tuple(
+        sorted(
+            (
+                str(name),
+                float(f"{value:.{DESIGN_DIGITS}g}")
+                if _finite(value)
+                else json.dumps(value, sort_keys=True),
+            )
+            for name, value in x.items()
+        )
+    )
+
+
+def front_counts(
+    points: Sequence[Mapping[str, Any]],
+    rows: Sequence[Mapping[str, Any]],
+    dispositions: Mapping[int, str],
+    epsilon: Mapping[str, float],
+    base_case_id: str,
+) -> dict[str, Any]:
+    """The counts of one delivered front, ``front.counts`` (``STRUCTURE.md`` 4.10; amendment
+    157, 157.3), keyed and ordered as :data:`FRONT_COUNTS`. ``points`` are the delivered points
+    (those of ``pareto_front.json``), ``rows`` the ledger rows that F1 read, ``dispositions``
+    F1's disposition of each search subject, ``epsilon`` F1's measured epsilon of each
+    reported metric (``search.json``'s) and ``base_case_id`` the search's base. A pure count:
+    it reads no file and imports no pareto module. A strict point follows A3's rule
+    (``counts.strict_front_points`` of ``a3_tradeoff.json``): it holds the three objectives,
+    and no other such point is at least as good in all three and better in one; two equal
+    points both count. A subject solved again is a search row of this base with a row of
+    origin ``verify``, counted once."""
+
+    def verified(point: Mapping[str, Any], name: str) -> Any:
+        return (point.get("metrics_verified") or {}).get(name)
+
+    def within(point: Mapping[str, Any]) -> Any:
+        return (point.get("verification") or {}).get("within_epsilon")
+
+    def outside_objective(point: Mapping[str, Any]) -> bool:
+        search = point.get("metrics_search") or {}
+        return any(
+            all(_finite(v) for v in (search.get(k), verified(point, k), epsilon.get(k)))
+            and abs(verified(point, k) - search[k]) > epsilon[k]
+            for k in OBJECTIVES
+        )
+
+    def dominates(q: Mapping[str, Any], p: Mapping[str, Any]) -> bool:
+        return all(verified(q, k) <= verified(p, k) for k in OBJECTIVES) and any(
+            verified(q, k) < verified(p, k) for k in OBJECTIVES
+        )
+
+    full = [p for p in points if all(_finite(verified(p, k)) for k in OBJECTIVES)]
+    resolved = {
+        row["verifies"]
+        for row in rows
+        if row.get("origin") == "verify"
+        and row.get("base_case_id") == base_case_id
+        and type(row.get("verifies")) is int
+    }
+    left = sorted(resolved - {p.get("eval_id") for p in points})
+    by_disposition: dict[str, int] = {}
+    for subject in left:
+        name = str(dispositions.get(subject, "no disposition"))
+        by_disposition[name] = by_disposition.get(name, 0) + 1
+    return {
+        "outside_epsilon_points": sum(1 for p in points if within(p) is False),
+        "outside_epsilon_objective_points": sum(1 for p in points if outside_objective(p)),
+        "within_epsilon_unknown_points": sum(1 for p in points if within(p) is None),
+        "strict_front_points": sum(1 for p in full if not any(dominates(q, p) for q in full)),
+        "distinct_designs": len({_design(p.get("x") or {}) for p in points}),
+        "resolved_subjects": len(resolved),
+        "resolved_not_delivered": len(left),
+        "not_delivered_by_disposition": dict(sorted(by_disposition.items())),
+    }
 
 
 def sha256_of(path: str | os.PathLike[str] | None) -> str | None:
