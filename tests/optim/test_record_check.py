@@ -1007,7 +1007,10 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         ("run_manifest.json", _launcher_edit(as_eight)),
         ("settings_resolved.json", _sobol(2, "workbook:optimizer.sobol_factor")),
     )
-    assert (status, text) == ("tag pending", "the tag sprint-freeze does not exist yet")
+    assert (status, text) == (  # the note line of the readers' l_launch-2 follows the tag's line
+        "tag pending",
+        "the tag sprint-freeze does not exist yet | the handbook switch of this run: cards None (133.3, item 2)",
+    )
 
     # seven searched variables at the workbook's 2 guarantee 8 + 2 x 7 = 22: the rule gives 3
     status, text = item1("seven", ("variables.json", _searched(7)))
@@ -1072,7 +1075,9 @@ def test_the_command_line_writes_record_check_json(tmp_path, monkeypatch, capsys
     record = Record(tmp_path)
     chain = chain_for(record, tmp_path)
     monkeypatch.setattr(rc, "default_seams", seams)
-    monkeypatch.setattr(rc, "git_runner", lambda root: ChainGit(chain, tag="holds"))
+    fake = ChainGit(chain, tag="holds")
+    monkeypatch.setattr(rc, "git_runner", lambda root: fake)
+    monkeypatch.setattr(rc, "git_bytes_runner", lambda root: fake.blob)  # the chain's bytes (136.1, item 5)
     assert rc.main([str(record.run), "--chain-run", str(chain.run), "--fork-root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "item 1 (one command, one folder, one commit): PASS" in out
@@ -2830,9 +2835,10 @@ def test_a_recorded_path_with_no_file_on_this_machine_is_named_as_such(tmp_path)
     command = json.loads(command_path.read_text(encoding="utf-8"))
     command["kind"] = "test"
     command_path.write_text(json.dumps(command), encoding="utf-8")
+    git = ChainGit(chain)  # its FREEZE.md rows hash the inputs, so it is made before they go
     chain.image.unlink()
     chain.answers.unlink()
-    result = record.check(git=ChainGit(chain))
+    result = record.check(git=git)
     assert problem_lines(result, 1) == [f"image: {chain.image} is not a file on this machine: not hashed (135.3, item 3)"]
     assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(result, 2)
     assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(
