@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 9 (items 1–8 done; 6 hints so far) · 2026-12-05 20:23:31 +00:00
+State: Reading 3 · commit 61ca97de · on item 10 (items 1–9 done; 6 hints so far) · 2026-12-05 20:24:25 +00:00
 
 # Prompt reading, machine C
 
@@ -788,9 +788,24 @@ Looked at, not counted:
 
 Verdict: 1 hint
 
+### Reading 3, item 9. sketch2sim\optim\step_defaults.csv (changed since the last reading)
+
+Last commit that changed it: e0d22a32
+
+Read whole: the header and 23 rows.
+
+Looked at, not counted:
+- PFR-DIAMETER (1.0 m) and PFR-PRESSURE-DROP (0 kPa) are stated modelling conventions and do not land on cs4's reactor (R-101 about 2.3 m across, about 1 bar drop as recalled).
+- The bed-sizing rows (BED-TRIALS 45, BED-TRIALS-MAX 90, BED-TRIALS-MIN 3, BED-SIZE-TOL-K 1 K, BED-CONV-FULL 0.999, BED-VOLUME-MAX-RATIO 2^17, BED-FIRST-STEP-DOUBLINGS 0.125, BED-LOOP-HALVINGS-MAX 6, BED-PASSES-MAX 12, BED-PASS-TIME-MARGIN 3) describe sizing each bed until its exit lies within 1 K of a temperature limit, repeated on the closed loop "because sizing a later bed moves an earlier bed's outlet". The method fits a multi-bed adiabatic reactor inside a gas recycle, as cs4 is modelled, but also ammonia- or methanol-type loops, and no row carries a cs4 value. Several budgets are set from "a measured run" (15 doublings, a fourth pass, half a doubling); the runs are not named, and the numbers are search budgets and step sizes, not process values.
+- BED-BASE-TRACE (1e-4, argued with "a heat of reaction up to 300 kJ per mol" and "a gas whose molar heat capacity is at least 30 J/(mol K)") uses general bounds; cs4's heat of reaction (about 42 to 50 kJ/mol) is far inside them.
+- PFR-SEGMENTS, PFR-SEGMENTS-MAX, STEP-RELEASE-S, RECYCLE-SENSITIVITY, RECYCLE-CAP-MIN (10), RECYCLE-CAP-MAX (50), RECYCLE-CAP-DEFAULT (30), RECYCLE-SEED-FRACTION (0.01), RECYCLE-PASS-S (10 s) and RECYCLE-PASS-MARGIN (3) are run limits or simulator defaults.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
 
 - Item 5: none outside the list (KEEP_DEFAULT, E4_OFFER and LOG_RATIO come from sketch2sim\optim\engine\config.py, item 27).
 - Item 8 (defaults.csv names, in its source and note columns): case_basis.STAGE_RANGE_MIN and case_basis.STAGE_RANGE_MAX (no path given); the HYSYS registry entries pump.AdiabaticEfficiencyValue.get, compressor.CompAdiabaticEffValue.get, vessel.VesselPressureDrop.GetValue.call.2, condenser.VesselPressureDropValue.put, reboiler.VesselPressureDropValue.put; AMENDMENTS.md (amendments 26, 89, 137; a plan page, not to be read); CALL_LIMIT of sketch2sim\optim\spec_loop\free_rounds.py (not among the parts of free_rounds.py that item 14 names); the loop logs and llm_calls.jsonl of the loops named in CALLS_PER_PART (run folders, not to be read).
+- Item 9 (step_defaults.csv names, in its source and note columns): the HYSYS registry entries pfr.TubeDiameterValue.put, pfr.PressureDropValue.put, pfr.NumberOfSegments.get and .put, recycle.FlowSensitivityValue.get "and its five siblings"; the code recycle_step.cold_seed, recycle_step.recycle_release_deadline, raised_release_deadline, reaction_step _search, _size, _execute_closed_loop (sketch2sim\optim\recycle_step.py and reaction_step.py are on the list only for their problem texts, items 31 and 32); the measured runs that the rows cite (not named; run folders not to be read).
