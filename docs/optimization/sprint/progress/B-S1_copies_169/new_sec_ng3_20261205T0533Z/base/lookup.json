@@ -1,0 +1,47 @@
+{
+  "names": {
+    "stream": [
+      "Benzene",
+      "Compressed gas leaving drawing; destination not shown",
+      "Cooled feed",
+      "First-separator liquid through letdown valve",
+      "First-separator vapor branch to compressors",
+      "Fuel gas from stream 8 branch via common outlet 16, joined by streams 17 and 19",
+      "Heated column feed",
+      "Incoming process feed",
+      "Net column bottoms",
+      "Pump discharge product branch to benzene cooler",
+      "Reflux-drum gas contribution to common fuel-gas outlet 16",
+      "Second-separator liquid to feed heater",
+      "Second-separator vapor contribution to common fuel-gas outlet 16",
+      "V-102 outlet to tee (overhead)"
+    ],
+    "energy_stream": [
+      "Q-C-101AB",
+      "Q-Condenser",
+      "Q-E-102",
+      "Q-E-103",
+      "Q-E-105",
+      "Q-Reboiler"
+    ],
+    "column_energy_stream": [
+      "Q-Condenser",
+      "Q-Reboiler"
+    ],
+    "column_flowsheet": [
+      "Distillation column"
+    ],
+    "recycle": [],
+    "operation": [
+      "Benzene product cooler",
+      "Distillation column",
+      "Feed cooler",
+      "Feed heater",
+      "First separator",
+      "Gas compressors",
+      "Second separator",
+      "Tee from V-102 (overhead)"
+    ]
+  },
+  "column": "Distillation column"
+}

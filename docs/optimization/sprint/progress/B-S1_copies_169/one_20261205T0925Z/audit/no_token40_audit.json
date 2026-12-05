@@ -1,0 +1,7432 @@
+{
+ "format": "s2s-no-cs4-audit-1",
+ "code_commit": "c03f4143d8fdf4071329c6415a12df61986c8b13",
+ "untracked_code_files": 0,
+ "method": "import audit: ast walk from the entry points (STRUCTURE.md 3.1 point 7 and 3.2, record_check, tools/sprint/run_case.py, the fork's pipeline) through every import and from-import inside sketch2sim and tools, at module level, inside functions and in type-checking blocks, with each package's __init__ and __main__; dynamic imports with a written module, and child commands (a module or script that a string of code starts: the whole string, or -m <module> / python <script> inside a longer string or an f-string; one only cited in a longer text is left to the string audit), followed and listed; a reached module at or under a bench path token is a hit, and the walk stops there (its imports are not followed and its text is not searched: it goes when the chain's import goes); a from-import of a bench function (a name token module.function: that function imported from a module of that last name) is a hit; every path-like string of the run's records (run_case_command.json, run_manifest.json, the chain block of base/handover.json) listed with its key and checked against the bench path tokens. string audit: every token, by kind (name, path, hash-only and species: case-insensitive at boundaries; number: equal at the smaller count of significant digits, at least 4), in each line of the source of every reached module, of the agents' texts and of the handbook's three card files (read as agents' texts, amendment 119), in the value of every string of code, and in every path or text that code joins from parts (a / 'b', Path(...), os.path.join, joinpath, '/'.join, +); a comment or docstring hit (a string standing alone as a statement is a docstring) in an older module is a comment_mention, in a new file of STRUCTURE.md section 2 (or of the handbook work that amendment 119 names) a hit; a hash-only name is allowed only as a string of code that is exactly that name, and a token inside it counts once with it; a token inside one of the audit's own names (audit_no_cs4, no_cs4_tokens, no_cs4_audit, the format id; case-insensitive, no letter or digit beside it) in a module is allowed as the audit's own name; agents' texts get no such exception; a comment naming a token hides no code hit on its line. listed, not hits: registry_mentions, every token in the evidence fields condition and result of sketch2sim/optim/hysys/hysys_com_facts.json, read leaf by leaf of its parsed JSON under each leaf's own key (a token in any other field of it is a hit); fork_text_mentions, every token in the files under sketch2sim/instructions/ and sketch2sim/RAG/ and in sketch2sim/hysys_template_base.py (a workbook's text members by their text, XML tags removed; binary files and members listed; a Python module there that the walk reaches, and an agent's text, are audited as such)",
+ "modules": [
+  "sketch2sim/RAG/__init__.py",
+  "sketch2sim/RAG/rag_components.py",
+  "sketch2sim/__init__.py",
+  "sketch2sim/agents/__init__.py",
+  "sketch2sim/agents/basis_agent.py",
+  "sketch2sim/agents/configuration_agent.py",
+  "sketch2sim/agents/description_validator_agent.py",
+  "sketch2sim/agents/descriptor_agent.py",
+  "sketch2sim/agents/executor_agent.py",
+  "sketch2sim/agents/extractor_agent.py",
+  "sketch2sim/agents/fixer_agent.py",
+  "sketch2sim/agents/instantiation_agent.py",
+  "sketch2sim/config.py",
+  "sketch2sim/coupling_normalizer.py",
+  "sketch2sim/llm.py",
+  "sketch2sim/merge_simulation_scripts.py",
+  "sketch2sim/mixing_points_normalizer.py",
+  "sketch2sim/optim/__init__.py",
+  "sketch2sim/optim/acceptance.py",
+  "sketch2sim/optim/agents/__init__.py",
+  "sketch2sim/optim/agents/_harness.py",
+  "sketch2sim/optim/agents/a1_slots.py",
+  "sketch2sim/optim/agents/a1_variables.py",
+  "sketch2sim/optim/agents/a2_strategy.py",
+  "sketch2sim/optim/agents/a3_tradeoff.py",
+  "sketch2sim/optim/agents/a4_correction.py",
+  "sketch2sim/optim/agents/basis_agent.py",
+  "sketch2sim/optim/agents/handbook.py",
+  "sketch2sim/optim/agents/reviewer.py",
+  "sketch2sim/optim/base_lookup.py",
+  "sketch2sim/optim/basis_check.py",
+  "sketch2sim/optim/case_basis.py",
+  "sketch2sim/optim/chain_report.py",
+  "sketch2sim/optim/completion.py",
+  "sketch2sim/optim/completion_exec.py",
+  "sketch2sim/optim/completion_run.py",
+  "sketch2sim/optim/constraints.py",
+  "sketch2sim/optim/cost_engine.py",
+  "sketch2sim/optim/design_basis.py",
+  "sketch2sim/optim/economics.py",
+  "sketch2sim/optim/energy_co2e.py",
+  "sketch2sim/optim/engine/__init__.py",
+  "sketch2sim/optim/engine/acquisition.py",
+  "sketch2sim/optim/engine/backbone.py",
+  "sketch2sim/optim/engine/config.py",
+  "sketch2sim/optim/engine/designs.py",
+  "sketch2sim/optim/engine/feasibility.py",
+  "sketch2sim/optim/engine/hypervolume.py",
+  "sketch2sim/optim/engine/loop.py",
+  "sketch2sim/optim/engine/models.py",
+  "sketch2sim/optim/engine/record.py",
+  "sketch2sim/optim/engine/reference.py",
+  "sketch2sim/optim/engine/rows.py",
+  "sketch2sim/optim/engine/screening.py",
+  "sketch2sim/optim/engine/space.py",
+  "sketch2sim/optim/engine/trust_region.py",
+  "sketch2sim/optim/evaluator.py",
+  "sketch2sim/optim/gate.py",
+  "sketch2sim/optim/hv_frame.py",
+  "sketch2sim/optim/hysys/__init__.py",
+  "sketch2sim/optim/hysys/com_facts.py",
+  "sketch2sim/optim/hysys/processes.py",
+  "sketch2sim/optim/hysys/session.py",
+  "sketch2sim/optim/metrics.py",
+  "sketch2sim/optim/monitor.py",
+  "sketch2sim/optim/opex.py",
+  "sketch2sim/optim/paper_log.py",
+  "sketch2sim/optim/pareto_delivery.py",
+  "sketch2sim/optim/pareto_verification.py",
+  "sketch2sim/optim/plain_base.py",
+  "sketch2sim/optim/reaction_step.py",
+  "sketch2sim/optim/record_check.py",
+  "sketch2sim/optim/recovery.py",
+  "sketch2sim/optim/recycle_step.py",
+  "sketch2sim/optim/register.py",
+  "sketch2sim/optim/run_folder.py",
+  "sketch2sim/optim/run_search.py",
+  "sketch2sim/optim/screening_sizing.py",
+  "sketch2sim/optim/search_evidence.py",
+  "sketch2sim/optim/settings/__init__.py",
+  "sketch2sim/optim/settings/__main__.py",
+  "sketch2sim/optim/settings/capex_inputs.py",
+  "sketch2sim/optim/settings/catalogue.py",
+  "sketch2sim/optim/settings/errors.py",
+  "sketch2sim/optim/settings/loader.py",
+  "sketch2sim/optim/settings/model.py",
+  "sketch2sim/optim/settings/workbook.py",
+  "sketch2sim/optim/spec_loop/__init__.py",
+  "sketch2sim/optim/spec_loop/__main__.py",
+  "sketch2sim/optim/spec_loop/accept.py",
+  "sketch2sim/optim/spec_loop/answers.py",
+  "sketch2sim/optim/spec_loop/case.py",
+  "sketch2sim/optim/spec_loop/column_step.py",
+  "sketch2sim/optim/spec_loop/components.py",
+  "sketch2sim/optim/spec_loop/d0_driver.py",
+  "sketch2sim/optim/spec_loop/free_rounds.py",
+  "sketch2sim/optim/spec_loop/loop.py",
+  "sketch2sim/optim/spec_loop/proposals.py",
+  "sketch2sim/optim/spec_loop/reflux_fold.py",
+  "sketch2sim/optim/spec_loop/stage.py",
+  "sketch2sim/optim/spec_loop/start_rule.py",
+  "sketch2sim/optim/spec_loop/status.py",
+  "sketch2sim/optim/spec_loop/step_calls.py",
+  "sketch2sim/optim/spec_loop/templates.py",
+  "sketch2sim/optim/spec_loop/values_agent.py",
+  "sketch2sim/optim/spec_loop/web_values.py",
+  "sketch2sim/optim/spec_loop/writer.py",
+  "sketch2sim/optim/spec_manifest.py",
+  "sketch2sim/optim/stored_files.py",
+  "sketch2sim/optim/variables.py",
+  "sketch2sim/optim/web_wrapper.py",
+  "sketch2sim/pipeline.py",
+  "sketch2sim/splitting_points_normalizer.py",
+  "sketch2sim/utils/__init__.py",
+  "sketch2sim/utils/agent_utils.py",
+  "sketch2sim/utils/executor_utils.py",
+  "sketch2sim/utils/logging_utils.py",
+  "sketch2sim/utils/normalization_utils.py",
+  "tools/paper/audit_no_cs4.py",
+  "tools/paper/audit_open_book.py",
+  "tools/sprint/check_handbook_cards.py",
+  "tools/sprint/run_case.py"
+ ],
+ "import_hits": [],
+ "string_hits": [],
+ "comment_mentions": [
+  {
+   "file": "sketch2sim/coupling_normalizer.py",
+   "line": 13,
+   "token": 40,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/coupling_normalizer.py",
+   "line": 14,
+   "token": 47,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/coupling_normalizer.py",
+   "line": 173,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/coupling_normalizer.py",
+   "line": 505,
+   "token": 54,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 12,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 96,
+   "token": 40,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 115,
+   "token": 44,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 115,
+   "token": 51,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 154,
+   "token": 40,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 154,
+   "token": 118,
+   "class": "values and species",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/mixing_points_normalizer.py",
+   "line": 154,
+   "token": 119,
+   "class": "values and species",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/optim/__init__.py",
+   "line": 10,
+   "token": 96,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/basis_check.py",
+   "line": 5,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion.py",
+   "line": 501,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion.py",
+   "line": 599,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion.py",
+   "line": 600,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion.py",
+   "line": 873,
+   "token": 96,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion.py",
+   "line": 1279,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 514,
+   "token": 50,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 559,
+   "token": 50,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 560,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 564,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 573,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 587,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1091,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1470,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1475,
+   "token": 50,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1475,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1478,
+   "token": 55,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1703,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 1775,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 2158,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_exec.py",
+   "line": 2230,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 18,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 159,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 182,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 204,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 366,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 366,
+   "token": 93,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 368,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/completion_run.py",
+   "line": 519,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/design_basis.py",
+   "line": 3,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/design_basis.py",
+   "line": 4,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/design_basis.py",
+   "line": 4,
+   "token": 92,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/energy_co2e.py",
+   "line": 26,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/evaluator.py",
+   "line": 19,
+   "token": 70,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/gate.py",
+   "line": 266,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/__init__.py",
+   "line": 8,
+   "token": 96,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/com_facts.py",
+   "line": 3,
+   "token": 96,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/processes.py",
+   "line": 27,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/processes.py",
+   "line": 27,
+   "token": 94,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/metrics.py",
+   "line": 236,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/metrics.py",
+   "line": 237,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/metrics.py",
+   "line": 697,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/monitor.py",
+   "line": 451,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/opex.py",
+   "line": 102,
+   "token": 40,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/optim/opex.py",
+   "line": 102,
+   "token": 119,
+   "class": "values and species",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/optim/opex.py",
+   "line": 102,
+   "token": 120,
+   "class": "values and species",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/optim/plain_base.py",
+   "line": 19,
+   "token": 79,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/register.py",
+   "line": 6,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/register.py",
+   "line": 6,
+   "token": 92,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/register.py",
+   "line": 7,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/register.py",
+   "line": 19,
+   "token": 57,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 300,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 413,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 1144,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 2772,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_loop/stage.py",
+   "line": 104,
+   "token": 80,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 19,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 20,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 20,
+   "token": 92,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 306,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 306,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 642,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 642,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 973,
+   "token": 55,
+   "class": "names",
+   "place": "comment"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 1088,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 1612,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 1612,
+   "token": 53,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_manifest.py",
+   "line": 1721,
+   "token": 54,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/variables.py",
+   "line": 6,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/variables.py",
+   "line": 6,
+   "token": 92,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/variables.py",
+   "line": 26,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/variables.py",
+   "line": 361,
+   "token": 69,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/variables.py",
+   "line": 1283,
+   "token": 75,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/utils/normalization_utils.py",
+   "line": 202,
+   "token": 40,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "sketch2sim/utils/normalization_utils.py",
+   "line": 202,
+   "token": 50,
+   "class": "names",
+   "place": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 2028,
+   "token": 46,
+   "class": "names",
+   "place": "docstring"
+  }
+ ],
+ "listed": [
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/spec_loop/__main__.py",
+   "line": 813,
+   "module": "sketch2sim.pipeline"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/spec_loop/__main__.py",
+   "line": 1224,
+   "module": "sketch2sim.optim.spec_loop"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/spec_loop/__main__.py",
+   "line": 396,
+   "module": "sketch2sim.optim.spec_loop"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/agents/basis_agent.py",
+   "line": 389,
+   "module": "sketch2sim.optim.spec_loop.reflux_fold"
+  },
+  {
+   "kind": "dynamic import, module not written out",
+   "file": "sketch2sim/optim/agents/basis_agent.py",
+   "line": 409,
+   "module": null
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/agents/basis_agent.py",
+   "line": 2562,
+   "module": "sketch2sim.optim.agents.basis_agent"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/acceptance.py",
+   "line": 2057,
+   "module": "sketch2sim.optim.acceptance"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/acceptance.py",
+   "line": 2108,
+   "module": "sketch2sim.optim.acceptance"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/agents/reviewer.py",
+   "line": 700,
+   "module": "sketch2sim.optim.agents.reviewer"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/plain_base.py",
+   "line": 1627,
+   "module": "sketch2sim.optim.plain_base"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 4125,
+   "module": "sketch2sim.optim.run_search"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 4246,
+   "module": "sketch2sim.optim.run_search"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/record_check.py",
+   "line": 2758,
+   "module": "sketch2sim.optim.record_check"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 809,
+   "module": "tools/sprint/run_case.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 876,
+   "module": "sketch2sim.optim.spec_loop.answers"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 922,
+   "module": "tools/paper/audit_no_cs4.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 923,
+   "module": "tools/paper/audit_open_book.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 2798,
+   "module": "tools/sprint/run_case.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3166,
+   "module": "sketch2sim.optim.settings"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3173,
+   "module": "sketch2sim.optim.spec_loop"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3195,
+   "module": "sketch2sim.optim.agents.basis_agent"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3198,
+   "module": "sketch2sim.optim.acceptance"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3205,
+   "module": "sketch2sim.optim.agents.reviewer"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3208,
+   "module": "sketch2sim.optim.plain_base"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3218,
+   "module": "sketch2sim.optim.plain_base"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 3222,
+   "module": "sketch2sim.optim.run_search"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/sprint/run_case.py",
+   "line": 608,
+   "module": "sketch2sim.optim.spec_loop"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 131,
+   "module": "sketch2sim.optim.spec_loop"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 132,
+   "module": "sketch2sim.optim.agents.basis_agent"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 133,
+   "module": "sketch2sim.optim.acceptance"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 134,
+   "module": "sketch2sim.optim.agents.reviewer"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 135,
+   "module": "sketch2sim.optim.plain_base"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 136,
+   "module": "sketch2sim.optim.run_search"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 137,
+   "module": "sketch2sim.optim.record_check"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 138,
+   "module": "sketch2sim.pipeline"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 143,
+   "module": "tools/sprint/run_case.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 144,
+   "module": "tools/paper/audit_no_cs4.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 145,
+   "module": "tools/paper/audit_open_book.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 168,
+   "module": "tools/paper/audit_no_cs4.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 169,
+   "module": "tools/paper/audit_open_book.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 180,
+   "module": "tools/sprint/check_handbook_cards.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1283,
+   "module": "tools/paper/audit_no_cs4.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "tools/paper/audit_open_book.py",
+   "line": 741,
+   "module": "tools/paper/audit_open_book.py"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/spec_loop/answers.py",
+   "line": 826,
+   "module": "sketch2sim.optim.spec_loop.answers"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/hysys/com_facts.py",
+   "line": 278,
+   "module": "sketch2sim.optim.hysys.com_facts"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/agents/handbook.py",
+   "line": 2540,
+   "module": "sketch2sim.optim.agents.handbook"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/cost_engine.py",
+   "line": 96,
+   "module": "sketch2sim.optim.screening_sizing"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/agents/a4_correction.py",
+   "line": 1705,
+   "module": "sketch2sim.optim.agents.a4_correction"
+  },
+  {
+   "kind": "named in a string",
+   "file": "sketch2sim/optim/settings/__main__.py",
+   "line": 37,
+   "module": "sketch2sim.optim.settings"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/agents/basis_agent.py",
+   "line": 120,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/plain_base.py",
+   "line": 45,
+   "module": "sketch2sim/optim/spec_manifest.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/agents/a1_variables.py",
+   "line": 113,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/chain_report.py",
+   "line": 47,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/chain_report.py",
+   "line": 70,
+   "module": "sketch2sim/optim/spec_manifest.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/variables.py",
+   "line": 70,
+   "module": "sketch2sim/optim/basis_check.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/variables.py",
+   "line": 87,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/reaction_step.py",
+   "line": 115,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/search_evidence.py",
+   "line": 14,
+   "module": "sketch2sim/optim/spec_manifest.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/basis_check.py",
+   "line": 69,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/basis_check.py",
+   "line": 78,
+   "module": "sketch2sim/optim/register.py"
+  },
+  {
+   "kind": "parser module",
+   "file": "sketch2sim/optim/register.py",
+   "line": 56,
+   "module": "sketch2sim/optim/design_basis.py"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "images\\cs4.png",
+   "key": "argv[5]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "docs\\optimization\\sprint\\dev_cases\\cs4\\setting_cs4.xlsx",
+   "key": "argv[7]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "docs\\optimization\\sprint\\dev_cases\\cs4\\answers.json",
+   "key": "argv[9]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "docs\\optimization\\sprint\\dev_cases\\cs4\\source.json",
+   "key": "argv[11]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "docs\\optimization\\sprint\\dev_cases\\cs4\\reactions.json",
+   "key": "argv[13]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_one_20261205T0925Z",
+   "key": "argv[15]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_B\\HYSYS_IN_USE_B-S1.md",
+   "key": "argv[17]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_try_f62_20261203T2159Z\\fork",
+   "key": "argv[24]"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_try_f62_20261203T2159Z\\fork",
+   "key": "fork_from"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\images\\cs4.png",
+   "key": "inputs.image.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\docs\\optimization\\sprint\\dev_cases\\cs4\\setting_cs4.xlsx",
+   "key": "inputs.workbook.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\docs\\optimization\\sprint\\dev_cases\\cs4\\answers.json",
+   "key": "inputs.answers.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\docs\\optimization\\sprint\\dev_cases\\cs4\\source.json",
+   "key": "inputs.source sheet.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\docs\\optimization\\sprint\\dev_cases\\cs4\\reactions.json",
+   "key": "inputs.reactions.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_try_f62_20261203T2159Z\\fork",
+   "key": "inputs.fork_from.path"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "fork_input.json",
+   "key": "inputs.fork_from.file"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "docs/optimization/sprint/STRUCTURE.md",
+   "key": "bench_page"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\.venv\\Scripts\\python.exe",
+   "key": "python"
+  },
+  {
+   "kind": "input path",
+   "file": "run_case_command.json",
+   "line": null,
+   "module": "C:\\work\\wt_b_runs\\sketch2sim\\__init__.py",
+   "key": "sketch2sim_file"
+  },
+  {
+   "kind": "input path",
+   "file": "base/handover.json",
+   "line": null,
+   "module": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_cs4_try_f62_20261203T2159Z\\fork",
+   "key": "chain.fork_source_folder"
+  }
+ ],
+ "allowed": [
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 231,
+   "token": 81,
+   "class": "names",
+   "place": "hash only"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 231,
+   "token": 82,
+   "class": "names",
+   "place": "hash only"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 299,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 301,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "sketch2sim/optim/run_search.py",
+   "line": 414,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "sketch2sim/optim/spec_loop/__main__.py",
+   "line": 90,
+   "token": 81,
+   "class": "names",
+   "place": "hash only"
+  },
+  {
+   "file": "sketch2sim/optim/spec_loop/__main__.py",
+   "line": 91,
+   "token": 82,
+   "class": "names",
+   "place": "hash only"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 4,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 5,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 7,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 108,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 110,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 111,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 112,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 144,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 168,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 247,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 248,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1283,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1284,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1309,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/paper/audit_no_cs4.py",
+   "line": 1313,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 55,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 441,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 443,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 456,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 477,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "docstring"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 777,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 790,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 820,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  },
+  {
+   "file": "tools/sprint/run_case.py",
+   "line": 922,
+   "token": 40,
+   "class": "names",
+   "place": "the audit's own name",
+   "at": "code"
+  }
+ ],
+ "hits": 0,
+ "token_list_sha256": "5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622",
+ "registry_mentions": [
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 187,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 202,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 566,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 566,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 601,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 695,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 695,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 696,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 696,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 710,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 710,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 711,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 711,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 725,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 726,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 743,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 775,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 775,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 775,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 798,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 813,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 832,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 832,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 863,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 864,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 864,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 864,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 928,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 928,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 928,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 945,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 945,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 961,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 961,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 962,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 978,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1010,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1026,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1062,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1315,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1332,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1332,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1370,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1371,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1486,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1554,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1554,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1554,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1621,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1654,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1654,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1654,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1655,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1700,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1700,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1736,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1736,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1737,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1737,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1757,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1757,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1757,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1804,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 1805,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2014,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2014,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2034,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2034,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2133,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2133,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2149,
+   "token": 120,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2165,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2165,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2249,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2249,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2249,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2263,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2278,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2279,
+   "token": 133,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2294,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2309,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2324,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2339,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2414,
+   "token": 43,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2415,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2438,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2457,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2457,
+   "token": 43,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2458,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2553,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2842,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2907,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2937,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2954,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 2971,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3135,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3135,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3226,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3226,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3285,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3286,
+   "token": 45,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3286,
+   "token": 48,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3346,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3346,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3433,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3433,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 44,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 45,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 48,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3583,
+   "token": 51,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3618,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 44,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 45,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 48,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3619,
+   "token": 51,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3634,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3650,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3668,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3685,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3685,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3712,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3712,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3729,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3729,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3729,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3750,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3774,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3774,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3774,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3774,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3774,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3794,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3814,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3835,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3835,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3867,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3867,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3867,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3867,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3868,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3883,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3883,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3883,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3883,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3884,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3898,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3898,
+   "token": 121,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3899,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3899,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3899,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3899,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3929,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3929,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3943,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3943,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3959,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3959,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3977,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3977,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3978,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3994,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 3995,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4009,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4010,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4026,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4026,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4026,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4026,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4027,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4027,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4045,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4280,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4311,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4312,
+   "token": 44,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4312,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4312,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4390,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4390,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4407,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4407,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4424,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4424,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4473,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4488,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4489,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4489,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4503,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4504,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4538,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4573,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4573,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4604,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4605,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4619,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4619,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4634,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4669,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4686,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4687,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4701,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4701,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4716,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4748,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4766,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4766,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4780,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4781,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4795,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4795,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4810,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4840,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4872,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4873,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4887,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4887,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4902,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4947,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4947,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4947,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4948,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4965,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4965,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4966,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4981,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4982,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 4996,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5011,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5044,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5045,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5059,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5059,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5074,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5074,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5089,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5134,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5134,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5134,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5135,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5152,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5152,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5153,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5153,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5168,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5169,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5169,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5183,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5184,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5198,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5231,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5232,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5232,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5246,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5246,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5261,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5261,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5262,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5276,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5277,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5321,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5321,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5321,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5322,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5339,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5339,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5340,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5355,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5356,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5370,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5385,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5433,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5434,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5448,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5448,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5463,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5463,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5478,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5494,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5494,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5494,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5514,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5514,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5532,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5532,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5532,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5556,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5556,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5557,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5557,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5557,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5572,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5587,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5588,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5602,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5602,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5617,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5687,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5704,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5705,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5719,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5719,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5734,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5764,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5764,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5764,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5765,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5765,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5782,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5782,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5783,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5783,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5798,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5799,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5813,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5814,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5828,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5829,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5829,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5829,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5829,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5846,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5846,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5860,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5861,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5875,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5875,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5890,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5890,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5905,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5921,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5939,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5940,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5940,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5940,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5940,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5940,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5954,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5955,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5955,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5955,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5955,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 5989,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6022,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6023,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6037,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6037,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6052,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6097,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6097,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6097,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6098,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6115,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6115,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6116,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6131,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6132,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6146,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6161,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6194,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6195,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6209,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6209,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6224,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6269,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6269,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6269,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6270,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6287,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6287,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6288,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6303,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6304,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6318,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6333,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6366,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6367,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6381,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6381,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6396,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6396,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6411,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6456,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6456,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6456,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6457,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6474,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6474,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6475,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6490,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6491,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6505,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6520,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6554,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6555,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6569,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6569,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6584,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6632,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6632,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6632,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6650,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6650,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6776,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6776,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6777,
+   "token": 134,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6777,
+   "token": 135,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6806,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6806,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6807,
+   "token": 134,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6807,
+   "token": 135,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6836,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6836,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6851,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6851,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6881,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6881,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6896,
+   "token": 50,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6911,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6911,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6912,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6927,
+   "token": 50,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6959,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 6959,
+   "token": 119,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7006,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7006,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7066,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7066,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7100,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7121,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7121,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7156,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7171,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7202,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7221,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7237,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7253,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7285,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7316,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7332,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7364,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7364,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7385,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7385,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7385,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7401,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7401,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7401,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7402,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7402,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7402,
+   "token": 69,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7418,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7418,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7418,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7419,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7419,
+   "token": 69,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7433,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7433,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7434,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7434,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7449,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7450,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7450,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7465,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7465,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7465,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7482,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7482,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7482,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7483,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7483,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7483,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7500,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7500,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7500,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7501,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7501,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7501,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7515,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7515,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7516,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7530,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7530,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7531,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7545,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7545,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7546,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7560,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7561,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7561,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7575,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7575,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7576,
+   "token": 132,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7576,
+   "token": 131,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7592,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7593,
+   "token": 132,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7593,
+   "token": 131,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7683,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7715,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7731,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7747,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7747,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7780,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7798,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7818,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7863,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7863,
+   "token": 51,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7863,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7864,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7884,
+   "token": 51,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 7884,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8029,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8029,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8030,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8044,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8044,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8045,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8045,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8059,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8060,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8060,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8077,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8077,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8091,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8091,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8107,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8107,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8122,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8122,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8123,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8138,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8138,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8159,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8159,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8160,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8177,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8177,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8216,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8216,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8217,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8217,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8217,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8217,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8217,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8231,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 119,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 120,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8232,
+   "token": 137,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8246,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8247,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8247,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8263,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8263,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8279,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8279,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8296,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8296,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8297,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8312,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8312,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8330,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8330,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8331,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8346,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8346,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8371,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8371,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8389,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8389,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8390,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8404,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8405,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8436,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8437,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8452,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8452,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8453,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8453,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8467,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8468,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8484,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8485,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8499,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8500,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8881,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 8968,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9007,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9042,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9105,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9124,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9172,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9198,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9217,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9217,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9217,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9217,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9218,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9405,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9438,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9453,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9454,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9503,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9544,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9545,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9766,
+   "token": 41,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9783,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9957,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9957,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9957,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9957,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9958,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9958,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9972,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9972,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 9973,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10003,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10003,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10003,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10021,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10068,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10068,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10084,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10084,
+   "token": 41,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10084,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10084,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10085,
+   "token": 53,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10085,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10085,
+   "token": 118,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10099,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10114,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10129,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10146,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10177,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10410,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10410,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10432,
+   "token": 46,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10432,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10478,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10478,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10493,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10493,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10509,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10562,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10584,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10618,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10618,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10668,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10668,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10703,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10703,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10783,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10783,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10798,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10798,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10814,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10848,
+   "token": 54,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10849,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10849,
+   "token": 54,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 10849,
+   "token": 121,
+   "class": "values and species",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11234,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11235,
+   "token": 43,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11235,
+   "token": 56,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11252,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11487,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11505,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11523,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11523,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11523,
+   "token": 56,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11523,
+   "token": 57,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11540,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11540,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11540,
+   "token": 56,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11540,
+   "token": 57,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11556,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11556,
+   "token": 55,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11556,
+   "token": 118,
+   "class": "values and species",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11572,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11588,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11588,
+   "token": 53,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11588,
+   "token": 57,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11589,
+   "token": 57,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11603,
+   "token": 40,
+   "class": "names",
+   "key": "condition"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11604,
+   "token": 55,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11604,
+   "token": 56,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11604,
+   "token": 57,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11619,
+   "token": 40,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11619,
+   "token": 56,
+   "class": "names",
+   "key": "result"
+  },
+  {
+   "file": "sketch2sim/optim/hysys/hysys_com_facts.json",
+   "line": 11619,
+   "token": 57,
+   "class": "names",
+   "key": "result"
+  }
+ ],
+ "fork_text_mentions": [
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 2,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 703,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 705,
+   "token": 118,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 711,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 1010,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 1921,
+   "token": 118,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 1923,
+   "token": 118,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 1924,
+   "token": 118,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 1926,
+   "token": 118,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 3105,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 3107,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4304,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4376,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4380,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4384,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4386,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4387,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4419,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4420,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4424,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4441,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4444,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4451,
+   "token": 119,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4548,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4556,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4817,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4980,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 4984,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5338,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5505,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5507,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5579,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5586,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5592,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5719,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5924,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 5937,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6006,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6252,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6256,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6285,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6288,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6290,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6291,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6294,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6296,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6298,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6459,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6460,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6518,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6520,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6522,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6523,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6524,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6526,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6529,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6683,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6684,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6769,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6771,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6773,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6774,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6775,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 6776,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7091,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7095,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7098,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7101,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7102,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7105,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7154,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7155,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7162,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7168,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7172,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7279,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7430,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7432,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7437,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7483,
+   "token": 121,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7491,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7492,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7493,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/components_list.xlsx",
+   "line": 7509,
+   "token": 120,
+   "class": "values and species",
+   "member": "xl/sharedStrings.xml"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 11,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 12,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 70,
+   "token": 120,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 83,
+   "token": 120,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 86,
+   "token": 119,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 99,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/RAG/mixture_recipes.txt",
+   "line": 121,
+   "token": 119,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 143,
+   "token": 119,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 148,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 302,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 302,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 304,
+   "token": 52,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 305,
+   "token": 49,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 305,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 306,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 308,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 308,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 309,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 310,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 311,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 311,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 312,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 314,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 317,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 318,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 319,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 320,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 322,
+   "token": 53,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 324,
+   "token": 53,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 325,
+   "token": 53,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 326,
+   "token": 53,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/configuration_instructions_simple_v5.txt",
+   "line": 327,
+   "token": 53,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/hysys_template_base.py",
+   "line": 814,
+   "token": 51,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 52,
+   "token": 48,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 102,
+   "token": 42,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 146,
+   "token": 44,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 147,
+   "token": 50,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 148,
+   "token": 56,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 149,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 151,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 151,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 255,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 255,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 256,
+   "token": 49,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 257,
+   "token": 47,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 257,
+   "token": 49,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 257,
+   "token": 52,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 257,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 258,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 258,
+   "token": 121,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 259,
+   "token": 47,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 259,
+   "token": 49,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 259,
+   "token": 52,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 259,
+   "token": 54,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 259,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 260,
+   "token": 118,
+   "class": "values and species"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 261,
+   "token": 47,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 261,
+   "token": 49,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 261,
+   "token": 52,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 261,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 265,
+   "token": 47,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 267,
+   "token": 52,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 267,
+   "token": 58,
+   "class": "names"
+  },
+  {
+   "file": "sketch2sim/instructions/instantiation_instructions_simple_v5.txt",
+   "line": 270,
+   "token": 50,
+   "class": "names"
+  }
+ ]
+}

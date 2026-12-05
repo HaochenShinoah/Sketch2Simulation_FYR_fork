@@ -1,0 +1,86 @@
+{
+  "names": {
+    "stream": [
+      "Benzene",
+      "C-101A/B outlet to tee",
+      "C-101A/B outlet to tee RCY",
+      "Compressed recycle gas joining fresh hydrogen upstream of the toluene junction",
+      "Compressed recycle gas to the reactor side inlet",
+      "Cooled reactor effluent",
+      "Forward pumped toluene to the mixed-feed line",
+      "Fresh hydrogen to the mixed-feed line",
+      "Fresh toluene",
+      "Fuel gas",
+      "Heated benzene-column feed",
+      "High-pressure separator bottoms through the letdown valve",
+      "High-pressure separator overhead gas, recycle branch",
+      "Hot feed to the reactor top",
+      "Low-pressure separator bottom liquid",
+      "Low-pressure separator overhead gas",
+      "Mixer outlet to E-101",
+      "Net column bottoms returned to toluene storage",
+      "Net column bottoms returned to toluene storage RCY",
+      "P-101A/B outlet to tee",
+      "Preheated mixed feed",
+      "Pumped reflux-drum liquid, product branch after reflux takeoff",
+      "R-101 bed 1 Outlet",
+      "R-101 bed 2 Inlet",
+      "Reactor effluent",
+      "Reflux-drum overhead gas",
+      "Stored toluene to feed-pump suction",
+      "V-101 Vent",
+      "V-102 outlet to tee (overhead)",
+      "Valved purge branch of high-pressure separator overhead gas",
+      "Valved toluene return to storage",
+      "Valved toluene return to storage RCY"
+    ],
+    "energy_stream": [
+      "Q-C-101AB",
+      "Q-Condenser",
+      "Q-E-101",
+      "Q-E-102",
+      "Q-E-103",
+      "Q-E-105",
+      "Q-H-101",
+      "Q-P-101AB",
+      "Q-Reboiler"
+    ],
+    "column_energy_stream": [
+      "Q-Condenser",
+      "Q-Reboiler"
+    ],
+    "column_flowsheet": [
+      "Benzene column"
+    ],
+    "recycle": [
+      "RCY-1",
+      "RCY-2",
+      "RCY-3"
+    ],
+    "operation": [
+      "Benzene column",
+      "Common fuel-gas header (piping junction)",
+      "Feed preheater",
+      "Fired feed heater",
+      "High-pressure phase separator",
+      "Low-pressure phase separator",
+      "Mixer to E-101",
+      "Product cooler",
+      "R-101 bed 1",
+      "R-101 bed 2",
+      "R-101 quench mixer",
+      "RCY-1",
+      "RCY-2",
+      "RCY-3",
+      "Reactor effluent cooler",
+      "Recycle gas compressors",
+      "Tee from C-101AB",
+      "Tee from P-101AB",
+      "Tee from V-102 (overhead)",
+      "Toluene feed pumps",
+      "Toluene storage drum",
+      "Tower feed heater"
+    ]
+  },
+  "column": "Benzene column"
+}
