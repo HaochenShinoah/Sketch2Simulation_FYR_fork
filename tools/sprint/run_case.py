@@ -44,12 +44,14 @@ this order:
            --run-folder <run folder>/search/<run_id>
            --arm engine --seed N --deadline-min M --verify-front --marker MD --stream S
            --agents {off,on} [--live-llm] [--cards a1] --optimizer stopping.hv_window=1000
-           --optimizer eval_timeout_s=120 [--solve-budget N] [--morris-r N]
-           [--backbone-evals N] [--variables JSON] (the fixed flags: the first keeps the
-           launcher's plateau rule off, so a search ends only on its budget, amendment 19,
-           19.4, point 3; the second is the limit of one evaluation, 120 s, amendment
-           100, 100.2, item 2); the chain's wait for it also covers the launcher's cold
-           verification (below, after "Deadlines")
+           --optimizer eval_timeout_s=120 [--a4-max-calls 30 --a4-wall-cap-s 1000]
+           [--solve-budget N] [--morris-r N] [--backbone-evals N] [--variables JSON] (the
+           fixed flags: the first keeps the launcher's plateau rule off, so a search ends
+           only on its budget, amendment 19, 19.4, point 3; the second is the limit of one
+           evaluation, 120 s, amendment 100, 100.2, item 2; A4's caps, 30 calls and 1000 s
+           of A4's time per run, are no fixed flag: a test's search line alone has them,
+           amendment 130, 130.3, item 2); the chain's wait for it also covers the
+           launcher's cold verification (below, after "Deadlines")
   audit    always and last, also after a stop: python tools/paper/audit_no_cs4.py
            --run-folder DIR, and python tools/paper/audit_open_book.py --run-folder DIR
            when the book is open, with --block-list GENERAL --block-list CASE (the two
@@ -739,6 +741,14 @@ search of record ends only on its budget (amendment 16B, 16B.7, point 2). The se
 of the placeholder 60 s, a fixed flag of the profile for the tests' search line and the
 run of record alike. The launcher takes --optimizer more than once (each one setting).
 The other numbers of the profile stay open for the tag (amendment 18, 18.3, N1, point 4)."""
+TEST_A4_CAPS: tuple[str, ...] = ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
+"""A4's caps on a test's search line (amendment 130, 130.3, item 2; Haochen's word of about
+21:11 UTC on 4 December; RULES.md section 9 and rule 24): the search of every held-out test
+takes 30 calls and 1000 s of A4's time per run. Only with --kind test: a development
+rehearsal's line carries neither flag, and A4 keeps its own cap of 6 calls per run (130.3,
+item 2). A test runs only with --agents on --live-llm (check_arguments), so A4's observer is
+there, which the launcher needs for these two flags: without it the launcher refuses them
+(exit 2)."""
 SEARCH_RECORD = "run_case_command_search.json"
 RETRY_FREE = ("deadline_min",)
 """The flags in which a retry's line may differ from the stopped search command's own
@@ -3081,6 +3091,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             *live,
             *cards,
             *SEARCH_FIXED,
+            *(TEST_A4_CAPS if args.kind == "test" else ()),  # A4's caps, on a test's search line alone (130.3, item 2)
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),
