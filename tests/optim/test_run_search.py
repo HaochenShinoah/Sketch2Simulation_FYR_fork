@@ -1097,6 +1097,8 @@ def test_a_flat_plain_base_end_to_end_through_f1_and_f2(short_tmp_path, with_rep
     if with_report_sources:
         assert front["finished"] is True
         assert (case.search_dir() / "report.md").is_file()  # F2 wrote its report
+        report = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+        assert counts_paragraph(delivered(case), front["counts"]) in report.splitlines()  # 177.1, item 3
     else:
         assert front["finished"] is False
         assert "F2 requires design_basis.json" in notes
@@ -5164,6 +5166,92 @@ def test_the_summary_and_the_json_line_carry_f1_s_front_counts(tmp_path, monkeyp
     }[given]
     assert case.summary()["front"]["counts"] == expected
     assert case.line()["front"]["counts"] == expected
+
+
+REPORT_COUNTS = {
+    "outside_epsilon_points": 3,
+    "outside_epsilon_objective_points": 2,
+    "within_epsilon_unknown_points": 1,
+    "strict_front_points": 4,
+    "distinct_designs": 5,
+    "resolved_subjects": 7,
+    "resolved_not_delivered": 6,
+    "not_delivered_by_disposition": {"dominated": 4, "verify_failed": 2},
+}
+"""Made-up front counts, each field its own value, so that the report's paragraph is seen to
+put each in its place (177.1, item 3)."""
+
+
+def counts_paragraph(points: int, counts: dict) -> str:
+    """The paragraph of front counts that ``report.md`` holds (177.1, item 3; amendment 157,
+    157.7, item 1): ``points`` delivered points and the counts of ``front.counts``
+    (``STRUCTURE.md`` 4.10), or the error where the count failed. As the report writes a
+    cell, an underscore is escaped."""
+    if "error" in counts:
+        text = f"Front counts (the fields of front.counts): not computed ({counts['error']})."
+    else:
+        shown = ", ".join(f"{k} = {n}" for k, n in counts["not_delivered_by_disposition"].items())
+        text = (
+            f"Front counts (the fields of front.counts). Delivered points: {points}. "
+            "Outside ε, second solve against search: "
+            f"{counts['outside_epsilon_points']} in any reported metric, "
+            f"{counts['outside_epsilon_objective_points']} in an objective, "
+            f"{counts['within_epsilon_unknown_points']} unknown. "
+            f"Not plainly dominated by another delivered point: {counts['strict_front_points']}. "
+            f"Distinct designs: {counts['distinct_designs']}. "
+            f"Subjects that F1 solved again: {counts['resolved_subjects']}, "
+            f"of which not delivered: {counts['resolved_not_delivered']} ({shown or 'none'})."
+        )
+    return text.replace("_", "\\_")
+
+
+def delivered(case: Case) -> int:
+    """The number of points of the search's ``pareto_front.json``, F1's delivery."""
+    front = json.loads((case.search_dir() / "pareto_front.json").read_text(encoding="utf-8"))
+    return len(front["points"])
+
+
+@pytest.mark.parametrize("given", ["counts", "made_up", "count_fails"])
+def test_the_chain_report_holds_the_summary_s_front_counts(tmp_path, monkeypatch, given):
+    """177.1, item 3 (amendment 157, 157.7, item 1): ``report.md`` of a base made by the chain
+    holds one short paragraph of the counts that the summary holds under ``front.counts``,
+    from the same function on the same delivery (``STRUCTURE.md`` 4.10): F1's own counts on
+    the stand-in; made-up counts, each in its place; and, where the count fails, the error,
+    with the run's end unchanged. The bench report takes the same paragraph (the flat
+    end-to-end test above). Failing first: the report held no paragraph of counts."""
+    if given == "made_up":
+        monkeypatch.setattr(paper_log, "front_counts", lambda *a, **k: json.loads(json.dumps(REPORT_COUNTS)))
+    elif given == "count_fails":
+
+        def fails(*args, **kwargs):
+            raise RuntimeError("a synthetic count failure")
+
+        monkeypatch.setattr(paper_log, "front_counts", fails)
+    case = Case(tmp_path, budget=12)
+    case.base = h.write_base(tmp_path, "chain_base", stage="spec_loop")
+    assert case.run(arm="engine") == 0, case.output
+    front = case.summary()["front"]
+    assert front["report"] == "chain", front
+    counts = front["counts"]
+    if given == "made_up":
+        assert counts == REPORT_COUNTS
+    elif given == "count_fails":
+        assert counts == {"error": "RuntimeError: a synthetic count failure"}
+    else:
+        assert sorted(counts) == sorted(paper_log.FRONT_COUNTS)
+    report = (case.search_dir() / "report.md").read_text(encoding="utf-8")
+    lines = [line for line in report.splitlines() if line.startswith("Front counts")]
+    assert lines == [counts_paragraph(delivered(case), counts)], lines
+    if given == "made_up":
+        assert lines[0].endswith(
+            "unknown. Not plainly dominated by another delivered point: 4. Distinct designs: 5. "
+            "Subjects that F1 solved again: 7, of which not delivered: 6 (dominated = 4, "
+            "verify\\_failed = 2)."
+        )
+        assert ": 3 in any reported metric, 2 in an objective, 1 unknown." in lines[0]
+    table = "| Subject | Verify row | At limit | Within ε |"  # the delivered points, or none
+    before = report.index(table) if table in report else report.index("No verified case was delivered.")
+    assert before < report.index(lines[0]) < report.index("Changed front membership.")
 
 
 
