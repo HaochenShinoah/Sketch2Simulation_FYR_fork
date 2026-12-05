@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 36 (items 1–20 and 22–35 done; 18 hints so far) · 2026-12-05 21:02:57 +00:00
+State: Reading 3 · commit 61ca97de · on item 37 (items 1–20 and 22–36 done; 18 hints so far) · 2026-12-05 21:03:28 +00:00
 
 # Prompt reading, machine C
 
@@ -1555,6 +1555,23 @@ Confirmed: SEARCH_PROMPT carries no process knowledge.
 
 Verdict: no hint found
 
+### Reading 3, item 36. sketch2sim\optim\agents\live_check.py (new)
+
+Last commit that changed it: 9bc5f3a8
+
+Read: SMOKE_SYSTEM (81–84) and SMOKE_USER (85–88).
+
+I read lines 1–200 to find them. SMOKE_SCHEMA (62–80) and check_smoke (92–103) stand beside them and were seen; the rest (the module docstring, the answered model, the live checks) is not named in the brief and was not judged.
+
+Looked at, not counted:
+- SMOKE_SYSTEM: "You are the test of a structured-output harness. Answer with one JSON object that follows the schema exactly."
+- SMOKE_USER: 'Set "status" to "ok". Set "sum" to the sum of 2 and 3. Set "half" to null. Set "items" to two entries in this order: name "a" with value 1, then name "b" with value 2.'
+- Both carry no process knowledge: no process, unit, species or value of a design. SMOKE_SCHEMA (status, sum, half, items with name and value) has no description, and check_smoke's texts only repeat the task.
+
+Confirmed: SMOKE_SYSTEM and SMOKE_USER carry no process knowledge.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1593,3 +1610,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - templates.DefaultRow, whose value and rule come from defaults.csv (item 8). templates.py is on the list only for the names of item 18.
 - Item 34: none outside the list. The registry's is_verified (com_facts.py) gives only true or false; the tee's products come from the case's D0 record and the open case.
 - Item 35: none outside the list (the query is written by the builder's web values step, items 11 and 13).
+- Item 36: none (both texts are literals).
