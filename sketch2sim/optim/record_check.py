@@ -20,7 +20,9 @@ The other streams' code comes through :class:`Seams` (B-S2's ``summarize``,
 by :func:`default_seams` when the command runs, so that the tests use stand-ins.
 
 The run of record's command (item 1) is fixed by the definition of done, as amendment
-10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
+10, item 4, and the amendments after it change it: arm engine, ``--agents on --live-llm
+--try-of-record --crash-drill-after init2`` (the plan's ``crash_drill.given`` reads
+:data:`RECORD_DRILL`; 146.2, item 2, and 150.4, item 3),
 seed 1, the search profile that the run's own workbook gives (no override but the run
 folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
 no other setting whose provenance is the launcher's), a wall deadline of
@@ -117,6 +119,13 @@ off, and ``["a1"]``, A1's cards on, as the advising session proposes. The two va
 with the stop time's amendment, on Haochen's word where the profile's fixed lines change. Item 1
 fails any other value and prints the run's value; the tuple ``same`` keeps a resume on one
 value. An older launcher record without the key reads as null, which is meant."""
+RECORD_DRILL = "init2"
+"""What the launcher's plan records as ``crash_drill.given`` when the command carries
+``--crash-drill-after init2``, the word that the definition of done asks of a run of record
+(amendment 146, 146.2, item 2): the drill's crash falls on the initial design's second row.
+Item 1 fails a plan that was given a number, and one made by a launcher before the word, which
+records no ``given`` (amendment 150, 150.4, item 3). The launcher's own name for the word is
+``run_search.DRILL_INIT2``; a test holds the two equal."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -518,6 +527,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "seed": RECORD_SEED,
         "agents": True,
         "live_llm": True,
+        "try_of_record": True,  # TIMELINE.md, section 6, point 4 (150.4, item 3)
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
     }
@@ -530,6 +540,11 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         drill = record.get("crash_drill")
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
+        elif drill.get("given") != RECORD_DRILL:  # 146.2, item 2 (150.4, item 3)
+            problems.append(
+                f"invocation {n}: crash_drill.given is {drill.get('given')!r}, not "
+                f"{RECORD_DRILL!r}: the command did not carry --crash-drill-after {RECORD_DRILL}"
+            )
         extra = [
             _override_shown(o)
             for o in record.get("overrides") or []

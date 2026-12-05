@@ -146,7 +146,8 @@ class Record:
                 "searched": 2, "start": 2, "value": 7, "by": "rule", "stored": False,
                 "pairs_needed": 23, "pairs_floor": 24,
             },
-            "crash_drill": {"after_rows": CRASH_ROW - 1, "budget": 150},
+            # --crash-drill-after init2 (146.2, item 2; 150.4, item 3)
+            "crash_drill": {"after_rows": CRASH_ROW - 1, "given": "init2", "budget": 150},
         }
 
     def write(self):
@@ -364,6 +365,23 @@ ITEM_DAMAGES = {
     "seed 2": (1, *manifest_change(lambda e: e["launcher"].update(seed=2)), "seed is 2"),
     "agents off": (1, *manifest_change(lambda e: e["launcher"].update(agents=False)), "agents is False"),
     "no drill": (1, *manifest_change(lambda e: e["launcher"].update(crash_drill=None)), "no --crash-drill-after"),
+    # 150.4, item 3: a run of record carries --crash-drill-after init2 (146.2, item 2) and
+    # --try-of-record (TIMELINE.md, section 6, point 4)
+    "a drill row given as a number": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].update(given=CRASH_ROW - 1)),
+        "invocation 1: crash_drill.given is 29, not 'init2'",
+    ),
+    "a drill planned by a launcher before init2": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].pop("given")),
+        "invocation 1: crash_drill.given is None, not 'init2'",
+    ),
+    "not a try of record": (
+        1,
+        *manifest_change(lambda e: e["launcher"].update(try_of_record=False)),
+        "invocation 1: try_of_record is False, not True",
+    ),
     "a budget override": (
         1,
         *manifest_change(lambda e: e["launcher"]["overrides"].append({"provenance": "launcher:--solve-budget"})),
@@ -462,6 +480,15 @@ def test_each_damage_fails_its_item(tmp_path, damage):
     assert statuses(result)[number] == "fail", (damage, result["items"][number - 1])
     assert words in details(result, number)
     assert result["passed"] is False
+
+
+def test_item_1_asks_the_drill_for_the_launcher_s_own_word():
+    """The word that item 1 asks of the plan's ``crash_drill.given`` is the one that the
+    launcher records for ``--crash-drill-after init2`` (150.4, item 3). Failing first: item 1
+    had no such word."""
+    from sketch2sim.optim import run_search as rs
+
+    assert rc.RECORD_DRILL == rs.DRILL_INIT2 == "init2"
 
 
 def test_the_call_log_and_its_links(tmp_path):
