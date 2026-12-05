@@ -451,72 +451,54 @@ def test_the_counts_alone_give_the_matches_of_fixed_text_by_the_file_that_holds_
     assert "sized for" not in "\n".join(counts)
 
 
-def test_a_tests_run_prints_counts_only_unless_full_is_given(tmp_path, monkeypatch):
-    """160.3, item 4 (b): where run_case_command.json gives the kind test, the counts alone are
-    the default, and the full output needs --full (here outside any git working tree)."""
+def test_a_tests_run_prints_counts_only_and_full_is_refused(tmp_path, monkeypatch, capsys):
+    """160.3, item 4 (b), and 177.1, item 5 (c): where run_case_command.json gives the kind test,
+    the aid prints the counts alone, and --full is refused (exit 2) in every case, here outside
+    any git working tree, the output file left as it stood. The line of success names the output
+    file by the word OUT_FILE where the output is not full, and by its path where it is, as for
+    a development run (172.4, item 2 (a))."""
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
-    setup = _setup(tmp_path, kind="test")
+    setup = _setup(tmp_path / "test", kind="test")
     assert _run(setup) == 0
     counts = _out(setup)
     assert "the run's kind (run_case_command.json): test; the output: counts only" in counts
     assert not [line for line in counts if "<<" in line] and counts[-3].startswith("distinct contexts to read: ")
     assert counts[-2:] == [f"{aid.HELD_TITLE}: 1: file | matches", "  sketch2sim/made_up_prompts.py | 1"]
-    assert _run(setup, "--full") == 0
-    full = _out(setup)
-    assert "the run's kind (run_case_command.json): test; the output: full" in full
-    assert [line for line in full if "<<" in line]
-
-
-def test_full_for_a_tests_run_is_refused_where_the_output_lies_inside_a_git_working_tree(tmp_path, capsys):
-    """160.3, item 4 (b): with the kind test, --full is refused where the output file lies inside
-    a git working tree (here the made-up repository's), and nothing is written; the counts alone
-    may stand there."""
-    setup = _setup(tmp_path, kind="test")
-    setup["out"] = setup["repo"] / "made_up_outputs" / "aid.txt"
+    assert capsys.readouterr().out.splitlines() == [f"written: OUT_FILE ({len(counts)} lines)"]
+    before = setup["out"].read_bytes()
     assert _run(setup, "--full") == 2
-    assert not setup["out"].exists()
-    assert "the output file lies inside a git working tree" in capsys.readouterr().err
-    assert _run(setup) == 0
-    assert not [line for line in _out(setup) if "<<" in line]
+    assert setup["out"].read_bytes() == before
+    done = capsys.readouterr()
+    assert not done.out and "the aid never writes the full output of such a run (177.1, item 5 (c))" in done.err
+    development = _setup(tmp_path / "development")
+    assert _run(development) == 0
+    full = _out(development)
+    assert "the run's kind (run_case_command.json): development; the output: full" in full
+    assert [line for line in full if "<<" in line]
+    assert capsys.readouterr().out.splitlines() == [f"written: {development['out']} ({len(full)} lines)"]
 
 
-def test_where_git_cannot_say_that_the_output_lies_outside_a_working_tree_full_is_refused(tmp_path, monkeypatch, capsys):
-    """160.3, item 4 (b): only git's answer "false", or its error that the folder lies in no
-    repository, counts as outside a working tree. A repository that git refuses (one of dubious
-    ownership exits as a folder in no repository does, with another message) and a missing git
-    count as inside: --full for a test's run is refused there, and nothing is written."""
+def test_full_for_a_tests_run_is_refused_wherever_the_output_lies(tmp_path, monkeypatch, capsys):
+    """177.1, item 5 (c), in place of 160.3, item 4 (b)'s refusal inside a git working tree alone:
+    with the kind test, --full is refused (exit 2) outside any git working tree and inside one
+    (here the made-up repository's) alike, and nothing is written; the aid asks git nothing about
+    where the output file lies. The counts alone may stand in either place."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     setup = _setup(tmp_path, kind="test")
     real = subprocess.run
-    answers = {
-        "dubious": (128, "", "fatal: detected dubious ownership in repository at 'C:/made-up'\n"),
-        "outside": (128, "", "fatal: not a git repository (or any of the parent directories): .git\n"),
-        "inside": (0, "true\n", ""),
-        "in a .git folder": (0, "false\n", ""),
-        "no git": None,
-    }
 
-    def answering(answer):
-        def run(args, **kwargs):
-            if "--is-inside-work-tree" not in args:
-                return real(args, **kwargs)
-            assert kwargs["env"]["LC_ALL"] == "C"
-            if answers[answer] is None:
-                raise FileNotFoundError("git")
-            return subprocess.CompletedProcess(args, *answers[answer])
-        return run
+    def run(args, **kwargs):
+        assert "--is-inside-work-tree" not in args
+        return real(args, **kwargs)
 
-    seen = {}
-    for answer in answers:
-        monkeypatch.setattr(aid.subprocess, "run", answering(answer))
-        seen[answer] = aid.in_git_working_tree(setup["out"])
-    assert seen == {"dubious": True, "outside": False, "inside": True, "in a .git folder": False, "no git": True}
-    monkeypatch.setattr(aid.subprocess, "run", answering("dubious"))
-    assert _run(setup, "--full") == 2
-    assert not setup["out"].exists()
-    assert "git cannot say that it does not" in capsys.readouterr().err
-    monkeypatch.setattr(aid.subprocess, "run", answering("outside"))
-    assert _run(setup, "--full") == 0
-    assert [line for line in _out(setup) if "<<" in line]
+    monkeypatch.setattr(aid.subprocess, "run", run)
+    for out in (setup["out"], setup["repo"] / "made_up_outputs" / "aid.txt"):
+        setup["out"] = out
+        assert _run(setup, "--full") == 2
+        assert not out.exists()
+        assert "the aid never writes the full output of such a run (177.1, item 5 (c))" in capsys.readouterr().err
+        assert _run(setup) == 0
+        assert not [line for line in _out(setup) if "<<" in line]
 
 
 def test_counts_only_and_full_together_are_refused_and_nothing_is_written(tmp_path, capsys):
@@ -530,23 +512,22 @@ def test_counts_only_and_full_together_are_refused_and_nothing_is_written(tmp_pa
     assert not setup["out"].exists()
 
 
-def test_a_record_with_no_kind_of_development_is_taken_as_a_tests_run(tmp_path, monkeypatch, capsys):
-    """160.3, item 4 (b): a record with no kind, or a kind that the aid does not know, is taken
-    as a test's run, so that the aid prints less, never more: counts only unless --full is
-    given, and --full refused where the output lies inside a git working tree."""
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
+def test_a_record_with_no_kind_of_development_is_taken_as_a_tests_run(tmp_path, capsys):
+    """160.3, item 4 (b), and 177.1, item 5 (c): a record with no kind, or a kind that the aid
+    does not know, is taken as a test's run, so that the aid prints less, never more: counts
+    only, and --full refused in every case, inside a git working tree or not."""
     for kind in (None, "made-up"):
         setup = _setup(tmp_path / str(kind), kind=kind)
         assert _run(setup) == 0
         counts = _out(setup)
         assert "the run's kind (run_case_command.json): (none of development, test); the output: counts only" in counts
         assert not [line for line in counts if "<<" in line]
-        assert _run(setup, "--full") == 0
-        assert [line for line in _out(setup) if "<<" in line]
-        setup["out"] = setup["repo"] / "made_up_outputs" / "aid.txt"
-        assert _run(setup, "--full") == 2
-        assert not setup["out"].exists()
-        assert "the output file lies inside a git working tree" in capsys.readouterr().err
+        for out in (setup["out"], setup["repo"] / "made_up_outputs" / "aid.txt"):
+            setup["out"] = out
+            before = out.read_bytes() if out.exists() else None
+            assert _run(setup, "--full") == 2
+            assert (out.read_bytes() if out.exists() else None) == before
+            assert "the aid never writes the full output of such a run (177.1, item 5 (c))" in capsys.readouterr().err
 
 
 def test_the_head_says_what_the_aid_prints(tmp_path):
