@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 9 (lines 801–860) (items 1–20 and 22–40 done; item 21 parts 1–8 done; 23 hints so far) · 2026-12-05 21:25:22 +00:00
+State: Reading 3 · commit 61ca97de · all 40 items done (item 21 in its nine parts); writing the result (23 hints) · 2026-12-05 21:27:49 +00:00
 
 # Prompt reading, machine C
 
@@ -1930,6 +1930,44 @@ Looked at, not counted:
 
 Verdict for part 8: 1 hint (21.4, low weight)
 
+#### Item 21, part 9 (lines 801–860): HX-77 to TW-197
+
+Lines 801–860 hold 60 cards, the first HX-77 and the last TW-197, as the brief gives. All are Douglas (1988), Section A.11: exchangers, furnaces, compressors and absorbers. With part 1's 99 cards and the 700 of parts 2 to 8, the file holds 859 cards, as the brief gives.
+
+Looked at, not counted:
+- HX-101 ("Each side of an exchanger, tubes and shell, is first estimated to lose 5 psi of pressure.", typical 5 psi, about 0.34 bar) is Douglas's first estimate for every exchanger. cs4's drops are about 0.1 to 0.3 bar as recalled (E-102 0.1, H-101 0.2, E-101 about 0.3). One value of 0.34 bar for every side lands on none of them exactly, as with HX-DP's 41 kPa in item 8.
+- HX-86 and HX-87 (feed-effluent recovery targets of 75 and 50 %) do not apply to cs4, which has no feed-effluent exchanger as recalled: E-101 is heated by steam, and E-102 is cooled by water.
+- HX-103 (a furnace's efficiency of 80 % on the net heating value) is general. A fired heater is modelled by its process side only (item 1), and I recall no efficiency of H-101 to match.
+- The compressor cards do not land on cs4:
+  - CP-20 and CP-21 (compressor and driver efficiencies of 90 %) are not cs4's C-101 (about 75 %, item 8);
+  - CP-14 to CP-19 (shortcut power and outlet temperature; K = 0.29 for a diatomic gas) and CP-22 and CP-23 (spares; two compressors at 60 %) are general.
+- TW-175 to TW-197 are plate and packed absorbers: recoveries, an absorption factor of 1.4, trays 2 ft apart, sieve trays, 3 in of water a tray, packing. cs4 has no absorber. TW-183's 3 in of water a tray is the value of 21.4, but it is stated for a plate absorber, not for a distillation column. Not counted.
+- HX-77 to HX-85, HX-88 to HX-100 and HX-102 are general: air coolers, multipass approaches and correction factors, finned tubes, tube sizes and lengths, pitch, furnace tube velocity.
+
+Verdict for part 9: no hint found
+
+#### Item 21 as a whole
+
+Verdicts by part:
+- part 1: 1 hint (21.1);
+- parts 2 to 5: none;
+- part 6: 1 hint (21.2);
+- part 7: 1 hint (21.3);
+- part 8: 1 hint (21.4);
+- part 9: none.
+
+- No card names cs4 or Oracle 3, a cs4 unit tag, or one of cs4's species. The only words for a kind of material are generic, such as "aromatic liquids" and "light hydrocarbon".
+- The cards are handbook rules, mostly as written: Turton et al. (2012), with Walas (1988), and Douglas (1988).
+  - Both books use toluene hydrodealkylation as a running example: Douglas throughout, and Turton in chapters 1, 2 and 6, as recalled.
+  - So many cards fit cs4 as general rules. Each part lists those under "Looked at, not counted".
+- The four hints are handbook values that cs4's published design itself follows:
+  - the drop of about 0.7 kPa a tray, cs4's 0.3 bar over 42 trays (21.1, TW-05; 21.4, TW-142);
+  - the water-cooled flash at 100 °F, cs4's 38 °C (21.2, GD-14 with GD-16; 21.3, SS-02).
+  All four are of low weight: they land on cs4 because cs4 was designed with the same handbooks, and they would land on any design made with them.
+- Six ids of the series are not in the file: HX-06, HX-29, TW-18, TW-30, UT-11 and UT-12.
+
+Verdict for item 21: 4 hints (21.1, 21.2, 21.3, 21.4; all low weight)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1976,4 +2014,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–8): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (all nine parts): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
