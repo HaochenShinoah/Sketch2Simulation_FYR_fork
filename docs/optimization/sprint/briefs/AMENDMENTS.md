@@ -9438,3 +9438,27 @@ MACHINE C (C-R and the suite runner), in this order:
 3. Yes or no: two more rows of `FREEZE.md` for Oracle 3's `answers.json` and `source.json` (146.7, item 5).
 4. The eight page sentences of 146.6, to read, and the page-change items that I kept back.
 5. His one copy from machine B to machine A. I name the folders then.
+
+## 147. Saturday 5 December, 02:51: BUILD bb68bf2 IS NAMED: THE FIRST WITH THE DRILL IN THE INITIAL DESIGN, THE WAIT AFTER A CONNECTION ERROR AND THE POOL OF 55 AND 48, AND THE FIRST WHOSE TREE HOLDS THE ROWS OF `FREEZE.md` FOR VERSION 3; IT IS "THE NEXT BUILD" OF 146.8
+
+Written by the advising session on machine A. Sources: the build's own record (cut at 02:49:57 UTC in `C:\work\wt_int_gen_b`, pushed as the head of `sprint/int-gen-1`); the build request lines of A-S1 (5db2c49d), B-S2 (a1651b13), B-S1 (the pool push, 9e77a9d8) and P-S1; A-S3's message of 02:49 UTC and its note at 40067cd7. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 147.1 The build
+
+1. bb68bf2 stands on c21c332 and adds: A-S1's 0957e192 (the word `init2`; the plan's key `given`; `LAUNCHER_VERSION` a-s1-6) with cad71bd0 (the three test faults of `tests/optim/test_record_check.py`); A-S3's 2ec43589 (`check_a4` as 146.2 and 146.3 have it); B-S2's abd99e11 (the wait: `CONNECTION_WAITS_S`, `wait_before_s`, `error_cause`) and ac3370a8 (a value from the model layer that is no result ends its try as `llm_error`); B-S1's 9e77a9d8 (the pool push: `CALL_LIMIT` 55 and `CALLS_PER_PART` 48, with 114.2, item 3, the port of 128.12 and 133.6, items 2 and 5); P-S1's 34c37300 (T24) and ef702311 (T23); notes; and `sprint/dec7` at 7b19c17, that is amendment 146 with the nine rows of `FREEZE.md` and the page sentences.
+2. Merge only: 493 Python files compiled in memory with no failure, no conflict marker, 70 files changed against c21c332, 27 of them under `sketch2sim`, `tools` and `tests`. No card file changed, so the audits of the card files stand as they are. No watched file of the fork changed.
+3. Each stream tested its own push on machine A with no marker standing (A-S1; A-S3: ten files, 1199 passed; B-S2: its set, 669 passed at c21c332 with its files laid over). The pieces were not tested together on machine A. The suite runner's quick line and full round on machine C are that test.
+4. P-S1's count on this build is asked by message. A run of record needs 0 hits (rule 21); a step search does not wait for the count.
+5. C-R's change of 146.4, item 4, is not in this build: its prompt audit still searches `error_cause` as a prompt.
+
+### 147.2 What machines B and C do with it
+
+1. It is "the next build" of 146.8. Machine B: items 2 and 3 of its list, after B-S1's quick line on it shows no new failure. Machine C: the suite runner's quick line on it first; then C-R's item 3 from it with the word `init2`, if that search has not started from c21c332 by then; the full round of item 5 on it; the review of item 6; item 7 from it.
+2. THE LINE OF A STEP SEARCH FROM THIS BUILD is A-S1's line of 143.2 with `--crash-drill-after init2` in the dry run and in the start alike. The rule of 144.1 for a number is not needed with the word: the launcher works the count out after A1's answer.
+3. THE TREE OF THIS BUILD HOLDS THE ROWS OF `FREEZE.md` and the custodian's push (condition (e) of 140.2, for a build). The line "record" of a run from it no longer fails on missing rows.
+
+### 147.3 Follow-ups
+
+1. FOR A-S1: the count of the four deadline numbers of 146.4, item 5, is due now, since B-S2's wait is in a build. In the note, with the proposed set.
+2. FOR A-S1 AND P-S1, with each one's next push and not before it: `record_check.Folder.crash_decision` and `tools/paper/load_run.crash_trigger` take the first crash trigger whose window holds the drill's row. A-S3's `check_a4` now takes the trigger by `at_eval_id`. Take it the same way in both, so that the three agree when a natural crash stands near the drill (A-S3's finding).
+3. FOR HAOCHEN'S QUESTION OF 146.11, ITEM 2 (recorded, nothing built): A-S3 reads the narrowing of the switch of `STRUCTURE.md`, section 11, item 27, as a small change in one place (`monitor.A4Observer._handle`: the stop also requires that the trigger's `at_eval_id` is the drill's `before_eval_id`), with five tests.
