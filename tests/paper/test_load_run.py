@@ -189,6 +189,28 @@ def test_a4_at_the_crash_is_the_drills_trigger_not_a_crash_by_itself(tmp_path):
     assert lr.load_run(folder).facts["acted_from_model"]["A4"] == "fallback at the crash (rejected_3)"
 
 
+def test_the_drills_crash_trigger_is_the_one_at_its_row_as_check_a4_takes_it():
+    """Amendment 147, 147.3, item 2 (A-S3's finding): the window of a later crash's trigger can
+    hold the drill's row too, so the drill's crash trigger is the one whose ``at_eval_id`` is
+    the drill line's ``before_eval_id``, as A-S3's ``check_a4`` takes it, and not the first
+    trigger whose window holds that row. No trigger or several trigger ids at the row, or no
+    row in the drill line (a bool would match eval id 1), give None and why."""
+    drill = {"event": "crash_drill", "pid": 4242, "before_eval_id": 12}
+    later = {"event": "trigger", "kind": "crash", "trigger_id": "t2", "eval_ids": [12, 13, 14], "at_eval_id": 14}
+    own = {"event": "trigger", "kind": "crash", "trigger_id": "t1", "eval_ids": [12], "at_eval_id": 12}
+    # a natural crash after the drill whose window holds the drill's row, written first: the drill's own is taken
+    assert lr.crash_trigger([drill, later, own]) == ("t1", "")
+    # without the drill's own trigger, the later crash's is not taken
+    assert lr.crash_trigger([drill, later]) == (None, "no crash trigger at the drill's row 12")
+    # two trigger ids at the drill's row: none is taken; one id written twice counts once, as in check_a4
+    assert lr.crash_trigger([drill, own, dict(own, trigger_id="t3")]) == (None, "2 crash triggers at the drill's row 12, not one")
+    assert lr.crash_trigger([drill, own, dict(own)]) == ("t1", "")
+    # a drill line with no row, or with a bool for it, holds no row
+    first = {"event": "trigger", "kind": "crash", "trigger_id": "t0", "eval_ids": [1], "at_eval_id": 1}
+    no_row = (None, "the crash_drill line holds no row (before_eval_id)")
+    assert lr.crash_trigger([dict(drill, before_eval_id=True), first]) == no_row
+    assert lr.crash_trigger([{"event": "crash_drill"}, dict(first, at_eval_id=None)]) == no_row
+
 def test_a_record_of_source_llm_without_a_live_pinned_try_is_not_from_the_model(tmp_path):
     folder = s.write_run(tmp_path, "cs_try_13", agents=True, live=False)
     acted = lr.load_run(folder).facts["acted_from_model"]
