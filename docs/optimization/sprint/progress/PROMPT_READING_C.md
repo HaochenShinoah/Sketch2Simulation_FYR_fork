@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 1 (lines 1–100) (items 1–20 and 22–40 done; 19 hints so far) · 2026-12-05 21:12:37 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 2 (lines 101–200) (items 1–20 and 22–40 done; item 21 part 1 done; 20 hints so far) · 2026-12-05 21:16:16 +00:00
 
 # Prompt reading, machine C
 
@@ -1712,6 +1712,37 @@ Looked at, not counted:
 
 Verdict: 1 hint (40.1, weak)
 
+### Reading 3, item 21. sketch2sim\optim\agents\handbook_cards.csv (new)
+
+Last commit that changed it: 9cd9f123
+
+Read in the nine parts of lines that the brief sets. The model sees only card_id, unit_kind, topic, text, quantity, unit, low, high and typical, so only those are judged, not source, locator or marker. A card that repeats a row of item 10 is judged again here, on this file's own text.
+
+#### Item 21, part 1 (lines 1–100): VL-01 to HX-28
+
+Line 1 is the header. Lines 2–100 hold 99 cards, the first VL-01 and the last HX-28, as the brief gives. All are Turton et al. (2012), Tables 11.8 to 11.18 (adapted from Walas 1988).
+
+Hint 21.1 (TW-05; general citation that lands on cs4's value; low weight; as 10.1)
+- Card: TW-05 (column, top_pressure): "Each tray of a tray column costs a pressure drop of roughly 0.007 bar (0.7 kPa), about 7.6 cm of water." (pressure_drop_per_tray, kPa, typical 0.7)
+- Why: as in 10.1, the one typical value is exactly cs4's column as recalled: about 0.3 bar from the top (about 2.5 bar) to the bottom (about 2.8 bar) of T-101 over 42 trays, 0.0071 bar a tray. As one fixed value it fits a moderate-pressure sieve-tray column like T-101 better than a vacuum column or a packed column. The weight is low: cs4 was itself designed with this handbook rule.
+- General wording: "Each tray of a tray column costs a pressure drop of about 0.3 to 1.0 kPa, less under vacuum or with packing; the handbook's typical value is 0.7 kPa.", with low 0.3, high 1.0 and typical 0.7.
+
+Looked at, not counted:
+- HX-07 (cooling water in at 30 °C), UT-02 (steam at 10 barg, 186 °C) and UT-04 (steam at 41.3 barg, 252 °C) land on cs4's utilities, as in item 10. But 30 °C lies inside UT-05's supply range (27 to 32 °C), and the steam cards list all four standard levels with no choice among them.
+- UT-10 (fused salts as heat-transfer fluid below 600 °C) has the number of cs4's reactor feed temperature (600 °C), but it is the limit of another heating medium. Noted, not counted, as in item 10.
+- HX-01 and HX-02 (20 to 62 kPa) and HX-03 (10 kPa in boiling service) are the handbook's rule 5 as written. cs4's E-102 drops about 0.1 bar (hint 8.1), but E-102 condenses, and these cards give a cooler 20 to 62 kPa, so they do not carry cs4's value to a cooler.
+- HX-24 (a double-pipe exchanger for a duty of 9.3 to 18.6 m2) holds cs4's two double-pipe exchangers (E-103 about 11 m2, E-105 about 12 m2, as recalled). But it is the handbook's own range, and it sets no simulated value.
+- TW-17 (reflux drum holdup), TW-24 (tray spacing 0.5 to 0.6 m), TW-29 (sieve-tray hole area 10 %), TW-34 (weirs 5 cm) and TW-35 are general sizing rules that fit T-101's sieve trays as they fit most columns. TW-32 ("valve trays usually beat sieve trays") steers away from cs4's sieve trays, if at all.
+- TW-01 (condensing at 38 to 50 °C with cooling water) does not land on cs4 (benzene condenses at about 112 °C at 2.5 bar).
+- TW-02, TW-03 and TW-04 are relative rules that give each drawing its own value. TW-06 (tray efficiency 0.6 to 0.9) is general and does not land, as in item 10.
+- TW-07 to TW-14 (choosing distillation, ordering a train of columns, Fenske, minimum reflux) are general and favour no single-column layout.
+- The rest are general values or ranges that do not land on a cs4 design value:
+  - VL-01 to VL-15 (lines and valves);
+  - CP-01 to CP-13 (compressors and vacuum). CP-02's ratio of 4 a stage, and CP-07 to CP-10's efficiencies by type and ratio, do not single out cs4's C-101 (a ratio of about 1.07);
+  - HX-04, HX-05, HX-08 to HX-23 and HX-25 to HX-28.
+
+Verdict for part 1: 1 hint (21.1)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1758,3 +1789,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
+- Item 21 (parts read so far: 1): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
