@@ -487,8 +487,9 @@ def test_item_1_asks_the_drill_for_the_launcher_s_own_word():
     """The word that item 1 asks of the plan's ``crash_drill.given`` is the one that the
     launcher records for ``--crash-drill-after init2`` (150.4, item 3). Failing first: item 1
     had no such word."""
-    from sketch2sim.optim import run_search as rs
+    from . import a_s1_helpers as h
 
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3; 153.1, item 6)
     assert rc.RECORD_DRILL == rs.DRILL_INIT2 == "init2"
 
 
@@ -2910,11 +2911,160 @@ def test_a_prompt_audit_whose_last_result_line_reads_hits_fails_the_link(tmp_pat
             "status": "fail",
             "details": [
                 "prompt_audit.txt: result: HITS, listed above: a run of record needs 'result: no hit' or 'result: "
-                "no hit that is not ...', or an amendment that has read its hit lines (133.4, item 5 (b))"
+                "no hit that is not ...', or an amendment that has read its hit lines (133.4, "
+                "item 5 (b)), named by --prompt-audit-read <amendment>:<sha256> (155.2, item 2)"
             ],
         }
     else:
         assert line["status"] == "pass" and line["details"] == ["result: PASS (SYNTHETIC: no hit)"], line
+
+
+# == amendment 155, 155.2, item 2: the flag --prompt-audit-read ===================================
+
+AUDIT_HITS = "prompt audit (SYNTHETIC)\nhits: 2\nresult: HITS, listed above\n"
+AUDIT_NO_HIT = "prompt audit (SYNTHETIC)\nhits: 0\nresult: PASS (SYNTHETIC: no hit)\n"
+
+
+def _audit_chain(tmp_path, text):
+    """A run folder and its chain run whose prompt_audit.txt holds ``text`` (None: no file),
+    with the file's SHA-256 (64 zeros where there is no file)."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    audit = chain.run / rc.PROMPT_AUDIT
+    if text is None:
+        audit.unlink()
+    else:
+        audit.write_text(text, encoding="utf-8")
+    digest = hashlib.sha256(audit.read_bytes()).hexdigest() if audit.is_file() else "0" * 64
+    return record, chain, digest
+
+
+def _audit_link(record, chain, read=None):
+    kwargs = {} if read is None else {"prompt_audit_read": read}
+    return links(record.check(git=ChainGit(chain), **kwargs))["prompt audit"]
+
+
+@pytest.mark.parametrize(
+    ("value", "read"),
+    [("155:" + "ab" * 32, (155, "ab" * 32)), ("7:" + "AB" * 32, (7, "ab" * 32))],
+    ids=["lower", "upper"],
+)
+def test_the_flag_s_value_is_an_amendment_number_and_a_sha256(value, read):
+    """155.2, item 2 (a): a whole amendment number, a colon and 64 hex digits; upper case is
+    read as lower case. Failing first: there was no such flag."""
+    assert rc.prompt_audit_read_value(value) == read
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "155",
+        "155:",
+        "155:" + "ab" * 31,
+        "155:" + "ab" * 33,
+        "155:" + "g" * 64,
+        "0:" + "ab" * 32,
+        "16A:" + "ab" * 32,
+        "155 :" + "ab" * 32,
+        "155:" + "ab" * 32 + " ",
+    ],
+)
+def test_any_other_value_of_the_flag_is_a_usage_error(tmp_path, capsys, value):
+    """155.2, item 2 (a): anything else is a usage error of the parser (exit 2), before any
+    folder is read. Failing first: the parser knew no such flag (exit 2 for that reason, so the
+    test also asks for the flag's own words)."""
+    with pytest.raises(SystemExit) as stop:
+        rc.main([str(tmp_path / "no such folder"), "--prompt-audit-read", value])
+    assert stop.value.code == 2
+    assert "takes N:SHA256, a whole amendment number" in capsys.readouterr().err
+
+
+def test_the_command_line_gives_the_reading_to_the_check(tmp_path, monkeypatch):
+    """155.2, item 2 (a): the command line's value reaches check() as the amendment and the
+    SHA-256 in lower case, and without the flag as None. Failing first: no such flag."""
+    seen = []
+
+    def check(run_folder, **kwargs):
+        seen.append(kwargs.get("prompt_audit_read", "not given"))
+        raise rc.RecordCheckError("stand-in")
+
+    monkeypatch.setattr(rc, "check", check)
+    assert rc.main([str(tmp_path), "--prompt-audit-read", "157:" + "AB" * 32]) == 2
+    assert rc.main([str(tmp_path)]) == 2
+    assert seen == [(157, "ab" * 32), None]
+
+
+@pytest.mark.parametrize(
+    ("text", "detail"),
+    [
+        (None, "prompt_audit.txt: missing"),
+        ("prompt audit (SYNTHETIC)\nhits: 0\n", "prompt_audit.txt: no result line"),
+    ],
+    ids=["missing", "no_result_line"],
+)
+def test_with_the_flag_a_missing_or_empty_audit_fails_as_today(tmp_path, text, detail):
+    """155.2, item 2 (b): the flag changes nothing where there is no file or no result line.
+    Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, text)
+    line = _audit_link(record, chain, (157, digest))
+    assert (line["status"], line["details"]) == ("fail", [detail])
+
+
+@pytest.mark.parametrize("text", [AUDIT_HITS, AUDIT_NO_HIT], ids=["hits", "no_hit"])
+def test_with_the_flag_an_audit_whose_sha256_differs_fails_whatever_it_reads(tmp_path, text):
+    """155.2, item 2 (b): where the SHA-256 of the chain run's prompt_audit.txt is not the
+    flag's, the link fails, even for a result line with no hit, and its line names both values
+    by their first 12 hex digits. Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, text)
+    line = _audit_link(record, chain, (157, "f" * 64))
+    assert (line["status"], line["details"]) == (
+        "fail",
+        [
+            f"prompt_audit.txt: SHA-256 {digest[:12]}, where --prompt-audit-read names "
+            f"{'f' * 12} as read by amendment 157"
+        ],
+    )
+
+
+def test_with_the_flag_an_audit_that_reads_hits_passes_as_read_by_the_amendment(tmp_path):
+    """155.2, item 2 (b) and (d): the file that the amendment read, whose last result line reads
+    HITS, passes the link; the line carries the result line and the amendment's number, and the
+    entry holds the reading. Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_HITS)
+    assert _audit_link(record, chain, (157, digest)) == {
+        "link": "prompt audit",
+        "name": "the chain run's prompt audit",
+        "status": "pass",
+        "details": ["result: HITS, listed above (read by amendment 157)"],
+        "prompt_audit_read": {"amendment": 157, "sha256": digest},
+    }
+
+
+def test_with_the_flag_an_audit_with_no_hit_passes_as_today(tmp_path):
+    """155.2, item 2 (b): the file that the amendment read, with no hit, passes as today.
+    Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_NO_HIT)
+    line = _audit_link(record, chain, (157, digest))
+    assert (line["status"], line["details"]) == ("pass", ["result: PASS (SYNTHETIC: no hit)"])
+
+
+def test_the_link_s_entry_holds_the_reading_only_when_the_flag_is_given(tmp_path):
+    """155.2, item 2 (d): with the flag the entry holds ``prompt_audit_read`` (the amendment, a
+    whole number, and the SHA-256), whether the link passes or fails; without it the key is
+    absent, never null, and record_check.json holds the same. Failing first: check() took no
+    reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_HITS)
+    passing = _audit_link(record, chain, (157, digest))
+    failing = _audit_link(record, chain, (158, "e" * 64))
+    without = _audit_link(record, chain)
+    assert passing["prompt_audit_read"] == {"amendment": 157, "sha256": digest}
+    assert failing["status"] == "fail"
+    assert failing["prompt_audit_read"] == {"amendment": 158, "sha256": "e" * 64}
+    assert without["status"] == "fail" and "prompt_audit_read" not in without
+    result = record.check(git=ChainGit(chain), prompt_audit_read=(157, digest))
+    written = json.loads(rc.write(tmp_path, result).read_text(encoding="utf-8"))
+    [entry] = [e for e in written["links"] if e["link"] == "prompt audit"]
+    assert entry["prompt_audit_read"] == {"amendment": 157, "sha256": digest}
 
 
 def test_a_configured_model_that_cannot_be_read_fails_item_2_and_the_result_is_returned(tmp_path):
