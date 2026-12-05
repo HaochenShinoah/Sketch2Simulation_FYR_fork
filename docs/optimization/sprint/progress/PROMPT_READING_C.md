@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 19 (items 1–18 done; 15 hints so far) · 2026-12-05 20:44:52 +00:00
+State: Reading 3 · commit 61ca97de · on item 20 (items 1–19 done; 15 hints so far) · 2026-12-05 20:46:05 +00:00
 
 # Prompt reading, machine C
 
@@ -1195,6 +1195,29 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 19. flat_help and the texts a column step gives back, in sketch2sim\optim\spec_loop\column_step.py (new; flat_help the same as at 02ebc535, the file changed)
+
+Last commit that changed it: ad6db40c
+
+Read:
+- flat_help (lines 303–332), with the names it puts in from the same file: GOAL_SLOTS (95–109) and FLAT_GOAL (270);
+- the problem texts of check_params (175–267);
+- FINAL_ON_UNCONVERGED_TEXT (667–671), RAMP_AT_SHEET (676) and ORDER_AT_SHEET (953–956);
+- ramp_text (854–913), with _began (682–688);
+- pairs_text (975–995).
+
+I read lines 1–1019 to find them. FINAL_HALF_WRITES (627–631), another text that the step gives back, was read in passing; it is general.
+
+Looked at, not counted:
+- flat_help shows the column's name, the pairs that its specifications allow (from templates.SPEC_PAIRS, item 18), each start goal's unit and range (from the template's slots), the cap's range (rows COLUMN-CAP-MIN and COLUMN-CAP-MAX of defaults.csv, item 8) and a partial condenser's temperature range. Its one sentence, "one start_goal_<role> for each role of the start pair, in its unit; a purity goal is the sheet's purity; a role of the final pair that the start pair does not hold takes the sheet's purity, and no other role can", is general.
+- "A purity goal is the sheet's purity" is the same phrase as in hint 2.1. Here it is the goal of the one column that the step runs, and the step works per column, so it stands for any column whose product purity the sheet gives. I did not count it again.
+- The problem texts of check_params name parameters, pairs, roles, ranges and the sheet's purity, with no number of a design. Examples: "start_pair is one of [...]", "start_goals['purity'] {value} is not the sheet's purity {purity}", "iteration_cap is a whole number in [{lo}, {hi}]".
+- The stop texts ("the column has not converged, and the final half switches a converged column only: call both halves (half both), which put the column on the start pair and its goals first"; "the column holds the final pair at the sheet's purity already"; "the column stands converged on a pair that holds the purity at the sheet's goal, so the order takes no next pair") are general.
+- ramp_text and pairs_text report how far a ramp got (start, steps, halvings, the step that failed, the time left, where the column stands), each from the run's own values.
+- The docstring of check_params names "the rerun of NG1 (a)". A docstring does not reach the model, so I did not judge it.
+
+Verdict: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1213,3 +1236,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 16: the same docs/HYSYS_COM_FACTS.md and the paper's Figures 7, 9 and 10; the template's Steps 1–3 and 7 (the helpers add_unit and add_stream), which item 40 may hold.
 - Item 17: none (PACKAGE_ALIASES is a literal).
 - Item 18: none for the named parts. The module docstring (not a named part) names the source of the column's start pair: start_pair and condenser_proposal in the same file, and case_basis.default_reflux (no path given). Those give the start reflux ratio and distillate rate and were not read.
+- Item 19: none outside the list. The pairs and ranges come from templates.py (item 18), the caps from defaults.csv (item 8), and check_proposal's texts are item 33. The function templates.slot only looks a slot up and was not read.
