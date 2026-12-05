@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · all 40 items done (item 21 in its nine parts); writing the result (23 hints) · 2026-12-05 21:27:49 +00:00
+State: Reading 3 · commit 61ca97de · READING 3 COMPLETE: 40 items, 23 hints · 2026-12-05 21:28:26 +00:00
 
 # Prompt reading, machine C
 
@@ -2015,3 +2015,45 @@ Files and names that a prompt of this reading refers to or puts in, that are not
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
 - Item 21 (all nine parts): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+
+### Result of Reading 3
+
+23 hints in 40 items at 61ca97de. No text of the 40 items names Oracle 3.
+
+Hints by item:
+- item 1: 3 (1.1, 1.2; 1.3 weak);
+- item 2: 1 (2.1, weak);
+- item 3: 1 (3.1, weak);
+- item 8: 1 (8.1);
+- item 10: 1 (10.1, low weight);
+- item 14: 2 (14.7.1; 14.7.3 weak);
+- item 15: 4 (15.1 to 15.4; 15.4 weak; for verdicts only);
+- item 16: 2 (16.1, 16.2; for verdicts only);
+- item 20: 1 (20.1, weak);
+- item 21: 4 (21.1 to 21.4, all low weight);
+- item 22: 1 (22.1, weak);
+- item 28: 1 (28.1);
+- item 40: 1 (40.1, weak; for verdicts only).
+
+The other 27 items have none: items 4 to 7, 9, 11 to 13, 17 to 19, 23 to 27 and 29 to 39 (item 38 in each of its seven files).
+
+The hints fall into four groups:
+- The reactor form (1.1, 1.2, 14.7.1, 28.1). A conversion reactor is always made adiabatic, and the only multi-bed form offered is cs4's: two beds around one cold shot. Another shape now stops by name instead of being pressed into that form, so 1.2 and 14.7.1 are weaker than in Reading 2. The card file states the general form (RX-18, item 21 part 4), but the closed list and the checks do not offer it.
+- One column (1.3, 2.1, 3.1, 14.7.3, 20.1, 22.1; all weak). These texts are written for a flowsheet with one column that makes the one product.
+- Handbook values that land on cs4 (8.1; 10.1 and 21.1 to 21.4 of low weight):
+  - 8.1 puts the 0.1 bar of boiling service on every exchanger ahead of a separator, which is cs4's E-102;
+  - 10.1, 21.1 and 21.4 give about 0.7 kPa a tray, cs4's 0.3 bar over 42 trays;
+  - 21.2 and 21.3 give a water-cooled flash at 100 °F, cs4's 38 °C.
+- Examples drawn from cs4 in the fork's frozen texts, for verdicts only (15.1 to 15.4, 16.1, 16.2; 40.1 weak). cs4's column, fired heater and reactor are the worked examples of the v5 instructions, and P-101 is the feed pump of the template's example.
+
+Compared with Reading 2 (9 hints in 14 items at 02ebc535):
+- Two of its hints are gone: 14.7.2 (the stage basis) is resolved, and its hint on HX-DP (20 kPa) is gone.
+- Seven remain: 1.1, 1.2, 1.3, 3.1, 10.1, 14.7.1 (weaker) and 14.7.3.
+- Items 1 to 14 have two new hints: 2.1 (builder.md) and 8.1 (the row HX-DP-PHASE).
+- The other 14 hints are in items new to the list: 15, 16, 20, 21, 22, 28 and 40.
+
+Not opened and worth a reading (see "Not read"):
+- start_pair and condenser_proposal in spec_loop\templates.py, and case_basis.default_reflux. They give the column's start reflux ratio and distillate rate (item 18).
+- The "first-volume rule" of the reaction step: the volume used when the builder gives none (item 20).
+
+A check for the advising session: whether the project's cs4 sheet converts T-101's 42 trays to theoretical stages at 50 %. If it does, card TW-123 lands on it (item 21 part 8). The sheet is not a file of this reading.
