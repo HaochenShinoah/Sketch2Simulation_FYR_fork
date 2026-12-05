@@ -100,7 +100,7 @@ census left one.
 It runs no check and no stage before search; search gets all of --deadline-min but the
 audit's reserve (the stage's cap of 1785 does not cut it; a test's search line takes
 --deadline-min 1800, so that its search gets those 1785: amendment 100, 100.2, item 2, with
-the numbers of amendment 181, 181.2, item 11; it
+the numbers of amendment 179, 179.8, item 5, and amendment 181, 181.2, item 11; it
 is refused with any other, a retry included: amendment 117, 117.6, item 2 (c)); then audit
 runs again over the whole folder. The attempt's run_case_command.json stays as it is.
 
@@ -232,9 +232,9 @@ passes the restart pair of SEARCH_RESTART (amendment 180, 180.5, item 4), a deve
 line no restart flag, so that its overrun is counted at the session's restart defaults
 (session_restart_defaults). They are read in a child process when the search stage
 begins, before its marker check and its census (the chain imports nothing of the
-pipeline); with WATCH_F1_MIN 375 (amendment 181, 181.2, item 11; 255 before it) 375 and
-31 min for a development line, so the chain waits the search's deadline and 411 min, and
-375 and 461 min for a test's line, so 841 min. A figure that cannot be read stops the
+pipeline); with WATCH_F1_MIN 375 (amendment 181, 181.2, item 11), 375 and 31 min for a
+development line, so the chain waits the search's deadline and 411 min; 375 and 461 min for
+a test's line, so 841 min (836 and the grace of 5). A figure that cannot be read stops the
 stage before its
 child (exit 4; after a --search-only command, a --search-only retry may follow). The launcher's own deadline and nets are unchanged and
 end the run; what the launcher does after F1 (its report, A3, its own audit) has only the
@@ -250,7 +250,8 @@ below it is refused (exit 2): 370 from checks to dry_run, 270 with --fork-from, 
 --stop-after fork, 2160 through search. The search's wait for F1 (above) adds nothing: it
 comes after the last stage before the audit and shortens no stage's cap. A test (its
 deadline is Haochen's word at the tag) and --search-only have no such least deadline; a
-test's --search-only line takes --deadline-min 1800 exactly (117.6, item 2 (c); 181.2, item 11).
+test's --search-only line takes --deadline-min 1800 exactly (117.6, item 2 (c); 179.8, item
+5; 181.2, item 11).
 
 The model client's limit (amendment 22, 22.4, item 16): the basis child and the reviewer
 child get S2S_LLM_TIMEOUT set to their agent's deadline per try in the harness's pin,
@@ -679,10 +680,9 @@ STAGE_CAP_MIN = {
     # number, at least three times the measured need at T = 261 minutes (the search's time up to F1's
     # start), rising by 3 minutes for each minute of T above 261; amendment 179, 179.8, item 5: that rule
     # applied to the longer T of the two whole-case searches from ced449f, 396.5 minutes by A-S1's count,
-    # so 1665 in place of 1260 (1080 before amendment 177); amendment 181, 181.2, item 11: the same
-    # rule with F, F1's time for 220 points, 125 minutes in place of 85 (Haochen's answer to the stop
-    # time's page, point 9), so 1785; a test's search line takes --deadline-min 1800, this and the
-    # reserve
+    # so 1665 in place of 1260 (1080 before amendment 177); amendment 181, 181.2, item 11: F 125, so
+    # 3 x (36 + 396.5 + 125 + 37) = 1783.5, rounded up to 1785, in place of 1665; a test's search line
+    # takes --deadline-min 1800, this and the reserve
     "search": 1785.0,
     "audit": 15.0,
 }
@@ -791,8 +791,8 @@ wait, and its F1 ends at the third point in a row that times out at both tries (
 solve that times out ends its HYSYS, so k such points use 2k - 1 restarts; 180.3, item 3).
 One pair: the line passes it, and the chain's wait for the search child counts the
 launcher's overrun at it (search_restart, Chain.search_wait). Its numbers are Haochen's
-answer to the stop time's page, point 6 (amendment 181, 181.2, item 6: the limit 42 and the
-wait step 30 in every search of record and every test's search). Only with --kind test: a development rehearsal's line carries neither flag, as with
+answer to the stop time's page, point 6 (amendment 181, 181.2, item 6): 42 restarts in a row
+and a wait step of 30 s for every test's search. Only with --kind test: a development rehearsal's line carries neither flag, as with
 TEST_A4_CAPS, and its search runs at the session's defaults."""
 TEST_A4_CAPS: tuple[str, ...] = ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
 """A4's caps on a test's search line (amendment 130, 130.3, item 2; Haochen's word of about
@@ -3288,7 +3288,7 @@ def child_command(args: argparse.Namespace, child: str, deadline_min: float, sea
             *cards,
             *SEARCH_FIXED,
             *(TEST_A4_CAPS if args.kind == "test" else ()),  # A4's caps, on a test's search line alone (130.3, item 2)
-            *(SEARCH_RESTART if search_restart(args) else ()),  # the restart pair, on a test's line alone (180.5, item 4)
+            *(SEARCH_RESTART if search_restart(args) else ()),  # the restart pair, on a test's line alone (180.5, item 4; Haochen's answer, 181.2, item 6)
         ]
         for flag, value in (
             ("--solve-budget", args.solve_budget),

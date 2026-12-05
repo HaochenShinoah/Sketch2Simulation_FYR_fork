@@ -54,7 +54,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "2220",  # above 2160, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11)
+            "--deadline-min", "2200",  # above 2160, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -3049,16 +3049,16 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
     """A development attempt's search line, which takes any deadline (a test's takes 1800
-    alone: amendment 117, 117.6, item 2 (c); 181.2, item 11): at 1920, above the stage's cap of
-    1785 and the reserve, its search gets more than 1904, so the cap does not cut it (179.8,
-    item 8 (2); 181.3, item 1)."""
+    alone: amendment 117, 117.6, item 2 (c); 181.2, item 11): at 1900, above the stage's cap of
+    1785 and the reserve, its search gets more than 1884, so the cap does not cut it (179.8,
+    item 8 (2); 184.1, item 6 (5))."""
     setup = Setup(tmp_path)
     assert setup.main() == 0
     argv = setup.argv("--search-only")
-    argv[argv.index("--deadline-min") + 1] = "1920"
+    argv[argv.index("--deadline-min") + 1] = "1900"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert float(search[search.index("--deadline-min") + 1]) > 1904  # not cut to the stage's 1785
+    assert float(search[search.index("--deadline-min") + 1]) > 1884  # not cut to the stage's 1785
 
 
 def test_a_tests_search_line_at_1800_gives_its_search_the_stages_1785(tmp_path):
@@ -3187,7 +3187,8 @@ def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
     """130.3, item 2: on any case but a test A4 keeps its own cap (6 calls per run): the
     search line of a development case carries neither flag, in a rehearsal (--stop-after
     search) with its agents off (no A4 observer: the launcher would refuse the caps) or on,
-    and on a --search-only command after a development attempt."""
+    and on a --search-only command after a development attempt; nor does it carry the restart
+    pair (180.5, item 4; 184.1, item 8 (a))."""
     setup = Setup(tmp_path)
     if how == "search only":
         assert setup.main() == 0
@@ -3198,6 +3199,7 @@ def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
         assert setup.main("--stop-after", "search", agents=(how == "agents on")) == 0
     s = setup.argv_of("search")
     assert _a4_caps(s) == [] and s[s.index("--agents") + 1] == ("on" if how == "agents on" else "off")
+    assert not _restart_flags(s)
 
 
 @pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
@@ -3308,7 +3310,7 @@ def _stop_before_the_search_child(setup: Setup, how: str) -> int:
             setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
     elif how == "figures":
 
-        def figures(eval_timeout_s, timeout_s):
+        def figures(eval_timeout_s, timeout_s, restart=None):
             raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
 
         setup.hooks.verify_wait_s, setup.hooks.launcher_reader = None, figures
@@ -3617,7 +3619,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2220.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2200.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -4363,6 +4365,26 @@ def test_the_searchs_wait_rests_on_the_launchers_figures(tmp_path):
     assert search["deadline_s"] == pytest.approx(wait["deadline_s"] + 4.5 + 0.5, abs=1e-3)
 
 
+def test_a_development_searchs_wait_is_asked_at_the_sessions_defaults(tmp_path):
+    """180.5, item 4 (amendment 184, 184.1, item 8 (b)): a development command with
+    --stop-after search passes no restart flag to its search, so the chain asks the launcher's
+    figures once with restart=None, and the search_wait entry's source names the session's
+    defaults and not SEARCH_RESTART."""
+    asked = []
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        asked.append((eval_timeout_s, timeout_s, restart))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = Setup(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    assert setup.main("--stop-after", "search") == 0
+    assert len(asked) == 1 and asked[0][0] == 120.0 and asked[0][2] is None
+    assert not _restart_flags(setup.argv_of("search"))
+    wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
+    assert wait["restart"] == [3, 0.0, 120.0] and wait["verify_s"] == pytest.approx(4.5)
+    assert "session_restart_defaults" in wait["source"] and "SEARCH_RESTART" not in wait["source"]
+
+
 def _search_events(setup: Setup) -> list[dict]:
     """The log's entries from the last command's start line on."""
     log = setup.log()
@@ -4480,10 +4502,11 @@ def test_the_launchers_figures_are_read_from_its_own_code_in_a_child_process(tmp
         (STAND_IN_LAUNCHER.replace("return True, 2, 10.0, 60.0", "return None"), "TypeError"),
     ],
 )
-def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass):
+@pytest.mark.parametrize("restart", [None, (42, 30.0)])  # 184.1, item 8 (c)
+def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass, restart):
     root = _stand_in_launcher(tmp_path / "tree", body)
     with pytest.raises(run_case.ChainError) as caught:
-        run_case.read_launcher_wait(120.0, 120.0, root=root)
+        run_case.read_launcher_wait(120.0, 120.0, restart=restart, root=root)
     message = str(caught.value)
     assert message.startswith("the launcher's figures could not be read") and klass in message
     assert "a text the chain never quotes" not in message
@@ -4591,13 +4614,13 @@ def test_a_retry_may_change_its_deadline_alone(tmp_path):
 def test_a_tests_search_line_is_refused_without_its_deadline_of_1800(tmp_path, capsys):
     """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1800 (100.2, item
     2, with the numbers of 181.2, item 11: the stage's cap of 1785 and the audit's reserve of
-    15), a retry included; with any other, the old 1680 and 1275 among them, it is refused (exit 2)
+    15), a retry included; with any other, the old 1680 among them, it is refused (exit 2)
     before it writes anything."""
     assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1800.0
     setup = _attempt(tmp_path)
     before = _tree_bytes(setup.run)
     capsys.readouterr()
-    for deadline in ("1500", "1275", "1680", "1799", "1800.5"):
+    for deadline in ("1500", "1680", "1799", "1800.5"):
         assert _search_only(setup, deadline_min=deadline) == run_case.EXIT["refused"]
         err = capsys.readouterr().err
         assert "refused: a test's --search-only line takes --deadline-min 1800 " in err
