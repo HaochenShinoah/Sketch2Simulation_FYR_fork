@@ -160,7 +160,8 @@ LEVEL_COLUMNS = (
 CAMPAIGN_NOTE = (
     "A started run is a row of a table with a column Level; its level is the first L0 to L5 in that cell. "
     "Levels as RULES.md section 2.1: L1 the build ran; L2 the base case runs (accepted and searchable), read "
-    "here as converged and accepted; L3 the search ran; L4 a verified front and its report."
+    "here as converged and accepted; L3 the search ran; L4 F1 ends with the status `verified_front` and the "
+    "report is written."
 )
 _LEVEL = re.compile(r"\bL([0-5])\b")
 _FENCE = re.compile(r"^\s*(```|~~~)")

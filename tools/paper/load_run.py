@@ -34,16 +34,30 @@ latency), ``agent_records`` and ``a4_events``; and ``facts``, the run's own valu
 (commit, arm, seed, case, budget, exit, frame, the front's counts, which agents acted
 from the model).
 
-The front's counts (amendment 157, 157.4; ``STRUCTURE.md``, 4.10): the fact
-``front_counts`` holds the eight fields of ``front.counts`` (``FRONT_COUNT_FIELDS``) and
-``front_counts_source`` says where they come from: ``summary`` when the ``front.counts``
-of ``paper_summary.json`` is an object without ``error`` (A-S1's writer, 157.3); else
-``computed`` when ``pareto_front.json`` exists, counted here by ``front_counts`` from its
-points, the ``epsilon`` of ``search.json`` and the ledger's rows of origin ``verify``
-(``not_delivered_by_disposition`` is null: F1's dispositions are in no file); else both
-are null. The summary's ``front_size`` (the fact ``front_size_summary``) is another
+The front's counts (amendment 157, 157.4, with its item 3 as amendment 162, 162.3, item 2
+changes it; ``STRUCTURE.md``, 4.10): the fact ``front_counts`` holds the eight fields of
+``front.counts`` (``FRONT_COUNT_FIELDS``), ``front_counts_source`` says where they come
+from and ``front_counts_reason`` why. ``summary``: the ``front.counts`` of
+``paper_summary.json`` is an object without ``error`` (A-S1's writer, 157.3).
+``computed``: counted here by ``front_counts`` from the points of ``pareto_front.json``,
+the ``epsilon`` of ``search.json`` and the ledger's rows of origin ``verify`` of the run's
+base (``not_delivered_by_disposition`` is null: F1's dispositions are in no file), only
+when ``pareto_front.json`` exists and there is no ``paper_summary.json``, or
+``front.counts`` holds ``error``, or ``front`` holds a status other than
+``search_incomplete`` in ``verification`` and no key ``counts`` (a build before 157.3).
+``none``, with the fact null, in every other case: where the summary says that F1 wrote
+no delivery in the last invocation (``front`` null, ``front.counts`` null,
+``front.verification`` null, the status ``search_incomplete``) a ``pareto_front.json``
+in the folder may be older; where the summary is in no known form (not an object, no
+key ``front``, a ``front`` or ``front.counts`` of another type, no status) the run does
+not vouch for that file either. In both cases no point of that file is shown or counted
+(the table ``front`` is empty, so the index cell, the front figure and the reprice
+report show none), and one line, the fact ``front_not_shown`` (also a note), says that
+it stands in the folder and why (amendment 165, 165.6; ``front_not_shown_points`` is
+its number of points); ``front_counts_reason`` gives the reason in each case. The summary's ``front_size`` (the fact ``front_size_summary``) is another
 count, the plain front of the search rows on their search values (157.1, item 5): the
-size of the delivered front is ``front_points``.
+size of the delivered front is ``front_points``, and a note says when the summary's
+``front.verified_points`` differs from it (162.3, item 4).
 
 Which agents acted from the model (amendment 6, lines 2 to 6, as A-S1's check command
 links them): A1, A2 and A3 each count only when every record of source ``llm`` has an
@@ -633,7 +647,7 @@ def _front(
             {
                 "eval_id": point.get("eval_id"),
                 "verified": point.get("verified") is True,
-                "within_epsilon": within if isinstance(within, bool) else None,
+                "within_epsilon": within,
                 **{k: _number(verified.get(k)) for k in OBJECTIVES},
                 "energy_GJ_t": _number(verified.get("energy_GJ_t")),
                 "purity": _number(verified.get("purity")),
@@ -654,59 +668,72 @@ def _front(
     return out
 
 
-def _design(x: Any) -> str:
-    """A design's key (``STRUCTURE.md``, 4.10): its variables, each value rounded to
-    ``DESIGN_DIGITS`` significant digits."""
-    values = {}
-    for name, value in _mapping(x).items():
-        number = _number(value)
-        values[str(name)] = value if number is None else float(f"{number:.{DESIGN_DIGITS}g}")
-    return json.dumps(values, sort_keys=True, default=str)
+def _design(x: Any) -> tuple[tuple[str, Any], ...]:
+    """A design's key (``STRUCTURE.md``, 4.10, as amendment 162, 162.4 words it): the pairs
+    of each variable name in ``x`` with its value, where a finite number that is no bool
+    becomes ``float(format(v, ".12g"))`` and is compared as a number (so ``-0.0`` and
+    ``0.0`` are one value, and so are ``1`` and ``1.0``), and any other value becomes its
+    JSON text (so ``true`` is not ``1``)."""
+    return tuple(
+        sorted(
+            (
+                str(name),
+                float(f"{value:.{DESIGN_DIGITS}g}")
+                if _number(value) is not None
+                else json.dumps(value, sort_keys=True, default=str),
+            )
+            for name, value in _mapping(x).items()
+        )
+    )
 
 
 def front_counts(
     front: Sequence[Mapping[str, Any]],
     epsilon: Mapping[str, Any] | None,
-    rows: Mapping[int, Mapping[str, Any]] | None = None,
+    rows: Mapping[int, Mapping[str, Any]] | Iterable[Mapping[str, Any]] | None = None,
+    base_case_id: Any = None,
 ) -> dict[str, Any]:
-    """The counts of the delivered front by the definitions of ``STRUCTURE.md``, 4.10
-    (amendment 157), keyed and ordered as ``FRONT_COUNT_FIELDS``, from the entries of the
-    table ``front`` (one per point of ``pareto_front.json``), the ``epsilon`` of
-    ``search.json`` and the ledger's rows (by ``eval_id``).
+    """The counts of the delivered front by the rows of ``STRUCTURE.md``, 4.10, as amendment
+    162, 162.4 words them, keyed and ordered as ``FRONT_COUNT_FIELDS``, from the entries of
+    the table ``front`` (one per point of ``pareto_front.json``), the ``epsilon`` of
+    ``search.json`` and the ledger's rows (a list, or a mapping by ``eval_id``): the same
+    numbers as A-S1's ``paper_log.front_counts`` on every input (162.3, item 3).
 
     A point is outside epsilon when its ``within_epsilon`` is false, and unknown when it is
-    null; it is outside epsilon in an objective when, for at least one of the three
-    objectives, its verified and search values differ by more than that objective's
-    ``epsilon`` (the count is null when an objective has no ``epsilon``). A point is on the
-    strict front when no other point is at least as good in all three verified objectives
-    and better in one: two equal points both count, and a point that lacks an objective is
-    not counted. Two points are one design when their ``x`` holds the same variables with
-    values equal after rounding to 12 significant digits. The subjects solved again are
-    the rows that the ledger's rows of origin ``verify`` name in ``verifies``, each counted
-    once (both counts of them are null without the ledger); ``not_delivered_by_disposition``
-    is null, as F1's dispositions are in no file."""
+    null or missing (any other value is neither). It is outside in an objective when, for at
+    least one of the three objectives, its verified value, its search value and that
+    objective's ``epsilon`` are finite numbers and the two values differ by more than the
+    ``epsilon``; an objective without them does not count. A point is on the strict front
+    when its three verified objectives are finite numbers and no other such point is at
+    least as good in all three and better in one (two equal points both count). Two points
+    are one design when their keys (``_design``) are equal. The subjects solved again are
+    the different whole numbers (an ``int``, no bool) in ``verifies`` of the rows of origin
+    ``verify`` whose ``base_case_id`` equals ``base_case_id``; both counts of them are null
+    without the ledger (``rows`` None). ``not_delivered_by_disposition`` is null, as F1's
+    dispositions are in no file."""
     eps = {k: _number(_mapping(epsilon).get(k)) for k in OBJECTIVES}
 
     def off(point: Mapping[str, Any], key: str) -> bool:
         second, first, limit = _number(point.get(key)), _number(point.get(f"{key}_search")), eps[key]
         return second is not None and first is not None and limit is not None and abs(second - first) > limit
 
-    objective_points = (
-        None if any(v is None for v in eps.values())
-        else sum(1 for p in front if any(off(p, k) for k in OBJECTIVES))
-    )
-    complete = [[_number(p.get(k)) for k in OBJECTIVES] for p in front]
-    complete = [v for v in complete if all(x is not None for x in v)]
+    values = [[_number(p.get(k)) for k in OBJECTIVES] for p in front]
+    complete = [v for v in values if all(x is not None for x in v)]
     resolved = not_delivered = None
     if rows is not None:
+        ledger = rows.values() if isinstance(rows, Mapping) else rows
         subjects = {
-            r.get("verifies") for r in rows.values() if r.get("origin") == "verify" and r.get("verifies") is not None
+            r["verifies"]
+            for r in ledger
+            if r.get("origin") == "verify"
+            and type(r.get("verifies")) is int
+            and r.get("base_case_id") == base_case_id
         }
         resolved = len(subjects)
         not_delivered = len(subjects - {p.get("eval_id") for p in front})
     return {
         "outside_epsilon_points": sum(1 for p in front if p.get("within_epsilon") is False),
-        "outside_epsilon_objective_points": objective_points,
+        "outside_epsilon_objective_points": sum(1 for p in front if any(off(p, k) for k in OBJECTIVES)),
         "within_epsilon_unknown_points": sum(1 for p in front if p.get("within_epsilon") is None),
         "strict_front_points": sum(non_dominated(complete)),
         "distinct_designs": len({_design(p.get("x")) for p in front}),
@@ -716,32 +743,102 @@ def front_counts(
     }
 
 
+NO_DELIVERY = "F1 wrote no delivery in the last invocation"
+"""The start of the reason when the summary shows no delivery (amendment 162, 162.3, item 2)."""
+
+
+UNKNOWN_FORM = "the summary is in no known form"
+"""The start of the reason when the summary neither gives counts nor shows a delivery or none."""
+
+
+def _no_delivery(summary_file: Any, block: Any) -> tuple[bool, str]:
+    """``(shown, what)``: whether the summary shows that F1 delivered nothing in its last
+    invocation (``front`` null, ``front.counts`` null, ``front.verification`` null, or the
+    status ``search_incomplete``; amendment 162, 162.3, item 2, and ``STRUCTURE.md`` 4.10),
+    and what in it shows that, or else why its form is not known."""
+    if not isinstance(summary_file, Mapping):
+        return False, f"{PAPER_SUMMARY} is not an object"
+    if "front" not in summary_file:
+        return False, "it has no key front"
+    if block is None:
+        return True, "front is null (F1 was not called)"
+    if not isinstance(block, Mapping):
+        return False, "front is not an object"
+    if "counts" in block:
+        if block["counts"] is None:
+            return True, "front.counts is null"
+        return False, "front.counts is not an object"
+    if "verification" not in block:
+        return False, "front has no key verification"
+    status = block["verification"]
+    if status is None:
+        return True, "front.verification is null (F1 failed)"
+    if status == "search_incomplete":
+        return True, "the status search_incomplete"
+    return False, f"front.verification is {status!r}, no status"
+
+
 def _counts_of(
-    summary: Mapping[str, Any],
+    summary_file: Any,
+    has_summary: bool,
     front: Sequence[Mapping[str, Any]],
     delivered: bool,
     search: Path | None,
-    rows: Mapping[int, Mapping[str, Any]],
+    rows: Sequence[Mapping[str, Any]] | None,
+    base_case_id: Any,
     notes: list[str],
-) -> tuple[dict[str, Any] | None, str | None]:
-    """``(front_counts, its source)`` (amendment 157, 157.4, item 3): ``front.counts`` of
-    ``paper_summary.json`` when it is an object without ``error`` (``summary``); else, when
-    ``pareto_front.json`` exists, the counts of ``front_counts`` (``computed``); else
-    ``(None, None)``. Runs before A-S1's build of 157.3 have no ``counts``."""
-    given = _mapping(summary.get("front")).get("counts")
+) -> tuple[dict[str, Any] | None, str, str | None]:
+    """``(front_counts, its source, why)`` by amendment 162, 162.3, item 2 (157.4, item 3
+    changed). ``summary``: the ``front.counts`` of ``paper_summary.json`` is an object without
+    ``error``. ``computed``: counted here by ``front_counts``, only when ``pareto_front.json``
+    exists and there is no summary, or ``front.counts`` holds ``error``, or ``front`` holds a
+    status other than ``search_incomplete`` in ``verification`` and no key ``counts`` (a run
+    from a build before 157.3). ``none`` in every other case: then the summary says that F1
+    wrote no delivery in the last invocation (``front`` null, ``front.counts`` null,
+    ``front.verification`` null, or the status ``search_incomplete``), and a
+    ``pareto_front.json`` in the folder may be older; or the summary is in no known form
+    (``_no_delivery``). ``load_run`` then shows no point of such a file, and one line says
+    that it stands in the folder and why (amendment 165, 165.6, item 2).
+    ``summary_file`` is the parsed ``paper_summary.json`` (None when there is none, as
+    ``has_summary`` says); ``rows`` is None when the ledger file is absent."""
+    if search is None:  # _folders finds a search folder by its ledger
+        return None, "none", "no search folder with an E1 ledger"
+    summary = summary_file if isinstance(summary_file, Mapping) else {}
+    block = summary.get("front")
+    given = block.get("counts") if isinstance(block, Mapping) else None
     if isinstance(given, Mapping) and "error" not in given:
-        return dict(given), "summary"
-    if isinstance(given, Mapping):
-        notes.append(f"{PAPER_SUMMARY}: front.counts holds an error ({given.get('error')}); the counts are computed here")
-    if not delivered or search is None:
-        return None, None
+        return dict(given), "summary", None
+    failed = None
+    if not has_summary:
+        why = f"no {PAPER_SUMMARY}"
+    elif isinstance(given, Mapping):
+        why = f"the summary's count failed ({given.get('error')})"
+        failed = f"{PAPER_SUMMARY}: front.counts holds an error ({given.get('error')})"
+    elif (
+        isinstance(block, Mapping)
+        and "counts" not in block
+        and isinstance(block.get("verification"), str)
+        and block.get("verification") not in ("", "search_incomplete")
+    ):
+        why = f"the summary has no front.counts (a build before amendment 157, 157.3; status {block['verification']})"
+    else:  # the caller shows no point of such a file, and one line says why (amendment 165, 165.6)
+        shown, what = _no_delivery(summary_file, block)
+        return None, "none", f"{NO_DELIVERY if shown else UNKNOWN_FORM}: {what}"
+    if not delivered:
+        if failed:
+            notes.append(f"{failed}; there is no {FRONT_FILE}, so no counts are made")
+        return None, "none", f"{why}; no {FRONT_FILE}"
+    if failed:
+        notes.append(f"{failed}; the counts are computed here")
     epsilon = _mapping(_optional_json(search / SEARCH_FILE)).get("epsilon")
     epsilon = epsilon if isinstance(epsilon, Mapping) else None
-    if epsilon is None or any(_number(epsilon.get(k)) is None for k in OBJECTIVES):
+    missing = [k for k in OBJECTIVES if _number(_mapping(epsilon).get(k)) is None]
+    if missing:
         notes.append(
-            f"{SEARCH_FILE}: no epsilon for each objective; the points outside epsilon in an objective are not counted"
+            f"{SEARCH_FILE}: no finite epsilon for {', '.join(missing)}; no point counts as outside epsilon in "
+            f"{'that objective' if len(missing) == 1 else 'those objectives'}"
         )
-    return front_counts(front, epsilon, rows), "computed"
+    return front_counts(front, epsilon, rows, base_case_id), "computed", why
 
 
 # -- the agents --------------------------------------------------------------------------------------------
@@ -1071,7 +1168,8 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     launched = [e for e in invocations if isinstance(e.get("launcher"), Mapping)]
     last = launched[-1] if launched else (invocations[-1] if invocations else {})
     launcher = _mapping(last.get("launcher"))
-    summary = _mapping(_optional_json(search / PAPER_SUMMARY)) if search else {}
+    summary_file = _optional_json(search / PAPER_SUMMARY) if search else None
+    summary = _mapping(summary_file)
     pin = _mapping(_optional_json(search / LAUNCHER_PIN)) if search else {}
     arm = summary.get("arm", pin.get("arm", launcher.get("arm")))
     seed = summary.get("seed", pin.get("seed", launcher.get("seed")))
@@ -1112,7 +1210,6 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         a3_choice = _mapping(a3.get("answer")).get("recommended_eval_id")
     front_data = _optional_json(search / FRONT_FILE) if search else None
     tables.front = _front(front_data, rows, a3_choice, notes)
-    counts, counts_source = _counts_of(summary, tables.front, front_data is not None, search, rows, notes)
 
     agents, records, tries = _agent_rows(folder, notes)
     tables.agents, tables.agent_records = agents, records
@@ -1147,6 +1244,42 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
     base_case_id = last.get("base_case_id") or next(
         (r.get("base_case_id") for r in rows_list if r.get("base_case_id")), None
     )
+    counts, counts_source, counts_reason = _counts_of(
+        summary_file,
+        search is not None and (search / PAPER_SUMMARY).is_file(),
+        tables.front,
+        front_data is not None,
+        search,
+        rows_list if search is not None and (search / E1_LEDGER).is_file() else None,
+        base_case_id,
+        notes,
+    )
+    told = _mapping(summary.get("front")).get("verified_points")
+    if front_data is not None and isinstance(told, int) and not isinstance(told, bool) and told != len(tables.front):
+        # amendment 162, 162.3, item 4 (c); where F1 wrote no delivery, 4.10 lets verified_points be above 0
+        if counts_source == "none" and str(counts_reason).startswith(NO_DELIVERY):
+            why_differ = (
+                f"{NO_DELIVERY}, and `STRUCTURE.md` 4.10 says that front.verified_points can then be above 0 "
+                "while no point is delivered"
+            )
+        else:
+            why_differ = "the summary may be older than the file"
+        notes.append(
+            f"{PAPER_SUMMARY}: front.verified_points is {told}, while {FRONT_FILE} holds {len(tables.front)} "
+            f"point(s) ({why_differ}; amendment 162, 162.3, item 4)"
+        )
+    front_not_shown = front_not_shown_points = None
+    if counts_source == "none" and front_data is not None:
+        # amendment 165, 165.6, item 2: no point of a pareto_front.json that the run does not vouch for; its
+        # points are shown only where the counts come from the summary or may be computed from that file
+        older = "; the file may be older than that invocation" if str(counts_reason).startswith(NO_DELIVERY) else ""
+        front_not_shown_points = len(tables.front)
+        front_not_shown = (
+            f"{FRONT_FILE} stands in the folder with {front_not_shown_points} point(s) and is not shown or counted: "
+            f"{counts_reason}{older} (amendment 165, 165.6)"
+        )
+        notes.append(front_not_shown)
+        tables.front = []
     phases = Counter(e["phase"] for e in search_rows)
     record_check = folder / RECORD_CHECK
     llm_calls = folder / AGENTS_DIR / CALL_LOG
@@ -1187,6 +1320,9 @@ def load_run(path: str | Path, *, search_id: str | None = None) -> RunTables:
         "verified_front_points": sum(1 for p in tables.front if p["verified"]),
         "front_counts": counts,
         "front_counts_source": counts_source,
+        "front_counts_reason": counts_reason,
+        "front_not_shown": front_not_shown,
+        "front_not_shown_points": front_not_shown_points,
         "flag_counts": dict(flag_counts),
         "flagged_rows": flagged_rows,
         "sizing_failed": sum(1 for e in search_rows if e["failure_class"] == SIZING_FAILED),
@@ -1278,7 +1414,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(
         f"{f['run_name']}: case {f['case']}, arm {f['arm']}, seed {f['seed']}, commit {f['code_commit']}, "
         f"rows {f['rows']} ({f['converged_rows']} converged, {f['feasible_rows']} feasible), "
-        f"phases {f['phase_rows']}, exit {f['exit']}, front {f['verified_front_points']} verified point(s)"
+        f"phases {f['phase_rows']}, exit {f['exit']}, delivered epsilon-front {f['front_points']} point(s) "
+        f"(counts: {f['front_counts_source']})"
     )
     if f["agents_on"]:
         print(f"agents: {f['acted_from_model']}")

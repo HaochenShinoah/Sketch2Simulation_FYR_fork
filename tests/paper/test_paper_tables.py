@@ -847,3 +847,9 @@ def test_the_cards_shown_come_from_the_call_records_never_from_the_log(tmp_path,
             "lines under its seqs list") in notes
     assert "never read from the log (amendment" in pt.__doc__ and "whatever the log's lines under its seqs list" in pt.__doc__
     capsys.readouterr()
+
+
+def test_the_campaign_notes_line_on_l4_follows_rules_2_1():
+    """Amendment 162, 162.3, item 5: the campaign note's line on L4 says what RULES.md, 2.1 says."""
+    assert "L4 F1 ends with the status `verified_front` and the report is written." in pt.CAMPAIGN_NOTE
+    assert "verified front" not in pt.CAMPAIGN_NOTE
