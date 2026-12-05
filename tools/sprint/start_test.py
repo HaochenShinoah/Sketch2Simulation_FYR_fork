@@ -6,9 +6,11 @@ r"""The start of a held-out test: one PowerShell command on one folder of the te
         [--source-sheet FILE] [--reactions FILE]
 
 Stream A-S3, on the advising session's order of 5 December, about 17:00 UTC (amendment
-180), its correction of about 17:50 UTC, and its order of about 19:17 UTC (its readers'
+180), its correction of about 17:50 UTC, its order of about 19:17 UTC (its readers'
 ruling and Haochen's answers: the chain's census, the tag and the commit, the cards, the
-window's variables, at most three attempts). Haochen starts every recorded test himself,
+window's variables, at most three attempts) and its order of about 20:20 UTC (its readers'
+changes: the tag's history, the main checkout and its .venv, git's and Python's variables,
+what follows a line that did not go through). Haochen starts every recorded test himself,
 by hand, in PowerShell, on any of the three machines: he puts the test's files into one
 folder and runs this command, as the fork's first tool runs on a drawing. Without it a
 test takes two long lines of tools/sprint/run_case.py with about twenty flags each, where a
@@ -21,10 +23,14 @@ starts nothing.
 What it does, in this order:
 
 1. It runs from the repository's root, with the checkout's own Python: where
-   tools\sprint\run_case.py is not there, or where this Python is no virtual
-   environment's (or is not the checkout's .venv, where the checkout has one), it stops
-   (exit 2), because the chain and each of its stages run with the Python that starts the
-   helper (python_refusal). It loads run_case.py by its path (load_run_case, as
+   tools\sprint\run_case.py is not there, it stops (exit 2). It runs from a main checkout
+   only: where the root's .git is not a folder (a linked worktree holds a .git file), it
+   stops (exit 2: "this folder is no main checkout (its .git is not a folder): a test starts
+   from the main checkout of its machine, detached at the tag (amendment 181, 181.2, item
+   29)"). And where the checkout has no .venv folder, or this Python is no virtual
+   environment's or not the checkout's .venv, it stops (exit 2), because the chain and each
+   of its stages run with the Python that starts the helper (python_refusal). It loads
+   run_case.py by its path (load_run_case, as
    tests/optim/c_r_helpers.py loads it): that runs the top level of run_case.py, which
    puts the repository's root on sys.path and imports sketch2sim.optim.hysys (its modules
    processes and session; sketch2sim/config.py is not among them, so nothing reads .env).
@@ -45,7 +51,9 @@ What it does, in this order:
    (--image and so on) takes the place of the search for its role, and must end as the
    role's files do. A role with no file or with more than one stops the helper (exit 2),
    and so does one file found for two roles: the message names the role and the file
-   names, never anything a file holds.
+   names, never anything a file holds. Where the folder cannot be listed, or a file named
+   on the line cannot be checked (an OSError), it stops (exit 2) and names the error's type
+   only, never a file of the folder.
 3. The run folder is runs\a_test_LABEL_aN on machine A, runs\new_test_LABEL_aN on
    machine B and runs\c_test_LABEL_aN on machine C (N is --attempt, 1 unless given, at
    most 3, since a test has at most three attempts, MAX_ATTEMPTS; LABEL as it is typed;
@@ -68,11 +76,23 @@ What it does, in this order:
    place of the tag's, and the tag must still exist; COMMIT is a commit id of 7 to 40
    hexadecimal digits that this checkout holds (COMMIT_ID), and the id of the commit that
    git reads from it must begin with those digits (git reads a branch or a tag of that
-   name first).
+   name first). That commit must also be the tag's commit or a later commit of its
+   history: git merge-base --is-ancestor TAGGED NAMED, with the two full ids (git_exit).
+   Exit 1 stops the helper (exit 2: "the commit that --head names (NAMED) is not the commit
+   of the tag test-freeze (TAGGED) or a later commit of its history", and where git
+   rev-parse --is-shallow-repository prints true, "this checkout is shallow: fetch its full
+   history, then start again"); any other exit, or a git that cannot start or does not end
+   in time, stops it too (exit 2), with the exit ("none" for the latter). With --print-only
+   these reasons wait for its end, as the other reasons of the commit do. The helper's own
+   git commands run without GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE (git_environment), so
+   that they read the checkout at the root whatever this window holds; where the window
+   holds one of them, the stop is the window's (step 7).
 5. The marker is logs\notes_M\HYSYS_IN_USE_test.md (M is --machine). The helper stops
    (exit 2) while a HYSYS_IN_USE_*.md lies in logs\notes_M or in another logs\notes_*
    folder (the folders that the chain reads before each HYSYS stage: run_case.py,
-   Chain.marker_folders). Then it takes the chain's own census of the AspenHysys.exe
+   Chain.marker_folders); the message says to check by hand that no HYSYS runs and that
+   no other run uses this machine, and then to delete the stale marker file by hand
+   (RULES.md, section 5). Then it takes the chain's own census of the AspenHysys.exe
    entries, as the chain takes it before each HYSYS stage (decision 16):
    run_case.processes.census of a WindowsProcessTable (process_table: tasklist, and
    Get-Process for the thread counts). It prints one line with the PIDs listed, running,
@@ -81,7 +101,8 @@ What it does, in this order:
    cannot be read, or a listing that failed) it stops (exit 2) with the census's own
    words (refusal). So it stops where the chain would stop at its first HYSYS stage, which
    would count as an attempt, and nowhere else: an entry with no thread lets it pass. Then
-   it makes the folder logs\notes_M where it is missing.
+   it makes the folder logs\notes_M where it is missing (an OSError there stops it, exit
+   2, with the error's type).
 6. Line 1, the chain to the accepted base:
      run_case.py --kind test --case LABEL --image ... --workbook ... --answers ...
        --source-sheet ... [--reactions ...] --run-folder ... --marker ...
@@ -95,29 +116,48 @@ What it does, in this order:
    line (NEVER_CARDS: a stop, exit 2), and where PROFILE_CARDS is empty, the lines carry
    no --cards. Both lines are parsed by the chain's own parser (run_case.parse) before
    anything starts.
-7. Where this window holds a variable of step 8 that a test's window holds none of (every
+7. Where this window holds a variable that a test's window holds none of (every
    S2S_ variable but the live switch, which the chain takes from every child and sets
-   itself, so that the window needs no line for it (to_empty), and each setting that
-   sketch2sim/config.py reads without the prefix; never the model account's, the key's
-   among them), the helper stops (exit 2) before any line, names each such variable,
-   never a value, and prints for each the PowerShell line that clears it for this window
-   (window_refusal). Otherwise it prints which file
-   took each role ("none" for a reaction sheet that is not there) and, by name, the files
-   of the folder's top level that no role took. Then the facts: the commit of HEAD, the
-   commit of the tag test-freeze ("no tag" where it does not exist), the number of lines
-   of git status --porcelain, the machine's node name (platform.node()), and the names
-   of the variables of step 8 that this window holds (the live switch at most, since the
-   others stop it; never a value). Then it prints line 1 in full, as one line that can be
-   pasted into PowerShell, and the UTC time; it runs line 1
-   with this same Python, with the console passed through, and prints its exit code and
-   the UTC time. With --step both, line 2 follows in the same way, only after line 1
-   ended with exit 0 and no Ctrl+C came. A line starts only where the helper's input and
+   itself, so that the window needs no line for it (to_empty), each setting that
+   sketch2sim/config.py reads without the prefix, and the variables of git and of Python
+   of FOREIGN_ENV: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, PYTHONHOME, PYTHONPATH and
+   PYTHONINSPECT; never the model account's, the key's among them), the helper stops (exit
+   2) before any line, names each such variable, never a value, and prints for each the
+   PowerShell line that clears it for this window (window_refusal). Python's three act on
+   the helper's own Python too: with PYTHONINSPECT, Python opens its interactive prompt
+   after the helper's stop, which loses the exit code 2 (leave the prompt with exit()), and
+   a wrong PYTHONHOME or PYTHONPATH may keep the helper from starting at all. Otherwise it prints
+   which file took each role ("none" for a reaction sheet that is not there) and, by name,
+   the files of the folder's top level that no role took. Then the facts: the commit of
+   HEAD, the commit of the tag test-freeze ("no tag" where it does not exist), the number
+   of lines of git status --porcelain, the machine's node name (platform.node()), which of
+   the model account's variables beside the key (ACCOUNT_SETTINGS: OPENAI_BASE_URL,
+   OPENAI_ORG_ID and OPENAI_PROJECT_ID) this window holds, or "none" (names only; the key's
+   variable is never named there), and the names of the S2S_ variables, the settings and
+   FOREIGN_ENV's that this window holds (held_names: the live switch at most, since the
+   others stop it; never a value). Then
+   the sentence "attempt N of at most 3: count the attempts of this test over all machines
+   by hand". Then it prints line 1 in full, as one line that can be pasted into
+   PowerShell, and the UTC time; it runs line 1 with this same Python, with the console
+   passed through, and prints its exit code and the UTC time (where Windows gives a code
+   of 2**31 or more, both forms: the unsigned number and the one that PowerShell shows).
+   With --step both, line 2 follows in the same way, only after line 1 ended with exit 0
+   and no Ctrl+C came. A line starts only where the helper's input and
    output are the console: where one is a pipe or a file (|, >, 2>&1, Tee-Object), the
    helper stops before any line (exit 2; console_attached), since the console would not
    be passed through, and Windows PowerShell may end a piped command's whole process tree
    at a Ctrl+C, the chain's before it writes its records. A Ctrl+C reaches the chain
    itself, which ends its child and writes its records: the helper waits for the chain's
-   own end, never ends it, and starts no further line.
+   own end, never ends it, and starts no further line; a Ctrl+C that comes outside the
+   wait for a line's end (between the lines, say) ends the helper's loop: it prints which
+   lines ended, with their exit codes, and that no further line starts. After the lines
+   (after_the_lines): where line 1 started and did not end with exit 0, it prints "the key
+   attempt of RUN_FOLDER\level.json says whether this attempt counts; a new attempt takes
+   --attempt N+1 and a new folder" (for attempt 3, the last, that it was attempt 3 of at
+   most 3); where --step both ran line 1 to exit 0 and line 2 did not run to its end, it
+   prints the helper's own command for the search alone, with this start's values
+   (search_alone: .venv\Scripts\python.exe tools\sprint\start_test.py ... --step search
+   --attempt N), for a line 1 that ended with exit 0 only.
 8. With --print-only it makes the checks of steps 1 to 5 (and makes no folder), prints
    which file took each role, the facts of step 7, then the environment of the two lines
    as the code reads it, and both lines, and starts nothing. Last it says whether a start
@@ -139,15 +179,20 @@ What it does, in this order:
    none. Each setting that sketch2sim/config.py reads without the S2S_ prefix gets its own
    line, and the model account's variables that sketch2sim/llm.py reads a sentence (both
    lists read with ast: nothing of either file runs). .env is checked by hand, since the
-   helper never reads it. Last, the names of those variables that this window holds now
-   (held_names; never a value).
+   helper never reads it. Last, the names of those variables, and of FOREIGN_ENV's, that
+   this window holds now (held_names; never a value): FOREIGN_ENV has no sentence of its
+   own there, and where the window holds one, the reason that ends --print-only gives its
+   line.
 9. It writes no file of its own: the chain takes only a new or empty run folder.
 
 Exit codes: 2 when the helper stopped before a line started (the reason is printed), and
 with --print-only where a start would stop for the tag, the commit or this window's
-variables; 0 with --print-only where a start would pass those checks too; otherwise the
-exit code of the last line it ran (an interrupted chain's 0xC000013A as PowerShell shows
-it, -1073741510).
+variables; 2 also where a line could not be started (an OSError at its start), line 2
+among them after a line 1 that ran; 0 with --print-only where a start would pass those
+checks too. Otherwise, where line 2 of --step both did not run to its end (line 1 did not
+end with exit 0, or a Ctrl+C came), never 0: line 1's code where that is not 0, else 1.
+Otherwise the exit code of the last line it ran (an interrupted chain's 0xC000013A as
+PowerShell shows it, -1073741510).
 """
 
 from __future__ import annotations
@@ -196,6 +241,55 @@ commit_check also asks that the commit git reads from it begins with those digit
 git reads a branch or a tag of that name first."""
 NO_TAG = "the tag {tag} does not exist: no frozen test starts before it"
 """The stop where the freeze tag does not exist (the same order, item 4)."""
+NOT_AFTER_TAG = "the commit that --head names ({named}) is not the commit of the tag {tag} ({tagged}) or a later commit of its history"
+"""The stop where the commit that --head names does not follow the tag's commit in its
+history (git merge-base --is-ancestor ends with exit 1; the advising session's order of
+about 20:20 UTC on 5 December, item 1)."""
+SHALLOW = "this checkout is shallow: fetch its full history, then start again"
+"""Added to NOT_AFTER_TAG where git rev-parse --is-shallow-repository prints true: a shallow
+checkout may lack the commits between the tag and HEAD (the same order, item 1)."""
+ANCESTRY_FAILED = (
+    "git merge-base --is-ancestor failed (exit {code}): no line starts while it is not known whether the commit "
+    "follows the tag"
+)
+"""The stop where git merge-base --is-ancestor ends with another exit than 0 or 1, or where
+git cannot start or does not end in time ("none"; the same order, item 1)."""
+MAIN_CHECKOUT = (
+    "this folder is no main checkout (its .git is not a folder): a test starts from the main checkout of its "
+    "machine, detached at the tag (amendment 181, 181.2, item 29)"
+)
+"""The stop where the root's .git is not a folder (a linked worktree holds a .git file; the
+same order, item 2)."""
+FOREIGN_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "PYTHONHOME", "PYTHONPATH", "PYTHONINSPECT")
+"""Variables of git and of Python that a test's window holds none of (the same order, item
+3): git's would turn the chain's git to another repository, work tree or index, and
+Python's would give the lines another library, other modules first, or an interactive
+prompt at their end. held_names gives them, so that window_refusal stops a start on each."""
+OWN_GIT_DROPS = frozenset(name for name in FOREIGN_ENV if name.startswith("GIT_"))
+"""The variables of git of FOREIGN_ENV, which the helper's own git commands run without
+(git_environment): its checks and facts read the checkout at the root whatever this window
+holds, so that the stop for such a variable is the window's, which names it with its line,
+and not a check of git that it misleads (A-S3's review of the build of the same order)."""
+ACCOUNT_SETTINGS = ("OPENAI_BASE_URL", "OPENAI_ORG_ID", "OPENAI_PROJECT_ID")
+"""The model account's variables beside the key that sketch2sim/llm.py reads: a fact names
+those that this window holds, never a value (the same order, item 3); the key's variable is
+never named there."""
+ACCOUNT_HELD = "the model account's variables beside the key that this window holds (names only): {names}"
+"""The fact of ACCOUNT_SETTINGS (step 7)."""
+ATTEMPT = "attempt {attempt} of at most {most}: count the attempts of this test over all machines by hand"
+"""The sentence that a start prints before line 1 (the same order, item 6)."""
+MARKER_HAND = (
+    "check by hand that no HYSYS runs and that no other run uses this machine; then delete the stale marker file "
+    "by hand (RULES.md, section 5)"
+)
+"""Added to the marker's stop (the same order, item 6)."""
+KEY_ATTEMPT = (
+    "the key attempt of {folder}\\level.json says whether this attempt counts; a new attempt takes --attempt {next} "
+    "and a new folder"
+)
+"""Printed where line 1 started and did not end with exit 0 (the same order, item 4 (c))."""
+LAST_ATTEMPT = "the key attempt of {folder}\\level.json says whether this attempt counts; it was attempt {most} of at most {most}"
+"""KEY_ATTEMPT for the last attempt, which has no next one (MAX_ATTEMPTS)."""
 PROFILE_KEYS: tuple[tuple[str, str], ...] = (
     ("--solve-budget", "optimizer.solve_budget"),
     ("--morris-r", "optimizer.morris_r"),
@@ -409,13 +503,15 @@ def same_path(one: Path, other: Path) -> bool:
 
 def python_refusal(root: Path) -> str | None:
     """Why this Python may not start the lines, or None (step 1). The chain runs with it, and
-    so does each of its stages (run_case.child_command takes sys.executable), so it must be a
-    virtual environment's, and the checkout's own .venv where the checkout has one. A
-    function of its own, so that the tests replace it."""
+    so does each of its stages (run_case.child_command takes sys.executable), so it must be
+    the checkout's own .venv, and the checkout must have one (the advising session's order of
+    about 20:20 UTC, item 2). A function of its own, so that the tests replace it."""
+    own = root / OWN_VENV
+    if not own.is_dir():
+        return f"this checkout has no {OWN_VENV} folder ({own})"
     if sys.prefix == sys.base_prefix:
         return f"this Python is no virtual environment's ({sys.executable})"
-    own = root / OWN_VENV
-    if own.is_dir() and not same_path(Path(sys.prefix), own):
+    if not same_path(Path(sys.prefix), own):
         return f"this Python is not the checkout's {OWN_VENV} ({sys.executable})"
     return None
 
@@ -569,7 +665,9 @@ def commit_check(root: Path, tag: str, wanted: str | None) -> tuple[str | None, 
     must be its commit, or the commit that --head names (``wanted``, already a COMMIT_ID),
     the tag existing all the same. That commit's id must begin with ``wanted``: git reads a
     branch or a tag of that name before a commit's id, so a branch named with hexadecimal
-    digits would stand in for the commit otherwise."""
+    digits would stand in for the commit otherwise. And it must be the tag's commit or a
+    later one of its history: git merge-base --is-ancestor of the two full ids, never of the
+    typed text (the advising session's order of about 20:20 UTC, item 1)."""
     head = rev(root, ["rev-parse", "HEAD"])
     tagged = rev(root, ["rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}"])
     if head is None:
@@ -597,7 +695,15 @@ def commit_check(root: Path, tag: str, wanted: str | None) -> tuple[str | None, 
         )
     if head != named:
         return f"HEAD is {head}, not the commit that --head names ({named})", head, tagged
-    return None, head, tagged
+    after = git_exit(root, ["merge-base", "--is-ancestor", tagged, named])
+    if after == 0:
+        return None, head, tagged
+    if after == 1:
+        reason = NOT_AFTER_TAG.format(named=named, tag=tag, tagged=tagged)
+        if (git_text(root, ["rev-parse", "--is-shallow-repository"]) or "").strip() == "true":
+            reason += f"; {SHALLOW}"
+        return reason, head, tagged
+    return ANCESTRY_FAILED.format(code="none" if after is None else after), head, tagged
 
 
 # --------------------------------------------------------------------------- HYSYS and its markers
@@ -813,15 +919,18 @@ def environment(
 
 def held_names(root: Path, environ: Mapping[str, str] | None = None) -> list[str]:
     """The names of the variables of step 8 that this process holds, as the window gave them
-    and as the lines would inherit them: every S2S_ variable and each setting that config.py
-    reads without the prefix; never a value. The fact of step 7 (held_line), and through
-    to_empty the window's stop; where config.py cannot be read, the S2S_ variables alone (a
-    start has stopped before then: prepare reads config.py before the window's check)."""
+    and as the lines would inherit them: every S2S_ variable, each setting that config.py
+    reads without the prefix, and the variables of git and of Python of FOREIGN_ENV (the
+    advising session's order of about 20:20 UTC, item 3); never a value. The fact of step 7
+    (held_line), and through to_empty the window's stop; where config.py cannot be read, the
+    S2S_ variables and FOREIGN_ENV alone (a start has stopped before then: prepare reads
+    config.py before the window's check)."""
     environ = os.environ if environ is None else environ
     try:
         others = {name.upper() for name in unprefixed(setting_names(root))}
     except (OSError, SyntaxError, ValueError):
         others = set()
+    others |= set(FOREIGN_ENV)
     return sorted(name for name in environ if name.upper().startswith(ENV_PREFIX) or name.upper() in others)
 
 
@@ -881,6 +990,8 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
     printed first."""
     if not (root / RUN_CASE).is_file():
         raise Refused(f"no {RUN_CASE} in {root}: start the helper from the repository's root")
+    if not (root / ".git").is_dir():
+        raise Refused(MAIN_CHECKOUT)
     reason = python_refusal(root)
     if reason is not None:
         raise Refused(
@@ -901,7 +1012,14 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         raise Refused(f"--head is no commit id (7 to 40 hexadecimal digits): {args.head}")
     profile = profile_flags(root)
 
-    files = find_inputs(args.inputs, {role.key: getattr(args, role.key) for role in ROLES})
+    try:
+        files = find_inputs(args.inputs, {role.key: getattr(args, role.key) for role in ROLES})
+        others = other_files(args.inputs, files)
+    except OSError as error:  # the error's type only: its text may name a file of the folder
+        raise Refused(
+            f"the folder that --inputs names, or a file named on the line, cannot be listed or checked "
+            f"({type(error).__name__}): no line starts while the test's files are not known"
+        ) from None
 
     run_folder = Path("runs") / RUN_FOLDERS[args.machine].format(case=args.case, attempt=args.attempt)
     where = root / run_folder
@@ -926,7 +1044,7 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
     if standing:
         raise Refused(
             f"a HYSYS marker stands ({', '.join(str(path) for path in standing)}): no line starts while one stands "
-            "(a stop at the chain's first HYSYS stage would count as an attempt)"
+            f"(a stop at the chain's first HYSYS stage would count as an attempt); {MARKER_HAND}"
         )
     try:
         found = run_case.processes.census(process_table(run_case))
@@ -977,7 +1095,10 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
             raise Refused(reason)
         deferred.append(reason)
     if not args.print_only:
-        (root / notes).mkdir(parents=True, exist_ok=True)
+        try:
+            (root / notes).mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            raise Refused(f"the folder {notes} cannot be made ({type(error).__name__}): the chain writes its marker there") from None
     return Plan(
         lines=lines,
         run_folder=run_folder,
@@ -985,7 +1106,7 @@ def prepare(args: argparse.Namespace, root: Path) -> Plan:
         freeze_tag=run_case.FREEZE_TAG,
         inputs=absolute(args.inputs),
         files=files,
-        others=other_files(args.inputs, files),
+        others=others,
         environment=variables,
         head=head,
         tagged=tagged,
@@ -1008,21 +1129,54 @@ def role_lines(plan: Plan) -> list[str]:
     return lines
 
 
+def git_environment(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment of the helper's own git commands: this process's, without the
+    variables of OWN_GIT_DROPS (GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, in any case of
+    their letters), so that git reads the checkout at the root (its working folder)."""
+    environ = os.environ if environ is None else environ
+    return {name: value for name, value in environ.items() if name.upper() not in OWN_GIT_DROPS}
+
+
 def git_text(root: Path, args: Sequence[str]) -> str | None:
-    """The output of one git command in the checkout, or None where it fails."""
+    """The output of one git command in the checkout (with git_environment), or None where it
+    fails."""
     try:
-        done = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=60, check=False)
+        done = subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, timeout=60, check=False, env=git_environment()
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+
+
+def git_exit(root: Path, args: Sequence[str]) -> int | None:
+    """The exit code of one git command in the checkout (with git_environment), or None where
+    git cannot start or does not end within its time; it prints nothing of git's output or
+    error text (the advising session's order of about 20:20 UTC, item 1)."""
+    try:
+        done = subprocess.run(
+            ["git", *args], cwd=root, capture_output=True, timeout=60, check=False, env=git_environment()
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.returncode
+
+
+def account_held(environ: Mapping[str, str] | None = None) -> list[str]:
+    """The names of ACCOUNT_SETTINGS that this process holds, in that order; never a value,
+    and never the key's variable."""
+    environ = os.environ if environ is None else environ
+    held = {name.upper() for name in environ}
+    return [name for name in ACCOUNT_SETTINGS if name in held]
 
 
 def facts(root: Path, plan: Plan) -> list[str]:
     """The facts of step 7: the commit of HEAD and that of the freeze tag, as step 4 read them
     ("no tag" where the tag does not exist; where HEAD could not be read either, git may have
     failed, so "no tag, or not read (git)"), the number of lines of git status --porcelain,
-    and the machine's node name (held_line follows them at a start, and after the
-    environment with --print-only)."""
+    the machine's node name, and which of the model account's variables beside the key this
+    window holds (held_line follows them at a start, and after the environment with
+    --print-only)."""
     status = git_text(root, FACT_STATUS_ARGS)
     shown = None if status is None else sum(1 for line in status.splitlines() if line.strip())
     count = "not read (git)" if shown is None else f"{shown} line{'' if shown == 1 else 's'}"
@@ -1035,6 +1189,7 @@ def facts(root: Path, plan: Plan) -> list[str]:
         f"tag {plan.freeze_tag}: {tag_text}",
         f"git status --porcelain: {count}",
         f"node name of this machine (platform.node()): {platform.node() or 'not read'}",
+        ACCOUNT_HELD.format(names=", ".join(account_held()) or "none"),
     ]
 
 
@@ -1060,6 +1215,64 @@ def exit_code(code: int) -> int:
     """A line's exit code as this process returns it: a Windows code of 2**31 or more (an
     interrupted chain's 0xC000013A) as the same 32 bits, signed, as PowerShell shows it."""
     return code - 2**32 if code >= 2**31 else code
+
+
+def shown_code(code: int) -> str:
+    """A line's exit code as the helper prints it: where exit_code changes it, both forms,
+    the unsigned number and the one that PowerShell shows (the advising session's order of
+    about 20:20 UTC, item 4 (e))."""
+    signed = exit_code(code)
+    return str(code) if signed == code else f"{code} ({signed} as PowerShell shows it)"
+
+
+def search_alone(args: argparse.Namespace, plan: Plan) -> str:
+    """The helper's own command for the search alone, with this start's values (the same
+    order, item 4 (c)): the same case, folder, machine, files named on the line, account and
+    --head, with --step search and the same --attempt; for a line 1 that ended with exit 0
+    only."""
+    argv = [OWN_PYTHON, r"tools\sprint\start_test.py", "--case", args.case, "--inputs", str(plan.inputs)]
+    argv += ["--machine", args.machine]
+    for role in ROLES:
+        named = getattr(args, role.key)
+        if named is not None:
+            argv += [role.flag, str(absolute(named))]
+    if args.account is not None:
+        argv += ["--account", args.account]
+    if args.head is not None:
+        argv += ["--head", args.head]
+    return ps_line([*argv, "--step", "search", "--attempt", str(args.attempt)])
+
+
+def after_the_lines(
+    args: argparse.Namespace, plan: Plan, begun: Sequence[int], ended: Mapping[int, int], unstarted: int | None
+) -> int:
+    """What the helper prints after its lines, and its exit code (the same order, item 4).
+    Where line 1 started and did not end with exit 0: the sentence on the run folder's
+    level.json (KEY_ATTEMPT; LAST_ATTEMPT for the last attempt). Where --step both ran line 1
+    to exit 0 and line 2 did not run to its end here: the helper's command for the search
+    alone (search_alone). The exit code: 2 where a line could not be started, or where no
+    line began; with --step both and no end of line 2, line 1's code where that is not 0,
+    else 1, never 0; otherwise the code of the last line that ended."""
+    if 1 in begun and unstarted != 1 and ended.get(1) != 0:
+        if args.attempt < MAX_ATTEMPTS:
+            text = KEY_ATTEMPT.format(folder=plan.run_folder, next=args.attempt + 1)
+        else:
+            text = LAST_ATTEMPT.format(folder=plan.run_folder, most=MAX_ATTEMPTS)
+        print(f"start_test: {text}", flush=True)
+    if args.step == "both" and ended.get(1) == 0 and 2 not in ended:
+        print(
+            "start_test: line 2 did not run to its end here; for a line 1 that ended with exit 0 only, the search "
+            "alone starts with:",
+            flush=True,
+        )
+        print(search_alone(args, plan), flush=True)
+    if unstarted is not None or not begun:
+        return REFUSED
+    if args.step == "both" and 2 not in ended:
+        first = exit_code(ended[1]) if 1 in ended else 0
+        return first if first != 0 else 1
+    last = list(ended.values())
+    return exit_code(last[-1]) if last else 1
 
 
 def parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -1111,25 +1324,39 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     for line in [*role_lines(plan), *facts(root, plan), held_line(root)]:
         print(f"start_test: {line}", flush=True)
+    print(f"start_test: {ATTEMPT.format(attempt=args.attempt, most=MAX_ATTEMPTS)}", flush=True)
     steps = STEP_LINES[args.step]
-    code = REFUSED
-    for at in steps:
-        print(f"start_test: line {at}, {LINE_NAMES[at]}, starts at {utc()}:", flush=True)
-        print(ps_line(commands[at]), flush=True)
-        try:
-            code, interrupted = run_line(commands[at], root)
-        except OSError as error:
-            print(f"start_test: line {at} could not be started ({type(error).__name__}: {error})", file=sys.stderr, flush=True)
-            return REFUSED
-        print(f"start_test: line {at} ended with exit {code} at {utc()}", flush=True)
-        if interrupted:
-            print(INTERRUPTED.format(at=at), flush=True)
-        if code != 0 or interrupted:
-            if at != steps[-1]:
-                why = "a Ctrl+C came" if interrupted else f"line {at} did not end with exit 0"
-                print(f"start_test: line {steps[-1]} does not start: {why}", flush=True)
-            break
-    return exit_code(code)
+    begun: list[int] = []
+    ended: dict[int, int] = {}
+    unstarted: int | None = None
+    try:
+        for at in steps:
+            print(f"start_test: line {at}, {LINE_NAMES[at]}, starts at {utc()}:", flush=True)
+            print(ps_line(commands[at]), flush=True)
+            begun.append(at)
+            try:
+                code, interrupted = run_line(commands[at], root)
+            except OSError as error:
+                print(f"start_test: line {at} could not be started ({type(error).__name__}: {error})", file=sys.stderr, flush=True)
+                unstarted = at
+                break
+            ended[at] = code
+            print(f"start_test: line {at} ended with exit {shown_code(code)} at {utc()}", flush=True)
+            if interrupted:
+                print(INTERRUPTED.format(at=at), flush=True)
+            if code != 0 or interrupted:
+                if at != steps[-1]:
+                    why = "a Ctrl+C came" if interrupted else f"line {at} did not end with exit 0"
+                    print(f"start_test: line {steps[-1]} does not start: {why}", flush=True)
+                break
+    except KeyboardInterrupt:
+        done = "; ".join(f"line {at} ended with exit {shown_code(code)}" for at, code in ended.items())
+        print(
+            f"start_test: a Ctrl+C came outside the wait for a line's end: {done or 'no line ended'}; no further line "
+            "starts",
+            flush=True,
+        )
+    return after_the_lines(args, plan, begun, ended, unstarted)
 
 
 if __name__ == "__main__":
