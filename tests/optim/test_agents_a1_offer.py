@@ -102,7 +102,7 @@ def test_a_slot_on_an_edge_is_not_offered_and_an_answer_without_it_passes(tmp_pa
     slots = {s.id: s for s in all_slots(inputs)}
     result, fake, log_dir = propose(inputs, tmp_path, answer_without(inputs, vid))
     assert result.outcome.source == "llm" and result.outcome.tries == 1, result.outcome.errors
-    # not in the candidate list: not among the schema's ids, in the prompt or in a1_input.json
+    # not in the candidate list: not among the schema's ids, in the prompt or among a1_input.json's variables
     schema = fake.calls[0]["json_schema"]
     assert sorted(enum_of(schema)) == sorted(i for i, s in slots.items() if not s.structural and i != vid)
     assert vid not in fake.calls[0]["user_prompt"]

@@ -18,10 +18,14 @@ closed menu (amendment 6, decision 11).
   shown and whose answers the check reads. A slot whose base value lies on the edge of the
   range that the check enforces for its kind, or beyond it, is left out: no bounds can
   contain its base value strictly and pass the check, so no try could repair a choice of it.
-  Such a slot is not in ``a1_input.json``, the prompt, the schema's ids, the retrieval's
-  queries or the file built from the answer, so the search leaves its base value as the base
+  Such a slot is not among ``a1_input.json``'s ``variables``, nor in the prompt, the schema's
+  ids, the retrieval's queries or the file built from the answer, so the search leaves its base
+  value as the base
   case has it; ``A1Result.not_offered`` names it with the reason (:func:`not_offered_reason`,
   the check's own rule). A base whose every candidate is left out is ``A1InputError``.
+  ``a1_input.json`` names each slot left out under the key ``not_offered`` (amendment 164,
+  164.4, item 2), only when one is: its id, equipment, quantity, unit, base value and reason.
+  The prompt is not built from that key.
 - **What A1 reads** of the base folder (``STRUCTURE.md`` 4.8): ``plain_base.json``,
   ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` and its
   ``columns`` (D0's stage count of the column, a held structural entry; on a bench base
@@ -39,7 +43,8 @@ closed menu (amendment 6, decision 11).
   free text), the objectives, the handbook rows that fit each slot, and any user
   answers. Never a key ``lower``, ``upper``, ``class``, ``confidence`` or
   ``justification``, and no prose of the skeleton (a handle's ``written_as``, notes,
-  statuses, sources), which may hold numbers. No drawing, no image.
+  statuses, sources), which may hold numbers. No drawing, no image. The key ``not_offered``
+  and, when on, the two card keys are records only: no prompt reads them.
 - **The answer**, per variable: ``keep``, ``lower``, ``upper``, ``class`` (``heuristic``
   or ``guess``, never ``hard``), ``handbook_row``, ``justification``, ``confidence``,
   ``opposed_by``; per structural entry whole-number ``lower`` and ``upper``.
@@ -200,6 +205,10 @@ NOT_OFFERED_REASON = (
     "its base value"
 )
 """Why the candidate list leaves a slot out (amendment 159, 159.2, item 1 (a); :func:`not_offered_reason`)."""
+NOT_OFFERED_KEY = "not_offered"
+"""The key of ``a1_input.json`` that names each slot left out of the candidate list, written only
+when one is (amendment 164, 164.4, item 2; :func:`not_offered_entries`). The prompt is not built
+from it."""
 LEAVE_OUT_LINE = (
     "{id}: leaving {id} out of the search is allowed: answer it with keep false, and it stays at "
     "its base value; its bounds must still contain the base value strictly and pass the other checks"
@@ -1025,6 +1034,27 @@ def candidate_list(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
     return offered, left_out
 
 
+def not_offered_entries(slots: Sequence[Slot]) -> list[dict[str, Any]]:
+    """The entries of :data:`NOT_OFFERED_KEY`: for each slot that the candidate list leaves out
+    (:func:`not_offered_reason`), in the slots' order, its ``id``, ``equipment``, ``quantity``,
+    ``unit``, ``base_value`` and ``reason`` (amendment 164, 164.4, item 2)."""
+    entries: list[dict[str, Any]] = []
+    for slot in slots:
+        reason = not_offered_reason(slot)
+        if reason is not None:
+            entries.append(
+                {
+                    "id": slot.id,
+                    "equipment": slot.equipment,
+                    "quantity": slot.quantity,
+                    "unit": slot.unit,
+                    "base_value": slot.base_value,
+                    "reason": reason,
+                }
+            )
+    return entries
+
+
 NO_ANSWER = "no answer for "
 """The start of the check's problem that lists the variables with no answer."""
 
@@ -1373,6 +1403,9 @@ def propose(
     if input_path.exists():
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
     data = build_input(inputs, offered, rows, answers)
+    left_out = not_offered_entries(slots)
+    if left_out:  # a record of the slots left out; no prompt reads it (164.4, item 2)
+        data[NOT_OFFERED_KEY] = left_out
     for forbidden in DROPPED_FROM_SKELETON:  # before any retrieval: a refused input asks none
         if _has_key(data, forbidden):
             raise A1InputError(f"the prompt input holds the key {forbidden!r}")
@@ -1445,6 +1478,7 @@ __all__ = [
     "INPUT_FILE",
     "LEAVE_OUT_LINE",
     "LEAVE_OUT_RULE",
+    "NOT_OFFERED_KEY",
     "NOT_OFFERED_REASON",
     "REGISTRY_USE",
     "SYSTEM_PROMPT",
@@ -1461,6 +1495,7 @@ __all__ = [
     "leave_out_lines",
     "load_base_inputs",
     "load_handbook",
+    "not_offered_entries",
     "not_offered_reason",
     "offered_slots",
     "operations_of",
