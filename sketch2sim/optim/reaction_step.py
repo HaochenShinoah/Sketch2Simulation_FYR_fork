@@ -81,14 +81,14 @@ With the caller's ``loop_guard`` (X1 of the panel's page of 4 Dec, as amended in
 amendment 115, 115.4, and the advising session's word of 16:58 UTC on 4 Dec), mode
 ``closed_loop`` judges the loop after each trial's release (``block.loop_state()``): a
 trial that reads it not whole enters no test, the bed's last whole length inside its limit
-(else its last whole length), other than the length whose write fell, is written back,
-and the bed ends ``loop_bound`` (the loop whole again: the bed stands there, not met, and
-writes nothing more in the call) or ``loop_fell`` (not whole: nothing more is written for
-any bed, and no bed is met). With the caller's ``previous`` (X3), a bed that reads as the
-last call of its part left it, met short of its band, is met so again with no write
-(``held_short``); with its ``move_ceiling_doublings`` (X2), no step of a bed's search, nor
-of its walk back to the length it keeps, is longer than the ceiling given. Each of the three
-acts on its own.
+(else its last whole length), other than the length whose write fell, or, where none is
+left, the length of the trial before the one that fell, is written back, and the bed ends
+``loop_bound`` (the loop whole again: the bed stands there, not met, and writes nothing more
+in the call) or ``loop_fell`` (not whole: nothing more is written for any bed, and no bed is
+met). With the caller's ``previous`` (X3), a bed that reads as the last call of its part
+left it, met short of its band, is met so again with no write (``held_short``); with its
+``move_ceiling_doublings`` (X2), no step of a bed's search, nor of its walk back to the
+length it keeps, is longer than the ceiling given. Each of the three acts on its own.
 
 The step holds no write of its own: every COM call goes through the door's block,
 ``block.call(label, fn, record)``, with the registry id of the member as its label, and
@@ -360,10 +360,10 @@ short length within 2**-H doublings of it (:data:`PAST_LIMIT_BOUND`); and
 ``converted_at_start``: the start read shows every base component converted, and nothing is written
 (:data:`CONVERTED_AT_START`). With the guard on a whole loop, ``loop_bound`` and ``loop_fell``: a trial read the loop
 not whole, and the write of the bed's last whole length inside its limit (else its last whole length), other than the
-length whose write fell, made it whole again or did not (:data:`LOOP_BOUND`, :data:`LOOP_FELL`), also for a bed read
-with no write after such an end earlier in the call (its own search's, or
-the fall of the loop); and, with the caller's ``previous``, ``held_short``: the bed reads as the last call left it,
-met short of its band, and nothing is written (:data:`HELD_SHORT`)."""
+length whose write fell, or, where none is left, the length of the trial before the one that fell, made it whole again
+or did not (:data:`LOOP_BOUND`, :data:`LOOP_FELL`), also for a bed read with no write after such an end earlier in the
+call (its own search's, or the fall of the loop); and, with the caller's ``previous``, ``held_short``: the bed reads as
+the last call left it, met short of its band, and nothing is written (:data:`HELD_SHORT`)."""
 LAW_MEMBERS = (
     "ReactantStoichCoefValue",
     "ComponentForwardOrderValue",
@@ -2174,15 +2174,15 @@ def _size(io: _Steps, bed: Bed, laws, order, density, geom, target: Limit | None
     trial's own release are judged (:func:`_loop_whole`, against the number of the trial's own hold; ``loop_whole`` on
     the trial's row). A trial that reads the loop not whole ends the search at once and enters none of the tests
     above; the bed's last whole length inside its limit (the limit itself, not the band), else its last whole length,
-    other than the length whose write fell, is written back and the loop judged again: whole, :data:`LOOP_BOUND`, else
-    :data:`LOOP_FELL`, and the bed is not met either way. The write of the kept length after a search is guarded so
-    too. After a fall the bed's ceiling becomes half of the smaller of the move that fell and ``ceiling`` (else one
-    doubling), never below ``floor`` (2**-H; the word of 19:40 UTC on 4 Dec, item 2). The result then adds
-    :data:`GUARD_FIELDS`. With ``no_write`` (:data:`LOOP_BOUND`: the bed's search ended so earlier in the call;
-    :data:`LOOP_FELL`: the loop fell earlier in the call), the bed is read and held, with no write, and that is its
-    ``search_end``. With or without ``guard``, ``ceiling`` (the caller's
-    :data:`CEILING_KEY` for this bed) bounds each step of the search (:func:`_search`) and of the walk to the kept
-    length (``keep``; ``walk`` in the result, given ``ceiling`` alone), and with ``previous`` (the
+    other than the length whose write fell, or, where none is left, the length of the trial before the one that fell, is
+    written back and the loop judged again: whole, :data:`LOOP_BOUND`, else :data:`LOOP_FELL`, and the bed is not met
+    either way. The write of the kept length after a search is guarded so too. After a fall the bed's ceiling becomes
+    half of the smaller of the move that fell and ``ceiling`` (else one doubling), never below ``floor`` (2**-H; the
+    word of 19:40 UTC on 4 Dec, item 2). The result then adds :data:`GUARD_FIELDS`. With ``no_write``
+    (:data:`LOOP_BOUND`: the bed's search ended so earlier in the call; :data:`LOOP_FELL`: the loop fell earlier in the
+    call), the bed is read and held, with no write, and that is its ``search_end``. With or without ``guard``,
+    ``ceiling`` (the caller's :data:`CEILING_KEY` for this bed) bounds each step of the search (:func:`_search`) and of
+    the walk to the kept length (``keep``; ``walk`` in the result, given ``ceiling`` alone), and with ``previous`` (the
     caller's :data:`PREVIOUS_KEY` for this bed; X3) a bed whose start read holds it as that call left it, met short of
     its band, is met so again with no write (:data:`HELD_SHORT`, :func:`_held`)."""
     if full is None:
