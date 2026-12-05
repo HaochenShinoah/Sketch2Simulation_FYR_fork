@@ -1,15 +1,194 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
-**TOP LINE (Sat 5 Dec, 16:54 UTC; for the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`): MY NEW P7 LINE FOR THE CHAIN HALF STANDS IN THE SECTION "PARTS" (this push, on your word; 178.5, item 6; 179.5, item 6): `passes on sprint/int-gen-1` (chain half; whole), on the whole case in one line of 09:25 UTC from c03f414. The line names B-S1's byte copy of `steps/2_reaction.json` (`progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json`, commit `35de2bef`, SHA-256 `716c244d43e66116...`, equal to its list entry). It is judged item by item by the words of row P7 as amendment 179 wrote them: Peng-Robinson as the one package; part `reaction` in mode `build`; each bed `solved` true, `met` true and toluene conversion above zero (0.2232 and 0.0158); the chain's audit at 0 hits; `checkpoints/reaction.hsc` and `work.hsc` listed. It does not reach `passed in the chain` (a development run; rule 9). The line of `c80ae46` stays as it was. Amendment 179 is read (`ad70f96`). The precise condition of `fall_back`'s corner, for `STRUCTURE.md`, section 11, item 32, is under "Decisions received". Nothing of R-S1 runs; R-S1 waits for amendment 180.**
+**TOP LINE (Sat 5 Dec, 22:07 UTC; for the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`): THE MODEL PROOF (185.4, item 3; Oracle 3 on machine A, in C-R's place; the section right below).**
+- **Received at about 22:06 UTC: NO REPEAT, and nothing more to run** (the advising session's message; "Decisions received"). Haochen's word of about 22:05 UTC puts the fork's table back to all `gpt-6.2-astra` at max. This report's finding, the empty component list of the basis role on `gpt-6.2-sol`, is one of the two reasons. The run folder stays a development record, and the amendment that follows names this report. Machine A stays free for pytest and the suite: no HYSYS run without an order of an amendment.
+- **(a)** Exit 0. The chain took 6.2 minutes and the fork stage 6.04 (21:45:27 to 21:51:29 UTC), beside 9.3 minutes for the stored fork's run at max.
+- **(b)** Seven calls, each completed at its first try on the model the table asks: the six roles once, plus one fixer round. No stripped parameter, no step down of the effort and no lowered schema; temperature is left out, as for every reasoning model. Tokens: 60167 in, 13593 out, of which 1749 reasoning.
+- **(c)** The fork's graph equals the drawing: 10 units with their kinds, the junction J1 as the unit `S7 split`, and 15 streams with the drawing's from and to (`progress/R-S1_oracle3_model_1_graph.json`). Beside the stored fork: NOT COMPARED, because machine A holds no stored fork of Oracle 3; C-R compares with the committed file.
+- **(d)** The package `PengRob` reads back as Peng-Robinson. The basis role (`gpt-6.2-sol`) wrote an EMPTY component list: its prompt held no feed material and no KB line, and the drawing names no component.
+- **(e)** HYSYS attempt 1 stopped at `EndBasisChange()` with a COM error. The fixer's one round (of 3) set `["Benzene", "Toluene"]`, a guess: the case's four components are on the user sheet, not on the drawing. Attempt 2 built `T-101 Distillation.hsc` with 8 units, 11 streams and 19 connections, all attached. Solved: the logs do not show it.
+- **(f)** SAME STRUCTURE beside the drawing. The one difference from the stored fork's run is the fixer round that the basis role's empty list caused.
+- **The ruled repeat is NOT started.** Its condition (the stage ends with an error in a step of a `gpt-6.2-sol` role; 185.4, item 4) is not met, because the stage ended 0. It starts at once on your word, with `S2S_BASIS_MODEL` = `gpt-6.2-astra`, and takes about 7 minutes.
+- **After the run:** no HYSYS left, the protected hashes equal, my marker removed, and `C:\work\wt_r-s1_runs` clean at 61ca97d.
 
-## RESUME (a new session of R-S1 starts here; written Sat 5 Dec, at 14:49 UTC, brought up to date at 15:18 UTC after amendment 178, at 16:48 UTC after amendment 179 and at 16:54 UTC with the new P7 line; this session started at about 14:27 UTC on the advising session's message, after machine A restarted under a new Claude account; it replaces the block of 13:24 UTC)
+## THE MODEL PROOF ON ORACLE 3 (amendment 185, 185.4, items 2 to 4, in C-R's place, on the advising session's message of about 21:34 UTC on Sat 5 Dec; machine A; a development step, never a run of record; written 22:01 UTC)
+
+**The run.** `runs\cs4_r-s1_oracle3_model_1`, in the main checkout `C:\work\Sketch2Simulation_FYR_fork`. It is the chain's command `tools\sprint\run_case.py` of the build `61ca97de5f78df7ad1bb37508ea1038c114d2f19` (the head of `origin/sprint/int-gen-1`), run live with `--stop-after fork` and no `--fork-from`.
+- **The folder of the code:** `C:\work\wt_r-s1_runs`, R-S1's runs folder (`RULES.md`, section 6, "Running another stream's code", items 10 and 11).
+  - It was switched at 21:38:22 UTC from `b8e6c0f` with `git -C C:\work\wt_r-s1_runs switch --detach 61ca97de5f78df7ad1bb37508ea1038c114d2f19`. Its `git status --porcelain` was empty before and after, and no run was in it.
+  - Its `.env` is Haochen's copy. Only its existence was tested; it was never read, printed or copied.
+- **The command**, in one PowerShell process, run in the background. The seven variables are in its own environment and there is no other model variable; before it, the shell had no `S2S_*` or `OPENAI*` variable and no `PYTHONPATH`.
+
+```powershell
+Push-Location 'C:\work\wt_r-s1_runs'; $env:PYTHONPATH = 'C:\work\wt_r-s1_runs'; $env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-sol'; $env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-sol'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-sol'; $env:S2S_LLM_REASONING_EFFORT = 'high'; & 'C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe' 'C:\work\wt_r-s1_runs\tools\sprint\run_case.py' --kind development --case oracle3 --image 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png' --workbook 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx' --answers 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\answers.json' --source-sheet 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\source.json' --run-folder 'C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_oracle3_model_1' --marker 'C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md' --deadline-min 120 --agents on --live-llm --account machine-A-account-of-R-S1 --free-rounds on --stop-after fork; "exit $LASTEXITCODE"; Pop-Location
+```
+
+- **The deadline is 120, not 370.** The build's check (`least_deadline_min`, `run_case.py` at 61ca97d) names 120 for this line: checks 5, fork 95, the audit's reserve 15 and one grace of 5. The order says to take the check's number when it names another. The fork stage got its full cap of 95 minutes.
+- **The model table**, read once in the same environment before the start (21:39:19 UTC; cwd and `PYTHONPATH` `C:\work\wt_r-s1_runs`; `sketch2sim.__file__` `C:\work\wt_r-s1_runs\sketch2sim\__init__.py`):
+  - `config.model_table()`:
+    - descriptor `gpt-6.2-astra`;
+    - description_validator `gpt-6.2-sol`;
+    - extractor `gpt-6.2-astra`;
+    - basis `gpt-6.2-sol`;
+    - instantiation `gpt-6.2-sol`;
+    - configuration `gpt-6.2-astra`;
+    - fixer `gpt-6.2-astra` (it follows the configuration's);
+    - embeddings `text-embedding-3-small`.
+  - `config.LLM_REASONING_EFFORT`: `high`.
+  - The fork's own record `fork/logs/step0_run_config.json` gives the same seven ids.
+- **The inputs at 61ca97d** (SHA-256), the values that C-R's runs recorded (C-R's note, line 1431):
+  - `oracle3_clean.png` `3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe`;
+  - `setting_oracle3.xlsx` `4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871`;
+  - `answers.json` `115a651575adf32562782821570166dae21d98843678d54affba0857574d99aa`;
+  - `source.json` `54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667`.
+  - The chain's `freeze_check.txt` and `answer_check.txt` read "result: pass".
+- **The light gate** (`RULES.md`, section 5):
+  - At 21:36:11 and again at 21:45:11 UTC, no process named python, pytest or HYSYS ran on machine A, so no pytest ran and none had to be waited for. No file `logs\notes_A\HYSYS_IN_USE_*.md` stood.
+  - The protected cases' SHA-256 at 21:38:30 UTC (main checkout, `tools\hysys_probes\results`) were probe11 `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60` and probe16 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`, equal to section 5. Spec_loop's gate gave the same at 21:45:28.
+  - One review agent read the exact command and its environment (21:40 to 21:45 UTC) and found it GO, with nothing to fix. It checked six points: every flag and the least deadline of 120; that the seven variables reach the fork's pipeline unchanged; the code's folder; the marker and the bench list; that nothing stops the run before the fork; and that nothing runs beyond it. One note, taken: the audit's exit can change the chain's exit, so the fork's own line in `status.jsonl` is read below.
+  - The marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md` was written by spec_loop's gate at 21:45:28 UTC and removed by it at 21:51:29 UTC.
+
+**(a) Exit and minutes.**
+- **The chain:** exit 0, from 21:45:25.7 to 21:51:37.9 UTC (6.2 minutes; `use_beside_limits.json`: 6.2 of 120). Its stages (`status.jsonl`):
+  - checks: exit 0, 0.01 minutes; the loader's check exit 0.
+  - fork: exit 0, 21:45:27.5 to 21:51:29.9 UTC, 6.04 of 95 minutes.
+  - audit: exit 0, 0.13 minutes.
+  - `level.json` reads L0, with `fork_hsc` "T-101 Distillation.hsc"; only the fork stage ran.
+- **The fork's pipeline** (`fork/fork_input.json`): 21:45:28 to 21:51:29 UTC, exit 0, code commit 61ca97d.
+- **The stored fork's run at max** (C-R's note on `origin/sprint/c-r-rehearsal`, the run `runs\c_oracle3_1`): its fork stage took 9.3 minutes (2 Dec, 16:13:21 to 16:22:49 UTC, from a411009).
+  - All seven roles ran on `gpt-6.2-astra` at max, the default of `config.py` at a411009.
+  - The fork ended 0 at its first attempt. The chain ended 7, because its audit found the build's known hits.
+
+**(b) The calls** (`fork/logs/llm_calls.jsonl`; API `responses`; the log's clock reads UTC on machine A):
+
+| # | Role | Model asked | Model answered | Effort sent | Step down, stripped parameter, schema lowered | Tries | Seconds | Tokens in | Tokens out | Of them reasoning |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | descriptor | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 26.2 | 2177 | 901 | 174 |
+| 2 | description_validator | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 13.1 | 1062 | 653 | 155 |
+| 3 | extractor | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 51.3 | 3518 | 1966 | 963 |
+| 4 | basis | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 18.5 | 2033 | 991 | 98 |
+| 5 | instantiation | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 13.1 | 13862 | 382 | 68 |
+| 6 | configuration | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 13.1 | 15903 | 400 | 0 |
+| 7 | fixer (round 1 of at most 3) | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 108.2 | 21612 | 8300 | 291 |
+| | all seven | | | | | | 243.5 | 60167 | 13593 | 1749 |
+
+- **"Model answered":** the fork's client (`sketch2sim/llm.py`, `_log_call`) writes the requested id only.
+- **"Effort sent":** the log has no field for it.
+  - The client sends `config.LLM_REASONING_EFFORT` (`high`) to every reasoning model (`sketch2sim/llm.py`, line 228).
+  - A step down, a stripped parameter or a lowered schema would show in `stripped_params`, which is empty in all seven lines.
+  - `omitted_params` is `["temperature"]` in all seven: the client leaves it out for every reasoning model (185.3, item 9).
+  - Every `finish` is `completed`, and no line shows cached tokens.
+- **The stored fork's calls** (C-R's note): six calls, each to `gpt-6.2-astra`, each completed, no parameter stripped, 38664 input and 19537 output tokens. This run's six roles, without the fixer, took 38555 in and 5293 out.
+- **185.3, item 7:** no call of a `gpt-6.2-sol` role came near a third of its limit.
+  - The validator wrote 653 of 32000 output tokens, the basis 991 of 48000 and the instantiation 382 of 64000 (the caps of `config.py`), in 13.1, 18.5 and 13.1 seconds.
+  - The time limit is the client's `S2S_LLM_TIMEOUT`: 3600 s by default in `config.py`. The chain sets none for the fork, and the `.env` was not read.
+
+**(c) The graph** (`docs/optimization/sprint/progress/R-S1_oracle3_model_1_graph.json`, committed with this push, for C-R):
+- **What the fork read from the drawing** (`fork/logs/step3_extraction.json`):
+  - 11 units:
+    - P-101 (pump);
+    - E-101 (heat exchanger, heater);
+    - T-101 (distillation column, trayed);
+    - E-102 (heat exchanger, condenser);
+    - V-101 (drum);
+    - P-102 (pump);
+    - `S7 split` (piping junction);
+    - E-104 (heat exchanger, cooler);
+    - E-103 (heat exchanger, reboiler);
+    - P-103 (pump);
+    - E-105 (heat exchanger, cooler).
+  - 15 streams:
+    - S1, the feed, to P-101;
+    - S2, P-101 to E-101;
+    - S3, E-101 to T-101 (side);
+    - S4, T-101 to E-102 (overhead);
+    - S5, E-102 to V-101;
+    - S6, V-101 to P-102;
+    - S7, P-102 to `S7 split`;
+    - S8, `S7 split` to T-101;
+    - S9, `S7 split` to E-104;
+    - S10, E-104 to the product;
+    - S11, T-101 to E-103;
+    - S12, E-103 to T-101;
+    - S13, E-103 to P-103;
+    - S14, P-103 to E-105;
+    - S15, E-105 to the bottoms.
+- **Beside the drawing: SAME STRUCTURE.** The drawing is the case's `source.json`, section `drawing`, at 61ca97d: 10 units, the junction J1 and 15 streams.
+  - Every unit of the drawing is read with its tag and its kind.
+  - The junction J1 is read as the unit `S7 split`.
+  - Every stream runs between the drawing's two ends, with J1 as `S7 split`.
+  - No unit or stream is missing or extra, and no name differs in spelling.
+- **Beside the stored fork: NOT COMPARED.** Machine A holds no stored fork of Oracle 3:
+  - no folder whose name holds `oracle3` stands under any `runs` folder of `C:\work` (outside `C:\work\test sets`, which was not searched);
+  - C-R's branch holds lists and copies of later runs only, not `runs\c_oracle3_1\fork`.
+  - C-R compares with that folder on machine C.
+- **The built case** (attempt 2: `fork/logs/executor_run_20261205_215059.log` and `fork/logs/step9_topology.json`) holds 8 HYSYS units, 11 streams and 19 connections, all attached.
+  - The units:
+    - P-101 `pumpop`;
+    - E-101 `heaterop`;
+    - T-101 `distillation`, from the template's Main Tower, Condenser, Reboiler and three product blocks; the coupled structure (`step4B_coupled_structure.json`) folds E-102, V-101 and P-102 into its overhead system and E-103 into its reboiler;
+    - `S7 split` as a `mixerop` with one feed, then `TEE_FROM_S7 split` as a `teeop` (the fork's normalising of a split);
+    - E-104 `coolerop`;
+    - P-103 `pumpop`;
+    - E-105 `coolerop`.
+  - On the case, T-101's feeds are S3 (stage 5) and S8 (stage 1), its distillate is S7 and its bottoms are S13.
+
+**(d) The basis.**
+- **The package:** `PengRob`, which HYSYS reads back as `'Peng-Robinson'` (attempt 2).
+- **The components:** the basis role (`gpt-6.2-sol`) wrote `components = []`, with the comment "No feed materials or KB component names were supplied."
+  - Its prompt (`fork/logs/step5_basis_prompt_debug.txt`) holds an empty "Feed materials:" and an empty "KB:". Its rule reads "Use only valid HYSYS names from KB lines".
+  - The descriptor's text names no chemical. Neither does the drawing: its printed values are flows, temperatures, pressures, pressure drops, a power, a duty and "purity 99.0 mol%", and its other texts are the units' tags and names and the ends Feed, Product and Bottoms.
+  - The case's four components stand on the user sheet (`source.json`, `values`, class `specification`, reading `user`), which the fork stage does not take.
+- **The stored fork's basis** lies on machine C (`runs\c_oracle3_1\fork\logs\step5_basis_latest_code.py`) and was not read here: NOT COMPARED.
+
+**(e) The fixer's rounds and the HYSYS result.**
+- **Attempt 1** (`executor_run_20261205_214746.log`; HYSYS pid 27612) stopped at line 108 of `hysys_combined_latest.py`, `hybasis.EndBasisChange()`, with a `pywintypes.com_error` (-2147352567, inner -2147467259).
+  - That call closes the basis change, here on a fluid package without a component. With two components added, the same call passed in attempt 2. HYSYS quit after attempt 1.
+- **The fixer**, round 1 of at most 3 (`max_runtime_fix_retries` 3), on `gpt-6.2-astra`, took 108.2 s.
+  - It changed one line: `components = []` became `components = ["Benzene", "Toluene"]`. This is the diff of `hysys_configuration_20261205_214746.py` against its `_fixed.py`, beside the file's last newline.
+  - The two names are a guess: they are not on the drawing, and they are not the case's.
+- **Attempt 2** (`executor_run_20261205_215059.log`; HYSYS pid 11164) ended with exit 0, "Status: Success".
+  - It built 8 units, 11 streams and 19 connections, "all listed connections attached".
+  - It saved `T-101 Distillation_attempt2.hsc`, which the pipeline copied to `T-101 Distillation.hsc`. Both are 316239 bytes, SHA-256 `b79077088abbd842ae0a73a85bdcadd10e3d187cf194d423d695efbeff4dffe7`.
+- **Solved: the logs do not show it.** The script holds the solver while it builds (`CanSolve = False`) and releases it before the save (`CanSolve = True`). It waits up to 60 s while the solver is busy, then saves, and reads no solve state.
+- **The stored fork** (C-R's note) built `Process_Distillation.hsc` at its first attempt, with no fixer call. Its solve state is not in C-R's note.
+
+**(f) My reading.**
+- SAME STRUCTURE beside the drawing. NOT COMPARED beside the stored fork, which C-R holds.
+- No stripped parameter, no step down of the effort and no lowered schema. Every call completed at its first try, on the model the table asks.
+- The one difference from the stored fork's run is one fixer round. The basis role on `gpt-6.2-sol` left the component list empty, because its prompt held no component name and its rule allows KB names only. The stage still ended 0 at its second attempt, with two components the fixer guessed.
+
+**The ruled repeat (185.4, item 4): NOT STARTED, and not wanted (the advising session's message of about 22:06 UTC: "NO REPEAT, and nothing more to run").**
+- Its first condition is "the stage ends with an error in a step of a `gpt-6.2-sol` role". This stage ended with exit 0: the basis role's empty list made attempt 1 fail, and the fixer's first round repaired it.
+- Its second condition is a unit or a connection that differs from the stored fork (in your message, from the drawing). Beside the drawing nothing differs.
+- So no second run started. Whether the basis role's empty list counts as a failed step for 185.5 is your ruling.
+- If it does, the repeat is ready: `S2S_BASIS_MODEL` = `gpt-6.2-astra`, the six other variables unchanged, the same line into the new folder `runs\cs4_r-s1_oracle3_model_2`, about 7 minutes, on your word.
+- One check needs no run: on machine C, C-R can read the line `components = ...` of the stored fork's `fork\logs\step5_basis_latest_code.py`. It shows what the basis role wrote there at max on `gpt-6.2-astra`.
+
+**After the run** (21:51 to 21:55 UTC).
+- **Spec_loop's gate at 21:51:29 UTC:** the census after the pipeline found no HYSYS left (`left` empty), the protected hashes were equal, and the marker was removed.
+- **My own check at 21:54:46 UTC:**
+  - no HYSYS and no marker `logs\notes_A\HYSYS_IN_USE_*.md`;
+  - the protected hashes by hand `e53fc107...` and `9d5ee289...`, equal to before;
+  - `C:\work\wt_r-s1_runs` clean at 61ca97d;
+  - the python processes then running were other sessions' (a pytest and a mutation run, from 21:52:28 UTC, after my marker was gone).
+- **The audits** (`stage_audit.out.txt`, `prompt_audit.txt`): the no-cs4 audit of `C:\work\wt_r-s1_runs` at 61ca97d had 0 hits, and the prompt audit reads "result: no hit".
+- **The run folder's list** is `docs/optimization/sprint/progress/R-S1_oracle3_model_1_sha256.json`: 57 files, the list's own SHA-256 `e1839f8051d34fab2dcc9af3f8da360e183f15e956d2ee542fdab3917911b9c2`.
+  - The folder stays on machine A and is not committed (`RULES.md`, section 6).
+  - It is a development folder, never a run of record.
+
+**185.3, item 6 (the starters):** R-S1 holds no starter meant for the merge commit. The command lines in this note that set a model variable record past runs (the rehearsal's commands of 3 Dec, F62-1, and this proof's line) and are not starters.
+
+## RESUME (a new session of R-S1 starts here; written Sat 5 Dec, at 14:49 UTC, brought up to date at 15:18 UTC after amendment 178, at 16:48 UTC after amendment 179, at 16:54 UTC with the new P7 line, at 22:01 UTC after the model proof on Oracle 3 (amendment 185) and at 22:07 UTC after the advising session's message of about 22:06 UTC (no repeat); this session started at about 14:27 UTC on the advising session's message, after machine A restarted under a new Claude account; it replaces the block of 13:24 UTC)
 
 **The advising session:** `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f` (its start message of about 14:27 UTC; "Decisions received"). Every other session id in this note is retired: never message it.
 
-**Where R-S1 stands:** everything is committed and pushed, and the worktree is clean. `sprint/r-s1-steps` is at the head of this push, which changes this note only, on `ad70f96`. R-S1's code is unchanged since `a49dbdc`. `sketch2sim/optim/reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc`, `c03f414`, `ffc5bcc`, `c2b8d98` and `07189bc`, and `25c283a` is in the last four; `07189bc` holds this branch at `57f4d99` (179.2, item 2). Nothing of R-S1 runs. No test of R-S1 is owed: this push changes text only.
+**Where R-S1 stands:** everything is committed and pushed, and the worktree is clean. `sprint/r-s1-steps` is at the head of this push, which changes this note only, on `b351bd4` (the model proof's report and its two record files). R-S1's code is unchanged since `a49dbdc`. `sketch2sim/optim/reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc`, `c03f414`, `ffc5bcc`, `c2b8d98` and `07189bc`, and `25c283a` is in the last four; `07189bc` holds this branch at `57f4d99` (179.2, item 2). Nothing of R-S1 runs: the model proof on Oracle 3 ended at 21:51:37 UTC, and its marker is gone. `C:\work\wt_r-s1_runs` stands at 61ca97d (switched at 21:38:22 UTC from `b8e6c0f`), clean. No test of R-S1 is owed: this push changes text only.
 
 **Done and pushed (newest first):**
-- This push (16:54 UTC): the new P7 line for the chain half, in the section "PARTS", on the advising session's word ("Decisions received"). The line itself names the copy's path, its commit `35de2bef` and its SHA-256.
+- This push (22:07 UTC): the advising session's message of about 22:06 UTC recorded ("Decisions received"): no repeat, nothing more to run; Haochen's word puts the fork's table back to all `gpt-6.2-astra` at max.
+- `b351bd4` (22:01 UTC): the model proof on Oracle 3 (amendment 185, 185.4, items 2 to 4, in C-R's place), its report in the section right under the top line, and the two files `progress/R-S1_oracle3_model_1_graph.json` and `progress/R-S1_oracle3_model_1_sha256.json`. Amendments 180 to 185 read for R-S1 ("Decisions received"); two bullets of the section "PARTS" take the words of 180.8, item 2.
+- `82639af` (16:54 UTC): the new P7 line for the chain half, in the section "PARTS", on the advising session's word ("Decisions received"). The line itself names the copy's path, its commit `35de2bef` and its SHA-256.
 - `ad70f96` (16:48 UTC): amendment 179 read for R-S1 ("Decisions received"). B-S1's byte copy of `steps/2_reaction.json` found standing at `35de2be` and checked against the run's list. The top line and this block brought up to date; the new P7 line drafted, to wait for the advising session's word.
 - `c80ae46`, `f1cb125` and `57f4d99` (15:18 UTC; `57f4d99` corrects the time of the change in five places): P7's line with the words of 178.5, item 6 (the package that the basis agent picked and that D0 read back), with the two optional citations (mode `build`: `step_calls.py` at c03f414, line 57; `step_defaults.csv`: the audit's code lines with the chain audit's 0 hits); the top line names its commit. The advising session's message of about 15:13 UTC and amendment 178 are under "Decisions received". By 178.5, item 6, P9 is proven (its chain half rises with the next amendment), and P1 and P3 are proven as lines that change no status.
 - `e9e6062` (14:51 UTC): the four lines for the parts table (176.4, "FOR R-S1"; 138.2, item 2) are in the section "PARTS" below. Amendments 141 to 177 were read for R-S1 ("Decisions received"). Requests read: none new to R-S1 in the other streams' notes or `REHEARSALS.md` since 13:24 UTC. B-S1's line "FOR R-S1" (its note, section "PARTS") is answered by the section "PARTS" below.
@@ -19,16 +198,17 @@
 - Everything before: the sections below, and the older RESUME block further down.
 
 **Owed by R-S1, in this order:**
-1. Now: wait for amendment 180. The advising session's readers check the new P7 line against the byte copies; if it is proven, the row rises with amendment 180. No other order is open (its word on the P7 line). No HYSYS run and no live model call without its word.
+1. Now: nothing to run (the advising session's message of about 22:06 UTC). Wait for the amendment that names the model proof's report, and read it for every item that names R-S1. Machine A stays free for pytest and the suite: no HYSYS run without an order of an amendment, and no live model call without the advising session's word.
 2. (e), the per-bed time check, comes with B-S1's L3.
 3. W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`) comes after the tag.
 
 **Owed to R-S1:**
-- Amendment 180: the readers' verdict on the new P7 line, and the corner of `fall_back` in `STRUCTURE.md`, section 11, item 32 (the advising session's word, items 2 and 3).
+- The amendment that names the model proof's report and rules the table back to all `gpt-6.2-astra` at max (the advising session's message of about 22:06 UTC, items 1 and 2). Amendment 180 proved the new P7 line (180.8, item 2); the corner of `fall_back` in `STRUCTURE.md`, section 11, item 32 is owed by the advising session (180.11, item 3).
 - B-S1's L3, for (e).
 - The tag, for W-S1's request.
 
-**The state (the advising session's message of 14:27 UTC; amendments 178 and 179):**
+**The state (the advising session's message of 14:27 UTC; amendments 178 to 185):**
+- The build `61ca97d` on `sprint/int-gen-1` (17:07 UTC; it merged `r-s1-steps` at `82639af`) is read by amendment 180 (machine A's full suite: 24 failed as on `07189bc`, 12359 passed, no new failure). The model proof ran from it. Amendment 185 changes the fork's model table on Haochen's word (185.2), and no session starts a run of record or a test until an amendment says so (185.1, item 6 (c)).
 - The newest build is `07189bc` on `sprint/int-gen-1` (15:29:25 UTC, on `c2b8d98`; its new code is A-S1's alone). Amendment 179 reads it (machine A's full suite, 15:32:37 to 16:20:22 UTC: 24 failed as on `c2b8d98`, 12359 passed, 6 skipped; no new failure), so a HYSYS run may start from it. It merged `r-s1-steps` at `57f4d99`. Its numbers of rule 24 are still 785, 1260 and 1275; 1190, 1665 and 1680 come with the next build (179.8).
 - The build before it is `c2b8d98` on `sprint/int-gen-1`, cut at 14:20 UTC from `ffc5bcc`. It adds A-S1's start rule `2cd45e3` and `RECORD_DEADLINE_MIN` 785 (`463d79f`). Amendment 178 reads it from 15:09:29 UTC (machine A's full suite: 24 failed as on `ffc5bcc`, 12355 passed, no new failure).
 - Its full suite ran in `C:\work\wt_int_gen`, the build's worktree. Never touch that folder.
@@ -36,7 +216,7 @@
 - The two whole-case searches from `ced449f`, on machines B and C, reached F1 (179.8).
 
 **Standing rules:**
-- No HYSYS run and no live model call without the advising session's word.
+- No HYSYS run and no live model call without the advising session's word; from 22:06 UTC, no HYSYS run on machine A without an order of an amendment (its message of about 22:06 UTC, item 3).
 - No pytest while a marker stands.
 - Add files by path, never `git add -A`.
 - Never merge, rebase, reset, stash or force-push.
@@ -45,7 +225,8 @@
 - Machine B's runs are read only from B-S1's committed byte copies on `origin/sprint/b-s1-spec-loop`. Write only what committed files show.
 - No change of behaviour in `sketch2sim/optim/reaction_step.py` before the second merge without a ruling by amendment (136.5, item 2 (f); 137.7, item 9). Texts and pins are free.
 - The row `BED-SIZE-TOL-K` stays at 1.0 until a ruling on the edge at the limit (amendment 139).
-- The amendments are read up to 179 (`origin/sprint/dec7` at `340d308`, read by 16:42 UTC). First, read the amendments after 179 for every item that names R-S1 (`docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`).
+- The amendments are read up to 185 for R-S1 (`origin/sprint/dec7` at `a415543`; 185 in full at 21:35 UTC, 180 to 184 for the items that name R-S1 by 22:01 UTC). First, read the amendments after 185 for every item that names R-S1 (`docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`).
+- 185.3, item 6: from the merge's build on, no command line and no starter of R-S1 sets a model variable of the fork or its effort; the defaults of `config.py` are the table. The one exception was the proof run of 185.4. Haochen's word of about 22:05 UTC puts the table itself back to all `gpt-6.2-astra` at max; the amendment that follows rules it.
 - `PARTS.md`, section 2, rule 9 (179.5, item 2): in the chain a chain part (P0 to P11, so P7 and P9) is judged by its own lines of the record check (its links, the link `record` and the link `chain record`); `passed in the chain` needs a run of record (179.5, item 8).
 - Before each pytest on machine A: no marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_*.md`, and no hold of the advising session's.
 - A push without a test run goes under the block "Pushed without a test run on machine A".
@@ -163,7 +344,7 @@ THE BUILD REQUEST OF 14:09 UTC, DONE (in `69fe5de`, cut 14:37:52: amendment 106;
   - `preflight.passed` is true, with P1, P2, P3 and P4 each true.
   - `recycles`: RCY-1, RCY-2 and RCY-3 each have `is_ignored` true. They are the `recycle_unit`s of the block's three `completion.tears`, and `structure_operations` holds each as type `recycle` after the build.
   - `columns.T-101`: `trays` 22, `feed_stage` 11, and one stream in `attached_feeds`.
-  - `basis_change`: `package_written` and `package_after` are Peng-Robinson. HYSYS refused the write of the name the case already held, and the read-back decides (`package_write_outcome`).
+  - `basis_change`: `package_written` and `package_after` are Peng-Robinson. The write of the name the case already held ended with a `com_error` (the record does not say that HYSYS refused it: amendment 180, 180.8, item 2), and the read-back decides (`package_write_outcome`).
   - Hashes: `inputs.hashes.case` is `fbecf7fc...`, and `inputs.hashes.completion_block` is `cd756a8d...`.
   - `completed_case`: 577457 bytes, `27284790...`.
 - The other records:
@@ -185,7 +366,7 @@ THE BUILD REQUEST OF 14:09 UTC, DONE (in `69fe5de`, cut 14:37:52: amendment 106;
   - The package (the words of 178.5, item 6, taken at 15:18 UTC; at `e9e6062` the line said "the package that stage d0 wrote from the basis agent's block", which the copy does not bear out):
     - The basis agent's pick: `base/handover.json`, `choices`, holds `what` "package", `value` "Peng-Robinson" (call `20261205T092554Z-ff95b8`).
     - D0's read-back: `d0_record.json`, `basis_change.package_after` is Peng-Robinson.
-    - The case held Peng-Robinson before D0 (`package_before`), and HYSYS refused the write (`writes.package` is a `com_error`).
+    - The case held Peng-Robinson before D0 (`package_before`), and the write ended with a `com_error` (`writes.package`; the record does not say that HYSYS refused it: amendment 180, 180.8, item 2).
   - `base/handover.json`: `chain.user_sheet.reactions_sha256` is `a48658bd...`, the custodian's `reactions.json`.
   - `audit/no_token40_audit.json`: `code_commit` c03f414, `hits` 0, no string hit and no import hit. `reaction_step.py` and `recycle_step.py` are among its 122 modules reached.
 - `step_defaults.csv`:
@@ -3761,6 +3942,25 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 22:06 UTC: NO REPEAT, and nothing more to run** (it read the report at `b351bd4`).
+  - (1) Haochen's word of about 22:05 UTC puts the fork's table back to all `gpt-6.2-astra` at max: "If the model change in S2S cause different even wrong reading result, just put them back to all gpt 6.2astra max. That's totally acceptable". The report's finding (the basis role on `gpt-6.2-sol` wrote an empty component list and cost a fixer round) is one of the two reasons. The other is B-S1's two proofs on whole cs4, which each read the drawing differently from the stored fork.
+  - (2) The repeat with `S2S_BASIS_MODEL` set to `gpt-6.2-astra` is not wanted. The run folder `runs\cs4_r-s1_oracle3_model_1` stays as a development record; the amendment that follows names the report.
+  - (3) Machine A stays free for pytest and for the suite from now on: no HYSYS run without an order of an amendment.
+  - Done at 22:07 UTC (this push): recorded in the top line, the report's repeat paragraph and the RESUME block. Nothing run; `C:\work\wt_r-s1_runs` stays at 61ca97d, clean.
+- **The advising session's message of about 21:34 UTC: ONE HYSYS RUN ON MACHINE A, NOW: THE MODEL PROOF ON ORACLE 3** (amendment 185, 185.4, items 2 to 4, in C-R's place; `sprint/dec7` at `a415543`).
+  - Why R-S1: machine C's HYSYS is held by a search until about midnight UTC, the advising session wants the result before the merge's build is cut, and R-S1 ran the chain's fork stage on machine A before (F62-1). C-R will not run it (the advising session's next amendment says so).
+  - The run: the chain's command of the build 61ca97d, from a detached worktree or an export of my own (not `C:\work\wt_int_gen`), with the main checkout's `.venv` and `PYTHONPATH` set to my folder. Flags: `--kind development --case oracle3` with the four input files, `--agents on --live-llm`, no `--fork-from`, `--stop-after fork`, `--free-rounds on`, `--deadline-min 370` (or the number the build's check names), the new development run folder `runs\cs4_r-s1_oracle3_model_1`, and my own marker in the main checkout's `logs\notes_A`.
+  - The seven variables of 185.4, item 2 and no other model variable; `config.model_table()` and `config.LLM_REASONING_EFFORT` read once in that environment before the start.
+  - Before the marker: if a pytest runs on machine A, wait up to 10 minutes for its end, then start anyway and say so.
+  - The report at once, under the top line THE MODEL PROOF, items (a) to (f), with the graph as a small committed summary file for C-R; NOT COMPARED where machine A holds no stored fork of Oracle 3.
+  - One repeat ruled in advance (185.4, item 4); no third run without its word. The folder stays a development folder; no other HYSYS run; the marker away at the end; one line when the run has started, and one when the report is pushed.
+  - Done at 22:01 UTC (this push): the run (21:45:25 to 21:51:37 UTC, exit 0), the report in the section right under the top line, and the two files. The line at the start went at about 21:46 UTC, and the line after this push follows it. The repeat is not started, because its condition is not met; it waits for the word.
+- **Amendments 180 to 185, read for R-S1** (`origin/sprint/dec7` at `a415543`; 185 in full at 21:35 UTC; 180 to 184 for the items that name R-S1, by 22:01 UTC).
+  - 180.8, item 2: P7's chain half reads `passes on sprint/int-gen-1`, whole, on my line at `82639af` (line 207), proven on B-S1's byte copy. One wording change against the line: the D0 write of the package ended with `com_error` (178.5, item 6); the record does not say that HYSYS refused it. The two bullets of the section "PARTS" that said "HYSYS refused" now say "ended with a `com_error`" (this push).
+  - 180.11, item 3: the corner of `fall_back` in `STRUCTURE.md`, section 11, item 32 is owed by the advising session.
+  - 181.3: "FOR R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new."
+  - 182 to 184: no item names R-S1.
+  - 185: the model table (185.2). No session starts a run of record or a test (185.1, item 6 (c)). 185.3, item 6, the starters: R-S1 holds none meant for the merge commit (the section right under the top line).
 - **The advising session's word on the new P7 line** (Sat 5 Dec, received by 16:51 UTC; `sprint/dec7` still at `340d308`).
   - It checked B-S1's copy itself: `progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` stands on `origin/sprint/b-s1-spec-loop` at `672be728`, 7430 bytes, SHA-256 beginning `716c244d43e66116`. It reads `ok` true, mode `build`, `met` true, and each bed reads `solved` true, `met` true and a conversion above zero (0.2232 and 0.0158). This agrees with my reading.
   - (1) Commit and push the P7 line for the chain half (178.5, item 6; 179.5, item 6). Judge it by the row's words as amendment 179 wrote them, and name the copy's path, its commit and its SHA-256 in the line.

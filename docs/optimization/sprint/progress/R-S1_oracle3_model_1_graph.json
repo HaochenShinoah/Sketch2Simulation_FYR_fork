@@ -1,0 +1,712 @@
+{
+ "format": "r-s1-fork-graph-summary-1",
+ "what": "the graph and basis that the fork built in R-S1's Oracle 3 model proof (amendment 185, 185.4, items 2 and 3 (c)), for C-R's comparison with its stored fork runs\\c_oracle3_1\\fork on machine C",
+ "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\cs4_r-s1_oracle3_model_1 (machine A; not committed; its list: progress/R-S1_oracle3_model_1_sha256.json)",
+ "code_commit": "61ca97de5f78df7ad1bb37508ea1038c114d2f19",
+ "models": {
+  "descriptor": "gpt-6.2-astra",
+  "description_validator": "gpt-6.2-sol",
+  "extractor": "gpt-6.2-astra",
+  "basis": "gpt-6.2-sol",
+  "instantiation": "gpt-6.2-sol",
+  "configuration": "gpt-6.2-astra",
+  "fixer": "gpt-6.2-astra",
+  "embeddings": "text-embedding-3-small"
+ },
+ "effort": "high (config.LLM_REASONING_EFFORT in the command's environment; no call stepped it down)",
+ "read_from_the_drawing": {
+  "source": "fork/logs/step3_extraction.json (the extractor's graph; the units' kinds are its tags)",
+  "units": [
+   {
+    "id": "P-101",
+    "name": "Feed pump",
+    "kinds": [
+     "pump"
+    ]
+   },
+   {
+    "id": "E-101",
+    "name": "Feed heater",
+    "kinds": [
+     "heat exchanger",
+     "heater"
+    ]
+   },
+   {
+    "id": "T-101",
+    "name": "Distillation column",
+    "kinds": [
+     "distillation column",
+     "trayed"
+    ]
+   },
+   {
+    "id": "E-102",
+    "name": "Condenser",
+    "kinds": [
+     "heat exchanger",
+     "condenser"
+    ]
+   },
+   {
+    "id": "V-101",
+    "name": "Reflux drum",
+    "kinds": [
+     "drum"
+    ]
+   },
+   {
+    "id": "P-102",
+    "name": "Reflux pump",
+    "kinds": [
+     "pump"
+    ]
+   },
+   {
+    "id": "S7 split",
+    "name": "Reflux pump discharge split",
+    "kinds": [
+     "piping junction"
+    ]
+   },
+   {
+    "id": "E-104",
+    "name": "Product cooler",
+    "kinds": [
+     "heat exchanger",
+     "cooler"
+    ]
+   },
+   {
+    "id": "E-103",
+    "name": "Reboiler",
+    "kinds": [
+     "heat exchanger",
+     "reboiler"
+    ]
+   },
+   {
+    "id": "P-103",
+    "name": "Bottoms pump",
+    "kinds": [
+     "pump"
+    ]
+   },
+   {
+    "id": "E-105",
+    "name": "Bottoms cooler",
+    "kinds": [
+     "heat exchanger",
+     "cooler"
+    ]
+   }
+  ],
+  "streams": [
+   {
+    "id": "S1",
+    "name": "Feed",
+    "kind": "feed",
+    "from": null,
+    "to": "P-101",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S2",
+    "name": "Pressurized feed",
+    "kind": "intermediate",
+    "from": "P-101",
+    "to": "E-101",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S3",
+    "name": "Heated column feed",
+    "kind": "intermediate",
+    "from": "E-101",
+    "to": "T-101",
+    "connect_point": "side"
+   },
+   {
+    "id": "S4",
+    "name": "Overhead vapor",
+    "kind": "intermediate",
+    "from": "T-101",
+    "to": "E-102",
+    "connect_point": "overhead"
+   },
+   {
+    "id": "S5",
+    "name": "Overhead condensate",
+    "kind": "intermediate",
+    "from": "E-102",
+    "to": "V-101",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S6",
+    "name": "Reflux drum liquid",
+    "kind": "intermediate",
+    "from": "V-101",
+    "to": "P-102",
+    "connect_point": "bottom"
+   },
+   {
+    "id": "S7",
+    "name": "Reflux pump discharge",
+    "kind": "intermediate",
+    "from": "P-102",
+    "to": "S7 split",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S8",
+    "name": "Reflux to upper column",
+    "kind": "intermediate",
+    "from": "S7 split",
+    "to": "T-101",
+    "connect_point": "side"
+   },
+   {
+    "id": "S9",
+    "name": "Product takeoff",
+    "kind": "intermediate",
+    "from": "S7 split",
+    "to": "E-104",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S11",
+    "name": "Column bottoms liquid",
+    "kind": "intermediate",
+    "from": "T-101",
+    "to": "E-103",
+    "connect_point": "bottom"
+   },
+   {
+    "id": "S12",
+    "name": "Boil-up to lower column",
+    "kind": "intermediate",
+    "from": "E-103",
+    "to": "T-101",
+    "connect_point": "side"
+   },
+   {
+    "id": "S13",
+    "name": "Net bottoms liquid",
+    "kind": "intermediate",
+    "from": "E-103",
+    "to": "P-103",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S14",
+    "name": "Bottoms pump discharge",
+    "kind": "intermediate",
+    "from": "P-103",
+    "to": "E-105",
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S10",
+    "name": "Product",
+    "kind": "product",
+    "from": "E-104",
+    "to": null,
+    "connect_point": "unknown"
+   },
+   {
+    "id": "S15",
+    "name": "Bottoms",
+    "kind": "product",
+    "from": "E-105",
+    "to": null,
+    "connect_point": "unknown"
+   }
+  ],
+  "counts": {
+   "units": 11,
+   "streams": 15
+  }
+ },
+ "beside_the_drawing": {
+  "source": "docs/optimization/sprint/dev_cases/oracle3/source.json at 61ca97d, section drawing (10 units, 1 junction, 15 streams)",
+  "junction_as_unit": {
+   "J1": "S7 split"
+  },
+  "units": [
+   {
+    "tag": "P-101",
+    "drawing_symbol": "pump",
+    "drawing_name": "Feed pump",
+    "fork": {
+     "id": "P-101",
+     "name": "Feed pump",
+     "kinds": [
+      "pump"
+     ]
+    }
+   },
+   {
+    "tag": "E-101",
+    "drawing_symbol": "exchanger",
+    "drawing_name": "Feed heater",
+    "fork": {
+     "id": "E-101",
+     "name": "Feed heater",
+     "kinds": [
+      "heat exchanger",
+      "heater"
+     ]
+    }
+   },
+   {
+    "tag": "T-101",
+    "drawing_symbol": "column",
+    "drawing_name": "Distillation column",
+    "fork": {
+     "id": "T-101",
+     "name": "Distillation column",
+     "kinds": [
+      "distillation column",
+      "trayed"
+     ]
+    }
+   },
+   {
+    "tag": "E-102",
+    "drawing_symbol": "exchanger",
+    "drawing_name": "Condenser",
+    "fork": {
+     "id": "E-102",
+     "name": "Condenser",
+     "kinds": [
+      "heat exchanger",
+      "condenser"
+     ]
+    }
+   },
+   {
+    "tag": "V-101",
+    "drawing_symbol": "drum",
+    "drawing_name": "Reflux drum",
+    "fork": {
+     "id": "V-101",
+     "name": "Reflux drum",
+     "kinds": [
+      "drum"
+     ]
+    }
+   },
+   {
+    "tag": "P-102",
+    "drawing_symbol": "pump",
+    "drawing_name": "Reflux pump",
+    "fork": {
+     "id": "P-102",
+     "name": "Reflux pump",
+     "kinds": [
+      "pump"
+     ]
+    }
+   },
+   {
+    "tag": "E-103",
+    "drawing_symbol": "exchanger",
+    "drawing_name": "Reboiler",
+    "fork": {
+     "id": "E-103",
+     "name": "Reboiler",
+     "kinds": [
+      "heat exchanger",
+      "reboiler"
+     ]
+    }
+   },
+   {
+    "tag": "P-103",
+    "drawing_symbol": "pump",
+    "drawing_name": "Bottoms pump",
+    "fork": {
+     "id": "P-103",
+     "name": "Bottoms pump",
+     "kinds": [
+      "pump"
+     ]
+    }
+   },
+   {
+    "tag": "E-104",
+    "drawing_symbol": "exchanger",
+    "drawing_name": "Product cooler",
+    "fork": {
+     "id": "E-104",
+     "name": "Product cooler",
+     "kinds": [
+      "heat exchanger",
+      "cooler"
+     ]
+    }
+   },
+   {
+    "tag": "E-105",
+    "drawing_symbol": "exchanger",
+    "drawing_name": "Bottoms cooler",
+    "fork": {
+     "id": "E-105",
+     "name": "Bottoms cooler",
+     "kinds": [
+      "heat exchanger",
+      "cooler"
+     ]
+    }
+   }
+  ],
+  "streams": [
+   {
+    "stream": "1",
+    "drawing": [
+     null,
+     "P-101"
+    ],
+    "fork": [
+     null,
+     "P-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "10",
+    "drawing": [
+     "E-104",
+     null
+    ],
+    "fork": [
+     "E-104",
+     null
+    ],
+    "same": true
+   },
+   {
+    "stream": "11",
+    "drawing": [
+     "T-101",
+     "E-103"
+    ],
+    "fork": [
+     "T-101",
+     "E-103"
+    ],
+    "same": true
+   },
+   {
+    "stream": "12",
+    "drawing": [
+     "E-103",
+     "T-101"
+    ],
+    "fork": [
+     "E-103",
+     "T-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "13",
+    "drawing": [
+     "E-103",
+     "P-103"
+    ],
+    "fork": [
+     "E-103",
+     "P-103"
+    ],
+    "same": true
+   },
+   {
+    "stream": "14",
+    "drawing": [
+     "P-103",
+     "E-105"
+    ],
+    "fork": [
+     "P-103",
+     "E-105"
+    ],
+    "same": true
+   },
+   {
+    "stream": "15",
+    "drawing": [
+     "E-105",
+     null
+    ],
+    "fork": [
+     "E-105",
+     null
+    ],
+    "same": true
+   },
+   {
+    "stream": "2",
+    "drawing": [
+     "P-101",
+     "E-101"
+    ],
+    "fork": [
+     "P-101",
+     "E-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "3",
+    "drawing": [
+     "E-101",
+     "T-101"
+    ],
+    "fork": [
+     "E-101",
+     "T-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "4",
+    "drawing": [
+     "T-101",
+     "E-102"
+    ],
+    "fork": [
+     "T-101",
+     "E-102"
+    ],
+    "same": true
+   },
+   {
+    "stream": "5",
+    "drawing": [
+     "E-102",
+     "V-101"
+    ],
+    "fork": [
+     "E-102",
+     "V-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "6",
+    "drawing": [
+     "V-101",
+     "P-102"
+    ],
+    "fork": [
+     "V-101",
+     "P-102"
+    ],
+    "same": true
+   },
+   {
+    "stream": "7",
+    "drawing": [
+     "P-102",
+     "J1"
+    ],
+    "fork": [
+     "P-102",
+     "S7 split"
+    ],
+    "same": true
+   },
+   {
+    "stream": "8",
+    "drawing": [
+     "J1",
+     "T-101"
+    ],
+    "fork": [
+     "S7 split",
+     "T-101"
+    ],
+    "same": true
+   },
+   {
+    "stream": "9",
+    "drawing": [
+     "J1",
+     "E-104"
+    ],
+    "fork": [
+     "S7 split",
+     "E-104"
+    ],
+    "same": true
+   }
+  ],
+  "units_missing": [],
+  "units_extra": [],
+  "streams_differing": [],
+  "streams_extra": [],
+  "reading": "SAME STRUCTURE"
+ },
+ "built_case": {
+  "source": "fork/logs/executor_run_20261205_215059.log (attempt 2) and fork/logs/step9_topology.json",
+  "case_file": "fork/outputs/T-101 Distillation.hsc (a copy of T-101 Distillation_attempt2.hsc)",
+  "coupled_column": {
+   "integrated_reboiler": {
+    "unit_id": "E-103",
+    "evidence_streams": [
+     "S11"
+    ]
+   },
+   "integrated_overhead_system": {
+    "unit_ids": [
+     "E-102",
+     "V-101",
+     "P-102"
+    ],
+    "evidence_streams": [
+     "S4",
+     "S5",
+     "S6"
+    ]
+   },
+   "skip_unit_ids": [
+    "E-103",
+    "E-102",
+    "V-101",
+    "P-102"
+   ]
+  },
+  "column_line": "[unit] T-101 = 'Distillation column' (distillation, template: ['Main Tower', 'Condenser', 'Reboiler', 'ProductBlock_Ovhd Vapour', 'ProductBlock_Distillate', 'ProductBlock_Btms'])",
+  "hysys_units": [
+   {
+    "name": "P-101",
+    "description": "Feed pump",
+    "hysys_type": "pumpop"
+   },
+   {
+    "name": "E-101",
+    "description": "Feed heater",
+    "hysys_type": "heaterop"
+   },
+   {
+    "name": "T-101",
+    "description": "Distillation column",
+    "hysys_type": "distillation"
+   },
+   {
+    "name": "S7 split",
+    "description": "Reflux pump discharge split",
+    "hysys_type": "mixerop"
+   },
+   {
+    "name": "TEE_FROM_S7 split",
+    "description": "Tee from S7 split",
+    "hysys_type": "teeop"
+   },
+   {
+    "name": "E-104",
+    "description": "Product cooler",
+    "hysys_type": "coolerop"
+   },
+   {
+    "name": "P-103",
+    "description": "Bottoms pump",
+    "hysys_type": "pumpop"
+   },
+   {
+    "name": "E-105",
+    "description": "Bottoms cooler",
+    "hysys_type": "coolerop"
+   }
+  ],
+  "topology": {
+   "P-101": {
+    "feeds": [
+     "Feed"
+    ],
+    "products": [
+     "Pressurized feed"
+    ]
+   },
+   "E-101": {
+    "feeds": [
+     "Pressurized feed"
+    ],
+    "products": [
+     "Heated column feed"
+    ]
+   },
+   "T-101": {
+    "feeds": [
+     "Heated column feed",
+     "Reflux to upper column"
+    ],
+    "products": [
+     "Net bottoms liquid",
+     "Reflux pump discharge"
+    ]
+   },
+   "S7 split": {
+    "feeds": [
+     "Reflux pump discharge"
+    ],
+    "products": [
+     "S7 split outlet to tee"
+    ]
+   },
+   "TEE_FROM_S7 split": {
+    "feeds": [
+     "S7 split outlet to tee"
+    ],
+    "products": [
+     "Reflux to upper column",
+     "Product takeoff"
+    ]
+   },
+   "E-104": {
+    "feeds": [
+     "Product takeoff"
+    ],
+    "products": [
+     "Product"
+    ]
+   },
+   "P-103": {
+    "feeds": [
+     "Net bottoms liquid"
+    ],
+    "products": [
+     "Bottoms pump discharge"
+    ]
+   },
+   "E-105": {
+    "feeds": [
+     "Bottoms pump discharge"
+    ],
+    "products": [
+     "Bottoms"
+    ]
+   }
+  },
+  "counts": {
+   "units": 8,
+   "streams": 11,
+   "connections": 19
+  },
+  "all_connections_attached": true,
+  "can_solve": [
+   "False",
+   "True"
+  ],
+  "failed": []
+ },
+ "basis": {
+  "package_requested": "PengRob",
+  "package_read_back": "'Peng-Robinson' (requested 'PengRob')",
+  "components_written_by_the_basis_role": "[]  # No feed materials or KB component names were supplied.",
+  "components_after_the_fixer": "[\"Benzene\", \"Toluene\"]",
+  "note": "the basis prompt held an empty 'Feed materials:' and an empty 'KB:' (fork/logs/step5_basis_prompt_debug.txt); attempt 1 stopped at hybasis.EndBasisChange() with a COM error; the fixer's one round changed only the line 'components = ...'; attempt 2 built the case"
+ }
+}
