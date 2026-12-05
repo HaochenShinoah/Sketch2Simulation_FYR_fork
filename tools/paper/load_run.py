@@ -36,8 +36,12 @@ links them): A1, A2 and A3 each count only when every record of source ``llm`` h
 accepted live try with the agent's pinned model in ``llm_calls.jsonl``; A4 is judged at
 the drill's crash trigger, the ``crash`` trigger whose ``at_eval_id`` is the
 ``crash_drill`` line's ``before_eval_id`` (as A-S3's ``check_a4`` takes it, amendment
-147, 147.3, item 2), and every other trigger (a crash that happened by itself
-included) is counted under A4's other triggers. A3's choice is read from
+147, 147.3, item 2). At every other crash trigger (a crash that HYSYS suffered by
+itself) A4's ends that did not come from the model (the fallback, an ``a4_error``,
+not asked) are counted on their own, as ``a4_not_from_model_other_crashes``
+(amendment 155, 155.3, item 4: such a crash fails no run); the triggers of the other
+kinds (cluster, base) are counted under ``a4_fallbacks_other``, ``a4_errors_other``
+and ``a4_not_asked_other``. A3's choice is read from
 ``a3_tradeoff.json``'s ``answer`` (B-S2's ``write_tradeoff``). A folder that stopped
 before its search (a try of record ended by A1's fallback) is read from its agents'
 files; its commit is the agents'.
@@ -810,8 +814,13 @@ def _acted_from_model(
     pin: Mapping[str, Any] | None,
 ) -> tuple[dict[str, str], dict[str, int]]:
     """Per agent: ``model``, ``fallback (<reason>)``, ``llm record, no live try``, ``not
-    called`` or ``off`` (A4: at the drill's crash trigger); and A4's counts at every other
-    trigger (amendment 6, lines 2 to 6)."""
+    called`` or ``off`` (A4: at the drill's crash trigger); and A4's counts at the other
+    triggers (amendment 6, lines 2 to 6): at every crash trigger other than the drill's,
+    its ends that did not come from the model (a decision of another source than ``llm``,
+    an ``a4_error``, a ``not_asked``) in ``a4_not_from_model_other_crashes`` (amendment
+    155, 155.3, item 4: such a crash fails no run); at the triggers of the other kinds,
+    its fallbacks, errors and triggers not asked. A trigger's kind is the ``kind`` that
+    each of its events carries, as A-S3's ``event_counts`` counts them by kind."""
     acted: dict[str, str] = {}
     for agent in ("A1", "A2", "A3"):
         mine = [r for r in records if r.get("agent") == agent]
@@ -854,12 +863,19 @@ def _acted_from_model(
         )
         acted["A4"] = f"{other} at the crash"
     others = [e for e in events if tid is None or str(e.get("trigger_id")) != tid]
+    crashes = [e for e in others if e.get("kind") == "crash"]
+    rest = [e for e in others if e.get("kind") != "crash"]
+
+    def fallback(e: Mapping[str, Any]) -> bool:
+        return e.get("event") == "decision" and e.get("source") != "llm"
+
     counts = {
-        "a4_fallbacks_other": sum(
-            1 for e in others if e.get("event") == "decision" and e.get("source") != "llm"
+        "a4_not_from_model_other_crashes": sum(
+            1 for e in crashes if fallback(e) or e.get("event") in ("a4_error", "not_asked")
         ),
-        "a4_errors_other": sum(1 for e in others if e.get("event") == "a4_error"),
-        "a4_not_asked_other": sum(1 for e in others if e.get("event") == "not_asked"),
+        "a4_fallbacks_other": sum(1 for e in rest if fallback(e)),
+        "a4_errors_other": sum(1 for e in rest if e.get("event") == "a4_error"),
+        "a4_not_asked_other": sum(1 for e in rest if e.get("event") == "not_asked"),
     }
     return acted, counts
 

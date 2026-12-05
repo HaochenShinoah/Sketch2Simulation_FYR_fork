@@ -31,8 +31,10 @@ only read; ``--out`` must lie outside them.
    verified front gets bars only with ``--point``). For a front point the costs are
    read from its verify row (the values the front reports), else from the search row.
 4. ``agent_calls``: a table (CSV and Markdown) of the agents' calls, tries, accepted
-   tries and fallbacks per run, with which agents acted from the model and A4's
-   fallbacks and errors at triggers other than the crash.
+   tries and fallbacks per run, with which agents acted from the model; beside A4 at
+   the drill's crash trigger, A4's ends not from the model at the other crashes (a
+   column of its own, amendment 155, 155.3, item 4: such a crash fails no run) and its
+   fallbacks, errors and triggers not asked at the other kinds of trigger.
 
 Runs set side by side (the curves of item 1, the fronts and bars of several runs) may be
 searches on different bases, since two chain runs from the same inputs give two different
@@ -528,16 +530,23 @@ def agent_table(runs: Sequence[lr.RunTables], out: Path, output: Output) -> None
             )
     md += [
         "",
-        "| run | A4 at the crash trigger | A4 fallbacks at other triggers | A4 errors at other triggers | not asked at other triggers |",
-        "|---|---|---|---|---|",
+        "| run | A4 at the crash trigger | A4 not from the model at other crashes | A4 fallbacks at other kinds of "
+        "trigger | A4 errors at other kinds of trigger | not asked at other kinds of trigger |",
+        "|---|---|---|---|---|---|",
     ]
     for t in with_agents:
         f = t.facts
         md.append(
             f"| {f['run_name']} | {(f.get('acted_from_model') or {}).get('A4', '')} | "
+            f"{f.get('a4_not_from_model_other_crashes', 0)} | "
             f"{f.get('a4_fallbacks_other', 0)} | {f.get('a4_errors_other', 0)} | {f.get('a4_not_asked_other', 0)} |"
         )
-    md += ["", "A rejected try is the harness correcting the model; a fallback is the agent's labelled default."]
+    md += [
+        "",
+        "A rejected try is the harness correcting the model; a fallback is the agent's labelled default. "
+        "A crash other than the drill's (one that HYSYS suffered by itself) fails no run, whatever A4's end "
+        "there (amendment 155, 155.3, item 4); the other kinds of trigger are every kind but a crash.",
+    ]
     _write_csv(out / "agent_calls.csv", columns, [[("" if v is None else v) for v in r] for r in rows])
     (out / "agent_calls.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     output.files += [out / "agent_calls.csv", out / "agent_calls.md"]
