@@ -32,7 +32,8 @@ functions, in this order, before the door:
    stage counts each refused answer as a refused try.
 
 ``call_id`` of :func:`plan` and :func:`values` is the stage's counter of the build run's
-harness calls (the 40 of ``reader`` and ``builder``): a list, to which the id of the call
+harness calls (the pool of ``reader`` and ``builder``, ``free_rounds.CALL_LIMIT``): a list,
+to which the id of the call
 made is appended, or a callable, called with it, or None. Each result also carries that id
 as ``call_id`` (a :class:`CallResult`). ``run_agent`` is B-S2's harness function, called
 with the keywords of ``values_agent.fill``; ``ctx``, when given, is passed on to it.

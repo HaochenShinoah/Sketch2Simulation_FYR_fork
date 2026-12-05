@@ -293,7 +293,7 @@ def test_a_write_goes_through_the_door_and_the_estimate_cites_its_call(tmp_path)
     prompt = harness.made[0]["prompt"]
     assert (
         prompt["part"] == "heater"
-        and prompt["calls_left"] == 40
+        and prompt["calls_left"] == fr.CALL_LIMIT
         and prompt["checkpoints"] == ["d0"]
     )
 
@@ -562,7 +562,11 @@ def test_with_the_agents_off_the_fixed_menu_runs(tmp_path):
 
 
 def test_the_call_limit_ends_the_build_unsolved(tmp_path):
-    world = _make(tmp_path, agent=Harness([]), calls=[f"reader-{n}" for n in range(40)])
+    world = _make(
+        tmp_path,
+        agent=Harness([]),
+        calls=[f"reader-{n}" for n in range(fr.CALL_LIMIT)],
+    )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and result.stop_reason.startswith("call limit")
 

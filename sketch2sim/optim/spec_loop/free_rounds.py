@@ -76,14 +76,19 @@ the column's pass test reads the goal that stands. The prompt's ``slots`` leave 
 out."""
 STEPS = ("reaction", "column", "recycle")
 BUILDER = "builder"
-CALL_LIMIT = 40
+CALL_LIMIT = 55
 """At most this many model calls of ``reader`` and ``builder`` per run of the build
-stage (amendment 10, item 9.1; ``RULES.md``, section 9): the cap of :func:`call_limit`
-until Haochen's word (amendment 31, 31.5).
+stage, the cap of :func:`call_limit` (amendment 10, item 9.1; ``RULES.md``, section 9,
+which leaves its raise to the advising session): three times the largest count of calls
+among the solved loop stages of the whole case, rounded up to a multiple of 5 and at
+least 45 (amendment 137, 137.3, item 3). The measures, each ``calls_used`` of the run's
+``loop_result.json``: loop 20261204T224808Z-77d15e, build b11c722, 15 calls (the
+seventh try); loop 20261205T002218Z-00557c, build 62b6ced, 18 calls (the whole chain in
+one line). Three times 18 is 54, rounded up to 55. The cap was 40 before (amendment
+31, 31.5).
 
-It stays the default until a solved try gives the measure (amendment 96, 96.4, item 2);
-a development try of a whole case may set the run's limit higher by
-:data:`CALL_LIMIT_ENV` (96.4, item 1)."""
+A test and a run of record take it (96.4, item 2; 137.3, item 4); a development try of a
+whole case may set the run's limit otherwise by :data:`CALL_LIMIT_ENV` (96.4, item 1)."""
 CALL_LIMIT_ENV = "S2S_LOOP_CALL_LIMIT"
 """The environment variable by which a development try's own lines set its run's call
 limit (amendment 96, 96.4, item 1): a whole number of at least 1. The stage takes it

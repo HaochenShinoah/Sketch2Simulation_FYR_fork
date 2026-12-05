@@ -453,6 +453,7 @@ class ReactionSteps:
     met and solved."""
 
     STEP = "reaction"
+    HALVINGS_MAX = 29  # R-S1's own bound of H (reaction_step at b412ef6f)
 
     def __init__(self):
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -850,6 +851,27 @@ def test_the_long_order_builds_every_part_in_its_order(long_chain):
     fake = long_chain.fake
     assert all(not fake.units[n]["puts"]["IsIgnored"] for n in RECYCLES)
     assert all(fake.recycle_state(n) == 1 for n in RECYCLES)
+
+
+def test_the_switchs_start_goals_cite_the_read_that_kept_them(long_chain):
+    """Amendment 128, 128.12, item 5: the cure's switch writes the start pair's goals
+    at the values that their specifications read; the write log cites that read
+    (``KEPT_GOAL_REF``), not the start rule's formulas, which computed none of them;
+    part ``column_start``'s rule writes the same goals under the rule's own refs."""
+    code, out = _run(long_chain)
+    assert code == command.EXIT["ok"]
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    kept = [x for x in lines if x.get("ref") == stage.KEPT_GOAL_REF]
+    assert len(kept) == len(stage.START_PAIR)
+    assert {(x["part"], x["by"]) for x in kept} == {("reaction_closed", "rule")}
+    goals = {(x["object_name"], x["member"]) for x in kept}
+    first = [
+        x
+        for x in lines
+        if x["part"] == "column_start" and (x["object_name"], x["member"]) in goals
+    ]
+    assert len(first) == len(stage.START_PAIR)
+    assert not {x["ref"] for x in first} & {stage.KEPT_GOAL_REF, "column step"}
 
 
 def test_the_seed_goes_under_round_0s_own_hold_and_each_step_writes_by_its_name(
@@ -2280,6 +2302,19 @@ def test_column_finals_raise_takes_both_where_the_column_has_not_converged(
     assert raised == {k: v for k, v in start["params"].items() if k != "iteration_cap"}
     assert later[2]["ok"] is True and later[2]["result"]["final_pair_active"] is True
     assert _halves_before_the_cure(log) == ["start", "both"]
+    # the cure's switch keeps the raised cap that the column runs on, and does not
+    # write the start cap back (amendment 128, 128.12, item 6); the ramp on its
+    # parameters keeps it too
+    switch, ramp = [s for s in _steps(out) if s["step"] == "column"][-2:]
+    assert switch["params"]["iteration_cap"] == later[2]["params"]["iteration_cap"]
+    assert ramp["params"]["iteration_cap"] == later[2]["params"]["iteration_cap"]
+    lines = stage_tests._jsonl(out / "write_log.jsonl")
+    caps = [
+        x["value"]
+        for x in lines
+        if x["member"] == "MaximumIterations" and x["part"] == "reaction_closed"
+    ]
+    assert caps and set(caps) == {later[2]["params"]["iteration_cap"]}
 
 
 def test_the_rules_both_runs_on_its_own_parameters_after_a_builders_start_half(
@@ -3292,9 +3327,9 @@ def test_a_bed_held_after_anothers_fall_at_the_floor_is_not_floored(
 
 
 def test_the_floor_reads_h_up_to_r_s1s_own_bound():
-    """The floor 2^-H is armed for H a whole number from 0 to R-S1's own bound: its
-    module's ``HALVINGS_MAX`` where it names one, else 29 (``reaction_step`` at
-    b412ef6f; the review's confirmation of 4 Dec, a nit)."""
+    """The floor 2^-H is armed for H a whole number from 0 to R-S1's own bound, its
+    module's ``HALVINGS_MAX``; where the module names none, no floor is armed (the stage
+    keeps no copy of R-S1's bound: the readers of 7f2b498, b_cure-13)."""
 
     class Rows:
         def __init__(self, value, top=None):
@@ -3305,11 +3340,12 @@ def test_the_floor_reads_h_up_to_r_s1s_own_bound():
         def load_defaults(self):
             return {stage.LOOP_HALVINGS_ROW: {"value": self.value}}
 
-    assert stage.HALVINGS_MAX == 29
-    assert stage.loop_ceiling_floor(Rows("29")) == 2.0**-29
-    assert stage.loop_ceiling_floor(Rows("30")) is None
-    assert stage.loop_ceiling_floor(Rows("0")) == 1.0
-    assert stage.loop_ceiling_floor(Rows("6.5")) is None
+    assert not hasattr(stage, "HALVINGS_MAX")
+    assert stage.loop_ceiling_floor(Rows("6")) is None  # no bound named: no floor
+    assert stage.loop_ceiling_floor(Rows("29", top=29)) == 2.0**-29
+    assert stage.loop_ceiling_floor(Rows("30", top=29)) is None
+    assert stage.loop_ceiling_floor(Rows("0", top=29)) == 1.0
+    assert stage.loop_ceiling_floor(Rows("6.5", top=29)) is None
     assert stage.loop_ceiling_floor(Rows("11", top=10)) is None
     assert stage.loop_ceiling_floor(Rows("10", top=10)) == 2.0**-10
 
@@ -3609,6 +3645,267 @@ def test_the_repair_after_a_switch_unread_takes_the_columns_start_pair_parameter
     assert sorted(after[0]["params"]["start_pair"]) == sorted(stage.START_PAIR)
     unread = [e for e in log if e.get("event") == "column_switch_unread"]
     assert [e.get("repair") for e in unread] == [None]  # the switch's only
+
+
+def test_a_call_whose_stage_keys_the_check_refuses_shows_the_builder_one_problem(
+    long_chain, monkeypatch
+):
+    """Amendment 128, 128.12, item 1: R-S1's check refuses the cure's sizing call on the
+    stage's own keys (made up); the step's record keeps R-S1's problems under
+    ``stage_key_problems`` and shows the caller one problem that names no stage key; the
+    guard's ``reaction_start`` line of that call is followed by one line
+    ``reaction_start_refused`` with the part and the code ``stage_keys_refused``; the
+    fixed menu's repair then takes the start pair (127.3, item 3) and the part
+    passes."""
+    _guarded(long_chain, monkeypatch, *[{"result": {"loop": WHOLE}}] * 3)
+    reaction = long_chain.reaction_steps
+    guarded = reaction.check_params
+    merged: list[bool] = []
+    made_up = "volume_reference_m3.RX-1: not a number above 0"
+
+    def check_params(params, d0_record, reactions, **kwargs):
+        problems = guarded(params, d0_record, reactions, **kwargs)
+        if "volume_reference_m3" in params:
+            merged.append(True)
+            if len(merged) == 2:  # the cure's sizing call, after reaction_resize's
+                problems = [*problems, made_up]
+        return problems
+
+    reaction.check_params = check_params
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    steps = _steps(out)
+    assert [(s["step"], s["by"], s["ok"]) for s in steps[-6:]] == [
+        ("column", "rule", True),  # the switch
+        ("reaction", "rule", False),  # refused on the stage's own keys
+        ("column", "fallback", True),  # the repair: the start half
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp
+        ("reaction", "fallback", True),  # the last action
+    ]
+    error = steps[-5]["error"]
+    assert error["problems"] == [step_calls.STAGE_KEYS_REFUSED_TEXT]
+    assert error["stage_key_problems"] == [made_up]
+    shown = free_rounds.last_result(steps[-5])
+    assert shown["error"]["problems"] == [step_calls.STAGE_KEYS_REFUSED_TEXT]
+    assert not any(key in str(shown) for key in step_calls.STAGE_ONLY_KEYS)
+    lines = [
+        e
+        for e in log
+        if e.get("event") in ("reaction_start", "reaction_start_refused")
+        and e.get("part") == "reaction_closed"
+    ]
+    assert [(e["event"], e.get("refused")) for e in lines[:2]] == [
+        ("reaction_start", None),
+        ("reaction_start_refused", None),
+    ]
+    assert lines[1]["code"] == step_calls.STAGE_KEYS_REFUSED
+    # the part and the code only: no field that no page or amendment names (133.6,
+    # item 4; the review of b-s1-m114b, should-fix 1)
+    assert "stage_keys" not in lines[1] and "round" not in lines[1]
+    assert [e.get("event") for e in log].count("reaction_start_refused") == 1
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+
+
+def _cure_read(monkeypatch, then) -> list[bool]:
+    """The stage's read of the members at the cure's first start digest (the first
+    read that names both Recycles) goes through ``then(out)`` (made up); the list
+    returned says whether that read came."""
+    real = stage.loop_members
+    first: list[bool] = []
+
+    def members(column_name, column, recycles):
+        out = real(column_name, column, recycles)
+        if len(recycles) == 2 and not first:  # the cure's first start digest
+            first.append(True)
+            return then(out)
+        return out
+
+    monkeypatch.setattr(stage, "loop_members", members)
+    return first
+
+
+def _refused_then_repaired(long_chain, out: Path, log: list[dict[str, Any]]) -> dict:
+    """The cure's sizing call refused as ``reaction_on_fallen_loop`` with no block of
+    step ``reaction`` opened for it, then the fixed menu's repair on the start pair,
+    which passes the part (127.3, item 3); returns the refused step's record."""
+    steps = _steps(out)
+    assert [(s["step"], s["by"], s["ok"]) for s in steps[-6:]] == [
+        ("column", "rule", True),  # the switch
+        ("reaction", "rule", False),  # refused at no release
+        ("column", "fallback", True),  # the repair: the start half
+        ("reaction", "fallback", True),  # the beds sized on the start pair
+        ("column", "fallback", True),  # the ramp
+        ("reaction", "fallback", True),  # the last action
+    ]
+    refused = steps[-5]
+    assert refused["error"]["code"] == step_calls.REACTION_ON_FALLEN_LOOP
+    starts = _starts(log)
+    assert starts[0]["refused"] == step_calls.REACTION_ON_FALLEN_LOOP
+    assert not [
+        e
+        for e in log[log.index(starts[0]) : log.index(starts[1])]
+        if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
+    ]
+    assert _verdicts(long_chain) == [("fixed", False), ("reset_and_run", True)]
+    return refused
+
+
+def test_a_start_read_that_raises_refuses_the_call_at_no_release(
+    long_chain, monkeypatch
+):
+    """Amendment 128, 128.12, item 3: the stage's read of the cure's first start digest
+    raises (made up: the read of the loop's members); the guard logs the start with the
+    read's error and refuses the call as ``reaction_on_fallen_loop``, its text naming the
+    raise, before any block of step ``reaction`` opens."""
+
+    def raising(out):
+        raise RuntimeError("made up: the read failed")
+
+    first = _cure_read(monkeypatch, raising)
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert first == [True]
+    refused = _refused_then_repaired(long_chain, out, log)
+    assert "made up: the read failed" in _starts(log)[0]["error"]
+    assert [p for p in refused["error"]["problems"] if "raised" in p]
+
+
+def test_an_empty_members_refuses_the_call(long_chain, monkeypatch):
+    """Amendment 128, 128.12, item 3: the stage's read at the cure's first start digest
+    names no member of the loop (made up); X4 reads no whole loop in it, so the call is
+    refused as ``reaction_on_fallen_loop`` before any block opens."""
+    first = _cure_read(monkeypatch, lambda out: {})
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    assert first == [True]
+    refused = _refused_then_repaired(long_chain, out, log)
+    assert _starts(log)[0]["members"] == {}
+    assert refused["error"]["problems"] == [
+        "the stage's read before the call shows the loop not whole: {}"
+    ]
+
+
+def test_a_settle_past_its_deadline_ends_the_stage(long_chain, monkeypatch):
+    """Amendment 128, 128.12, item 3: the guard's settle before the cure's first start
+    digest runs past the door's release deadline (made up: its wait raises
+    ``SessionTimeout``). No start digest of the part is logged, no block of step
+    ``reaction`` opens in it, and the free rounds end the build unsolved on the
+    deadline (a limit of 6.4)."""
+    from sketch2sim.optim.hysys import SessionTimeout
+    from sketch2sim.optim.spec_loop import writer
+
+    real = writer.LoggedBlock.wait_idle
+
+    def wait_idle(self):
+        if self.label == "settle before the start digest" and (
+            self.part == "reaction_closed"
+        ):
+            raise SessionTimeout("made up: past the release deadline")
+        return real(self)
+
+    monkeypatch.setattr(writer.LoggedBlock, "wait_idle", wait_idle)
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["unsolved"], log[-8:]
+    assert not _starts(log)
+    stops = [e for e in log if e.get("event") == "free_rounds_stop"]
+    assert [e["part"] for e in stops] == ["reaction_closed"]
+    assert "SessionTimeout" in stops[0]["reason"]
+    runs = [c[1] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert [r["mode"] for r in runs] == ["build", "closed_loop"]
+    blocks = [
+        e
+        for e in log
+        if e.get("event") == "block_begin" and e.get("by") == "step:reaction"
+    ]
+    assert len(blocks) == len(runs)
+
+
+def test_the_repair_takes_the_held_purity_pair_as_its_final_pair(
+    long_chain, monkeypatch
+):
+    """Amendment 128, 128.12, item 3 (the review of X4 of 4 Dec, a nit): the cure's last
+    call starts on purity with the distillate rate (made up: purity with the reflux
+    ratio is out of reach, so the rule's ramp takes the next pair of the brief's order)
+    and ends ``loop_fell``; a call on the start pair has run, so the fixed menu's
+    repair takes the rule's half with that held pair as its final pair."""
+    _guarded(
+        long_chain,
+        monkeypatch,
+        {},
+        {"result": {"loop": WHOLE}},
+        _fell(),
+        {"result": {"loop": WHOLE}},
+    )
+    # the stand-in column's purity specification, by its type
+    purity = next(s[0] for s in stage_tests.CROP_SPECS if s[1] == "clmcompfracspec")
+    long_chain.fake.out_of_reach = [(purity, "Reflux Ratio")]
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code in (command.EXIT["ok"], command.EXIT["unsolved"]), log[-8:]
+    held = sorted(("purity", "distillate_rate"))
+    starts = _starts(log)
+    assert [e["column"]["pair"] for e in starts[:2]] == [
+        sorted(stage.START_PAIR),
+        held,
+    ]
+    repair = [s for s in _steps(out) if s["step"] == "column" and s["by"] == "fallback"]
+    assert repair, log[-8:]
+    assert sorted(repair[0]["params"]["final_pair"]) == held
+    assert repair[0]["params"]["start_pair"] == list(stage.START_PAIR)
+
+
+def test_an_unarmed_floor_is_logged_and_the_guarded_call_refused(
+    long_chain, monkeypatch
+):
+    """Amendment 128, 128.12, items 3 and 8: where R-S1's row of the guard's halvings
+    does not read as a whole number (made up), the stage logs the floor not armed, with
+    its reason beside the row; R-S1's check then refuses each guarded call (made up, as
+    the readers read R-S1's check): the caller is shown one problem, the record keeps
+    R-S1's, the stage logs ``reaction_start_refused`` for each, no call of mode
+    ``closed_loop`` runs and the build ends unsolved."""
+    _guarded(long_chain, monkeypatch)
+    reaction = long_chain.reaction_steps
+    reaction.load_defaults = lambda path=None: {
+        stage.LOOP_HALVINGS_ROW: {"value": "six"}
+    }
+    guarded = reaction.check_params
+    made_up = "loop_guard: the row of the guard's halvings is not a whole number"
+
+    def check_params(params, d0_record, reactions, **kwargs):
+        problems = guarded(params, d0_record, reactions, **kwargs)
+        return [*problems, made_up] if params.get("loop_guard") else problems
+
+    reaction.check_params = check_params
+    long_chain.argv = [*long_chain.argv, "--free-rounds", "off"]
+    code, out = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["unsolved"], log[-8:]
+    floor = [e for e in log if e.get("event") == "loop_ceiling_floor"]
+    assert len(floor) == 1
+    assert floor[0]["armed"] is False and floor[0]["floor_doublings"] is None
+    assert floor[0]["row"] == stage.LOOP_HALVINGS_ROW
+    assert "whole number" in floor[0]["why"]
+    runs = [c[1] for c in reaction.calls if c[0] == "run"]
+    assert [r["mode"] for r in runs] == ["build"]
+    refused = [s for s in _steps(out) if s["step"] == "reaction" and not s["ok"]]
+    assert refused
+    assert all(
+        s["error"]["problems"] == [step_calls.STAGE_KEYS_REFUSED_TEXT]
+        and made_up in s["error"]["stage_key_problems"]
+        for s in refused
+    )
+    lines = [e for e in log if e.get("event") == "reaction_start_refused"]
+    assert len(lines) == len(refused)
+    assert {e["part"] for e in lines} == {"reaction_resize"}
 
 
 def test_the_column_step_in_the_cure_keeps_one_call_of_reaction_on_the_clock(
@@ -4477,3 +4774,106 @@ def test_a_close_whose_whole_wait_outlasts_the_time_left_is_refused(
         if e.get("event") == "block_begin"
         and str(e.get("part") or "").startswith("recycle:")
     ]
+
+
+# -- the start digest under the read-back deadline (amendment 114, 114.2, item 3) --------
+
+
+def _start_digest_reads(
+    monkeypatch, *, fail: type[Exception] | None = None
+) -> list[list[float]]:
+    """The session's open deadlines at each read of the column's state that the start
+    digest makes (``column_step.column_state``, called by ``loop_state`` from
+    ``start_digest``); with ``fail``, the first such read raises a made-up error of
+    that class (:class:`SessionTimeout`: as a read whose deadline ended does)."""
+    from sketch2sim.optim.hysys import session as hysys_session
+
+    opened: list[float] = []
+    real = hysys_session.HysysSession.deadline
+
+    @contextlib.contextmanager
+    def tracked(self, seconds):
+        opened.append(seconds)
+        try:
+            with real(self, seconds):
+                yield
+        finally:
+            opened.pop()
+
+    monkeypatch.setattr(hysys_session.HysysSession, "deadline", tracked)
+    plain = column_step.column_state
+    seen: list[list[float]] = []
+
+    def column_state(*args, **kwargs):
+        frame = inspect.currentframe()
+        caller = frame.f_back if frame is not None else None
+        above = caller.f_back if caller is not None else None
+        names = [f.f_code.co_name if f is not None else None for f in (caller, above)]
+        del frame, caller, above
+        if names == ["loop_state", "start_digest"]:
+            seen.append(list(opened))
+            if fail is not None and len(seen) == 1:
+                raise fail("made up: no answer within the read-back deadline")
+        return plain(*args, **kwargs)
+
+    monkeypatch.setattr(column_step, "column_state", column_state)
+    return seen
+
+
+def test_the_start_digests_reads_stand_under_the_read_back_deadline(
+    long_chain, monkeypatch
+):
+    """Amendment 114, 114.2, item 3: the start digest of a call of reaction in mode
+    ``closed_loop`` reads under the door's read-back deadline, as the reads after a
+    release do, so a read that hangs ends there, not at the command's watchdog."""
+    from sketch2sim.optim.spec_loop import writer
+
+    seen = _start_digest_reads(monkeypatch)
+    code, _ = _run(long_chain)
+    log = stage_tests._log(long_chain.folder)
+    assert code == command.EXIT["ok"], log[-8:]
+    starts = [e for e in log if e.get("event") == "reaction_start"]
+    # reaction_resize's digest and reaction_closed's (the cure's two calls)
+    assert len(seen) == len(starts) == 3
+    assert all(o[-1:] == [writer.READ_BACK_S] for o in seen)
+
+
+@pytest.mark.parametrize("gone", ["SessionTimeout", "SessionError"])
+def test_a_session_error_in_the_start_digest_is_logged_and_raised(
+    long_chain, monkeypatch, gone
+):
+    """Amendment 114, 114.2, item 3: an error of the session in the start digest is
+    logged in the line ``reaction_start``, no refusal named, and then raised, since the
+    session is gone: no call of reaction starts on it. The read-back deadline's end
+    (:class:`SessionTimeout`) ends the build unsolved with its reason, as a release
+    past its deadline does; any other session error ends the stage. This test runs the
+    two session errors only; another error of a read is logged in the digest as before,
+    and in part ``reaction_closed`` such a read refuses the call
+    (``test_a_start_read_that_raises_refuses_the_call_at_no_release``; the review of
+    b-s1-m114b, nit 4)."""
+    from sketch2sim.optim import hysys
+
+    seen = _start_digest_reads(monkeypatch, fail=getattr(hysys, gone))
+    # not _run: a stage that ends on a session error writes no loop_result.json
+    code = command.main([*long_chain.argv, "--stage", "loop"], hooks=long_chain.hooks)
+    results = list((long_chain.folder / "loop").glob("*/loop_result.json"))
+    log = stage_tests._log(long_chain.folder)
+    made_up = f"{gone}: made up: no answer within the read-back deadline"
+    (start,) = [e for e in log if e.get("event") == "reaction_start"]
+    assert start["part"] == "reaction_resize" and start["refused"] is None
+    assert start["error"] == made_up and len(seen) == 1
+    modes = [c[1]["mode"] for c in long_chain.reaction_steps.calls if c[0] == "run"]
+    assert "closed_loop" not in modes
+    ended = [e for e in log if e.get("event") == "loop_session_error"]
+    if gone == "SessionTimeout":
+        assert code == command.EXIT["unsolved"], log[-8:]
+        (stop,) = [e for e in log if e.get("event") == "free_rounds_stop"]
+        assert stop["reason"] == f"a deadline: {made_up}"
+        assert stop["part"] == "reaction_resize" and not ended
+        (path,) = results
+        result = json.loads(path.read_text(encoding="utf-8"))
+        assert result["solved"] is False
+    else:
+        assert code == command.EXIT["session"], log[-8:]
+        assert [e["class"] for e in ended] == ["SessionError"]
+        assert results == []  # the stage ends on it, as on any other session error
