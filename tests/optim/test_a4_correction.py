@@ -549,25 +549,51 @@ class _LineDrill:
         ("fallback", "fallback: rejected_3"),
         ("error", "a4_error: RuntimeError"),
         ("off", "not asked: agents off"),
+        # the only not-asked paths that a try of record can reach (amendment 162,
+        # 162.1, item 3): a natural crash before the drill's row, which the model
+        # decides, uses up the cap, and the drill's own crash is then not asked
+        ("calls", "not asked: call cap"),
+        ("time", "not asked: time cap"),
     ],
 )
 def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by_the_model(
     tmp_path, switch, how, why
 ):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    clock = Clock()
+    capped = how in ("calls", "time")
+    # with a cap: a natural crash (row 2) and a row after it come before the drill
+    early = [row(2, crash=True, restart_pid=33), row(3)] if capped else []
+    at = len(early) + 2  # the drill's crash row
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[*early, row(at, crash=True), row(at + 1)]
+    )
     decide = {
         "fallback": ScriptedDecider(a4.fallback("rejected_3")),
         "error": ScriptedDecider(RuntimeError("bug")),
         "off": None,
+        # the natural crash's one call, decided by the model, uses up the cap: the
+        # one call of max_calls 1, or the 600 s of the time cap
+        "calls": ScriptedDecider(decision("continue")),
+        "time": ScriptedDecider(spending(clock, 600.0, decision("continue"))),
     }[how]
     # the drill's line at the crash row: the crash is the drill's own (amendment 155,
     # 155.3, item 2)
     observer = _observer(
-        tmp_path, evaluator, decide=decide, stop_on_fallback=switch, drill=_LineDrill(1)
+        tmp_path,
+        evaluator,
+        decide=decide,
+        stop_on_fallback=switch,
+        drill=_LineDrill(at - 1),
+        settings=monitor.A4Settings(max_calls=1 if how == "calls" else 6),
+        clock=clock,
     )
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
-    assert observer.events.of("crash_drill")[0]["before_eval_id"] == 2
+    for _ in range(len(early) + 1):  # up to the drill's crash row
+        evaluate(request())
+    assert observer.events.of("crash_drill")[0]["before_eval_id"] == at
+    if capped:  # the natural crash was decided by the model and applied
+        [made] = [e for e in _events(tmp_path) if e["event"] == "decision"]
+        assert made["source"] == "llm" and "applied" in _kinds(tmp_path)
     # the crash lies in the last phase (the stand-in's rows), where stop is withheld
     # from A4's menu (amendment 96, 96.5, item 3); the switch still ends a try of
     # record at the drill's crash when the model did not decide it, whatever the menu
@@ -576,13 +602,22 @@ def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by
         with pytest.raises(monitor.A4Stop) as stopped:
             evaluate(request())
         assert stopped.value.reason == f"crash trigger not decided by the model: {why}"
-        assert len(evaluator.calls) == 1  # no HYSYS time is spent after it
-        assert "applied" not in _kinds(tmp_path)
-        asked = how != "off"  # the menu is worked out only when A4 is asked
-        assert (a4.WITHHELD_EVENT in _kinds(tmp_path)) == asked
+        assert len(evaluator.calls) == len(early) + 1  # no HYSYS time after it
+        [tid] = [
+            e["trigger_id"]
+            for e in _events(tmp_path)
+            if e["event"] == "trigger" and e["at_eval_id"] == at
+        ]
+        own = [e["event"] for e in _events(tmp_path) if e.get("trigger_id") == tid]
+        assert "applied" not in own
+        asked = how in ("fallback", "error")  # the menu is worked out only when asked
+        assert (a4.WITHHELD_EVENT in own) == asked
+        if capped:
+            [line] = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
+            assert line["trigger_id"] == tid and why.endswith(line["reason"])
     else:
         evaluate(request())
-        assert len(evaluator.calls) == 2
+        assert len(evaluator.calls) == len(early) + 2
         if how == "fallback":
             assert _kinds(tmp_path) == [
                 "crash_drill",
