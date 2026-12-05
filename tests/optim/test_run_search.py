@@ -2035,6 +2035,42 @@ def test_a_handle_with_a_word_the_lookup_does_not_serve_is_refused_before_hysys(
     assert rs._handle_problems(parsed, plan) == ["v1 (column_energy_stream 'Q-cond')"]
 
 
+def test_a_tray_section_read_takes_its_column_before_the_last_slash():
+    # amendment 169, 169.1, item 3 (a): the column of a tray_section name is the part before
+    # its last "/", as E1's evaluator takes it (name.rpartition("/")); a made-up column whose
+    # own name holds a slash
+    plan = pb.LookupPlan(lookup_names={"stream": frozenset({"S1"})}, column="Made/up column")
+    reads = {
+        "costing": {
+            "top": types_ns(object="tray_section", name="Made/up column/Main section"),
+            "bare": types_ns(object="tray_section", name="Made/up column"),
+        }
+    }
+    assert rs.unserved_reads(reads, plan) == ["costing.bare (tray_section 'Made/up column')"]
+    variable = types_ns(
+        id="v1", hysys_handle=types_ns(object="tray_section", name="Made/up column/Main section")
+    )
+    assert rs._handle_problems(types_ns(all_variables=lambda: [variable]), plan) == []
+
+
+def test_a_column_spec_takes_its_column_as_the_evaluator_does():
+    # amendment 170, 170.4: E1 reaches a column specification through a variable's handle
+    # only (evaluator._resolve: the column's flowsheet by the handle's whole name, the spec
+    # apart); a read of the word reaches nothing in E1; a made-up column whose own name holds
+    # a slash
+    plan = pb.LookupPlan(lookup_names={"stream": frozenset({"S1"})}, column="Made/up column")
+    handles = [
+        types_ns(id=vid, hysys_handle=types_ns(object="column_spec", name=name, spec="Made-up spec"))
+        for vid, name in (("v1", "Made/up column"), ("v2", "Made/up column/Made-up spec"), ("v3", "Made"))
+    ]
+    assert rs._handle_problems(types_ns(all_variables=lambda: handles), plan) == [
+        "v2 (column_spec 'Made/up column/Made-up spec')",
+        "v3 (column_spec 'Made')",
+    ]
+    reads = {"costing": {"spec": types_ns(object="column_spec", name="Made/up column")}}
+    assert rs.unserved_reads(reads, plan) == ["costing.spec (column_spec 'Made/up column')"]
+
+
 def test_without_the_switch_a_fallback_is_listed_and_the_run_goes_on(
     tmp_path, chooser_hook, observer_hook
 ):
@@ -5318,15 +5354,18 @@ def test_the_fold_puts_a_substituted_units_objects_on_its_one_row_and_keeps_ever
     assert [s.key for s in fold.plan.energy_streams] == ["Second bed", "WARMER"]
     assert fold.folded == {"CONVERTER": ("First bed", "Quench mix", "Second bed")}
     assert fold.unnamed == () and fold.unpriced == ()
-    [line] = fold.lines
+    assert fold.fold_map == dict.fromkeys(("First bed", "Quench mix", "Second bed"), "CONVERTER")
+    line, map_line = fold.lines
     for words in (
         "['First bed', 'Quench mix', 'Second bed'] into D0's unit 'CONVERTER'",
         FOLD_SUBSTITUTION,
         "the sum of the bed volumes of ['First bed', 'Second bed']",
         "['First_bed_V', 'Second_bed_V']",
-        "under their own keys: ['Second bed']",
+        "price them; the row's CapEx reads no duty, power or utility): 'Second bed' "
+        "(Cooling Water)",
     ):
         assert words in line, line
+    assert "fold map" in map_line and str(fold.fold_map) in map_line, map_line
 
 
 def test_the_fold_leaves_a_base_that_needs_none_as_it_was():
@@ -5356,7 +5395,8 @@ def test_a_unit_of_the_manifest_on_no_row_or_on_two_rows_is_refused_by_name():
     stray = dataclasses.replace(plan, units=(*plan.units, "STRAY"))
     with pytest.raises(rs._Refused) as caught:
         rs.fold_screening_units(stray, FOLD_D0, table)
-    assert caught.value.code == rs.EXIT_SETTINGS and "['STRAY']" in str(caught.value)
+    assert caught.value.code == rs.EXIT_SETTINGS
+    assert "the manifest's unit 'STRAY' is no unit of D0's handle table" in str(caught.value)
     d0 = fold_copy(FOLD_D0)
     d0["handle_table"]["units"]["OTHER"] = {
         "substituted_by": "made_up_other",
@@ -5366,7 +5406,9 @@ def test_a_unit_of_the_manifest_on_no_row_or_on_two_rows_is_refused_by_name():
     }
     with pytest.raises(rs._Refused) as caught:
         rs.fold_screening_units(plan, d0, fold_table(d0))
-    assert "'Quench mix' on ['CONVERTER', 'OTHER']" in str(caught.value)
+    assert "operation 'Quench mix' stands under D0's units ['CONVERTER', 'OTHER']" in str(
+        caught.value
+    )
 
 
 def test_a_fold_whose_row_is_sized_from_its_own_duty_is_refused_with_a_sentence():
@@ -5391,20 +5433,28 @@ def test_a_fold_whose_row_is_sized_from_its_own_duty_is_refused_with_a_sentence(
     with pytest.raises(rs._Refused) as caught:
         rs.fold_screening_units(fold_plan(manifest), d0, fold_table(d0, manifest))
     text = str(caught.value)
-    assert "['Charge warmer', 'Warm split'] into D0's unit 'WARMER'" in text, text
+    assert "['Charge warmer', 'Warm split'] would fold into D0's unit 'WARMER'" in text, text
     assert "(heater)" in text and "duty" in text, text
 
 
-def test_a_row_that_no_unit_of_the_manifest_names_is_named_in_a_line():
-    """(c): the engine leaves out a row of the table that no unit of the manifest names; the
-    launcher says so in a line (a priced row and a row without a cost item alike)."""
+def test_a_priced_row_that_no_unit_reaches_stops_and_a_row_without_a_cost_item_is_named():
+    """(c) and 166.1, item 3 (c): the engine keeps only the rows of the plan's units, so a priced
+    row that no unit of the manifest reaches would lose its CapEx without a word: the launcher
+    stops and names it (no base that A-S1 can read holds one). A row without a cost item that no
+    unit names is named in a line."""
     d0 = fold_copy(FOLD_D0)
     d0["handle_table"]["units"]["SPARE"] = {"hysys_name": "Spare chiller", "type": "coolerop"}
     d0["structure_operations"]["Spare chiller"] = {"type": "coolerop", "ports": {}, "energy": []}
+    with pytest.raises(rs._Refused) as caught:
+        rs.fold_screening_units(fold_plan(), d0, fold_table(d0))
+    assert caught.value.code == rs.EXIT_SETTINGS
+    assert "the rows ['SPARE'] of the cost table are priced" in str(caught.value)
+    d0 = fold_copy(FOLD_D0)
+    d0["handle_table"]["units"]["BYPASS"] = {"hysys_name": "Bypass valve", "type": "valveop"}
+    d0["structure_operations"]["Bypass valve"] = {"type": "valveop", "ports": {}, "energy": []}
     fold = rs.fold_screening_units(fold_plan(), d0, fold_table(d0))
-    assert fold.unnamed == ("SPARE",) and fold.plan.units == ("CONVERTER", "WARMER")
-    assert any("'SPARE' (priced)" in line and "no unit of the manifest" in line
-               for line in fold.lines), fold.lines  # fmt: skip
+    assert fold.unnamed == ("BYPASS",) and fold.plan.units == ("CONVERTER", "WARMER")
+    assert any("rows ['BYPASS'] hold no cost item" in line for line in fold.lines), fold.lines
 
 
 def test_a_bed_variable_that_no_plug_flow_row_prices_stops_before_the_search():
@@ -5423,6 +5473,9 @@ def test_a_bed_variable_that_no_plug_flow_row_prices_stops_before_the_search():
             {"sha256": "s"}, fold_plan(), base, bed_variables=(("Ghost_V", "Ghost bed"),)
         )
     assert "costs nothing" in str(caught.value) and "['Ghost_V']" in str(caught.value)
+    # amendment 168, 168.3, item 6 (5): the bed's name and the list of rows
+    assert "write the beds ['Ghost bed']" in str(caught.value), str(caught.value)
+    assert "(its rows: ['CONVERTER', 'WARMER'])" in str(caught.value), str(caught.value)
 
 
 def test_the_screening_engine_is_built_on_a_folded_base_and_its_reactor_follows_each_bed(
@@ -5442,7 +5495,7 @@ def test_the_screening_engine_is_built_on_a_folded_base_and_its_reactor_follows_
     engine = rs._default_engine(
         settings, plan, base, bed_variables=FOLD_BED_VARIABLES, echo=lines.append
     )
-    assert len(lines) == 1 and "'CONVERTER'" in lines[0], lines
+    assert len(lines) == 2 and "'CONVERTER'" in lines[0] and "fold map" in lines[1], lines
     duties = {e["key"] for e in engine.read_plan() if e["group"] == "duties_kW"}
     assert duties == {"Second bed", "WARMER"}
     utilities = {s.key: s.utility for s in plan.energy_streams}  # E1's, from the manifest
@@ -5470,14 +5523,17 @@ def test_the_screening_engine_is_built_on_a_folded_base_and_its_reactor_follows_
     assert "Second bed" in at_base["e2_breakdown"]["utility_cost_by_unit_MUSD_y"]
 
 
-def fold_chain_base(tmp_path, *, stray=False):
+def fold_chain_base(tmp_path, *, stray=False, ports=None):
     """A chain base over the stand-in flowsheet whose D0 record substitutes a made-up unit,
     CONVERTER, by the fake's two beds and a made-up mixer, and whose manifest names the three as
-    units of their own; ``stray``: the manifest also names a unit that is on no row."""
+    units of their own; ``stray``: the manifest also names a unit that is on no row; ``ports``:
+    each operation's ports in the D0 record (none by default, as the stand-in's)."""
     operations = {
         **h.STRUCTURE_OPERATIONS,
         "Quench mix": {"type": "mixerop", "feeds": [], "products": []},
     }
+    for name, given in (ports or {}).items():
+        operations[name] = {**operations[name], "ports": given}
     objects = [
         {"role": "bed", "hysys_name": bed, "type": "pfreactorop", "rule": "made up"}
         for bed in h.BEDS
@@ -5497,11 +5553,14 @@ def fold_chain_base(tmp_path, *, stray=False):
         },
     }
     stand_in = h.manifest_json(stage=pb.CHAIN_STAGE)
+    # the stand-in's units by their type, no tag typed (amendment 168, 168.3, item 6 (6))
+    by_type = {unit["type"]: unit for unit in stand_in["units"].values()}
+    assert len(by_type) == len(stand_in["units"])
     units = {
-        "WARMER": stand_in["units"]["H-101"],
+        "WARMER": by_type["heaterop"],
         **{bed: {"type": "pfreactorop"} for bed in h.BEDS},
         "Quench mix": {"type": "mixerop"},
-        "COLUMN": stand_in["units"]["T-101"],
+        "COLUMN": by_type["distillation"],
     }
     if stray:
         units["STRAY"] = {"type": "mixerop"}
@@ -5535,4 +5594,264 @@ def test_a_dry_run_whose_manifest_names_a_unit_on_no_row_stops_and_names_it(tmp_
     case = Case(tmp_path, budget=10)
     case.base = fold_chain_base(tmp_path, stray=True)
     assert case.run(dry_run=True, make_engine=None, costing="screening") == rs.EXIT_SETTINGS
-    assert any(o.startswith("refused: ") and "['STRAY']" in o for o in case.output), case.output
+    assert any(
+        o.startswith("refused: ") and "the manifest's unit 'STRAY' is no unit" in o
+        for o in case.output
+    ), case.output
+
+
+# -- amendment 166, 166.1, item 3: each stop names its unit; the no-op; a held bed; the reads --
+
+FOLD_STOPS = (
+    "no_unit_of_d0",
+    "an_object_under_two_units",
+    "an_object_twice_under_one_unit",
+    "a_d0_id_that_is_an_object_of_another_unit",
+    "a_unit_by_its_id_and_by_its_objects",
+    "a_folded_unit_with_stages_and_a_condenser",
+    "a_folded_unit_with_an_efficiency",
+    "a_priced_row_that_no_unit_reaches",
+)
+
+
+def fold_stop(case):
+    """The plan, the D0 record, the cost table and the provisional tags of one stop of the fold
+    (made-up names), and the words that its refusal must hold."""
+    from sketch2sim.optim import screening_sizing as ss
+
+    d0, manifest = fold_copy(FOLD_D0), fold_copy(FOLD_MANIFEST)
+    units = d0["handle_table"]["units"]
+    if case == "no_unit_of_d0":
+        manifest["units"]["STRAY"] = {"type": "mixerop"}
+        words = "the manifest's unit 'STRAY' is no unit of D0's handle table"
+    elif case == "an_object_under_two_units":
+        units["OTHER"] = {
+            "substituted_by": "made_up_other",
+            "objects": [
+                {"role": "mixer", "hysys_name": "Quench mix", "type": "mixerop", "rule": "made up"}
+            ],
+        }
+        words = "the operation 'Quench mix' stands under D0's units ['CONVERTER', 'OTHER']"
+    elif case == "an_object_twice_under_one_unit":
+        units["CONVERTER"]["objects"].append(dict(units["CONVERTER"]["objects"][0]))
+        words = "the operation 'First bed' stands under D0's units ['CONVERTER', 'CONVERTER']"
+    elif case == "a_d0_id_that_is_an_object_of_another_unit":
+        units["Quench mix"] = {"hysys_name": "Side mix", "type": "mixerop"}
+        d0["structure_operations"]["Side mix"] = {"type": "mixerop", "ports": {}, "energy": []}
+        words = (
+            "the manifest's unit 'Quench mix' is D0's unit 'Quench mix' and also an object of "
+            "D0's unit 'CONVERTER'"
+        )
+    elif case == "a_unit_by_its_id_and_by_its_objects":
+        manifest["units"]["CONVERTER"] = {"type": "pfreactorop"}
+        words = (
+            "D0's unit 'CONVERTER' stands in the manifest under its id and as its objects "
+            "['First bed', 'Quench mix', 'Second bed'], so it would be costed twice"
+        )
+    elif case == "a_folded_unit_with_stages_and_a_condenser":
+        manifest["units"]["Quench mix"].update(
+            energy_streams={"condenser": {"hysys_name": "Q-made-up", "utility": "Cooling Water"}},
+            stages={"value": 12},
+        )
+        words = (
+            "the manifest's unit 'Quench mix' would fold into D0's unit 'CONVERTER' but carries "
+            "a stage count, a column's condenser or reboiler"
+        )
+    elif case == "a_folded_unit_with_an_efficiency":
+        manifest["units"]["Quench mix"] = {
+            "type": "compressor",
+            "specs": {"efficiency": {"value": 75, "unit": "%"}},
+        }
+        words = "'Quench mix' would fold into D0's unit 'CONVERTER' but carries a compressor's"
+    else:
+        assert case == "a_priced_row_that_no_unit_reaches"
+        units["SPARE"] = {"hysys_name": "Spare chiller", "type": "coolerop"}
+        d0["structure_operations"]["Spare chiller"] = {
+            "type": "coolerop", "ports": {}, "energy": []
+        }  # fmt: skip
+        words = "the rows ['SPARE'] of the cost table are priced and no unit of the manifest"
+    _, provisional = ss.utilities_from_manifest(manifest)
+    return fold_plan(manifest), d0, fold_table(d0, manifest), provisional, words
+
+
+@pytest.mark.parametrize("case", FOLD_STOPS)
+def test_each_stop_of_the_fold_names_its_unit(case):
+    """166.1, item 3 (a) to (c): each stop of the fold names its unit by the records' own keys
+    (made-up names), with exit 2. Repeats are kept, so a set hides no overlap; a unit's stage
+    count, a column's duties or an efficiency under a folded unit's name, and a priced row that
+    no unit reaches, stop rather than vanish."""
+    plan, d0, table, provisional, words = fold_stop(case)
+    with pytest.raises(rs._Refused) as caught:
+        rs.fold_screening_units(plan, d0, table, beds=FOLD_BED_VARIABLES, provisional=provisional)
+    assert caught.value.code == rs.EXIT_SETTINGS
+    assert words in str(caught.value), str(caught.value)
+
+
+def test_the_fold_line_names_the_utility_and_the_provisional_tag_under_a_folded_unit(tmp_path):
+    """Amendment 168, 168.3, item 6 (3): a utility or a provisional D0 tag that stands under a
+    folded object's name is named in the fold's line. No row reads either (the kinds of row that
+    a fold keeps take no class from a utility; OpEx prices the object's own utility), so the
+    engine is the engine of the same manifest without the tag (made-up names)."""
+    from sketch2sim.optim import screening_sizing as ss
+
+    settings = fold_settings(tmp_path)
+    tagged = fold_copy(FOLD_MANIFEST)
+    tagged["units"]["Second bed"]["energy_stream"]["d0_tag"] = {
+        "utility": "Chilled Water",
+        "provisional": True,
+    }
+    assert ss.utilities_from_manifest(tagged)[1] == {"Second bed": "Chilled Water"}
+    engines, lines = [], []
+    for manifest in (tagged, FOLD_MANIFEST):
+        base = types.SimpleNamespace(
+            d0_record=FOLD_D0, manifest=manifest, physical=fold_physical()
+        )
+        said: list[str] = []
+        engines.append(
+            rs._default_engine(
+                settings, fold_plan(manifest), base, bed_variables=FOLD_BED_VARIABLES,
+                echo=said.append,
+            )  # fmt: skip
+        )
+        lines.append(said[0])
+    assert "'Second bed' (Cooling Water; D0's provisional tag 'Chilled Water')" in lines[0], lines
+    assert "'Second bed' (Cooling Water)" in lines[1], lines
+    assert engines[0].configuration_sha256 == engines[1].configuration_sha256
+
+
+def test_a_bed_that_no_variable_moves_is_priced_at_its_held_volume_times_the_scale_factor(
+    tmp_path,
+):
+    """166.1, item 3, and 165.3 (b): on the folded row a bed that no variable moves is sized from
+    the base folder's volume times the point's scale factor and carries FLAG_BED_HELD; the bed
+    that a variable moves is the row's own value; the row's CapEx moves with each bed alone."""
+    from sketch2sim.optim import screening_sizing as ss
+
+    settings = fold_settings(tmp_path)
+    plan = fold_plan()
+    base = types.SimpleNamespace(
+        d0_record=FOLD_D0, manifest=FOLD_MANIFEST, physical=fold_physical()
+    )
+    engine = rs._default_engine(settings, plan, base, bed_variables=FOLD_BED_VARIABLES[:1])
+    utilities = {s.key: s.utility for s in plan.energy_streams}
+
+    def point(beds, scale):
+        return engine(
+            results=fold_raw(engine, beds), utilities=utilities, settings=settings,
+            scale_factor=scale,
+        )  # fmt: skip
+
+    def reactor(out):
+        return out["e2_breakdown"]["capex_by_unit_MUSD"]["CONVERTER"]["bare_module"]
+
+    def held_flags(out):
+        flags = out["e2_breakdown"]["screening_flags"]["CONVERTER"]
+        return [f for f in flags if f.startswith(ss.FLAG_BED_HELD)]
+
+    held = point({"First bed": 20.0}, 1.5)
+    given = point({"First bed": 20.0, "Second bed": 10.0 * 1.5}, 1.5)
+    assert reactor(held) == pytest.approx(reactor(given))
+    [flag] = held_flags(held)
+    assert "Second bed" in flag and "First bed" not in flag, flag
+    assert held_flags(given) == []
+    assert reactor(point({"First bed": 26.0}, 1.5)) > reactor(held)  # the moved bed alone
+    assert reactor(point({"First bed": 20.0}, 2.0)) > reactor(held)  # the held bed alone
+
+
+def test_where_nothing_folds_the_engine_is_the_engine_of_before_the_fold(tmp_path):
+    """166.1, item 3 (d): where every unit of the manifest is a unit of D0's handle table, and
+    for a unit that D0 substituted by one object (which the manifest names by the unit's id),
+    the plan comes back as the very object, byte-equal, no line is printed, and the engine's
+    configuration hash is that of the engine built as before the fold (the evaluator's inputs
+    hash holds it, so a standing search resumes)."""
+    from sketch2sim.optim import cost_engine
+    from sketch2sim.optim import screening_sizing as ss
+
+    settings = fold_settings(tmp_path)
+    manifest = fold_copy(FOLD_MANIFEST)
+    for name in ("First bed", "Quench mix", "Second bed"):
+        manifest["units"].pop(name)
+    manifest["units"]["CONVERTER"] = {"type": "pfreactorop"}
+    one_object = fold_copy(FOLD_D0)
+    one_object["handle_table"]["units"]["WARMER"] = {
+        "substituted_by": "made_up_heater_as_one",
+        "objects": [
+            {"role": "heater", "hysys_name": "Charge warmer", "type": "heaterop", "rule": "made up"}
+        ],
+    }
+    for d0 in (FOLD_D0, one_object):
+        plan = fold_plan(manifest)
+        before = json.dumps(dataclasses.asdict(plan), sort_keys=True)
+        base = types.SimpleNamespace(d0_record=d0, manifest=manifest, physical=fold_physical())
+        lines: list[str] = []
+        engine = rs._default_engine(
+            settings, plan, base, bed_variables=FOLD_BED_VARIABLES, echo=lines.append
+        )
+        table = fold_table(d0, manifest)
+        assert rs.fold_screening_units(plan, d0, table).plan is plan and lines == []
+        assert json.dumps(dataclasses.asdict(plan), sort_keys=True) == before
+        as_before = cost_engine.MetricsEngine(
+            settings=settings, plan=plan, cost_table=table, costing_scope="screening",
+            base_bed_volumes_m3=rs._held_bed_volumes(ss, base),
+        )  # fmt: skip
+        assert engine.configuration_sha256 == as_before.configuration_sha256
+
+
+def test_a_dry_run_with_a_fold_leaves_each_file_of_the_base_folder_as_it_was(tmp_path):
+    """166.1, item 3: the base folder's files keep their SHA-256 through a dry run on a base
+    whose unit folds (the launcher reads the base folder and writes nothing into it)."""
+    case = Case(tmp_path, budget=10)
+    case.base = fold_chain_base(tmp_path)
+    folder = Path(case.base)
+
+    def digests():
+        return {
+            str(p.relative_to(folder)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(folder.rglob("*"))
+            if p.is_file()
+        }
+
+    before = digests()
+    code = case.run(dry_run=True, make_engine=None, costing="screening")
+    assert code == rs.EXIT_DONE, case.output
+    assert digests() == before and len(before) >= 8, before
+
+
+def fold_ports(mixed):
+    """The D0 record's ports of the folded unit's three objects on the stand-in flowsheet: the
+    first bed, the mixer (the first bed's outlet and a quench in; ``mixed`` out) and the second
+    bed (``mixed`` in), so the folded row reads the stream between the mixer and the second
+    bed."""
+    first, second = h.BEDS
+    feed, quench = sorted(fake.STREAMS)[:2]  # streams that the stand-in's lookup serves
+    return {
+        first: {"Feeds": [feed], "Product": [h.BEDS[first]]},
+        "Quench mix": {"Feeds": [h.BEDS[first], quench], "Product": [mixed]},
+        second: {"Feeds": [mixed], "Product": [h.BEDS[second]]},
+    }
+
+
+def test_a_dry_run_whose_folded_row_reads_a_stream_the_base_does_not_serve_stops(tmp_path):
+    """166.1, item 3 (e), the risk at row 1: the folded row is priced with the ports of both
+    beds, the stream between the mixer and the second bed among them. A stream that the base's
+    lookup does not serve would stop E1 at the first row; the dry run finds it without HYSYS
+    (exit 2, with the read and the stream)."""
+    case = Case(tmp_path, budget=10)
+    case.base = fold_chain_base(tmp_path, ports=fold_ports("Made-up mixed"))
+    assert case.run(dry_run=True, make_engine=None, costing="screening") == rs.EXIT_SETTINGS
+    [line] = [o for o in case.output if o.startswith("refused: ")]
+    assert "lookup does not serve" in line and "first row" in line, line
+    assert "costing_stream_P_kPa.Made-up mixed (stream 'Made-up mixed')" in line, line
+    assert "costing_stream_T_C.Made-up mixed (stream 'Made-up mixed')" in line, line
+
+
+def test_a_dry_run_whose_folded_row_reads_only_served_streams_passes(tmp_path):
+    """166.1, item 3 (e): the same base with a mixed stream that the lookup serves passes the
+    dry run, and the fold map stands in its output."""
+    served = sorted(fake.STREAMS)[2]
+    case = Case(tmp_path, budget=10)
+    case.base = fold_chain_base(tmp_path, ports=fold_ports(served))
+    code = case.run(dry_run=True, make_engine=None, costing="screening")
+    assert code == rs.EXIT_DONE, case.output
+    [line] = [o for o in case.output if "fold map" in o]
+    assert all(f"'{name}': 'CONVERTER'" in line for name in (*h.BEDS, "Quench mix")), line
