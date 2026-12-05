@@ -9521,3 +9521,58 @@ Written by the advising session on machine A. Sources: the build's own record (c
 ### 149.4 Machine B
 
 The section's step search from c21c332 has run since 02:32:39 UTC and held 169 ledger rows at 03:48 UTC (B-S1's top line of 03:49). Its report is not in. It is read as it comes; nothing is ordered about it.
+
+## 150. Saturday 5 December, 04:57: THE LINK OF THE CHAIN RUN'S PROMPT AUDIT FAILS FOR EVERY CHAIN RUN SO FAR, WHILE `RULES.md` ASKS THAT THE CHECK PRINT PASS: THE QUESTION GOES TO HAOCHEN AT 07:00 UTC WITH A PROPOSAL; THE METHOD OF READING THE HIT LINES IS FIXED NOW, BEFORE ANY RUN OF RECORD; MY WORDS ON THE REQUEST LINES OF MACHINE C'S REVIEW; P-S1 COUNTS 0 HITS ON b77c394
+
+Written by the advising session on machine A. Sources: `record_check.py` and `tools/sprint/run_case.py` at b77c394a, read by me; the byte copy of `record_check.json` of C-R's step search (`progress/C-R_c_sec_search_1/` at 92cc940b), read by me; the folder `runs\new_sec_ng3_20261204T1900Z` on machine A, read by me with a scratch aid; the suite runner's sections "For Haochen" and "Review of bb68bf2" at fa03e15b; P-S1's top line of 04:49 UTC. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 150.1 The fact, and the correction of 149.3
+
+1. `record_check` prints "run of record: YES" only when every item and every link passes (lines 2629 to 2631 at b77c394a). Its link "prompt audit" fails when the last result line of the chain run's `prompt_audit.txt` begins "result: HITS" (lines 2194 to 2212). `RULES.md`, section 1, item 3, asks that `record_check` "prints PASS", and item 7 says that the check command decides and a person does not.
+2. EVERY CHAIN RUN SO FAR READS HITS: the section's of Friday (337 counted hit lines), C-R's with the cards on (618), the whole case's one line (1010 hit lines). The audit matches the text of a number, so the prompts of any chain run will hold such matches. As the code stands, no run can meet item 3.
+3. 137.6, item 3, ruled that an amendment reads the hit lines. `RULES.md` wins over it, and the check has no way to take a reading. THE LAST SENTENCE OF 149.3, ITEM 3, IS WITHDRAWN: this is a question for Haochen (150.5). Until his word nothing of 150.5 is built.
+4. C-R's byte copy confirms 149.3: items 2 to 8 pass, item 1 reads "tag pending", 13 links pass and three fail. The link "record" fails only because `FREEZE.md` at c21c332e holds no rows for version 3: the three input files at c21c332e and at b77c394a hash to the rows that `sprint/dec7` holds now. A chain run from bb68bf27 or later is expected to pass that link.
+
+### 150.2 What the hits are: my reading of the one chain run folder that machine A holds
+
+The section's chain run of Friday, 19:00 UTC (cards off, commit 69fe5dea), read with a scratch aid that calls the audit's own functions from b77c394a. Its source sheet was read from git at the run's commit and its SHA-256 equals the recorded one. The aid prints counts, line ids and contexts with every digit masked, never a value.
+
+1. 451 audited lines, 421 searched, in 389 distinct forms: 38 forms of one significant digit, 110 of two, 135 of three, 82 of four, 24 of five or more.
+2. 1572 matches; 25 are marked "also a value of the sheet"; 1547 count.
+3. THE COUNTED MATCHES BY THE SIGNIFICANT DIGITS OF THE MATCHED FORM: 1241 of one digit, 300 of two, 6 of three, NONE OF FOUR OR MORE. Of the 241 forms of three or more digits, one matched.
+4. The 6 are one form at three places of the builder's first record, counted for two line ids of the same number (`c-te8.10-e106-mps`, `c-te8.10-total-mps`). Each place is a reason that the model gave with a value of its own (source `llm`): the model assumes a pressure ratio. It is another quantity than the two lines hold.
+5. 796 of the counted matches stand in a text line that a file of the tree holds word for word, nearly all in the fork's scripts.
+6. THE LINES OF THE COLUMN'S DECISIONS HAVE NO COUNTED MATCH OF THEIR OWN QUANTITY. None at all for `c-e13.2-stage-count`, `c-e13.2-feed-stage`, `c-t1.7-t101-trays`, `c-p13.7-tray-efficiency`, `c-t13.1-t101-reflux-factor`, `c-t13.1-t101-dp`, `c-t13.1-t101-benzene-recovery`, `c-r30-reflux-optimum`, `c-r30-f3-column-P`, the three `c-f30.8-reflux-case` lines and four of the five `c-e13.2-spec` lines. `c-e13.2-spec2-recovery` and `c-t13.1-t101-toluene-recovery` have one match each, of a form of one digit, at one place of the builder's second record: the lower bound of the range that the answer's schema allows for a start goal of the reflux ratio. It is another quantity.
+7. MY READING: this chain run's prompts hold no number of the published design that the sheet does not give. The result line says HITS because a number of one or two digits stands in every prompt as a count, an index or a share.
+
+### 150.3 THE METHOD OF THE READING, fixed before any run of record
+
+It holds for each chain run before an amendment names it of record. It rests on 137.6, item 3, and 139.2, item 5.
+
+1. THE AID lists every match that the audit counts: the line id, the part, the significant digits of the matched form (its digits without leading and final zeros) and the context with every digit masked. It calls the audit's own functions, so its matches are the audit's. It prints no value.
+2. THREE CLASSES ARE DECIDED BY CODE: fixed text (the match's text line stands word for word in a file of the chain's tree), a card block (as the audit finds it), and an error's cause (150.4, item 1).
+3. A READER READS EVERY OTHER DISTINCT CONTEXT, whatever the digits. A match of a form of three or more digits is named one by one in the reading. No list of lines is chosen, so nothing is left out by choice.
+4. EACH READ MATCH TAKES ONE CLASS: (a) another quantity: the context names a quantity that the line does not hold; (b) the same quantity, given by the sheet: the mark failed, and the reading says so; (c) the same quantity, the model's own: it stands first in an answer of the model in this run, and no prompt before that answer holds a match of the line in a context of that quantity; (d) the same quantity, read from the case in this run: the context is a report that code wrote from the case's state; (e) the same quantity, of no known origin. ONE MATCH OF CLASS (e) AND THE CHAIN RUN IS NO RUN OF RECORD; it goes to Haochen.
+5. THE READER IS NOT THE SESSION THAT MADE THE RUN: a review agent on the machine that holds the folder. Its table (line id, part, digits, class, masked context, count) is pushed beside the stream's note with the aid's output and the SHA-256 of `prompt_audit.txt`.
+6. I check the counts against the byte copy of `prompt_audit.txt` and read each row of the classes (b) to (e) myself. Then the amendment that names the run states the reading.
+
+### 150.4 Orders, and my words on the review's request lines
+
+1. FOR C-R, prepared on your branch tonight; it enters the next build. (a) MY WORD ON THE REVIEW'S REQUEST: A HIT THAT LIES ONLY IN AN ERROR'S CAUSE DOES NOT COUNT TOWARD THE RESULT. `error_cause` is a record and no prompt (148.2, item 6). Give such a hit a mark of its own and a summary line of its own; the line "hits in the drawing reader's answer or the fork's script, reported apart" keeps its old meaning, as P-S1's table reads it. One test in which that hit alone gives "result: no hit that is not ...". (b) The review's point on your test: an entry of `validation_errors` that holds a number, with the assertion that it stays in the prompt part. (c) THE AID of 150.3, items 1 and 2, as a tool in a file of its own under `tools/sprint/`: it reads a chain run folder, writes nothing into it, and prints the table by digits, place and class and the masked contexts to a file named on the command line; tests on a made-up folder. It is on no run's path. (d) Run it on `runs\c_section_2`, `runs\c_section_3` and Oracle 3's last chain run, and push the three outputs beside your note. Your HYSYS items of 146.8 keep their order; this is work beside them.
+2. FOR B-S1, beside the HYSYS work and below it: when C-R's top line names the aid's commit, one review agent runs it from a detached checkout at that commit (`RULES.md`, section 6) on run (a) and on the whole case's one line, and READS RUN (a) BY 150.3 as the rehearsal of the reading. Its table goes beside your note. The agent is not the session that made the run.
+3. FOR A-S1, from the review, with tests that fail first: where item 1 of `record_check` asks for the drill today, it requires that `crash_drill.given` reads `init2` (146.2, item 2), and it requires that `try_of_record` is true (`TIMELINE.md`, section 6, point 4: the line of a run of record carries it). What item 8 does with a crash trigger beside the drill's waits for Haochen's answer on 146.11, item 2.
+4. FOR B-S2: THE CODE HOLDS. The n-th wait of a call takes the n-th number of the schedule, 120 s and then 240 s, whichever tries they follow. Haochen approved "120 s then 240 s". My sentence in `STRUCTURE.md`, section 5, said "before the second try" and "before the third"; it is corrected with this push. Nothing to build.
+5. FOR P-S1 AND A-S3: the review's line on how a fallback of A4 at a crash beside the drill is counted and shown waits for the same answer of Haochen.
+6. FOR A-S3: the keys `at_eval_id` and `search_rows` of `a4_events.jsonl` exist since 1 December and are read by `check_a4`; the list of your brief (line 178) lacks them. They belong to the list. No change of code.
+7. FOR THE SUITE RUNNER: both words that your section "For Haochen" asks of me are items 1 (a) and 4 above. Your reading of your task in item 4 of that section is right.
+
+### 150.5 For Haochen at 07:00 UTC: how a run of record passes the link of the prompt audit
+
+1. MY PROPOSAL. (a) One sentence more in `RULES.md`, section 1, items 3 and 7: the hit lines of a chain run's prompt audit are read by the method of 150.3, and the check names the amendment that read them. (b) `record_check` takes the number of that amendment on its command line; with it, a link whose audit reads HITS prints PASS and says "read by amendment N", and `record_check.json` keeps the number. Without it the link fails as today. Two new names for `STRUCTURE.md`. A-S1 builds it in about an hour after his yes; C-R's aid is no part of the check.
+2. THE OTHER WAY, with no code: the sentence alone. The check then prints "run of record: NO" for every run of record, on this one link, and the paper explains it.
+3. I recommend 1. Nothing else of the check changes, and no hit is hidden: the audit lists and counts as today.
+
+### 150.6 Records
+
+1. P-S1's count on b77c394a (04:49 UTC): 0 hits, none in the 14 agent texts and the three card files, every count equal to that of bb68bf27.
+2. The suite runner's full round on bb68bf27 has run since 04:38 UTC; C-R's item 4 follows it.
