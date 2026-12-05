@@ -590,24 +590,37 @@ def test_the_rule_raises_sobol_factor_for_two_searched_variables_and_says_why(tm
         "the base row with one Morris trajectory (at least 3 distinct rows, as the base can "
         "repeat one Morris point) and the Sobol points guarantee 6 at 1 and 42 at 13"
     )
-    assert len(lines) == 2
+    # guard 2 (amendment 153, 153.2, item 4): the stand-in's budget of 12 ends inside the design
+    assert lines[2:] == [
+        "initial design: 46 rows before the backbone of the budget of 12 (the base row, "
+        "2 x (2 + 1) Morris rows and 13 x (2 + 1) Sobol rows for the 2 searched variables); 0 "
+        "rows remain for the last phase after 5 full backbone runs of 5 rows",
+        "initial design: WARNING: the budget of 12 does not exceed the rows before the backbone: "
+        "the search ends inside the initial design with no eps pair, no backbone and no front",
+    ]
 
 
 def test_a_resume_reads_the_stored_value_and_computes_nothing(tmp_path, monkeypatch):
     """Condition (b): the next invocation of the run folder (here a second dry run, as the run
-    after its dry run) reads the value from the run's first record and never computes it
-    again; an --optimizer sobol_factor other than the stored value, and a count of searched
-    variables other than the stored one, are refused (exit 4)."""
+    after its dry run) reads the value from the run's first record; it computes the rule only
+    to compare that record with it (guard 1, amendment 153, 153.2, item 3), and a value that
+    the rule gave once stands even where the rule now gives another (the next test); an
+    --optimizer sobol_factor other than the stored value, and a count of searched variables
+    other than the stored one, are refused (exit 4)."""
     case = Case(tmp_path)
     assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
     first, frozen = _design(case), _resolved(case)["optimizer"]["sobol_factor"]
+    rule, compared = rs.initial_design_factor, []
 
-    def computed(*args, **kwargs):
-        raise AssertionError("the rule was computed again")
+    def computed(searched, start):
+        compared.append((searched, start))
+        return rule(searched, start)
 
     monkeypatch.setattr(rs, "initial_design_factor", computed)
     case.output.clear()
     assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert compared == [(2, 1)]
+    assert not [o for o in case.output if "WARNING: the run folder's first record" in o]
     assert _design(case) == {**first, "stored": True}
     assert _resolved(case)["optimizer"]["sobol_factor"] == frozen
     lines = _design_lines(case)
@@ -655,6 +668,12 @@ def test_the_rule_leaves_the_workbook_s_value_where_it_gives_the_pairs(tmp_path)
         "distinct rows) and 5 x 7 or more Sobol points guarantee 43; F1 needs 20 usable eps "
         "pairs, kept when 1 in 2 of the base, Morris and Sobol rows give no pair and the drill "
         "takes 1 more (42), one pair per distinct converged base, Morris or Sobol row",
+        "initial design: 52 to 57 rows before the backbone of the budget of 12 (the base row, "
+        "2 x (7 + 1) Morris rows and 5 x (6 + 1) to 5 x (7 + 1) Sobol rows for the 6 to 7 "
+        "variables that A2 may keep); 0 rows remain for the last phase after 5 full backbone "
+        "runs of 5 rows",
+        "initial design: WARNING: the budget of 12 does not exceed the rows before the backbone: "
+        "the search ends inside the initial design with no eps pair, no backbone and no front",
     ]
 
 
@@ -702,6 +721,167 @@ def test_a_run_folder_from_before_the_rule_keeps_its_design(tmp_path):
         "pairs_needed": 42, "pairs_floor": 6,
     }
     assert _resolved(case)["optimizer"]["sobol_factor"]["value"] == 1
+
+
+def _rule_of_77(searched, start):
+    """The initial design rule of amendment 77: the least sobol_factor whose design guarantees
+    F1's 20 pairs and a margin of 3 (23 pair subjects), as if every row converged."""
+    factor = start
+    while rs.initial_design_floor(searched, factor) < 23:
+        factor += 1
+    return factor
+
+
+def _dry_run_of_77(case, monkeypatch, **changes):
+    """A dry run on a build with the rule of amendment 77 (its value and its pairs_needed)."""
+    with monkeypatch.context() as old:
+        old.setattr(rs, "initial_design_factor", _rule_of_77)
+        old.setattr(rs, "INIT_RULE_PAIRS_NEEDED", 23)
+        return case.run(dry_run=True, init_rule=True, **changes)
+
+
+GUARD_1 = (
+    "the run folder's first record of the initial design was made by the rule with other "
+    "constants: sobol_factor 7 for 2 searched variables (pairs 24 of 23), where this build's "
+    "rule gives sobol_factor 13 (pairs 42 of 42): start a fresh run folder with a dry run on "
+    "this build"
+)
+
+
+def test_guard_1_names_a_stored_record_of_the_rule_with_other_constants(tmp_path, monkeypatch):
+    """Guard 1 (amendment 153, 153.2, item 3): a run folder whose dry run ran on a build with
+    the rule of amendment 77 (sobol_factor 7, 23 pair subjects, for two searched variables)
+    and which goes on from a build with this rule. Without --try-of-record the stored value
+    stands, as a resume reads it, and the design's lines name both records in a warning; under
+    --try-of-record the same line refuses before C0, with the exit code of a stored record
+    that does not match (4). A record of this build's rule, and a value that the rule did not
+    set, get no line. Failing first: the launcher compared only the count of searched
+    variables and the start, and ran the thin design in silence."""
+    case = Case(tmp_path)
+    assert _dry_run_of_77(case, monkeypatch) == rs.EXIT_DONE, case.output
+    assert _design(case) == {
+        "searched": 2, "start": 1, "value": 7, "by": rs.INIT_RULE_BY, "stored": False,
+        "pairs_needed": 23, "pairs_floor": 24,
+    }
+    case.output.clear()
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert f"initial design: WARNING: {GUARD_1}" in _design_lines(case)
+    assert (_design(case)["value"], _design(case)["stored"]) == (7, True)
+    assert _resolved(case)["optimizer"]["sobol_factor"]["value"] == 7
+    folder = case.runs / "cs4_s1_test"
+    with pytest.raises(rs._Refused) as refused:
+        rs.initial_design(folder, {}, 2, start=1, explicit=False, ranges={}, try_of_record=True)
+    assert (refused.value.code, str(refused.value)) == (rs.EXIT_RUN_FOLDER, GUARD_1)
+    # the function itself: this build's record, a value the rule did not set, another value
+    this = {"by": rs.INIT_RULE_BY, "value": 13, "pairs_needed": 42, "pairs_floor": 42}
+    assert rs.stored_design_problem(this, 2, 1) is None
+    optimizer = {**this, "by": rs.DESIGN_BY_OPTIMIZER, "value": 3}
+    assert rs.stored_design_problem(optimizer, 2, 3) is None
+    assert rs.stored_design_problem({**this, "by": rs.DESIGN_BY_EARLIER, "value": 1}, 2, 1) is None
+    assert "sobol_factor 12 for 2 searched variables (pairs 42 of 42), where this build's rule " \
+        "gives sobol_factor 13" in rs.stored_design_problem({**this, "value": 12}, 2, 1)
+
+
+def test_guard_1_refuses_a_try_of_record_on_such_a_run_folder(
+    tmp_path, monkeypatch, chooser_hook, observer_hook
+):
+    """Guard 1 through the launcher: the dry run of a try of record on a build with the rule
+    of amendment 77, then the same command on this build, is refused (exit 4) before C0, with
+    the line that names both records. Failing first: it ran."""
+    case = Case(tmp_path)
+    agents = StubAgents()
+    on = dict(arm="engine", try_of_record=True, **agents_on(agents))
+    assert _dry_run_of_77(case, monkeypatch, **on) == rs.EXIT_DONE, case.output
+    first = _design(case)
+    assert first["pairs_needed"] == 23
+    case.output.clear()
+    assert case.run(dry_run=True, init_rule=True, **on) == rs.EXIT_RUN_FOLDER, case.output
+    n, value = first["searched"], first["value"]
+    want = rs.initial_design_factor(n, first["start"])
+    assert any(
+        f"sobol_factor {value} for {n} searched variables (pairs {first['pairs_floor']} of 23), "
+        f"where this build's rule gives sobol_factor {want}" in o
+        and o.endswith("start a fresh run folder with a dry run on this build")
+        for o in case.output
+    ), case.output
+
+
+def test_guard_2_sets_the_rows_before_the_backbone_against_the_budget():
+    """Guard 2 (amendment 153, 153.2, item 4), at --morris-r 4 and five backbone runs of 24:
+    the rows before the backbone as a range over the variables that A2 may keep, the rows that
+    remain for the last phase after five full backbone runs, and a warning where the budget
+    does not exceed the first (the search ends inside the initial design) or where no row may
+    remain for the last phase (item 7 of record_check). The numbers are amendment 153's
+    (153.1, item 4; 153.5, items 1 (c) and 2). Failing first: there was no such line."""
+
+    def lines(searched, factor, budget):
+        record = {"searched": searched, "value": factor}
+        return rs.design_budget_lines(record, budget=budget, morris_r=4, evals_per_run=24)
+
+    assert rs.BACKBONE_RUNS == 5
+    # the section: 3 searched variables at the rule's 10
+    assert lines(3, 10, 220) == [
+        "initial design: 57 rows before the backbone of the budget of 220 (the base row, "
+        "4 x (3 + 1) Morris rows and 10 x (3 + 1) Sobol rows for the 3 searched variables); 43 "
+        "rows remain for the last phase after 5 full backbone runs of 24 rows",
+    ]
+    # the whole case: 10 searched variables, A2 keeps 6 to 8; at the rule's 5 and at today's 2
+    assert lines(10, 5, 220) == [
+        "initial design: 80 to 90 rows before the backbone of the budget of 220 (the base row, "
+        "4 x (10 + 1) Morris rows and 5 x (6 + 1) to 5 x (8 + 1) Sobol rows for the 6 to 8 "
+        "variables that A2 may keep (more if it keeps under-sampled ones)); 10 to 20 rows "
+        "remain for the last phase after 5 full backbone runs of 24 rows",
+    ]
+    assert "59 to 63 rows before the backbone" in lines(10, 2, 220)[0]
+    assert "; 37 to 41 rows remain for the last phase" in lines(10, 2, 220)[0]
+    # a short check at 75 no longer reaches the backbone; at 85 it does where A2 keeps 6
+    inside = (
+        "the search ends inside the initial design with no eps pair, no backbone and no front"
+    )
+    assert lines(10, 5, 75)[1:] == [
+        "initial design: WARNING: the budget of 75 does not exceed the rows before the "
+        f"backbone: {inside}"
+    ]
+    assert lines(10, 5, 85)[1:] == [
+        "initial design: WARNING: the budget of 85 does not exceed the rows before the backbone "
+        f"if A2 keeps 7 or more variables: {inside}"
+    ]
+    # 15 searched variables at the rule's 4: no row may remain where A2 keeps 8
+    assert lines(15, 4, 220) == [
+        "initial design: 93 to 101 rows before the backbone of the budget of 220 (the base row, "
+        "4 x (15 + 1) Morris rows and 4 x (6 + 1) to 4 x (8 + 1) Sobol rows for the 6 to 8 "
+        "variables that A2 may keep (more if it keeps under-sampled ones)); 0 to 7 rows remain "
+        "for the last phase after 5 full backbone runs of 24 rows",
+        "initial design: WARNING: no row may remain for the last phase after 5 full backbone "
+        "runs if A2 keeps 8 or more variables: item 7 of record_check (the search and the "
+        "front) then finds no rows in the phase densify",
+    ]
+    # a budget that leaves no row for the last phase whatever A2 keeps: no condition
+    assert lines(3, 10, 177)[1:] == [
+        "initial design: WARNING: no row may remain for the last phase after 5 full backbone "
+        "runs: item 7 of record_check (the search and the front) then finds no rows in the "
+        "phase densify"
+    ]
+    assert len(lines(3, 10, 178)) == 1
+
+
+def test_guard_2_prints_in_the_dry_run_with_the_workbook_s_budget(tmp_path):
+    """Guard 2 through the launcher: at a budget of 60 the stand-in's 46 rows before the
+    backbone (two searched variables at 13) leave no row for the last phase after five full
+    backbone runs of 5 rows; the lines warn and the run goes on (exit 0, no record key)."""
+    case = Case(tmp_path, budget=60)
+    assert case.run(dry_run=True, init_rule=True) == rs.EXIT_DONE, case.output
+    assert _design_lines(case)[2:] == [
+        "initial design: 46 rows before the backbone of the budget of 60 (the base row, "
+        "2 x (2 + 1) Morris rows and 13 x (2 + 1) Sobol rows for the 2 searched variables); 0 "
+        "rows remain for the last phase after 5 full backbone runs of 5 rows",
+        "initial design: WARNING: no row may remain for the last phase after 5 full backbone "
+        "runs: item 7 of record_check (the search and the front) then finds no rows in the "
+        "phase densify",
+    ]
+    assert set(_design(case)) == {
+        "searched", "start", "value", "by", "stored", "pairs_needed", "pairs_floor"
+    }
 
 
 def test_the_engine_s_initial_design_has_the_rule_s_points(tmp_path):
