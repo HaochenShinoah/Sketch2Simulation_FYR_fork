@@ -441,18 +441,30 @@ def _a1_shape(inputs: Any, slots: Sequence[Any], no_slot: Sequence[str]) -> dict
     }
 
 
-def _a1_cards(log_dir: Path, call_id: str | None, answer: Any, written: Any = None) -> dict[str, Any]:
+def _a1_cards(
+    log_dir: Path, call_id: str | None, answer: Any, written: Any = None, rows: Sequence[str] = ()
+) -> dict[str, Any]:
     """Counts only, when A1's cards are on (``--cards a1``): the retrieval's mode, how many ids
     it showed, how many distinct ids the accepted answer names, how many of the ids shown stand
     in a variable's justification of ``variables.json`` (``written``; the card lines say never
     there, and no answer is refused for it: a count, for A-S1's note line, the readers'
-    e_a1cards-4), and the class of a failed retrieval's error. No card id and no text."""
+    e_a1cards-4), and the class of a failed retrieval's error. No card id and no text.
+
+    The count ``in_justification`` leaves out the ids of the table's rows (``rows``, the row ids
+    of the table that A1 read): those rows are cards too, with the same ids, and A1's base prompt
+    shows them by id and asks for them in ``handbook_row``, so a justification may cite one
+    without naming a card (amendment 133, 133.4, item 2 (a); the readers' j_agents-1 on 413532e).
+    ``shown`` and ``named`` keep them."""
     record = next((r for r in h.read_records(log_dir) if call_id is not None and r.get("call_id") == call_id), {})
     retrievals = record.get("retrievals") if isinstance(record.get("retrievals"), Mapping) else {}
     variables = answer.get("variables") if isinstance(answer, Mapping) else None
     named = {c for v in variables or [] if isinstance(v, Mapping) for c in v.get("cards") or [] if isinstance(c, str)}
     out = {"mode": retrievals.get("mode"), "shown": len(retrievals.get("ids") or []), "named": len(named)}
-    out["in_justification"] = in_justification(retrievals.get("ids"), written)
+    ids = retrievals.get("ids")
+    if isinstance(ids, (list, tuple)):
+        left_out = {row_id for row_id in rows if isinstance(row_id, str)}
+        ids = [i for i in ids if not (isinstance(i, str) and i in left_out)]
+    out["in_justification"] = in_justification(ids, written)
     if retrievals.get("error_class"):
         out["error_class"] = retrievals["error_class"]
     return out
@@ -526,7 +538,8 @@ def run_a1(args: argparse.Namespace, call: Callable[..., Any] | None) -> int:
         answer = next((r.get("answer") for r in h.read_records(ctx.log_dir)
                        if r.get("call_id") == result.outcome.call_id), None)
     if h.cards_on(ctx, "a1"):
-        extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer, result.variables_json)
+        rows = [row.row_id for row in a1.load_handbook()]  # the table that a1.propose read (handbook=None)
+        extra["cards"] = _a1_cards(ctx.log_dir, result.outcome.call_id, answer, result.variables_json, rows)
     return _agent_report("A1", args, result.outcome.call_id, result.outcome.source,
                          result.outcome.fallback_reason, answer, extra)
 
