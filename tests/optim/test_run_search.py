@@ -5128,3 +5128,411 @@ def test_the_summary_and_the_json_line_carry_f1_s_front_counts(tmp_path, monkeyp
     }[given]
     assert case.summary()["front"]["counts"] == expected
     assert case.line()["front"]["counts"] == expected
+
+
+
+# -- the fold of a substituted unit onto its one row of the screening cost (amendment 165) --
+#
+# Made-up names (RULES.md rule 21). D0 substitutes one unit, CONVERTER, by two plug-flow beds
+# and a mixer between them; the spec loop's manifest names the three objects as units of their
+# own (by their HYSYS names); the screening cost table holds one row per unit of D0's handle
+# table. Before the fold the launcher's engine refused such a base before the first row: "the
+# cost table lacks [the three objects]" (machine C's dry run of 5 December).
+
+FOLD_SUBSTITUTION = "made_up_two_beds_and_a_mix"
+FOLD_BEDS = ("First bed", "Second bed")
+FOLD_D0 = {
+    "handle_table": {
+        "units": {
+            "CONVERTER": {
+                "substituted_by": FOLD_SUBSTITUTION,
+                "objects": [
+                    {"role": "bed", "hysys_name": "First bed", "type": "pfreactorop", "rule": "made up"},
+                    {"role": "mixer", "hysys_name": "Quench mix", "type": "mixerop", "rule": "made up"},
+                    {"role": "bed", "hysys_name": "Second bed", "type": "pfreactorop", "rule": "made up"},
+                ],
+                "internal_streams": ["First out", "Mixed"],
+            },
+            "WARMER": {"hysys_name": "Charge warmer", "type": "heaterop"},
+        }
+    },
+    "structure_operations": {
+        "Charge warmer": {
+            "type": "heaterop",
+            "ports": {"FeedStream": ["Charge"], "ProductStream": ["Warm charge"]},
+            "energy": ["Q-warm"],
+        },
+        "First bed": {
+            "type": "pfreactorop",
+            "ports": {"Feeds": ["Warm charge"], "Product": ["First out"]},
+            "energy": [],
+        },
+        "Quench mix": {
+            "type": "mixerop",
+            "ports": {"Feeds": ["First out", "Quench"], "Product": ["Mixed"]},
+            "energy": [],
+        },
+        "Second bed": {
+            "type": "pfreactorop",
+            "ports": {"Feeds": ["Mixed"], "Product": ["Converted"]},
+            "energy": ["Q-cool bed"],
+        },
+    },
+    "tags": {"WARMER": {"utility": "LP Steam"}},
+}  # fmt: skip
+FOLD_MANIFEST = {
+    "streams": {
+        "FEED": {
+            "hysys_name": "Charge",
+            "molar_flow": {"value": 100.0, "unit": "kgmole/h"},
+            "composition": {"Light": 0.4, "Heavy": 0.6},
+        },
+        "QUENCH": {"hysys_name": "Quench"},
+        "PRODUCT": {"hysys_name": "Converted"},
+    },
+    "units": {
+        "WARMER": {
+            "type": "heaterop",
+            "energy_stream": {"hysys_name": "Q-warm", "utility": "LP Steam"},
+        },
+        "First bed": {"type": "pfreactorop"},
+        "Quench mix": {"type": "mixerop"},
+        "Second bed": {
+            "type": "pfreactorop",
+            "energy_stream": {"hysys_name": "Q-cool bed", "utility": "Cooling Water"},
+        },
+    },
+}
+FOLD_BED_VARIABLES = (("First_bed_V", "First bed"), ("Second_bed_V", "Second bed"))
+"""The two bed variables (id, the bed's HYSYS name), as ``run_search.bed_variables_of`` gives
+them."""
+FOLD_T_C = {"Charge": 30.0, "Warm charge": 120.0, "First out": 180.0, "Quench": 30.0,
+            "Mixed": 150.0, "Converted": 170.0}  # fmt: skip
+"""Made-up stream temperatures of the fold's plant (C)."""
+
+
+def fold_copy(data):
+    return json.loads(json.dumps(data))
+
+
+def fold_plan(manifest=None):
+    from sketch2sim.optim import cost_engine
+
+    return cost_engine.plan_from_manifest(
+        FOLD_MANIFEST if manifest is None else manifest,
+        product="Heavy",
+        components=("Light", "Heavy"),
+        molecular_weights={"Light": 50.0, "Heavy": 100.0},
+        feeds={"FEED": "made_up_feed"},
+        credited_streams=(),
+    )
+
+
+def fold_table(d0=None, manifest=None):
+    from sketch2sim.optim import screening_sizing as ss
+
+    utilities, provisional = ss.utilities_from_manifest(
+        FOLD_MANIFEST if manifest is None else manifest
+    )
+    return ss.build_cost_table(
+        ss.units_from_d0(FOLD_D0 if d0 is None else d0),
+        utilities=utilities,
+        provisional=provisional,
+    )
+
+
+def fold_physical(volumes=(20.0, 10.0)):
+    """The base folder's ``physical.json`` of the fold's plant: each bed's ``volume_m3``."""
+    outlets = {"First bed": "First out", "Second bed": "Converted"}
+    return {
+        "search_settings": [],
+        "reporting_settings": [],
+        "beds": [
+            {"hysys_name": bed, "outlet": outlets[bed], "area_m2": 2.0, "void_fraction": 0.5,
+             "volume_m3": volume}
+            for bed, volume in zip(FOLD_BEDS, volumes)
+        ],
+        "reference_flows_kgmole_h": {},
+        "feed_materials": {},
+        "credited_stream_ids": [],
+        "sources": {},
+    }  # fmt: skip
+
+
+def fold_settings(folder):
+    """The shipped general template with made-up run inputs and heating values, loaded through
+    C0 (A-S2's helper), in ``folder`` only."""
+    from sketch2sim.optim.settings import TEMPLATE_PATH, settings_sha256
+
+    from . import a_s2_helpers
+
+    rows = [
+        {"component": component, "value": value, "unit": "kJ/mol", "basis": "HHV",
+         "source": "Made-up value of a test.", "source_year": 2026}
+        for component, value in (("Light", 700.0), ("Heavy", 1400.0))
+    ]  # fmt: skip
+    run = {"run_name": "made_up_fold", "production_target": 10_000, "product_name": "Heavy",
+           "purity_min": 0.9}  # fmt: skip
+    data = a_s2_helpers.loaded_template(
+        Path(folder), TEMPLATE_PATH, run=run, rows={"tbl_heating_values": rows}
+    )
+    data["sha256"] = settings_sha256(data)
+    return data
+
+
+def fold_raw(engine, beds=None):
+    """A row of every read of the engine's plan, from made-up values; ``beds`` E1's
+    ``bed_volumes_m3`` (None: no bed variable wrote one)."""
+    raw = {
+        "duties_kW": {"WARMER": 800.0, "Second bed": -300.0},
+        "power_kW": {},
+        "stream_T_C": {},
+        "component_flows_kgmole_h": {},
+        "costing_stream_P_kPa": {},
+        "product": {"heavy_mass_flow_kg_h": 5000.0, "x_heavy": 0.95},
+    }
+    for entry in engine.read_plan():
+        group, key, name = entry["group"], entry["key"], entry["name"]
+        if group in ("stream_T_C", "costing_stream_T_C"):
+            raw.setdefault(group, {})[key] = FOLD_T_C.get(name, 40.0)
+        elif group == "costing_stream_P_kPa":
+            raw[group][key] = 600.0
+        elif group == "component_flows_kgmole_h":
+            raw[group][key] = 10.0
+    if beds is not None:
+        raw["bed_volumes_m3"] = dict(beds)
+    return raw
+
+
+def test_the_fold_puts_a_substituted_units_objects_on_its_one_row_and_keeps_every_energy_key():
+    """Failing first: the engine's plan held the manifest's three objects, which the cost table
+    (one row per unit of D0) lacks. The fold maps them onto D0's unit by D0's own keys (the
+    objects' HYSYS names); nothing else of the plan changes, so the cooled bed's energy stream
+    keeps its key, as E1 reads it."""
+    plan, table = fold_plan(), fold_table()
+    assert plan.units == ("First bed", "Quench mix", "Second bed", "WARMER")
+    assert sorted(table) == ["CONVERTER", "WARMER"]
+    fold = rs.fold_screening_units(plan, FOLD_D0, table, beds=FOLD_BED_VARIABLES)
+    assert fold.plan.units == ("CONVERTER", "WARMER")
+    assert dataclasses.replace(fold.plan, units=plan.units) == plan
+    assert [s.key for s in fold.plan.energy_streams] == ["Second bed", "WARMER"]
+    assert fold.folded == {"CONVERTER": ("First bed", "Quench mix", "Second bed")}
+    assert fold.unnamed == () and fold.unpriced == ()
+    [line] = fold.lines
+    for words in (
+        "['First bed', 'Quench mix', 'Second bed'] into D0's unit 'CONVERTER'",
+        FOLD_SUBSTITUTION,
+        "the sum of the bed volumes of ['First bed', 'Second bed']",
+        "['First_bed_V', 'Second_bed_V']",
+        "under their own keys: ['Second bed']",
+    ):
+        assert words in line, line
+
+
+def test_the_fold_leaves_a_base_that_needs_none_as_it_was():
+    """A manifest that names D0's substituted unit by its own id (the shape of the bench base)
+    gives the very same plan: the engine's configuration hash does not change, and no line is
+    printed. A plan or table of another kind (the factory's stand-in tests) passes through."""
+    manifest = fold_copy(FOLD_MANIFEST)
+    for name in ("First bed", "Quench mix", "Second bed"):
+        manifest["units"].pop(name)
+    manifest["units"]["CONVERTER"] = {
+        "type": "pfreactorop",
+        "beds": [{"hysys_name": bed} for bed in FOLD_BEDS],
+    }
+    plan = fold_plan(manifest)
+    fold = rs.fold_screening_units(
+        plan, FOLD_D0, fold_table(manifest=manifest), beds=FOLD_BED_VARIABLES
+    )
+    assert fold.plan is plan and fold.folded == {} and fold.lines == () and fold.unpriced == ()
+    stand_in = rs.fold_screening_units("the plan", {}, "the table")
+    assert stand_in.plan == "the plan" and stand_in.lines == () and stand_in.unpriced == ()
+
+
+def test_a_unit_of_the_manifest_on_no_row_or_on_two_rows_is_refused_by_name():
+    """(c): every unit of the manifest is on exactly one row of the cost table, or the launcher
+    stops and names it."""
+    plan, table = fold_plan(), fold_table()
+    stray = dataclasses.replace(plan, units=(*plan.units, "STRAY"))
+    with pytest.raises(rs._Refused) as caught:
+        rs.fold_screening_units(stray, FOLD_D0, table)
+    assert caught.value.code == rs.EXIT_SETTINGS and "['STRAY']" in str(caught.value)
+    d0 = fold_copy(FOLD_D0)
+    d0["handle_table"]["units"]["OTHER"] = {
+        "substituted_by": "made_up_other",
+        "objects": [
+            {"role": "mixer", "hysys_name": "Quench mix", "type": "mixerop", "rule": "made up"}
+        ],
+    }
+    with pytest.raises(rs._Refused) as caught:
+        rs.fold_screening_units(plan, d0, fold_table(d0))
+    assert "'Quench mix' on ['CONVERTER', 'OTHER']" in str(caught.value)
+
+
+def test_a_fold_whose_row_is_sized_from_its_own_duty_is_refused_with_a_sentence():
+    """(c), the fold's limit (STRUCTURE.md section 11): a row sized from a read keyed by its own
+    unit (here a heater's duty) cannot fold, as the manifest keys the energy by the objects."""
+    d0 = fold_copy(FOLD_D0)
+    d0["handle_table"]["units"]["WARMER"] = {
+        "substituted_by": "made_up_heater_and_tee",
+        "objects": [
+            {"role": "heater", "hysys_name": "Charge warmer", "type": "heaterop", "rule": "made up"},
+            {"role": "tee", "hysys_name": "Warm split", "type": "teeop", "rule": "made up"},
+        ],
+    }  # fmt: skip
+    d0["structure_operations"]["Warm split"] = {
+        "type": "teeop",
+        "ports": {"Feeds": ["Warm charge"], "Products": ["Warm A", "Warm B"]},
+        "energy": [],
+    }
+    manifest = fold_copy(FOLD_MANIFEST)
+    manifest["units"]["Charge warmer"] = manifest["units"].pop("WARMER")
+    manifest["units"]["Warm split"] = {"type": "teeop"}
+    with pytest.raises(rs._Refused) as caught:
+        rs.fold_screening_units(fold_plan(manifest), d0, fold_table(d0, manifest))
+    text = str(caught.value)
+    assert "['Charge warmer', 'Warm split'] into D0's unit 'WARMER'" in text, text
+    assert "(heater)" in text and "duty" in text, text
+
+
+def test_a_row_that_no_unit_of_the_manifest_names_is_named_in_a_line():
+    """(c): the engine leaves out a row of the table that no unit of the manifest names; the
+    launcher says so in a line (a priced row and a row without a cost item alike)."""
+    d0 = fold_copy(FOLD_D0)
+    d0["handle_table"]["units"]["SPARE"] = {"hysys_name": "Spare chiller", "type": "coolerop"}
+    d0["structure_operations"]["Spare chiller"] = {"type": "coolerop", "ports": {}, "energy": []}
+    fold = rs.fold_screening_units(fold_plan(), d0, fold_table(d0))
+    assert fold.unnamed == ("SPARE",) and fold.plan.units == ("CONVERTER", "WARMER")
+    assert any("'SPARE' (priced)" in line and "no unit of the manifest" in line
+               for line in fold.lines), fold.lines  # fmt: skip
+
+
+def test_a_bed_variable_that_no_plug_flow_row_prices_stops_before_the_search():
+    """(b): a variable that costs nothing is found before the search starts. A bed variable
+    whose bed no plug-flow row of the kept rows holds is refused by the launcher's factory, with
+    the variable's id."""
+    fold = rs.fold_screening_units(
+        fold_plan(), FOLD_D0, fold_table(), beds=(*FOLD_BED_VARIABLES, ("Ghost_V", "Ghost bed"))
+    )
+    assert fold.unpriced == (("Ghost_V", "Ghost bed"),)
+    base = types.SimpleNamespace(
+        d0_record=FOLD_D0, manifest=FOLD_MANIFEST, physical=fold_physical()
+    )
+    with pytest.raises(rs._Refused) as caught:
+        rs._default_engine(
+            {"sha256": "s"}, fold_plan(), base, bed_variables=(("Ghost_V", "Ghost bed"),)
+        )
+    assert "costs nothing" in str(caught.value) and "['Ghost_V']" in str(caught.value)
+
+
+def test_the_screening_engine_is_built_on_a_folded_base_and_its_reactor_follows_each_bed(
+    tmp_path,
+):
+    """(e) and (b): the launcher's factory builds the engine on the folded base (the shipped
+    general template, made-up run inputs); the substituted unit's one row is priced from the
+    sum of its beds' volumes and moves with each; without a bed variable each bed is the base
+    folder's volume times the scale factor (P12b); the cooled bed's own energy stream stays in
+    OpEx under its own key."""
+    settings = fold_settings(tmp_path)
+    plan = fold_plan()
+    base = types.SimpleNamespace(
+        d0_record=FOLD_D0, manifest=FOLD_MANIFEST, physical=fold_physical()
+    )
+    lines: list[str] = []
+    engine = rs._default_engine(
+        settings, plan, base, bed_variables=FOLD_BED_VARIABLES, echo=lines.append
+    )
+    assert len(lines) == 1 and "'CONVERTER'" in lines[0], lines
+    duties = {e["key"] for e in engine.read_plan() if e["group"] == "duties_kW"}
+    assert duties == {"Second bed", "WARMER"}
+    utilities = {s.key: s.utility for s in plan.energy_streams}  # E1's, from the manifest
+
+    def point(beds, scale=1.0):
+        return engine(
+            results=fold_raw(engine, beds), utilities=utilities, settings=settings,
+            scale_factor=scale,
+        )  # fmt: skip
+
+    def reactor(out):
+        return out["e2_breakdown"]["capex_by_unit_MUSD"]["CONVERTER"]["bare_module"]
+
+    at_base = point({"First bed": 20.0, "Second bed": 10.0})
+    first = point({"First bed": 26.0, "Second bed": 10.0})
+    second = point({"First bed": 20.0, "Second bed": 16.0})
+    held = point(None)
+    held_larger = point(None, scale=1.5)
+    assert set(at_base["e2_breakdown"]["capex_by_unit_MUSD"]) == {"CONVERTER", "WARMER"}
+    assert reactor(first) > reactor(at_base) and reactor(second) > reactor(at_base)
+    assert reactor(held) == pytest.approx(reactor(at_base))  # 20 + 10 m3 either way
+    assert reactor(held_larger) > reactor(held)
+    by_unit = [p["e2_breakdown"]["capex_by_unit_MUSD"]["WARMER"] for p in (at_base, first)]
+    assert by_unit[0] == by_unit[1]
+    assert "Second bed" in at_base["e2_breakdown"]["utility_cost_by_unit_MUSD_y"]
+
+
+def fold_chain_base(tmp_path, *, stray=False):
+    """A chain base over the stand-in flowsheet whose D0 record substitutes a made-up unit,
+    CONVERTER, by the fake's two beds and a made-up mixer, and whose manifest names the three as
+    units of their own; ``stray``: the manifest also names a unit that is on no row."""
+    operations = {
+        **h.STRUCTURE_OPERATIONS,
+        "Quench mix": {"type": "mixerop", "feeds": [], "products": []},
+    }
+    objects = [
+        {"role": "bed", "hysys_name": bed, "type": "pfreactorop", "rule": "made up"}
+        for bed in h.BEDS
+    ]
+    objects.append(
+        {"role": "mixer", "hysys_name": "Quench mix", "type": "mixerop", "rule": "made up"}
+    )
+    d0 = {
+        **h.D0_RECORD,
+        "structure_operations": operations,
+        "handle_table": {
+            "units": {
+                "WARMER": {"hysys_name": next(iter(fake.HEATERS)), "type": "heaterop"},
+                "CONVERTER": {"substituted_by": FOLD_SUBSTITUTION, "objects": objects},
+                "COLUMN": {"hysys_name": fake.COLUMN, "type": "distillation"},
+            }
+        },
+    }
+    stand_in = h.manifest_json(stage=pb.CHAIN_STAGE)
+    units = {
+        "WARMER": stand_in["units"]["H-101"],
+        **{bed: {"type": "pfreactorop"} for bed in h.BEDS},
+        "Quench mix": {"type": "mixerop"},
+        "COLUMN": stand_in["units"]["T-101"],
+    }
+    if stray:
+        units["STRAY"] = {"type": "mixerop"}
+    manifest = {k: v for k, v in stand_in.items() if k != "manifest_sha256"}
+    manifest["units"] = units
+    manifest["manifest_sha256"] = pb.spec_loop_manifest_sha256(manifest)
+    # no credited stream named (the stand-in's None leaves OpEx a gap that stops arm engine)
+    physical = {**h.physical_json(), "credited_stream_ids": []}
+    return h.write_base(
+        tmp_path, "fold_base", stage=pb.CHAIN_STAGE, d0_record=d0, manifest=manifest,
+        physical=physical,
+    )  # fmt: skip
+
+
+def test_a_dry_run_on_a_chain_base_with_a_folded_unit_passes_and_names_the_fold(tmp_path):
+    """Failing first (the stop of machine C's dry run of 5 Dec, exit 2 before the first row:
+    "the cost table lacks [the three objects]"). The launcher's own screening engine (no engine
+    given) on the stand-in launcher run's files: its flowsheet is the fake's, its workbook the
+    stand-in run's; the substitution, its unit and the mixer are made up."""
+    case = Case(tmp_path, budget=10)
+    case.base = fold_chain_base(tmp_path)
+    code = case.run(dry_run=True, make_engine=None, costing="screening")
+    assert code == rs.EXIT_DONE, case.output
+    [line] = [o for o in case.output if "folds the manifest's units" in o]
+    assert f"{sorted([*h.BEDS, 'Quench mix'])} into D0's unit 'CONVERTER'" in line, line
+    assert str(sorted(fake.BED_VOLUMES.values())) in line, line  # both bed variables price it
+
+
+def test_a_dry_run_whose_manifest_names_a_unit_on_no_row_stops_and_names_it(tmp_path):
+    """(c) on the launcher's path: exit 2 before the first row, with the unit's name."""
+    case = Case(tmp_path, budget=10)
+    case.base = fold_chain_base(tmp_path, stray=True)
+    assert case.run(dry_run=True, make_engine=None, costing="screening") == rs.EXIT_SETTINGS
+    assert any(o.startswith("refused: ") and "['STRAY']" in o for o in case.output), case.output

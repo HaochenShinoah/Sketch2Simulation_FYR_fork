@@ -127,13 +127,16 @@ __all__ = [
     "CARDS_AGENTS",
     "DeadlineReached",
     "LightGate",
+    "ScreeningFold",
     "TooManyUnsized",
     "baseline_search",
+    "bed_variables_of",
     "command_parser",
     "design_budget_lines",
     "design_lines",
     "design_points",
     "engine_view",
+    "fold_screening_units",
     "initial_design",
     "main",
     "parse_cards",
@@ -1236,6 +1239,184 @@ the bench launcher (:data:`BENCH_MODULE`), which gives the launcher its engine (
 19, 19.3, D3)."""
 
 
+FOLD_SIZED_FROM_OWN_READS: tuple[str, ...] = (
+    "heater",
+    "cooler",
+    "fired_heater",
+    "pump",
+    "compressor",
+    "column",
+)
+"""The screening kinds whose row is sized from a read keyed by its own unit: a duty (a heater,
+a cooler, a fired heater; a column's condenser and reboiler), a power (a pump, a compressor) or
+a column's stage count (the screening build of ``cost_engine.MetricsEngine``). A fold cannot
+hold such a row, as the manifest keys those reads by the objects (:func:`fold_screening_units`;
+amendment 165, (c))."""
+
+
+@dataclass(frozen=True)
+class ScreeningFold:
+    """What :func:`fold_screening_units` gives: the screening engine's plan; each D0 unit that
+    holds units of the manifest other than itself, with them (``folded``); the rows of the cost
+    table that no unit of the manifest names (``unnamed``); each bed variable (id, bed) that no
+    plug-flow row of the plan prices (``unpriced``); the lines to print."""
+
+    plan: Any
+    folded: Mapping[str, tuple[str, ...]]
+    unnamed: tuple[str, ...]
+    unpriced: tuple[tuple[str, str], ...]
+    lines: tuple[str, ...]
+
+
+def fold_screening_units(
+    plan: Any,
+    d0_record: Any,
+    table: Any,
+    *,
+    beds: Sequence[tuple[str, str]] = (),
+) -> ScreeningFold:
+    """The screening engine's plan with each unit of the manifest on its one row of the cost
+    table (amendment 165, the order for A-S1, (a) to (c)).
+
+    The cost table holds one row per unit of D0's handle table (A-S2's ``build_cost_table``
+    over ``units_from_d0``); the plan holds one unit per unit of the manifest
+    (``cost_engine.plan_from_manifest``). Where D0 substituted a unit by several objects
+    (``handle_table.units.<id>.objects``, written with ``substituted_by``), the spec loop's
+    manifest may name each object as a unit of its own, by the object's HYSYS name. A unit of
+    the manifest is on the row of the D0 unit of its id, or on the row of the D0 unit whose
+    ``objects`` name it (``hysys_name``); the plan's ``units`` then hold that D0 unit once. No
+    unit name is read from anything but these two records. Nothing else of the plan changes:
+    every energy stream keeps its key and its unit, so E1's reads, OpEx and CO2e stay the
+    manifest's, and a plug-flow row is sized from its beds by their HYSYS names, as E1 writes a
+    bed variable's volume. Where nothing folds, the plan comes back as it came (the engine's
+    configuration hash does not change).
+
+    Refused (exit 2), with the names: a unit of the manifest on no row or on two rows; a folded
+    row sized from a read keyed by its own unit (:data:`FOLD_SIZED_FROM_OWN_READS`). Named in a
+    line, not refused: a row that no unit of the manifest names (the engine leaves it out).
+    ``beds`` (each bed variable's id and bed, :func:`bed_variables_of`) only names the variables
+    that write a folded row, and those whose bed no kept plug-flow row prices (``unpriced``).
+    A plan or a table of another kind passes through untouched: the engine names it."""
+    if not isinstance(plan, cost_engine.EnginePlan) or not isinstance(table, Mapping):
+        return ScreeningFold(plan, {}, (), (), ())
+    handles = d0_record.get("handle_table") if isinstance(d0_record, Mapping) else None
+    entries = handles.get("units") if isinstance(handles, Mapping) else None
+    owners: dict[str, list[str]] = {}
+    substituted: dict[str, Any] = {}
+    for unit_id, entry in sorted(entries.items()) if isinstance(entries, Mapping) else ():
+        objects = entry.get("objects") if isinstance(entry, Mapping) else None
+        if not isinstance(objects, Sequence) or isinstance(objects, (str, bytes)):
+            continue
+        substituted[str(unit_id)] = entry.get("substituted_by")
+        for item in objects:
+            name = item.get("hysys_name") if isinstance(item, Mapping) else None
+            if isinstance(name, str) and str(unit_id) not in owners.setdefault(name, []):
+                owners[name].append(str(unit_id))
+    rows: dict[str, list[str]] = {}
+    unmapped: list[str] = []
+    doubled: list[str] = []
+    for unit in plan.units:
+        targets = sorted({t for t in (unit, *owners.get(unit, ())) if t in table})
+        if not targets:
+            unmapped.append(unit)
+        elif len(targets) > 1:
+            doubled.append(f"{unit!r} on {targets}")
+        else:
+            rows.setdefault(targets[0], []).append(unit)
+    if unmapped or doubled:
+        problems = []
+        if unmapped:
+            problems.append(
+                f"the manifest's units {unmapped} are no unit of D0's handle table and no "
+                "object of a substituted unit"
+            )
+        if doubled:
+            problems.append(f"a unit of the manifest is on two rows: {'; '.join(doubled)}")
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the screening cost needs one row of its table (a unit of D0's handle table) for "
+            f"each unit of the manifest: {'; '.join(problems)}",
+        )
+    folded = {
+        row: tuple(sorted(units)) for row, units in sorted(rows.items()) if units != [row]
+    }
+    for row, units in folded.items():
+        specs = table[row]
+        kinds = (
+            []
+            if isinstance(specs, str)
+            else sorted({getattr(s, "kind", "") for s in specs} & set(FOLD_SIZED_FROM_OWN_READS))
+        )
+        if kinds:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"the screening cost cannot fold the manifest's units {list(units)} into D0's "
+                f"unit {row!r}: its row ({', '.join(kinds)}) is sized from a duty, a power or "
+                "a stage count read under the unit's own key, and the manifest keys them by "
+                "the objects; a fold holds a row sized by volume or a unit without a cost item",
+            )
+    written: dict[str, list[str]] = {}
+    for variable_id, bed in beds:
+        written.setdefault(bed, []).append(variable_id)
+    lines = []
+    for row, units in folded.items():
+        specs = table[row]
+        if isinstance(specs, str):
+            how, operations = specs, []
+        else:
+            how = "; ".join(
+                f"a plug-flow reactor sized by the sum of the bed volumes of {list(s.operations)}"
+                if s.kind == "pfr"
+                else f"{s.key} ({s.kind}) over {list(s.operations)}"
+                for s in specs
+            )
+            operations = [name for s in specs for name in s.operations]
+        variables = sorted(v for name in operations for v in written.get(name, ()))
+        energy = [s.key for s in plan.energy_streams if s.unit in units]
+        lines.append(
+            f"the screening cost folds the manifest's units {list(units)} into D0's unit "
+            f"{row!r} (substituted_by {substituted.get(row)!r}): one row, {how}; the bed "
+            f"variables that write it: {variables or 'none'}; energy streams kept under their "
+            f"own keys: {energy or 'none'}"
+        )
+    unnamed = tuple(sorted(set(table) - set(rows)))
+    if unnamed:
+        named = ", ".join(
+            f"{u!r} ({'no cost item' if isinstance(table[u], str) else 'priced'})"
+            for u in unnamed
+        )
+        lines.append(
+            f"the screening cost table's rows {named} are named by no unit of the manifest: "
+            "the engine leaves them out"
+        )
+    priced = {
+        name
+        for row in rows
+        if not isinstance(table[row], str)
+        for s in table[row]
+        if getattr(s, "kind", None) == "pfr"
+        for name in s.operations
+    }
+    unpriced = tuple((v, bed) for v, bed in beds if bed not in priced)
+    kept = dataclasses.replace(plan, units=tuple(sorted(rows))) if folded else plan
+    return ScreeningFold(kept, folded, unnamed, unpriced, tuple(lines))
+
+
+def bed_variables_of(parsed: Any) -> tuple[tuple[str, str], ...]:
+    """Each variable that writes a bed's volume (E1's write kind ``bed_length``), as its id and
+    the bed's HYSYS name (the key of E1's ``bed_volumes_m3``). A variable that E1 cannot write
+    is left to E1's own refusal."""
+    found = []
+    for variable in getattr(parsed, "variables", None) or ():
+        try:
+            kind = e1.write_kind(variable)
+        except e1.EvaluatorError:
+            continue
+        if kind == "bed_length":
+            found.append((variable.id, variable.hysys_handle.name))
+    return tuple(found)
+
+
 def _default_engine(
     settings: Mapping[str, Any],
     energy_plan: Any,
@@ -1243,6 +1424,8 @@ def _default_engine(
     *,
     costing: str = "screening",
     basis_path: Path | None = None,
+    bed_variables: Sequence[tuple[str, str]] | None = None,
+    echo: Callable[[str], Any] | None = None,
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
@@ -1251,7 +1434,10 @@ def _default_engine(
     fallback: a screening estimate that is
     not on this tree is refused. A run resumed in a new process rebuilds the screening
     engine with the material classes its base row fixed (``basis_path``, A-S2's request
-    under amendment 1, rule 1)."""
+    under amendment 1, rule 1). The engine's plan is :func:`fold_screening_units`'s (amendment
+    165): its lines go to ``echo``, and a bed variable (``bed_variables``, from
+    :func:`bed_variables_of`) that no plug-flow row prices is refused, as its volume would cost
+    nothing."""
     if costing not in COSTINGS:  # D3: a bench engine comes from a bench module
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}, not {costing!r}")
     try:
@@ -1277,6 +1463,20 @@ def _default_engine(
         utilities=utilities,
         provisional=provisional,
     )
+    # amendment 165: each unit of the manifest on its one row (a unit that D0 substituted by
+    # objects, which the manifest names as units of their own, is priced once); nothing is
+    # left out without a line, and a bed variable that costs nothing stops before the search
+    fold = fold_screening_units(energy_plan, base.d0_record, table, beds=bed_variables or ())
+    for line in fold.lines:
+        if echo is not None:
+            echo(line)
+    if fold.unpriced:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"a bed variable costs nothing: {[v for v, _ in fold.unpriced]} write the beds "
+            f"{[b for _, b in fold.unpriced]}, which no plug-flow row of the screening cost "
+            f"prices (its rows: {list(fold.plan.units)})",
+        )
     resumed: dict[str, Any] = {}
     if basis_path is not None and Path(basis_path).is_file():
         stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
@@ -1286,11 +1486,23 @@ def _default_engine(
         resumed["base_bed_volumes_m3"] = held
     return cost_engine.MetricsEngine(
         settings=settings,
-        plan=energy_plan,
+        plan=fold.plan,
         cost_table=table,
         costing_scope="screening",
         **resumed,
     )
+
+
+def _launcher_engine(costing: str, basis_path: Path) -> Callable[..., Any]:
+    """The launcher's own engine (no ``make_engine`` given): :func:`_default_engine`, looked up
+    at each call (a test may replace it), with step 4's keywords that it takes."""
+
+    def make(settings: Any, plan: Any, base: Any, **more: Any) -> Any:
+        target = _default_engine
+        given = {k: v for k, v in more.items() if _accepts_keyword(target, k)}
+        return target(settings, plan, base, costing=costing, basis_path=basis_path, **given)
+
+    return make
 
 
 def _accepts_keyword(target: Any, name: str) -> bool:
@@ -2822,12 +3034,7 @@ def run(
             deadline_min=deadline_min,
             verify_front=verify_front,
             make_session=make_session,
-            make_engine=make_engine
-            or (
-                lambda s, p, b: _default_engine(
-                    s, p, b, costing=costing, basis_path=run_folder / SCREENING_BASIS
-                )
-            ),
+            make_engine=make_engine or _launcher_engine(costing, run_folder / SCREENING_BASIS),
             costing=costing if make_engine is None else "injected",
             finish_bench=finish_bench,
             make_lookup=make_lookup or _default_lookup,
@@ -3397,7 +3604,12 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             feeds=base.feed_materials,
             credited_streams=base.credited_stream_ids,
         )
-        engine = a["make_engine"](settings, energy_plan, base)
+        if a["costing"] in COSTINGS:  # the launcher's own engine: the fold's lines and beds
+            engine = a["make_engine"](
+                settings, energy_plan, base, bed_variables=bed_variables_of(parsed), echo=echo
+            )
+        else:  # an engine given (a bench module or a test): its plan as before
+            engine = a["make_engine"](settings, energy_plan, base)
         _check_engine(engine)
         reads = science_reads(engine, base)
     except _Refused as refusal:
