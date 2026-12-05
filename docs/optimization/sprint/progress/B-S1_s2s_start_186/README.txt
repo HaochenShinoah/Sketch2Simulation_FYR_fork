@@ -1,6 +1,8 @@
 C:\work\s2s_start - THE WHOLE CASE'S LINES FOR A PERSON ON MACHINE B (amendment 186, 186.3, item 5 (b))
 Prepared by B-S1 on Sat 5 Dec 2026; nothing here has been started. Haochen starts every step by hand (185.1, item 6 (c));
 B-S1 starts none of them, not even with -Trial (185.4, item 6). A refusal starts nothing: tell B-S1 its message.
+Changed by B-S1 for amendment 189, 189.2 (5 Dec): the chain's line, the window's and the key file's S2S_ names, the gate's
+message, a stop at a second chain folder, the STEP 6 line, fill_person.py's refusals, and the lines below on how to start.
 
 WHAT LIES HERE
   tpl\            the six scripts' templates, their places marked @@...@@. A template is never started.
@@ -28,38 +30,64 @@ THE PLACES
   Every script takes -Folder (default C:\work\s2s_run_cs4) and finds the copy from it through git; it refuses the copy
   itself, a folder below the worktree's top, and a worktree of machine B's main checkout.
 
+HOW EACH SCRIPT IS STARTED, AND WHAT FOLLOWS A STOP (amendment 189, 189.2, item 5)
+  - Start each script only in the printed form powershell -NoProfile -ExecutionPolicy Bypass -File ..., never as
+    .\script.ps1, with & or with a dot: otherwise the script's variables stay in the window, and the start helper refuses
+    the next test there. Open a new window for a test.
+  - After any refusal or a failed dry run, type nothing more and tell B-S1 the message. Copy the last screen lines of step 2
+    into B-S1's chat: the chain's screen output is kept in no file.
+  - After exit 1, 5 or 6 of a command a marker or a HYSYS may stay. Haochen alone clears them, after he told B-S1. The
+    meaning of each exit stands in A-S1's part (8) and in the exit table of tools\sprint\run_case.py.
+  - Where the window holds OPENAI_API_KEY, steps 2, 4, 5 and 5b print one fact line: it is set, and it wins over the key
+    file (sketch2sim/config.py). No stop.
+
 THE STEPS (in one PowerShell window on machine B; each script checks before its line, stops with a message where a check
 fails, and reports after its line)
   0. The clean copy C:\work\s2s_run stands, by the numbered steps that the advising session gives when the tag stands.
   1. powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\1_worktree.ps1
      Then BY HAND: copy C:\work\s2s_run\.env into C:\work\s2s_run_cs4\.env (188.3, item 4: the worktree is its own root,
      and the code reads the key file there, never from the copy).
+     If step 1 stops after its line "the line:", tell B-S1. On the advising session's word the worktree is removed with
+     git -C C:\work\s2s_run worktree remove C:\work\s2s_run_cs4, and step 1 starts again.
   2. powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\2_chain.ps1 -Trial
      (every check, F62-1 copied once and checked, the line printed, nothing started), then the same line without -Trial:
-     the chain to dry_run, with the stored fork (187.2, item 5). It names its run folder new_cs4_rec_<stamp>.
+     the chain to dry_run (--stop-after dry_run in its line, 189.2, item 1), with the stored fork (187.2, item 5). It names
+     its run folder new_cs4_rec_<stamp>. Where a folder new_cs4_rec_* stands in the worktree already, it stops: a second
+     start would begin a second live chain of record; its switch -SecondChain is given on the advising session's word alone.
   3. Tell B-S1 in its chat: "the chain new_cs4_rec_<stamp> has ended". B-S1 reads the chain's folder and answers GO or NO GO
      for line A, with the reason (186.3, item 5 (c)). On NO GO nothing more is typed.
   4. On GO: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\3_lineA_dry.ps1 -Which whole -Chain new_cs4_rec_<stamp>
      Line A's dry run, no search: it stores the line once and prints the line of step 5 with the search's name.
   5. The line that step 4 printed: ...\4_lineA_start.ps1 -RunName new_whole_search_rec_<stamp> -Folder C:\work\s2s_run_cs4
-     The search of record; the window waits for the launcher (about 8 to 8.5 hours). A second start of the same folder is
-     refused; after an exit 9 nothing is typed, not step 6 either, before the advising session's word.
+     The search of record; the window waits for the launcher. Do not close the window, press no Ctrl+C, and keep the machine
+     awake (70.3, item 3). The rehearsals took about 6 to 8 hours; the outer limit is about 34 hours (1190 and 836 minutes;
+     188.5, item 1). If the window closes or a Ctrl+C happens, type nothing and tell B-S1. A second start of the same folder
+     is refused; after an exit other than 0 nothing is typed, not step 6 either, before the advising session's word.
   5b. ONLY AFTER EXIT 9, AND ONLY ON THE ADVISING SESSION'S WORD (188.9, item 3; A-S1's parts (8) and (12)), in the same
      window: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 -RunName new_whole_search_rec_<stamp> -Word '<the word: its amendment and item, or its message and hour>'
      The same stored line once more in the same folder. It checks A-S1's four conditions (the start's ended names F1's stop
      at the session's restart limit; no marker and no AspenHysys left; the same folder, commit, line and run folder; the
      word, once) and stops where one fails. A second resume is refused: if it ends 9 again, report and type nothing more.
-  6. Tell B-S1 the launcher's exit (after an exit 9: only on the advising session's word, after 5b or in its place). Then:
-     powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp>
-     It fetches in the copy (git fetch -q origin --tags), then runs the record check: no HYSYS, no model call.
+  6. Tell B-S1 the launcher's exit. Run 5_record_check.ps1 after exit 0 alone (of step 5, or of 5b); after any other exit
+     tell B-S1 the exit and wait for the advising session's word. The line that step 5 (or 5b) prints, with the chain's own
+     run folder taken from the stored line's --base:
+     powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName new_whole_search_rec_<stamp> -Chain new_cs4_rec_<stamp> -Folder C:\work\s2s_run_cs4
+     It fetches in the copy (git fetch -q origin --tags), then runs the record check: no HYSYS, no model call. Its item 1
+     says TAG PENDING until a tag sprint-freeze holds the commit: that is no fault, the tag of the nine runs is test-freeze.
 
 WHAT THE SCRIPTS REFUSE (among other things)
   a marker in the copy's, the worktree's or the main checkout's logs\notes_*; a HYSYS, or a pytest, chain or launcher
-  process; a model or effort variable of the fork in the window (185.3, item 6); S2S_LOOP_CALL_LIMIT; a code folder that is
-  not at the commit or not clean; no key file in the worktree; a fork table or effort, read once in the run's own
+  process (the gate's message names each: the marker's path, AspenHysys, or the process's kind and id); a model or effort
+  variable of the fork in the window (185.3, item 6); any other S2S_ name in the window but S2S_LOOP_CALL_LIMIT and, in
+  steps 4, 5 and 5b, the stored line's two (S2S_OPTIM_LIVE_LLM, S2S_LLM_TIMEOUT), each named with the line that clears it
+  (189.2, item 3); a line of the worktree's key file that names an S2S_ variable (steps 2 and 4; of each line only the name
+  before its first = is read); a code folder that is not at the commit or not clean; no key file in the worktree (steps 2
+  and 4 check that it exists); a chain folder new_cs4_rec_* in the worktree without -SecondChain (step 2); a fork table or
+  effort, read once in the run's own
   environment, other than 187.2, item 2's (step 2); F62-1's folder or its copy not equal to R-S1's list (step 2); a
   protected case not found once in the copy, or not at its pinned
   SHA-256 (steps 1 and 2); the copy not a full clone detached at the commit that the tag names, or its status other than
   the one untracked protected case (step 1); a resume without -Word, without one exit 9 of step 5 whose ended names F1's
   stop at the session's restart limit, after a record check, with a stored line other than the started one, or a second
   resume (step 5b).
+  S2S_LOOP_CALL_LIMIT is not refused: each script removes it from its own process (the build's default pool).

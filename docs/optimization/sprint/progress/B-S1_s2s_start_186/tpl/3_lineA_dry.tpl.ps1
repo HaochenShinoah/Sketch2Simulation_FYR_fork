@@ -8,6 +8,10 @@
 # its logs\notes_B holds the run's marker, as FORK's (A-S1's line A for a person, part (11)); the run folders lie under the
 # worktree's runs\ (186.2, item 7); the gate looks for markers in the copy, in the worktree and in machine B's main checkout;
 # -RunName may be left out (a new stamp). The dry run starts no search; it stores the line once for step 5 and prints step 5.
+# Changed for amendment 189, 189.2 (B-S1, 5 Dec): the script stops where the window holds an S2S_ name other than
+# S2S_LOOP_CALL_LIMIT and the stored line's two, or a line of the key file names an S2S_ variable, by names alone (item 3), and
+# prints a fact line where the window holds OPENAI_API_KEY; the gate names each check that fails (item 4); the trap writes
+# refused.txt only once $logs is named, so that a stop before it shows its own message (B-S1's finding of 5 Dec).
 # Changed for amendment 185, 185.3, item 6 (B-S1, 5 Dec): S2S_FIXER_MODEL is taken out of the line's environment, so the defaults of the build's config.py are the table, and the script stops if the window holds any of the eight model or effort names of 185.3, item 6.
 # B-S1, amendment 181, 181.3, item 11 (c): THE DRY RUN OF THE WHOLE CASE'S SEARCH OF RECORD FROM LINE A, on machine
 # B, FROM THE MERGE COMMIT @@C7@@ (@@BUILD@@) that amendment @@AMEND@@ names, on the base of the whole case's chain
@@ -96,6 +100,11 @@ param(
     [string]$Folder = 'C:\work\s2s_run_cs4'
 )
 $ErrorActionPreference = 'Stop'
+# amendment 189, 189.2, item 3 (names only, never a value): the window holds no S2S_ name but S2S_LOOP_CALL_LIMIT, which this
+# script goes on removing from its own process, and the two that the stored line sets (S2S_OPTIM_LIVE_LLM, S2S_LLM_TIMEOUT);
+# the stop names each name found and the line that clears it in the window
+$s2sHeld = @(Get-ChildItem Env: | Where-Object { $_.Name -like 'S2S_*' -and @('S2S_LOOP_CALL_LIMIT', 'S2S_OPTIM_LIVE_LLM', 'S2S_LLM_TIMEOUT') -notcontains $_.Name } | ForEach-Object { $_.Name } | Sort-Object)
+if ($s2sHeld.Count -gt 0) { throw ('the window holds ' + ($s2sHeld -join ', ') + ' (189.2, item 3): the line that clears each in this window: ' + (($s2sHeld | ForEach-Object { 'Remove-Item Env:' + $_ }) -join '; ')) }
 Remove-Item Env:S2S_LOOP_CALL_LIMIT -ErrorAction SilentlyContinue
 if (Test-Path Env:S2S_LOOP_CALL_LIMIT) { throw 'the pool variable stands (181.3, item 11 (d))' }
 # amendment 185, 185.3, item 6: no starter sets a model variable of the fork or its effort (the defaults of the build's config.py are the table); this script stops if the window holds one of the eight names
@@ -123,7 +132,8 @@ if (-not $RunName) { $RunName = 'new_whole_search_rec_' + (Get-Date).ToUniversal
 $run = "$code\runs\$RunName"
 $logs = "$code\runs\${RunName}_logs"
 $chainDir = "$code\runs\$Chain"
-trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
+# B-S1 (amendment 189): the trap writes refused.txt only once $logs is named, so that a stop before it shows its own message
+trap { if ($logs -and (Test-Path -LiteralPath $logs)) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
 if ($RunName -notmatch "^new_${Which}_search_rec_\d{8}T\d{4}Z$") { throw 'run name against -Which' }
 if ($Chain -notmatch '^new_cs4_rec_\d{8}T\d{4}Z$') { throw 'chain name' }
 function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\checks.txt" -Value $t -Encoding UTF8 }
@@ -139,14 +149,49 @@ function Invoke-Py([string[]]$a, [string]$out, [string]$err) {
     return $p.ExitCode
 }
 
+# amendment 189, 189.2, item 4: the gate names each of its checks that fails: a marker with its path, AspenHysys, or a pytest,
+# chain or launcher process (its kind and process id alone; no command line is printed)
+function Get-GateFaults {
+    $gf = @()
+    foreach ($gm in @(Get-ChildItem -Path "$root\logs\notes_*\HYSYS_IN_USE_*.md", "$code\logs\notes_*\HYSYS_IN_USE_*.md", "$main\logs\notes_*\HYSYS_IN_USE_*.md" -ErrorAction SilentlyContinue)) { $gf += ('a marker: ' + $gm.FullName) }
+    foreach ($gh in @(Get-Process AspenHysys -ErrorAction SilentlyContinue)) { $gf += ('AspenHysys.exe, process id ' + $gh.Id) }
+    foreach ($gq in @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'pytest|run_case|sketch2sim\.optim' })) {
+        if ($gq.CommandLine -match 'pytest') { $gk = 'a pytest' } elseif ($gq.CommandLine -match 'run_case') { $gk = 'a chain' } else { $gk = 'a launcher' }
+        $gf += ($gk + ' process: python.exe, process id ' + $gq.ProcessId)
+    }
+    return $gf
+}
+# amendment 189, 189.2, item 3: the S2S_ names that lines of the key file set, read as the build's config.py reads them (a line
+# that is empty, a comment or holds no = sets nothing; export before the name is dropped); of each line only the text before
+# its first = is read, never a value; a file that cannot be read stops with the error's type alone
+function Get-KeyFileS2S([string]$p) {
+    try {
+        $kt = [System.IO.File]::ReadAllText($p)
+    } catch {
+        $ke = $_.Exception
+        if ($null -ne $ke.InnerException) { $ke = $ke.InnerException }
+        throw ('the key file cannot be read: ' + $ke.GetType().FullName)
+    }
+    $kf = @()
+    foreach ($kl in [regex]::Split($kt, '\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]')) {
+        $kx = $kl.Trim()
+        if ($kx.Length -eq 0 -or $kx.StartsWith('#') -or $kx.IndexOf('=') -lt 0) { continue }
+        if ($kx.ToLower().StartsWith('export ')) { $kx = $kx.Substring(7).Trim() }
+        $kn = $kx.Substring(0, $kx.IndexOf('=')).Trim()
+        if ($kn -like 'S2S_*') { if ($kn -match '^S2S_[A-Za-z0-9_]{1,64}$') { $kf += $kn } else { $kf += '(an S2S_ name of another form)' } }
+    }
+    return $kf
+}
+
 # check 0: the gate and the folders
-if ((Test-Path "$root\logs\notes_*\HYSYS_IN_USE_*.md") -or (Test-Path "$code\logs\notes_*\HYSYS_IN_USE_*.md") -or (Test-Path "$main\logs\notes_*\HYSYS_IN_USE_*.md") -or (Get-Process AspenHysys -ErrorAction SilentlyContinue) -or (Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'pytest|run_case|sketch2sim\.optim' })) { throw 'gate' }
+$gateFaults = @(Get-GateFaults)
+if ($gateFaults.Count -gt 0) { throw ('gate: ' + ($gateFaults -join '; ')) }
 if (Test-Path -LiteralPath $run) { throw 'the run folder exists' }
 if (Test-Path -LiteralPath $logs) { throw 'the logs folder exists' }
 New-Item -ItemType Directory -Path $logs | Out-Null
 $Drill = 'init2'
 Say ("== B-S1 181.3, item 11 (c) ($Which): the dry run of the whole case's search of record from line A, from the merge commit @@C7@@ (amendment @@AMEND@@), on the base of its chain run of record from the same commit, checks, " + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + " UTC, build $build, code $code")
-Say "check 0: no marker, no AspenHysys.exe, no pytest or chain or launcher process; no folder $run"
+Say "check 0: no marker, no AspenHysys.exe, no pytest or chain or launcher process; no folder $run; no S2S_ name in the window but S2S_LOOP_CALL_LIMIT, which this process drops, and the stored line's two (189.2, item 3)"
 Say "147.2, item 2: the dry run and the start carry --crash-drill-after $Drill (144.1's rule for a number is not needed)"
 
 # check 1: the code folder
@@ -156,7 +201,10 @@ $st = @(git -C $code status --porcelain)
 if ($LASTEXITCODE -ne 0) { throw 'git status' }
 if ($head -ne $build -or $st.Count -ne 0) { throw "code folder: $head, status lines $($st.Count)" }
 if (-not (Test-Path -LiteralPath "$code\.env")) { throw 'code folder: no .env' }
-Say "check 1: $code at $head, git status empty, a file .env (its existence only)"
+$s2sKey = @(Get-KeyFileS2S "$code\.env")
+if ($s2sKey.Count -gt 0) { throw ("a line of the key file $code\.env names " + ($s2sKey -join ', ') + ' (189.2, item 3; 70.2, item 8: such a line cancels calls of the chain''s loop; a key file holds the key''s line and the account''s lines alone, 189.4, item 3): the key file is Haochen''s hand''s alone') }
+Say "check 1: $code at $head, git status empty, a file .env: it exists, and no line of it names an S2S_ variable (of each line the name before its first = alone is read; 189.2, item 3)"
+if (Test-Path Env:OPENAI_API_KEY) { Say 'fact (189.2, item 3): the window holds OPENAI_API_KEY: it is set, and it wins over the key file (sketch2sim/config.py: a variable that is set wins over a line of the key file); no stop' }
 Push-Location $code
 try {
     $env:PYTHONPATH = $code; $env:PYTHONDONTWRITEBYTECODE = '1'

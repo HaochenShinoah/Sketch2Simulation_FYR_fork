@@ -6,6 +6,8 @@ cases. The last three are read from the build's own code by git show in the repo
 table and effort are no place: 187.2, item 2 gives them, and the chain's template holds them. It refuses a
 place left unfilled, a script that exists already, and a build whose RECORD_DEADLINE_MIN differs from the
 --deadline-min that line A spells in the dry run's template. The bytes of each template are kept otherwise.
+Each refusal ends with SystemExit and its text, never with assert, so that python -O skips no check (amendment 189,
+189.2, item 4).
 Usage: python -I fill_person.py <tpl folder> <out folder> <full commit> <amendment> <repository>"""
 import pathlib
 import re
@@ -26,27 +28,35 @@ def git(repo, *args):
 def main():
     tpl, out, build, amend, repo = sys.argv[1:6]
     tpl, out, repo = pathlib.Path(tpl), pathlib.Path(out), pathlib.Path(repo)
-    assert re.fullmatch("[0-9a-f]{40}", build), "the commit must be full: 40 hex characters"
-    assert re.fullmatch("[0-9]{3}", amend), "the amendment's number has three digits"
-    assert git(repo, "cat-file", "-t", build).strip() == "commit", build
+    if not re.fullmatch("[0-9a-f]{40}", build):
+        raise SystemExit("the commit must be full: 40 hex characters")
+    if not re.fullmatch("[0-9]{3}", amend):
+        raise SystemExit("the amendment's number has three digits")
+    if git(repo, "cat-file", "-t", build).strip() != "commit":
+        raise SystemExit(build)
     rc = git(repo, "show", build + ":sketch2sim/optim/record_check.py")
     found = re.findall("(?m)^RECORD_DEADLINE_MIN = ([0-9]+)[.]0[ ]*$", rc)
-    assert len(found) == 1, "RECORD_DEADLINE_MIN is not found once in the build's record_check.py"
+    if len(found) != 1:
+        raise SystemExit("RECORD_DEADLINE_MIN is not found once in the build's record_check.py")
     deadline = found[0]
-    assert deadline == LINE_A_DEADLINE, (
-        "the build's RECORD_DEADLINE_MIN " + deadline + " differs from line A's " + LINE_A_DEADLINE
-        + " in the dry run's template: B-S1 asks the advising session"
-    )
+    if deadline != LINE_A_DEADLINE:
+        raise SystemExit(
+            "the build's RECORD_DEADLINE_MIN " + deadline + " differs from line A's " + LINE_A_DEADLINE
+            + " in the dry run's template: B-S1 asks the advising session"
+        )
     rs = git(repo, "show", build + ":sketch2sim/optim/run_search.py")
     names = re.findall('(?m)^PROTECTED_NAMES: [^=]+= [(]"([^"]+)", "([^"]+)"[)]$', rs)
-    assert names == [PROTECTED], names
+    if names != [PROTECTED]:
+        raise SystemExit(str(names))
     pins = []
     for i in range(len(PROTECTED)):
         hit = re.findall('(?m)^    PROTECTED_NAMES.' + str(i) + '.: "(' + HEX64 + ')",$', rs)
-        assert len(hit) == 1, (PROTECTED[i], hit)
+        if len(hit) != 1:
+            raise SystemExit(str((PROTECTED[i], hit)))
         pins.append(hit[0])
     dry = (tpl / "3_lineA_dry.tpl.ps1").read_bytes().decode("ascii")
-    assert dry.count("'--deadline-min', '" + LINE_A_DEADLINE + "')") == 1, "line A's spelled --deadline-min"
+    if dry.count("'--deadline-min', '" + LINE_A_DEADLINE + "')") != 1:
+        raise SystemExit("line A's spelled --deadline-min")
     places = {
         "@@BUILD@@": build,
         "@@C7@@": build[:7],
@@ -58,11 +68,13 @@ def main():
     texts = {}
     for name in NAMES:
         dst = out / (name + ".ps1")
-        assert not dst.exists(), str(dst) + " exists already"
+        if dst.exists():
+            raise SystemExit(str(dst) + " exists already")
         text = (tpl / (name + ".tpl.ps1")).read_bytes().decode("ascii")
         for key, value in places.items():
             text = text.replace(key, value)
-        assert "@@" not in text, (name, text[max(0, text.index("@@") - 60): text.index("@@") + 60])
+        if "@@" in text:
+            raise SystemExit(str((name, text[max(0, text.index("@@") - 60): text.index("@@") + 60])))
         texts[dst] = text
     out.mkdir(parents=True, exist_ok=True)
     for dst, text in texts.items():

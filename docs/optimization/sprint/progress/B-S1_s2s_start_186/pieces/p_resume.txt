@@ -23,15 +23,19 @@
 # refused.txt, marked (resume). What the same line then does (A-S1's part (12)): it adds no search row, the drill does not run
 # again, F1 verifies only the points that have no verify row, a lost save's line is kept; 1190 min count again from its start.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\6_lineA_resume.ps1 [-Folder C:\work\s2s_run_cs4] -RunName new_whole_search_rec_<stamp> -Word '<the advising session's word>'
+# Changed for amendment 189, 189.2 (B-S1, 5 Dec): from step 5's template it takes the window's check of S2S_ names and the fact
+# line of OPENAI_API_KEY (item 3), the gate's named faults (item 4), the trap's guard and the header without the sentence on
+# the background; its last line names the chain's run folder from the stored line's --base and step 6 after exit 0 alone
+# (items 4 and 5).
 # The header of 4_lineA_start.tpl.ps1 follows.
 @@OLD1
 param([Parameter(Mandatory = $true)][string]$RunName, [string]$Folder = 'C:\work\s2s_run_cs4')
 @@NEW1
 param([Parameter(Mandatory = $true)][string]$RunName, [Parameter(Mandatory = $true)][string]$Word, [string]$Folder = 'C:\work\s2s_run_cs4')
 @@OLD2
-trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
+trap { if ($logs -and (Test-Path -LiteralPath $logs)) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED: $_" -Encoding UTF8 }; break }
 @@NEW2
-trap { if (Test-Path -LiteralPath $logs) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED (resume): $_" -Encoding UTF8 }; break }
+trap { if ($logs -and (Test-Path -LiteralPath $logs)) { Add-Content -LiteralPath "$logs\refused.txt" -Value "REFUSED (resume): $_" -Encoding UTF8 }; break }
 @@OLD3
 function Say([string]$t) { Write-Output $t; Add-Content -LiteralPath "$logs\start.txt" -Value $t -Encoding UTF8 }
 @@NEW3
@@ -93,6 +97,6 @@ Get-Content -Encoding UTF8 -LiteralPath "$logs\search.out.txt", "$logs\search.er
 @@NEW10
 Get-Content -Encoding UTF8 -LiteralPath "$logs\resume.out.txt", "$logs\resume.err.txt" | Select-Object -Last 12 | ForEach-Object { Say "  $_" }
 @@OLD11
-Say "STEP 6, after the launcher's exit: tell B-S1 the exit. On exit 9 type nothing more, not step 6 either, before the advising session's word: on that word, the resume 6_lineA_resume.ps1 (amendment 188, 188.9, item 3) or the record check. Otherwise the record check: powershell
+Say "STEP 6, after the launcher's exit: tell B-S1 the exit. After exit 0 alone, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5). After any other exit type nothing more, not step 6 either, and wait for the advising session's word; after exit 9 that word may be the resume 6_lineA_resume.ps1 (amendment 188, 188.9, item 3)."
 @@NEW11
-Say "AFTER THE RESUME: tell B-S1 the exit. On exit 9 again: report, and start nothing more in this folder (A-S1's part (12)); this script refuses a second resume. Otherwise step 6, the record check: powershell
+Say "AFTER THE RESUME: tell B-S1 the exit. After exit 0 alone, step 6, the record check: powershell -NoProfile -ExecutionPolicy Bypass -File C:\work\s2s_start\5_record_check.ps1 -RunName $RunName -Chain $chainName -Folder $code (the chain's run folder $chainRun, from the stored line's --base; 189.2, items 4 and 5). On exit 9 again: report, and start nothing more in this folder (A-S1's part (12)); this script refuses a second resume. After any other exit type nothing more and wait for the advising session's word."
