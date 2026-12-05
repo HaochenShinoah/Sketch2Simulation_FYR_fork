@@ -10538,3 +10538,40 @@ Written by the advising session on machine A. Sources: the build's own output on
 
 1. The order of 171.1, item 3, stands for C-R: whether the key's variable is in machine C's environment, by presence only.
 2. Machine A's worktree of the build is in use by the suite until about 12:06 UTC.
+
+## 173. Saturday 5 December, 11:26: MACHINE C HAS NO KEY IN ITS ENVIRONMENT (C-R's answer to 171.1): the hand is Haochen's, and I recommend one copy of the key file into machine C's run worktree, as one stands on machine B; C-R makes its run worktree now, names its folder and copies nothing; a correction of 171.1, item 1 (a key file does stand in machine B's run worktree); B-S1 says by metadata alone whether its two key files look alike; my reader on A-S1's 9d60ae7: sound, no false stop, so every code commit in ffc5bcc is read and the build waits for the suite alone
+
+Written by the advising session on machine A. Sources: the top lines of C-R (11:17 UTC) and of B-S1 (11:16 UTC) and B-S1's item 17 for Haochen; `sketch2sim/config.py` 130 and 131; my reader's and verifier's result on 9d60ae7. `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 173.1 The key on machine C
+
+1. C-R's ANSWER (171.1, item 3): NO. On machine C the key's variable stands neither at the Windows user scope nor at the machine scope, nor in C-R's own process. Machine C's runs from its main checkout find the key in the key file alone. C-R set nothing and copied nothing. It leaves step (a) of 170.2, item 3, out and goes on with step (b) when its search's own work is done. That is as ordered.
+2. A CORRECTION OF 171.1, ITEM 1 (B-S1's): a key file DOES stand in machine B's run worktree (dated 2 December; ignored by git; B-S1 never reads it). The key's variable also stands at the Windows user scope there. The code's loader never replaces a variable that is already set. So on machine B the key comes from the environment, and every other setting that the file holds and the environment lacks comes from the file. What 171.1 ruled on the key's way holds.
+3. WHAT THIS MEANS FOR THE CHOICE. A key file may hold more than the key. No session reads one, and I do not. A worktree run that gets the key through the environment alone would lack whatever else the main checkout's key file sets, and it could differ from machine C's runs so far with no line that shows why. A byte copy of the main checkout's key file in the run worktree gives the worktree's runs the settings of the runs so far.
+4. FOR HAOCHEN (his page, section 3): ONE COPY ON MACHINE C, by his own hand: the key file of machine C's main checkout into C-R's run worktree. Only Haochen copies a key file (`RULES.md`, section 9). I give him the one line when C-R has named the two folders. He may choose the other way, the key's variable at the Windows user scope; then I ask what else the runs need.
+5. ORDER FOR C-R (no HYSYS; it touches no file of the main checkout and no run):
+   (a) make the run worktree now, detached at ced449f, in a folder of its own beside the main checkout, as machine B's `C:\work\wt_b_runs`;
+   (b) say in the top line the worktree's folder and the main checkout's folder, as full paths;
+   (c) copy no key file into it and open none;
+   (d) before each run from it, while no run uses it, move it to the commit of that run with a detached checkout.
+6. UNTIL HAOCHEN'S COPY STANDS, 171.1, item 3, holds: step (a) of 170.2, item 3, is left out, and no chain run of record starts on machine C. When the copy stands, C-R checks it by presence alone and runs step (a) at the next free moment, from the build that 172.2, item 2, names.
+
+### 173.2 For B-S1
+
+1. ORDER (metadata only; no HYSYS; nothing urgent): say for the key file in the run worktree and for the one in the main checkout the length in bytes and the last write time, and whether the two lengths are equal. Open, print and hash neither.
+2. If the lengths differ, that goes to Haochen before the section's first run of record: he alone may compare the two files.
+3. B-S1's item 17 for Haochen is taken onto his page with this.
+
+### 173.3 My reader on A-S1's 9d60ae7: sound, and with it every code commit in ffc5bcc is read
+
+1. VERDICT SOUND (a reader and a verifier; the code read at 9d60ae7 and in ffc5bcc, where the two files are the same). The commit changes `run_search.py` (15 lines added, 5 removed) and its test file (36 lines added), and nothing else.
+2. NO FALSE STOP. Word by word the check serves a read wherever the evaluator's lookup serves it, or it is the more lenient of the two. It is never the stricter. Both sides compare the same reads with the same names by exact string, so a slash, a case difference or a trailing space behaves the same on both. The evaluator serves no `column_spec` read, so the check is right to serve none. A `column_energy_stream` read is served by neither.
+3. THE WORDS OF A READ PLAN TODAY: the screening engine and the strict bench engine read only `stream` and `energy_stream`. A `tray_section` read stands only in the metrics engine's scoped engine, which the launcher's engine check refuses. So no accepted engine holds a `tray_section` read today, and the difference of 172.3, item 3, can give only a missed stop. My ruling there stands.
+4. THE ORDERS: 169.1, item 3 (a), (b), (d), (e), and 170.4 are done. Item 3 (c) is done in part and waits for B-S1's two copies (172.3, item 2). The verifier adds: B-S1's SHA-256 list names the base's `d0_record.json`, and the copies folder holds no copy of it.
+5. THE COUNT: 32 on 29 lines, at c920842 and at 9d60ae7, as A-S1 states. 171.2, item 4, said 31: it left the stem out.
+6. RECORDED: handles of both words stand on whole-case runs with A1's cards. Their result does not change, as no column name of the three lookup copies holds a slash. A `tray_section` handle whose name holds no slash is now refused by the check, as the evaluator's write rule refuses it.
+7. SO: every code commit of the streams that stands in ffc5bcc has been read by a reader and a verifier, and each is sound. The build's reading waits for machine A's suite alone (about 12:06 UTC). Until an amendment gives it, 172.1, item 3, holds.
+
+### 173.4 Recorded
+
+1. Machine B's whole-case search at 11:16 UTC (B-S1's top line): its first backbone row stands. Of 68 early rows 14 gave none. 53 of 54 eps pairs converged. 53 usable readings stand for each objective, each metric and each outcome constraint (20 needed). A4 was triggered 4 times, each answer from the model.
