@@ -4315,7 +4315,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 state["front"]["report"] = (
                     "chain" if chain_report is not None else f"chain report failed: {chain_error}"
                 )
-        if f1_error is not None:
+        # an error exit of F1's guard (say, its Evaluator could not be closed) stands over
+        # F1's own failure: exit 5 and the ended that the guard wrote stay (the advising
+        # session's ruling on F1's stop at the restart limit, 5 Dec)
+        if f1_error is not None and code != EXIT_ERROR:
             state["front"] = {"verification": None, "error": str(f1_error)}
             code = EXIT_F1
             message = f"the search is stored; F1/F2 did not finish: {f1_error}"

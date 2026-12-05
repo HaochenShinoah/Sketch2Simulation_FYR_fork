@@ -24,6 +24,12 @@ from sketch2sim.optim.evaluator import (
     Request,
     search_identity,
 )
+from sketch2sim.optim.hysys import (
+    RestartLimit,
+    SessionError,
+    SessionTimeout,
+    StartRefused,
+)
 from sketch2sim.optim.run_folder import RunFolder, sha256_bytes
 from sketch2sim.optim.search_evidence import (
     SearchEvidenceError,
@@ -3241,3 +3247,66 @@ def test_a_retained_budget_label_cannot_clear_a_native_or_mixed_unfinished_run(
     case.run_folder.update_invocation(m2={**last, "incomplete_subproblems": partial})
     with pytest.raises(ValueError, match="no producing C0"):
         case.run(port=False)
+
+
+def _refuse_during_the_verify(case, monkeypatch, subject_id, error):
+    """E1 meets ``error`` during the verify of ``subject_id`` (machine C, 5 Dec: the session's
+    refusal of a restart after a row of timed-out cold verifies); every other request is
+    served as before. Returns E1's own ``evaluate``."""
+    real = case.evaluate
+
+    def refusing(request):
+        if request.origin == "verify" and request.verifies == subject_id:
+            raise error
+        return real(request)
+
+    monkeypatch.setattr(case, "evaluate", refusing)
+    return real
+
+
+def test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_error(
+    case, monkeypatch
+):
+    """Failing first (the advising session's order of 5 Dec, about 17:45 UTC): on machine C's
+    search the session refused the restart for the second try of the seventh cold verify in
+    a row that ran into the solve limit, the ``RestartLimit`` left F1 as a HYSYS error and
+    the run ended by its error exit, which no later invocation can turn into a run of record.
+    Now F1 stops with its own error, which names the limit, the subject and the verify rows
+    written before it; that row stays; the same verification with a session that solves
+    again verifies only the subjects still pending and delivers the front."""
+    case.design()
+    subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(3)]
+    ids = [s["eval_id"] for s in subjects]
+    refusal = RestartLimit("12 consecutive restarts with no completed solve")
+    real = _refuse_during_the_verify(case, monkeypatch, ids[1], refusal)
+    with pytest.raises(f1.VerificationError, match="restart limit") as stop:
+        case.run()
+    assert stop.value.__cause__ is refusal
+    assert f"subject {ids[1]}" in str(stop.value)
+    assert "12 consecutive restarts with no completed solve" in str(stop.value)
+    assert "(1, 1 of them converged)" in str(stop.value)
+    assert case.calls == ids[:1]
+    written = [r["verifies"] for r in case.ledger.rows if r["origin"] == "verify"]
+    assert written == ids[:1]
+    monkeypatch.setattr(case, "evaluate", real)
+    result = case.run()
+    assert result.status == "verified_front"
+    assert [p.subject["eval_id"] for p in result.front] == ids
+    assert case.calls == ids
+
+
+@pytest.mark.parametrize("kind", [SessionError, StartRefused, SessionTimeout])
+def test_any_other_hysys_error_during_a_verify_leaves_f1_as_before(
+    case, monkeypatch, kind
+):
+    """Passing before and after (the same order): only the session's refusal of a restart
+    becomes F1's own stop; any other HYSYS error during a verify leaves F1 unchanged, for the
+    run's error exit, and no verify row is written."""
+    case.design()
+    subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(2)]
+    error = kind("a synthetic HYSYS error")
+    _refuse_during_the_verify(case, monkeypatch, subjects[0]["eval_id"], error)
+    with pytest.raises(kind) as raised:
+        case.run()
+    assert raised.value is error
+    assert not [r for r in case.ledger.rows if r["origin"] == "verify"]

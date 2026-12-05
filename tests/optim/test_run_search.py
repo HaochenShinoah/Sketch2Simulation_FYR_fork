@@ -2915,6 +2915,112 @@ def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
     assert case.manifest()["invocations"][-1]["ended"].startswith("stop: F1/F2 failed")
 
 
+def test_a_restart_that_hysys_refuses_in_f1_ends_9_and_the_same_command_continues(
+    short_tmp_path, monkeypatch
+):
+    """The advising session's ruling on A-S1_f1_restart_limit/ (its second order of 5 Dec,
+    about 19:17 UTC, item 2): the launcher with the real F1 and its cold verification on the
+    stand-in (the flat base, with the initial design rule; each verified save writes its
+    file, as the stand-in keeps a case in memory). The session refuses the restart for F1's
+    third verify (RestartLimit): the run ends 9 and not 5, its invocation's ended names F1's
+    own stop, the JSON line's front has no verification, and the two verify rows before it
+    stay. The same command again, with a session that solves, ends 0 with a delivered front,
+    adds no search row and solves only the subjects that had no verify row. Failing first:
+    the error exit restart_limit, exit 5."""
+    from sketch2sim.optim import evaluator as e1
+    from sketch2sim.optim.hysys import RestartLimit
+
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+            target.write_bytes(data)
+
+    real_evaluate = e1.Evaluator.evaluate
+    asked = []
+    refuse = [3]  # the verify that meets the limit; emptied for the second start
+
+    def evaluate(self, request, *args, **kwargs):
+        if request.origin == "verify":
+            asked.append(request.verifies)
+            if refuse and len(asked) == refuse[0]:
+                raise RestartLimit("12 consecutive restarts with no completed solve")
+        return real_evaluate(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(backend, "save", save)
+    monkeypatch.setattr(e1.Evaluator, "evaluate", evaluate)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 9, case.output
+    assert case.line()["front"]["verification"] is None
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith(
+        "stop: F1/F2 failed: F1 stopped at the session's restart limit"
+    ), ended
+    first = [r for r in case.rows() if r["origin"] == "verify"]
+    assert [r["verifies"] for r in first] == asked[:2] and len(asked) == 3
+    refused = asked[2]  # no row: its solve never began
+    search_rows = [r for r in case.rows() if r["origin"] != "verify"]
+    refuse.clear()
+    asked.clear()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.line()["exit"] == 0
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert isinstance(front["counts"], dict)  # the delivery was written
+    rows = case.rows()
+    assert [r for r in rows if r["origin"] != "verify"] == search_rows
+    verifies = [r for r in rows if r["origin"] == "verify"]
+    assert verifies[: len(first)] == first
+    second = verifies[len(first) :]
+    assert second and [r["verifies"] for r in second] == asked
+    assert refused in asked
+    assert not {r["verifies"] for r in second} & {r["verifies"] for r in first}
+
+
+def test_an_error_exit_of_f1s_guard_stands_over_its_f1_failure(tmp_path, monkeypatch):
+    """The advising session's ruling on A-S1_f1_restart_limit/ (its second order of 5 Dec,
+    about 19:17 UTC, item 3): F1 fails with its own error and the guard's cleanup then
+    cannot close F1's Evaluator. The guard has recorded the error exit, and F1's failure no
+    longer turns it into a stop: the run ends 5 and its invocation's ended starts with
+    "error exit". Failing first: exit 9, ended "stop: F1/F2 failed"."""
+    from sketch2sim.optim import evaluator as e1
+    from sketch2sim.optim import pareto_run
+    from sketch2sim.optim.pareto_verification import VerificationError
+
+    in_f1 = []
+
+    def broken(*args, **kwargs):
+        in_f1.append(True)
+        raise VerificationError("a synthetic F1 stop")
+
+    real_close = e1.Evaluator.close
+
+    def close(self, *args, **kwargs):
+        real_close(self, *args, **kwargs)
+        if in_f1:
+            raise RuntimeError("a synthetic failure to close F1's Evaluator")
+
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", broken)
+    monkeypatch.setattr(e1.Evaluator, "close", close)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine", verify_front=True) == 5, case.output
+    assert in_f1 and case.line()["exit"] == 5
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("error exit"), ended
+    assert "could not be closed" in ended
+
+
 def test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing(
     short_tmp_path, monkeypatch
 ):

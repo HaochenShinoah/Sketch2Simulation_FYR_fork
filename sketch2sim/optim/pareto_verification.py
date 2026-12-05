@@ -52,6 +52,7 @@ from sketch2sim.optim.evaluator import (
     search_identity,
 )
 from sketch2sim.optim.gate import SENTINEL
+from sketch2sim.optim.hysys import RestartLimit
 from sketch2sim.optim.run_folder import RunFolder, sha256_file
 from sketch2sim.optim.search_evidence import (
     SearchEvidenceError,
@@ -69,6 +70,30 @@ PRESENTATION_METRICS = (*PROCESS_OBJECTIVES, "energy_GJ_t", "purity")
 
 class VerificationError(ValueError):
     """The observed ledger or its provenance does not support F1 verification."""
+
+
+def _stopped_at_restart_limit(
+    error: RestartLimit, subject: int, rows: Sequence[Row]
+) -> VerificationError:
+    """F1's own stop when HYSYS refuses a restart during a verify (the advising session's
+    order of 5 Dec, about 17:45 UTC). On machine C's search of 5 Dec cold verifies ran into
+    the solve limit, each point tried twice, and at the seventh such point in a row the
+    session refused the restart for its second try (``RestartLimit``); the error left F1 as
+    a HYSYS error, so the run ended by its error exit, which no later invocation can turn
+    into a run of record, though every verify row and saved case stood. Raised in its place,
+    this error ends the run as F1's failure (the launcher's exit 9, a stop): the verify rows
+    written so far stay, and the same command on the same build continues F1 with a new
+    HYSYS session, verifying only the subjects still pending. Every other HYSYS error leaves
+    F1 as before."""
+    checks = [row for row in rows if row.get("origin") == "verify"]
+    solved = sum(1 for row in checks if converged(row))
+    return VerificationError(
+        f"F1 stopped at the session's restart limit ({error}) during the verify of "
+        f"subject {subject}; the verify rows written before it stay in the ledger "
+        f"({len(checks)}, {solved} of them converged), and the same command on the same "
+        "build continues F1 with a new HYSYS session, verifying only the subjects still "
+        "pending"
+    )
 
 
 class CheckEvaluator(Protocol):
@@ -618,7 +643,10 @@ def _read_new_verify(
     # before its point is solved again (98.3, item 2)
     if case.exists():
         _set_aside_unclaimed(record.folder, case, index, rows, port.run_id)
-    result = port.evaluate(request)
+    try:
+        result = port.evaluate(request)
+    except RestartLimit as error:  # F1's own stop, not the run's error exit
+        raise _stopped_at_restart_limit(error, index, rows) from error
     fresh = record.producing_rows(base, spec.held)
     if (
         not isinstance(result, Evaluation)
