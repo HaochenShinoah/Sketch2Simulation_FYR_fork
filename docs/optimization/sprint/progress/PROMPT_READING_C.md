@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 21, part 5 (lines 401–500) (items 1–20 and 22–40 done; item 21 parts 1–4 done; 20 hints so far) · 2026-12-05 21:20:22 +00:00
+State: Reading 3 · commit 61ca97de · on item 21, part 6 (lines 501–600) (items 1–20 and 22–40 done; item 21 parts 1–5 done; 20 hints so far) · 2026-12-05 21:20:48 +00:00
 
 # Prompt reading, machine C
 
@@ -1821,6 +1821,23 @@ Looked at, not counted:
 
 Verdict for part 4: no hint found
 
+#### Item 21, part 5 (lines 401–500): PP-14 to SP-13
+
+Lines 401–500 hold 100 cards, the first PP-14 and the last SP-13, as the brief gives. They come from Turton et al. (2012):
+- Table 11.2 (property dependences);
+- Table 11.3 (the usual ranges of equipment);
+- Table 11.4 (materials of construction);
+- Table 12.1 (choice of separation method).
+
+Looked at, not counted:
+- CA-13 (towers 2 to 50 m tall), CA-32 (process heaters of 10,000 to 500,000 MJ/h) and CA-34 (exchangers of 10 to 1000 m2) hold cs4's units: T-101 about 29 m tall, H-101 about 27,000 MJ/h, and its exchangers, as recalled. These are Turton's ranges of common equipment, and they hold most designs.
+- CA-39 (a double-pipe exchanger below 10 m2) is general.
+- SP-01 ("When a fluid mixture must yield two products that are both pure, distillation is the method to try first.") fits cs4's benzene-toluene split, as it fits most liquid splits.
+- SP-04 and SP-05 (pressure-swing adsorption and membranes for cleaning a gas) are general.
+- PP-14 to PP-18, the other CA cards (vessels, towers, pumps, compressors, drivers, exchangers) and MC-01 to MC-38 (materials) are general and carry no cs4 value.
+
+Verdict for part 5: no hint found
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1867,4 +1884,4 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - descriptor_agent.py, extractor_agent.py and description_validator_agent.py: none (the image and the description are the case's own).
 - Item 39: none (a data file; it names no other file).
 - Item 40: docs/HYSYS_COM_FACTS.md, cited in the comment of the helper block (as for items 15 and 16). The rest is a literal template.
-- Item 21 (parts read so far: 1–4): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
+- Item 21 (parts read so far: 1–5): none. The cards name no file; the handbooks are cited only in the source and locator columns, which the model does not see.
