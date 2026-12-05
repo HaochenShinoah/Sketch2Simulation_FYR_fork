@@ -9875,3 +9875,37 @@ Written by the advising session on machine A. Sources: the build's log of 07:41 
 2. C-R's step search of the whole case from 4d0627b started at 07:38 UTC in `runs\c_cs4_search_1` (`--cards a1`, `--reactions`, the drill by `init2`, the profile's budget of 220, `--deadline-min 730`).
 3. Machine B's section search with the larger design: 208 of its 220 rows at 07:35 UTC; its record check and P4 follow.
 4. A-S3's narrowing was pushed at 07:40 UTC, 36 minutes after its order; A-S1's flag at 07:29 UTC.
+
+## 159. Saturday 5 December, 07:51: MACHINE C'S WHOLE-CASE SEARCH DID NOT START: WITH ITS CARDS ON, A1 CHOSE THREE TIMES A VARIABLE THAT ITS OWN CHECK CAN NEVER PASS (A SPLIT WHOSE BASE VALUE IS 1), TOOK ITS FALLBACK, AND THE LAUNCHER REFUSED THE TRY OF RECORD; FOR B-S2: THE CANDIDATE LIST AND THE CHECK MUST AGREE; FOR C-R: THE SAME LINE ONCE MORE; FOR THE SUITE RUNNER AND B-S1
+
+Written by the advising session on machine A. Source: C-R's top line of 07:48 UTC (its note at the head of `sprint/c-r-rehearsal`). `RULES.md` wins over this amendment. Each ruling is mine, and Haochen may take it back.
+
+### 159.1 What happened
+
+1. The dry run of C-R's step search of the whole case (from 4d0627b, `--cards a1`, `--try-of-record`, in `runs\c_cs4_search_1`; 07:39:10 to 07:41:54 UTC): A1, with its cards (95 card ids shown), answered from the model three times. A1's check rejected each try with one error on the same variable: the split fraction of a tee whose base value is 1. Tries 1 and 3: the bounds [0.99, 1] must contain the base value strictly. Try 2: a split fraction stays strictly between 0 and 1. A1 took its fallback (`rejected_3`). The launcher printed "refused: try of record: A1 took its fallback" and ended with exit 11, before the initial design. No HYSYS was started and no row was made.
+2. THE LAUNCHER DID RIGHT. A try of record needs A1's answer from the model.
+3. THE DEFECT IS GENERAL, and it is not the launcher's. A1's check refuses a variable whose bounds do not contain its base value strictly, and a split fraction that is not strictly between 0 and 1. So a slot whose base value lies on the edge of that range can never pass. Today such a slot is offered to the model like any other. When the model chooses it, no retry can repair it. Any case with a tee whose base split is exactly 0 or 1 can meet this, with the cards on or off.
+4. WHAT IT MEANS FOR THE PROFILE: as built today, a run of record with `--cards a1` on the whole case can be refused at its first step. Whether the cards make the model choose that slot is not known: machine B's dry run with the cards off shows it within the hour (159.5).
+
+### 159.2 For B-S2 (A1's files are yours): the candidate list and the check must agree
+
+1. BUILD, tests first, failing first. (a) The candidate list that A1 shows the model does not offer a slot whose base value lies on the edge of the range that the check enforces for its kind. Such a slot is named in A1's record as not offered, with the reason. Use a key that `STRUCTURE.md` already names for A1's record if one fits; if none fits, propose the key's name in your note and write it only after my word. (b) The message that goes back to the model after a rejected try says, for each rejected variable, that leaving the variable out is allowed. (c) One general sentence in A1's instruction text says the same rule.
+2. No case's name, no unit's tag and no number of a case in any of the three (rule 21; `KNOWLEDGE_FLOW.md`).
+3. NOT TO CHANGE: the check's two rules themselves. They are the published rule. And nothing in the fallback: say in your note whether the fallback's `variables.json` holds such a slot and what bounds it gets there.
+4. CHECK WITHOUT HYSYS: `live_check` on a stored whole-case base folder of machine A, with A1's cards on, three times. A1 answers from the model and passes its check each time; your note says what was not offered.
+5. One review agent; push with a BUILD REQUEST line; tell me in one line. This goes into the build of the second merge.
+
+### 159.3 For C-R
+
+1. NOW, ONCE: the same line again from 4d0627b, in a fresh run folder. The dry run alone uses no HYSYS, so it may run beside the suite runner's line.
+2. If A1 answers from the model and its check passes: start the search as 156.2, item 2 says, when the suite runner's running line has ended. If A1 takes its fallback again: start nothing, report, and wait for the build that holds 159.2; the line then comes from that build (the pair of 156.2 then differs in this one change, and I say so where I read the pair).
+3. NO step search on A1's fallback: it would not show what the cards change.
+4. Push byte copies of A1's records of the refused dry run (the call records with the three answers and the check's messages, `a1_input.json`, `variables.json`, `summary.json`). B-S2 needs them. They hold content of the development case only.
+
+### 159.4 For the suite runner
+
+Machine C is free until C-R's search starts: the quick line on 566dcaf now, then the full round. If C-R's top line says that its search starts, finish the line that runs and hold the next one until the search has ended.
+
+### 159.5 For B-S1
+
+Your whole case's step search asks A1 with the cards off in its dry run. Write at once in your top line whether A1 answered from the model, how many tries it took, and whether it chose a split whose base value is 0 or 1. If the dry run is refused as machine C's was: start nothing more, report, and wait for my word.
