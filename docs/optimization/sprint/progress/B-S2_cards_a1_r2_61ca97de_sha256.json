@@ -1,0 +1,66 @@
+{
+ "format": "b-s2-run-folders-sha256-1",
+ "build": "61ca97de5f78df7ad1bb37508ea1038c114d2f19",
+ "check_scripts": {
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_check_onoff.py": "1817150f6e1485308e4b19d4c0e364f891a0e1fbf2b5f5d987f9f69a43b25539",
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_a1_justif.py": "65bc9c0625f377ed51ae957bc496aaccfd4be11681525feb25c57002edc4cd45",
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_a1_check_r2.py": "ec51fc599a7cbbe38b41c378dfd847afdaa35a681aaf3d1016e803d33e7259f4",
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_a1_spread_r2.py": "dd3cc2185efb8ecfd2508316574262ddb89d34ddb92b9a9f4bc7491bcac68e14"
+ },
+ "folders": {
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_off_1_r2": {
+   "agents/A1_20261205T191149Z-01dd9e.json": "32f3cd856bbcc18ba394ce195ca8df02271da38d4f4ad9cd1843b16c5526c301",
+   "agents/a1_input.json": "ce67925abf56eb7d9383846de578a47325230568c4aa9f17989224661e6e1a9e",
+   "agents/llm_answers.jsonl": "dbe3c49b781af6d07f607eda58df1dcc6a4756243413233f3c8213870b281387",
+   "agents/llm_calls.jsonl": "62d6b3cd203048f4b9c3e8f49e1e177619d2cb737bdefbb4415a6422489fd573",
+   "agents/model_pin.json": "902c5bd3981a4b7f368a5290c3210350c830ccc03ddd780dab51a6ac57c9695f",
+   "variables.json": "3b304c3dafbf31b0e6584b62bde92f71f68ff1a202c921fb3cf836120504073b"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_on_1_r2": {
+   "agents/A1_20261205T191355Z-072d34.json": "5bff93daf21ef0c47e9ad68923949f5aab4852773d54a1ff3db512d8e0fd9dc5",
+   "agents/a1_input.json": "8dfc2f85d8dd25dd847eecb90effb751e2e4190864ba54a6f9a5c0e0cfa6a33b",
+   "agents/handbook_log.jsonl": "a7324484f1c46d2e138eee6d1044dfb3b05bdcd94f7ebfb878abc758e314c215",
+   "agents/handbook_vectors.json": "d5d7bcd9cd8164f53c93b659ef1f77314f67567696dd8616dbc36909a6c21542",
+   "agents/llm_answers.jsonl": "a4f143aed91db6781caea0119ec82896223344bc52ea390a171a4a4e59f5e8e5",
+   "agents/llm_calls.jsonl": "154883931f1bb9c258024742c5fb2c19b67e8d6d1f7459f826363a317aa67c58",
+   "agents/model_pin.json": "9e74824622e584f29b6627d38dc0857aa37a4bdbdd5aae05b7c55303b0828e71",
+   "variables.json": "d853a6e42e6514184d72753a5d42d17cb5c7d905a90f7959bdddbfa8d57ce20b"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_off_2_r2": {
+   "agents/A1_20261205T191601Z-d974ce.json": "59b1320df8bb45607a60a90d91b1a6774436c77a0a31ed9b62e45fa7f8554205",
+   "agents/a1_input.json": "ce67925abf56eb7d9383846de578a47325230568c4aa9f17989224661e6e1a9e",
+   "agents/llm_answers.jsonl": "508ae74471c17970483986a07bedebe5cbd9453f78618445b78a11ec1321ffcc",
+   "agents/llm_calls.jsonl": "c93988e16ce46529734cc7a5c0ecd2f69e778ac71e17ee683c086e2133244a86",
+   "agents/model_pin.json": "7aa87dcd81cef4d910da4747a91e23d8b8cf4b1a7882a105bca65d6b4dbcf45f",
+   "variables.json": "d53e6a7249dc88ffe895f163fc89858bae0b4f99dc30cd7f25d5b14e5a2d1a5d"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_on_2_r2": {
+   "agents/A1_20261205T191743Z-06214c.json": "e6a9eb3deb292642d68ec50c741434c432cd0147c0bc51414d3bc2f3dd515e06",
+   "agents/a1_input.json": "8dfc2f85d8dd25dd847eecb90effb751e2e4190864ba54a6f9a5c0e0cfa6a33b",
+   "agents/handbook_log.jsonl": "062f45302fb943c4566f63d9e987b89c55715e3276006ad01aa325c971fc6dad",
+   "agents/handbook_vectors.json": "d58f89190dfb17a75e887a9f8c2fc06f9a7ffd01f93073e1f544f6eb6919d6cb",
+   "agents/llm_answers.jsonl": "dc0b6b8381fe24640db8ab28bce58558c25d1ae38defcc94febcf3265faf78f2",
+   "agents/llm_calls.jsonl": "27c14478b0cc865d5eafed0a9e76cd1fd91b042d13fa002f27037e0c7f792a42",
+   "agents/model_pin.json": "2022f3568513c60e14a3b47ff165454cfa4a1dde10903630ac109ef011d1ef5e",
+   "variables.json": "7f2851494738219a0a960d67bca2faafa75513d35d0e776f43044b0a061e2e55"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_off_3_r2": {
+   "agents/A1_20261205T191955Z-c41e25.json": "9b5cbbe3e35855ff02ac7b06714dfa7b89b9db1872de9d360c259a81955b828e",
+   "agents/a1_input.json": "ce67925abf56eb7d9383846de578a47325230568c4aa9f17989224661e6e1a9e",
+   "agents/llm_answers.jsonl": "4faa534a9623a6cd06d1ab5f7f33fffeac26fae8421e018dfb091c04bdd9eb77",
+   "agents/llm_calls.jsonl": "29b19322f6f94aeb8f33e3c93e36da7f6b1fb6ecb314cdfb0c8976295920d0c4",
+   "agents/model_pin.json": "904486ee78b439ce63f106bd5b083699a945a3f128ece5526317cf9dffc8e242",
+   "variables.json": "16848b7e79fb2f973fe46a55052856f9f1d399b8cce3fa6e77877cefc5dbc2c3"
+  },
+  "C:\\work\\Sketch2Simulation_FYR_fork\\logs\\notes_A\\b-s2_cards_a1_on_3_r2": {
+   "agents/A1_20261205T192156Z-d8fc9b.json": "677bd4ab52e3cfc979d398ba1d9ebea490a4cde54d191a26f74a77c1ae9a1141",
+   "agents/a1_input.json": "8dfc2f85d8dd25dd847eecb90effb751e2e4190864ba54a6f9a5c0e0cfa6a33b",
+   "agents/handbook_log.jsonl": "0cc664da30ecf6a8514af39eb3352e511f244cf61de7e271b0d2aba5265ee304",
+   "agents/handbook_vectors.json": "2f4251083d7049ab874615195a4ca8364641fa82f643629b64ba25ba422e506c",
+   "agents/llm_answers.jsonl": "00a7b26abbcbfd68b0622bc5609bcb049491231e71144be166ed0198f2bdb05c",
+   "agents/llm_calls.jsonl": "beb60cc46632638b43b148eda34c1bb669ada6f44253519ffe2e0bc2ad1ebb14",
+   "agents/model_pin.json": "00ebb8e8fdb31e60d1ab6285593d0516a690de9ef20f89e8a1b2411b13987cef",
+   "variables.json": "e7edb46d04c58a9390f10169da19fd60fe5747d279ceee695a94cf344a59a834"
+  }
+ }
+}

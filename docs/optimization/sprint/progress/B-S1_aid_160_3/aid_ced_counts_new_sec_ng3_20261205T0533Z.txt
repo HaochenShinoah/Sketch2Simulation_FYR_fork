@@ -1,0 +1,42 @@
+prompt audit aid (amendment 150, 150.3, items 1 and 2; 150.4, item 1 (c); amendment 151, 151.1; amendment 160, 160.3, items 3 and 4): tools/sprint/prompt_audit_aid.py; it prints no value
+what it prints: counts only (160.3, item 4 (b)): the lines of this head, the table by digits, place and class, the counts by class and by digits, and the number of distinct contexts to read; no line id, no part name, no context, no path
+aid's checkout: ced449faa9a047cd9fede9d525a5c8b185b66126
+written: 2026-12-05T09:59:39.258706Z
+the run's kind (run_case_command.json): development; the output: counts only
+the chain's commit (run_case_command.json): b77c394a0748acc1fb55ee1141ce3124343e1582; read from git: 174 text files searched for fixed text (under sketch2sim/, with the suffix .py, .md or .txt; lines of at least 24 characters), and the card files
+input files, each with the SHA-256 of the run's record: answers.json a5df08005e243d14, source.json 19cf5bcff326758e
+card blocks of the chain's tree: read; listed texts shown as "[a listed text]": 692
+card lines of the chain's tree (render_block of the handbook tool's module for each card that its load_cards gives): 859 (the card file holds 859 card ids)
+the run's prompt_audit.txt: sha256 abb49cde2bb10e2f431533e0727873250a818b53e970bfe0712ba33699065ea8; its lines that count:
+  hits: 441
+  hits in a prompt: 259
+  hits inside a card block, listed apart: 0
+  hits in the drawing reader's answer or the fork's script, reported apart: 182
+  hits not also a value of the sheet: 430
+  hits not also a value of the sheet and not printed on the drawing: 430
+  result: HITS, listed above
+this build's audit of the folder (prompt_audit of tools/sprint/run_case.py), its lines that count:
+  hits: 441
+  hits in a prompt: 259
+  hits inside a card block, listed apart: 0
+  hits in the drawing reader's answer or the fork's script, reported apart: 182
+  hits in the errors' causes, which are no prompt, listed apart and not counted: 0
+  hits in the vector cache, which is no prompt, listed apart and not counted: 0
+  hits not also a value of the sheet: 430
+  hits not also a value of the sheet and not printed on the drawing: 430
+  result: HITS, listed above
+the run's prompt_audit.txt beside this build's audit, heading by heading: hits: equal; hits in a prompt: equal; hits inside a card block, listed apart: equal; hits in the drawing reader's answer or the fork's script, reported apart: equal; hits in the errors' causes, which are no prompt, listed apart and not counted: not equal (the run's absent, this build's 0); hits in the vector cache, which is no prompt, listed apart and not counted: not equal (the run's absent, this build's 0); hits not also a value of the sheet: equal; hits not also a value of the sheet and not printed on the drawing: equal; result: equal
+matches listed: 1989 (each that this build's audit finds with no mark of the sheet or of the drawing: those that count, and those in an error's cause or in the vector cache)
+check, by place, the matches listed against this build's hit lines with no mark or a record's mark: equal (prompt 860 and 860, card block 0 and 0, apart 1129 and 1129, cause 0 and 0, vector 0 and 0)
+
+table: digits | place | class | matches
+  1 | prompt | fixed text | 39
+  1 | prompt | to read | 538
+  1 | apart | fixed text | 840
+  1 | apart | to read | 215
+  2 | prompt | to read | 283
+  2 | apart | fixed text | 28
+  2 | apart | to read | 46
+by class: an error's cause 0; a record that is no prompt 0; a card block 0; fixed text 907; to read 1082
+by digits: 1 1632; 2 357; 3 0; 4 0; 5 or more 0; a text 0
+distinct contexts to read: 234

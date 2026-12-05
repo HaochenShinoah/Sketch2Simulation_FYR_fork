@@ -1,0 +1,105 @@
+{
+  "solved": true,
+  "rounds": 0,
+  "stop_reason": null,
+  "unsolved": null,
+  "active_pair": [
+    "purity",
+    "distillate_rate"
+  ],
+  "calls_used": 2,
+  "call_ids": [
+    "20261205T092725Z-4ae055",
+    "20261205T092828Z-d3e4cc"
+  ],
+  "call_limit": {
+    "limit": 55,
+    "form": 482,
+    "fill_calls": 2,
+    "parts": 10,
+    "calls_per_part": 48,
+    "cap": 55
+  },
+  "seconds": 307.196,
+  "free_rounds": "on",
+  "book": "closed",
+  "inputs": {
+    "d0": {
+      "run_id": "20261205T092629Z-aca1d7",
+      "sha256": "0a81d15dcfb57bd6abac5f06d77057c24e1210dc486b90b925cd3ba4488bd131",
+      "driver_sha256": "0e923920026e767fccb23a41ca57496c135045a2445d5bbec03a649c676ab2a8"
+    },
+    "fork": {
+      "fork_input_sha256": "61e77e995f8048b16c4deb5f139222ab89676285da4722bcdc996891b6a29517",
+      "script_sha256": "83bbb615389dbabafa970dec5ee137946137916e2034641eef3d490f68bb52bc",
+      "step7_sha256": "f077cb07192e1fb8d912ac342d772c488d78af4aae5521af459ee01ef469ec55",
+      "step9_sha256": "099dfb736ffccfae01646d01d42e0cf78b79d5c8367558f5f16f28048277ab75"
+    },
+    "answers_sha256": "4e75112d71928e60f977febac65a71a724840fad0d6a447eccadd627ee74fb3e",
+    "image_sha256": "f57a595a2ccbd01c6acc83fd64823fc641f6a3c193a2c02d220aa558e3cecf14",
+    "reactions_sha256": "a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658",
+    "workbook_sha256": "d7cec16a4767b74853e0ac690d5f15d4e2a6925f4ec7dc89a49436315be90010"
+  },
+  "answers_unused": [],
+  "beds_off_band": {
+    "reaction": [],
+    "reaction_resize": [
+      {
+        "bed": "R-101 bed 2",
+        "met": true,
+        "search_end": "two_steps_no_closer",
+        "reason": "exit_no_closer",
+        "conversion": 0.0023508257178040948,
+        "outlet_temperature_C": 623.289350228191,
+        "sizing_met": true,
+        "off_after_pass": false,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 0,
+        "n": 6
+      }
+    ],
+    "reaction_closed": [
+      {
+        "bed": "R-101 bed 1",
+        "met": false,
+        "search_end": "loop_bound",
+        "reason": "loop_bound",
+        "conversion": 0.9131366308778054,
+        "outlet_temperature_C": 651.7254610235138,
+        "sizing_met": false,
+        "off_after_pass": true,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 0,
+        "n": 12
+      },
+      {
+        "bed": "R-101 bed 2",
+        "met": true,
+        "search_end": "two_steps_no_closer",
+        "reason": "short_at_full_conversion",
+        "conversion": 0.001934543346105766,
+        "outlet_temperature_C": 635.6169071409162,
+        "sizing_met": true,
+        "off_after_pass": false,
+        "outside_band": true,
+        "band": {
+          "limit_C": 655.0,
+          "bound": "max",
+          "width_K": 2.0
+        },
+        "round": 0,
+        "n": 12
+      }
+    ]
+  }
+}

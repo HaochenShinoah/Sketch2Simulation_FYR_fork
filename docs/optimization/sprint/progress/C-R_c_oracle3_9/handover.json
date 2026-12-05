@@ -1,0 +1,345 @@
+{
+ "format": "s2s-handover-1",
+ "book": "closed",
+ "label": "case study developed with access",
+ "remark": null,
+ "chain": {
+  "chain_run_id": "c_oracle3_9",
+  "code_commit": "c21c332edc0037ed13bd810795b2b86c733d7d39",
+  "user_sheet": {
+   "answers_sha256": "115a651575adf32562782821570166dae21d98843678d54affba0857574d99aa",
+   "reactions_sha256": null,
+   "workbook_sha256": "4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871"
+  },
+  "fork_input_sha256": "77d3c68398779d6f0c0493831f0887e5008389c0aebc97b3481ad1783bdc87a8",
+  "basis_block_sha256": "a0cd791298fd0c6be783c68a5a797d564279977a6f88aaa032e8b6449af2a51a",
+  "write_log_sha256": "7e4ea87311418aa2c87ca1fe071de51ea28fa29fba5d0f516888456dad4d2681",
+  "llm_calls_sha256": "b83c70b5947d79658db5db5aba8891ea7cdca63fecc6fe028552ebd9d0b4f52e",
+  "model_pin_sha256": "76eff9a585baa2abb6a15e8066e512c7a4067eba41f94facd4182376d2a1e312",
+  "fork_written_by": "stage",
+  "fork_code_commit": "a411009998aa790a4c1def8a218772cca84d217b",
+  "fork_source_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_oracle3_1\\fork"
+ },
+ "attempts": {
+  "checks": [
+   {
+    "run_id": null,
+    "exit": 0
+   }
+  ],
+  "fork": [
+   {
+    "run_id": null,
+    "exit": 0
+   }
+  ],
+  "basis": [
+   {
+    "run_id": "20261205T023002Z-36aca8",
+    "exit": 0
+   }
+  ],
+  "d0": [
+   {
+    "run_id": "20261205T023038Z-6deeb1",
+    "exit": 0
+   }
+  ],
+  "loop": [
+   {
+    "run_id": "20261205T023211Z-efb353",
+    "exit": 0
+   }
+  ],
+  "accept": [
+   {
+    "run_id": "20261205T023358Z-320e33",
+    "exit": 0
+   }
+  ]
+ },
+ "choices": [
+  {
+   "what": "package",
+   "value": "Peng-Robinson",
+   "reason": "The feed contains only nonpolar C5–C7 paraffins. At the column's modest pressure, Peng-Robinson is suitable for their vapor-liquid equilibrium. Their chemical similarity supports a near-ideal liquid approximation (TW-99).",
+   "call_id": "20261205T023007Z-834932"
+  },
+  {
+   "what": "column.T-101.stages",
+   "value": 24,
+   "reason": "The keys are n-Pentane and 2-Mpentane, with an estimated relative volatility of about 2. If 2-Mpentane is the main overhead impurity, the target distillate key mole ratio is about 99:1. Assuming a bottoms key ratio of 1:40 for sizing only, TW-13 gives about 12 theoretical stages at total reflux. Doubling that minimum gives 24 (TW-122). The feed key mole ratio is about 1.7:1, near the logarithmic midpoint of the product ratios, so stage 12 from the top is a reasonable starting point.",
+   "call_id": "20261205T023007Z-834932"
+  },
+  {
+   "what": "column.T-101.feed_stage",
+   "value": 12,
+   "reason": "The keys are n-Pentane and 2-Mpentane, with an estimated relative volatility of about 2. If 2-Mpentane is the main overhead impurity, the target distillate key mole ratio is about 99:1. Assuming a bottoms key ratio of 1:40 for sizing only, TW-13 gives about 12 theoretical stages at total reflux. Doubling that minimum gives 24 (TW-122). The feed key mole ratio is about 1.7:1, near the logarithmic midpoint of the product ratios, so stage 12 from the top is a reasonable starting point.",
+   "call_id": "20261205T023007Z-834932"
+  },
+  {
+   "what": "column.T-101.stages_basis",
+   "value": "theoretical",
+   "reason": "The keys are n-Pentane and 2-Mpentane, with an estimated relative volatility of about 2. If 2-Mpentane is the main overhead impurity, the target distillate key mole ratio is about 99:1. Assuming a bottoms key ratio of 1:40 for sizing only, TW-13 gives about 12 theoretical stages at total reflux. Doubling that minimum gives 24 (TW-122). The feed key mole ratio is about 1.7:1, near the logarithmic midpoint of the product ratios, so stage 12 from the top is a reasonable starting point.",
+   "call_id": "20261205T023007Z-834932"
+  }
+ ],
+ "values": [
+  {
+   "object_kind": "column_flowsheet",
+   "object_name": "Distillation column",
+   "member": "MaximumIterations",
+   "value": 1000,
+   "unit": "",
+   "source": "repair",
+   "ref": "COLUMN-CAP-START"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Btms Prod Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Distillate Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Ovhd Vap Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Reflux Rate",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Reflux Ratio",
+   "member": "IsActive",
+   "value": true,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/n-Pentane Purity",
+   "member": "IsActive",
+   "value": true,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/n-Pentane Recovery",
+   "member": "IsActive",
+   "value": false,
+   "unit": "",
+   "source": "repair",
+   "ref": "pair:purity+reflux_ratio"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Process feed",
+   "member": "Temperature.SetValue",
+   "value": 35,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a09"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Process feed",
+   "member": "Pressure.SetValue",
+   "value": 201.325,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a10"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Process feed",
+   "member": "MolarFlow.SetValue",
+   "value": 121.49820209631359,
+   "unit": "kgmole/h",
+   "source": "answer",
+   "ref": "a07"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Process feed",
+   "member": "ComponentMolarFraction.SetValues",
+   "value": [
+    0.39926002752201023,
+    0.23876696505545697,
+    0.23876696505545697,
+    0.12320604236707576
+   ],
+   "unit": "",
+   "source": "answer",
+   "ref": "a08"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Pumped feed",
+   "member": "Pressure.SetValue",
+   "value": 351.325,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a11"
+  },
+  {
+   "object_kind": "heater",
+   "object_name": "Feed heater",
+   "member": "PressureDrop.SetValue",
+   "value": 30,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a13"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Heated feed",
+   "member": "Temperature.SetValue",
+   "value": 80,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a12"
+  },
+  {
+   "object_kind": "tray_section",
+   "object_name": "Distillation column/Main Tower",
+   "member": "TopStagePressure.SetValue",
+   "value": 230,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a14"
+  },
+  {
+   "object_kind": "tray_section",
+   "object_name": "Distillation column/Main Tower",
+   "member": "BottomStagePressure.SetValue",
+   "value": 250,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a15"
+  },
+  {
+   "object_kind": "condenser",
+   "object_name": "Distillation column/Condenser",
+   "member": "VesselPressureDropValue",
+   "value": 10,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a14-a16"
+  },
+  {
+   "object_kind": "reboiler",
+   "object_name": "Distillation column/Reboiler",
+   "member": "VesselPressureDropValue",
+   "value": 0,
+   "unit": "kPa",
+   "source": "DEFAULT",
+   "ref": "REBOILER-DP"
+  },
+  {
+   "object_kind": "cooler",
+   "object_name": "Product cooler",
+   "member": "PressureDrop.SetValue",
+   "value": 20,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a19"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Distillate product",
+   "member": "Temperature.SetValue",
+   "value": 25,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a18"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Pumped bottoms",
+   "member": "Pressure.SetValue",
+   "value": 401.325,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a17"
+  },
+  {
+   "object_kind": "cooler",
+   "object_name": "Bottoms cooler",
+   "member": "PressureDrop.SetValue",
+   "value": 20,
+   "unit": "kPa",
+   "source": "answer",
+   "ref": "a21"
+  },
+  {
+   "object_kind": "material_stream",
+   "object_name": "Bottoms product",
+   "member": "Temperature.SetValue",
+   "value": 45,
+   "unit": "C",
+   "source": "answer",
+   "ref": "a20"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Reflux Ratio",
+   "member": "GoalValue",
+   "value": 3.1845538945121596,
+   "unit": "",
+   "source": "rule",
+   "ref": "case_basis.default_reflux"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/Distillate Rate",
+   "member": "Goal.SetValue",
+   "value": 48.999369204897896,
+   "unit": "kgmole/h",
+   "source": "rule",
+   "ref": "D = F z / x_D"
+  },
+  {
+   "object_kind": "column_specification",
+   "object_name": "Distillation column/n-Pentane Purity",
+   "member": "GoalValue",
+   "value": 0.99,
+   "unit": "",
+   "source": "answer",
+   "ref": "a06"
+  }
+ ],
+ "origin_counts": {
+  "repair": 8,
+  "answer": 16,
+  "DEFAULT": 1,
+  "rule": 2
+ },
+ "fallbacks": [],
+ "d0_removed_energy_streams": []
+}

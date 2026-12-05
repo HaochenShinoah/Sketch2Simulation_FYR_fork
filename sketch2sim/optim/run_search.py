@@ -4,7 +4,7 @@
 ``python -m sketch2sim.optim.run_search --base B --variables V --workbook W --run-folder R
 --arm {engine,random,lhs} --seed N --deadline-min M [--verify-front] [--dry-run]
 [--protected P ...] [--marker M] [--hv-frame F] [--agents {off,on}] [--live-llm]
-[--try-of-record] [--crash-drill-after K]``
+[--try-of-record] [--crash-drill-after K|init2]``
 
 From a plain base folder (``plain_base``), a variables file, a settings workbook and a run
 folder it: checks the base; runs C0 with two overrides (``run.run_name`` from the run
@@ -23,11 +23,12 @@ fixed frame exists) and ``paper_summary.json``.
 Exit codes: 0 done; 2 inputs or settings refused; 3 blank required rows; 4 run folder;
 5 error exit (the monitor's, the light gate's, a changed protected file); 6 wall deadline
 reached (resumable: the same command again continues the search; also before a cold
-verification); 7 plain base refused; 8 stopped because more than one point in ten could
+verification); 7 plain base refused, or --reactions missing where its hand-over note names a
+reactions sheet (133.3, item 1); 8 stopped because more than one point in ten could
 not be costed (ask Haochen); 9 the search is stored but F1/F2 failed (the JSON line's
 ``front`` says why); 10 stopped by A4 (its ``stop``, or the switch for the tries of record
-when the crash trigger got no decision from the model; resumable); 11 a try of record
-ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
+when the drill's crash trigger got no decision from the model; resumable); 11 a try of
+record ended because A1, A2 or A3 took its fallback. A wall deadline is checked between
 evaluations: one evaluation can overrun it by E1's own limits (written into the marker).
 Exit 1 is the run-level watchdog's (:class:`Watchdog`): a launcher that hung (a HYSYS start
 that never returns, or past the run's limit) is ended with the traceback of every thread in
@@ -78,8 +79,8 @@ from sketch2sim.optim import plain_base as pb
 from sketch2sim.optim import base_lookup
 from sketch2sim.optim.chain_report import finish_nominal_search as finish_chain_search
 from sketch2sim.optim.chain_report import write_chain_report
-from sketch2sim.optim.constraints import Read
-from sketch2sim.optim.engine.config import KEEP_DEFAULT, optimizer_settings
+from sketch2sim.optim.constraints import ConstraintError, Read, parse_constraint
+from sketch2sim.optim.engine.config import E4_OFFER, KEEP_DEFAULT, optimizer_settings
 from sketch2sim.optim.engine.loop import STOP_BUDGET
 from sketch2sim.optim.engine.loop import run_search as engine_search
 from sketch2sim.optim.engine.record import SEARCH_JSON, RecordError, SearchRecord, read_json
@@ -88,7 +89,9 @@ from sketch2sim.optim.record_check import (
     F1_MIN_PAIRS,
     INIT_RULE_BY,
     INIT_RULE_KEY,
-    INIT_RULE_MARGIN,
+    INIT_RULE_DRILL_ROWS,
+    INIT_RULE_LOSS,
+    INIT_RULE_PAIRS_NEEDED,
     INIT_RULE_PATH,
     INIT_RULE_PROVENANCE,
     initial_design_factor,
@@ -102,6 +105,8 @@ from sketch2sim.optim.settings import (
     load_settings,
 )
 from sketch2sim.optim.variables import (
+    CLASS_OF_KIND,
+    ID_FORBIDDEN,
     OUTLET_PREFIX,
     VariablesError,
     check_bounds,
@@ -114,25 +119,62 @@ from sketch2sim.optim.variables import (
 __all__ = [
     "ARMS",
     "LAUNCHER_VERSION",
+    "SHEET_LIMITS_KEY",
+    "SHEET_PREFIX",
     "SIZING_FAILED",
     "A4Hooks",
     "AgentHooks",
+    "CARDS_AGENTS",
     "DeadlineReached",
     "LightGate",
+    "ScreeningFold",
     "TooManyUnsized",
     "baseline_search",
+    "bed_variables_of",
     "command_parser",
+    "design_budget_lines",
     "design_lines",
     "design_points",
     "engine_view",
+    "fold_screening_units",
     "initial_design",
     "main",
+    "parse_cards",
+    "read_sheet_limits",
     "run",
+    "stored_design_problem",
+    "sheet_check",
+    "sheet_limits_due",
+    "unserved_reads",
     "unsized",
+    "with_cards",
+    "with_sheet_entries",
 ]
 
-LAUNCHER_VERSION = "a-s1-3"
-"""Bumped by hand when a change can change a ledger row or a paper line."""
+LAUNCHER_VERSION = "a-s1-7"
+"""Bumped by hand when a change can change a ledger row or a paper line. ``a-s1-4``: the
+launcher record's ``cards`` and ``sheet_limits``, the sheet's entries in the gate's slacks, and
+A1's record's ``sheet_sha256`` and ``cards_switch`` (amendment 126). ``a-s1-5``: A1's record
+writes ``cards_switch`` only where ``--cards`` is given and ``cards`` (A1's cards per variable)
+only where it names a1 (128.3, e_launch-1; 126.7, item 3), and a missing ``--reactions`` where
+the hand-over note names a sheet is refused with exit 7 (amendment 121, push 2; 133.3, item 1).
+``a-s1-6``: the crash drill's plan records ``given`` (the number or the word ``init2`` that the
+command gave) and no longer the budget's middle third (amendment 146). ``a-s1-7``: the initial
+design rule keeps F1's 20 pairs when half of the base, Morris and Sobol rows give no pair and the
+drill takes one more, 42 pair subjects in place of 23 (amendment 152, 152.3); with two guards
+(amendment 153, 153.2, items 3 and 4): a stored record of the rule with other constants is refused
+under ``--try-of-record`` and named otherwise, and the design's lines set the rows before the
+backbone against the budget.
+The string is written into the launcher record (``launcher_version``), ``paper_summary.json``
+and the last line; no code compares it (133.4, item 4 (e))."""
+
+DRILL_INIT2 = "init2"
+"""``--crash-drill-after init2`` (amendment 146): the drill's crash falls on the initial design's
+second row. The launcher works the row out at the drill's plan, once the variables are known
+(A1's answer, or its stored record on a start or a resume): the base row, the Morris rows
+r x (d + 1) for d searched variables, and the design's first row, so ``after_rows`` is
+2 + r x (d + 1), on the engine arm only. The dry run and the start of one run folder give the
+same word, so their plans are equal (item 1 of the record check)."""
 
 DENSIFY_KEYWORD = "densify_after_unresolved"
 """A-S3's opt-in keyword of the engine's ``run_search`` (the ruling of 2 Dec 2026, 21:21): with
@@ -230,6 +272,30 @@ A1_RECORD_FILE = "a1_outcome.json"
 """A1's outcome (source, call id, fallback reason, tries) with the SHA-256 of the
 ``variables.json`` it wrote, in the run folder's ``agents`` folder: a resume reuses that
 file only with this record, and judges it by the switch for tries of record."""
+CARDS_AGENTS: tuple[str, ...] = ("a1",)
+"""The agents of the search that take the handbook's cards: A1 only. The switch ``--cards``
+names none (left out) or these; the chain's other names (``basis``, ``reviewer``,
+``builder``) are refused here (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1)."""
+A1_CARD_NAME = "a1"
+"""A1's name in the switch ``--cards``; the harness's own name of A1 stays ``A1``."""
+CARDS_KEY = "cards"
+"""The key of each invocation's launcher record that holds the switch: the names given, or
+None when the flag is left out (section 4, item 2); never written into ``handover.json``."""
+A1_SHEET_KEY = "sheet_sha256"
+"""The key of A1's record with the user sheet's SHA-256 that its answer was written with (None
+where no sheet was read), so that a resume with another sheet, or one that gains or drops the
+sheet, is refused at launch (amendment 126, item 4)."""
+A1_CARDS_SWITCH_KEY = "cards_switch"
+"""The key of A1's record with the switch ``--cards`` that its answer was written with (the
+names), so that a resume with another switch is refused at launch (amendment 126, item 4).
+Written only where the switch is given: with ``--cards`` left out, A1's record is today's (the
+readers' e_launch-1), and a record of ``a-s1-4`` or later without the key was written without
+the switch. Not ``cards``: that key holds A1's cards per variable (:data:`A1_CARDS_KEY`)."""
+A1_CARDS_KEY = "cards"
+"""The key of A1's record with A1's cards per variable, read from the ``answer`` of A1's call
+record (the harness's ``find_record``), written only where ``--cards`` names ``a1``
+(``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row; 126.7, item 3): with ``a1`` off
+the record is byte for byte today's."""
 OUTLET_ENTRIES_KEY = "outlet_entries"
 """The key of A1's record that holds the entries the launcher added to A1's answer, one per
 outlet that D0 added (open point 16 of ``STRUCTURE.md``): ``variables.json`` is A1's answer
@@ -247,14 +313,17 @@ WATCH_TAIL_MIN = 120.0
 """The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
 F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
-WATCH_F1_MIN = 255.0
+WATCH_F1_MIN = 375.0
 """F1's cold verification, counted from its start: each of its re-solves is one
 evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
 session takes the run's restart limit and wait, so F1 is armed at this limit plus one
 evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
 point 2), and it only ends a hang that neither bounds (review of the launcher, S2).
-255 min is three times the verification's 85 min, measured on the bench search of 4 Dec
-with the agents' waits at their caps (Haochen's word of 4 Dec, amendment 100; rule 24)."""
+375 min is three times F = 125 min, F1's time on machine B's whole-case search of 5 Dec
+taken by its one whole HYSYS process (the advising session's message of 16:52 UTC, (1)),
+on Haochen's word of 5 Dec, about 19:04 UTC (the page's point 9; amendment 181; rule 24).
+Before it: 255 min, three times the verification's 85 min on the bench search of 4 Dec
+(amendment 100)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
@@ -607,6 +676,88 @@ def _earlier_design(run_folder: Path) -> tuple[bool, Mapping[str, Any] | None]:
     return bool(launchers), stored
 
 
+BACKBONE_RUNS = 5
+"""The backbone's runs, one per subproblem (``engine.config.BackbonePhase.runs``), each of at
+most ``optimizer.backbone_evals_per_run`` rows: a fixed allowance, so that a larger initial
+design takes its rows from the last phase (amendment 153, 153.1, item 4)."""
+
+
+def stored_design_problem(stored: Mapping[str, Any], searched: int, start: int) -> str | None:
+    """Guard 1 (amendment 153, 153.2, item 3): the line for a run folder whose first record of
+    the initial design was made by the rule with other constants, its ``pairs_needed`` not
+    :data:`INIT_RULE_PAIRS_NEEDED` or its value not what this build's rule gives for the same
+    count of searched variables and start; None for a record of this rule, and for a value
+    that the rule did not set (``--optimizer sobol_factor``, a run folder from before it)."""
+    if stored.get("by") != INIT_RULE_BY:
+        return None
+    want = initial_design_factor(searched, start)
+    value, needed = stored.get("value"), stored.get("pairs_needed")
+    if needed == INIT_RULE_PAIRS_NEEDED and value == want:
+        return None
+    return (
+        "the run folder's first record of the initial design was made by the rule with other "
+        f"constants: sobol_factor {value!r} for {searched} searched variables (pairs "
+        f"{stored.get('pairs_floor')!r} of {needed!r}), where this build's rule gives "
+        f"sobol_factor {want} (pairs {initial_design_floor(searched, want)} of "
+        f"{INIT_RULE_PAIRS_NEEDED}): start a fresh run folder with a dry run on this build"
+    )
+
+
+def design_budget_lines(
+    record: Mapping[str, Any], *, budget: int, morris_r: int, evals_per_run: int
+) -> list[str]:
+    """Guard 2 (amendment 153, 153.2, item 4): the rows before the backbone (the base row, the
+    Morris rows and the Sobol rows) against the solve budget, as a range over the variables
+    that A2 may keep (every searched variable up to ``KEEP_DEFAULT``; from ``KEEP_DEFAULT`` to
+    ``E4_OFFER`` above it, more only where under-sampled ones are kept), and the rows that
+    remain for the last phase after :data:`BACKBONE_RUNS` full backbone runs. A warning where
+    the budget does not exceed the rows before the backbone, and one where no row may remain
+    for the last phase (item 7 of ``record_check``). Lines only: no refusal, no record."""
+    n, factor = record["searched"], record["value"]
+    kept = range(min(n, KEEP_DEFAULT), min(n, E4_OFFER) + 1)
+    morris = morris_r * (n + 1)
+    before = {k: 1 + morris + factor * (k + 1) for k in kept}
+    backbone = BACKBONE_RUNS * evals_per_run
+    left = {k: max(0, budget - rows - backbone) for k, rows in before.items()}
+    low, high = kept[0], kept[-1]
+
+    def span(a: int, b: int) -> str:
+        return str(a) if a == b else f"{a} to {b}"
+
+    if low == high:
+        sobol, over = f"{factor} x ({low} + 1)", f"the {n} searched variables"
+    else:
+        sobol = f"{factor} x ({low} + 1) to {factor} x ({high} + 1)"
+        over = f"the {low} to {high} variables that A2 may keep" + (
+            " (more if it keeps under-sampled ones)" if n > E4_OFFER else ""
+        )
+    lines = [
+        f"initial design: {span(before[low], before[high])} rows before the backbone of the "
+        f"budget of {budget} (the base row, {morris_r} x ({n} + 1) Morris rows and {sobol} "
+        f"Sobol rows for {over}); {span(left[high], left[low])} rows remain for the last "
+        f"phase after {BACKBONE_RUNS} full backbone runs of {evals_per_run} rows"
+    ]
+
+    def where(failing: list[int]) -> str:
+        return "" if failing[0] == low else f" if A2 keeps {failing[0]} or more variables"
+
+    inside = [k for k in kept if budget <= before[k]]
+    empty = [k for k in kept if left[k] == 0]
+    if inside:
+        lines.append(
+            f"initial design: WARNING: the budget of {budget} does not exceed the rows before "
+            f"the backbone{where(inside)}: the search ends inside the initial design with no eps "
+            "pair, no backbone and no front"
+        )
+    elif empty:
+        lines.append(
+            f"initial design: WARNING: no row may remain for the last phase after "
+            f"{BACKBONE_RUNS} full backbone runs{where(empty)}: item 7 of record_check (the "
+            "search and the front) then finds no rows in the phase densify"
+        )
+    return lines
+
+
 def initial_design(
     run_folder: Path,
     data: dict,
@@ -615,7 +766,8 @@ def initial_design(
     start: int,
     explicit: bool,
     ranges: Mapping[str, Any],
-) -> tuple[dict[str, Any], dict | None]:
+    try_of_record: bool = False,
+) -> tuple[dict[str, Any], dict | None, list[str]]:
     """This invocation's ``optimizer.sobol_factor`` (amendment 77): the rule's record for the
     launcher's record (``INIT_RULE_KEY``) and the override that sets it in ``data`` before C0
     freezes it, or None where ``start`` (the workbook's value, or ``--optimizer``'s) stands.
@@ -630,8 +782,15 @@ def initial_design(
     the value (``explicit``): it stands, and the rule does not act. A run folder whose
     earlier invocations ran before the rule keeps its start, as they ran. The frozen
     settings then hold the value with its provenance, which F1 reads as every setting of
-    the run."""
+    the run.
+
+    Guard 1 (amendment 153, 153.2, item 3): a stored record made by the rule with other
+    constants (:func:`stored_design_problem`) is refused under ``try_of_record`` (exit 4),
+    with a line that says to start a fresh run folder with a dry run on this build; without
+    it the stored value stands and the line comes back as a warning, the third item returned
+    (the design's lines, printed after :func:`design_lines`)."""
     earlier, stored = _earlier_design(run_folder)
+    cautions: list[str] = []
     if stored is not None:
         value = stored.get("value")
         if (
@@ -653,6 +812,11 @@ def initial_design(
                 f"--optimizer sobol_factor={start} is not the run folder's stored sobol_factor "
                 f"{value}: use another run folder",
             )
+        problem = stored_design_problem(stored, searched, start)
+        if problem is not None:
+            if try_of_record:
+                raise _Refused(EXIT_RUN_FOLDER, problem)
+            cautions.append(f"initial design: WARNING: {problem}")
         by, read = stored.get("by"), True
     elif earlier:
         value, by, read = start, DESIGN_BY_EARLIER, False
@@ -678,10 +842,10 @@ def initial_design(
         "value": value,
         "by": by,
         "stored": read,
-        "pairs_needed": F1_MIN_PAIRS + INIT_RULE_MARGIN,
+        "pairs_needed": INIT_RULE_PAIRS_NEEDED,
         "pairs_floor": initial_design_floor(searched, value),
     }
-    return record, override
+    return record, override, cautions
 
 
 def design_lines(record: Mapping[str, Any]) -> list[str]:
@@ -703,8 +867,10 @@ def design_lines(record: Mapping[str, Any]) -> list[str]:
         source = f"as given: {record['by']} (the launcher's rule does not act)"
     lines = [f"initial design: sobol_factor {value} for {n} searched variables, {source}"]
     reason = (
-        f"F1 needs {F1_MIN_PAIRS} usable eps pairs and the rule keeps {INIT_RULE_MARGIN} more "
-        f"({needed}), one pair per distinct converged base, Morris or Sobol row"
+        f"F1 needs {F1_MIN_PAIRS} usable eps pairs, kept when {INIT_RULE_LOSS.numerator} in "
+        f"{INIT_RULE_LOSS.denominator} of the base, Morris and Sobol rows give no pair and the "
+        f"drill takes {INIT_RULE_DRILL_ROWS} more ({needed}), one pair per distinct converged "
+        "base, Morris or Sobol row"
     )
     if value > start:
         lines.append(
@@ -1034,6 +1200,27 @@ def _require_outcome(outcome: Any) -> None:
         raise ValueError(F1_NO_OUTCOME)
 
 
+def _front_counts(outcome: Any) -> dict[str, Any] | None:
+    """``front.counts`` of the JSON line and of ``paper_summary.json`` (``STRUCTURE.md`` 4.10;
+    amendment 157, 157.3, item 2): :func:`paper_log.front_counts` of F1's delivery, null where
+    F1 wrote no delivery, and ``{"error": "Class: text"}`` where the count fails. The counts
+    are printed and never checked, so they never change the exit code."""
+    try:
+        delivery = outcome.delivery
+        if delivery is None:
+            return None
+        verification = outcome.verification
+        return paper_log.front_counts(
+            delivery.points,
+            verification.rows,
+            verification.dispositions,
+            verification.epsilon,
+            verification.base_case_id,
+        )
+    except Exception as error:  # noqa: BLE001 - a count never ends a run (157.3, item 2)
+        return {"error": f"{type(error).__name__}: {error}"}
+
+
 def _takes_step_9s_call(hook: Any, verify_front: bool) -> bool:
     """Step 1: whether ``hook``, F1 and F2 of a bench base, can be called and takes step 9's
     call, ``(search_dir, run_id=..., evaluator=..., bench_report=True)``, the evaluator only
@@ -1056,6 +1243,251 @@ the bench launcher (:data:`BENCH_MODULE`), which gives the launcher its engine (
 19, 19.3, D3)."""
 
 
+FOLD_SIZED_FROM_OWN_READS: tuple[str, ...] = (
+    "heater",
+    "cooler",
+    "fired_heater",
+    "pump",
+    "compressor",
+    "column",
+)
+"""The screening kinds whose row is sized from a read keyed by its own unit: a duty (a heater,
+a cooler, a fired heater; a column's condenser and reboiler), a power (a pump, a compressor) or
+a column's stage count (the screening build of ``cost_engine.MetricsEngine``). A fold cannot
+hold such a row, as the manifest keys those reads by the objects (:func:`fold_screening_units`;
+amendment 165, (c))."""
+
+
+@dataclass(frozen=True)
+class ScreeningFold:
+    """What :func:`fold_screening_units` gives: the screening engine's plan; each D0 unit that
+    holds units of the manifest other than itself, with them (``folded``); the rows of the cost
+    table without a cost item that no unit of the manifest names (``unnamed``); each bed
+    variable (id, bed) that no plug-flow row of the plan prices (``unpriced``); the lines to
+    print; and the fold map, each folded unit of the manifest with its row (``fold_map``)."""
+
+    plan: Any
+    folded: Mapping[str, tuple[str, ...]]
+    unnamed: tuple[str, ...]
+    unpriced: tuple[tuple[str, str], ...]
+    lines: tuple[str, ...]
+    fold_map: Mapping[str, str] = dataclasses.field(default_factory=dict)
+
+
+def fold_screening_units(
+    plan: Any,
+    d0_record: Any,
+    table: Any,
+    *,
+    beds: Sequence[tuple[str, str]] = (),
+    provisional: Mapping[str, Any] | None = None,
+) -> ScreeningFold:
+    """The screening engine's plan with each unit of the manifest on its one row of the cost
+    table (amendment 165, the order for A-S1, (a) to (c); amendment 166, 166.1, item 3).
+
+    The cost table holds one row per unit of D0's handle table (A-S2's ``build_cost_table``
+    over ``units_from_d0``); the plan holds one unit per unit of the manifest
+    (``cost_engine.plan_from_manifest``). Where D0 substituted a unit by several objects
+    (``handle_table.units.<id>.objects``, written with ``substituted_by``), the spec loop's
+    manifest may name each object as a unit of its own, by the object's HYSYS name. A unit of
+    the manifest is on the row of the D0 unit of its id, or on the row of the D0 unit whose
+    ``objects`` name it (``hysys_name``); the plan's ``units`` then hold that D0 unit once. No
+    unit name is read from anything but these two records. Nothing else of the plan changes:
+    every energy stream keeps its key and its unit, so E1's reads, OpEx and CO2e stay the
+    manifest's, and a plug-flow row is sized from its beds by their HYSYS names, as E1 writes a
+    bed variable's volume. Where nothing folds, the plan comes back as it came (the engine's
+    configuration hash does not change).
+
+    Refused (exit 2), each problem with its names, none hidden by another: an operation that
+    stands twice in D0's handle table (under two units, or twice under one); a unit of the
+    manifest that is no unit of D0's handle table and no object of a substituted unit; a unit
+    of the manifest that is a unit of D0's handle table and also an object of another one; a
+    unit of D0's handle table that the manifest names both by its id and by its objects (it
+    would be costed twice); a folded row sized from a read keyed by its own unit
+    (:data:`FOLD_SIZED_FROM_OWN_READS`); a folded unit of the manifest that carries what the
+    cost table reads under a unit of D0's handle table only (a stage count, a column's
+    condenser or reboiler, or a compressor's efficiency); a priced row that no unit of the
+    manifest reaches (the engine would leave its CapEx out). A folded unit's own energy stream
+    keeps its key: E1 reads it, OpEx and CO2e price it by its utility, and the row it folds
+    into reads no duty, power or utility (a row that does is refused). The fold's line names
+    each such stream with its utility and any D0 tag that the manifest names provisional for
+    it (``provisional``, from ``utilities_from_manifest``): no row reads either, as the kinds
+    of row that a fold keeps take no class from a utility (amendment 168, 168.3, item 6 (3)).
+    Named in a line, not refused: a row without a cost item that no unit of the manifest
+    names. ``beds`` (each
+    bed variable's id and bed, :func:`bed_variables_of`) only names the variables that write a
+    folded row, and those whose bed no kept plug-flow row prices (``unpriced``). A plan or a
+    table of another kind passes through untouched: the engine names it."""
+    if not isinstance(plan, cost_engine.EnginePlan) or not isinstance(table, Mapping):
+        return ScreeningFold(plan, {}, (), (), ())
+    handles = d0_record.get("handle_table") if isinstance(d0_record, Mapping) else None
+    entries = handles.get("units") if isinstance(handles, Mapping) else None
+    stands: dict[str, list[str]] = {}  # each operation of D0's handle table: its units, repeated
+    owner: dict[str, str] = {}  # each object of a substituted unit: that unit
+    substituted: dict[str, Any] = {}
+    for unit_id, entry in sorted(entries.items()) if isinstance(entries, Mapping) else ():
+        if not isinstance(entry, Mapping):
+            continue
+        objects = entry.get("objects")
+        if isinstance(objects, Sequence) and not isinstance(objects, (str, bytes)):
+            substituted[str(unit_id)] = entry.get("substituted_by")
+            names = [o.get("hysys_name") if isinstance(o, Mapping) else None for o in objects]
+            for name in names:
+                if isinstance(name, str):
+                    owner.setdefault(name, str(unit_id))
+        else:
+            names = [entry.get("hysys_name")]
+        for name in names:
+            if isinstance(name, str):
+                stands.setdefault(name, []).append(str(unit_id))
+    problems = [
+        f"the operation {name!r} stands under D0's units {units}"
+        for name, units in sorted(stands.items())
+        if len(units) > 1
+    ]
+    rows: dict[str, list[str]] = {}
+    for unit in plan.units:
+        home = owner.get(unit)
+        if unit in table and home not in (None, unit):
+            problems.append(
+                f"the manifest's unit {unit!r} is D0's unit {unit!r} and also an object of "
+                f"D0's unit {home!r}"
+            )
+        elif unit in table:
+            rows.setdefault(unit, []).append(unit)
+        elif home is not None and home in table:
+            rows.setdefault(home, []).append(unit)
+        else:
+            problems.append(
+                f"the manifest's unit {unit!r} is no unit of D0's handle table and no object "
+                "of a substituted unit"
+            )
+    for row, units in sorted(rows.items()):
+        if row in units and len(units) > 1:
+            problems.append(
+                f"D0's unit {row!r} stands in the manifest under its id and as its objects "
+                f"{sorted(u for u in units if u != row)}, so it would be costed twice"
+            )
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "the screening cost needs each unit of the manifest on exactly one row of its "
+            f"table (a unit of D0's handle table): {'; '.join(problems)}",
+        )
+    folded = {
+        row: tuple(sorted(units)) for row, units in sorted(rows.items()) if units != [row]
+    }
+    fold_map = {unit: row for row, units in folded.items() for unit in units}
+    for row, units in folded.items():
+        specs = table[row]
+        kinds = (
+            []
+            if isinstance(specs, str)
+            else sorted({getattr(s, "kind", "") for s in specs} & set(FOLD_SIZED_FROM_OWN_READS))
+        )
+        if kinds:
+            problems.append(
+                f"the manifest's units {list(units)} would fold into D0's unit {row!r}, whose "
+                f"row ({', '.join(kinds)}) is sized from a duty, a power or a stage count read "
+                "under the unit's own key, and the manifest keys them by the objects"
+            )
+    for unit, row in sorted(fold_map.items()):
+        carries = []
+        if unit in plan.columns:
+            carries.append("a stage count")
+        if any(s.unit == unit and s.key != unit for s in plan.energy_streams):
+            carries.append("a column's condenser or reboiler")
+        if unit in plan.compressor_efficiency:
+            carries.append("a compressor's efficiency")
+        if carries:
+            problems.append(
+                f"the manifest's unit {unit!r} would fold into D0's unit {row!r} but carries "
+                f"{', '.join(carries)}, which the cost table reads under D0's unit only"
+            )
+    unnamed = tuple(sorted(set(table) - set(rows)))
+    priced = [u for u in unnamed if not isinstance(table[u], str)]
+    if priced:
+        problems.append(
+            f"the rows {priced} of the cost table are priced and no unit of the manifest "
+            "reaches them, so the engine would leave their CapEx out"
+        )
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"the screening cost cannot hold the manifest's units: {'; '.join(problems)} (a "
+            "fold holds a row sized by volume or a unit without a cost item, and units of the "
+            "manifest that carry no stage count, column duty or efficiency)",
+        )
+    written: dict[str, list[str]] = {}
+    for variable_id, bed in beds:
+        written.setdefault(bed, []).append(variable_id)
+    tags = provisional or {}  # a D0 tag that the manifest names provisional, by unit
+    lines = []
+    for row, units in folded.items():
+        specs = table[row]
+        if isinstance(specs, str):
+            how, operations = specs, []
+        else:
+            how = "; ".join(
+                f"a plug-flow reactor sized by the sum of the bed volumes of {list(s.operations)}"
+                if s.kind == "pfr"
+                else f"{s.key} ({s.kind}) over {list(s.operations)}"
+                for s in specs
+            )
+            operations = [name for s in specs for name in s.operations]
+        variables = sorted(v for name in operations for v in written.get(name, ()))
+        energy = [
+            f"{s.key!r} ({s.utility}"
+            + (f"; D0's provisional tag {tags[s.key]!r}" if s.key in tags else "")
+            + ")"
+            for s in plan.energy_streams
+            if s.unit in units
+        ]
+        lines.append(
+            f"the screening cost folds the manifest's units {list(units)} into D0's unit "
+            f"{row!r} (substituted_by {substituted.get(row)!r}): one row, {how}; the bed "
+            f"variables that write it: {variables or 'none'}; energy streams kept under their "
+            "own keys (E1 reads them, OpEx and CO2e price them; the row's CapEx reads no duty, "
+            f"power or utility): {', '.join(energy) or 'none'}"
+        )
+    if fold_map:
+        lines.append(
+            "the screening cost's fold map (a unit of the manifest -> its row, a unit of D0's "
+            f"handle table): {dict(sorted(fold_map.items()))}"
+        )
+    if unnamed:
+        lines.append(
+            f"the screening cost table's rows {list(unnamed)} hold no cost item and no unit "
+            "of the manifest names them: the engine leaves them out"
+        )
+    priced_beds = {
+        name
+        for row in rows
+        if not isinstance(table[row], str)
+        for s in table[row]
+        if getattr(s, "kind", None) == "pfr"
+        for name in s.operations
+    }
+    unpriced = tuple((v, bed) for v, bed in beds if bed not in priced_beds)
+    kept = dataclasses.replace(plan, units=tuple(sorted(rows))) if folded else plan
+    return ScreeningFold(kept, folded, unnamed, unpriced, tuple(lines), fold_map)
+
+
+def bed_variables_of(parsed: Any) -> tuple[tuple[str, str], ...]:
+    """Each variable that writes a bed's volume (E1's write kind ``bed_length``), as its id and
+    the bed's HYSYS name (the key of E1's ``bed_volumes_m3``). A variable that E1 cannot write
+    is left to E1's own refusal."""
+    found = []
+    for variable in getattr(parsed, "variables", None) or ():
+        try:
+            kind = e1.write_kind(variable)
+        except e1.EvaluatorError:
+            continue
+        if kind == "bed_length":
+            found.append((variable.id, variable.hysys_handle.name))
+    return tuple(found)
+
+
 def _default_engine(
     settings: Mapping[str, Any],
     energy_plan: Any,
@@ -1063,6 +1495,8 @@ def _default_engine(
     *,
     costing: str = "screening",
     basis_path: Path | None = None,
+    bed_variables: Sequence[tuple[str, str]] | None = None,
+    echo: Callable[[str], Any] | None = None,
 ) -> Any:
     """E2's engine from the frozen settings and the energy plan (brief section 7.4):
     A-S2's screening factory (``screening_sizing.build_cost_table`` over the plain
@@ -1071,7 +1505,10 @@ def _default_engine(
     fallback: a screening estimate that is
     not on this tree is refused. A run resumed in a new process rebuilds the screening
     engine with the material classes its base row fixed (``basis_path``, A-S2's request
-    under amendment 1, rule 1)."""
+    under amendment 1, rule 1). The engine's plan is :func:`fold_screening_units`'s (amendment
+    165): its lines go to ``echo``, and a bed variable (``bed_variables``, from
+    :func:`bed_variables_of`) that no plug-flow row prices is refused, as its volume would cost
+    nothing."""
     if costing not in COSTINGS:  # D3: a bench engine comes from a bench module
         raise _Refused(EXIT_SETTINGS, f"--costing is one of {', '.join(COSTINGS)}, not {costing!r}")
     try:
@@ -1097,6 +1534,23 @@ def _default_engine(
         utilities=utilities,
         provisional=provisional,
     )
+    # amendments 165 and 166: each unit of the manifest on its one row (a unit that D0
+    # substituted by objects, which the manifest names as units of their own, is priced once);
+    # a priced row is never left out (a stop), a row without a cost item only with a line, and
+    # a bed variable that costs nothing stops before the search
+    fold = fold_screening_units(
+        energy_plan, base.d0_record, table, beds=bed_variables or (), provisional=provisional
+    )
+    for line in fold.lines:
+        if echo is not None:
+            echo(line)
+    if fold.unpriced:
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"a bed variable costs nothing: {[v for v, _ in fold.unpriced]} write the beds "
+            f"{[b for _, b in fold.unpriced]}, which no plug-flow row of the screening cost "
+            f"prices (its rows: {list(fold.plan.units)})",
+        )
     resumed: dict[str, Any] = {}
     if basis_path is not None and Path(basis_path).is_file():
         stored = json.loads(Path(basis_path).read_text(encoding="utf-8"))
@@ -1106,11 +1560,23 @@ def _default_engine(
         resumed["base_bed_volumes_m3"] = held
     return cost_engine.MetricsEngine(
         settings=settings,
-        plan=energy_plan,
+        plan=fold.plan,
         cost_table=table,
         costing_scope="screening",
         **resumed,
     )
+
+
+def _launcher_engine(costing: str, basis_path: Path) -> Callable[..., Any]:
+    """The launcher's own engine (no ``make_engine`` given): :func:`_default_engine`, looked up
+    at each call (a test may replace it), with step 4's keywords that it takes."""
+
+    def make(settings: Any, plan: Any, base: Any, **more: Any) -> Any:
+        target = _default_engine
+        given = {k: v for k, v in more.items() if _accepts_keyword(target, k)}
+        return target(settings, plan, base, costing=costing, basis_path=basis_path, **given)
+
+    return make
 
 
 def _accepts_keyword(target: Any, name: str) -> bool:
@@ -1324,6 +1790,14 @@ class AgentHooks:
     a3_input_error: type[BaseException] = ValueError
     """A3's own refusal of its inputs (B-S2's ``A3InputError``): recorded as not run; any
     other error of A3 is recorded as an error, which a try of record does not pass."""
+    wired_card_agents: tuple[str, ...] | None = None
+    """The agents whose cards are wired in this commit: the harness's ``WIRED_CARD_AGENTS``
+    (B-S2), None where the harness names none. ``--cards`` naming an agent outside it is
+    refused (exit 2; amendment 126, item 2)."""
+    find_record: Callable[[Path, str], Path] | None = None
+    """The harness's ``find_record(log_dir, call_id)`` (B-S2): the path of a call's record in
+    the agents' folder, from which A1's cards per variable are read where ``--cards`` names
+    ``a1`` (:data:`A1_CARDS_KEY`); None where the harness has none."""
 
 
 @dataclass(frozen=True)
@@ -1583,7 +2057,184 @@ def default_agent_hooks() -> AgentHooks:
         llm_timeout_s=float(config.LLM_TIMEOUT),
         pin_deadlines_s={k: float(v.deadline_s) for k, v in _harness.AGENT_PIN.items()},
         a3_input_error=getattr(a3_tradeoff, "A3InputError", ValueError),
+        wired_card_agents=wired_agents(getattr(_harness, "WIRED_CARD_AGENTS", None)),
+        find_record=getattr(_harness, "find_record", None),
     )
+
+
+def wired_agents(value: Any) -> tuple[str, ...] | None:
+    """The harness's ``WIRED_CARD_AGENTS`` as a tuple of names; None where it is missing or is
+    not a collection of names (then no agent counts as wired)."""
+    if isinstance(value, (tuple, list, set, frozenset)) and all(isinstance(n, str) for n in value):
+        return tuple(value)
+    return None
+
+
+def unwired_cards(cards: tuple[str, ...], wired: tuple[str, ...] | None) -> str | None:
+    """The refusal of a switch ``--cards`` that names an agent whose cards this commit does not
+    wire (amendment 126, item 2), or None where each named agent is wired."""
+    missing = [n for n in cards if wired is None or n not in wired]
+    if not missing:
+        return None
+    reason = (
+        "the harness has no WIRED_CARD_AGENTS"
+        if wired is None
+        else f"the harness's WIRED_CARD_AGENTS names {', '.join(wired) or 'none'}"
+    )
+    return (
+        f"--cards {','.join(cards)}: the cards of {', '.join(missing)} are not wired in this "
+        f"commit ({reason}); leave --cards out, or use a build that wires them"
+    )
+
+
+def parse_cards(value: str | Sequence[str] | None) -> tuple[str, ...] | None:
+    """The switch ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4, item 1): None
+    when it is left out, so the command is today's; otherwise the names, a comma-separated
+    list, sorted. Each must be one of :data:`CARDS_AGENTS` and given once; anything else
+    raises ValueError (the launcher refuses the run, exit 2)."""
+    if value is None:
+        return None
+    given = value.split(",") if isinstance(value, str) else list(value)
+    names = [str(n).strip() for n in given]
+    if not names or not all(names):
+        raise ValueError(
+            f"--cards is a comma-separated list of agents ({', '.join(CARDS_AGENTS)}), not {value!r}"
+        )
+    unknown = [n for n in names if n not in CARDS_AGENTS]
+    if unknown:
+        raise ValueError(
+            f"--cards on the search command takes only {', '.join(CARDS_AGENTS)}, not "
+            f"{', '.join(unknown)} (the chain command passes each child its own agents)"
+        )
+    if len(set(names)) != len(names):
+        raise ValueError(f"--cards names an agent twice: {value!r}")
+    return tuple(sorted(names))
+
+
+def with_cards(ctx: Any, cards: tuple[str, ...] | None) -> Any:
+    """The agents' context with the switch set: ``dataclasses.replace`` on the context that
+    ``hooks.context(log_dir, live)`` returns, whose two-argument call does not change
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). With the switch left out
+    (None) the context is returned as it is, untouched. A context that takes no field
+    ``cards`` (a tree without B-S2's hook in ``agents/_harness.py``), or that refuses the
+    names, is refused (exit 2)."""
+    if cards is None:
+        return ctx
+    try:
+        return dataclasses.replace(ctx, **{CARDS_KEY: frozenset(cards)})
+    except Exception as error:  # noqa: BLE001 - TypeError without the field, the harness's own refusal
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--cards: the agents' context on this tree takes no cards ({type(error).__name__}: "
+            f"{error}); B-S2's hook in agents/_harness.py gives AgentContext the field",
+        ) from None
+
+
+def stored_switches(
+    kept: Mapping[str, Any], run_folder: Path
+) -> tuple[str | None, list[str] | None]:
+    """The user sheet's SHA-256 and the switch ``--cards`` that A1's stored answer was written
+    with (amendment 126, item 4): from A1's record (:data:`A1_SHEET_KEY`, and
+    :data:`A1_CARDS_SWITCH_KEY`, which is written only where the switch is given, so a record
+    of ``a-s1-4`` or later without it was written with ``--cards`` left out; the readers'
+    e_launch-1). A record written before ``a-s1-4`` holds neither: both then come from the
+    launcher record of the invocation that asked A1, whose A1 outcome is not a reused one
+    (e_launch-2), never from a later invocation's. A folder whose manifest holds no such record
+    is refused (exit 2): its sheet and switch are unknown."""
+    if A1_SHEET_KEY in kept:
+        # a record of a-s1-4 or later: one without the switch's key was written with --cards
+        # left out (e_launch-1)
+        return kept.get(A1_SHEET_KEY), kept.get(A1_CARDS_SWITCH_KEY)
+    try:
+        manifest = RunFolder(run_folder.parent, run_folder.name).read_manifest() or {}
+    except RunFolderError as error:
+        raise _Refused(EXIT_RUN_FOLDER, f"run folder: {error}") from None
+    writer = next(
+        (
+            e["launcher"]
+            for e in manifest.get("invocations") or []
+            if isinstance(e, Mapping)
+            and isinstance(e.get("launcher"), Mapping)
+            and _asked_a1(e["launcher"])
+        ),
+        None,
+    )
+    if writer is None:
+        raise _Refused(
+            EXIT_SETTINGS,
+            "this run folder holds no launcher record of the invocation that asked A1, so the "
+            "sheet and the switch that A1's answer was written with are unknown: start a new run "
+            "folder",
+        )
+    record = writer.get(SHEET_LIMITS_KEY)
+    return (record.get("sha256") if isinstance(record, Mapping) else None), writer.get(CARDS_KEY)
+
+
+def _asked_a1(launcher: Mapping[str, Any]) -> bool:
+    """Whether a launcher record is that of an invocation that asked A1: it holds A1's outcome,
+    and that outcome is not a reused one (a resume reuses A1's stored answer)."""
+    outcomes = launcher.get("agent_outcomes")
+    a1 = outcomes.get("A1") if isinstance(outcomes, Mapping) else None
+    return isinstance(a1, Mapping) and not a1.get("reused")
+
+
+def a1_cards_of(
+    find: Callable[[Path, str], Path] | None, log_dir: Path, outcome: Any
+) -> tuple[dict[str, list[str]] | None, str | None]:
+    """A1's cards per variable (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 7, A-S1's row;
+    126.7, item 3): the field ``cards`` of each variable of the ``answer`` in A1's call record,
+    which the harness's ``find_record`` finds by the outcome's call id. A variable without the
+    field names none; an answer that was not taken (A1's fallback) names none. ``(None, why)``
+    where the record cannot be read: the search goes on, and the launcher says why."""
+    call_id = getattr(outcome, "call_id", None)
+    if find is None:
+        return None, "the harness has no find_record"
+    if not isinstance(call_id, str) or not call_id:
+        return None, "A1's outcome has no call id"
+    try:
+        record = json.loads(Path(find(Path(log_dir), call_id)).read_text(encoding="utf-8"))
+    # any error: the search goes on, as record_base_slacks does, so that a paid A1 answer whose
+    # variables.json is written always gets its A1 record (the judge's j_launch-6; 133.4, item 4 (c))
+    except Exception as error:  # noqa: BLE001 - the search goes on
+        return None, f"{type(error).__name__}: {error}"
+    if not isinstance(record, Mapping):
+        return None, "A1's call record is not a JSON object"
+    if record.get("source") != "llm":
+        return {}, None
+    answer = record.get("answer")
+    variables = answer.get("variables") if isinstance(answer, Mapping) else None
+    if not isinstance(variables, list):
+        return None, "A1's call record holds no answer with a list of variables"
+    out: dict[str, list[str]] = {}
+    for item in variables:
+        if isinstance(item, Mapping) and isinstance(item.get("id"), str):
+            given = item.get("cards")
+            out[item["id"]] = (
+                list(dict.fromkeys(c for c in given if isinstance(c, str)))
+                if isinstance(given, list)
+                else []
+            )
+    return out, None
+
+
+def sheet_ids_in(path: Path | None) -> list[str]:
+    """The ids with the reserved prefix (:data:`SHEET_PREFIX`) in a ``--variables`` file
+    (amendment 126, item 4); none where no file is given or it cannot be read as JSON (the
+    parse of the variables refuses such a file later)."""
+    if path is None:
+        return []
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    constraints = data.get("constraints") if isinstance(data, Mapping) else None
+    if not isinstance(constraints, list):
+        return []
+    return [
+        str(c["id"])
+        for c in constraints
+        if isinstance(c, Mapping) and str(c.get("id") or "").startswith(SHEET_PREFIX)
+    ]
 
 
 OUTLET_FLOW = ("stream", "MolarFlow", "kgmole/h")
@@ -1736,6 +2387,591 @@ def outlet_check(parsed: Any, base: Any) -> dict[str, Any] | None:
     }
 
 
+# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) ----
+
+SHEET_PREFIX = "sheet_limit_"
+"""The prefix of the entries that code writes from the user sheet's limits (119.5, point 3):
+one per bed of a reactor unit that a temperature limit names. Reserved for those entries, as
+``outlet_`` is for the outlets that D0 added."""
+SHEET_LIMITS_KEY = "sheet_limits"
+"""The key of the launcher record with the sheet's limits, applied and not applied (119.5,
+point 6; amendment 121 names the key until ``STRUCTURE.md`` is amended). None where no sheet
+is given and the base names none: today's record."""
+SHEET_ENTRIES_KEY = "sheet_entries"
+"""The key of A1's record with the sheet's entries that code added after A1's answer (beside
+``outlet_entries``); written only where a sheet is given or named."""
+SHEET_FORMAT = "s2s-reactions-1"
+"""The format of the user sheet's ``reactions.json`` (``USER_SHEET.md``, 2.2)."""
+SHEET_BED_TYPE = "pfreactorop"
+"""A plug-flow bed among the objects of a substitution of the D0 record (R-S1's
+``reactor_beds``)."""
+SHEET_JUDGED_AT = "bed_outlets"
+"""Where the search judges a limit that the sheet places at a reactor unit: at each bed's
+outlet, where the base's build applies it (amendment 121, change 5)."""
+SHEET_NOT_JUDGED = (
+    "the beds' inlets: a limit that the sheet places at a reactor unit is judged at each bed's "
+    "outlet only, where the base's build applies it"
+)
+SHEET_READ: Mapping[str, str] = {
+    "object": "stream",
+    "member": "Temperature",
+    "unit": "C",
+}
+"""The read of a bed outlet's temperature without its name: the read of ``raw.bed_T_out_C``
+(:func:`science_reads`)."""
+SHEET_SCALE_FROM = (
+    "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach "
+    "temperature (plan section 7.1)"
+)
+SHEET_UNJUDGED = {
+    "agents_off": "the agents off: the --variables file is used as it is and holds no entry on "
+    "this bed outlet's temperature at least as tight (119.5, point 5)",
+    "resumed": "A1's stored answer, which this resume reuses, holds no entry on this bed "
+    "outlet's temperature at least as tight (it was written without the sheet)",
+    "fresh": "the file holds no entry on this bed outlet's temperature at least as tight",
+}
+"""Why a bed is named not applied, by where the file the search uses comes from."""
+
+
+@dataclass(frozen=True)
+class SheetLimit:
+    """One entry of the sheet's ``limits``, as R-S1's ``read_reactions`` reads it, with its
+    position in the list."""
+
+    index: int
+    id: str
+    quantity: str
+    unit_id: str
+    bound: str
+    value: float
+    unit: str
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "limit": self.id,
+            "quantity": self.quantity,
+            "unit_id": self.unit_id,
+            "bound": self.bound,
+            "value": self.value,
+            "unit": self.unit,
+        }
+
+
+@dataclass(frozen=True)
+class SheetBed:
+    """One bed at which a temperature limit of the sheet is judged, with the entry that code
+    writes there."""
+
+    limit: SheetLimit
+    bed: str
+    outlet: str
+    entry: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class SheetPlan:
+    """The sheet's limits for one run, formed before A1 is asked (119.5, points 1 to 3):
+    the file and its SHA-256 (None where no sheet is given), what its SHA-256 was checked
+    against, the beds with their entries and the limits not applied with why."""
+
+    file: str | None
+    sha256: str | None
+    against: str
+    beds: tuple[SheetBed, ...]
+    not_applied: tuple[Mapping[str, Any], ...]
+
+
+def read_sheet_limits(path: str | os.PathLike[str]) -> tuple[SheetLimit, ...]:
+    """The ``limits`` of a user sheet's ``reactions.json`` (format ``s2s-reactions-1``,
+    ``USER_SHEET.md`` 2.2), with the checks of R-S1's ``read_reactions``: each limit has an
+    id, a quantity ``temperature`` or ``pressure``, a location of kind ``unit`` with its
+    label, a bound ``max`` or ``min``, a value and a unit; and, so that each entry has its own
+    id, a finite value and an id given once. The reactions are the basis agent's and R-S1's,
+    not read here. Raises ValueError with every problem."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            f"{path} cannot be read as JSON ({type(error).__name__}: {error})"
+        ) from None
+    if not isinstance(data, Mapping) or data.get("format") != SHEET_FORMAT:
+        raise ValueError(f"{path} is not a reactions file of format {SHEET_FORMAT!r}")
+    given = data.get("limits") or []
+    if not isinstance(given, list):
+        raise ValueError(f"{path}: limits is a list")
+    problems: list[str] = []
+    limits: list[SheetLimit] = []
+    for i, entry in enumerate(given):
+        where = f"limits[{i}]"
+        if not isinstance(entry, Mapping):
+            problems.append(f"{where}: not a JSON object")
+            continue
+        location = entry.get("location")
+        try:
+            limit = SheetLimit(
+                i,
+                str(entry["id"]),
+                str(entry["quantity"]),
+                str(location["label"]),  # type: ignore[index]
+                str(entry["bound"]),
+                float(entry["value"]),
+                str(entry["unit"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            problems.append(f"{where}: {type(error).__name__}: {error}")
+            continue
+        if not isinstance(location, Mapping) or location.get("kind") != "unit":
+            problems.append(f"{where}: a limit is placed at a unit")
+        if limit.quantity not in ("temperature", "pressure"):
+            problems.append(f"{where}: quantity {limit.quantity!r}")
+        if limit.bound not in ("max", "min"):
+            problems.append(f"{where}: bound {limit.bound!r}")
+        if not math.isfinite(limit.value):
+            problems.append(f"{where}: value {limit.value!r} is not a finite number")
+        if any(other.id == limit.id for other in limits):
+            problems.append(f"{where}: the id {limit.id!r} is given twice")
+        limits.append(limit)
+    if problems:
+        raise ValueError(f"{path}: " + "; ".join(problems))
+    return tuple(limits)
+
+
+def sheet_beds(base: Any, units: set[str]) -> dict[str, list[tuple[str, str]]]:
+    """Per reactor unit id of ``units``, its plug-flow beds in flow order with their outlets:
+    the objects of type ``pfreactorop`` of the unit's substitution in the D0 record's
+    ``completion.substitute_units`` (R-S1's ``reactor_beds``), each with the first product
+    that the record names as its outlet. Each must be a bed of ``physical.json`` with the same
+    name and outlet, on a stream that the base's lookup serves; otherwise the run is refused
+    (exit 7). A bench base takes its beds from the same two files."""
+    completion = base.d0_record.get("completion")
+    subs = (
+        completion.get("substitute_units") if isinstance(completion, Mapping) else None
+    )
+    held = {b.hysys_name: b.outlet for b in base.beds}
+    served = base.lookup_plan().lookup_names.get("stream", frozenset())
+    out: dict[str, list[tuple[str, str]]] = {}
+    problems: list[str] = []
+    for sub in subs if isinstance(subs, list) else ():
+        if not isinstance(sub, Mapping) or str(sub.get("unit_id")) not in units:
+            continue
+        unit = str(sub.get("unit_id"))
+        objects = sub.get("objects")
+        for item in objects if isinstance(objects, list) else ():
+            if not isinstance(item, Mapping) or item.get("type") != SHEET_BED_TYPE:
+                continue
+            name = item.get("hysys_name")
+            products = item.get("products")
+            outlet = products[0] if isinstance(products, list) and products else None
+            where = f"the D0 record's bed {name!r} of {unit}"
+            if not isinstance(name, str) or name not in held:
+                problems.append(f"{where} is not a bed of physical.json")
+            elif held[name] != outlet:
+                problems.append(
+                    f"{where} has the outlet {outlet!r}, physical.json {held[name]!r}"
+                )
+            elif outlet not in served:
+                problems.append(
+                    f"{where}: the plain base's lookup does not serve the stream {outlet!r}"
+                )
+            else:
+                out.setdefault(unit, []).append((name, outlet))
+    if problems:
+        raise _Refused(EXIT_BASE, "the user sheet's limits: " + "; ".join(problems))
+    return out
+
+
+def sheet_entry_id(limit_id: str, bed: str) -> str:
+    """``sheet_limit_<limit id>_<bed>``, each character that an id never holds
+    (``variables.ID_FORBIDDEN``) written as ``_``; the entry's note keeps both names."""
+    raw = f"{SHEET_PREFIX}{limit_id}_{bed}"
+    return "".join("_" if c in ID_FORBIDDEN else c for c in raw)
+
+
+def sheet_entry(
+    limit: SheetLimit, bed: str, outlet: str, scale: float, sha256: str
+) -> dict[str, Any]:
+    """The entry of one temperature limit at one bed, as code writes it (119.5, point 3): an
+    ``upper_limit`` for ``max``, a ``lower_limit`` for ``min``, on the bed outlet's
+    ``Temperature`` in C (the read of ``raw.bed_T_out_C``), at the sheet's value exactly
+    with no allowance (amendment 121, change 4), scaled by the settings' ``sizing.dT_min_C``
+    in K. Raises :class:`ConstraintError` where the catalogue refuses it."""
+    entry = {
+        "id": sheet_entry_id(limit.id, bed),
+        "kind": "outcome",
+        "type": "upper_limit" if limit.bound == "max" else "lower_limit",
+        "class": CLASS_OF_KIND["outcome"],
+        "read": {
+            "object": SHEET_READ["object"],
+            "name": outlet,
+            "member": SHEET_READ["member"],
+            "unit": SHEET_READ["unit"],
+        },
+        "limit": {
+            "value": limit.value,
+            "unit": limit.unit,
+            "note": (
+                f"the user sheet's limit {limit.id}: {limit.quantity} {limit.bound} "
+                f"{limit.value:g} {limit.unit} at the unit {limit.unit_id}, judged at the outlet "
+                f"of its bed {bed} (amendment 119, 119.5)"
+            ),
+        },
+        "source": (
+            f"user sheet reactions.json (SHA-256 {sha256}), limits[{limit.index}], id "
+            f"{limit.id}: written by code (amendment 119, 119.5)"
+        ),
+        "slack_scale": {"value": float(scale), "unit": "K", "from": SHEET_SCALE_FROM},
+    }
+    parse_constraint(
+        {k: entry[k] for k in ("type", "read", "limit", "source", "slack_scale")}
+    )
+    return entry
+
+
+def _sheet_reserved_problems(
+    constraints: Any, written: Mapping[str, Mapping[str, Any]], where: str
+) -> list[str]:
+    """An entry with the reserved prefix must be an entry that code writes from the sheet
+    given, unchanged (119.5, point 4: as for ``outlet_``)."""
+    problems = []
+    for c in constraints if isinstance(constraints, list) else ():
+        if not isinstance(c, Mapping) or not str(c.get("id", "")).startswith(
+            SHEET_PREFIX
+        ):
+            continue
+        want = written.get(c.get("id"))
+        if want is None:
+            problems.append(
+                f"{where} holds {c.get('id')!r}, which stands for no bed limit of the sheet given"
+            )
+        elif json.loads(json.dumps(c)) != json.loads(json.dumps(want)):
+            problems.append(
+                f"{where} holds {c.get('id')!r}, which is not the entry that code writes from the sheet"
+            )
+    return problems
+
+
+def sheet_limits_due(
+    base: Any,
+    reactions: Path | None,
+    skeleton: Path | None,
+    settings: Mapping[str, Any],
+) -> SheetPlan | None:
+    """The user sheet's limits, read and checked before A1 is asked and before the run folder
+    is written (119.5, points 1 to 3; amendment 121, changes 2 and 3). None where no sheet is
+    given and the base names none (today's run).
+
+    * A base made by the chain: the sheet's SHA-256 must be the hand-over note's
+      ``chain.user_sheet.reactions_sha256``, and a sheet given where the note names none is
+      refused (exit 7). Where the note names a sheet and none is given, the search is refused
+      (exit 7), before any agent call, any session and any run folder (amendment 121, push 2;
+      126.7, item 6; 133.3, item 1).
+    * A bench base (no ``handover.json``): the sheet is taken, its SHA-256 not checked.
+    * Each temperature limit in C at a reactor unit gives one entry per bed of the unit
+      (:func:`sheet_beds`, :func:`sheet_entry`). A pressure limit, a temperature in another
+      unit and a unit with no plug-flow bed are named not applied, with why.
+    * A skeleton's entry with the reserved prefix that is not the entry written here is
+      refused (exit 2), as A1 keeps the skeleton's constraints."""
+    note = base.handover
+    chain = note.get("chain") if isinstance(note, Mapping) else None
+    sheet = chain.get("user_sheet") if isinstance(chain, Mapping) else None
+    named = sheet.get("reactions_sha256") if isinstance(sheet, Mapping) else None
+    if reactions is None:
+        if note is None or named is None:
+            return None
+        raise _Refused(
+            EXIT_BASE,
+            "no sheet given to the search: --reactions is missing, and the hand-over note names "
+            f"a reactions sheet (SHA-256 {named}): give --reactions with that sheet (amendment "
+            "121, push 2; 126.7, item 6)",
+        )
+    try:
+        digest = _sha256(Path(reactions))
+    except OSError as error:
+        raise _Refused(
+            EXIT_SETTINGS, f"--reactions: {reactions} cannot be read ({error})"
+        ) from None
+    if note is not None:
+        if named is None:
+            raise _Refused(
+                EXIT_BASE,
+                f"--reactions {reactions}: the plain base's hand-over note names no reactions "
+                "sheet (chain.user_sheet.reactions_sha256 is null): the chain built this base "
+                "without one",
+            )
+        if named != digest:
+            raise _Refused(
+                EXIT_BASE,
+                f"--reactions {reactions}: its SHA-256 {digest} is not the one that the plain "
+                f"base's hand-over note names ({named}): not the sheet this base was built from",
+            )
+        against = "equal to the hand-over note's chain.user_sheet.reactions_sha256"
+    else:
+        against = "not checked: a bench base holds no handover.json"
+    try:
+        limits = read_sheet_limits(reactions)
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, f"--reactions: {error}") from None
+    not_applied: list[Mapping[str, Any]] = []
+    judged: list[SheetLimit] = []
+    for limit in limits:
+        if limit.quantity != "temperature":
+            why = f"a {limit.quantity} limit: the search judges the sheet's temperature limits only (119.5)"
+        elif limit.unit != "C":
+            why = (
+                f"a temperature limit in {limit.unit!r}: the search reads the beds' outlets in C, "
+                "as the base's build does"
+            )
+        else:
+            judged.append(limit)
+            continue
+        not_applied.append({**limit.record(), "why": why})
+    beds = sheet_beds(base, {limit.unit_id for limit in judged}) if judged else {}
+    scale = None
+    if judged:
+        node = (settings.get("sizing") or {}).get("dT_min_C")
+        scale = node.get("value") if isinstance(node, Mapping) else None
+        if (
+            isinstance(scale, bool)
+            or not isinstance(scale, (int, float))
+            or not scale > 0
+        ):
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"the user sheet's limits: the settings' sizing.dT_min_C is {scale!r}, not a "
+                "number above 0 (the scale of a temperature margin, plan section 7.1)",
+            )
+    planned: list[SheetBed] = []
+    for limit in judged:
+        at = beds.get(limit.unit_id)
+        if not at:
+            why = (
+                f"{limit.unit_id} has no plug-flow bed in the D0 record's "
+                "completion.substitute_units: no outlet to judge the limit at"
+            )
+            not_applied.append({**limit.record(), "why": why})
+            continue
+        for bed, outlet in at:
+            try:
+                entry = sheet_entry(limit, bed, outlet, float(scale), digest)  # type: ignore[arg-type]
+            except ConstraintError as error:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"the user sheet's limit {limit.id} at {bed}: {error}",
+                ) from None
+            planned.append(SheetBed(limit, bed, outlet, entry))
+    ids = [b.entry["id"] for b in planned]
+    twice = sorted({i for i in ids if ids.count(i) > 1})
+    if twice:
+        raise _Refused(
+            EXIT_SETTINGS, f"the user sheet's limits give the entry id(s) {twice} twice"
+        )
+    written = {b.entry["id"]: b.entry for b in planned}
+    try:
+        given = (
+            json.loads(Path(skeleton).read_text(encoding="utf-8")) if skeleton else {}
+        )
+    except (OSError, ValueError):
+        given = {}  # A1 or the variables check refuses a file it cannot read
+    problems = _sheet_reserved_problems(
+        given.get("constraints") if isinstance(given, Mapping) else None,
+        written,
+        f"the file {skeleton}",
+    )
+    if problems:
+        raise _Refused(
+            EXIT_SETTINGS, "variables: the user sheet's limits: " + "; ".join(problems)
+        )
+    return SheetPlan(
+        str(reactions), digest, against, tuple(planned), tuple(not_applied)
+    )
+
+
+def _bed_entries(constraints: Sequence[Any], bed: SheetBed) -> list[tuple[str, float]]:
+    """(id, limit) of each outcome entry of the file, other than the sheet's own, that judges
+    the bed outlet's temperature in C with the same bound as the sheet's entry, a number as
+    its limit."""
+    out = []
+    for c in constraints:
+        if (
+            not isinstance(c, Mapping)
+            or c.get("kind") != "outcome"
+            or c.get("type") != bed.entry["type"]
+            or str(c.get("id", "")).startswith(SHEET_PREFIX)
+        ):
+            continue
+        read, limit = c.get("read"), c.get("limit")
+        if not (isinstance(read, Mapping) and isinstance(limit, Mapping)):
+            continue
+        if {**SHEET_READ, "name": bed.outlet} != {
+            k: read.get(k) for k in ("object", "name", "member", "unit")
+        }:
+            continue
+        value = limit.get("value")
+        if (
+            read.get("components")
+            or limit.get("unit") != "C"
+            or isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            continue
+        out.append((str(c.get("id")), float(value)))
+    return out
+
+
+def _as_tight(value: float, limit: SheetLimit) -> bool:
+    """An entry's limit at least as tight as the sheet's (amendment 121, change 1)."""
+    return value <= limit.value if limit.bound == "max" else value >= limit.value
+
+
+def with_sheet_entries(
+    proposed: Mapping[str, Any], plan: SheetPlan | None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """A1's answer and the sheet's entries at the end of ``constraints`` (119.5, point 3; 4 as
+    amendment 121, change 1, has it): for each bed the sheet's entry is left out where the
+    answer holds an entry on the same read with the same bound at least as tight, or the
+    sheet's entry itself (:func:`sheet_check` judges it); beside a looser one it is added, and
+    the record names the pair. Returns the file to write and the entries added."""
+    data = dict(proposed)
+    if plan is None or not plan.beds:
+        return data, []
+    constraints = data.get("constraints")
+    held = list(constraints) if isinstance(constraints, list) else []
+    present = {c.get("id") for c in held if isinstance(c, Mapping)}
+    added = [
+        json.loads(json.dumps(b.entry))
+        for b in plan.beds
+        if b.entry["id"] not in present
+        and not any(_as_tight(v, b.limit) for _, v in _bed_entries(held, b))
+    ]
+    if added:
+        data["constraints"] = [*held, *added]
+    return data, added
+
+
+def sheet_check(
+    variables_json: Mapping[str, Any], plan: SheetPlan | None, *, source: str
+) -> dict[str, Any] | None:
+    """The record of the sheet's limits against the file the search uses, before HYSYS
+    starts (119.5, point 6; amendment 121, changes 1 and 5): for each limit applied, the
+    entries that judge it at the bed outlets, by bed, and the pairs where the sheet's entry
+    stands beside a looser one; each limit not applied, with why (a bed whose outlet no entry
+    judges at least as tightly is named with its limit). An entry with the reserved prefix
+    that is not the entry written here is refused (exit 2). ``source``: ``agents_off``,
+    ``resumed`` or ``fresh`` (:data:`SHEET_UNJUDGED`). None where ``plan`` is None."""
+    if plan is None:
+        return None
+    constraints = variables_json.get("constraints")
+    held = list(constraints) if isinstance(constraints, list) else []
+    if plan.file is not None:
+        written = {b.entry["id"]: b.entry for b in plan.beds}
+        problems = _sheet_reserved_problems(held, written, "variables.json")
+        if problems:
+            raise _Refused(
+                EXIT_SETTINGS,
+                "variables: the user sheet's limits: " + "; ".join(problems),
+            )
+    present = {c.get("id") for c in held if isinstance(c, Mapping)}
+    applied: dict[str, dict[str, Any]] = {}
+    unjudged: dict[str, tuple[SheetLimit, list[str]]] = {}
+    for b in plan.beds:
+        others = _bed_entries(held, b)
+        tight = [i for i, v in others if _as_tight(v, b.limit)]
+        if b.entry["id"] in present:
+            by = [b.entry["id"], *tight]
+            pairs = [
+                {"bed": b.bed, "entry": i, "limit": v, "sheet_entry": b.entry["id"]}
+                for i, v in others
+                if not _as_tight(v, b.limit)
+            ]
+        elif tight:
+            by, pairs = tight, []
+        else:
+            unjudged.setdefault(b.limit.id, (b.limit, []))[1].append(b.bed)
+            continue
+        item = applied.setdefault(
+            b.limit.id,
+            {
+                **b.limit.record(),
+                "judged_at": SHEET_JUDGED_AT,
+                "entries": [],
+                "beds": {},
+                "pairs": [],
+            },
+        )
+        item["entries"] = list(dict.fromkeys([*item["entries"], *by]))
+        item["beds"][b.bed] = by
+        item["pairs"].extend(pairs)
+    not_applied = [dict(n) for n in plan.not_applied]
+    for limit, beds in unjudged.values():
+        not_applied.append(
+            {**limit.record(), "beds": beds, "why": SHEET_UNJUDGED.get(source, source)}
+        )
+    return {
+        "file": plan.file,
+        "sha256": plan.sha256,
+        "against": plan.against,
+        "applied": list(applied.values()),
+        "not_applied": not_applied,
+        "not_judged": SHEET_NOT_JUDGED,
+    }
+
+
+def sheet_line(record: Mapping[str, Any]) -> str:
+    """The launcher's one line on the user sheet's limits (119.5, point 6)."""
+    applied = [
+        f"{a['limit']} ({a['quantity']} {a['bound']} {a['value']:g} {a['unit']} at "
+        f"{a['unit_id']}) at {len(a['beds'])} bed outlet(s) by {', '.join(a['entries'])}"
+        for a in record.get("applied") or ()
+    ]
+    missing = [
+        f"{n.get('limit') or 'the sheet'}: {n.get('why')}"
+        for n in record.get("not_applied") or ()
+    ]
+    return (
+        f"the user sheet's limits ({record.get('file') or 'no file given'}, SHA-256 "
+        f"{record.get('sha256')}; {record.get('against')}): applied {'; '.join(applied) or 'none'}; "
+        f"NOT APPLIED {'; '.join(missing) or 'none'}"
+    )
+
+
+def sheet_base_slacks(
+    record: Mapping[str, Any] | None, row: Mapping[str, Any]
+) -> tuple[Mapping[str, Any] | None, list[str]]:
+    """The record with the base row's signed slack (K; None where the row measured none) of
+    each entry that judges an applied limit, under ``base_row_slack`` (amendment 121, change
+    4), and one line per limit that the base row is past. The sheet's value is kept exactly,
+    with no allowance, and the search goes on."""
+    if not isinstance(record, Mapping) or not record.get("applied"):
+        return record, []
+    gate = row.get("gate") if isinstance(row.get("gate"), Mapping) else {}
+    slacks = gate.get("slacks") if isinstance(gate.get("slacks"), Mapping) else {}
+    out = copy.deepcopy(dict(record))
+    lines = []
+    for item in out["applied"]:
+        values: dict[str, float | None] = {}
+        for entry_id in item["entries"]:
+            value = slacks.get(entry_id)
+            good = (
+                isinstance(value, (int, float))
+                and not isinstance(value, bool)
+                and math.isfinite(value)
+            )
+            values[entry_id] = float(value) if good else None
+        item["base_row_slack"] = values
+        past = [
+            f"{i} by {-v:.4g} K" for i, v in values.items() if v is not None and v < 0
+        ]
+        if past:
+            lines.append(
+                f"the base row is past the user sheet's limit {item['limit']} ({item['quantity']} "
+                f"{item['bound']} {item['value']:g} {item['unit']} at {item['unit_id']}): "
+                + ", ".join(past)
+                + "; the sheet's value is kept exactly, with no allowance, and the search goes on"
+            )
+    return out, lines
+
+
 def _outcome_record(outcome: Any) -> dict[str, Any]:
     return {
         "source": getattr(outcome, "source", None),
@@ -1802,8 +3038,10 @@ def run(
     agents: bool = False,
     live_llm: bool = False,
     try_of_record: bool = False,
+    cards: str | Sequence[str] | None = None,
+    reactions: str | os.PathLike[str] | None = None,
     agent_hooks: AgentHooks | None = None,
-    crash_drill_after: int | None = None,
+    crash_drill_after: int | str | None = None,
     restart_limit: int | None = None,
     restart_wait_step_s: float | None = None,
     a4_max_calls: int | None = None,
@@ -1828,6 +3066,9 @@ def run(
     that cannot take that call (the evaluator only with ``verify_front``): a bench base is
     refused (exit 2, before HYSYS); a base made by the chain never uses it. If it returns
     None, that is F1's failure (:data:`F1_NO_OUTCOME`, exit 9).
+    ``cards``: the switch ``--cards`` (:func:`parse_cards`; None: left out, today's command).
+    ``reactions``: the user sheet's ``reactions.json`` (``--reactions``), whose limits are
+    judged at the beds' outlets (:func:`sheet_limits_due`; None: none given).
     ``init_rule``: the initial design rule (:func:`initial_design`), at the engine arm; the
     command line always takes it, and only the stand-in tests written before the rule set it
     False, so that their small designs stay as they were (no record, no line, no override)."""
@@ -1867,12 +3108,7 @@ def run(
             deadline_min=deadline_min,
             verify_front=verify_front,
             make_session=make_session,
-            make_engine=make_engine
-            or (
-                lambda s, p, b: _default_engine(
-                    s, p, b, costing=costing, basis_path=run_folder / SCREENING_BASIS
-                )
-            ),
+            make_engine=make_engine or _launcher_engine(costing, run_folder / SCREENING_BASIS),
             costing=costing if make_engine is None else "injected",
             finish_bench=finish_bench,
             make_lookup=make_lookup or _default_lookup,
@@ -1893,6 +3129,8 @@ def run(
             agents=agents,
             live_llm=live_llm,
             try_of_record=try_of_record,
+            cards=cards,
+            reactions=Path(reactions) if reactions is not None else None,
             agent_hooks=agent_hooks,
             crash_drill_after=crash_drill_after,
             restart_limit=restart_limit,
@@ -1928,25 +3166,57 @@ def run(
         return finish(EXIT_ERROR, text)
 
 
+def _lookup_serves(plan: pb.LookupPlan, word: str, name: str) -> bool:
+    """Whether the plain base's lookup reaches the object ``word`` ``name``: a word of the
+    lookup itself by the names that ``lookup.json`` lists for it; E1's own words
+    ``tray_section`` and ``column_spec`` through the lookup's one column, each as E1's
+    evaluator takes its column: a tray section's column is the part of its name before the
+    last "/"; a column specification's handle names the column itself, its spec apart."""
+    if word in plan.lookup_names:
+        # only the words the lookup itself serves (review of the launcher, N3: the
+        # plan's column_energy_stream is no word of base_lookup.GATE_WORDS)
+        return word in base_lookup.GATE_WORDS and name in plan.lookup_names[word]
+    if word == "tray_section":
+        # name.rpartition("/"), as the evaluator's read of a tray section (amendment 169,
+        # 169.1, item 3 (a)): a column whose own name holds a slash is reached
+        return plan.column is not None and name.rpartition("/")[0] == plan.column
+    if word == "column_spec":
+        # the whole name, as the evaluator resolves a handle (the column's flowsheet by the
+        # handle's name, then its spec; amendment 170, 170.4)
+        return plan.column is not None and name == plan.column
+    return False
+
+
 def _handle_problems(parsed: Any, plan: pb.LookupPlan) -> list[str]:
     """Each variable whose handle names an object the plain base's lookup does not
     serve (checked before HYSYS starts; E1's own words reach the column)."""
     problems = []
     for variable in parsed.all_variables():
         handle = variable.hysys_handle
-        word, name = handle.object, handle.name
-        if word in plan.lookup_names:
-            # only the words the lookup itself serves (review of the launcher, N3: the
-            # plan's column_energy_stream is no word of base_lookup.GATE_WORDS)
-            served = word in base_lookup.GATE_WORDS and name in plan.lookup_names[word]
-        elif word == "tray_section":
-            served = plan.column is not None and name.split("/", 1)[0] == plan.column
-        elif word == "column_spec":
-            served = plan.column is not None and name == plan.column
-        else:
-            served = False
-        if not served:
-            problems.append(f"{variable.id} ({word} {name!r})")
+        if not _lookup_serves(plan, handle.object, handle.name):
+            problems.append(f"{variable.id} ({handle.object} {handle.name!r})")
+    return problems
+
+
+def unserved_reads(reads: Mapping[str, Mapping[str, Any]], plan: pb.LookupPlan) -> list[str]:
+    """Each read of E1's raw read plan (:func:`science_reads`: the metrics engine's reads, the
+    stream pressures, temperatures and flows of each costed row among them, and the beds'
+    outlet temperatures) whose object the plain base's lookup does not serve, as its group,
+    key, word and name. E1 would stop at the first row with the lookup's own error; the
+    launcher refuses it before HYSYS starts, in the dry run too (amendment 166, 166.1, item 3
+    (e)). A read of the word ``column_spec`` is never served: E1 reaches a column
+    specification through a variable's handle only, which names its spec apart, and its
+    reads reach no such object (amendment 170, 170.4)."""
+    problems = []
+    for group, entries in sorted(reads.items()):
+        for key, read in sorted(entries.items()):
+            word, name = getattr(read, "object", None), getattr(read, "name", None)
+            if (
+                not (isinstance(word, str) and isinstance(name, str))
+                or word == "column_spec"
+                or not _lookup_serves(plan, word, name)
+            ):
+                problems.append(f"{group}.{key} ({word} {name!r})")
     return problems
 
 
@@ -1973,6 +3243,14 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, "--try-of-record needs --agents on")
     if a["variables"] is None and not agents:  # A1 proposes them (amendment 3, item 2)
         raise _Refused(EXIT_SETTINGS, "--variables is required with --agents off")
+    try:  # the handbook's switch (briefs/HANDBOOK_RAG_2026-12-04.md, section 4)
+        cards = parse_cards(a["cards"])
+    except ValueError as error:
+        raise _Refused(EXIT_SETTINGS, str(error)) from None
+    if cards is not None and not (agents and a["live_llm"]):
+        raise _Refused(
+            EXIT_SETTINGS, "--cards needs --agents on and --live-llm, as on the chain command"
+        )
     hooks: AgentHooks | None = None
     if agents:
         hooks = a["agent_hooks"] or default_agent_hooks()
@@ -1985,22 +3263,39 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     f"longer than the pin's longest deadline ({longest:g} s): set "
                     f"{LLM_TIMEOUT_ENV}={longest:g} in the shell and start again",
                 )
+        if cards is not None:  # refused before anything is written
+            refusal = unwired_cards(cards, hooks.wired_card_agents)  # amendment 126, item 2
+            if refusal is not None:
+                raise _Refused(EXIT_SETTINGS, refusal)
+            # a context without the field
+            with_cards(hooks.context(Path(a["run_folder"]) / AGENTS_DIR, bool(a["live_llm"])), cards)
         if a["arm"] == "engine" and "e4_chooser" not in inspect.signature(engine_search).parameters:
             raise _Refused(
                 EXIT_SETTINGS,
                 "--agents on: the engine on this tree takes no e4_chooser (A-S3's hook "
                 "arrives with merge 1)",
             )
-    drill_after = a["crash_drill_after"]
-    if drill_after is not None and (
-        isinstance(drill_after, bool) or not isinstance(drill_after, int) or drill_after < 1
+    # the drill's row as the command gave it, a whole number or the word init2, which the
+    # plan below works out once the variables are known (amendment 146); drill_after is the
+    # number, None until then for the word
+    drill_given = a["crash_drill_after"]
+    if drill_given is not None and drill_given != DRILL_INIT2 and (
+        isinstance(drill_given, bool) or not isinstance(drill_given, int) or drill_given < 1
     ):
         raise _Refused(
             EXIT_SETTINGS,
-            f"--crash-drill-after is a whole number of at least 1, not {drill_after!r}",
+            f"--crash-drill-after is a whole number of at least 1 or the word {DRILL_INIT2}, "
+            f"not {drill_given!r}",
         )
+    if drill_given == DRILL_INIT2 and arm != "engine":
+        raise _Refused(
+            EXIT_SETTINGS,
+            f"--crash-drill-after {DRILL_INIT2}: the initial design's rows are the engine arm's "
+            f"alone, not the {arm} arm's",
+        )
+    drill_after: int | None = drill_given if isinstance(drill_given, int) else None
     a4: A4Hooks | None = None
-    if agents or drill_after is not None:  # A4 decides; the drill runs in its observer
+    if agents or drill_given is not None:  # A4 decides; the drill runs in its observer
         a4 = a["a4_hooks"] or default_a4_hooks()
         if "observer" not in inspect.signature(monitor.guarded_search).parameters:
             raise _Refused(
@@ -2070,7 +3365,7 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         raise _Refused(EXIT_SETTINGS, BENCH_BASE_REFUSAL)
     if base.handover is None and not _takes_step_9s_call(a["finish_bench"], a["verify_front"]):
         raise _Refused(EXIT_SETTINGS, BENCH_HOOK_REFUSAL)
-    if drill_after is not None and base.kind == "test":
+    if drill_given is not None and base.kind == "test":
         raise _Refused(
             EXIT_SETTINGS,
             "--crash-drill-after: the crash drill is never part of a test's run (the "
@@ -2114,12 +3409,24 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             f"({early.solve_budget}), so the drill would never run",
         )
 
+    # the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121),
+    # read and checked before A1, so that a refused sheet costs no model call
+    sheet = sheet_limits_due(base, a["reactions"], a["variables"], data)
+    if sheet is None or sheet.file is None:  # amendment 126, item 4
+        held = sheet_ids_in(a["variables"])
+        if held:
+            raise _Refused(
+                EXIT_SETTINGS,
+                f"{a['variables']} holds entries of the user sheet ({', '.join(held)}) but no "
+                "sheet is given: give --reactions",
+            )
+
     # A1, once per run folder, before the variables are parsed: the --variables file is
     # its skeleton; the written <run folder>/variables.json is what the search uses, and
     # a resume reuses it without calling A1 again
     ctx = None
     if hooks is not None:
-        ctx = hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"]))
+        ctx = with_cards(hooks.context(run_folder / AGENTS_DIR, bool(a["live_llm"])), cards)
         written = run_folder / "variables.json"
         a1_file = run_folder / AGENTS_DIR / A1_RECORD_FILE
         if written.exists():
@@ -2134,6 +3441,25 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                     EXIT_SETTINGS,
                     f"{written} has no record of A1 that matches it ({a1_file}): it was not "
                     "written by A1 through this launcher; start a new run folder",
+                )
+            # the sheet and the switch that A1's answer was written with (amendment 126,
+            # item 4): a resume that gains, drops or changes either is refused at launch
+            stored_sheet, stored_switch = stored_switches(kept, run_folder)
+            given_sheet = None if sheet is None else sheet.sha256
+            if stored_sheet != given_sheet:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"this run folder's A1 answer was written with user sheet {stored_sheet}, "
+                    f"and this resume gives {given_sheet}: give --reactions as at the start, "
+                    "or start a new run folder",
+                )
+            given_switch = list(cards) if cards is not None else None
+            if stored_switch != given_switch:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"this run folder's A1 answer was written with --cards {stored_switch}, and "
+                    f"this resume gives {given_switch}: give --cards as at the start, or start a "
+                    "new run folder",
                 )
             state["agents"] = {"A1": {**kept, "reused": True, "file": str(written)}}
             if a["try_of_record"] and kept.get("source") != "llm":
@@ -2152,14 +3478,29 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             except ValueError as error:  # A1's own refusal of its inputs, before any call
                 raise _Refused(EXIT_SETTINGS, f"A1: {error}") from None
             proposed, added = with_outlet_entries(proposed, due)
+            proposed, sheet_added = with_sheet_entries(proposed, sheet)
             write_json_atomic(written, proposed)
             skeleton = a["variables"]
+            a1_on = cards is not None and A1_CARD_NAME in cards
+            a1_cards = None
+            if a1_on:  # 126.7, item 3: only where --cards names a1
+                a1_cards, why = a1_cards_of(hooks.find_record, run_folder / AGENTS_DIR, outcome)
+                if why is not None:
+                    echo(
+                        f"A1's cards per variable could not be read from its call record ({why}): "
+                        f"the key {A1_CARDS_KEY} of {A1_RECORD_FILE} is null; the search goes on"
+                    )
             a1_record = {
                 **_outcome_record(outcome),
                 "skeleton": None if skeleton is None else str(skeleton),
                 "skeleton_sha256": None if skeleton is None else _sha256(skeleton),
                 "variables_sha256": _sha256(written),
                 OUTLET_ENTRIES_KEY: added,
+                **({SHEET_ENTRIES_KEY: sheet_added} if sheet is not None else {}),
+                A1_SHEET_KEY: None if sheet is None else sheet.sha256,
+                # e_launch-1: the switch's key only where --cards is given
+                **({A1_CARDS_SWITCH_KEY: list(cards)} if cards is not None else {}),
+                **({A1_CARDS_KEY: a1_cards} if a1_on else {}),
             }
             write_json_atomic(a1_file, a1_record)
             state["agents"] = {"A1": a1_record}
@@ -2206,6 +3547,15 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             )
         else:
             echo(f"outlets that D0 added: {outlets['items']}; {outlets['note']}")
+    if not agents:
+        sheet_source = "agents_off"
+    elif (state.get("agents") or {}).get("A1", {}).get("reused"):
+        sheet_source = "resumed"
+    else:
+        sheet_source = "fresh"
+    sheet_record = sheet_check(variables_json, sheet, source=sheet_source)
+    if sheet_record is not None:
+        echo(sheet_line(sheet_record))
 
     # the initial design rule (amendment 77): a function of the number of searched
     # variables only, now that it is known and before C0 freezes the settings; the value
@@ -2213,45 +3563,58 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     # only: the baseline arms have no Sobol design and no eps pairs (A-S1's review, point 3)
     design = None
     if a["init_rule"] and arm == "engine":
-        design, design_override = initial_design(
+        design, design_override, design_warnings = initial_design(
             run_folder,
             data,
             len(spec.searched),
             start=early.sobol_factor,
             explicit="sobol_factor" in (a["optimizer"] or {}),
             ranges=loaded.ranges,
+            try_of_record=bool(a["try_of_record"]),  # guard 1 (153.2, item 3)
         )
         if design_override is not None:
             overrides.append(design_override)
-        for line in design_lines(design):
+        # guard 2 (153.2, item 4): the rows before the backbone against the budget
+        budget_lines = design_budget_lines(
+            design,
+            budget=early.solve_budget,
+            morris_r=early.morris_r,
+            evals_per_run=early.backbone_evals_per_run,
+        )
+        for line in design_lines(design) + design_warnings + budget_lines:
             echo(line)
 
     # 2. C0 with the launcher's overrides (read and checked above, before A1)
     drill_plan = None
-    if drill_after is not None:
+    if drill_given is not None:
         # the base row, then (engine arm) the Morris rows: r x (d + 1) for d searched
-        morris = early.morris_r * (len(spec.searched) + 1) if arm == "engine" else 0
-        low, high = early.solve_budget // 3, (2 * early.solve_budget) // 3
+        searched_n = len(spec.searched)
+        morris = early.morris_r * (searched_n + 1) if arm == "engine" else 0
+        worked = ""
+        if drill_given == DRILL_INIT2:
+            # after the initial design's first row (amendment 146): the base row, the Morris
+            # rows and that row
+            worked = f" ({DRILL_INIT2}: 2 + {early.morris_r} x ({searched_n} + 1))"
+            if 2 + morris >= early.solve_budget:
+                raise _Refused(
+                    EXIT_SETTINGS,
+                    f"--crash-drill-after {DRILL_INIT2}: row {2 + morris}{worked} is at or past "
+                    f"the solve budget ({early.solve_budget}), so the drill would never run",
+                )
+        drill_after = 2 + morris if drill_given == DRILL_INIT2 else int(drill_given)
         drill_plan = {
             "after_rows": drill_after,
+            "given": drill_given,
             "budget": early.solve_budget,
             "base_rows": 1,
             "morris_rows": morris,
             "after_base_and_morris": drill_after > 1 + morris,
-            "middle_third": [low + 1, high],
-            "in_middle_third": low < drill_after <= high,
         }
         echo(
             f"crash drill: after search row {drill_after} of a budget of "
-            f"{early.solve_budget}; the base row is row 1 and the Morris rows end at row "
-            f"{1 + morris}; A4's check wants the drill after them and in rows "
-            f"{low + 1} to {high}"
+            f"{early.solve_budget}{worked}; the base row is row 1 and the Morris rows end at "
+            f"row {1 + morris}; the drill's crash falls on row {drill_after + 1}"
         )
-        if not (drill_plan["after_base_and_morris"] and drill_plan["in_middle_third"]):
-            echo(
-                "note: this drill row fails line 1 of A4's check (fine for a smoke, not "
-                "for a run of record)"
-            )
     state["overrides"] = overrides
     loaded = dataclasses.replace(loaded, data=data)
     folder = RunFolder(run_folder.parent, run_folder.name)
@@ -2310,6 +3673,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             "agents": agents,
             "live_llm": bool(a["live_llm"]),
             "try_of_record": bool(a["try_of_record"]),
+            CARDS_KEY: list(cards) if cards is not None else None,
+            SHEET_LIMITS_KEY: sheet_record,  # amendment 121 names the key
             "agent_outcomes": state.get("agents"),
             "outlet_check": outlets,
             "a4_observer": a4 is not None,
@@ -2345,9 +3710,21 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
             feeds=base.feed_materials,
             credited_streams=base.credited_stream_ids,
         )
-        engine = a["make_engine"](settings, energy_plan, base)
+        if a["costing"] in COSTINGS:  # the launcher's own engine: the fold's lines and beds
+            engine = a["make_engine"](
+                settings, energy_plan, base, bed_variables=bed_variables_of(parsed), echo=echo
+            )
+        else:  # an engine given (a bench module or a test): its plan as before
+            engine = a["make_engine"](settings, energy_plan, base)
         _check_engine(engine)
         reads = science_reads(engine, base)
+        unserved = unserved_reads(reads, base.lookup_plan())
+        if unserved:  # amendment 166: E1 would stop at the first row with the lookup's error
+            raise _Refused(
+                EXIT_SETTINGS,
+                "the metrics engine reads objects that the plain base's lookup does not "
+                f"serve, so E1 would stop at the first row: {', '.join(unserved)}",
+            )
     except _Refused as refusal:
         return stop(refusal.code, str(refusal))
     except Exception as error:  # noqa: BLE001 - recorded, then refused
@@ -2528,6 +3905,35 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
     basis_path = folder.path / SCREENING_BASIS
     based: dict[str, bool] = {}
 
+    def record_base_slacks(row: Mapping[str, Any]) -> None:
+        """Amendment 121, change 4: the base row's slack of each entry that judges an
+        applied limit of the sheet, into this invocation's launcher record, and one line
+        where the base row is past one; the search goes on, whatever happens here (the
+        readers' a1_limits-8: an error of the slacks' own reading is caught too)."""
+        try:
+            updated, lines = sheet_base_slacks(sheet_record, row)
+            for line in lines:
+                echo(line)
+            manifest = folder.read_manifest() or {}
+            entry = next(
+                (
+                    e
+                    for e in manifest.get("invocations") or []
+                    if isinstance(e, Mapping) and e.get("run_id") == folder.run_id
+                ),
+                None,
+            )
+            launcher = entry.get("launcher") if isinstance(entry, Mapping) else None
+            if isinstance(launcher, Mapping):
+                folder.update_invocation(
+                    launcher={**launcher, SHEET_LIMITS_KEY: updated}
+                )
+        except Exception as error:  # noqa: BLE001 - the search goes on whatever happens here
+            echo(
+                f"the base row's slack at the sheet's limits could not be recorded: "
+                f"{type(error).__name__}: {error}"
+            )
+
     def after_base(row: Mapping[str, Any], *, served: bool = False) -> None:
         """Once per run, at the first base row (paid or served): the screening basis is
         written once, before any stop (review of the launcher, S4); without
@@ -2561,6 +3967,8 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 raise BaseUnsized(
                     f"no hypervolume frame from the base row ({error}): ask Haochen"
                 ) from None
+        if sheet_record is not None and sheet_record.get("applied"):
+            record_base_slacks(row)
 
     def a2_chooser(inner: Callable[..., Any]) -> Callable[..., Any]:
         """A2's chooser, its source kept for the record; with the switch for tries of
@@ -2901,12 +4309,16 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 "verified_points": len(outcome.verification.front),
                 "finished": outcome.finished,
                 "notes": list(outcome.source_notes),
+                "counts": _front_counts(outcome),
             }
             if chain_report is not None or chain_error is not None:
                 state["front"]["report"] = (
                     "chain" if chain_report is not None else f"chain report failed: {chain_error}"
                 )
-        if f1_error is not None:
+        # an error exit of F1's guard (say, its Evaluator could not be closed) stands over
+        # F1's own failure: exit 5 and the ended that the guard wrote stay (the advising
+        # session's ruling on F1's stop at the restart limit, 5 Dec)
+        if f1_error is not None and code != EXIT_ERROR:
             state["front"] = {"verification": None, "error": str(f1_error)}
             code = EXIT_F1
             message = f"the search is stored; F1/F2 did not finish: {f1_error}"
@@ -2993,6 +4405,11 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
         except Exception as error:  # noqa: BLE001 - recorded; the exit code stays (review, S3)
             counts = {"error": f"{type(error).__name__}: {error}"}
         summary["agents"] = {"outcomes": state.get("agents"), "summary": counts}
+    if cards is not None:  # the retrievals per agent and by mode, for the paper (section 11)
+        summary[paper_log.HANDBOOK_KEY] = {
+            CARDS_KEY: list(cards),
+            **paper_log.handbook_counts(run_folder / AGENTS_DIR / paper_log.HANDBOOK_LOG),
+        }
     summary["crash_drill"] = drill_plan
     summary["light_gate"] = {  # for the check command's item 7
         "marker": str(light.marker),
@@ -3088,18 +4505,33 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
     parser.add_argument("--agents", choices=("off", "on"), default="off")
     parser.add_argument("--live-llm", action="store_true")
     parser.add_argument(
+        "--cards",
+        metavar="AGENTS",
+        help="the agents that get the handbook's cards, a comma-separated list: here only "
+        "a1 (left out: no agent); needs --agents on and --live-llm",
+    )
+    parser.add_argument(
+        "--reactions",
+        type=Path,
+        metavar="PATH",
+        help="the user sheet's reactions.json: each temperature limit at a reactor unit is "
+        "judged at its beds' outlets (one entry per bed); on a base made by the chain its "
+        "SHA-256 must be the hand-over note's",
+    )
+    parser.add_argument(
         "--try-of-record",
         action="store_true",
         help="end the run at once when A1, A2 or A3 takes its fallback (or A4 at the "
-        "crash trigger): no HYSYS time on a run that cannot count",
+        "drill's crash trigger): no HYSYS time on a run that cannot count",
     )
     parser.add_argument(
         "--crash-drill-after",
-        type=int,
-        metavar="K",
-        help="end the run's own HYSYS once, after search row K (a development case only, "
-        "never a test; "
-        "also with --agents off: the crash-only smoke)",
+        type=_drill_row,
+        metavar="K|init2",
+        help="end the run's own HYSYS once, after search row K, or with init2 after the "
+        "initial design's first row (worked out once the variables are known: 2 + morris_r x "
+        "(searched + 1)); a development case only, never a test; also with --agents off: the "
+        "crash-only smoke",
     )
     parser.add_argument(
         "--restart-limit",
@@ -3122,6 +4554,16 @@ def command_parser(prog: str = "python -m sketch2sim.optim.run_search") -> argpa
         "--a4-wall-cap-s", type=float, metavar="S", help="A4's time per run, s (with A4's observer)"
     )
     return parser
+
+
+def _drill_row(text: str) -> int | str:
+    """``--crash-drill-after`` on the command line: a whole number as a number, any other text
+    as given, so that the launcher's own check takes the word ``init2`` and refuses the rest
+    with exit 2 (amendment 146)."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
 
 
 def main(
@@ -3179,6 +4621,8 @@ def main(
         agents=args.agents == "on",
         live_llm=args.live_llm,
         try_of_record=args.try_of_record,
+        cards=args.cards,
+        reactions=args.reactions,
         crash_drill_after=args.crash_drill_after,
         restart_limit=args.restart_limit,
         restart_wait_step_s=args.restart_wait_step_s,

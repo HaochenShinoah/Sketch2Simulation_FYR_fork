@@ -10,12 +10,24 @@ line of the section "Next step"; and every request addressed to a named stream o
 custodian, from the section "Requests to other streams" of each note and the section
 "Requests" of ``REHEARSALS.md``. At the end
 it lists the requests again by the stream they are addressed to. With --run it prints the
-stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline).
+stage lines of ``<run folder>/status.jsonl`` (stage, start, end, exit code, deadline), and
+whether the folder is an attempt (amendment 96, 96.6, item 1): the key "attempt" of the
+end line after the last start line of its ``run_case_log.jsonl``, else the key "attempt"
+of its ``level.json``; when that start line has no end line after it, that the command
+still runs or ended without its records (an exit 1, or a process ended from outside),
+which counts once it has ended so; for a --search-only line, that the folder counts as one
+attempt (a search command adds none: amendment 111, 111.5, item 1; 117.6, item 3). It
+flags a folder whose ``run_case_log.jsonl`` holds more than one start line where a later one
+is not a --search-only line: two commands wrote into one folder (one command per folder:
+amendment 117, 117.6, item 2 (d)). It also prints the stop record's stage and class, read
+from ``stop_record_public.json`` alone (``stop_record.json`` is only named), and after a
+stage line marked INTERRUPTED with exit 0 that the stage stopped (amendment 94, 94.3).
 
 It writes nothing in the working tree (git fetch updates the remote-tracking refs only),
 and it reads every note at its branch head only (RULES.md section 3, rule 15).
 
-Exit codes: 0 done; 2 git failed, or --run names a folder without status.jsonl.
+Exit codes: 0 done; 2 git failed, or --run names a folder with neither status.jsonl nor
+run_case_log.jsonl.
 """
 
 from __future__ import annotations
@@ -185,22 +197,124 @@ def render(repo: Path, remote: str, fetched: bool) -> list[str]:
     return lines
 
 
-def run_lines(folder: Path) -> list[str]:
-    path = Path(folder) / "status.jsonl"
-    rows = []
+def _json_lines(path: Path) -> list[dict]:
+    """The JSON objects of a JSON-lines file, in order; other lines and a missing file give none."""
+    if not path.is_file():
+        return []
+    items = []
     for raw in path.read_text(encoding="utf-8").splitlines():
         try:
             item = json.loads(raw)
         except ValueError:
             continue
+        if isinstance(item, dict):
+            items.append(item)
+    return items
+
+
+def attempt_line(folder: Path) -> str:
+    """Whether a run folder is an attempt (amendment 96, 96.6, item 1): when the last start
+    line of its run_case_log.jsonl has no end line after it, the command still runs (its
+    verdict comes with its end line) or it ended without its records (an exit 1, or a process
+    ended from outside), which counts as an attempt, or, for a --search-only line, the folder
+    counts as one attempt (a search command adds none: 111.5, item 1; worded so by 117.6,
+    item 3); else the key "attempt" of that end line, which run_case.py made from the final
+    state, else the key "attempt" of its level.json (an end line written before the key
+    existed). The exceptions of PLAN.md rule 10 stay Haochen's."""
+    folder = Path(folder)
+    lines = _json_lines(folder / "run_case_log.jsonl")
+    starts = [index for index, item in enumerate(lines) if item.get("event") == "start"]
+    ends = [item for item in lines[starts[-1] + 1:] if item.get("event") == "end"] if starts else []
+    if starts and not ends and lines[starts[-1]].get("search_only") is True:
+        return (
+            "attempt: the last start line of run_case_log.jsonl, a --search-only line, has no end line after "
+            "it: the command still runs (its verdict comes with its end line), or it ended without its records "
+            "(an exit 1, or a process ended from outside); either way the folder counts as one attempt (a "
+            "search command adds none: 111.5, item 1; 117.6, item 3; the exceptions of PLAN.md rule 10 are "
+            "Haochen's)"
+        )
+    if starts and not ends:
+        return (
+            "attempt: the last start line of run_case_log.jsonl has no end line after it: the command "
+            "still runs (its verdict comes with its end line), or it ended without its records (an exit 1, "
+            "or a process ended from outside), which counts as an attempt (96.6, item 1; the exceptions of "
+            "PLAN.md rule 10 are Haochen's)"
+        )
+    attempt = ends[-1].get("attempt") if ends else None
+    source = "the end line"
+    if not isinstance(attempt, dict):
+        try:
+            level = json.loads((folder / "level.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            level = None
+        attempt, source = (level.get("attempt") if isinstance(level, dict) else None), "level.json"
+    if not isinstance(attempt, dict):
+        return "attempt: no verdict (no end line or level.json with the key attempt, and no start line without its end)"
+    verdict = {True: "counts", False: "does not count"}.get(attempt.get("counts"), "not known")
+    return f"attempt: {verdict} ({attempt.get('why')}; from {source})"
+
+
+def commands_line(folder: Path) -> str | None:
+    """A flag when the run folder's run_case_log.jsonl holds more than one start line and a
+    later one is not a --search-only line (its key search_only is not true): two commands
+    wrote into one folder, which run_case.py refuses (one command per folder: amendment 117,
+    117.6, item 2 (d)); a folder of a build before that rule may show it. None otherwise:
+    the later lines of a base-case attempt's folder are its --search-only command and its
+    retries."""
+    starts = [item for item in _json_lines(Path(folder) / "run_case_log.jsonl") if item.get("event") == "start"]
+    others = [
+        f"start line {number}, process id {item.get('pid')}"
+        for number, item in enumerate(starts, start=1)
+        if number > 1 and item.get("search_only") is not True
+    ]
+    if not others:
+        return None
+    return (
+        f"FLAG: run_case_log.jsonl holds {len(starts)} start lines, and a later one is not a --search-only line "
+        f"({'; '.join(others)}): more than one command wrote into this folder (one command per folder: amendment "
+        "117, 117.6, item 2 (d))"
+    )
+
+
+def stop_line(folder: Path) -> str:
+    """The stop record's stage and class, read from stop_record_public.json alone, which the
+    chain writes first; or that none stands (amendment 94, 94.3, item 3: a line that one
+    Ctrl+C met may say exit 0, and only the stop record says that it stopped).
+    stop_record.json is only named, never read: until Haochen has classified a test's stop,
+    its watcher reads only status.jsonl, level.json and stop_record_public.json
+    (START_PROMPTS.md)."""
+    folder = Path(folder)
+    public = folder / "stop_record_public.json"
+    try:
+        record = json.loads(public.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        record = None
+    if isinstance(record, dict):
+        return f"stop record: stage {record.get('stage')}, class {record.get('error_class')}"
+    if public.exists():
+        return "stop record: stop_record_public.json stands but cannot be read (written right now, or cut)"
+    if (folder / "stop_record.json").exists():
+        return "stop record: stop_record.json only, not read here (no stop_record_public.json)"
+    return "stop record: none"
+
+
+def run_lines(folder: Path) -> list[str]:
+    rows = []
+    for item in _json_lines(Path(folder) / "status.jsonl"):
         rows.append(
             f"  {item.get('stage', '?'):8s} {item.get('start', '?')} -> {item.get('end', '?')}"
             f"  exit {item.get('exit_code')}  deadline {item.get('deadline_s')} s"
             + ("  TIMED OUT" if item.get("timed_out") else "")
             + ("  INTERRUPTED (Ctrl+C)" if item.get("interrupted") else "")
+            + (
+                "  (exit 0 was the child's own as the interrupt came: the stage stopped, it did not pass)"
+                if item.get("interrupted") and item.get("exit_code") == 0
+                else ""
+            )
             + ("  REVIEWER INTERRUPTED (Ctrl+C)" if item.get("reviewer_interrupted") else "")
         )
-    return [f"run folder {folder}:", *rows]
+    flag = commands_line(folder)  # 117.6, item 2 (d)
+    return [f"run folder {folder}:", *rows, f"  {stop_line(folder)}", f"  {attempt_line(folder)}", *([f"  {flag}"] if flag else [])]
 
 
 def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:
@@ -222,8 +336,8 @@ def main(argv: Sequence[str] | None = None, *, repo: Path | None = None) -> int:
         print(f"git failed: {error}", file=sys.stderr)
         return EXIT_GIT
     if args.run is not None:
-        if not (args.run / "status.jsonl").is_file():
-            print(f"{args.run} holds no status.jsonl", file=sys.stderr)
+        if not ((args.run / "status.jsonl").is_file() or (args.run / "run_case_log.jsonl").is_file()):
+            print(f"{args.run} holds neither status.jsonl nor run_case_log.jsonl", file=sys.stderr)
             return EXIT_GIT
         lines += ["", *run_lines(args.run)]
     for stream in (sys.stdout,):

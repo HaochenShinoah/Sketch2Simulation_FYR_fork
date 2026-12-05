@@ -1914,8 +1914,10 @@ def test_an_added_outlet_whose_term_b3_cannot_judge_fails_b3():
         (lambda t: t["tolerance"]["of"].update(components=[]), "its tolerance is not relative to a stream's MolarFlow"),
         (lambda t: t.pop("id"), "it has no id"),
         (lambda t: t["tolerance"].update(factor=10**400), "is not a finite number above 0"),
+        # 107.1, item 3 (d): a factor written as text is no number
+        (lambda t: t["tolerance"].update(factor="1e-06"), "its factor '1e-06' is not a finite number above 0"),
     ],
-    ids=["no_every_point", "read_components", "of_components", "no_id", "factor_too_large"],
+    ids=["no_every_point", "read_components", "of_components", "no_id", "factor_too_large", "factor_as_text"],
 )
 def test_b3_holds_the_term_as_the_writer_of_the_search_entry_does(change, words):
     """Failing first (A-S1's review of 4 Dec, B3, points 1 and 2): B3 takes the term that
@@ -1928,6 +1930,39 @@ def test_b3_holds_the_term_as_the_writer_of_the_search_entry_does(change, words)
     assert p.outlets == () and len(p.problems["B3"]) == 1 and words in p.problems["B3"][0]
     result = verdict(before=outlet_reading(0.0), places_=p)
     assert line(result, "B3")["passed"] is False and result["exit"] == ac.EXIT_NOT_ACCEPTED
+
+
+def test_an_empty_list_of_added_outlets_adds_nothing_to_b3():
+    """107.1, item 3 (d): ``completion.add_outlets`` that is an empty list adds no place and
+    no problem, and B3 reads and passes as for a D0 record that adds no outlet."""
+    d0 = d0_with_outlet()
+    d0["completion"]["add_outlets"] = []
+    p = ac.places_from(d0, VIEW, ANSWERS)
+    assert p.outlets == () and p.problems["B3"] == ()
+    result = verdict(before=outlet_reading(0.0), places_=p)
+    b3 = line(result, "B3")
+    assert b3["passed"] is True and "outlets" not in b3["read"]
+    assert b3["detail"] == "every unit of the fork record is present"
+
+
+@pytest.mark.parametrize(
+    ("vent", "out", "passed"),
+    [
+        (-TAU / 2, OUT_FLOW, True),
+        (-TAU, OUT_FLOW, True),
+        (-2 * TAU, OUT_FLOW, False),
+        (TAU / 2, -OUT_FLOW, True),
+        (2 * TAU, -OUT_FLOW, False),
+    ],
+)
+def test_b3_judges_a_negative_flow_by_its_size(vent, out, passed):
+    """107.1, item 3 (d): a negative flow is judged by its size. The added outlet passes when
+    |its flow| is at most tau, and tau takes the size of the drawn outlet's flow."""
+    result = verdict(before=outlet_reading(vent, out), places_=outlet_places())
+    b3 = line(result, "B3")
+    record = b3["read"]["outlets"][0]
+    assert record["passed"] is passed and record["tau"] == FACTOR * abs(out)
+    assert b3["passed"] is passed
 
 
 def test_the_cs4_sample_gives_one_added_outlet_on_streams_of_the_places():

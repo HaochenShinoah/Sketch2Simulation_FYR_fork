@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Mapping, Sequence
+import os
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from typing import Any, Protocol
@@ -50,6 +52,7 @@ from sketch2sim.optim.evaluator import (
     search_identity,
 )
 from sketch2sim.optim.gate import SENTINEL
+from sketch2sim.optim.hysys import RestartLimit
 from sketch2sim.optim.run_folder import RunFolder, sha256_file
 from sketch2sim.optim.search_evidence import (
     SearchEvidenceError,
@@ -67,6 +70,30 @@ PRESENTATION_METRICS = (*PROCESS_OBJECTIVES, "energy_GJ_t", "purity")
 
 class VerificationError(ValueError):
     """The observed ledger or its provenance does not support F1 verification."""
+
+
+def _stopped_at_restart_limit(
+    error: RestartLimit, subject: int, rows: Sequence[Row]
+) -> VerificationError:
+    """F1's own stop when HYSYS refuses a restart during a verify (the advising session's
+    order of 5 Dec, about 17:45 UTC). On machine C's search of 5 Dec cold verifies ran into
+    the solve limit, each point tried twice, and at the seventh such point in a row the
+    session refused the restart for its second try (``RestartLimit``); the error left F1 as
+    a HYSYS error, so the run ended by its error exit, which no later invocation can turn
+    into a run of record, though every verify row and saved case stood. Raised in its place,
+    this error ends the run as F1's failure (the launcher's exit 9, a stop): the verify rows
+    written so far stay, and the same command on the same build continues F1 with a new
+    HYSYS session, verifying only the subjects still pending. Every other HYSYS error leaves
+    F1 as before."""
+    checks = [row for row in rows if row.get("origin") == "verify"]
+    solved = sum(1 for row in checks if converged(row))
+    return VerificationError(
+        f"F1 stopped at the session's restart limit ({error}) during the verify of "
+        f"subject {subject}; the verify rows written before it stay in the ledger "
+        f"({len(checks)}, {solved} of them converged), and the same command on the same "
+        "build continues F1 with a new HYSYS session, verifying only the subjects still "
+        "pending"
+    )
 
 
 class CheckEvaluator(Protocol):
@@ -374,6 +401,122 @@ def _candidate_ids(
     )
 
 
+UNCLAIMED_DIR = "verified_unclaimed"
+"""Where a case file that no ledger row claims is moved before its point is solved again (the
+advising session's order of 4 Dec, 98.3, item 2): ``<eval_id>.<n>.hsc``, n the first number not
+yet taken, in the search folder beside ``verified``."""
+UNCLAIMED_RECORD = "verified_unclaimed.jsonl"
+"""The record of such moves in the search folder: one line before each move, and one more if
+the move fails."""
+UNSAVED_RECORD = "verified_unsaved.jsonl"
+"""The record of the verify solves whose case was not written (B-S1's request (10): a save that
+returned without an error and wrote no file stopped F1 after 45 good saves): one line, written
+and synced in the search folder when a converged verify row of this verification finds nothing
+under its case's name, or an empty file, before its subject is set aside as not verified
+(:data:`UNSAVED`) in place of a stop. A later verification accepts a converged verify row
+without its case only where a line names that row, by its subject and its eval id; any other
+missing case stops the verification as before."""
+UNSAVED = "verify_unsaved"
+"""The disposition of a subject whose converged verify row lacks its saved case: not verified,
+so neither on the front nor a competitor there, as after a failed verify."""
+
+
+def _append_record_line(record_file: Path, line: Mapping[str, Any]) -> None:
+    """Append one JSON line to :data:`UNCLAIMED_RECORD`, flushed and synced to the disk. A last
+    line torn by a stop is closed first, so it stays one unreadable line of its own and never
+    joins the new one."""
+    data = (json.dumps(line, sort_keys=True) + "\n").encode("utf-8")
+    with record_file.open("a+b") as stream:
+        if stream.seek(0, os.SEEK_END) > 0:
+            stream.seek(-1, os.SEEK_END)
+            if stream.read(1) != b"\n":
+                data = b"\n" + data
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _set_aside_unclaimed(
+    folder: Path, case: Path, index: int, rows: Sequence[Row], run_id: Any
+) -> dict[str, Any]:
+    """Move aside a case that no ledger row claims (98.3, item 2), with its line in the record.
+
+    A verify solve saves ``verified/<eval_id>.hsc`` before E1 appends its ledger row, so a stop
+    between the two, a save that failed after writing part of the file, or a failed append
+    leaves a case that no row claims; every later verification refused it, and the run could
+    not be resumed without a hand edit. Called just before the point's verify solve: the line
+    of :data:`UNCLAIMED_RECORD` (the case's size and SHA-256 and its new name) is written and
+    synced first, then the file is moved, unchanged, into :data:`UNCLAIMED_DIR`, so no move
+    goes unrecorded. A stop between the line and the move leaves the case in place, and the
+    next verification writes a second line for the same move and makes it. A move that fails
+    adds a line that says so and stops the verification. A case that a ledger row claims, and
+    one that is not one ordinary file, are refused as before, with nothing written. Each line
+    names the invocation that verifies and sets the case aside (``verifying_run_id``); the one
+    that saved the case is not known, since no row names it (113.3, point (c))."""
+    if any(r.get("origin") == "verify" and r.get("verifies") == index for r in rows):
+        raise VerificationError(
+            f"refusing to set aside the case of subject {index}: a ledger row claims it"
+        )
+    if case.is_symlink() or not case.is_file() or case.stat().st_nlink != 1:
+        raise VerificationError(
+            f"refusing an aliased verify destination for subject {index}"
+        )
+    ordinary_path(case)  # also a redirect that is not a symbolic link
+    aside = ordinary_path(folder / UNCLAIMED_DIR, directory=True, allow_missing=True)
+    if aside.resolve() != folder.resolve() / UNCLAIMED_DIR or (
+        aside.exists() and not aside.is_dir()
+    ):
+        raise VerificationError(
+            f"refusing an aliased folder for the unclaimed case {index}"
+        )
+    record_file = ordinary_path(folder / UNCLAIMED_RECORD, allow_missing=True)
+    try:
+        data = case.read_bytes()
+    except OSError as error:  # e.g. a case that another process holds open
+        raise VerificationError(
+            f"the unclaimed case of subject {index} could not be read: {error}"
+        ) from error
+    aside.mkdir(exist_ok=True)
+    n = 1
+    target = aside / f"{index}.{n}.hsc"
+    while target.exists() or target.is_symlink():
+        n += 1
+        target = aside / f"{index}.{n}.hsc"
+    line = {
+        "event": "unclaimed_case_set_aside",
+        "subject": index,
+        "case": f"verified/{case.name}",
+        "moved_to": f"{UNCLAIMED_DIR}/{target.name}",
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "verifying_run_id": run_id,
+        "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "why": "no ledger row claims it: a verify solve saved it and no row followed (a stop "
+        "between the save and the row, a failed save or a failed append); it is moved "
+        "aside before the point is solved again",
+    }
+    _append_record_line(record_file, line)
+    try:
+        case.rename(target)
+    except OSError as error:  # e.g. a case that another process still holds open
+        _append_record_line(
+            record_file,
+            {
+                "event": "unclaimed_case_not_moved",
+                "subject": index,
+                "case": line["case"],
+                "moved_to": line["moved_to"],
+                "error": str(error),
+                "verifying_run_id": run_id,
+                "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
+        )
+        raise VerificationError(
+            f"the unclaimed case of subject {index} could not be moved aside: {error}"
+        ) from error
+    return line
+
+
 def _verified_case_exists(folder: Path, subject_id: int) -> bool:
     case = folder / "verified" / f"{subject_id}.hsc"
     return (
@@ -381,6 +524,77 @@ def _verified_case_exists(folder: Path, subject_id: int) -> bool:
         and case.is_file()
         and case.stat().st_nlink == 1
         and case.stat().st_size > 0
+    )
+
+
+def _case_unwritten(folder: Path, subject_id: int) -> bool:
+    """True when nothing stands under the subject's case name, or one ordinary empty file: what
+    a save leaves that returned without writing its file. A link, a folder or a second name for
+    the file is no such save, and its verification stops as before."""
+    case = folder / "verified" / f"{subject_id}.hsc"
+    if case.is_symlink():
+        return False
+    if not case.exists():
+        return True
+    return (
+        case.resolve() == folder.resolve() / "verified" / case.name
+        and case.is_file()
+        and case.stat().st_nlink == 1
+        and case.stat().st_size == 0
+    )
+
+
+def _unsaved_rows(folder: Path) -> frozenset[tuple[int, int]]:
+    """The (subject, verify eval id) pairs that :data:`UNSAVED_RECORD` names. A line that cannot
+    be read (a stop in the middle of a line) names nothing, so its row's missing case still
+    stops the verification."""
+    record_file = ordinary_path(folder / UNSAVED_RECORD, allow_missing=True)
+    if not record_file.exists():
+        return frozenset()
+    pairs = set()
+    for raw in record_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if (
+            isinstance(line, Mapping)
+            and line.get("event") == "verified_case_missing"
+            and type(line.get("subject")) is int
+            and type(line.get("verify_eval_id")) is int
+        ):
+            pairs.add((line["subject"], line["verify_eval_id"]))
+    return frozenset(pairs)
+
+
+def _unsaved_subjects(folder: Path, rows: Sequence[Row]) -> set[int]:
+    """The subjects whose converged verify row a line of :data:`UNSAVED_RECORD` names."""
+    pairs = _unsaved_rows(folder)
+    return {
+        row["verifies"]
+        for row in rows
+        if row.get("origin") == "verify"
+        and converged(row)
+        and (row.get("verifies"), row.get("eval_id")) in pairs
+    }
+
+
+def _record_unsaved(folder: Path, check: Row, run_id: Any) -> None:
+    """The line of :data:`UNSAVED_RECORD` for a converged verify row whose case was not
+    written, flushed and synced before its subject is set aside."""
+    _append_record_line(
+        ordinary_path(folder / UNSAVED_RECORD, allow_missing=True),
+        {
+            "event": "verified_case_missing",
+            "subject": check["verifies"],
+            "verify_eval_id": check["eval_id"],
+            "case": f"verified/{check['verifies']}.hsc",
+            "verifying_run_id": run_id,
+            "at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "why": "the verify solve converged and E1 appended its row, but its case was not "
+            "written (nothing under its name, or an empty file); the subject is set aside as "
+            "not verified, in place of a stop",
+        },
     )
 
 
@@ -393,8 +607,12 @@ def _read_new_verify(
     identity: SearchIdentity,
     base: str,
     invocation: tuple[str, str],
+    unsaved: set[int] | None = None,
 ) -> Row:
-    """Ask E1 once and prove that the returned row is the actual new ledger tail."""
+    """Ask E1 once and prove that the returned row is the actual new ledger tail. Where
+    ``unsaved`` is given, a converged row whose case was not written (:func:`_case_unwritten`)
+    is recorded in :data:`UNSAVED_RECORD` and its subject added to ``unsaved``, in place of a
+    stop (B-S1's request (10))."""
     assert record.folder is not None
     _check_port(port, record.folder, identity, base, rows)
     index = subject["eval_id"]
@@ -405,11 +623,10 @@ def _read_new_verify(
     if (
         case_folder.resolve() != record.folder.resolve() / "verified"
         or (case_folder.exists() and not case_folder.is_dir())
-        or case.exists()
         or case.is_symlink()
     ):
         raise VerificationError(
-            f"refusing an aliased verify destination or an unclaimed case for subject {index}"
+            f"refusing an aliased verify destination for subject {index}"
         )
     request = port.check_request("verify", index)
     if not isinstance(request, Request) or (
@@ -422,7 +639,14 @@ def _read_new_verify(
         raise VerificationError(
             "the bound C0 invocation changed before the verify solve"
         )
-    result = port.evaluate(request)
+    # an unclaimed case: recorded and moved aside after every check of this side, just
+    # before its point is solved again (98.3, item 2)
+    if case.exists():
+        _set_aside_unclaimed(record.folder, case, index, rows, port.run_id)
+    try:
+        result = port.evaluate(request)
+    except RestartLimit as error:  # F1's own stop, not the run's error exit
+        raise _stopped_at_restart_limit(error, index, rows) from error
     fresh = record.producing_rows(base, spec.held)
     if (
         not isinstance(result, Evaluation)
@@ -443,7 +667,10 @@ def _read_new_verify(
         raise VerificationError("E1 appended a different origin or subject")
     _checked_links(fresh, spec, identity)
     if converged(check) and not _verified_case_exists(record.folder, index):
-        raise VerificationError(f"successful verify {index} lacks its saved case")
+        if unsaved is None or not _case_unwritten(record.folder, index):
+            raise VerificationError(f"successful verify {index} lacks its saved case")
+        _record_unsaved(record.folder, check, port.run_id)
+        unsaved.add(index)
     rows.append(check)
     return check
 
@@ -454,10 +681,14 @@ def _classify(
     epsilon: Mapping[str, float],
     epsilon_g: Mapping[str, float],
     constraints: Mapping,
+    unsaved: Collection[int] = (),
 ) -> tuple[tuple[int, ...], dict[int, str]]:
     pool = {}
     disposition = {}
     for index, row in subjects.items():
+        if index in unsaved:
+            disposition[index] = UNSAVED
+            continue
         current = verifies.get(index, row)
         status = _status(current, epsilon_g, constraints)
         if status is None:
@@ -834,7 +1065,7 @@ def verify_front(
 
 
 def _comparison(
-    subjects, verifies, widths, slack_widths, initial_sets, constraints
+    subjects, verifies, widths, slack_widths, initial_sets, constraints, unsaved=()
 ) -> dict:
     out = {}
     by_width = {}
@@ -848,7 +1079,7 @@ def _comparison(
             initial_sets[key], _ = _classify(subjects, {}, eps, eps_g, constraints)
         initial = initial_sets[key]
         candidates, dispositions = _classify(
-            subjects, verifies, eps, eps_g, constraints
+            subjects, verifies, eps, eps_g, constraints, unsaved
         )
         limits = {}
         for idx in candidates:
@@ -889,8 +1120,11 @@ def _stable_front(
     base,
     evaluator,
     case_pins,
+    unsaved,
 ):
-    """Cold-verify the union required for the official front and its linear comparison."""
+    """Cold-verify the union required for the official front and its linear comparison.
+    ``unsaved`` holds the subjects set aside because their case was not written; a fresh
+    verify adds to it (:func:`_read_new_verify`)."""
     invocation = (
         (evaluator.run_id, evaluator.settings_sha256) if evaluator is not None else None
     )
@@ -898,7 +1132,7 @@ def _stable_front(
     constraints = variables.outcome_constraints()
     while True:
         comparison = _comparison(
-            subjects, verifies, widths, slack_widths, initial_sets, constraints
+            subjects, verifies, widths, slack_widths, initial_sets, constraints, unsaved
         )
         nominal = comparison["nearest_rank"]
         compared = (nominal, comparison["linear"])
@@ -915,7 +1149,15 @@ def _stable_front(
             break
         for idx in pending:
             check = _read_new_verify(
-                evaluator, subjects[idx], record, rows, spec, identity, base, invocation
+                evaluator,
+                subjects[idx],
+                record,
+                rows,
+                spec,
+                identity,
+                base,
+                invocation,
+                unsaved,
             )
             _check_measured_slacks([check], variables.outcome_constraints())
             case_pins.update(_observed_cases(record.folder, [check]))
@@ -1105,7 +1347,18 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
     _check_measured_slacks(rows, constraints)
     subjects = {row["eval_id"]: row for row in rows if row["origin"] in SEARCH_ORIGINS}
     verifies = {idx: row for (origin, idx), row in checks.items() if origin == "verify"}
+    unsaved = _unsaved_subjects(record.folder, rows)
     for idx, check in verifies.items():
+        if idx in unsaved:
+            # the record names its row: its case must still be an unwritten one (amendment
+            # 180, 180.5, item 1 (a)); a case there now and the record disagree
+            if not _case_unwritten(record.folder, idx):
+                raise VerificationError(
+                    f"{UNSAVED_RECORD} names the verify row {check['eval_id']} of subject "
+                    f"{idx} as unsaved, but verified/{idx}.hsc is not an unwritten case "
+                    "(nothing, or one ordinary empty file)"
+                )
+            continue  # its case was not written, and the record names its row
         if converged(check) and not _verified_case_exists(record.folder, idx):
             raise VerificationError(f"successful verify {idx} lacks its saved case")
 
@@ -1159,6 +1412,7 @@ def _verify_current(record, variables, identity, base, evaluator, settings):
             base,
             evaluator,
             case_pins,
+            unsaved,
         )
         nominal = comparison["nearest_rank"]
         statuses = dict(nominal["dispositions"])
@@ -1302,10 +1556,13 @@ def _observed_files(folder: Path) -> tuple:
 
 
 def _observed_cases(folder, rows):
+    unsaved = _unsaved_rows(folder)
     cases = []
     for row in rows:
         if row["origin"] == "verify" and converged(row):
             idx = row["verifies"]
+            if (idx, row["eval_id"]) in unsaved:
+                continue  # set aside: its case was not written (UNSAVED_RECORD)
             path = ordinary_path(folder / "verified" / f"{idx}.hsc")
             if path.stat().st_size == 0:
                 raise VerificationError(

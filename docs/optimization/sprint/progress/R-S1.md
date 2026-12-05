@@ -1,8 +1,1806 @@
 # R-S1 progress: the general steps (reaction step, recycle step)
 
-BUILD REQUEST (written Fri 4 Dec, at 14:31 UTC; amendment 102: the slack): the head of `sprint/r-s1-steps` at this push, for the next build, or the one after if the next is already cut. Since `2c60726` it changes `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`e6bac5f`: `STEP_TIE_REL`; at a budget's end the test of a slowing step reads equal steps equal, give or take 1e-9 times the tolerance, a numerical tolerance with no process value; the section below), and this note. Run on machine A before the push: the failing-first check, R-S1's set (343 passed, 4 skipped) and the step-related set on `b19600a` with the two files (1128 passed).
+**TOP LINE (Sat 5 Dec, 22:07 UTC; for the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`): THE MODEL PROOF (185.4, item 3; Oracle 3 on machine A, in C-R's place; the section right below).**
+- **Received at about 22:06 UTC: NO REPEAT, and nothing more to run** (the advising session's message; "Decisions received"). Haochen's word of about 22:05 UTC puts the fork's table back to all `gpt-6.2-astra` at max. This report's finding, the empty component list of the basis role on `gpt-6.2-sol`, is one of the two reasons. The run folder stays a development record, and the amendment that follows names this report. Machine A stays free for pytest and the suite: no HYSYS run without an order of an amendment.
+- **(a)** Exit 0. The chain took 6.2 minutes and the fork stage 6.04 (21:45:27 to 21:51:29 UTC), beside 9.3 minutes for the stored fork's run at max.
+- **(b)** Seven calls, each completed at its first try on the model the table asks: the six roles once, plus one fixer round. No stripped parameter, no step down of the effort and no lowered schema; temperature is left out, as for every reasoning model. Tokens: 60167 in, 13593 out, of which 1749 reasoning.
+- **(c)** The fork's graph equals the drawing: 10 units with their kinds, the junction J1 as the unit `S7 split`, and 15 streams with the drawing's from and to (`progress/R-S1_oracle3_model_1_graph.json`). Beside the stored fork: NOT COMPARED, because machine A holds no stored fork of Oracle 3; C-R compares with the committed file.
+- **(d)** The package `PengRob` reads back as Peng-Robinson. The basis role (`gpt-6.2-sol`) wrote an EMPTY component list: its prompt held no feed material and no KB line, and the drawing names no component.
+- **(e)** HYSYS attempt 1 stopped at `EndBasisChange()` with a COM error. The fixer's one round (of 3) set `["Benzene", "Toluene"]`, a guess: the case's four components are on the user sheet, not on the drawing. Attempt 2 built `T-101 Distillation.hsc` with 8 units, 11 streams and 19 connections, all attached. Solved: the logs do not show it.
+- **(f)** SAME STRUCTURE beside the drawing. The one difference from the stored fork's run is the fixer round that the basis role's empty list caused.
+- **The ruled repeat is NOT started.** Its condition (the stage ends with an error in a step of a `gpt-6.2-sol` role; 185.4, item 4) is not met, because the stage ended 0. It starts at once on your word, with `S2S_BASIS_MODEL` = `gpt-6.2-astra`, and takes about 7 minutes.
+- **After the run:** no HYSYS left, the protected hashes equal, my marker removed, and `C:\work\wt_r-s1_runs` clean at 61ca97d.
 
-THE BUILD REQUEST OF 14:09 UTC, TAKEN FOR THE NEXT BUILD (the advising session's message after 14:09: the build cut on A-S1's push or on B-S1's next landing; written Fri 4 Dec, at 14:09 UTC; amendment 98, 98.4, and the advising session's message after 14:07, amendment 102, 102.5): the head of `sprint/r-s1-steps` at this push, for the build of 18:00, or an earlier one cut for B-S1's landing. Since `5832231` it changes two files of code and tests, `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`3a5db3d`: the end `exit_levelled` in mode `closed_loop`, with its guard; the section below), and this note. Run on machine A before the push: the failing-first checks, R-S1's set (341 passed, 4 skipped) and the step-related set on `b19600a` with the two files (1126 passed). B-S1's line of 98.4, item 4 (its note at `38df3be`): nothing in `sketch2sim/optim/spec_loop` acts on the value of `search_end` or of `short_of_band` beyond showing it.
+## THE MODEL PROOF ON ORACLE 3 (amendment 185, 185.4, items 2 to 4, in C-R's place, on the advising session's message of about 21:34 UTC on Sat 5 Dec; machine A; a development step, never a run of record; written 22:01 UTC)
+
+**The run.** `runs\cs4_r-s1_oracle3_model_1`, in the main checkout `C:\work\Sketch2Simulation_FYR_fork`. It is the chain's command `tools\sprint\run_case.py` of the build `61ca97de5f78df7ad1bb37508ea1038c114d2f19` (the head of `origin/sprint/int-gen-1`), run live with `--stop-after fork` and no `--fork-from`.
+- **The folder of the code:** `C:\work\wt_r-s1_runs`, R-S1's runs folder (`RULES.md`, section 6, "Running another stream's code", items 10 and 11).
+  - It was switched at 21:38:22 UTC from `b8e6c0f` with `git -C C:\work\wt_r-s1_runs switch --detach 61ca97de5f78df7ad1bb37508ea1038c114d2f19`. Its `git status --porcelain` was empty before and after, and no run was in it.
+  - Its `.env` is Haochen's copy. Only its existence was tested; it was never read, printed or copied.
+- **The command**, in one PowerShell process, run in the background. The seven variables are in its own environment and there is no other model variable; before it, the shell had no `S2S_*` or `OPENAI*` variable and no `PYTHONPATH`.
+
+```powershell
+Push-Location 'C:\work\wt_r-s1_runs'; $env:PYTHONPATH = 'C:\work\wt_r-s1_runs'; $env:S2S_DESCRIPTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_EXTRACTOR_MODEL = 'gpt-6.2-astra'; $env:S2S_CONFIGURATION_MODEL = 'gpt-6.2-astra'; $env:S2S_BASIS_MODEL = 'gpt-6.2-sol'; $env:S2S_INSTANTIATION_MODEL = 'gpt-6.2-sol'; $env:S2S_DESCRIPTION_VALIDATOR_MODEL = 'gpt-6.2-sol'; $env:S2S_LLM_REASONING_EFFORT = 'high'; & 'C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe' 'C:\work\wt_r-s1_runs\tools\sprint\run_case.py' --kind development --case oracle3 --image 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\oracle3_clean.png' --workbook 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\setting_oracle3.xlsx' --answers 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\answers.json' --source-sheet 'C:\work\wt_r-s1_runs\docs\optimization\sprint\dev_cases\oracle3\source.json' --run-folder 'C:\work\Sketch2Simulation_FYR_fork\runs\cs4_r-s1_oracle3_model_1' --marker 'C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md' --deadline-min 120 --agents on --live-llm --account machine-A-account-of-R-S1 --free-rounds on --stop-after fork; "exit $LASTEXITCODE"; Pop-Location
+```
+
+- **The deadline is 120, not 370.** The build's check (`least_deadline_min`, `run_case.py` at 61ca97d) names 120 for this line: checks 5, fork 95, the audit's reserve 15 and one grace of 5. The order says to take the check's number when it names another. The fork stage got its full cap of 95 minutes.
+- **The model table**, read once in the same environment before the start (21:39:19 UTC; cwd and `PYTHONPATH` `C:\work\wt_r-s1_runs`; `sketch2sim.__file__` `C:\work\wt_r-s1_runs\sketch2sim\__init__.py`):
+  - `config.model_table()`:
+    - descriptor `gpt-6.2-astra`;
+    - description_validator `gpt-6.2-sol`;
+    - extractor `gpt-6.2-astra`;
+    - basis `gpt-6.2-sol`;
+    - instantiation `gpt-6.2-sol`;
+    - configuration `gpt-6.2-astra`;
+    - fixer `gpt-6.2-astra` (it follows the configuration's);
+    - embeddings `text-embedding-3-small`.
+  - `config.LLM_REASONING_EFFORT`: `high`.
+  - The fork's own record `fork/logs/step0_run_config.json` gives the same seven ids.
+- **The inputs at 61ca97d** (SHA-256), the values that C-R's runs recorded (C-R's note, line 1431):
+  - `oracle3_clean.png` `3e13eff878bedbb4c84b0d7c2a8968225274a1108e5fe8b6db62fd6c6f2476fe`;
+  - `setting_oracle3.xlsx` `4240997ab1d30eb0afd8b74b0d62a22a1850ebb20c8670fdd0a96a3d1b575871`;
+  - `answers.json` `115a651575adf32562782821570166dae21d98843678d54affba0857574d99aa`;
+  - `source.json` `54b3ea4eedb16546b8f66023292ef9cd370e34356ad32f5dd57181ef53757667`.
+  - The chain's `freeze_check.txt` and `answer_check.txt` read "result: pass".
+- **The light gate** (`RULES.md`, section 5):
+  - At 21:36:11 and again at 21:45:11 UTC, no process named python, pytest or HYSYS ran on machine A, so no pytest ran and none had to be waited for. No file `logs\notes_A\HYSYS_IN_USE_*.md` stood.
+  - The protected cases' SHA-256 at 21:38:30 UTC (main checkout, `tools\hysys_probes\results`) were probe11 `e53fc107678c3ff87753acf06b2b65ff5dd0d1a6f9244fba43337fb9245b2b60` and probe16 `9d5ee289261abe28edbc5327f8cddb3e477fe4bc6bd982b27445c8744636d048`, equal to section 5. Spec_loop's gate gave the same at 21:45:28.
+  - One review agent read the exact command and its environment (21:40 to 21:45 UTC) and found it GO, with nothing to fix. It checked six points: every flag and the least deadline of 120; that the seven variables reach the fork's pipeline unchanged; the code's folder; the marker and the bench list; that nothing stops the run before the fork; and that nothing runs beyond it. One note, taken: the audit's exit can change the chain's exit, so the fork's own line in `status.jsonl` is read below.
+  - The marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_R-S1.md` was written by spec_loop's gate at 21:45:28 UTC and removed by it at 21:51:29 UTC.
+
+**(a) Exit and minutes.**
+- **The chain:** exit 0, from 21:45:25.7 to 21:51:37.9 UTC (6.2 minutes; `use_beside_limits.json`: 6.2 of 120). Its stages (`status.jsonl`):
+  - checks: exit 0, 0.01 minutes; the loader's check exit 0.
+  - fork: exit 0, 21:45:27.5 to 21:51:29.9 UTC, 6.04 of 95 minutes.
+  - audit: exit 0, 0.13 minutes.
+  - `level.json` reads L0, with `fork_hsc` "T-101 Distillation.hsc"; only the fork stage ran.
+- **The fork's pipeline** (`fork/fork_input.json`): 21:45:28 to 21:51:29 UTC, exit 0, code commit 61ca97d.
+- **The stored fork's run at max** (C-R's note on `origin/sprint/c-r-rehearsal`, the run `runs\c_oracle3_1`): its fork stage took 9.3 minutes (2 Dec, 16:13:21 to 16:22:49 UTC, from a411009).
+  - All seven roles ran on `gpt-6.2-astra` at max, the default of `config.py` at a411009.
+  - The fork ended 0 at its first attempt. The chain ended 7, because its audit found the build's known hits.
+
+**(b) The calls** (`fork/logs/llm_calls.jsonl`; API `responses`; the log's clock reads UTC on machine A):
+
+| # | Role | Model asked | Model answered | Effort sent | Step down, stripped parameter, schema lowered | Tries | Seconds | Tokens in | Tokens out | Of them reasoning |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | descriptor | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 26.2 | 2177 | 901 | 174 |
+| 2 | description_validator | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 13.1 | 1062 | 653 | 155 |
+| 3 | extractor | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 51.3 | 3518 | 1966 | 963 |
+| 4 | basis | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 18.5 | 2033 | 991 | 98 |
+| 5 | instantiation | `gpt-6.2-sol` | the logs do not show it | high | none | 1 | 13.1 | 13862 | 382 | 68 |
+| 6 | configuration | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 13.1 | 15903 | 400 | 0 |
+| 7 | fixer (round 1 of at most 3) | `gpt-6.2-astra` | the logs do not show it | high | none | 1 | 108.2 | 21612 | 8300 | 291 |
+| | all seven | | | | | | 243.5 | 60167 | 13593 | 1749 |
+
+- **"Model answered":** the fork's client (`sketch2sim/llm.py`, `_log_call`) writes the requested id only.
+- **"Effort sent":** the log has no field for it.
+  - The client sends `config.LLM_REASONING_EFFORT` (`high`) to every reasoning model (`sketch2sim/llm.py`, line 228).
+  - A step down, a stripped parameter or a lowered schema would show in `stripped_params`, which is empty in all seven lines.
+  - `omitted_params` is `["temperature"]` in all seven: the client leaves it out for every reasoning model (185.3, item 9).
+  - Every `finish` is `completed`, and no line shows cached tokens.
+- **The stored fork's calls** (C-R's note): six calls, each to `gpt-6.2-astra`, each completed, no parameter stripped, 38664 input and 19537 output tokens. This run's six roles, without the fixer, took 38555 in and 5293 out.
+- **185.3, item 7:** no call of a `gpt-6.2-sol` role came near a third of its limit.
+  - The validator wrote 653 of 32000 output tokens, the basis 991 of 48000 and the instantiation 382 of 64000 (the caps of `config.py`), in 13.1, 18.5 and 13.1 seconds.
+  - The time limit is the client's `S2S_LLM_TIMEOUT`: 3600 s by default in `config.py`. The chain sets none for the fork, and the `.env` was not read.
+
+**(c) The graph** (`docs/optimization/sprint/progress/R-S1_oracle3_model_1_graph.json`, committed with this push, for C-R):
+- **What the fork read from the drawing** (`fork/logs/step3_extraction.json`):
+  - 11 units:
+    - P-101 (pump);
+    - E-101 (heat exchanger, heater);
+    - T-101 (distillation column, trayed);
+    - E-102 (heat exchanger, condenser);
+    - V-101 (drum);
+    - P-102 (pump);
+    - `S7 split` (piping junction);
+    - E-104 (heat exchanger, cooler);
+    - E-103 (heat exchanger, reboiler);
+    - P-103 (pump);
+    - E-105 (heat exchanger, cooler).
+  - 15 streams:
+    - S1, the feed, to P-101;
+    - S2, P-101 to E-101;
+    - S3, E-101 to T-101 (side);
+    - S4, T-101 to E-102 (overhead);
+    - S5, E-102 to V-101;
+    - S6, V-101 to P-102;
+    - S7, P-102 to `S7 split`;
+    - S8, `S7 split` to T-101;
+    - S9, `S7 split` to E-104;
+    - S10, E-104 to the product;
+    - S11, T-101 to E-103;
+    - S12, E-103 to T-101;
+    - S13, E-103 to P-103;
+    - S14, P-103 to E-105;
+    - S15, E-105 to the bottoms.
+- **Beside the drawing: SAME STRUCTURE.** The drawing is the case's `source.json`, section `drawing`, at 61ca97d: 10 units, the junction J1 and 15 streams.
+  - Every unit of the drawing is read with its tag and its kind.
+  - The junction J1 is read as the unit `S7 split`.
+  - Every stream runs between the drawing's two ends, with J1 as `S7 split`.
+  - No unit or stream is missing or extra, and no name differs in spelling.
+- **Beside the stored fork: NOT COMPARED.** Machine A holds no stored fork of Oracle 3:
+  - no folder whose name holds `oracle3` stands under any `runs` folder of `C:\work` (outside `C:\work\test sets`, which was not searched);
+  - C-R's branch holds lists and copies of later runs only, not `runs\c_oracle3_1\fork`.
+  - C-R compares with that folder on machine C.
+- **The built case** (attempt 2: `fork/logs/executor_run_20261205_215059.log` and `fork/logs/step9_topology.json`) holds 8 HYSYS units, 11 streams and 19 connections, all attached.
+  - The units:
+    - P-101 `pumpop`;
+    - E-101 `heaterop`;
+    - T-101 `distillation`, from the template's Main Tower, Condenser, Reboiler and three product blocks; the coupled structure (`step4B_coupled_structure.json`) folds E-102, V-101 and P-102 into its overhead system and E-103 into its reboiler;
+    - `S7 split` as a `mixerop` with one feed, then `TEE_FROM_S7 split` as a `teeop` (the fork's normalising of a split);
+    - E-104 `coolerop`;
+    - P-103 `pumpop`;
+    - E-105 `coolerop`.
+  - On the case, T-101's feeds are S3 (stage 5) and S8 (stage 1), its distillate is S7 and its bottoms are S13.
+
+**(d) The basis.**
+- **The package:** `PengRob`, which HYSYS reads back as `'Peng-Robinson'` (attempt 2).
+- **The components:** the basis role (`gpt-6.2-sol`) wrote `components = []`, with the comment "No feed materials or KB component names were supplied."
+  - Its prompt (`fork/logs/step5_basis_prompt_debug.txt`) holds an empty "Feed materials:" and an empty "KB:". Its rule reads "Use only valid HYSYS names from KB lines".
+  - The descriptor's text names no chemical. Neither does the drawing: its printed values are flows, temperatures, pressures, pressure drops, a power, a duty and "purity 99.0 mol%", and its other texts are the units' tags and names and the ends Feed, Product and Bottoms.
+  - The case's four components stand on the user sheet (`source.json`, `values`, class `specification`, reading `user`), which the fork stage does not take.
+- **The stored fork's basis** lies on machine C (`runs\c_oracle3_1\fork\logs\step5_basis_latest_code.py`) and was not read here: NOT COMPARED.
+
+**(e) The fixer's rounds and the HYSYS result.**
+- **Attempt 1** (`executor_run_20261205_214746.log`; HYSYS pid 27612) stopped at line 108 of `hysys_combined_latest.py`, `hybasis.EndBasisChange()`, with a `pywintypes.com_error` (-2147352567, inner -2147467259).
+  - That call closes the basis change, here on a fluid package without a component. With two components added, the same call passed in attempt 2. HYSYS quit after attempt 1.
+- **The fixer**, round 1 of at most 3 (`max_runtime_fix_retries` 3), on `gpt-6.2-astra`, took 108.2 s.
+  - It changed one line: `components = []` became `components = ["Benzene", "Toluene"]`. This is the diff of `hysys_configuration_20261205_214746.py` against its `_fixed.py`, beside the file's last newline.
+  - The two names are a guess: they are not on the drawing, and they are not the case's.
+- **Attempt 2** (`executor_run_20261205_215059.log`; HYSYS pid 11164) ended with exit 0, "Status: Success".
+  - It built 8 units, 11 streams and 19 connections, "all listed connections attached".
+  - It saved `T-101 Distillation_attempt2.hsc`, which the pipeline copied to `T-101 Distillation.hsc`. Both are 316239 bytes, SHA-256 `b79077088abbd842ae0a73a85bdcadd10e3d187cf194d423d695efbeff4dffe7`.
+- **Solved: the logs do not show it.** The script holds the solver while it builds (`CanSolve = False`) and releases it before the save (`CanSolve = True`). It waits up to 60 s while the solver is busy, then saves, and reads no solve state.
+- **The stored fork** (C-R's note) built `Process_Distillation.hsc` at its first attempt, with no fixer call. Its solve state is not in C-R's note.
+
+**(f) My reading.**
+- SAME STRUCTURE beside the drawing. NOT COMPARED beside the stored fork, which C-R holds.
+- No stripped parameter, no step down of the effort and no lowered schema. Every call completed at its first try, on the model the table asks.
+- The one difference from the stored fork's run is one fixer round. The basis role on `gpt-6.2-sol` left the component list empty, because its prompt held no component name and its rule allows KB names only. The stage still ended 0 at its second attempt, with two components the fixer guessed.
+
+**The ruled repeat (185.4, item 4): NOT STARTED, and not wanted (the advising session's message of about 22:06 UTC: "NO REPEAT, and nothing more to run").**
+- Its first condition is "the stage ends with an error in a step of a `gpt-6.2-sol` role". This stage ended with exit 0: the basis role's empty list made attempt 1 fail, and the fixer's first round repaired it.
+- Its second condition is a unit or a connection that differs from the stored fork (in your message, from the drawing). Beside the drawing nothing differs.
+- So no second run started. Whether the basis role's empty list counts as a failed step for 185.5 is your ruling.
+- If it does, the repeat is ready: `S2S_BASIS_MODEL` = `gpt-6.2-astra`, the six other variables unchanged, the same line into the new folder `runs\cs4_r-s1_oracle3_model_2`, about 7 minutes, on your word.
+- One check needs no run: on machine C, C-R can read the line `components = ...` of the stored fork's `fork\logs\step5_basis_latest_code.py`. It shows what the basis role wrote there at max on `gpt-6.2-astra`.
+
+**After the run** (21:51 to 21:55 UTC).
+- **Spec_loop's gate at 21:51:29 UTC:** the census after the pipeline found no HYSYS left (`left` empty), the protected hashes were equal, and the marker was removed.
+- **My own check at 21:54:46 UTC:**
+  - no HYSYS and no marker `logs\notes_A\HYSYS_IN_USE_*.md`;
+  - the protected hashes by hand `e53fc107...` and `9d5ee289...`, equal to before;
+  - `C:\work\wt_r-s1_runs` clean at 61ca97d;
+  - the python processes then running were other sessions' (a pytest and a mutation run, from 21:52:28 UTC, after my marker was gone).
+- **The audits** (`stage_audit.out.txt`, `prompt_audit.txt`): the no-cs4 audit of `C:\work\wt_r-s1_runs` at 61ca97d had 0 hits, and the prompt audit reads "result: no hit".
+- **The run folder's list** is `docs/optimization/sprint/progress/R-S1_oracle3_model_1_sha256.json`: 57 files, the list's own SHA-256 `e1839f8051d34fab2dcc9af3f8da360e183f15e956d2ee542fdab3917911b9c2`.
+  - The folder stays on machine A and is not committed (`RULES.md`, section 6).
+  - It is a development folder, never a run of record.
+
+**185.3, item 6 (the starters):** R-S1 holds no starter meant for the merge commit. The command lines in this note that set a model variable record past runs (the rehearsal's commands of 3 Dec, F62-1, and this proof's line) and are not starters.
+
+## RESUME (a new session of R-S1 starts here; written Sat 5 Dec, at 14:49 UTC, brought up to date at 15:18 UTC after amendment 178, at 16:48 UTC after amendment 179, at 16:54 UTC with the new P7 line, at 22:01 UTC after the model proof on Oracle 3 (amendment 185) and at 22:07 UTC after the advising session's message of about 22:06 UTC (no repeat); this session started at about 14:27 UTC on the advising session's message, after machine A restarted under a new Claude account; it replaces the block of 13:24 UTC)
+
+**The advising session:** `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f` (its start message of about 14:27 UTC; "Decisions received"). Every other session id in this note is retired: never message it.
+
+**Where R-S1 stands:** everything is committed and pushed, and the worktree is clean. `sprint/r-s1-steps` is at the head of this push, which changes this note only, on `b351bd4` (the model proof's report and its two record files). R-S1's code is unchanged since `a49dbdc`. `sketch2sim/optim/reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc`, `c03f414`, `ffc5bcc`, `c2b8d98` and `07189bc`, and `25c283a` is in the last four; `07189bc` holds this branch at `57f4d99` (179.2, item 2). Nothing of R-S1 runs: the model proof on Oracle 3 ended at 21:51:37 UTC, and its marker is gone. `C:\work\wt_r-s1_runs` stands at 61ca97d (switched at 21:38:22 UTC from `b8e6c0f`), clean. No test of R-S1 is owed: this push changes text only.
+
+**Done and pushed (newest first):**
+- This push (22:07 UTC): the advising session's message of about 22:06 UTC recorded ("Decisions received"): no repeat, nothing more to run; Haochen's word puts the fork's table back to all `gpt-6.2-astra` at max.
+- `b351bd4` (22:01 UTC): the model proof on Oracle 3 (amendment 185, 185.4, items 2 to 4, in C-R's place), its report in the section right under the top line, and the two files `progress/R-S1_oracle3_model_1_graph.json` and `progress/R-S1_oracle3_model_1_sha256.json`. Amendments 180 to 185 read for R-S1 ("Decisions received"); two bullets of the section "PARTS" take the words of 180.8, item 2.
+- `82639af` (16:54 UTC): the new P7 line for the chain half, in the section "PARTS", on the advising session's word ("Decisions received"). The line itself names the copy's path, its commit `35de2bef` and its SHA-256.
+- `ad70f96` (16:48 UTC): amendment 179 read for R-S1 ("Decisions received"). B-S1's byte copy of `steps/2_reaction.json` found standing at `35de2be` and checked against the run's list. The top line and this block brought up to date; the new P7 line drafted, to wait for the advising session's word.
+- `c80ae46`, `f1cb125` and `57f4d99` (15:18 UTC; `57f4d99` corrects the time of the change in five places): P7's line with the words of 178.5, item 6 (the package that the basis agent picked and that D0 read back), with the two optional citations (mode `build`: `step_calls.py` at c03f414, line 57; `step_defaults.csv`: the audit's code lines with the chain audit's 0 hits); the top line names its commit. The advising session's message of about 15:13 UTC and amendment 178 are under "Decisions received". By 178.5, item 6, P9 is proven (its chain half rises with the next amendment), and P1 and P3 are proven as lines that change no status.
+- `e9e6062` (14:51 UTC): the four lines for the parts table (176.4, "FOR R-S1"; 138.2, item 2) are in the section "PARTS" below. Amendments 141 to 177 were read for R-S1 ("Decisions received"). Requests read: none new to R-S1 in the other streams' notes or `REHEARSALS.md` since 13:24 UTC. B-S1's line "FOR R-S1" (its note, section "PARTS") is answered by the section "PARTS" below.
+- `4ac9a62` (13:24 UTC): the handover block, which this block replaces.
+- `25c283a` (00:54 UTC): the ruling of 00:50 UTC on my three points (amendment 139). The words of 137.4, item 4 are in `fall_back`'s docstring (`02cb12f`). Its review's fix `a49dbdc` puts the words of l_react-5 in three more texts. Run in the window: R-S1's set 478 passed, 4 skipped; the audit on `62b6ced` with the five files, 24 passed; ruff clean.
+- `29cb522` (00:48 UTC): the held-back pins of amendment 136, and amendment 137's texts and l_react-7's pin, run in the window of 00:37 UTC.
+- Everything before: the sections below, and the older RESUME block further down.
+
+**Owed by R-S1, in this order:**
+1. Now: nothing to run (the advising session's message of about 22:06 UTC). Wait for the amendment that names the model proof's report, and read it for every item that names R-S1. Machine A stays free for pytest and the suite: no HYSYS run without an order of an amendment, and no live model call without the advising session's word.
+2. (e), the per-bed time check, comes with B-S1's L3.
+3. W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`) comes after the tag.
+
+**Owed to R-S1:**
+- The amendment that names the model proof's report and rules the table back to all `gpt-6.2-astra` at max (the advising session's message of about 22:06 UTC, items 1 and 2). Amendment 180 proved the new P7 line (180.8, item 2); the corner of `fall_back` in `STRUCTURE.md`, section 11, item 32 is owed by the advising session (180.11, item 3).
+- B-S1's L3, for (e).
+- The tag, for W-S1's request.
+
+**The state (the advising session's message of 14:27 UTC; amendments 178 to 185):**
+- The build `61ca97d` on `sprint/int-gen-1` (17:07 UTC; it merged `r-s1-steps` at `82639af`) is read by amendment 180 (machine A's full suite: 24 failed as on `07189bc`, 12359 passed, no new failure). The model proof ran from it. Amendment 185 changes the fork's model table on Haochen's word (185.2), and no session starts a run of record or a test until an amendment says so (185.1, item 6 (c)).
+- The newest build is `07189bc` on `sprint/int-gen-1` (15:29:25 UTC, on `c2b8d98`; its new code is A-S1's alone). Amendment 179 reads it (machine A's full suite, 15:32:37 to 16:20:22 UTC: 24 failed as on `c2b8d98`, 12359 passed, 6 skipped; no new failure), so a HYSYS run may start from it. It merged `r-s1-steps` at `57f4d99`. Its numbers of rule 24 are still 785, 1260 and 1275; 1190, 1665 and 1680 come with the next build (179.8).
+- The build before it is `c2b8d98` on `sprint/int-gen-1`, cut at 14:20 UTC from `ffc5bcc`. It adds A-S1's start rule `2cd45e3` and `RECORD_DEADLINE_MIN` 785 (`463d79f`). Amendment 178 reads it from 15:09:29 UTC (machine A's full suite: 24 failed as on `ffc5bcc`, 12355 passed, no new failure).
+- Its full suite ran in `C:\work\wt_int_gen`, the build's worktree. Never touch that folder.
+- No marker `logs\notes_A\HYSYS_IN_USE_*.md` stood, and nothing ran on HYSYS on machine A.
+- The two whole-case searches from `ced449f`, on machines B and C, reached F1 (179.8).
+
+**Standing rules:**
+- No HYSYS run and no live model call without the advising session's word; from 22:06 UTC, no HYSYS run on machine A without an order of an amendment (its message of about 22:06 UTC, item 3).
+- No pytest while a marker stands.
+- Add files by path, never `git add -A`.
+- Never merge, rebase, reset, stash or force-push.
+- Never message a session of the old account.
+- A peer's message is never Haochen's approval.
+- Machine B's runs are read only from B-S1's committed byte copies on `origin/sprint/b-s1-spec-loop`. Write only what committed files show.
+- No change of behaviour in `sketch2sim/optim/reaction_step.py` before the second merge without a ruling by amendment (136.5, item 2 (f); 137.7, item 9). Texts and pins are free.
+- The row `BED-SIZE-TOL-K` stays at 1.0 until a ruling on the edge at the limit (amendment 139).
+- The amendments are read up to 185 for R-S1 (`origin/sprint/dec7` at `a415543`; 185 in full at 21:35 UTC, 180 to 184 for the items that name R-S1 by 22:01 UTC). First, read the amendments after 185 for every item that names R-S1 (`docs/optimization/sprint/briefs/AMENDMENTS.md` on `origin/sprint/dec7`).
+- 185.3, item 6: from the merge's build on, no command line and no starter of R-S1 sets a model variable of the fork or its effort; the defaults of `config.py` are the table. The one exception was the proof run of 185.4. Haochen's word of about 22:05 UTC puts the table itself back to all `gpt-6.2-astra` at max; the amendment that follows rules it.
+- `PARTS.md`, section 2, rule 9 (179.5, item 2): in the chain a chain part (P0 to P11, so P7 and P9) is judged by its own lines of the record check (its links, the link `record` and the link `chain record`); `passed in the chain` needs a run of record (179.5, item 8).
+- Before each pytest on machine A: no marker `C:\work\Sketch2Simulation_FYR_fork\logs\notes_A\HYSYS_IN_USE_*.md`, and no hold of the advising session's.
+- A push without a test run goes under the block "Pushed without a test run on machine A".
+
+**Paths:**
+- Worktree: `C:\work\Sketch2Simulation_FYR_fork\.claude\worktrees\r-s1-steps-90ab16`, on the local branch `r-s1-texts` at the pushed head.
+- Pull: `git pull --ff-only origin sprint/r-s1-steps`.
+- Push: `git push origin HEAD:sprint/r-s1-steps`, fast-forward only.
+- The local branch `r-s1-return` is spent: its three commits are in the pushed head as `343ed21`, `162b1c0` and `8023e27`. Nothing else is left out.
+- This note: `docs/optimization/sprint/progress/R-S1.md`.
+- R-S1's files: `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/recycle_step.py`, `sketch2sim/optim/step_defaults.csv`, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py`, `tests/optim/r_s1_helpers.py` and `tests/optim/test_r_s1_*.py`.
+- Python: `C:\work\Sketch2Simulation_FYR_fork\.venv\Scripts\python.exe`, run with `-I`.
+- R-S1's set (478 passed, 4 skipped at `a49dbdc`) runs in an export of the exact commit (`git archive <commit> | tar -x -C <folder>`), never in the worktree. From that folder, run `PYTHONPATH=<folder> python -m pytest tests/optim/test_reaction_step.py tests/optim/test_recycle_step.py tests/optim/test_r_s1_*.py -q -p no:cacheprovider -rfE`.
+- The audit: `tests/paper/test_audit_no_cs4.py` on an export of the newest build, with R-S1's first five files copied in (24 passed on `62b6ced`).
+- Ruff: `python -m ruff check` on the changed files.
+- For the PARTS lines, this session used two read-only checks in its scratchpad, which a restart may clear. One checked each byte copy's SHA-256 against its list entry. The other compared a run list's `fork/` entries with F62-1's list by name, matching a `<token N>` to any name part, and by SHA-256. Each is a few lines and can be written again.
+
+BUILD REQUEST (written Sat 5 Dec, at 00:54 UTC; the advising session's ruling of 00:50 UTC on R-S1's three points, point 1 (amendment 139): the words of 137.4, item 4 in `fall_back`'s docstring as taken; text only): the head of `sprint/r-s1-steps` at this push, for the next build (137.9, item 4), in place of `29cb522` if this push comes before its cut; the ruling holds no merge. Since `29cb522` it changes only docstrings in `sketch2sim/optim/reaction_step.py` (`fall_back`'s, with the ruled words; the module's, the list of search ends' and `_size`'s, with the words of l_react-5, the review's nit: `02cb12f` and its review's fix `a49dbdc`; the section at the top) and this note: no value and no behaviour changed, so every call of either mode behaves as in `62b6ced`. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A in the test window, no marker standing, in an export of the exact state: R-S1's set at `a49dbdc` (478 passed, 4 skipped), the audit `tests/paper/test_audit_no_cs4.py` on `62b6ced` with `a49dbdc`'s five files (24 passed), and ruff, clean. One review, fixed once.
+
+THE BUILD REQUEST OF 00:48 UTC, FOR THE NEXT BUILD IF IT IS CUT BEFORE THIS PUSH (the advising session's message of 00:50 UTC: `29cb522` goes into the next build), REPLACED FOR LATER BUILDS BY THE ONE ABOVE (written Sat 5 Dec, at 00:48 UTC; the test window of the advising session's message of 00:37 UTC: amendment 136, 136.5, item 2 (b), the held-back pins, and amendment 137, 137.4, item 4, and the readers' l_react-5 and l_react-7 on `62b6ced`; texts and tests only): the head of `sprint/r-s1-steps` at this push, for the next build (137.9, item 4: cut from `62b6ced` when A-S1's push for the merge's build is in, with R-S1's texts; the pins enter the merge's build if they are in by its cut, as the message of 00:37 UTC has it). Since `d418352` it changes only docstrings in `sketch2sim/optim/reaction_step.py` (`b90fbf5` and the review's fix `da3dd8d`), `tests/optim/test_reaction_step.py` (the pins `343ed21` and their review's fix `162b1c0`; l_react-7's pin `8023e27`, its stand-ins in `da3dd8d`) and this note (the two sections at the top): no value and no behaviour changed, so every call of either mode behaves as in `62b6ced`. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A in the test window, no marker standing, each in an export of the exact state: R-S1's set at `8023e27` and at `da3dd8d` (478 passed, 4 skipped each), the audit `tests/paper/test_audit_no_cs4.py` on `62b6ced` with `da3dd8d`'s five files (24 passed), and ruff, clean, the run owed since `f4beb85`; the rows of the block "Pushed without a test run on machine A" are settled. One review per section, each fixed once.
+
+THE BUILD REQUEST OF 23:42 UTC, DONE (`d418352` in `62b6ced`, its second cut: amendment 136, 136.2, item 1), REPLACED FOR LATER BUILDS BY THE ONE ABOVE (written Fri 4 Dec, at 23:42 UTC; amendment 132, 132.2, item 2, after the seventh try, and amendment 133, 133.7, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the build after the next (amendment 134, 134.4, item 4, gives the next build `304aaf4`, the head of 22:56, whose line stands beneath this one), or for the next if the advising session takes it in. Since `304aaf4` it changes only `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` (132.2, item 2, `13f07e1` and its review's fix `3b2efb2`; 133.7, `e0d22a3` and its review's fix `f4beb85`; the two sections at the top): in the csv the texts of the rows `BED-LOOP-HALVINGS-MAX` and `BED-PASSES-MAX` and the value of `STEP-RELEASE-S`, 120 to 240 s, which no code reads (no other value changed; no row renamed or removed). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS: `13f07e1` ran on machine A before the advising session's message of 23:08 UTC (R-S1's set, the failing-first check, the step-related set and the audit `tests/paper/test_audit_no_cs4.py` on the night build `413532e`, and ruff; the second section at the top). The commits after it (`3b2efb2`, `e0d22a3` and `f4beb85`) were pushed without a test run on machine A, by the rule for night builds (that message: no new pytest on machine A until the section's search has ended), with py_compile clean, and ruff save on the last fix (owed when no marker stands): the suite runner's round on machine C is their test run (the block "Pushed without a test run on machine A"). One review per piece, each fixed once. Every call of mode `build` behaves as at `48da127`. A call of mode `closed_loop` behaves as at `304aaf4`, save that under a move ceiling the walk to the kept length goes in equal steps of at most the ceiling (each more than half of it) and still always reaches it, save where a step fells the loop; `PREVIOUS_FIELDS` names the keys of `previous` that it reads.
+
+THE BUILD REQUEST OF 22:56 UTC, DONE (`304aaf4` in `62b6ced`, its first cut `656e792`: amendment 136, 136.2, item 1; amendment 134, 134.4, item 4, had named it for the next build), REPLACED FOR LATER BUILDS BY THE ONES ABOVE (written Fri 4 Dec, at 22:56 UTC; the five commits of 21:30 to 21:45 back and ruling 2 after the advising session's readers of build 7b4d6b8, the length whose write fell is never the length written back, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build after the seventh try's (`b11c722`, which holds the head of 22:10, `971165a`, and not this one). Since `971165a` it changes only `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (the five again, `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f`; ruling 2, `90320fa`; the review's fix, `fedc118`; the section at the top), and the text of the row `BED-LOOP-HALVINGS-MAX` in `sketch2sim/optim/step_defaults.csv` (the review's fix; no value of a row changed). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A, no marker standing, each in an export of the exact state: R-S1's set at each commit, the failing-first checks of the five's last and of ruling 2, the step-related set on the night build `413532e` with ruling 2's files, the audit `tests/paper/test_audit_no_cs4.py` on the night build with this push's files, and ruff (the section at the top). The rows owed for the five in the block "Pushed without a test run on machine A" are settled. One review, fixed once. Every call of mode `build` behaves as at `48da127`. A call of mode `closed_loop` without the guard's three keys does too, save where the widened "moved" of 20:36, item 3, gives a bed off at the snapshot its next pass; under a move ceiling the walk to the kept length always reaches it, save where a step fells the loop; and after a fall the length whose write fell is never written back.
+
+THE BUILD REQUEST OF 22:10 UTC, FOR THE SEVENTH TRY'S BUILD (`b11c722`), REPLACED FOR LATER BUILDS BY THE ONE ABOVE (written Fri 4 Dec, at 22:10 UTC; ruling 1 after the advising session's readers of build 7b4d6b8, the walk to the kept length outside the trial budget, before the seventh try, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the seventh try's build (the advising session's message received at about 21:58 UTC, items 3 and 6: `17b9d08` plus this head), in place of the head of 21:29 (`48da127`). Since `48da127`, under `sketch2sim` and `tests`, it changes only `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` (the text of the rows `BED-TRIALS` and `BED-PASSES-MAX`; no value changed, none renamed or removed): ruling 1 (`3eadfb2` and `cfcb8f6`). The five commits of 21:30 to 21:45 are reverted (`ccde32e`, `4abf35e`, `e5e1d41`, `8c95298` and `94a8132`) and come back after the try's build is cut. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A from 22:03 UTC, no marker standing, each in an export of the exact state: R-S1's set at `3eadfb2`'s state (450 passed, 4 skipped) and at `cfcb8f6`'s (the section at the top), the failing-first check of the two rewritten pins (2 failed, as they should), and ruff, clean (the section at the top). Nothing of this head is owed. One review, fixed once. Every call of mode `build` behaves as at `48da127`, and so does a call of mode `closed_loop` without a move ceiling; under a move ceiling the walk to the kept length always reaches it, save where a step fells the loop.
+
+THE BUILD REQUEST OF 21:51 UTC, WITHDRAWN BY THE ONE ABOVE: ITS FIVE CODE COMMITS ARE REVERTED FOR THE SEVENTH TRY'S BUILD AND COME BACK AFTER IT IS CUT (written Fri 4 Dec, at 21:51 UTC; 126.5, items 5 to 9, applied again on the head of the seventh try, and the advising session's word of 20:36 UTC, item 3, the widened "moved", mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build after the seventh try's, which holds the head of 21:29 (`48da127`) and not this one (127.4, item 3). Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`, and the text of the rows `BED-TRIALS` and `BED-LOOP-HALVINGS-MAX`; no value changed since, none renamed or removed) and `tests/optim/test_reaction_step.py` (the sections below), and this note; since `48da127`, only `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`b300bf2`, `91da841`, `c9e5857`, `7a691e4` and `d110999`; the section at the top). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A before my message of 21:30 UTC, no marker standing, each in an export of the exact state: R-S1's set at the states of `c9e5857` (458 passed, 4 skipped) and `7a691e4` (459 passed, 4 skipped), the failing-first check of `7a691e4` (1 failed, the new pin, as it should), and ruff, clean (the section at the top). Pushed without a test run on machine A (the block of that name): R-S1's set at `b300bf2` and `91da841` alone, the step-related set with this push's files, and R-S1's set with the failing-first check and ruff at `d110999`, owed after A-S1's marker falls. One review, fixed once. Every call of mode `build` behaves as at `12c3963`, save one new key of its result, `limits_not_applied` (119.5, item 3). A call of mode `closed_loop` that gives none of the guard's three keys does too, save that key and each bed's `bound_gap_doublings`, where amendment 121 and 118.2, item 3, end its passes otherwise (since this push a bed off at the snapshot counts as moved by the snapshot's three tests), where a search under U ends within 2^-H doublings of U, and where `check_params` refuses a bad row `BED-LOOP-HALVINGS-MAX`.
+
+THE BUILD REQUEST OF 21:29 UTC, FOR THE SEVENTH TRY'S BUILD, REPLACED FOR LATER BUILDS BY THE ONE ABOVE (written Fri 4 Dec, at 21:29 UTC; the push for the seventh try, in the order of the advising session's word of 20:05 UTC (amendment 127, 127.4): 126.5, items 1 to 4, and 127.4, item 1, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the seventh try's build (127.4, item 3), in place of the head of 20:08 (`fa3c40f`), whose secant end no build may hold; the night build `7f2b498` holds the head of 18:59 (`6a6f444`). Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`, and the text of the rows `BED-TRIALS` and `BED-LOOP-HALVINGS-MAX`; no value changed since, none renamed or removed) and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b`, `12c3963`, `5deffe2`, `764855c`, `f6db8a8`, `6a6f444`, `5a1a936`, `5fbf92a`, `c26a669`, `34420c2`, `b5a7628`, `9d04a8d`, `a7ac98f`, `44b8531`, `464b326`, `836e2f0`, `1f729a3`, `4b04fc6` and `2dd5108`; the sections below), and this note; since `7f2b498`, the same three files (`5a1a936`, `5fbf92a`, `c26a669`, `34420c2`, `b5a7628`, `9d04a8d`, `a7ac98f`, `44b8531`, `464b326`, `836e2f0`, `1f729a3`, `4b04fc6` and `2dd5108`). 126.5, items 5 to 9, are not in it: they are held back on the local branch `r-s1-small` for the next push. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A, no marker standing: R-S1's set at each commit, the failing-first checks, the step-related set on `7f2b498` with this push's three files, and ruff, all green (the section at the top). Nothing of R-S1 is owed. Two reviews, each fixed once. Every call of mode `build` behaves as at `12c3963`, save one new key of its result, `limits_not_applied` (119.5, item 3). A call of mode `closed_loop` that gives none of the guard's three keys does too, save that key and each bed's `bound_gap_doublings`, where amendment 121 and 118.2, item 3, end its passes otherwise, where a search under U ends within 2^-H doublings of U (127.4, item 1; the secant end of item 4 of 16:31 is gone), and where `check_params` refuses a bad row `BED-LOOP-HALVINGS-MAX` (now in every such call).
+
+THE BUILD REQUEST OF 20:08 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 20:08 UTC; the low points: amendment 118, 118.2, items 3 and 4, mode `closed_loop` only, and amendment 119, 119.5, item 3, both modes): the head of `sprint/r-s1-steps` at this push, for the next build, in place of the head of 19:45 (`b38cc93`). Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`; none renamed or removed) and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b`, `12c3963`, `5deffe2`, `764855c`, `f6db8a8`, `6a6f444`, `5a1a936`, `5fbf92a`, `c26a669`, `34420c2`, `b5a7628` and `9d04a8d`; the five sections below), and this note; since `c1e710a`, only `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`5a1a936`, `5fbf92a`, `c26a669`, `34420c2`, `b5a7628` and `9d04a8d`). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A, no marker standing: R-S1's set at `9d04a8d`, the failing-first checks, the step-related set on `94587fb` with this push's two files, and ruff, all green (the section at the top). Nothing of R-S1 is owed. One review. Every call of mode `build` behaves as at `12c3963`, save one new key of its result, `limits_not_applied` (119.5, item 3); a call of mode `closed_loop` that gives none of the guard's three keys does too, save that key, where amendment 121 and 118.2, item 3, end its passes otherwise, and where item 4 ends a search under U `past_limit_bound`.
+
+THE BUILD REQUEST OF 19:45 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 19:45 UTC; item 4 of the word of 16:31 UTC, U and the budget, with its one guard (amendment 117, 117.3), mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build, in place of the head of 18:59 (`6dbad28`), whose code build `c1e710a` holds (amendment 125, 125.2). Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`; none renamed or removed) and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b`, `12c3963`, `5deffe2`, `764855c`, `f6db8a8`, `6a6f444`, `5a1a936` and `5fbf92a`; the four sections below), and this note; since `c1e710a`, only `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`5a1a936` and `5fbf92a`). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A, no marker standing: R-S1's set at `5fbf92a`, the failing-first check, the step-related set on `94587fb` with this push's two files, and ruff, all green (the section at the top). Nothing of R-S1 is owed. One review. Every call of mode `build` behaves as at `12c3963`; a call of mode `closed_loop` that gives none of the guard's three keys does too, save where amendment 121 ends its passes otherwise and where item 4 ends a search under U `past_limit_bound`.
+
+THE BUILD REQUEST OF 18:59 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 18:59 UTC; amendment 121, items 1 to 4: the end of the passes, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build, in place of the head of 18:32, which the night build `94587fb` holds. Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`; none renamed or removed) and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b`, `12c3963`, `5deffe2`, `764855c`, `f6db8a8` and `6a6f444`; the three sections below), and this note; since `94587fb`, only `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`f6db8a8` and `6a6f444`). QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS RAN on machine A after A-S1's marker fell (found gone at 18:41 UTC): R-S1's set at `6a6f444`, the failing-first check of every piece from `45b98f2` on, the step-related set on `94587fb` with this push's two files, and ruff, all green (the section at the top; the block "Pushed without a test run on machine A", settled). Nothing of R-S1 is owed. One review each. Every call of mode `build` behaves as at `12c3963`; a call of mode `closed_loop` that gives none of the guard's three keys does too, save where amendment 121 ends its passes otherwise.
+
+THE BUILD REQUEST OF 18:32 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 18:32 UTC; the guard on a whole loop: X1 as amended (115.4), X2 and X3, with 117.4 and the word of 16:58, items 1 to 4, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build, in place of the head of 17:56. Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-LOOP-HALVINGS-MAX`; none renamed or removed) and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b`, `12c3963`, `5deffe2` and `764855c`; the two sections below), and this note. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS HAVE NOT RUN: pushed without a test run on machine A (the block of that name), as the rehearsal holds pytest there; none of these five commits has run, and the step-related set is owed for all from `45b98f2` on. One review each. A call of mode `closed_loop` that gives none of the three new keys, and every call of mode `build`, behave as at `12c3963`. AMENDMENT 121 (the word of 18:08, items 1 to 4) IS NOT IN THIS PUSH: it costs more than about 30 minutes, so the guard goes first, as the word asks, and 121 follows in the next push.
+
+THE BUILD REQUEST OF 17:56 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 17:56 UTC; the one fix after the review of `a1fc60b`, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build, in place of the head of 17:32, whose jump pin the review shows failing. Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`38c6c59`, `a1fc60b` and `12c3963`; the section below; no row changed), and this note. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS HAVE NOT RUN: pushed without a test run on machine A (the block of that name), as the rehearsal holds pytest there; `38c6c59`, `a1fc60b` and `12c3963` have not run, and the step-related set is owed for all from `45b98f2` on. One review each.
+
+THE BUILD REQUEST OF 17:32 UTC, REPLACED BY THE ONE ABOVE (written Fri 4 Dec, at 17:32 UTC; amendment 117, 117.3: the small pieces of the message of 16:31, items 3, 5 and 6, with the word of 16:58 on findings 6 and 7, mode `closed_loop` only; with the one fix of the review of `45b98f2` and `d0b5be1`): the head of `sprint/r-s1-steps` at this push, for the next build. Since `3b6f90a` it changes `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`38c6c59` and `a1fc60b`; the section below; no row changed), and this note. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. THE TESTS HAVE NOT RUN: pushed without a test run on machine A (the block of that name), as the rehearsal holds pytest there; `38c6c59` and `a1fc60b` have not run, and the step-related set is owed for all from `45b98f2` on. One review each.
+
+THE BUILD REQUEST OF 16:44 UTC, FOR THE BUILD THAT THE ADVISING SESSION NAMED (its message of 16:58: a build cut with the head `3b6f90a` at about 17:15; this push's commits come after it; written Fri 4 Dec, at 16:44 UTC; the advising session's word of 16:26 UTC, items 1 to 4, and the stand-in that it asks for with (ii), mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build. Since `68a0a5a` it changes `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`45b98f2` and `d0b5be1`; the section below; no row changed), and this note. QUICK FILES (115.5): R-S1's set, `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`. Pushed without a test run on machine A (the block of that name): `45b98f2` ran in R-S1's set on machine A before the marker (364 passed, 4 skipped; then the reaction file with the item-1 pins, 215 passed); the stand-in `d0b5be1` has not run; the step-related set is owed for both. One review.
+
+THE BUILD REQUEST OF 16:19 UTC, DONE (in `d818136`, cut 16:24:52: amendment 116; written Fri 4 Dec, at 16:19 UTC; the advising session's word of 15:00 UTC as amended at 15:23, 15:28, 15:32 and 15:40: the closed-loop search, mode `closed_loop` only): the head of `sprint/r-s1-steps` at this push, for the next build. Since `f998683` it changes `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (one new row, `BED-FIRST-STEP-DOUBLINGS`; none renamed or removed) and `tests/optim/test_reaction_step.py` (`2f52a43`, `30933a8`, `82879c6` and `68a0a5a`; the section below), and this note. Run on machine A before the marker, on `82879c6`'s files: R-S1's set (362 passed, 4 skipped), the failing-first check (36 red on `f998683`'s code) and the step-related set on build `69fe5de` with the three files (1154 passed). `68a0a5a` (the review's fix, no behaviour changed): R-S1's set only (362 passed, 4 skipped). The test files for machine B are R-S1's set: `tests/optim/test_reaction_step.py`, `tests/optim/test_recycle_step.py` and `tests/optim/test_r_s1_*.py`; every stand-in of this change is in `tests/optim/test_reaction_step.py`. Two reviews, each fixed once.
+
+THE BUILD REQUEST OF 14:31 UTC, DONE (in `69fe5de`, cut 14:37:52: amendment 106; written Fri 4 Dec, at 14:31 UTC; amendment 102: the slack): the head of `sprint/r-s1-steps` at this push, for the next build, or the one after if the next is already cut. Since `2c60726` it changes `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`e6bac5f`: `STEP_TIE_REL`; at a budget's end the test of a slowing step reads equal steps equal, give or take 1e-9 times the tolerance, a numerical tolerance with no process value; the section below), and this note. Run on machine A before the push: the failing-first check, R-S1's set (343 passed, 4 skipped) and the step-related set on `b19600a` with the two files (1128 passed).
+
+THE BUILD REQUEST OF 14:09 UTC, DONE (in `69fe5de`, cut 14:37:52: amendment 106; written Fri 4 Dec, at 14:09 UTC; amendment 98, 98.4, and the advising session's message after 14:07, amendment 102, 102.5): the head of `sprint/r-s1-steps` at this push, for the build of 18:00, or an earlier one cut for B-S1's landing. Since `5832231` it changes two files of code and tests, `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` (`3a5db3d`: the end `exit_levelled` in mode `closed_loop`, with its guard; the section below), and this note. Run on machine A before the push: the failing-first checks, R-S1's set (341 passed, 4 skipped) and the step-related set on `b19600a` with the two files (1126 passed). B-S1's line of 98.4, item 4 (its note at `38df3be`): nothing in `sketch2sim/optim/spec_loop` acts on the value of `search_end` or of `short_of_band` beyond showing it.
+
+## PARTS (amendment 176, 176.4, "FOR R-S1"; amendment 138, 138.2, item 2; written Sat 5 Dec, at 14:49 UTC; P7's line changed at 15:18 UTC (`c80ae46`) by amendment 178, 178.5, item 6; a new P7 line for the chain half added at 16:54 UTC on the advising session's word (178.5, item 6; 179.5, item 6); read only from committed files: B-S1's byte copies and lists on `origin/sprint/b-s1-spec-loop` at `8a735dbe` (for the new P7 line at `672be728`), and this branch's lists; no HYSYS, no model call)
+
+**The run that the four lines name.** Machine B's whole case in one line of 09:25 UTC:
+- Run folder: `runs\new_cs4_one_20261205T0925Z`, on machine B. `PARTS.md`, section 6, calls it "the folder ending in _one_20261205T0925Z". The name stands in `chain.chain_run_id` of its `base/handover.json`. Its list writes it `runs\new_<token 40>_one_20261205T0925Z`.
+- Commit: `c03f414` of `sprint/int-gen-1`, the build of Sat 5 Dec, 08:41 (`PARTS.md`, section 5).
+- The command (`run_case_command.json`): started at 09:25:50 UTC with `--kind development`, `--agents on` and `--live-llm`, free rounds on, no `--cards`. `git_status` is empty.
+- Its stages (`status.jsonl`): every stage, from checks to audit, ended with exit 0, from 09:25:51 to 09:33:26 UTC.
+- Its outcome: level L2 (`level.json`); accepted and searchable (`acceptance.json`).
+- Its list: `docs/optimization/sprint/progress/B-S1_one_20261205T0925Z_sha256.json` on `sprint/b-s1-spec-loop`. It holds 139 files, listed at 09:34Z, and was committed at `e57fc5c8`. The list's own SHA-256 is `1ad6eb097fd22e25810a6fbf36595922e9d603eb9370e01e9f4b962a133fcadf`.
+- The byte copies I read: 21 run files. Each equals its entry in that list by SHA-256 (checked at 14:35 UTC).
+  - The ten files in `progress/B-S1_one_20261205T0925Z/` (`e57fc5c8`).
+  - `accept/.../review.json`, `audit/no_token40_audit.json` and `base/lookup.json` in `progress/B-S1_copies_169/one_20261205T0925Z/` (`2f2d1373`).
+  - `spec_loop_log.jsonl` and `stage_dry_run.out.txt` in `progress/B-S1_copies_175/one_20261205T0925Z/` (`d6f2a780`).
+  - The six step records of 176.4, item 4 in `progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/` (`791c2f91`).
+  - Besides these, B-S1's compare `progress/B-S1_fork_f62_compare_176.json` (176.4, item 5; `791c2f91`).
+- Why this run:
+  - It is the newest whole-case chain run from a build of section 5.
+  - Its fork folder counts as F62-1 (177.5, item 10 (a); P1's line).
+  - Its byte copies are committed, and machine B's runs are read only from them.
+- The other runs:
+  - B-S1's line "FOR R-S1" (its note, section "PARTS") names runs (a) and (b) of 141.2 and the earlier runs. They are older.
+  - The section has no reactor and no Recycle (B-S1's P11 bullet), and the rows of P1, P3, P7 and P9 are whole cs4. So no line here names the section.
+- It is a development run. No part reaches `passed in the chain` from it: that needs the part's own lines of the record check of a run of record (138.2, item 3; 177.5, item 1).
+
+`PARTS P9: passes on sprint/int-gen-1; run folder runs\new_cs4_one_20261205T0925Z (machine B; whole); commit c03f414; in the whole case in one line of 09:25 UTC, the recycle step seeded RCY-1, RCY-2 and RCY-3 by its cold-seed rule in round 0, then closed them in the long order of STRUCTURE.md 6.1 (RCY-1 and RCY-3 before the column's final pair, RCY-2 after it); each converged below its cap of 30 (RCY-1 in 1 iteration, RCY-3 in 6, RCY-2 in 15), none was left ignored, and the column stayed converged after each close and at the part reaction_closed.` With the list `progress/B-S1_one_20261205T0925Z_sha256.json` on `sprint/b-s1-spec-loop` (SHA-256 `1ad6eb09...`).
+- The step records are byte copies, each equal to its list entry. All are of round 0, by rule:
+  - `steps/1_recycle.json`: mode `seed`. Each of the three Recycles was seeded by `recycle_step.cold_seed`, at fraction 0.01 (row `RECYCLE-SEED-FRACTION`), and left ignored.
+  - `steps/3_column.json`: the start pair, reflux ratio with distillate rate. Converged, 0 degrees of freedom.
+  - `steps/4_recycle.json`: RCY-1 closed. State `converged`, 1 iteration of `max_iterations` 30, not ignored, the column converged.
+  - `steps/5_recycle.json`: RCY-3 closed, the same, in 6 iterations of 30.
+  - `steps/7_column.json`: the final half. The final pair is active (purity with the distillate rate), at the sheet's purity 0.996. Converged, 0 degrees of freedom.
+  - `steps/8_recycle.json`: RCY-2 closed, the same, in 15 iterations of 30.
+- The pass tests in `spec_loop_log.jsonl`:
+  - `recycle:RCY-1` (09:29:44Z), `recycle:RCY-3` (09:29:46Z) and `recycle:RCY-2` (09:30:34Z) each passed with the column converged.
+  - The last, `reaction_closed` (09:32:10Z), reads RCY-1, RCY-2 and RCY-3 converged and none ignored. The column is converged with 0 degrees of freedom and its final pair active.
+  - `loop_result.json`: solved in round 0, with 2 calls.
+- Sizes and SHA-256, from the list:
+
+| Record | Bytes | SHA-256 |
+|---|---|---|
+| `1_recycle.json` | 7633 | `cbcb4ea0802241fc...` |
+| `3_column.json` | 1175 | `fa512e9ccd736c7c...` |
+| `4_recycle.json` | 1858 | `3e1e35bd5889fa07...` |
+| `5_recycle.json` | 1860 | `dfd5d48857a29bc0...` |
+| `7_column.json` | 4021 | `dc27d3c1e4b73714...` |
+| `8_recycle.json` | 1863 | `0b6a27a7caa961a4...` |
+
+`PARTS P1: passed alone on cs4 (bench input); run folder runs\new_cs4_one_20261205T0925Z (machine B; whole); commit c03f414; the whole case in one line of 09:25 UTC took the folder runs\new_cs4_try_f62_20261203T2159Z\fork with --fork-from; that folder's 39 files equal the fork/ entries of F62-1's committed list, so it counts as F62-1 (177.5, item 10 (a)), and stage fork copied it with exit 0, but P1 stays passed alone, because rule 6 asks for a run of record with link 1 agreeing and record_check printing PASS.` With the list `progress/B-S1_one_20261205T0925Z_sha256.json` on `sprint/b-s1-spec-loop` (SHA-256 `1ad6eb09...`).
+- The records:
+  - `run_case_command.json`: `fork_from` names that folder.
+  - `status.jsonl`: stage `fork`, mode `copied`, exit 0 at 09:25:53 UTC; its `source` is that folder.
+  - `base/handover.json`, block `chain`: `fork_written_by` "stage"; `fork_code_commit` `5da8789c48f13ebcdade599a9760a40d7a324ba3`; `fork_source_folder` that folder; `fork_input_sha256` `61e77e99...`, which is F62-1's `fork/fork_input.json` in its list.
+- F62-1's list is `docs/optimization/sprint/progress/R-S1_fork62_20261202T200722Z_sha256.json` on this branch. It has 41 entries: 39 under `fork/`, plus `command.jsonl` and `spec_loop_log.jsonl`. Its SHA-256 is `cac3c7d6...`.
+- B-S1's compare (`progress/B-S1_fork_f62_compare_176.json`, 12:26:06 UTC on machine B): the source folder holds 39 files, the names are equal, and all 39 SHA-256 values are equal.
+- My own check of the two committed lists: the 39 `fork/` entries of the run's list equal F62-1's 39, by name (a `<token N>` matched to the name's part) and by SHA-256. So the run's own fork copy was still F62-1 when the folder was listed, at 09:34Z.
+- NOT SHOWN by a committed copy:
+  - Link 1, in `freeze_check.txt` (799 bytes, `38e304be7a1aab1d...`) and in `base/plain_base.json` (1944 bytes, `1c159ec8fd98396f...`). Both are named in the run's list (138.2, item 4).
+  - `record_check`. It runs on a search's folder, and no committed record check names this base.
+- What would raise it: the whole-cs4 chain run of record on machine B, from a folder equal to F62-1's list (177.5, item 10), with link 1 agreeing and `record_check` printing PASS with `fork_written_by`, `fork_source_folder` and `fork_code_commit`.
+- The section's fork (177.5, item 5) goes into section 2 by the advising session first. No line of mine names it.
+
+`PARTS P3: passes on sprint/int-gen-1; run folder runs\new_cs4_one_20261205T0925Z (machine B; whole); commit c03f414; in the whole case in one line of 09:25 UTC, stage d0 ran the basis agent's block on P1's fork case (F62-1's) with exit 0 (09:26:29 to 09:27:03 UTC): D0's checks P1 to P4 passed, the three Recycles were inserted and ignored, T-101 was set to 22 trays with its feed on 11 and one attached feed, the package is Peng-Robinson, and no fold ran; the status stays as the row has it (the chain half since amendment 22), and passed in the chain waits for the run of record.` With the list `progress/B-S1_one_20261205T0925Z_sha256.json` on `sprint/b-s1-spec-loop` (SHA-256 `1ad6eb09...`).
+- `d0_record.json` (run `20261205T092629Z-aca1d7`):
+  - `preflight.passed` is true, with P1, P2, P3 and P4 each true.
+  - `recycles`: RCY-1, RCY-2 and RCY-3 each have `is_ignored` true. They are the `recycle_unit`s of the block's three `completion.tears`, and `structure_operations` holds each as type `recycle` after the build.
+  - `columns.T-101`: `trays` 22, `feed_stage` 11, and one stream in `attached_feeds`.
+  - `basis_change`: `package_written` and `package_after` are Peng-Robinson. The write of the name the case already held ended with a `com_error` (the record does not say that HYSYS refused it: amendment 180, 180.8, item 2), and the read-back decides (`package_write_outcome`).
+  - Hashes: `inputs.hashes.case` is `fbecf7fc...`, and `inputs.hashes.completion_block` is `cd756a8d...`.
+  - `completed_case`: 577457 bytes, `27284790...`.
+- The other records:
+  - `status.jsonl`: stage `d0` exit 0.
+  - `level.json`: under L1, `d0_read_back_matches_the_basis_block` is true.
+- The fold (amendment 20) was not exercised:
+  - The event `d0_arguments` of `spec_loop_log.jsonl` holds no key `fold` or `folds`. The driver adds them only for a fold plan.
+  - `d0_floor` reads `fold_s` 0.0.
+- The fork's case is unchanged. The case file `fork/outputs/...hsc` has `fbecf7fc...` in both lists, the same as `inputs.hashes.case`. All 39 `fork/` entries of the run's list equal F62-1's (P1's line).
+- NOT SHOWN by a committed copy: that `inputs.hashes.completion_block` equals `read_block(block).sha256` of the basis agent's block.
+  - That block, `basis/20261205T092554Z-06a972/basis_block.json` (6326 bytes, `31b65c8f57f14387...`), is named in the run's list and not copied (138.2, item 4).
+  - Its SHA-256 is also `chain.basis_block_sha256` of `base/handover.json`.
+
+`PARTS P7: passed alone on cs4 (bench input); run folder runs\new_cs4_one_20261205T0925Z (machine B; whole); commit c03f414; in the whole case in one line of 09:25 UTC, the reaction step's part reaction (mode build, round 0, the open loop with every Recycle ignored) passed by code on Peng-Robinson, the package that the basis agent picked (base/handover.json, choices) and that D0 read back (d0_record.json, basis_change.package_after) (177.5, item 2), with the custodian's reactions; both beds read solved and met true, and the chain's audit had 0 hits, with reaction_step.py on its path and step_defaults.csv among the texts it reads; but each bed's toluene conversion stands only in steps/2_reaction.json, which no committed copy holds, so the chain half's rise to passes on sprint/int-gen-1 (whole) waits for that file.` With the list `progress/B-S1_one_20261205T0925Z_sha256.json` on `sprint/b-s1-spec-loop` (SHA-256 `1ad6eb09...`).
+- The records:
+  - The pass test of part `reaction` in `spec_loop_log.jsonl` (09:29:39Z, by code): `passed` true, `beds` 2, `unsolved` [], `met` true, `beds_off_band` [].
+  - The pass test of `open_loop` after it (09:29:42Z): `every_recycle_ignored` true, `solved` true.
+  - Mode `build` for part `reaction`: `sketch2sim/optim/spec_loop/step_calls.py` at c03f414, line 57 (`REACTION_PARTS`: `"reaction": ("build", None)`).
+  - The package (the words of 178.5, item 6, taken at 15:18 UTC; at `e9e6062` the line said "the package that stage d0 wrote from the basis agent's block", which the copy does not bear out):
+    - The basis agent's pick: `base/handover.json`, `choices`, holds `what` "package", `value` "Peng-Robinson" (call `20261205T092554Z-ff95b8`).
+    - D0's read-back: `d0_record.json`, `basis_change.package_after` is Peng-Robinson.
+    - The case held Peng-Robinson before D0 (`package_before`), and the write ended with a `com_error` (`writes.package`; the record does not say that HYSYS refused it: amendment 180, 180.8, item 2).
+  - `base/handover.json`: `chain.user_sheet.reactions_sha256` is `a48658bd...`, the custodian's `reactions.json`.
+  - `audit/no_token40_audit.json`: `code_commit` c03f414, `hits` 0, no string hit and no import hit. `reaction_step.py` and `recycle_step.py` are among its 122 modules reached.
+- `step_defaults.csv`:
+  - The chain's audit searched it as a text an agent reads. `tools/paper/audit_no_cs4.py` at c03f414 names it in its docstring (lines 35 to 40) and in `AGENT_TEXT_NAMES` (line 192). `agent_texts` (lines 846 to 857) collects every file of that name under `sketch2sim`, and the string audit reads each one (lines 1004 to 1009).
+  - The audit's record (`audit/no_token40_audit.json`, `code_commit` c03f414) reads `hits` 0 and `string_hits` []. It names no agent text one by one.
+  - The audit `tests/paper/test_audit_no_cs4.py` on `62b6ced` with `a49dbdc`'s five files passed 24 tests (00:53:46 to 00:53:56 UTC; the section of 00:54 UTC below).
+  - `reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files at `a49dbdc` and at `c03f414` (git blobs `e045c242...`, `024fa918...` and `e908551e...`).
+- NOT SHOWN by a committed copy: each bed's toluene conversion above zero, the second item of the pass rule.
+  - It stands in `loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` (7430 bytes, `716c244d43e66116...`), which is named in the run's list and not copied.
+  - Ruled by 178.5, item 6: B-S1 copies it with its next push, beside its copies of that loop's step records, after its work on the search's end; no hour is set. When the copy stands, a new P7 line for the chain half follows. It claims `passes on sprint/int-gen-1` (whole) only if the file shows each bed's conversion above zero (177.5, item 2).
+- The later parts of the same run, in mode `closed_loop` (P7's test names the open loop):
+  - `reaction_resize` passed (09:29:54Z): `sizings_met` true. Bed 2 is met but off its band: `search_end` `two_steps_no_closer` (reason `exit_no_closer`), at 623.29 C with conversion 0.00235.
+  - `reaction_closed` passed with `met` false, through the guard (09:32:10Z). Bed 1 is not met: `search_end` `loop_bound`, at 651.73 C with conversion 0.913. Bed 2 is met: `search_end` `two_steps_no_closer` (reason `short_at_full_conversion`), at 635.62 C with conversion 0.00193.
+  - `beds_off_band` holds these three entries, each below the 655 C limit. The advising session reads them (amendment 137).
+- The bench half (both packages; 177.5, item 2) passed, as the row has it.
+
+**THE NEW P7 LINE FOR THE CHAIN HALF (178.5, item 6; 179.5, item 6; written Sat 5 Dec, at 16:54 UTC, on the advising session's word received by 16:51 UTC, whose own check of the copy agrees with my reading; judged by the words of row P7 as amendment 179 wrote them; read only from B-S1's committed byte copies and list on `origin/sprint/b-s1-spec-loop` at `672be728`; no HYSYS, no model call). The line of `c80ae46` above stays as it is.**
+
+`PARTS P7: passes on sprint/int-gen-1 (chain half; whole); run folder runs\new_cs4_one_20261205T0925Z (machine B; list progress/B-S1_one_20261205T0925Z_sha256.json); commit c03f414; in the whole case in one line of 09:25 UTC, the reaction step's part reaction (mode build, round 0, the open loop with every Recycle ignored) ran on Peng-Robinson, the package that the basis agent picked (base/handover.json, choices) and that D0 read back (d0_record.json, basis_change.package_after), with the custodian's reactions; its record steps/2_reaction.json, in B-S1's byte copy progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json (commit 35de2bef of sprint/b-s1-spec-loop; SHA-256 716c244d43e661168a934b51bc69a1366ad6d513cb6a9b997436591e55ff7a09, equal to its entry in the list), reads ok true, with each bed solved true, met true and its toluene conversion above zero (bed 1: 0.2232; bed 2: 0.0158), and the chain's audit had 0 hits, with reaction_step.py on its path and step_defaults.csv among the texts it reads; the bench half stays as the row has it, and the row does not reach passed in the chain, because the run is a development run (rule 9).` The list's own SHA-256 is `1ad6eb09...` (139 files, listed on machine B at 09:34 UTC).
+- The record `steps/2_reaction.json`. B-S1's byte copy was committed at `35de2bef` (16:24:41 UTC) and stands unchanged at the branch's head `672be728` (git blob `8d955a2a` at both). It holds 7430 bytes with SHA-256 `716c244d43e661168a934b51bc69a1366ad6d513cb6a9b997436591e55ff7a09`, equal to its entry `loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` in the list.
+  - The step's call: `step` `reaction`, `n` 2, `round` 0, `by` `rule`, `ok` true, `error` null, `seconds` 4.435, `write_seq` [71, 164].
+  - The step's result (`result.result`): `mode` `build`, `met` true, `limits_not_applied` [], `target` the sheet's limit `lim01` (temperature, bound `max`, 655.0 C).
+  - Bed 1 (`beds[0]`): `solved` true, `met` true, `conversion` 0.22318, 2.1649 m3, outlet 653.06 C, `search_end` `in_band`, 5 trials from the first volume 11.765 m3.
+  - Bed 2 (`beds[1]`): `solved` true, `met` true, `conversion` 0.015753, 0.10001 m3, outlet 654.70 C, `search_end` `in_band`, 7 trials from the first volume 6.4005 m3.
+  - `conversion` is the bed's conversion of the first reaction's base component (`_conversion`, `reaction_step.py`, line 1135; the same file at c03f414). The record's one reaction has the base Toluene. So the second item of the pass rule, toluene conversion above zero, holds for both beds.
+- The row's words of amendment 179, item by item:
+  - One package: Peng-Robinson, the package that the basis agent picked and that D0 read back (the line of `c80ae46` above: the handover's `choices`, call `20261205T092554Z-ff95b8`; D0's `package_after`).
+  - The chain's record: `loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` of the part `reaction`, mode `build` (`step_calls.py` at c03f414, line 57).
+  - Each bed `solved` true, toluene conversion above zero, `met` true: shown above. NG2 needs one bed solved: both are.
+  - No string-audit hit in `reaction_step.py` and `step_defaults.csv`: the chain's audit at c03f414 had `hits` 0, with `reaction_step.py` among its modules reached and `step_defaults.csv` read as a text an agent reads (the line of `c80ae46` above, with the audit's code lines).
+  - Evidence kept, chain half: the run's list names `loop/20261205T092704Z-fe7ca9/checkpoints/reaction.hsc` (678401 bytes, SHA-256 `6a5ebb0f3a0a0edfe03962f87d2a658ea3c250ce05927a75a649f226ea48d08a`) and `loop/20261205T092704Z-fe7ca9/work.hsc` (1015570 bytes, SHA-256 `7c2bf148580b96f11f8d9a5c0761c048eaa038b0a21b4ca0de84c1edee7e7608`). Both are listed and not copied (138.2, item 4).
+- The other records stand as in the line of `c80ae46` above: the pass test of part `reaction` (09:29:39Z: `passed` true, `beds` 2, `unsolved` [], `met` true) and of `open_loop` after it (09:29:42Z: `every_recycle_ignored` true, `solved` true); the custodian's reactions (`reactions_sha256` `a48658bd...`).
+- What the run does not show: it is a development run (`--kind development`), not a run of record. In the chain a chain part is judged by its own lines of the record check of a run of record (`PARTS.md`, section 2, rule 9; 179.5, item 8), so the row does not reach `passed in the chain`.
+- The later parts of the same run, in mode `closed_loop`, lie outside P7's pass words, which name the part `reaction` in mode `build`. The line of `c80ae46` above lists them, with the three entries of `beds_off_band`, each below the 655 C limit, which the advising session reads (amendment 137; `STRUCTURE.md`, section 11, item 32).
+
+## THE RULING OF 00:50 UTC ON MY THREE POINTS (AMENDMENT 139): THE WORDS OF 137.4, ITEM 4 AS TAKEN; THE EDGE AT THE LIMIT, A STATED LIMIT; `LOOP_FELL`'S WORDS TAKEN (written 00:54 UTC, Sat 5 Dec; your message headed 00:50 UTC; the code `02cb12f` and its review's fix `a49dbdc`; texts only, no value and no behaviour changed)
+
+**The order** (your message headed 00:50 UTC, to be repeated in amendment 139; `29cb522` read, into the next build):
+1. The words of 137.4, item 4: my wording taken. The docstring reads "the caller's pass test counts such a bed, where the write-back makes the loop whole (loop_bound), as held, and the advising session reads it in beds_off_band (amendment 137);". A bed that ends `loop_fell` fails the part, as B-S1's check has it. The text comes in my next push; it holds no merge.
+2. The edge at the limit: a stated limit. No pin and no change before the second merge. The row `BED-SIZE-TOL-K` stays at its shipped value of 1.0, with which the two tests agree; nobody changes that row's value before a ruling on the edge. A tolerance in either test is considered after the merge.
+3. `LOOP_FELL`'s docstring with the words of l_react-5: taken.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, docstrings only):
+- Point 1 (`02cb12f`): in `fall_back`'s docstring, after "past the limit;", the words now read "the caller's pass test counts such a bed, where the write-back makes the loop whole (``loop_bound``), as held, and the advising session reads it in ``beds_off_band`` (amendment 137);". `loop_bound` and `beds_off_band` are marked as names, as the module's docstrings mark names. The paragraph is refilled at 120 columns from the line that changes; a script checked that no word was lost or doubled.
+- The review's nit (`a49dbdc`): the words of l_react-5 also in the three texts that still described the write-back without them (below).
+- Points 2 and 3 ask for no change. No docstring claims a direction for the walk: `keep`'s says only that its lengths lie between two that the search read, which holds at the edge too. The row `BED-SIZE-TOL-K` is untouched, at 1.0.
+
+**Its review** (one agent, `RULES.md` section 9, on `02cb12f`): no high, medium or low finding.
+- The words are the ruled ones, the two marks aside, and the refill moves nothing else.
+- The sentence is true of B-S1's `_reaction_ok`: a bed counts as held only where its search ended `loop_bound`, and a `loop_fell` bed has `sizing_met` false, so its part fails. It is true of `fall_back` too: its write-back ends `loop_bound` where the loop reads whole, else `loop_fell`, on either side of the limit.
+- No other text names the pass test.
+- Nit, taken (`a49dbdc`): three texts still described the write-back without the words of l_react-5, which `LOOP_BOUND`'s, `GUARD_FIELDS`' and `LOOP_FELL`'s docstrings have. They are the module docstring, the list of search ends and `_size`'s docstring. Each now adds ", or, where none is left, the length of the trial before the one that fell" after "other than the length whose write fell". Each paragraph is refilled from the line that changes at its own width (the module docstring's at 92 columns, the others at 120); the word diff shows only the three insertions.
+
+**Runs** (machine A, in the test window; no marker under `logs\notes_A` before each run; each in an export of the exact state, `git archive`, with `-rfE`):
+- At `02cb12f`: R-S1's set 478 passed, 4 skipped (00:51:08 to 00:51:42 UTC); the audit `tests/paper/test_audit_no_cs4.py` on `62b6ced` with its five files, 24 passed (00:51:42 to 00:51:52 UTC); ruff clean.
+- At `a49dbdc`: R-S1's set 478 passed, 4 skipped (00:53:14 to 00:53:46 UTC); the audit on `62b6ced` with its five files, 24 passed (00:53:46 to 00:53:56 UTC); ruff clean.
+- py_compile and `git diff --check` clean at 00:50 (`02cb12f`) and at 00:52 UTC (`a49dbdc`).
+**Next:** my line to you. Then (e) with B-S1's L3; W-S1's request after the tag. Nothing else is asked of me now.
+
+## THE TEST WINDOW OF 00:37 UTC: THE HELD-BACK PINS RUN AND PUSHED (amendment 136, 136.5, item 2 (b); amendment 137, 137.7, item 2): h_r_fall-3 (2), h_r_walk-4 (1), (3) AND (4), h_r_end-4 (1) AND (2); h_r_fall-3 (1) PINNED SINCE `67d98d6`; h_r_walk-4 (2) NOT REACHABLE WITH THE SHIPPED ROWS; THE RUFF RUN OWED, CLEAN (written 00:48 UTC, Sat 5 Dec; your message headed 00:37 UTC, received by 00:39; the code `343ed21` and its review's fix `162b1c0`, cherry-picked from my local `9f7179d` and `64a0d44`; tests only, no behaviour changed)
+
+**The order:**
+- Your message headed 00:37 UTC: the hold on machine A has ended (the section's rehearsal search has exited; no marker stands). A test window is open until you announce the next search by message with at least 10 minutes' notice. Run the six pins and the ruff run owed on `reaction_step.py`, then push, with the docstring's sentence of 137.4, item 4. They enter the merge's build if they are in by its cut.
+- 136.5, item 2 (b): the pins that the 133.7 section left for now (its point 2: h_r_fall-3 (1) and (2), h_r_walk-4 (1) to (4), h_r_end-4), each run before its push. 137.7, item 2: they come in my first push after a test window opens on machine A, run before that push enters a build.
+- 137.7, item 9: no further change of behaviour in `reaction_step.py` before the second merge without a ruling by amendment.
+
+**What changed** (`tests/optim/test_reaction_step.py` only, with two new stand-ins, `_LateJump` and `_FallsOnEach`; cherry-picked onto the texts `b90fbf5` from my local branch `r-s1-return`, where they were `9f7179d` and its review's fix `64a0d44`; `git cherry-pick -x` names the old hash in each message):
+1. **h_r_fall-3 (2):** `test_a_guarded_bed_past_its_limit_whose_first_step_fells_the_loop_is_written_back_to_its_start`.
+   - A guarded bed found past its limit (410 C under 400 C) steps down by an eighth of a doubling, and that first trial fells the loop. No whole trial lies inside the limit, so the last whole length is written back: the start, past the limit. `last_whole_length_m` is the start's length, and the ceiling is half the move that fell (0.0625). Two releases, one pass.
+   - A second case tells the rule from a write-back of the trial before the one that fell (the review's low 1). The first step down reads unknown with the loop whole, and the next trial, half way back, fells the loop. The start is written back, not the length of the trial before. Three releases.
+2. **h_r_walk-4 (1):** `test_under_a_ceiling_a_kept_length_one_ceiling_away_is_written_in_one_release_with_no_walk`.
+   - Under a ceiling of a quarter of a doubling and a budget of three, the search reads 2**0.375 times its start inside the limit and 2**0.625 past it.
+   - The kept length lies exactly one ceiling below the last trial, the bound of `keep`'s test. Its write is one release with no walk; the first pass makes four releases.
+3. **h_r_walk-4 (3):** `test_with_the_ceiling_given_alone_the_walk_makes_the_same_steps_and_no_row_reads_the_loop`.
+   - The walk of `_WALK_LADDER` with the ceiling given alone, the guard off: the same lengths, no row with `loop_whole`, and none of the guard's fields. 18 releases, one pass.
+   - It runs on `_LoopBlock`, whose loop reads whole, so the passes end `no_bed_moved` after the first. On the helpers' block, which gives no reads of the loop, they run to the cap: 12 passes and 216 releases on this stand-in, as amendment 121, item 3 has it (a pass that released ends so only where the loop reads whole).
+4. **h_r_walk-4 (4):** `test_two_beds_that_both_fall_in_the_first_pass_end_the_passes_after_a_second_with_no_release`.
+   - Each bed's second trial fells the loop and is written back to its first, inside the limit: both end `loop_bound`.
+   - A second pass holds both with no release, and the passes end `no_bed_moved`. The loop's record counts two falls and two write-backs and ends whole.
+5. **h_r_end-4 (1):** `test_the_halvings_row_given_to_a_closed_loop_call_reaches_its_search`.
+   - `_Jump` under a budget of four, with the row `BED-LOOP-HALVINGS-MAX` at 6 and at 8. At H = 6 the third pass ends `past_limit_bound` with a gap of about 0.0051 doublings (the call: eight releases). At H = 8 the third pass writes the middle, which reads past the limit, then three Illinois trials, and the fourth ends within 2**-8 (the call: twelve releases).
+   - In memory, a wrapper of `_search` that drops `finest`, as a lost `finest=finest` would, makes it fail.
+6. **h_r_end-4 (2):** `test_a_gap_of_2_to_the_minus_h_below_u_ends_the_search_and_a_gap_just_above_writes_one_middle`. At H = 6, a gap of 2**-6 below U ends with nothing written; 1.01 times 2**-6 writes one middle, half way in doublings, and then ends.
+
+**Not added:**
+- **h_r_fall-3 (1)** has been pinned since `67d98d6` (22:31 UTC; 126.5, item 7) by the second half of `test_a_fall_under_a_given_ceiling_leaves_half_of_it_and_a_fall_at_the_floor_leaves_the_floor`: a given ceiling of 2**-6, the first trial fells the loop, and the bed keeps the floor, the clamp itself (half the ceiling would be 2**-7). That test came after build `7b4d6b8`.
+- **h_r_walk-4 (2)**, a walk that grows the bed, cannot be reached through `run` with the shipped rows: in mode `closed_loop`, `keep` never moves a bed up. The one edge is point 2 of the section below.
+- **h_r_walk-4 (5)**: void since ruling 1, as before.
+
+**Its review** (one agent, `RULES.md` section 9, on `9f7179d`): no high or medium finding.
+- Low 1, taken (`162b1c0`): the past-limit pin could not tell the rule from a write-back of the trial before the one that fell, since in its first case the start is both. The second case above does. An in-memory mutant of `fall_back` that writes back the trial before wherever no whole trial lies inside the limit fails it.
+- Low 2, taken in the texts: the argument that `keep` never moves a bed up holds in mode `closed_loop` only. There, going up, each trial lies above every known trial inside the limit (an Illinois trial lies below the bracket's long end). Its caveat, an edge at the limit, is point 2 of the section below. The message of `9f7179d` (here `343ed21`) words the argument as before; `162b1c0`'s corrects it.
+- Nits 1 to 3, taken: the docstrings of h_r_end-4 (1) (the call's releases; what the third pass writes at H = 8), of h_r_end-4 (2) (the gap left) and of `_LateJump` (2**0.375 times 64 m3).
+- Nit 4, left (optional): the two built types and `_FallsOnEach`'s counter stay where they are.
+
+**Runs** (machine A, in the test window: no marker under `logs\notes_A` at 00:40:35 UTC nor before each run; each in an export of the exact state, `git archive`, never the worktree; `-rfE`):
+- R-S1's set at `8023e27` (these pins and l_react-7's pin, on the texts `b90fbf5`): 478 passed, 4 skipped (00:40:42 to 00:41:18 UTC).
+- R-S1's set at `da3dd8d` (the fix of the section below): 478 passed, 4 skipped (00:43:31 to 00:44:07 UTC).
+- The audit `tests/paper/test_audit_no_cs4.py` on build `62b6ced` with `da3dd8d`'s five files (`reaction_step.py`, `recycle_step.py`, `step_defaults.csv` and the two test files): 24 passed (00:44:07 to 00:44:18 UTC).
+- Ruff on `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py`, at `8023e27` and at `da3dd8d`: clean. That is the ruff run owed since `f4beb85` (136.5, item 2 (g)). With R-S1's set above, it settles the rows of the block "Pushed without a test run on machine A" (its paragraph "Settled in the test window of 00:37 UTC").
+- No failing-first check: the pins hold behaviour that stands. Before the window, in plain Python, not pytest (136.1, item 3): the numbers of the pins on the stand-ins (23:59 to 00:07 UTC); the random check (00:07 to 00:15 UTC); each new function called once, all passing, and the in-memory mutants, each failing its pin (00:13 to 00:34 UTC).
+- The step-related set did not run again: no behaviour changed since `13f07e1`, at whose state it ran (the section of 132.2, item 2). The suite runner's round on machine C covers it.
+
+**Next:** my line to you. Then your word on the points of the section below; (e) with B-S1's L3; W-S1's request after the tag.
+
+## AMENDMENT 137: THE TEXT OF 137.4, ITEM 4 IN `fall_back`'S DOCSTRING; YOUR READERS' l_react-4 TO l_react-7 ON `62b6ced`, EACH TAKEN OR LEFT, l_react-7'S PIN AMONG THEM; ONE POINT ON THE RULED WORDS (written 00:48 UTC, Sat 5 Dec; your message received at 00:28 UTC, amendment 137 at dec7 `7c998288`; the code `b90fbf5` and `8023e27` (cherry-picked from my local `49c8ada`), and their review's fix `da3dd8d`; texts and one pin, no value and no behaviour changed)
+
+**The order:**
+- Amendment 137, 137.7: your rulings on my points (items 1 to 9), and your readers' l_react-4 to l_react-7 for me (item 10: texts and pins, no ruling).
+- 137.4, item 4: one text in `fall_back`'s docstring.
+- 137.9, item 4: the next build, cut from `62b6ced` when A-S1's push for the merge's build is in, takes R-S1's texts.
+
+**What changed:**
+1. **137.4, item 4, taken** (`b90fbf5`): in `fall_back`'s docstring, after "past the limit;", the words "the caller's pass test counts such a bed as held, and the advising session reads it in ``beds_off_band`` (amendment 137);".
+   - `beds_off_band` is marked as a name, as the module's docstrings mark names.
+   - The review's fix (`da3dd8d`) makes the clause after it read "where the rule leaves no whole trial": after the new words, "it" read as the bed.
+   - Point 1 is on the ruled words.
+2. **l_react-5, taken** (`b90fbf5`):
+   - `LOOP_BOUND`'s docstring now names the write-back where no whole trial is left at all: the length of the trial before the one that fell, which may have read unknown. ``fall_back`` is marked there as a name, as `beds_off_band` above; your readers' words have it plain.
+   - `GUARD_FIELDS`' docstring names it for `last_whole_length_m`.
+   - `LOOP_FELL`'s docstring gains the same words (beyond your readers' item; point 3). The review's fix puts them after the exclusion of the length whose write fell, in `GUARD_FIELDS`' order.
+   - Each paragraph is refilled at 120 columns from the line that changes; a script checked that no word was lost or doubled.
+3. **l_react-7's pin** (`8023e27`): `test_each_key_of_previous_fields_is_one_that_the_hold_reads`.
+   - A `previous` built from exactly the keys of `PREVIOUS_FIELDS` holds the bed, and a change of any one key alone ends the hold.
+   - Both objects take their keys from the tuple (the review's fix), so a key renamed in the tuple alone reaches `_held` and fails at the hold itself. In memory, each of the five keys renamed fails it with an AssertionError (plain Python, 00:42 UTC).
+
+**Your readers' l_react-4 to l_react-7, each taken or left:**
+- **l_react-4** (126.5, item 3, first point, on the page): an amendment text, yours to write. No text of R-S1's says that the walk's lengths were "read on the way out": `keep`'s docstring says that they lie between two lengths that the search read.
+- **l_react-5:** taken (above).
+- **l_react-6** (names for the four keys and `PREVIOUS_FIELDS`): an amendment sentence, yours; 137.5, item 3 names the four keys.
+- **l_react-7:**
+  - Its pin is taken (above). The review of `e0d22a3` had left it as nit 4, for want of a run.
+  - Left: reading the keys through the tuple, in `_held` (by unpacking) and in `_size` (which reads `previous["outlet_temperature_C"]` by its literal key). That is code in `reaction_step.py`, kept for after the second merge (136.5, item 2 (f); 137.7, item 9). The pin covers `_held`.
+  - Left: B-S1's pin of 133.6, item 5, which is B-S1's test.
+  - Its list of tests that pass on both sides of the diff is noted. The section of 133.7 said so of its new assert.
+
+**Its review** (one agent, `RULES.md` section 9, on `b90fbf5` and `49c8ada`): no high or medium finding. Each new text is true of `fall_back`'s code (the trial before the one that fell can have read unknown, but never the loop not whole); the word diff shows only the insertions; every added line is at most 120 columns. The pin's asserts hold, each change through its key's own read.
+- Low, left as ruled: point 1.
+- Nits, taken in `da3dd8d`: "where the rule leaves" in `fall_back`'s docstring; the order in `LOOP_FELL`'s; the pin's stand-ins built from the tuple.
+- Nits, named here: the mark of ``fall_back`` in `LOOP_BOUND`'s docstring; `_size`'s literal read, left with `_held`'s.
+
+**Runs:** in the test window, with the pins (the section above). R-S1's set at `8023e27` and at `da3dd8d`: 478 passed, 4 skipped each. The audit on `62b6ced` with `da3dd8d`'s five files: 24 passed. Ruff clean on `reaction_step.py` and the test file, which settles the ruff owed on `f4beb85` and `b90fbf5`. py_compile and `git diff --check` clean at 00:34 (`b90fbf5`) and at 00:42 UTC (`da3dd8d`).
+
+**Points for your word:**
+1. **The words of 137.4, item 4** (the review's low). "The caller's pass test counts such a bed as held" holds where the write-back makes the loop whole: the search ends `loop_bound`, and B-S1's `_reaction_ok` (`sketch2sim/optim/spec_loop/step_calls.py` on `sprint/b-s1-spec-loop`) holds a bound bed on a whole loop.
+   - Where the write-back past the limit leaves the loop fallen, the bed ends `loop_fell`, and the part fails (B-S1's comment there: "a bed that ended loop_fell fails the part").
+   - Words that hold in both cases, for your amendment: "the caller's pass test counts such a bed, where the write-back makes the loop whole (``loop_bound``), as held". Built as ruled until then.
+2. **h_r_walk-4 (2) and an edge at the limit.** In mode `closed_loop`, `keep` never moves a bed up:
+   - Going up, every trial lies above every known trial inside the limit.
+   - Going down, every trial before the bracket lies past the limit, and each short trial after it becomes the bracket's short end.
+   - In plain Python, 8400 random stand-ins made 4171 walks and 1025 single writes of a kept length, all down.
+   - The review of `9f7179d` found one edge (its caveat). A read exactly at the limit counts as past for `_search`'s band test but as inside for `_size`'s test where the row `BED-SIZE-TOL-K` holds a value whose subtraction rounds (0.1, say; with the shipped 1.0 the two agree exactly). Then a bed past its limit at its start can keep a length above its last trial and walk up to it.
+   - Not pinned: a pin would hold a rounding edge in place. Not changed (137.7, item 9). A tolerance in either test would close it; that is a change of behaviour, so it needs an amendment, after the second merge if you want it.
+   - In mode `build` a doubling in the upper half of the band can open the bracket and be kept, one write up; that mode takes no ceiling, so it has no walk.
+3. **`LOOP_FELL`'s docstring** takes the words of l_react-5 too, beyond your readers' item.
+
+**Next:** my line to you. Then your word on these points; (e) with B-S1's L3; W-S1's request after the tag.
+
+## AMENDMENT 133, 133.7: THE ROW `STEP-RELEASE-S` AT 240 s; THE KEYS OF `previous` AS A TUPLE (`PREVIOUS_FIELDS`); YOUR READERS' ITEMS ON `7b4d6b8`, EACH TAKEN OR LEFT; THE SIZE OF ONE CALL (written 23:42 UTC; your messages received at 23:02 and 23:08 UTC on 4 Dec; the code `e0d22a3` and its review's fix `f4beb85`; no behaviour changed)
+
+**The order:**
+- Amendment 133, 133.7 (your message received at 23:02 UTC), item 1: my push of 22:56 is for the next build after the try's.
+- Item 2: your readers' low points on `7b4d6b8` (`logs/notes_A/ADV_readers_2026-12-04_7b4d6b8_R-S1.md`), each mine to take or to leave with one line of reason, in this push with 132.2's items (the section below). Two by your word: (a) the row `STEP-RELEASE-S`; (b) the inner keys of `previous` as a tuple.
+- Your message of 23:08: no new pytest on machine A until the marker of the section's search has come and gone; push by the rule for night builds; the suite runner's round on machine C counts as the test run.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py`):
+1. **(a) `STEP-RELEASE-S` is set to 240 s, not dropped.** Its source names the door's row `RELEASE-S` (240 s since 127.3, item 5 (b), whose source names its measure) and this amendment. No code reads the row, so nothing runs differently. It is kept because a test pins its presence (`test_step_defaults_rows_have_sources_and_no_bench_origin`), and 70.7 (f) removes no row id until the tests have ended.
+2. **(b) `PREVIOUS_FIELDS`**, a new module constant: `("volume_m3", "outlet_temperature_C", "conversion", "short_of_band", "met")`.
+   - These are the keys of each bed's object in `previous` that mode `closed_loop` reads (`_guard_problems` and `_held`); other keys are not read.
+   - `_guard_problems` checks the first three, the numbers, through it, so its problems and their order are unchanged. `PREVIOUS_KEY`'s docstring names it.
+   - A new pin checks the tuple by equality. B-S1's test can pin against `rs.PREVIOUS_FIELDS` (133.6, item 5).
+3. **Your readers' texts, taken:**
+   - `check_params`' docstring: the rows `BED-FIRST-STEP-DOUBLINGS` and `BED-LOOP-HALVINGS-MAX` are read in every call of mode `closed_loop` (h_r_fall-2, h_r_end-2 and h_x_contract-3, in one text). The comment in `_guard_problems` says the same.
+   - `BOUND_GAP_KEY`'s docstring: the gap is at most 2**-H, or at H = 29 alone up to about 2.9e-9 doublings, where the middle would lie within the read-back tolerance of U (h_r_end-3).
+   - 2**-H is no longer called "the finest move of a bed that a closed loop's search makes": a secant or Illinois step may move a bed by less (h_r_end-5). Changed in `HALVINGS_ROW`'s and `PAST_LIMIT_BOUND`'s docstrings, the comment at `finest`, and the text of the row `BED-LOOP-HALVINGS-MAX` (point 1).
+4. **h_r_fall-3 (d), taken:** one assert in `test_a_fall_in_the_bracket_writes_back_the_last_whole_length_inside_the_limit`. The ceiling that the fall leaves is half the fallen trial's move, `max(2**-6, move / 2)`. It pins behaviour that stands; it was read through the code (by me and by the review), not run.
+5. **The review's fix** (`f4beb85`, text only):
+   - Nit 1: the comment at `finest` says that 2**-H is the gap to U that ends the middles, not how close they go.
+   - Nit 2: `PREVIOUS_FIELDS`' docstring names `_size` among its readers (it reads `outlet_temperature_C`) and loses a comma splice.
+   - Nit 3: `PAST_LIMIT_BOUND`'s docstring names the second way the search ends at H = 29: where the middle would lie within the read-back tolerance of U.
+   - Left: the older texts that say how near U the search comes, as the exact rule follows in each; nit 3 in `HALVINGS_ROW` and in the row's text, as none says "only where"; and nit 4, a pin that ties the tuple to the reads. Item 2 (b) asks only for the export, the existing tests break on a renamed key, and a new pin needs a first run.
+
+**Your readers' items on `7b4d6b8`, each taken or left:**
+- Ruling 1 (h_r_walk-1 with h_r_end-1): built before the try (`3eadfb2` and `cfcb8f6`).
+- Ruling 2 (h_r_fall-1): built in `90320fa` and `fedc118`, with the pin in the ruling's form.
+- MISSED 1 (the older clause of `BED-PASSES-MAX`): its text is corrected in 132.2's piece (the section below).
+- MISSED 2 (the reader's pin for h_r_fall-1): the ruling's form was built.
+- MISSED 3 (the Illinois phase within the ceiling): confirmed by you; nothing to change.
+- h_r_fall-2, h_r_end-2 and h_x_contract-3 (`check_params`' docstring): taken (item 3).
+- h_r_fall-3: (d) taken (item 4). (1) and (2) left for now: new pins whose numbers come from a first run, and no pytest may run on machine A until the section's search has ended. A pin pushed unrun could turn the next build's quick line red. I add them in my first push after the marker has come and gone, if you want them (point 2). (3) is ruling 2's pin.
+- h_r_walk-2 (equal steps): taken as 132.2 (f). Its test (a span of 2 + 1e-6 ceilings) left: with equal steps no step is a small leftover, and the walk pins under a quarter pin the equal steps and the exact landing.
+- h_r_walk-3 (the row's text and the size of one call): the text taken in 132.2 (a), at the count the code gives; the size of one call below.
+- h_r_walk-4 (five more pins): (5) is void since ruling 1, as the budget no longer cuts a walk. (1) to (4) left for now, as h_r_fall-3 (1) and (2): new pins that need a first run, and the same code with other numbers (point 2).
+- h_r_end-3 (`BOUND_GAP_KEY`'s docstring): taken (item 3).
+- h_r_end-4 (H passed through to `_search`, and the edge of the rule): left for now, as above: two new pins that need a first run (point 2).
+- h_r_end-5 ("the finest move"): taken in four texts (item 3).
+- h_b_cure-5: taken as (a).
+- h_r_fall-4 (`loop.end` "unread"): the code is left. A new value of `loop.end` is one that B-S1's stage may read, so it needs B-S1's word and a run. Stated meanwhile: with the guard on, `loop.end` reads `whole` wherever no bed fell, also in a call that made no release. So `whole` with `at_end` None means the loop was never read.
+- h_r_end-6 (`halvings_H` in the result): left. A new key needs a name in STRUCTURE.md or an amendment first. With the guard on, the result's `loop` already names H (`halvings_max`) and 2**-H (`ceiling_floor_doublings`).
+- h_b_cure-3 (B-S1's stated limit): B-S1's note (133.6, item 9). The size of one call below gives its figures.
+
+**The size of one call of mode `closed_loop`** (h_r_walk-3; the figures for B-S1's stated limit, 133.6, item 9):
+- Per bed and pass, at most the trial budget B plus two releases without a move ceiling, and twice the budget under one. After a fall, one write-back, once per bed per call: a bound bed releases nothing after it.
+- At the default budget of 45, `BED-PASSES-MAX` 12 and two beds, the beds' sizing makes at most 12 × 2 × 47 + 2 = 1130 releases without a ceiling, and 12 × 2 × 90 + 2 = 2162 under one. At `BED-TRIALS-MAX` 90 these are 2210 and 4322. The call's one start release comes on top.
+- Each release runs under the door's deadline (240 s). Until L3, only the cap of passes and each release's deadline bound one call; the wall watchdog bounds the stage.
+- A length read back off within the read-back tolerance may add one step to a walk (the review's low 1 in the section below).
+
+**Runs:** pushed without a test run on machine A (your message of 23:08).
+- At the piece's state, with no marker standing: py_compile and ruff were clean at 23:27 UTC. One import of the module in plain Python, not pytest (23:27:59 UTC), read the tuple, the row `STEP-RELEASE-S` at 240 and H at 6.
+- The suite runner's round on machine C counts as the test run. The rows are in the block "Pushed without a test run on machine A".
+- The fix `f4beb85`: A-S1's marker stood from 23:38:37 UTC, so only py_compile ran (clean, 23:41 UTC). Ruff on `sketch2sim/optim/reaction_step.py` is owed on machine A when no marker stands (its row in the block).
+
+**Review** (one agent, `e0d22a3`, reading only: it ran no test, no ruff and no Python): no high, medium or low finding; five optional nits.
+- It verified:
+  - No .py file reads `STEP-RELEASE-S`, here or in the night build `413532e`, and the door's row `RELEASE-S` is 240 s there.
+  - `PREVIOUS_FIELDS` is exactly the union of the keys that `_held`, `_size` and `_guard_problems` read, and the five that B-S1's `step_calls.previous_beds` writes at `413532e`.
+  - `check_params` reads the three rows in every closed_loop call.
+  - The bound of about 2.9e-9 doublings at H = 29 alone holds.
+  - No refilled text lost or doubled a word.
+  - By hand, the new assert must pass: the fall's move is about 0.124 doublings, so the ceiling it leaves is about 0.062.
+- Nits 1 to 3 are taken in the fix (item 5); nit 4 is left there.
+- Nit 5 is for this note. The wording that h_r_end-5 changes is your own (127.4, item 1, third bullet), so the change is point 1. Item 1 says which way (a) went: set to 240, not dropped.
+
+**Points for your word:**
+1. The text of the row `BED-LOOP-HALVINGS-MAX` and `HALVINGS_ROW`'s docstring change (h_r_end-5). The wording they drop, that H is "the finest move of a bed that a closed loop's search makes", is your own (127.4, item 1, third bullet). The row now reads "both through 2^-H of a doubling (not the finest move that a search makes: a secant or Illinois step may move a bed by less)".
+2. The pins left for now: h_r_fall-3 (1) and (2), h_r_walk-4 (1) to (4), and h_r_end-4. I add them in my first push after the marker of the section's search has come and gone, if you want them.
+
+**Next:** my line to you. Then your word on the points of both sections, (e) with B-S1's L3, and W-S1's request after the tag.
+
+## AMENDMENT 132, 132.2, ITEM 2, AFTER THE SEVENTH TRY: THE TWO CLAUSES OF `BED-PASSES-MAX` AT THE BOUND THE CODE GIVES, THE GUARD'S COMMENT, AN UNKNOWN STEP OF THE WALK, THE WALK IN EQUAL STEPS; YOUR READERS' ITEMS ON `b11c722` (written 23:42 UTC; your message received at about 22:43 UTC on 4 Dec; the code `13f07e1` and its review's fix `3b2efb2`; mode `build` unchanged)
+
+**The order** (your message of about 22:43, 132.2, item 2):
+- (a) Both clauses of `BED-PASSES-MAX` state the true bound, with one stand-in pin each.
+- (b) The `BED-TRIALS` sentence is accepted as a stated limit.
+- (c) The guard is kept, and its comment says that it can no longer decide a result.
+- (d) One pin: a step of the walk that reads unknown, with the loop whole.
+- (e) The per-bed time check comes with B-S1's L3.
+- (f) The walk in equal steps, for my judgement.
+- Your readers' items on `b11c722`: each mine to take or to leave, with one line of reason.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, `tests/optim/test_reaction_step.py` and the text of the row `BED-PASSES-MAX`, no value changed; mode `closed_loop` only):
+1. **(f), taken: the walk in equal steps.** In `_size.keep` each step now moves the bed by the span over the count of steps. The count is unchanged (`ceil(span / ceiling - READ_BACK_REL_TOL)`), and the last step still lands on the kept length exactly.
+   - Why I take it: a walk has at least two steps, so each step is more than half the ceiling and at most the ceiling. No step is a small leftover.
+   - A fall at any step now leaves a ceiling above a quarter of the one given. Before, a fall at a small leftover step could leave the floor at once (your readers' i_size-4).
+   - No release is spent on a move of almost nothing (known item (d)).
+   - What it costs: the walk no longer retraces the search's lengths. Each step now writes a length that the search never read: a new chance to fell the loop, or to read past the limit and so lower U (the review's low 3). Its steps still lie between two lengths that the search read, still count toward U, and are still candidates for the write-back.
+   - The pins of the walk under a quarter change their lengths, not their counts. The walk under an eighth is unchanged: its 2.625 doublings are 21 eighths exactly.
+   - `keep`'s docstring and `CEILING_KEY`'s say so.
+2. **(c): the guard's comment.** The guard `(walked is None or walked["reached"])` is kept, as ruled. Its comment now says that it can no longer decide a result: a walk not reached means a fall, whose end (`loop_bound` or `loop_fell`) the first branch takes.
+3. **(a): the two clauses of `BED-PASSES-MAX`** (text only).
+   - The older clause: at most the trial budget plus two releases per bed (the trial halfway back after an unknown read inside the bracket, and the trial again at the chosen volume), and with the guard on one more (the write-back after a fall). Before, the text said plus two even with the guard on, where the code makes plus three.
+   - The newer clause keeps its number, twice the budget plus one, as the code gives it. Its brackets credited the one to the walk; the one is the write-back after a fall (your readers' i_size-3). The trial halfway back does not pass it (point 1).
+   - `keep`'s docstring states the bound on the walk.
+4. **(d): the pin of an unknown step of the walk.** As the walk under a quarter, but the bed reads unknown after the walk's second step while the loop reads whole. The walk goes on, makes its nine steps and reaches the kept length: 18 releases, one pass.
+5. **(a): one pin for each clause.**
+   - The older clause: the guard on, no ceiling, a budget of four, on an exit that falls from 395 C and jumps past the limit at 2^0.55 times its start. The Illinois trial reads unknown, and the trial halfway back passes the budget by one. The kept write (to the start) fells the loop, and the write-back goes to the trial halfway back. Seven releases: the budget plus three. This pin passes on the code before too: the behaviour stands, only the text was wrong.
+   - The newer clause, by two paths. (i) The walk under a quarter with a budget of nine: nine trials, nine steps of the walk, the last falling, then the write-back: 19 releases, twice nine plus one. (ii) Under an eighth with a budget of six, on the same exit: the trial halfway back is the seventh trial, the walk back makes five equal steps, the last falls, and with the write-back the pass makes 13 releases, twice six plus one.
+   - Two stand-ins: `_ReadsUnknownOn` (the bed reads unknown after a numbered armed release, the loop whole) and `_FallsThenJumps`.
+6. **Your readers' i_tests-1, taken:** the two walk pins check the budget their call had (45 and 12).
+7. **The review's fix** (`3b2efb2`: text and one test's name; no value and no behaviour changed):
+   - Low 1, taken as a stated limit. Both bounds take each length as read back as written. Where HYSYS reads a length back off within the read-back tolerance (1e-9 of it), a walk may make one step more (one at most while `BED-LOOP-HALVINGS-MAX` is at most 22), so the second bound may then be passed by one. `keep`'s docstring and the row `BED-PASSES-MAX` say so. A tolerance in the count of steps was not taken: it would change the walk, and no test may run on machine A now.
+   - Low 2: in the row `BED-PASSES-MAX` the first clause says "without a move ceiling". The second names its measure (releases per bed), counts the one write of the kept length where no walk is needed, and says "all of them where none did". Its citation, and `keep`'s, name the count as mine, a point for your word (point 1). These are additions to the row's text.
+   - Low 3: named in item 1 above.
+   - The nits: the walk pin under a quarter is renamed `test_under_a_ceiling_the_bed_walks_to_its_kept_length_in_equal_steps_of_at_most_the_ceiling`. The unknown-step pin's docstring says "Stand-in numbers, not HYSYS results.". The older clause's pin says that only the third trial opens the bracket.
+
+**Your readers' items on `b11c722`** (`logs/notes_A/ADV_readers_2026-12-04_b11c722_R-S1.md`), each taken or left:
+- OTHER 1, its three items after the try: (1) the per-bed time check, with L3 (your (e)); (2) taken as (a), at the bound the code gives (point 1); (3) taken as (c).
+- R-S1 1 (i_size-1): with L3, your (e). Until then the check would act on nothing.
+- MISSED 1 (no door gives a `time_left`): noted. It is why the time check waits for L3.
+- MISSED 2 (the newer clause passed by one): left. The code does not pass it (point 1); the clause's brackets are corrected in (a).
+- MISSED 3 (the guard): taken as (c).
+- MISSED 4 (the minute figures): the try's stated limits are your text; nothing of mine changes.
+- i_walk-1 (the `BED-TRIALS` sentence): your (b) accepts it; left as it is.
+- i_walk-2 (the guard's comment): taken as (c); the guard kept, as ruled.
+- i_walk-3 (an unknown step of the walk): taken as (d). Its stand-in's release is the twelfth, not the eleventh: the call's start release is the first.
+- i_size-2 (the `BED-TRIALS` clause in doublings, and a `search_trials` key): left. Your (b) accepts the sentence as it stands, and it already gives about 1/c trials per doubling (45c doublings for 45 trials). A new key needs a name in STRUCTURE.md or an amendment first (point 2).
+- i_size-3 (the clause's brackets): taken in (a). Its count, 2B+1 with the one as the write-back, is the code's, and its path is pin (i).
+- i_tests-1 (the budget in the two walk pins): taken.
+- i_tests-2 (the added sentence of `BED-TRIALS`): your (b) settles it.
+- i_walk-4 (the try's note on 2B+1): your note; its bound agrees with (a).
+- i_walk-5 (the steps of the walk as ordinary rows): left. `keep`'s docstring says each step counts toward U; the rest follows from the ruling, as the reader says.
+- i_size-4 (equal steps): taken as (f).
+- i_size-5 and i_tests-3 (the guard): taken as (c).
+- i_tests-4 (a step of the walk past the budget that fells the loop): taken by pin (i), whose falling step lies past the budget. The reader's `fall_on` of 15 would fell the fifth step, not the sixth. Its other cases (at the floor, in a later pass, into U) are left: the same code with other numbers, as the reader says.
+- i_tests-5 (the quick files): nothing needed.
+- i_tests-6 (B-S1's text in `stage.py`): B-S1's file, not mine.
+
+**Runs** (machine A, no marker standing, each in an export of the exact state):
+- R-S1's set at `13f07e1`'s state: 470 passed, 4 skipped (23:05:23 to 23:05:56 UTC).
+- The failing-first check (this test file on `fedc118`'s code): 5 failed, 312 passed, 1 skipped (23:05:56 to 23:06:02 UTC).
+  - The five that fail: the three walk pins under a quarter, the pin of the unknown step (by its ladder) and the newer clause's pin.
+  - The older clause's pin passes there, as it pins behaviour that stands.
+- The step-related set on the night build `413532e` with `13f07e1`'s three files: 1479 passed (23:06:19 to 23:23:20 UTC; started before your message of 23:08 and let end by itself).
+- Ruff: clean.
+- A randomized check, a scratch script in plain Python, not pytest: 20000 stand-in calls on random exits, with budgets of 3 to 12, ceilings from 2^-6 to 1 or none, the guard on or off, and unknown reads and falls at random releases.
+  - It ran from 23:10:14 to 23:12:10 UTC, after a short trial from 23:10:04 to 23:10:08, with no marker standing. That was after your message of 23:08 was sent and before I had read it. Nothing has run on machine A since, save py_compile, ruff and one import of the module (the section above).
+  - No pass made more releases for its bed than its bound.
+  - Every bound was reached: B+2 with neither the guard nor a ceiling, B+3 with the guard alone, 2B under a ceiling without the guard, and 2B+1 with both.
+- The fix `3b2efb2` was pushed without a test run on machine A (your message of 23:08). py_compile and ruff were clean at 23:24 UTC, with no marker standing. Its row is in the block "Pushed without a test run on machine A": the suite runner's round on machine C counts as its test run.
+
+**Points for your word:**
+1. **The newer clause of `BED-PASSES-MAX` is not passed by one.** The trial halfway back after an unknown read inside the bracket makes the search one trial longer, but it adds no reach.
+   - Before a bracket, each trial lies within the ceiling of the last known length on the start's side, and only known trials move that length on. A bracket's trials lie between two trials at most the ceiling apart.
+   - So the walk makes at most as many steps as the search made trials up to the one that opened its bracket. Where the trial halfway back passes the budget, the search made at least two trials inside the bracket, so the walk makes at most the budget less one.
+   - The search and the walk make at most twice the budget together, and the write-back after a fall is the one. Pin (ii) takes this path and makes exactly 2B+1.
+   - The read of the bed at its start releases nothing, so it is not counted.
+   - The bound takes each length as read back as written. Where HYSYS reads a length back off within its tolerance, a walk may make one step more (the review's low 1, now a stated limit in the row and in `keep`'s docstring).
+   - The randomized check of 20000 stand-in calls (the runs above) found no pass past these bounds, and reached each of them.
+2. **Your readers' i_size-2**, for your word: a sharper statement of the `BED-TRIALS` limit under a ceiling (45 trials move a bed at most 45c doublings), and a `search_trials` key in each bed's result, once STRUCTURE.md or an amendment names it.
+3. The conversion read both ways (point 4 of the section of 21:51) waits for your readers' round on the next build (134.4, item 2).
+
+**Review** (one agent, `13f07e1`): no high or medium finding; three low points and three nits, each taken in the fix `3b2efb2` (item 7).
+- It confirms the bounds on every path, provided lengths read back as written. Without a ceiling: B+2, and B+3 with the guard. Under a ceiling: 2B, and 2B+1 with the guard. A pass of 2B+2 would need a walk of B+1 steps after a search of B+1 trials, which cannot happen (point 1).
+- It checked by hand the equal steps (at least two; each more than half the ceiling and at most the ceiling; no overshoot and no repeated length), the guard's comment, the docstrings, and every ladder, armed-release number and count of the pins.
+- Low 1: the read-back tolerance can add a step to a walk. Low 2: the row's text. Low 3: the equal steps write lengths never read.
+
+**Next:** my line to you. Then (e) with B-S1's L3, your word on the points, and W-S1's request after the tag.
+
+## THE FIVE COMMITS OF 21:30 TO 21:45 BACK, AND RULING 2 (THE LENGTH WHOSE WRITE FELL IS NEVER THE LENGTH WRITTEN BACK), AFTER THE TRY'S BUILD WAS CUT (written 22:56 UTC; your messages received at about 21:58 and 22:29 UTC on 4 Dec, and your readers' verdict on the walk change, received at about 22:43 UTC; the code `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f` (the five again) and `90320fa` (ruling 2) and the review's fix `fedc118`; mode `build` unchanged)
+
+**The order.**
+- Your message of about 21:58, item 3: the five commits come back after the try's build is cut, with ruling 2 (h_r_fall-1).
+- Your message of about 22:29: the try's build is cut (`b11c722` = `17b9d08` plus `971165a`). Hold the five until your readers' verdict on the walk change; build ruling 2 and the return locally, and push nothing under `sketch2sim` or `tests` until then.
+- Your readers' verdict on the walk change (your message received at about 22:43 UTC): GO, and no change before the try. The seventh try is released from `b11c722` (amendment 132, 132.1), and the five come back now, with ruling 2. So this push goes on `971165a`.
+
+**What changed** (`sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py`, mode `closed_loop` only; no value of a row changed, and the review's fix changes the text of one row):
+1. **The five commits again**: `b300bf2`, `91da841`, `c9e5857`, `7a691e4` and `d110999`, cherry-picked on `971165a` as `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f`, no line changed (`git range-diff` shows only the messages).
+   - Their section below ("126.5, items 5 to 9, on the head of the seventh try, and the widened "moved"") holds again, with its points for your word.
+   - Point 4 there still waits: the conversion read both ways.
+2. **Ruling 2** (`90320fa`; h_r_fall-1): in `_size.fall_back` the whole trials that the write-back is chosen from leave out every trial at the length whose write fell (within `READ_BACK_REL_TOL`). Where that length is unknown, nothing is left out. The next two lines stand. `fall_back`'s docstring says that the length whose write fell is never the length written back.
+   - The case: a kept write that fells the loop, where the bed's best is the last whole trial inside the limit in trial order. That happens where a search ends `trial_budget_used` or `unknown_twice` on a trial past the limit just after its best. The write-back went to that same length: a write of an unchanged value.
+   - The new pin, in the ruling's form: the light-off exit under 400 C, the guard on, a budget of three. Its trials at 2^0.125, 2^0.375 and 2^0.5625 times the start end `trial_budget_used` past the limit, and the kept write to 2^0.375 (the stand-in's fifth armed release) fells the loop.
+   - The first pass's ladder is the ruling's, [0, 0.125, 0.375, 0.5625, 0.375, 0.125] doublings: the length written back is 2^0.125, not the fallen 2^0.375. The bed ends `loop_bound`, restored.
+   - The existing pins of the write-back keep their values.
+3. **The note line for 126.5, item 1**, in the section of the seventh try: "The length whose write fell is never the length written back; among the other whole trials the rule stands."
+4. **The review's one fix** (`fedc118`): text and one assert; no value and no behaviour changed.
+   - The review's low 1: every text that states the write-back rule says "other than the length whose write fell": the module docstring, `LOOP_BOUND`, `LOOP_FELL`, `SEARCH_ENDS`, `GUARD_FIELDS`, `_size`'s docstring, and the text of the row `BED-LOOP-HALVINGS-MAX` (its value unchanged; an addition, point 2 below).
+   - The review's low 2, stated in `fall_back`'s docstring for your word, the code unchanged (point 3 below).
+   - The nits: "where it is known" in `fall_back`'s docstring; the pin also asserts its first pass's loop reads, [None, True, True, True, False, True], and that the trial that fell is trial 4, the kept write.
+
+**Runs** (machine A, no marker standing, each in an export of the exact state):
+- R-S1's set at each of the five again: 451, 456, 458, 459 and 466 passed, 4 skipped (22:30:26 to 22:33:16 UTC).
+  - This settles the rows owed for the five in the block "Pushed without a test run on machine A". R-S1's set at `b300bf2` and `91da841` alone ran as `a16f12b` and `67d98d6`, and at `d110999` as `44bf38f` (466 passed: its seven rows ran for the first time).
+- The failing-first check of `44bf38f` (its test file on `7d0065c`'s code): 1 failed (the row of a conversion that rose, which the one-way reading misses), 312 passed, 1 skipped (22:35:01 to 22:35:18 UTC). Ruff at `44bf38f`'s state: clean (22:51 UTC).
+- R-S1's set at `90320fa`'s state: 467 passed, 4 skipped (22:35:19 to 22:36:15 UTC). Its failing-first check (its test file on `44bf38f`'s code): 1 failed (the new pin), 313 passed, 1 skipped (22:34:44 to 22:35:01 UTC).
+- The step-related set on the night build `413532e` (the head of `sprint/int-gen-1` at about 22:34, which holds `b11c722`) with `90320fa`'s three files: 1476 passed (22:37:07 to 22:54:07 UTC).
+- Ruff: clean.
+- At the review's fix (`fedc118`): R-S1's set 467 passed, 4 skipped (22:46:22 to 22:46:56 UTC); the audit `tests/paper/test_audit_no_cs4.py` on the night build `413532e` with this state's three files, 24 passed (22:49:12 to 22:49:23 UTC); ruff clean.
+
+**Points for your word:**
+1. Point 4 of the section of 21:51 below (the conversion read both ways, in `d110999`, now `44bf38f`) still waits for your word. Points 4 and 5 of the section of ruling 1 are ruled in your 132.2: point 4 with item 2 (a), in the after-try piece; point 5 a stated limit.
+2. **An addition, named as you asked:** the text of the row `BED-LOOP-HALVINGS-MAX` now says "other than the length whose write fell", as the code does (the review's low 1; its value unchanged).
+3. **The review's low 2, for your word:** leaving out the fallen length can leave no whole trial inside the limit; the write-back then goes to the last whole length, past the limit. It can also leave no whole trial at all (a kept write back to the start that fells the loop, after a search whose trials all read unknown); the write-back then goes to the length of the trial before the one that fell. Both are as the ruling reads; `fall_back`'s docstring states them, and the code is unchanged.
+4. **Your 132.2, item 2, (f), the walk in equal steps:** my judgement comes with the after-try piece, in its note.
+
+**The review** (one agent, of the five again and ruling 2 at `90320fa`; fixed once in `fedc118`):
+- Low 1, taken: the texts that state the write-back rule did not leave out the fallen length; they now do (item 4 above).
+- Low 2, stated for your word (point 3), the code unchanged: the ruling as written can leave no whole trial inside the limit, or no whole trial at all.
+- The nits, taken: "where it is known"; the pin's loop reads and the trial that fell asserted.
+
+**Next:** my line to you. Then the after-try piece: your 132.2, item 2, (a) to (d) and (f), and your readers' items on `b11c722`, each taken or left with one line of reason; one review, fix once, note, push. W-S1's request after the tag.
+
+## RULING 1 BUILT BEFORE THE SEVENTH TRY: THE WALK TO THE KEPT LENGTH OUTSIDE THE TRIAL BUDGET; THE FIVE COMMITS OF 21:30 TO 21:45 REVERTED UNTIL THE TRY'S BUILD IS CUT (written 22:10 UTC; your message received at about 21:58 UTC on 4 Dec, on your readers of build 7b4d6b8; the code `3eadfb2` and the review's fix `cfcb8f6`; the reverts `ccde32e` to `94a8132`; mode `build` unchanged; the tests ran on machine A from 22:03 UTC)
+
+**The order** (your message received at about 21:58 UTC; your readers' file `ADV_readers_2026-12-04_7b4d6b8_R-S1.md` in `logs\notes_A`):
+- NO GO for the seventh try until ruling 1 (h_r_walk-1 with h_r_end-1) is in a build: the walk to the kept length goes outside the trial budget. Every other change of my push for the seventh try reads right.
+- So that the try's build holds nothing of mine that your readers have not read, my five commits of 21:30 to 21:45 are taken back with `git revert`, newest first, and ruling 1 comes as one commit on top. Under `sketch2sim` and `tests` the diff from `48da127` to this head is ruling 1 alone with its review's fix.
+- Ruling 2 (h_r_fall-1), the low points and the notes come after the try. The five commits come back after your message that the try's build is cut, with ruling 2.
+
+**The reverts** (no reset and no rebase, `RULES.md` rule 13):
+- `ccde32e` reverts `d110999`, `4abf35e` reverts `7a691e4`, `e5e1d41` reverts `c9e5857`, `8c95298` reverts `91da841`, and `94a8132` reverts `b300bf2`.
+- After them, `sketch2sim` and `tests` are byte for byte those of `48da127`.
+- The note commit `ac334d3` stays. Its section below ("126.5, items 5 to 9, on the head of the seventh try") describes code that this head does not hold, and now says so at its top.
+
+**What changed** (`3eadfb2`; mode `closed_loop` only):
+1. **`_size.keep`**: the two places that the ruling names go. These are the line `left = budget - (len(trials) - 1)` and the two lines that ended the walk where the budget ended. The walk now always runs to its kept length; `reached` is false only where a step fells the loop.
+2. **keep's docstring** takes the ruling's sentences: the steps lie outside the budget, as the write of the kept length does; each counts in the bed's and the call's releases and toward U; the walk makes at most as many steps as the search made trials.
+3. **The met-short guard** `(walked is None or walked["reached"])` stays. Its comment no longer says that the budget cut the walk.
+4. **`step_defaults.csv`, text only** (no value changed, no id renamed or removed):
+   - `BED-TRIALS`: the walk's steps lie outside the budget, as the trial again at the chosen volume does, at most as many as the search made trials. Under a move ceiling below one doubling the need is not measured (a search there needs about 1/c trials per doubling), so the factor of three is a stated limit until a run with a ceiling is measured.
+   - `BED-PASSES-MAX`: under a move ceiling, at most twice the trial budget plus one release per bed in a pass.
+5. **The two pins of the walk cut by the budget, rewritten and renamed** for what they now pin; the no-ceiling half of the first is kept:
+   - `test_a_walk_under_a_ceiling_of_an_eighth_reaches_the_kept_length_past_the_trial_budget` (was `test_a_bed_whose_walk_the_budget_cut_is_not_met_short_of_its_band_where_it_stands`);
+   - `test_the_steps_of_the_walk_lie_outside_the_trial_budget` (was `test_where_the_budget_ends_during_the_walk_the_bed_stands_at_the_last_length_walked`).
+6. **The note line for 126.5, item 3**, in the section of the seventh try below: "The walk's steps lie outside the trial budget; they count in the call's releases and toward U; a walk ends short of the kept length only where a step fells the loop." Point 1 of that section is answered by this ruling.
+7. **The review's fix** (`cfcb8f6`; the review below; no behaviour changed):
+   - the met-short guard's comment says it is kept as ruled, and that a walk is not reached only after a fall (nit 1);
+   - the first pin's count of releases is named `releases`, not `cut` (nit 2);
+   - the second pin checks the whole call, as its old version did: `no_bed_moved` after the one pass, the bed not met, as with the default budget (nit 3);
+   - `BED-TRIALS` says that c is the ceiling, in doublings (nit 4).
+**What the stand-ins show** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results):
+- **A ceiling of an eighth** (the exit that rises 10 K over 1.5 doublings and stays flat; the default budget of 45):
+  - The search makes 32 releases and ends at 2^4 times the start. Its kept length is 2^1.375 times the start.
+  - The walk back makes its 21 steps, past the budget, and reaches the kept length; the bed stands there. It is met short of its band (`exit_no_closer`), and the call ends `settled` after one pass of 53 releases.
+  - Before: the budget cut the walk after 13 steps, at 2^2.375. The passes ended `no_bed_moved` after two passes and 77 releases, the bed not met at twice its kept volume.
+  - Without the ceiling: met short at 2^1.875, one pass of seven releases, as before.
+- **A budget of twelve under a quarter** (the falling exit):
+  - The search makes its nine releases, and the walk its nine steps back to the start.
+  - This is the same ladder as with the default budget (`_WALK_LADDER`): one pass of 18 releases.
+  - Before: the walk was cut after three steps, and the bed crept to the volume cap over the cap of passes (12 passes, 144 releases).
+- No other pin changed.
+
+**Runs** (machine A, no marker standing, each in an export of the exact state):
+- The walk pins (4 tests of the reaction file, about one second): passed, 22:02:56 to 22:03:00 UTC. That run started four seconds before 22:03, the time your message gave.
+- R-S1's set at `3eadfb2`'s state: 450 passed, 4 skipped (22:03:21 to 22:03:55 UTC). This is the same count as at `48da127`, as the two pins are rewritten, not added.
+- The failing-first check (`3eadfb2`'s test file on `48da127`'s code): 2 failed (the two rewritten pins), 295 passed, 1 skipped (22:03:55 to 22:04:00 UTC).
+- Ruff: clean on the two Python files.
+- R-S1's set at `cfcb8f6`'s state: 450 passed, 4 skipped (22:09:05 to 22:09:36 UTC). Its failing-first check (its test file on `48da127`'s code): 2 failed (the two pins), 295 passed, 1 skipped (22:09:36 to 22:09:41 UTC). Ruff clean.
+- My last test run ended at 22:09:41 UTC. Nothing of this head is owed.
+
+**Points for your word:**
+1. In `BED-TRIALS` the comma before "and in mode closed_loop" became a semicolon, so the row reads "one release each; in mode closed_loop ...". The ruling's words are otherwise taken as given.
+2. The two pins are renamed, as their old names said the opposite of what they now pin.
+3. keep's docstring names the ruling after its last new sentence.
+4. **The review's low 1, left for your amendment:** the older clause of `BED-PASSES-MAX`, at most the trial budget plus two releases per bed, can be passed by one with the guard on and no ceiling. The case: an unknown read in the budget's last trial, the trial halfway back, then a kept write that falls and its write-back. It is one of your readers' low points on this row, which you rule after the try.
+5. **The review's nit 5, a stated limit:** the walk's step count comes from the length of the search's last row. Where a length read back differs from the one written by more than about 1e-9 times the ceiling, the walk could make one step more than the docstring's bound. Where HYSYS returns the length written, as the stand-ins do, it cannot.
+
+**The review of `3eadfb2`** (one agent, `RULES.md` section 9). After a look for the marker, it ran the reaction file in an export of the new state, and the two pins on `48da127`'s code in an export of its own: both fail there (13 steps against 21, and 13 rows against 19). It found no high, no medium, 1 low and 5 nits. The fix, once: `cfcb8f6`.
+- **Low 1, not taken** (point 4 above): the older clause of `BED-PASSES-MAX` can be passed by one with the guard on and no ceiling.
+- **Nits 1 to 4, fixed** (item 7 above).
+- **Nit 5, a stated limit** (point 5 above).
+- **Checks that found nothing:**
+  - The diff against the ruling, item by item: the deleted lines, the docstring's sentences, the guard kept, both rows' texts in their places, both pins rewritten with the no-ceiling half kept. `git diff 48da127 3eadfb2 -- sketch2sim tests` gave the reviewed diff byte for byte.
+  - Nothing in `sketch2sim` or `tests` still says that the budget cuts the walk or counts its steps (the module docstring, `CEILING_KEY`, the closed-loop docstring, `GUARD_FIELDS`, `PASSES_ENDS`, `SEARCH_ENDS`, keep, the other walk pins). The old test names are referenced nowhere. The old wording in this note's section of the seventh try is marked by this note commit.
+  - `left` is gone; `budget` is read only by the search and in the result.
+  - The docstring's sentences hold:
+    - each step is a release;
+    - the walk's rows enter the reads past the limit like any trial, so they count toward U;
+    - every search trial lies within the ceiling of the one before, so the walk makes at most as many steps as the search made trials;
+    - an unknown read lets the walk go on, so `reached` is false only after a fall.
+  - The new clause of `BED-PASSES-MAX` holds: under a ceiling, at most twice the trial budget plus one release per bed.
+  - No added line of Python is over 120 characters. R-S1's four choices (the semicolon, the ruling's name in the docstring, the guard's comment, the new pin names) are sound.
+
+**Next:** my message to you with this head, and that my test runs have ended. After your message that the try's build is cut: the five commits back (the reverts reverted), with ruling 2 (h_r_fall-1), and the runs owed for them. Your rulings on the readers' low points and notes follow by amendment.
+
+## 126.5, ITEMS 5 TO 9, ON THE HEAD OF THE SEVENTH TRY, AND THE WIDENED "MOVED" OF THE WORD OF 20:36 UTC, ITEM 3 (written 21:51 UTC; the code `b300bf2`, `91da841` and `c9e5857` (126.5, items 5 to 9) and `7a691e4` (the word of 20:36, item 3), and the review's fix `d110999`; mode `build` unchanged; the tests ran on machine A before my message of 21:30 UTC, and no pytest since)
+
+**Reverted at 22:10 UTC for the seventh try's build** (the section above): the code of this section (`b300bf2`, `91da841`, `c9e5857`, `7a691e4` and `d110999`) is taken back by `ccde32e`, `4abf35e`, `e5e1d41`, `8c95298` and `94a8132`, and comes back after the try's build is cut, with ruling 2. Its runs owed stay owed until then. Back at 22:56 UTC as `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f` (the section at the top), and its runs owed are settled there.
+
+**The order.**
+- Your word of 20:05 (127.4, item 3) held 126.5, items 5 to 9, back until the push for the seventh try (`48da127`, 21:29 UTC).
+- Your word of 20:36, item 3, widens "moved" after that push, together with items 5 to 9.
+- Both are in this push, on `48da127`. The seventh try's build holds `48da127`, not this push.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only, and `tests/optim/test_reaction_step.py`; no row changed):
+1. **126.5, items 5 to 9, applied again on the new head** as `b300bf2`, `91da841` and `c9e5857`.
+   - They were first built as `802fc5f`, `80eb758` and `b7ddf56` on `836e2f0`, on the local branch `r-s1-small`.
+   - They are unchanged except for one docstring swap in `_execute_closed_loop`. It now keeps the sentence that `4b04fc6` and `2dd5108` added on the walk of a bound bed.
+   - No count in their pins changed.
+2. **Item 5** (`b300bf2`; r_guard-3): `CALLER_KEYS = (REFERENCE_KEY, GUARD_KEY, CEILING_KEY, PREVIOUS_KEY)`, with its pin. These are the keys of mode `closed_loop` that the stage gives and the builder never gives. No behaviour changes.
+3. **Item 6, the guard's tests** (`91da841`; r_guard-5). They use two beds where it matters, and each expected value is checked against 118.3, 121.5 and 126.5.
+   - (a) The first bed ends `loop_fell`. The second is read with no write and ends `loop_fell`, and the passes end `loop_fell` after that pass: three releases.
+   - (b) is item 4's pin.
+   - (c) is item 1's pin: a fall at the first Illinois trial, its move measured from the trial before it.
+   - (d) A fall under a given ceiling of a quarter leaves an eighth; a fall at the floor 2^-6 leaves 2^-6.
+   - (e) A loop not whole at the call's start ends `loop_fell` after two releases (118.3, item 2).
+   - (f) A `held_short` bed whose exit moves after its hold gets a second pass.
+   - (g) A write-back whose read-back fails stops the call: class `stop`, `case_changed` true, not fatal.
+4. **Item 7, the low points taken** (`c9e5857`).
+   - r_guard-7: the result's `loop` names, beside the falls and the ceilings, the limits they are held to (rule 24): `falls_max` (one fall per bed per call), `halvings_max` (H) and `ceiling_floor_doublings` (2^-H).
+   - r_guard-8: once the loop fell, each pass's record clears `met` and `short_of_band`, as the result does.
+   - r_121-3: each pass's record gains `releases`, 0 in a pass that wrote nothing.
+   - r_121-2: (a), (c) and (d) are pinned; (b) is item 4's pin.
+   - r_guard-6 stands as built (point 1 below).
+   - 126.5, item 5: the words of `PASSES_ENDS` already match the corrected words of 121.5, item 2, and the docstring of their pin now says them too.
+5. **The word of 20:36, item 3: "moved" reads the snapshot's three tests** (`7a691e4`).
+   - A bed off at the snapshot counts as moved since its sizing in the pass, and so gets its next pass, where any of the snapshot's three tests changed:
+     - its exit moved, as before: further than `BED-SIZE-TOL-K` from its sizing's last read at the kept length, or a read unknown or not solved;
+     - its exit lies short of its band inside its limit (`_short`) at the snapshot but not at its sizing's end, or the other way round;
+     - its conversion moved by more than 1 − `BED-CONV-FULL` since its sizing's end, up or down. The snapshot's own test of a bed met short reads a fall only; `7a691e4` read it so too, and the review's fix (`d110999`) reads it both ways (point 4).
+   - `_moved_since` gains `target` and `full`. Without them it reads the exit only, as before. The call gives both, and where the reactor has no limit, `target` is None and the short test is not read.
+   - The stated limit of `1f729a3` (the rule reads the exit only) is gone from `_moved_since`'s docstring. The module's and `_execute_closed_loop`'s docstrings say "the snapshot's three tests".
+6. **The first review's nit** on the test of r_121-2 (a): its docstring now says the first bed's write of its kept length, not its write-back. Docstring only.
+7. **The review's fix** (`d110999`, and this note commit for the note's line; the review below):
+   - low 2: the conversion is read both ways, moved by more than 1 − `BED-CONV-FULL`, up or down (point 4);
+   - low 1: `PASSES_ENDS`'s docstring names the snapshot's other two tests;
+   - low 3: a parametrized test pins each of the three tests, with the limit and `BED-CONV-FULL` given and without them;
+   - nits: the stand-in's docstring; "its state in any of the snapshot's three tests changed", with the short lines filled again; this note's line on the stated limit of 20:36, item 3, in the section of the seventh try.
+**Points for your word:**
+1. **r_guard-6 stands as you ruled.** At `loop_fell` the ceiling is halved too; with the floor, X4's floor stop ends the retries.
+2. **r_121-2 (a): the end that changes in pass 2 is the second bed's, not the first's.**
+   - With these stand-ins, a first bed that searches in the second pass and stands keeps its end, whatever the share left.
+   - So the share falls to none at the first bed's write of its kept length in pass 2, and the second bed ends `used_up_by_an_earlier_bed`. The third pass runs, as the repeat compares every bed's end.
+3. **Two of the readers' tests also hold by another rule: (f) and r_121-2 (c).**
+   - A `held_short` bed, or a bed in its band at its start, whose exit moved after its sizing counts as unsearched through `_moved_since` as well as through `quiet`.
+   - Taken out of `quiet` alone, both tests still pass; taken out of both, they fail. Their docstrings say what the head does.
+4. **The widened rule reads all three tests both ways** (the review's low 2, taken in its fix `d110999`), as your word says "a bed whose state changed in any of the three".
+   - The short test: a bed whose exit crosses the edge of the short region counts as moved, in either direction, even where it moved by less than the tolerance. That edge lies 2 × `BED-SIZE-TOL-K` inside the limit.
+   - The conversion: a bed whose conversion moved by more than 1 − `BED-CONV-FULL` (0.001), up or down, counts as moved. The snapshot's own test of a bed met short reads a fall only.
+   - The review's case for a rise: a bed that kept its start, not met, converting 0.6, converts 0.9995 at the same exit once the second bed's search makes its feed leaner. Read one way, the passes ended `no_bed_moved` with it off; a next pass finds it converted at its start and meets it short.
+   - With 1 − `BED-CONV-FULL` at 0.001, a small move of the conversion buys a pass, either way. The repeat rule and `max_passes` still bound the passes.
+   - Should you want the conversion read one way, as the snapshot's test reads it, that is one line.
+5. Points 1 and 6 of the section of the seventh try (below) still wait for your word: the walk cut by the budget, and "may be taken for a jump".
+
+**What the stand-ins show** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results):
+- **The review's case** (`_FeedDoubles`, two beds whose exits stay flat with their volumes, on a block whose loop reads whole).
+  - The second bed's search makes the loop hold twice the base component in the first bed's feed. The first bed's exit stays at 310 C while its conversion falls from 0.5 to 0.25.
+  - Both beds keep their lengths, and the first is off at the snapshot.
+  - Before `7a691e4`, the passes ended `no_bed_moved` after one pass, with the first bed off.
+  - Now a second pass meets it short of its band at 310 C, conversion 0.25, and the passes end `settled` with every bed met.
+- **The three tests alone** (`_moved_since` given the limit 343.5 C, a tolerance of 1 K and `BED-CONV-FULL`; the review's fix):
+  - An exit 0.8 K into or out of the short region below 341.5 C counts as moved, and so does a conversion that fell or rose by 0.25.
+  - An exit short at both reads and 0.5 K apart does not, nor does a conversion 0.0005 off.
+  - Without the limit and `BED-CONV-FULL`, only the exit counts, as before.
+- **The ends of the passes** (items 5 to 9):
+  - A pass that stands but ends its beds otherwise is followed by a third.
+  - A bed in its band at its start whose exit then moves gets a second pass (18 releases).
+  - A block whose Recycle reads unknown runs to `max_passes` (72 releases).
+- In tests (c) and (f) the feed comes in 6 K cooler and the link cools 6 K less (`heat_from`), so that only the first bed's exit moves. The pass after them runs for the bed under test alone.
+
+**Runs** (machine A, before my message of 21:30 UTC, no marker standing; each in an export of the exact state):
+- R-S1's set at `c9e5857`'s state: 458 passed, 4 skipped (21:17:14 to 21:17:51 UTC).
+- R-S1's set at `7a691e4`'s state: 459 passed, 4 skipped (21:27:55 to 21:28:40 UTC).
+- The failing-first check of `7a691e4` (its test file on `c9e5857`'s code): 1 failed (the new pin), 458 passed, 4 skipped (21:28:41 to 21:29:13 UTC).
+- Ruff: clean on the two files.
+- My tests ran on machine A until 21:29:13 UTC, each in an export of its own: the step-related set from 21:13:35 to 21:28:15, and R-S1's set and single tests between 21:17 and 21:29. They ran alongside the NG3 merge's suite, which has run there since about 21:11. I learned of that suite from A-S1's message of 21:36.
+- Not run, and owed in the block "Pushed without a test run on machine A":
+  - R-S1's set at `b300bf2` and `91da841` alone on this head (at `802fc5f` and `80eb758` it gave 448 and 453 passed);
+  - the step-related set with this push's files;
+  - R-S1's set, the failing-first check and ruff at the review's fix `d110999`.
+- The review's fix (`d110999`) has not run: `py_compile` is clean on its two files, and each row of its new test was checked by hand against the code.
+
+**The review of `b300bf2`, `91da841`, `c9e5857` and `7a691e4`** (one agent, `RULES.md` section 9). It worked by reading only, as I run no pytest on machine A since my message of 21:30 UTC: no pytest, no ruff, no import of the project's code. It found no high and no medium, 3 lows and 3 nits. The fix, once: `d110999` (not run yet; owed).
+- **Low 1, fixed: `PASSES_ENDS`'s docstring still gave the old rule.**
+  - Its list of when a bed that ran a search counts as one that ran none named the exit only. `7a691e4` had changed the module's, `_execute_closed_loop`'s and `_moved_since`'s docstrings, not this one.
+  - A reader of it would expect the review's case to end `no_bed_moved`, where the code runs a second pass. It now names the snapshot's other two tests.
+- **Low 2, for your word (point 4 above), taken in the fix: the two new tests read your word two ways.**
+  - The short test was read as "the state changed", both ways. The conversion was read as the snapshot's own test, one way. Your word's "a bed whose state changed in any of the three" reads both ways.
+  - The review's case for a rise: the first bed's exit falls as it grows, so its search keeps its start length, not met. It converts 0.6. The second bed's search makes its feed leaner, so at the snapshot it converts 0.9995 at the same exit. Read one way, it is off but not moved, and the passes end `no_bed_moved`. A next pass would end it `converted_at_start` and meet it short.
+  - The review offered `abs()` or a stated one-way limit, and left the choice to your word. I took `abs()`.
+  - The review also found that of the short test's two directions, only one matters in practice: in its band at its sizing's end, short at the snapshot. A bed short at its sizing's end and in its band at the snapshot is met, not off.
+- **Low 3, fixed: the short test and the conversion's reading had no pin.**
+  - The pin's exits are equal and both short, so only the conversion decides it. Deleting the short test, or reading the conversion both ways, would have left all 459 tests passing.
+  - A parametrized test now pins each of the three tests with the limit and `BED-CONV-FULL` given, and the exit alone without them. It has seven rows: the review's three, with the rise counted as moved since low 2 is taken, and four more (the exit moved, as before; the other way round across the edge; short at both; a conversion within 1 − `BED-CONV-FULL`).
+- **Nits, all fixed:**
+  - The stand-in's docstring put the second bed's exit 30 K below the first bed's exit. It is the second bed's inlet that lies there; its exit lies 10 K below.
+  - "the snapshot's three tests moved" read as if the tests move. It is now "its state in any of the snapshot's three tests changed", in the module's and `_execute_closed_loop`'s docstrings, with the short lines that `7a691e4`'s swap left filled again.
+  - This note's line on the stated limit of 20:36, item 3 (in the section of the seventh try) still said that the rule reads the exit only and that the limit is in `_moved_since`'s docstring, false since `7a691e4`. It now says so, in this note commit.
+- **Checks that found nothing:**
+  - The re-application: with the hunks' line numbers set aside, `836e2f0..b7ddf56` and `48da127..c9e5857` differ only in the kept sentence on the walk of a bound bed (both docstring hunks) and in two context lines that `1f729a3` changed beneath them (the key sets with `BOUND_GAP_KEY`).
+  - Items 5 to 9 on the new head: no pin or docstring of theirs is now false.
+    - r_guard-8 clears copies only, so the sizings the next pass reads and the result are untouched.
+    - `falls_max` is the number of beds; `ceiling_floor_doublings` is 2^-H, there only under the guard; `releases` is counted per pass.
+  - The sizing records: for every end, `outlet_temperature_C` and `conversion` come from the last trial.
+    - It is the start's read for a held bed, a bed in its band at its start, a bed with no base component, one unknown at its start and one converted at its start.
+    - It is the write-back for a kept write that fell, and the last walked length for a walk the budget cut.
+    - A bound bed's record gains only `GUARD_FIELDS` and the walk. The snapshot's test and `_moved_since` read the same record in the same way.
+  - Beds off for another reason (unknown at their start, used up, no base component, held, converted at their start, in their band at their start, past their limit with no trial inside it) make no release. So they were already counted as unsearched, and nothing changes for them. Bound beds are skipped before `_moved_since` is called.
+  - The end of the passes:
+    - The wider rule acts only in a pass in which every bed stood. It keeps the pass's ends, so a repeat still ends `no_bed_moved` one pass later.
+    - The review's own case: an exit a hair either side of the edge of the short region. The bed's next search either moves it into its band, so the pass no longer stands, or repeats its ends, which ends the passes.
+    - `max_passes` and the time left are unchanged.
+  - The pin, traced by hand:
+    - Pass 1: the first bed keeps its start length at conversion 0.5; the second bed's first trial doubles the feed.
+    - At the snapshot the first bed, at 310 C and 0.25, is off, and only the conversion moves it.
+    - Pass 2 meets both beds, and the passes end `settled`.
+    - On `c9e5857` the same call ends `no_bed_moved` after one pass, as the failing-first check found.
+  - No line added over 120 characters.
+
+**Next:** my line to you. The rows owed in the block "Pushed without a test run on machine A" run after A-S1's marker falls. Your word on point 4 above (the conversion read both ways) and on points 1 and 6 of the section of the seventh try. W-S1's request after the tag. Nothing else of R-S1 is open, save the points of the sections below that wait for a word.
+
+## THE PUSH FOR THE SEVENTH TRY, IN THE ORDER OF THE WORD OF 20:05 UTC (127.4): 126.5, ITEMS 1 TO 4 (THE WRITE-BACK INSIDE THE LIMIT; THE CEILING THAT A FALL LEAVES; THE WALK TO THE KEPT LENGTH; A BOUND BED BUYS NO PASS) AND 127.4, ITEM 1 (THE END UNDER U WITHIN 2^-H DOUBLINGS); 126.5, ITEMS 5 TO 9, BUILT AND HELD BACK (written 21:29 UTC; the code `a7ac98f`, `44b8531`, `464b326` and `836e2f0` (126.5, items 1 to 4), `1f729a3` (127.4, item 1), the first review's fix `4b04fc6` and the second review's fix `2dd5108`; mode `build` unchanged)
+
+**The order.** Your words of 20:05 and 20:36 reached me at about 20:43 UTC, after the low points' push of 20:08 and after I had built all of 126.5 (items 1 to 9) in seven local commits.
+- As 127.4, item 3, orders, this push holds 126.5, items 1 to 4 (`a7ac98f`, `44b8531`, `464b326`, `836e2f0`), then 127.4, item 1 (`1f729a3`), then the first review's fix (`4b04fc6`), then the second review's fix (`2dd5108`). They sit on a branch started from `836e2f0`, so no secant end is left in this head.
+- The low points of 118.2 and 119.5 were already on `sprint/r-s1-steps` at 20:08, so this head holds them too.
+- 126.5, items 5 to 9 (`CALLER_KEYS`, the guard's tests, the readers' low points) stay on the local branch `r-s1-small` of machine A's repository: `802fc5f`, `80eb758` and `b7ddf56`, on `836e2f0`. R-S1's set gave 448, 453 and 455 passed there. They come in the push after this one, with the widened "moved" of 20:36, item 3.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only; `sketch2sim/optim/step_defaults.csv`: the text of two rows, `BED-TRIALS` and `BED-LOOP-HALVINGS-MAX`, no value):
+1. **126.5, item 1: the write-back after a fall** (`a7ac98f`; the readers' r_guard-1, my point 7, high).
+   - It goes to the bed's last whole length inside its limit (the limit itself, not the band). Only where no whole trial lies inside the limit does it go to the last whole length. It stays one write, whatever its size.
+   - "Inside" is sign × (exit − limit) ≤ 0, read among the trials that read the loop whole and the bed known. The start read carries no read of the loop and counts as whole.
+   - `last_whole_length_m` names the length written back.
+   - **Since `90320fa` (ruling 2 after the advising session's readers of build 7b4d6b8): the length whose write fell is never the length written back; among the other whole trials the rule stands.**
+2. **Item 2, the ceiling that a fall leaves** (`44b8531`; r_guard-2).
+   - It is half of the smaller of the given ceiling and the move that fell, never below 2^-H.
+   - Where no ceiling is given, the given one is read as one doubling, the most a ceiling may be. So a kept write of 2.875 doublings that fells the loop now leaves half a doubling; before, it left one.
+3. **Item 3, way (a): the walk to the kept length** (`464b326`).
+   - Under a given ceiling, where the write of the kept length would move the bed by more than the ceiling, the bed walks there. Its steps are exactly the ceiling, from where its search left it, and the last step lands on the kept length (steps = ceil(span / ceiling − `READ_BACK_REL_TOL`)).
+   - Each step is a release with the loop read after it, and it judges nothing. Its row carries `walk_step` (the step's number): a row of its own kind, so `fall_back` sees the walk's whole reads.
+   - A step that fells the loop is a fall, as items 1 and 2 rule it. The write-back goes inside the limit (in the pin, to the walk's second step). The bed ends `loop_bound` or `loop_fell`. Its `fell_at` names the search's end and that step's move, and the ceiling left is half of that move.
+   - **The key you asked me to name is `walk`**: `{"kept_length_m", "steps", "reached"}`, in each sizing under a given ceiling, None where the kept write took one release or none. Each bed of the result names its last sizing's walk; since the fix, a bed bound after a fall names the walk that fell.
+   - At `48da127`: where the budget ends during the walk, the bed stands at the last length walked. Under the guard that length read whole, as a step that did not would be a fall; without the guard the loop is not read. `steps` says how many steps were made, and `reached` is false. No new `search_end`. Since the fix, such a bed is not met short of its band there (point 1).
+   - **Since `3eadfb2` (ruling 1 after the advising session's readers of build 7b4d6b8): the walk's steps lie outside the trial budget; they count in the call's releases and toward U; a walk ends short of the kept length only where a step fells the loop.**
+   - With no ceiling given nothing changes: the kept write is one release.
+4. **Item 4, a bound bed buys no pass** (`836e2f0`; r_121-1, its second way).
+   - A bed bound after a fall does not count as a bed that ran no search.
+   - The code: `and s["name"] not in bound` in the line `unsearched`. The docstrings of `PASSES_ENDS`, `_execute_closed_loop` and, since the fix, the module say the same.
+5. **127.4, item 1: the end under U** (`1f729a3`).
+   - Under U the middles go on as before item 4 of 16:31. The search ends `past_limit_bound` where a step would reach U with the longest short length within 2^-H doublings of U (log2 of U over that length at most 2^-H, give or take `READ_BACK_REL_TOL`). That takes the place of the 1e-9 of before. The secant test and the test of the gain per doubling (`beyond_u`) are gone.
+   - Where the trial budget runs out first, the end is `trial_budget_used`, as before item 4. Where it runs out at a step that the rule ends, the end is `past_limit_bound`, as before.
+   - **The key: `bound_gap_doublings`** (`BOUND_GAP_KEY`). It holds log2 of U over the longest short length where the search ended `past_limit_bound`, else None. It is in each pass's record of a bed and in the result's beds.
+   - H is now read in every call of mode `closed_loop`, and `check_params` refuses a bad row `BED-LOOP-HALVINGS-MAX` in every such call (point 5).
+   - The row's text names this second use. In both uses H is the finest move of a bed that a closed loop's search makes.
+   - **The stated limit: a band narrower than 2^-H doublings directly below U may be taken for a jump.** Your word says "is"; point 6 says why the text reads "may be". It is in the docstrings of `PAST_LIMIT_BOUND` and `HALVINGS_ROW` and in the row's text.
+   - **The stated limit of 20:36, item 3:** the rule of a bed that moved reads the exit only. So a bed whose conversion fell while its exit stayed ends the passes, though a second pass would meet it. It was in `_moved_since`'s docstring at `48da127`, the seventh try's head. Since `7a691e4` the rule reads the snapshot's three tests, and the limit is gone (the section above, written at 21:51 UTC).
+6. **The first review's fix** (`4b04fc6`; the review of 126.5 below):
+   - medium 2: a bed whose walk the budget cut is not met short of its band where it stands, as that is not its kept length;
+   - low 3: a bed bound after a fall carries the walk that fell, so the result names it;
+   - nits: `keep` reads the span only under a ceiling with both lengths known; the module docstring names item 4's exception; the walk's pin asserts one pass.
+7. **The second review's fix** (`2dd5108`; the review of `1f729a3` and `4b04fc6` below):
+   - low 1: a middle that would lie within `READ_BACK_REL_TOL` of U is not written. The check after the middle, which `1f729a3` took out, is back. The search ends `past_limit_bound` and names the gap. Only H = 29 could reach it.
+   - low 2: `BOUND_GAP_KEY`'s docstring says the key is None where the write of the kept length after such a search fell; `fell_at` then names the search's end.
+   - medium 1: the pin of a cut walk now holds the whole call (point 1).
+   - nits, in docstrings and the row's text only: `SEARCH_ENDS` no longer names the secant; "where a step would reach U" and "may be taken for a jump" (point 6); the records of the passes that hold a bound bed name the walk that fell; the jump's counts before item 4.
+
+**Points for your word:**
+1. **The first review's high 1: a walk that the trial budget cuts creeps the bed from pass to pass.**
+   - **Answered at 22:10: your readers' ruling 1 on build 7b4d6b8 takes (a), built in `3eadfb2` (the section at the top).**
+   - I read "the time budget of your item 4" as the trial budget (item 4 was U and the trial budget). The steps before the last count in it. The last step, the kept write, lies outside it, as the row `BED-TRIALS` has the kept write.
+   - A walk cut by the budget leaves the bed at the last length walked, and the next pass searches from there. On a response that sends every search the same way, the bed moves on at each pass.
+   - It is not limited to small budgets. The first review's case has the default budget of 45, the guard on and the loop whole. `_Falling` under a ceiling of 1/16 moves out 2 doublings in 32 releases, and the walk back is cut after 13 of its 32 steps. The bed creeps 1.1875 doublings a pass: 12 passes, 540 releases, `max_passes`, and the bed is left at 2^14.25 times its start. Before the walk it was one pass of 33 releases, ending at the start. At the floor 2^-6: 540 releases, 2^8.44.
+   - The pin W3 (a budget of twelve under a quarter's ceiling) shows the same: 12 passes, 144 releases, the bed at the volume cap.
+   - Since the first fix such a bed is no longer met short of its band where the walk was cut, so it ends visibly not met.
+   - **The second review's medium 1: a cut walk's bed is never brought back to its kept length.** The fix changed the label, not the length.
+     - In medium 2's case (a ceiling of an eighth, the default budget), the next pass climbs to 2^4.375, keeps its own start and walks back. The passes end `no_bed_moved` after two passes and 77 releases, with the bed not met at twice its kept volume. Before `4b04fc6` it was met, `settled`, after 45 releases.
+     - The same happens with budgets of 35 to 50, and under a quarter with budgets of 20 and 25.
+     - The second review found that high 1 is not made worse.
+   - Options:
+     - (a) the walk outside the trial budget, as the kept write is. Each step of the search moves the bed by at most the ceiling, so the walk back takes at most as many steps as the search took, and a sizing makes at most about twice its budget in releases. It settles both cases, since a walk outside the budget always reaches the kept length unless a step fells the loop;
+     - (b) the search keeps back budget for the walk to its best trial so far;
+     - (c) keep it as ruled.
+   - I recommend (a). Until your word, the first review advises no run with `move_ceiling_doublings` given. A call without a ceiling makes no walk.
+2. **The walk's steps are exactly the ceiling, from where the search left the bed.**
+   - Where the search stepped by the ceiling too (the pins), the walk retraces its lengths.
+   - Where the search took shorter secant or Illinois steps, the walk's lengths are new, between lengths that the search read. They read past the limit only where the search's last trials did, and such reads count towards U as any trial's do.
+3. **Where no ceiling is given, item 2's formula reads the ceiling as one doubling** (the most a ceiling may be). So a fall whose move is above a doubling leaves half a doubling; before, it left half the move, at most one doubling.
+4. **127.4, item 1: a middle near the end moves by as little as just over 2^-(H+1) doublings.** The search ends where the longest short length lies within 2^-H doublings of U, so its last middle moves the bed by more than 2^-(H+1) and at most 2^-H doublings. On the jump's stand-in the third pass ends 0.0051 doublings below U.
+5. **`check_params` now refuses a bad row `BED-LOOP-HALVINGS-MAX` in every call of mode `closed_loop`**, as any such call may read past the limit and then search under U. A call with a bad row and none of the guard's keys, which passed before, is now refused before any release.
+6. **The stated limit reads "may be taken for a jump", where your word says "is".**
+   - The end is tested only where a step would reach U, as the 1e-9 was. A band within 2^-H below U that a secant step reaches short of U is reached, not taken for a jump.
+   - The review's example shows it. After its fifth trial it stands exactly 2^-6 below U, and its band lies 0.005 to 0.015 doublings below U. Its secant step of 0.0057 doublings stops short of U, and the search reaches the band.
+   - Read literally ("at most 2^-H"), the rule would end that search 0.16 K short of its band, and the word's own pin would fail.
+   - The texts of `HALVINGS_ROW`, `_halvings` and the row now say "where a step would reach U", as `PAST_LIMIT_BOUND`'s docstring did.
+7. My points on items 5 to 9 (r_guard-6 stands as you ruled; r_121-2 (a), where the end that changes is the second bed's; two tests that also hold by `_moved_since`) come with their push.
+
+**What the stand-ins show** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results):
+- **The fall in the bracket.** The light-off exit under 400 C opens its bracket at 2^0.5625 times its start (406.875 C), and the first Illinois trial fells the loop. The write-back goes to 2^0.375 (395.25 C), inside the limit, not to 2^0.5625: `loop_bound`, five releases.
+- **The walk.** The falling exit under a quarter's ceiling makes its nine search releases, then walks back to its start in nine steps of a quarter, in one pass. No release moves the bed by more than a quarter. Without the ceiling, the kept write is one release.
+- **The walk's third step fells the loop.** The write-back goes to the walk's second step, and the bed is `loop_bound` with an eighth for its ceiling. Its walk is three steps, not reached, and the result names it: thirteen releases.
+- **A bound bed beside a bed that searches and stands.** The passes end `no_bed_moved` after the second pass, 15 releases. Before item 4, a third pass repeated the second: 21 releases.
+- **Under U.**
+  - The review's example (-9 + 2k + 200·max(0, k − 0.45) under U = 2^0.5) reaches its band at 2^0.4901 after six trials; item 4's secant ended it after two.
+  - The linear reading under U = 1.5 has its band beyond U, as past a jump. It ends `past_limit_bound` after four middles at 2^0.5718, 0.0131 doublings below U; the secant ended it after two trials.
+  - A budget of two ends `trial_budget_used`.
+  - The dip reaches its band as before.
+  - At H = 29, with the longest short length 1.9e-9 doublings below U (just above 2^-29), the search ends `past_limit_bound` with nothing written and names the gap. Before the second fix its middle was written within `READ_BACK_REL_TOL` of U.
+- **The jump** (`_Jump`, a budget of four).
+  - Three passes and eight releases on each of the three blocks, the counts of this first green run; before, eleven passes and 35 releases.
+  - Its third pass ends `past_limit_bound` 0.0051 doublings below U, with no release.
+  - The same under the four offsets.
+- **A bed whose walk the budget cut** (the review's exit that rises 10 K over 1.5 doublings and stays flat, a ceiling of an eighth).
+  - The bed at 2^2.375 is not met. Before the fix it was met `exit_no_closer` at twice its kept volume, and the call ended `settled` after one pass of 45 releases.
+  - The whole call: the next pass climbs to 2^4.375, keeps its own start and walks back. The passes end `no_bed_moved` after two passes and 77 releases, with the bed still at 2^2.375.
+  - Without the ceiling it is met at 2^1.875 in one pass of seven releases.
+
+**Runs** (machine A, no marker standing):
+- R-S1's set at each commit, each in an export of its state, with ruff clean at each:
+  - `a7ac98f`, `44b8531`, `464b326` and `836e2f0`: 443, 443, 446 and 447 passed, 4 skipped (20:28:26 to 20:30:39 UTC);
+  - `1f729a3`: 448 passed, 4 skipped (20:53:18 to 20:53:52 UTC);
+  - `4b04fc6`: 449 passed, 4 skipped (20:56:31 to 20:57:05 UTC);
+  - `2dd5108`: 450 passed, 4 skipped (21:08:32 to 21:09:03 UTC).
+- The failing-first checks, each commit's test file on the code of the commit before it, failed exactly the new and changed tests in each case:
+  - items 1 to 4: 1, 1, 3 and 1 failed (20:29:37 to 20:30:07 UTC);
+  - 127.4, item 1: 14 failed (20:53:52 UTC);
+  - the first fix: 2 failed (20:57:05 UTC);
+  - the second fix: 1 failed, the new pin of its low 1 (21:09:03 UTC); the extended pin of the cut walk holds on `4b04fc6`'s code, as it pins what that commit already does.
+- The step-related set on the night build `7f2b498` with this push's three files: 1346 passed, none failed (21:13:35 to 21:28:15 UTC); before the second fix, with the three files of `4b04fc6`: 1345 passed, none failed (20:58:10 to 21:11:58 UTC).
+- Before your words of 20:05 and 20:36 reached me, the step-related set ran on `7f2b498` with the three files of `b7ddf56` (126.5, items 1 to 9, the state held back): 1351 passed, none failed (20:33:03 to 20:47:31 UTC).
+
+**The review of 126.5, items 1 to 9** (one agent, `RULES.md` section 9, on the seven local commits `a7ac98f` to `b7ddf56`). It ran the reaction tests in exports of its own after a look for the marker, took each piece's code out in a copy of its own (each piece's pins fail without it) and compared 586 stand-in calls across the pieces. It found 1 high (for your word), 1 medium, 1 low and 5 nits. The fix, once, for the items in this push: `4b04fc6`.
+- **High 1, for your word: point 1 above.** The code does what the ruling says.
+- **Medium 2, fixed in `4b04fc6`.** A bed whose walk the budget cut could be met short of its band at a length that is not its kept one, as the met-short rule read the last walked step.
+  - The review's case: an exit that rises 10 K over 1.5 doublings and stays flat, under a ceiling of an eighth. It was met `exit_no_closer` at twice its kept volume, and the call ended `settled`.
+  - Such a bed is no longer met there, and the case is pinned.
+- **Low 3, fixed in `4b04fc6`.** A bed bound after a fall during its walk read `walk` None in the result. The walk that fell now goes with the fields of its fall.
+- **Nits:**
+  - fixed: `keep` read the span before the ceiling, so a known best trial whose length reads None raised TypeError;
+  - fixed: the module docstring did not name item 4's exception for a bound bed;
+  - fixed: the walk's pin held for any number of equal passes; it now asserts one;
+  - for the push of items 5 to 9: a test of item 7 calls the write of the kept length a write-back;
+  - the note names the key `walk` (item 3 above).
+- **Checks that found nothing:**
+  - mode `build`, and calls with neither guard nor ceiling, identical across the pieces save the new keys (586 stand-in calls);
+  - `keep`'s steps: none longer than the ceiling or overshooting, the last landing exactly, a budget already used giving no step;
+  - a fall during the walk: the write-back, `fell_at`, the ceiling left, `walk`;
+  - the walk with the guard off;
+  - U, the lapse and the moved rule on walk rows;
+  - pieces 1 and 2 against their words;
+  - item 4 against every end of the passes;
+  - the guard's tests against 118.3, 121.5 and 126.5;
+  - no new line over 120 characters.
+
+**The review of `1f729a3` and `4b04fc6`** (one agent, `RULES.md` section 9). It ran R-S1's set at `4b04fc6` and both failing-first checks in exports of its own, each after a look for the marker. It traced the pins by hand and tried budgets and ceilings on the stand-ins. It found 1 medium, 2 low and 4 nits. The fix, once: `2dd5108`.
+- **Medium 1: a cut walk's bed is never brought back to its kept length. For your word: point 1 above, with high 1.** Medium 2's fix changes the label, not the length.
+  - The review's case is medium 2's exit, with the guard on, a ceiling of an eighth and the default budget.
+    - Before `4b04fc6`: one pass, `settled`, met short at 2^2.375, 45 releases.
+    - Now: two passes, `no_bed_moved`, not met, still at 2^2.375, twice its kept volume, 77 releases. Pass 2 climbs to 2^4.375, keeps its own start and walks back.
+  - The same happens with a ceiling of an eighth and budgets of 35 to 50, and with a ceiling of a quarter and budgets of 20 and 25. Each case takes about 32 more releases and ends at the same length.
+  - High 1 is not made worse. Every creeping case gives the same result before and after: a ceiling of an eighth with budgets of 20 to 30, and a ceiling of a sixteenth with the default budget, where the rising exit takes 12 passes and 540 releases and ends at 2^15.875.
+  - Fixed in `2dd5108` as far as a pin goes: the pin now holds the whole call.
+- **Low 1, fixed: at H = 29 a middle could be written within `READ_BACK_REL_TOL` of U.**
+  - `1f729a3` had taken out the check that followed the middle.
+  - The case: the longest short length lies 1.9e-9 doublings below U, just above 2^-29 = 1.86e-9. The middle was written at x/U − 1 = −6.6e-10, a move that no read-back can tell from no move. H ≤ 28 was safe.
+  - The check is back: the gap is recorded and the search ends `past_limit_bound`. A new pin covers it.
+- **Low 2, fixed in the docstring.**
+  - Where a search ended `past_limit_bound` and the write of the kept length then fell, the record shows `fell_at.search_end = "past_limit_bound"` with `bound_gap_doublings` None.
+  - A bound bed carries no gap into later passes.
+  - `BOUND_GAP_KEY`'s docstring now says so; `fell_at` names the search's end.
+- **Nits, all fixed:**
+  - `SEARCH_ENDS`'s docstring still named the secant of item 4.
+  - The texts of `HALVINGS_ROW`, `_halvings` and the row said the search ends "once" the longest short length lies within 2^-H of U.
+    - The code tests this only where a step would reach U, and the texts now say so.
+    - The review found that choice right, as the word's own pin needs it. After its fifth trial the review's example stands exactly 2^-6 below U. Read literally, the rule would end that search 0.16 K short of its band. The search reaches the band because its secant step of 0.0057 doublings stops short of U.
+    - So the stated limit now says such a band "may be" taken for a jump (point 6).
+  - The records of the passes that hold a bound bed name the walk that fell, as `GUARD_FIELDS` are carried, but the docstring named only the result's bed. It now names both.
+  - The jump's docstring said eleven passes before item 4; it was nine passes and 35 releases.
+- **Checks that found nothing:**
+  - R-S1's set at `4b04fc6`: 449 passed, 4 skipped. Both failing-first checks gave what the commits claim. Ruff is clean. No new code line is over 120 characters; only the CSV row is.
+  - The budget's end matches the word, both in the loop and at the check after it.
+    - `ended` is written only where the search returns None.
+    - Each such return ends `past_limit_bound`.
+  - Mode `build` and closed-loop calls with no U behave as before, apart from the new key. Build reads no H and refuses nothing new.
+  - Nothing reads `beyond_u`, `prev2` or `_reads_halvings` any more.
+  - The ceiling's clip after a middle never goes past a ceiling that let the step reach U.
+  - U at or below the start: the search ends at once with nothing written, and the gap reads 0 or negative.
+  - A held bed's gap is None.
+  - The pins match their docstrings when traced by hand:
+    - the review's example;
+    - U = 1.5;
+    - the budgets of two and six;
+    - the jump's counts [5, 5, 1], under the four offsets as well.
+  - In `4b04fc6`: the met-short guard, `keep`'s span, and nits 2 and 3.
+
+**Next:** my message to A-S1 and to you as soon as this push is out: its tests ended before it, and I run no pytest on machine A until A-S1's marker falls. Then the push of 126.5, items 5 to 9, with the widened "moved" of 20:36, item 3 (pushed without a test run on machine A while the marker stands, its rows owed), and your word on points 1 and 6 (the walk cut by the budget; "may be taken for a jump"). Nothing else of R-S1 is open, save the points of the sections below that wait for a word.
+
+## THE LOW POINTS BUILT: 118.2, ITEM 3 (A SEARCHED BED WHOSE EXIT MOVED AFTER ITS SEARCH) AND ITEM 4 ((c) STATED, (d) AND (e) PINNED); 119.5, ITEM 3 (A LIMIT THAT THE STEP DOES NOT APPLY IS NAMED) (written 20:08 UTC; amendment 118, 118.2, items 3 and 4, and amendment 119, 119.5, item 3; the code `c26a669` (118.2, item 3), `34420c2` (item 4) and `b5a7628` (119.5, item 3), and the review's fix `9d04a8d`)
+
+**118.2, item 3** (`sketch2sim/optim/reaction_step.py`: `_execute_closed_loop` and the new `_moved_since`; mode `closed_loop` only):
+- Take a bed that searched in the pass and is off at the snapshot. It now counts like a bed that ran without a search where its exit at the snapshot lies further than `BED-SIZE-TOL-K` from the exit that its own sizing last read at the length it kept, or from the one that its search read there before the write of that length (the review's medium 1, below), or where a read is unknown or not solved.
+- So a pass that leaves no bed at another length does not end the passes `no_bed_moved` for such a bed: the next pass runs (finding 7, for one more pass, as amendment 121, item 3, has it).
+- A pass that made no release at all ends the passes, as amendment 121, item 2, already has it.
+
+**Points for your word:**
+1. **A read that is unknown or not solved counts as moved** (with the review's low 2): nothing shows that the exit stayed.
+   - So a searched bed whose exit reads unknown at the snapshot (off, as before) gets one more pass, and so does one whose sizing's last read at the length it kept was unknown. Before, both ended the passes on a whole loop.
+   - Where both reads stay unknown, it costs two more passes, not one (the review's low 4). The bed's next end is `unknown_at_start`, so the ends differ from the pass before, and a third pass runs before the repeat rule ends them.
+   - I keep it. The other way would count a bed unknown at both reads as not moved.
+2. **The rule reads every searched bed that is off at the snapshot**, as the word's text has it, not only one met short at its start length (the readers' case). A bed that kept its length and was not met, but whose exit did not move, still lets the pass end the passes, as before.
+3. **The rule reads the exit only** (the review's low 3), as the word's text has it.
+   - The snapshot's own test also fails a bed met short whose conversion fell by more than 1 - `BED-CONV-FULL` while its exit stayed. Such a bed is off but not moved, so the pass may end the passes.
+   - The review's case: from the second bed's write the feed holds twice the base component and the first bed converts a quarter of it, so its exit stays at 310 C while its conversion falls from 0.5 to 0.25. One pass, `no_bed_moved`, the first bed off; a second pass would meet it short.
+   - "Moved" could take the snapshot's three tests (the exit, still short inside its limit, the conversion). On your word.
+4. **A refused or failed call names no limit** (the review's nit 7): its result is None, while the list hangs only on the sheet and the unit, so the error record could carry it too. I leave it: a call that fails applies no limit at all, and the sheet's limits stand in `reactions.json`. On your word.
+
+**118.2, item 4** (`tests/optim/test_reaction_step.py` only; stand-in numbers, not HYSYS results):
+- **(a) and (b) hold at this head.** The test named `..._and_sized_again` asserts that pass 2 sizes the bed by a search. The docstrings of `PASSES_ENDS` and of `_execute_closed_loop` name `no_bed_moved`. The falling test's docstring no longer gives 12 passes and 60 releases.
+- **(c), stated as your word asks.** 116.3's "a bed with one law behaves as before" is not strict. `_why_short` names the converted end where any known trial reads converted, while (B) reads the latest known trial only. So a one-law bed whose earlier trial read converted, and whose exit still rises by more than the tolerance per doubling, now goes on. Your word accepts it, as it errs on the safe side.
+- **(d), the first pin: a whole call that ends by (B).** In the new stand-in `_SecondConvertedLate`, every base component reads converted from three eighths of a doubling up (the second one 0.99 converted at the start, so the bed is not `converted_at_start`). Meanwhile the exit rises by 2 K at each doubling, more than the tolerance.
+  - Called at 64 m3 under 400 C, the bed ends `exit_levelled`, met short at its start (`base_component_converted`).
+  - Three releases (an eighth and three eighths of a doubling, then the write-back), one pass, settled.
+- **(d), the second pin: a whole call with a base component that forms in the bed.** The feed holds a trace of the second reaction's base component (1e-7 kmol/s, below `BED-BASE-TRACE`), and the bed forms it (about 5 % of the outlet), so the bed is not `converted_at_start`. It searches (0.125, 0.375, 0.875 and 1.875 doublings, then the secant step to 2.5) and reads in its band after five releases.
+- **(e).** `_SecondLawHeating`'s second base component now converts more with the length: 0.5 at 64 m3 and 0.1 more at each doubling, 0.75 at most over its trials, below `BED-CONV-FULL`. Its whole-call pin holds as before (in its band after five releases); its docstring gives 0.54 where (B) is first read.
+- **(f)** came with item 4: the jump's pin holds eleven passes and 35 releases, from the first green run after item 4's fix `5fbf92a`.
+
+**119.5, item 3** (`sketch2sim/optim/reaction_step.py`: the new `limits_not_applied`; both modes):
+- The step applies one limit of the user's sheet alone: the temperature limit on the reactor's unit, the target and the ceiling of each bed's sizing. Two such limits are a named stop, as before (`_target`).
+- Every other limit of the sheet is named in the result of both modes, under `limits_not_applied`, in the sheet's order: a limit of another kind on that unit (a pressure limit) and any limit on another unit. Each entry holds `id`, `unit_label` (the sheet's `location.label`), `quantity`, `bound` and `why`. None is dropped silently.
+- `read_reactions` reads every limit or refuses the sheet (a named stop), as before, so no limit is lost before the step.
+- Mode `build`'s result gains this one key and is otherwise unchanged. The pin shows the beds' volumes equal with and without the two other limits.
+
+**Where the line goes** (119.5, item 3: "say in your note where the line goes"):
+- In the step's result, so in the base's record. B-S1's stage writes each step's whole record to `steps/<n>_<step>.json` (STRUCTURE.md 4.6), with the step's result under `result`. So the base's record names these limits in `steps/<n>_reaction.json`, beside each reaction step's beds.
+- `loop_result.json` holds B-S1's fields, which `test_spec_loop_stage.py` pins to STRUCTURE.md 4.6. A line there would be B-S1's to add, on your word.
+- A call sizes the beds of the D0 record's one reactor (`_one_reactor` refuses a record with two). A temperature limit on another unit is named by this call as not applied ("a limit on another unit: this call sizes the beds of ..."). The limit that the call applies stays in its result as `target`, as before.
+- For the search's record: A-S1's `not_applied` of 121.3, item 4, names the limit id, the unit, the kind and why. It may call `limits_not_applied(limits, unit_id)` on the sheet as `read_reactions` reads it, or keep its own list.
+
+**Runs** (machine A, no marker standing):
+- R-S1's set at `b5a7628` (the three pieces): 437 passed, 4 skipped (19:46:11 to 19:46:44 UTC, in the worktree, clean at that commit); ruff clean.
+- The failing-first checks:
+  - `c26a669`'s test file on `b38cc93`'s code: 7 failed (the moved pin and the six rows of the table, whose function is new), 274 passed, 1 skipped (19:54:19 UTC);
+  - `b5a7628`'s test file on `34420c2`'s code: 2 failed (the limits pin and the key sets), 282 passed, 1 skipped (19:54:27 UTC);
+  - `34420c2` changes tests alone: the review took (B) and item 3's outlet clause out, each in a copy of its own, and each of the two new pins failed without its piece.
+- The step-related set on `94587fb` with the three pieces' two files as they stood on `5a1a936` (before item 4's fix): 1277 passed, none failed and none skipped (19:21:52 to 19:36:18 UTC).
+- The fix `9d04a8d`: R-S1's set 442 passed, 4 skipped (19:54:52 to 19:55:29 UTC, in the worktree, clean at that commit); ruff clean. Its failing-first check, its test file on `b5a7628`'s code: 4 failed (the new pin and the three new rows of the table), 285 passed, 1 skipped (19:53:22 UTC).
+- The step-related set on `94587fb` with `9d04a8d`'s two files: 1287 passed, none failed and none skipped (19:53:47 to 20:07:38 UTC).
+
+**The review of `c26a669`, `34420c2` and `b5a7628`** (one agent, `RULES.md` section 9; it ran the reaction tests in exports of its own after a look for the marker, and took each piece's code out in a copy of its own: each new pin fails without its piece): 0 high, 1 medium, 3 low, 3 nits. The fix, once: `9d04a8d`.
+- **Medium 1, fixed in `9d04a8d`: the moved rule never saw a move that first shows at the bed's own write of its kept length.**
+  - It compared the snapshot with the sizing's last read, which for a searched bed is that write, not what its search read at the kept length, as the word has it. No release follows the last bed's write, so on a known read the rule could never fire for that bed.
+  - The review's case: from the second bed's write its link takes in 0.01 kmol/s more of the base component, so that write reads 290 C against the 285 C that its search read at 4 m3. The bed is not met short and reads 290 C at the snapshot: one pass, `no_bed_moved`, the bed off. A second pass would meet it short.
+  - Now `_moved_since` also compares with the last known read of the kept length before the sizing's last read. The case is pinned: a second pass meets both beds short, settled, 24 releases. In the moved pin the second bed counts as moved too (288.2 C against 285 C).
+- **Low 2, fixed in `9d04a8d`.** "Unknown" meant only a missing exit temperature, while the step reads a bed as unknown where it is not solved. A read that is not solved, at the snapshot or at the sizing's end, now counts as moved; two rows of the table pin it.
+- **Low 3, for your word:** point 3 above.
+- **Low 4, for your word:** the cost in point 1 above.
+- **Nit 5, fixed.** The module's and `_execute_closed_loop`'s docstrings name the moved rule beside the bed with no release of its own.
+- **Nit 6, fixed.** `limits_not_applied`'s last sentence described a call that cannot exist: `_one_reactor` refuses a D0 record with two reactors.
+- **Nit 7, for your word:** point 4 above.
+- **Checks that found nothing:**
+  - `last[...]` is the sizing's last read at the length where the bed stands on every path: a search with or without the write of its kept length, no kept trial, a fall's write-back, a write-back that reads unknown. Held, no-search, converted, unknown-at-start and no-write beds make no release, so their `last` is never read.
+  - The rule only adds beds to `unsearched`. A pass with no release still ends the passes first. On a block that never reads whole nothing changes (the cap, as before). With the guard on, a fall ends the passes `loop_fell` before the rule is read, and a bound bed makes no release in later passes.
+  - It can end the passes one pass earlier than before only through the repeat rule, after a pass that stood with a moved bed while the loop did not read whole: amendment 121, item 3, applied to "counts like".
+  - My choice to read every searched bed that is off is sound.
+  - Piece 2's numbers check by hand: the second base in (ii) runs from 0.50 to 0.75 over the trials; `_SecondConvertedLate` reads 0.99 at the start, 0.999 at 0.3 of a doubling and 0.9995 from three eighths; `_FormsSecondBase` forms about 5 % of the outlet; the trial ladders and release counts match.
+  - Piece 3: mode `build` changes by the new key alone; `limits_not_applied` and `_target` use the same test, so the applied limit is never named and every other limit is, in the sheet's order; `read_reactions` refuses a limit of another location kind, quantity or bound, and never drops one; two temperature limits on the reactor's unit, or one not in C, stop in `_target` before any write.
+
+**Next:** your word of 19:40 UTC, in its order: the write-back inside the limit first.
+
+## ITEM 4 BUILT: U AND THE BUDGET, WITH ITS ONE GUARD (written 19:45 UTC; the advising session's word of 16:31 UTC on 4 Dec, item 4, amendment 117, 117.3; the code `5a1a936` and its review's fix `5fbf92a`; mode `build` unchanged)
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, `_search` in mode `closed_loop` only):
+- Going up under U, a step that would reach U went to the geometric middle of the longest short length and U, again and again, until the budget ended or the bed lay within 1e-9 of U.
+- Now, before each middle, the search ends `past_limit_bound` where both hold:
+  - the secant through the last two known trials on the start's side puts the band's safe edge at or beyond U;
+  - the last step's gain per doubling is no larger than the one before, give or take a numerical tie: `STEP_TIE_REL` times `BED-SIZE-TOL-K`, divided by the shorter of the two spans in doublings (at most one), as the rounding of two reads grows per doubling as the spans shrink (the review's low 2).
+- A response that still speeds up goes on towards U. So does a search with fewer than three known trials on the start's side, as the gain of "the one before" needs them.
+- So does a search whose last step rose by no more than the tie, or fell: its secant puts the safe edge nowhere ahead of the longest short length, and a dip may recover (item 3 of the same word). Before the review's fix such a step ended the search; that was my own reading, and the review's medium showed it wrong for a dip.
+- Where the budget runs out at such a step, the end is `past_limit_bound` too, as at the volume cap: a larger budget would try no length below U.
+
+**Points for your word:**
+1. **The review's medium: the secant end is false for any continuous response that speeds up between the longest short length and U.**
+   - U is a length that the call read past the limit. While the bound stands (no lapse), the start has moved by at most the tolerance, so U still reads past the limit, and a continuous response crosses the band between the longest short length and U.
+   - So wherever the secant puts the safe edge at or beyond U, the response must speed up after the longest short length. The guard reads only the slopes below it and cannot see that. The end is right only for a true jump (as in `_Jump`) or a loop that moved unevenly.
+   - The review's example (a tolerance of 1 K, k in doublings): f = -9 + 2k + 200·max(0, k − 0.45) under U = 2^0.5. This code ends `past_limit_bound` after 2^0.125 and 2^0.375; the code of `6dbad28` reaches the band at 2^0.4901 after six trials.
+   - Its reach is small: it needs a pass that starts well below U on the lower branch. A one-bed loop with the same light-off is met under both codes, as each later pass's first step already reads past the limit. A false end leaves the bed short of its band and, unless a trial reads its base component converted, not met: a stop that the record shows.
+   - Options:
+     - (a) end only once the longest short length lies within 2^-H doublings of U (H the row `BED-LOOP-HALVINGS-MAX`), the middles going on as before item 4 until then, so that a band narrower than that next to U is taken for a jump;
+     - (b) withdraw item 4: the middles go on to the budget or to 1e-9 of U, as at `6dbad28`;
+     - (c) keep it as built, as a limit to state.
+   - I recommend (a). Until your word the code stays as your word of 16:31 has it.
+2. **Two known trials go on.** Where the start's side holds only two known trials (the start and one trial), the search goes on towards U, as the gain of "the one before" needs a third. The secant through those two alone could end a response that speeds up, as it would the new test's below.
+
+**What the stand-ins show** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results; run on machine A):
+- N2's test, re-pinned. The reading rises by 12 at each doubling from -10 at 1.0, so the band's safe edge lies at 2^0.75.
+  - Under U = 1.5 the search ends `past_limit_bound` after its first two trials (2^0.125 and 2^0.375), with no middle. Before item 4 it went on by middles until its budget of six ended.
+  - Under U = 2^0.8 the secant puts the edge below U. Four middles follow, all below U, and the search reaches its band at 2^0.7734.
+- New: a reading that speeds up (its gain per doubling 13, then 16, then more) goes on by middles under U = 1.5 and reaches its band at 2^0.5587, below U. The secant through its first two trials alone would have ended it there.
+- New: a budget that runs out at such a step ends `past_limit_bound`.
+- New, with the review's fix: the review's dip under U = 2^0.8 (the reading of N2, 5 lower between 0.3 and 0.45 doublings) goes on by middles after the dip and reaches its band at 2^0.7676, as before item 4. Before the fix it ended `past_limit_bound` after the dip.
+- The jump (a budget of four), on the three blocks alike:
+  - Passes 1 to 5 are unchanged (four, four, four, five and five releases).
+  - Passes 6 to 9 end `past_limit_bound` after fewer middles, two releases each (before item 4 the sixth to eighth made four, four and five, and the ninth none).
+  - A tenth pass of five releases (`trial_budget_used`) follows, and the bed stands from pass 11, so the passes end `no_bed_moved` after pass 11 (amendment 121, item 2), within the cap of twelve.
+  - The call's releases stay 35. No write lies at or beyond the first pass's least past volume, and no lapse occurs.
+  - The pin holds eleven passes and 35 releases, from the first green run after the review's fix (118.2, item 4 (f)). A new pin holds the same counts under an offset of every reading by ±1e-12 and ±5e-12 K. Before the fix such an offset changed them (nine passes and 32 releases at 1e-12 K), so the counts of the first commit hung on the rounding.
+- The other closed-loop pins hold no middle under U, so item 4 changes none of them. The far-short loop's pinned lengths hold: in it U is either absent or lapsed whenever its first bed steps up.
+- With it, the pin that the failing-first check found missing for the review of `5deffe2`, nit 1: two beds with the guard on. The first is met short in its sizing (`conversion_levelling_off`); the second's first trial fells the loop, which stays fallen after its write-back (`loop_fell`, eight releases). The first bed keeps its `search_end` but carries no `short_of_band` and is not met. `_beside` gains `params` and arms a block that has `armed`, as `_closed_from` does; `_FallsFrom` is the new stand-in block.
+
+**Runs** (machine A, no marker standing):
+- R-S1's set at `5a1a936`: 422 passed, 4 skipped (18:59:49 to 19:00:27 UTC, in the worktree, clean at that commit).
+- The failing-first check: `5a1a936`'s test file on `6a6f444`'s code, in an export: 3 failed, 266 passed, 1 skipped (19:00:28 to 19:00:33 UTC). The three are item 4's pins, each for the reason item 4 changes:
+  - N2's test under U = 1.5 (before item 4 its middles went on until its budget of six ended);
+  - the new test's budget that runs out at such a step (`trial_budget_used` before);
+  - the jump's ten passes (nine before, with the same 35 releases).
+  - The new test's reading that speeds up passes on the old code too, as item 4 leaves it going on towards U.
+- The pin of the review of `5deffe2`, nit 1, fails on `5deffe2`'s code (`conversion_levelling_off` where None is due; tried at 18:50 UTC) and passes on `6a6f444`'s (it is not among the three above).
+- The step-related set on `94587fb` with `5a1a936`'s two files: 1267 passed, none failed and none skipped (19:01:29 to 19:14:52 UTC).
+- Ruff on the two files at `5a1a936`: clean (19:13 UTC).
+- The fix `5fbf92a`: R-S1's set 427 passed, 4 skipped (19:28:05 to 19:28:41 UTC, in the worktree, clean at that commit); ruff clean.
+- Its failing-first check: its test file on `5a1a936`'s code, 6 failed (the jump's eleven passes, its four offsets, the dip), 268 passed, 1 skipped (19:29:00 UTC); on `6dbad28`'s code, before item 4, 7 failed (N2's test under U = 1.5, the new test's budget, the jump, its four offsets; the dip passes there, as before item 4), 267 passed, 1 skipped (19:29:08 UTC).
+- The step-related set on `94587fb` with `5fbf92a`'s two files: 1272 passed, none failed and none skipped (19:29:34 to 19:44:21 UTC).
+
+**The review of `5a1a936`** (one agent, `RULES.md` section 9; it ran the reaction tests in exports of its own after a look for the marker, with stand-ins of its own): the code does what the word says, and mode `build` and every closed-loop path without a U are unchanged. One medium for your word, one low, one nit. The fix, once: `5fbf92a`.
+- **The medium, for your word: point 1 above.** Its part that was my own reading (a last step with no gain, or a fall, ended the search) is fixed in `5fbf92a`: such a step goes on, and the review's dip is pinned.
+- **Low 2, fixed in `5fbf92a`.** The test of a response that speeds up compared slopes per doubling with a slack sized for differences of reads. In the jump's later passes, spans of some 1e-8 doublings made its linear reading read as speeding up twice, so the pinned counts hung on the rounding of log2 and pow (an offset of 1e-12 K gave nine passes and 32 releases). The tie is now divided by the shorter span; the jump is re-pinned, and a new pin holds its counts under four offsets. `STEP_TIE_REL`'s docstring names the use.
+- **Nit 3, fixed in `5fbf92a`.** The docstrings of `PAST_LIMIT_BOUND` (now with the secant end, the end where the budget runs out at such a step, and the medium's limit), `SEARCH_ENDS`, `bounded` and `beyond_u`.
+- **Checks that found nothing:**
+  - the order and conditions of the new test, which runs only where the ceiling-clipped step reaches U;
+  - the volume cap: `past_limit_bound` comes before `volume_cap` only in a direct call with the cap below U, which a call cannot make, as U is a length read in it;
+  - concave and linear responses: the secant never underestimates their rise, so with a fresh U the end is right there;
+  - `_why_short`: naming the end at the budget step anew cannot drop an `exit_levelling_off` under U;
+  - every pin, each docstring against its asserts, and `_beside`'s arming;
+  - no older test changed its path: the new end fired in 11 calls, all in the re-pinned or new tests.
+
+**Next:** the low points: 118.2, item 3 (the moved-since rule) and item 4 ((d) and (e) pinned; (c) stated), then 119.5, item 3 (the limits not applied), as one push; then your word of 19:40 UTC, in its order (the write-back inside the limit first).
+
+## AMENDMENT 121 BUILT: AN EMPTY `members` READS UNKNOWN; A PASS WITH NO RELEASE ENDS THE PASSES; FINDING 7 FOR ONE MORE PASS, ITS ENDS BY THEIR KIND (written 18:59 UTC; the advising session's word of 18:08 UTC on 4 Dec; the code `f6db8a8` and `6a6f444`; mode `build` unchanged)
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only):
+- **Item 1.** `_loop_whole` reads an empty `members` as unknown, so not whole.
+- **Item 2.** A pass that made no release ends the passes, `no_bed_moved`, on any block, whether or not the loop reads whole.
+  - The checks before it keep their names and their order: `loop_fell`; then `settled` (no bed off); then `no_base_component` (every bed ended `no_base_component_reaches_the_reactor` or `first_base_component_absent`, which makes no release either).
+  - The old clause for a call with no release at all is now this rule.
+- **Item 3.** Take a pass that stood (no bed at another length) and had a bed off at the snapshot that ran no search. The next pass runs. Where that next pass stands too, and ends every bed with the same `search_end`, the passes end `no_bed_moved`, under item 6's condition (the loop reads whole after the step's last release). Otherwise the passes go on, as before.
+- **Item 4.** A bed ran no search in a pass where its sizing made no release of its own: the step counts its releases across the bed's sizing. That covers every end with which no length is written:
+  - the ends of `NO_SEARCH`, `unknown_at_start`, `no_limit`, `converted_at_start` and `held_short`;
+  - a bed held after a fall (`loop_bound`; the review of `5deffe2`, low 2);
+  - an end reached before any trial (`in_band` at the start read, `past_limit_bound` or `volume_cap` at once).
+  A bed whose outlet reads unknown at the snapshot is off where the call has a limit (it is neither met nor in its band), as before.
+
+**Points for your word:**
+1. **The names kept before item 2.** A pass in which no bed is off ends `settled`, and one in which every bed ended with no base component ends `no_base_component`, as before (that pin stands), although neither makes a release. Item 2 names every other pass with no release.
+2. **A bed bound after a fall counts as a bed that ran no search** (item 4, by its kind), although a further pass cannot move it. Beside a bed that searched and stood, it costs one more pass on a whole loop (item 3) before the passes end. Alone, or beside beds that made no release, its pass makes no release (item 2).
+3. **With no limit no bed is off**, so an unknown outlet does not make a bed off there. The passes end `settled` after the first pass, as before.
+
+**The stand-ins and the pins** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results; walked by hand while the marker stood, and run since it fell: green):
+- **The empty `members`.** The table of `_loop_whole` reads it not whole. The new block `_EmptyLoop` (its reads name no member) takes the falling exit to the cap: 12 passes, 72 releases, as on a block that gives no reads.
+- **A later pass with no release, on a block that never reads whole: the jump.** Its ninth pass finds the bed within 1e-9 of U, so the search ends `past_limit_bound` before any trial. The passes now end `no_bed_moved` after that pass on the helpers' block and on `_UnknownLoop`, as on `_LoopBlock`; before item 2 those two went on to the cap. Every earlier pass makes a release.
+- **R-S1's example.** The feed brings none of the base component, so the first bed ends `no_base_component_reaches_the_reactor` and is off. The second bed's link takes in 0.02 kmol/s of it, half of which reacts from 2 m3 on (`_UsedUp` with `left` 0.5): its exit lies flat at 280 C under 340 C. From 4 m3 it searches with the same six releases in each pass (an eighth, a quarter and a half of a doubling, two doublings no closer, the write back) and stands, met short (`conversion_levelling_off`).
+  - On `_LoopBlock`: two passes, `no_bed_moved`, 12 releases. Before 121: the cap.
+  - On the helpers' block: 12 passes, 72 releases.
+- **`unknown_at_start` beside a release.** The second bed's outlet reads unknown above 8 m3 (`_UnsolvedSecond`), and the call finds it at 9 m3. The first bed searches a flat exit at 310 C from 4 m3 and stands. On `_LoopBlock`: a second pass, then `no_bed_moved`, 12 releases. Before 121: one pass.
+- **Pins that stand.** The call with no release keeps its one pass (item 2). The guard's pins of a bound bed end after pass 2 as before, as that pass holds the bed with no release (item 2). The falling exit on `_LoopBlock` still ends after one pass: its bed searched.
+
+**Runs** (machine A, after A-S1's marker fell; no marker stood before any run):
+- R-S1's set at `f6db8a8`: 419 passed, 4 skipped (18:43:15 to 18:43:46 UTC, in the worktree, clean at that commit).
+- The failing-first check: `f6db8a8`'s test file on `b412ef6`'s code, in an export of the night build `94587fb`, which holds `b412ef6`: 5 failed, 262 passed (18:44:41 to 18:44:47 UTC). The five are 121's pins, each for the reason 121 changes:
+  - the table's empty `members` (it read whole before);
+  - `_EmptyLoop` on the falling exit (one pass before, the cap now);
+  - the jump (the cap before, on the two blocks that never read whole);
+  - R-S1's example (the cap before, on `_LoopBlock`);
+  - `unknown_at_start` beside a release (one pass before).
+- The step-related set on `94587fb` with `f6db8a8`'s two files: 1264 passed, none failed and none skipped (18:45:41 to 18:59:13 UTC).
+- Ruff on R-S1's five Python files at `f6db8a8`: clean.
+- The fix `6a6f444`: R-S1's set 420 passed, 4 skipped (18:56:23 to 18:56:55 UTC); ruff clean. Its new pin fails on `b412ef6`'s code (`in_band` where `loop_fell` is due). Its code change is words only, so the step-related set's run with `f6db8a8`'s files stands for it.
+
+**The review of `f6db8a8`** (one agent, `RULES.md` section 9; it ran nothing and walked the pins in arithmetic, in scripts that import nothing from the project):
+- No high or medium finding. The code does what the word says. Each of the four pins holds by its walk, and so does every older pin it read (the cases, the guard's pins, the settled and no-release tests).
+- **Low 1, fixed in `6a6f444`.** With the guard on, a block whose reads name no member now reads the loop not whole after its first trial. The bed falls there and the passes end `loop_fell` after two releases; before 121 such a block read the loop whole. This follows item 1. It is now pinned on `_EmptyLoop` (the pin fails on `b412ef6`'s code) and said in `PASSES_ENDS`'s docstring.
+- **Nit 1, for your word.** A pass in which every bed ended with no base component keeps the name `no_base_component`, where item 2 would call it `no_bed_moved`. The same pass ends the passes either way. This is point 1 above.
+- **Nit 2, fixed in `6a6f444`.** The last sentence of `PASSES_ENDS`'s docstring named only a pass with no release and the cap; it now names the other ends too.
+- **Nit 3, fixed in `6a6f444` (in words).** `no_limit` never counts among the ends with no search, since with no limit no bed is off.
+- **A departure the reader finds safe, within "by their kind".** An end reached before any trial (`in_band`, `past_limit_bound` or `volume_cap` at the start) counts as no search. It can only add one pass on a loop that reads whole; it never ends the passes earlier.
+
+**Next:** item 4 (U and the budget), with the pin of the review of `5deffe2`, nit 1, which the failing-first check found missing; then the low points of 118.2 and 119.5, item 3.
+
+## THE GUARD ON A WHOLE LOOP BUILT: X1 AS AMENDED (115.4), X2 AND X3, WITH 117.4 AND THE WORD OF 16:58 UTC, ITEMS 1 TO 4 (written 18:32 UTC; the code `5deffe2` and its review's fix `764855c`; mode `build` unchanged)
+
+117.3 (the message of 16:31) orders the guard after the small pieces: X1 as amended (115.4), and X3. The guard of the local line (`0787c30` and `83ffdb9`, never pushed) is re-applied on `02a69bd`, with the two fixes of its review and the word of 16:58.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only; one new row in `sketch2sim/optim/step_defaults.csv`):
+- **Three keys of the caller, each acting on its own** (in `CLOSED_LOOP_KEYS`; mode `build` refuses all three as unknown keys):
+  - `loop_guard`: true or false.
+  - `move_ceiling_doublings`: per bed of the reactor, a number from 2^-H to 1, or None.
+  - `previous`: per bed of the reactor, None, or the bed as the last call of its part left it. Its keys, each where given: `volume_m3` (above 0), `outlet_temperature_C` and `conversion` (numbers), `short_of_band` (one of `SHORT_OF_BAND`) and `met` (true or false).
+- **The guard** (X1 as amended; 117.4; the word of 16:58, items 1 and 2), with `loop_guard` true:
+  - Each trial's own release is judged. `_loop_whole` reads what `loop_state()` gives directly after that release, against the number that the trial's own hold returned; every entry of `members` must read true. The trial's row keeps `loop_whole`.
+  - A trial that reads the loop not whole ends the bed's search at once. It enters no test: not f, not the best trial, not the rule of a levelled exit, not the met test, not U (`_read_past`) and not the lapse (`_bound_lapse`).
+  - The bed's last whole, known length is written back (one release), and the loop is judged again.
+  - Whole again: the search ends `loop_bound`. The bed stands there, not met, and writes nothing more in the call. Later passes read it and hold it (`loop_bound` again, no write), so a bed makes at most two releases beyond its search.
+  - Not whole: `loop_fell`. Nothing more is written for any bed, and the later beds of the pass are read with no write. The snapshot is read, and every bed is reported not met (`met` and `sizing_met` false). `passes_end` is `loop_fell`, and the error is None.
+  - The write of the kept length after a search is guarded like any trial; a fall there is written back in the same way.
+  - The ceiling after a fall: half the move that fell, at most the ceiling given (else one doubling), never below 2^-H.
+  - The record. Each bed adds:
+    - `fell_at` {`pass`, `trial`, `length_m`, `move_doublings`, `search_end`};
+    - `restored`;
+    - `last_whole_length_m`;
+    - `move_ceiling_doublings`;
+    - `loop_reads` {`fell`, `after_write_back`}, which hold the `members` of 117.4, item 5.
+    The result adds `loop` {`guard`, `end` ("whole" or "loop_fell"), `falls`, `write_backs`, `at_end`}.
+  - With `loop_guard` true, a block with no `loop_state()` (the helpers' stand-in block) stops the call before any write (class `stop`, naming the key).
+- **The ceiling (X2)**, with or without the guard:
+  - No step of the search before a bracket moves the length by more than the ceiling. The reach, the secant step and the geometric middle under U are clipped, up and down. The bracket's steps lie between two trials that are already that close.
+  - Under a ceiling below one doubling, N6 counts at each full doubling moved, against the best trial as of the last count.
+- **X3 (`previous`)**, with or without the guard. The search ends `held_short` where the bed's start read holds it as the last call left it, met short of its band (`_held`):
+  - the same volume, within `READ_BACK_REL_TOL`;
+  - its exit within `BED-SIZE-TOL-K` of that call's;
+  - its conversion lower by at most 1 - `BED-CONV-FULL`;
+  - its exit and its inlet short;
+  - that call's reason not `used_up_by_an_earlier_bed`, and its `met` not false.
+  Nothing is written, and the bed is met short again for the same reason (`short_of_band`). For `no_bed_moved`, `held_short` counts as an end with no search (finding 7): a bed held short but off at the snapshot keeps the passes going.
+- **The row `BED-LOOP-HALVINGS-MAX` = 6** (H), a whole number from 0 to 29. Its source cell says first that it is a placeholder set from no measurement. `check_params` refuses a bad row only where the guard is on or a ceiling is given; a call reads it only with the guard on (the floor of the ceiling after a fall).
+
+**Points for your word** (each is built as described; none changes a call without the three keys):
+1. **`fell_at` adds `search_end`.** Where the write of the kept length falls, it keeps the search's end before the fall (for example `two_steps_no_closer`). The bed's `search_end` is then `loop_bound` or `loop_fell`, so the search's own end would otherwise be lost. It is None where a trial of the search fell.
+2. **`previous` adds `met`, and its `conversion` has no range.** A bed that the last call reported off its band is never held: its sizing may have met it short while its exit had moved by the snapshot. A conversion may read below 0 where a bed makes its base component, so only a finite number is asked.
+3. **The row's range is 0 to 29, not 0 to 30.** A move of 2^-30 of a doubling changes a length by about 6.5e-10 of it, below `READ_BACK_REL_TOL` (1e-9). A read-back cannot tell that from no move.
+4. **A guarded call on a block with no `loop_state()` stops before any write** (the review of the local line, low 4). By 117.4, item 1 alone, each trial would read unknown, and so fallen. The first bed's first trial and its write-back would both fall, and the call would end `loop_fell` after two releases. The stop writes nothing instead.
+5. **N6 under a ceiling counts by the doublings moved** (the review of the local line, medium 1). Under a ceiling below one doubling no step is a full doubling, so none would ever count. A flat exit would then run to its budget (45 trials).
+6. **The write of the kept length is not clipped.** It is no step of the search. It returns to a length that a trial of this call already read whole, so it may move by more than the ceiling: by 2.875 doublings in the falling exit's case. The review rates this medium (below), with two ways for your word.
+7. **The last whole length may lie past the limit.** The write-back goes to the last trial of the call that read the loop whole and the bed known. Inside a bracket, that trial may read the exit past the limit; the bed then stands there, not met. The alternative is the last whole length inside the limit (the review's low 1, below).
+8. **X3 and a slow drift.** The step compares the start with the record that it is given. Suppose the stage passes the record of the last call, and that call held the bed. Then a drift of less than `BED-SIZE-TOL-K` per call never adds up, and after several calls the exit may lie further than the tolerance from where its search last ran. Passing the record of the last call in which the bed's search ran makes a drift add up. That choice is the stage's (B-S1).
+
+**The stand-ins** (`tests/optim/test_reaction_step.py`; stand-in reads and numbers, not HYSYS results):
+- `_LoopBlock` gains a fall. `_closed_from` arms a block that has `armed` before the call's start release. Once armed, its Recycle reads false after a release that leaves the bed above `falls_above`, and with `sticky` it stays false. Every earlier use keeps `falls_above` infinite, so no earlier test changes.
+- New: `_FallsAbove` (falls above 2^0.45 times 64 m3), `_FallsAndStays` (sticky), `_FallsOnce` (falls after its seventh armed release alone) and the exit `_GuardClimb` (390 C at 64 m3, 4 K more per doubling).
+- The pins:
+  - **The guard on a loop that stays whole.** The same five trials as without it, `loop_whole` true on each, the guard's fields None, and `loop.end` "whole". A guard set false, on a block whose loop would fall, gives the record without the guard.
+  - **A fall written back and bound.** Trials at 2^0, 2^0.125, 2^0.375 and 2^0.875 (fallen) times 64 m3, then the write-back to 2^0.375. The end is `loop_bound` with the ceiling 0.25, after four releases. Pass 2 holds the bed, and the passes end `no_bed_moved`.
+  - **A fall that stays.** `loop_fell` after four releases, in one pass. Every bed is not met, and the error is None.
+  - **The kept write that falls** (the falling exit). After the search's six trials, the kept write to the start falls, and the write-back goes to 2^2.875. `fell_at` names `two_steps_no_closer` and a move of 2.875 doublings, and the ceiling stays 1. Seven releases, two passes.
+  - **The refusal** on the helpers' stand-in block: class `stop`, no release, no call logged.
+  - **A ceiling of 0.25**, with and without the guard: nine releases, in band at 2^2.125 times the start (five releases without the ceiling).
+  - **`_search`:** the ceiling clips the reach and the secant step. N6 counts by the doublings moved: a flat exit ends `two_steps_no_closer` after six trials, and a climb of 2 K per doubling reaches its band after 17.
+  - **X3 over eight cases.**
+    - Held with no release: the same state, and also where that call reported the bed met.
+    - Searched as without it (six releases): where the exit moved, the conversion fell, the reason was used up, the volume differs, that call reported the bed off, or nothing is given.
+  - **`check_params`** on each key and on the row's range.
+
+**Runs:** none. Pytest on machine A is closed while A-S1's marker stands. `ast` compiles the two changed Python files. QUICK FILES for the runner: R-S1's set. Every stand-in of this push is in `tests/optim/test_reaction_step.py`.
+
+**The review of `5deffe2`** (one agent, RULES section 9). By its walk every new test passes, and nothing changes where none of the three keys is given, in either mode. 0 high, 1 medium, 3 low, 2 nits. The fix, once: `764855c`.
+- **Medium 1, for your word: the ceiling never bounds the write of the kept length** (point 6).
+  - Under `move_ceiling_doublings` 0.25 on the falling exit, the search steps at most a quarter and ends `two_steps_no_closer` at 2^2.125. The kept write then moves the bed 2.125 doublings back to its start in one release.
+  - Where that write fells the loop (the kept-write pin), half its move is above one doubling, so the ceiling left is 1. The next call repeats the same search and the same kept write, so the bed stays `loop_bound` call after call.
+  - Two ways, for your word; I build neither before it:
+    - (a) under a ceiling, reach the kept length in guarded steps of at most the ceiling, one release each (nine more in the first case);
+    - (b) under a ceiling, keep the bed where its search ended when the kept write would move it by more than the ceiling.
+- **Low 1, for your word: a write-back may leave the bed past its limit** (point 7).
+  - The case: a light-off exit (390 C, 2 K per doubling, 60 K more per doubling from 2^0.3), under a limit of 400 C. The trials read 390.25 C at 2^0.125, 395.25 C at 2^0.375 and 406.9 C at 2^0.5625.
+  - If the first Illinois trial fells the loop, the bed is written back to 406.9 C and stands there for the rest of the call, while the whole trial at 2^0.375 lay inside the limit.
+  - As built, this follows the word literally. The proposal: write back the last whole length inside the limit where the last whole one lies past it.
+- **Low 2, a departure, safe: `no_bed_moved` while a `loop_bound` bed ran no search.**
+  - At `5deffe2` finding 7's list leaves out `loop_bound`. A bound bed held in pass 2 is off and ran no search, yet the passes end `no_bed_moved` there (the pins of the bound bed and of the kept write).
+  - It is safe, as a bound bed writes nothing more in the call.
+  - With 121, item 4 (ends by their kind), it counts. In both pins the pass that holds the bound bed makes no release, so 121, item 2 ends the passes there all the same.
+- **Low 3, departures from the proposal as it listed them, all safe:**
+  - the row's range is 0 to 29 (point 3);
+  - `previous.conversion` has no range, and `previous.met` is new (point 2);
+  - `fell_at.search_end` is new (point 1);
+  - the refusal on a block with no `loop_state()` (point 4);
+  - None is accepted for `loop_guard`, and per bed for the ceiling and for `previous`; each reads as not given;
+  - the ceiling's lower check allows a slack of 1e-9 of 2^-H, for a ceiling read back as a float.
+- **Nit 1, fixed in `764855c`:**
+  - Once the loop fell, no bed of the result carries a `short_of_band` (before, a bed sized earlier in that pass kept one while not met). It keeps its own `search_end`.
+  - SEARCH_ENDS names a bed read with no write after a fall.
+- **Nit 2, fixed in `764855c`:**
+  - The text of the row (`HALVINGS_ROW`, `_reads_halvings` and the source cell): `check_params` refuses a bad row only where the guard is on or a ceiling is given, and a call reads it only with the guard on.
+  - Test 7's docstring: its second step asked for a quarter itself.
+  - A start read, and a held read, carry no `loop_whole`: they make no release of their own. "The trial's row keeps `loop_whole`" above means every trial with a release.
+
+**Next:** amendment 121, items 1 to 4 (the word of 18:08), in the next push; then item 4 (U and the budget); then the low points of 118.2 and 119.5, item 3.
+
+## THE SMALL PIECES BUILT: ITEM 3 (THE CONDITION OF 15:40 WITHDRAWN), ITEM 5 (THE EARLIEST READ), ITEM 6 WITH FINDINGS 6 AND 7 (THE END OF THE PASSES); THE REVIEW OF `45b98f2` AND `d0b5be1` AND ITS ONE FIX (written 17:32 UTC, the review of `a1fc60b` and its one fix added at 17:56; the words of 16:31 and 16:58, amendment 117, 117.3 and 117.4; the code `38c6c59`, `a1fc60b` and `12c3963`; mode `build` unchanged)
+
+117.3 (the message of 16:31) orders the small pieces first, as one push with QUICK FILES named: 16:24's items 2 to 4 (already pushed in `45b98f2` and `d0b5be1`) and items 3, 5 and 6. The word of 16:58 adds finding 7's fix and the rule of finding 6. The guard (X1 as amended and X3) comes in the next push, then item 4.
+
+**What changed** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only; `a1fc60b`):
+- **Item 3: the condition of 15:40 is withdrawn.** Only a step of a full doubling counts towards two steps no closer. A shorter step never counts and never sets the count back. The clean-up of `68a0a5a` stays.
+- **Item 5: the earliest read.** `_bound_lapse` compares a bed's start read with the earliest known read of the same length since the pass that read U, that pass included. So a drift adds up over the passes.
+  - The pass that read U is the pass of the shortest remembered length: the call now keeps each remembered length with its pass.
+  - The record (`bound_lapsed`) keeps the two reads and the earlier read's pass (`pass_before`).
+- **Item 6 with findings 6 and 7: the end of the passes.** A pass after which no bed stands at another length ends the passes (`no_bed_moved`) only where both of these hold:
+  - no bed that is off at the snapshot ran without a search in the pass (a `NO_SEARCH` end, or `converted_at_start`);
+  - the loop reads whole after the step's last release, or the call has made no release at all.
+- **How the loop is read** (117.4, items 1 and 2, as the word of 16:58 keeps them):
+  - `_Steps.hold()` keeps the number that `block.hold()` returns.
+  - Directly after each of the step's own releases in mode `closed_loop`, `_Steps.release()` reads `block.loop_state()`. A release that raises leaves no record. Mode `build` reads nothing.
+  - `_loop_whole` takes the record as whole only where its `hold` is the kept number, it holds no `error` and no `not_read`, and every entry of its `members` is true. Anything else is unknown, and unknown is not whole. The step never judges `column` or `recycles` itself.
+
+**Which behaviour the stand-ins without a loop read take (item 6).** The helpers' stand-in block (`h.FakeBlock`) has no `loop_state()`, so it never reads whole.
+- There the passes go on as before item 4: to a settled pass, or to the cap of twelve passes.
+- The one exception is a call that has made no release at all (finding 6): it ends where no bed moved.
+- Pinned: the falling exit (twelve passes, 72 releases), the jump (twelve passes, `max_passes`) and the call with no release (one pass, `no_bed_moved`).
+- Every other stand-in of the file ends settled, or with its beds still moving, as before.
+
+**The stand-ins** (`tests/optim/test_reaction_step.py`; Stand-in numbers, not HYSYS results; walked by hand, none run):
+- `_LoopBlock` is the helpers' block with `loop_state()` as B-S1's door keeps it. Its `members` hold one Recycle that reads true; `_UnknownLoop` reads it null. `_closed_from` and `_used_up` take a `block_class`.
+- **The falling exit (item 3).** It ends two steps no closer at 2^2.875 again: the ladder 0, 1/8, 3/8, 7/8, 1 7/8 and 2 7/8 doublings, then back to its start, six releases a pass.
+  - On `_LoopBlock`: one pass, `no_bed_moved`.
+  - On the plain block and on `_UnknownLoop`: twelve passes, 72 releases, `max_passes`.
+- **The dip that recovers (item 3).** The exit is 393 C at 64 m3. It falls 2 K per doubling to 2^0.875 times that, then rises 1.5 K per doubling.
+  - It reaches its band at 2^5.875 times its start (398.75 C): eight releases, one pass, settled.
+  - Under the condition of 15:40 it ended `two_steps_no_closer` at 2^1.875.
+- **The three-bed case (finding 7).** Pass 2 sizes the second bed by a search again, on both blocks. The test is again named `test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot_and_sized_again`.
+- **The jump (item 6).** On `_LoopBlock`: `no_bed_moved` after more than one pass. On the plain block: twelve passes. On both, the later passes write only below the length read past, and no pass records a lapse.
+- **`_bound_lapse` (item 5).** Re-pinned against the earliest read. A drift of 0.6 K a pass lapses the bound since pass 1 (1.2 K) and not since pass 2 (0.6 K).
+- **A call with no release (finding 6).** A bed whose outlet reads unknown at 9 m3 ends `unknown_at_start`: one pass, `no_bed_moved`, no release.
+- **`_loop_whole` on twelve records**, and a counting block: one read after each of the closed call's six releases, none in the build.
+- **The other closed-loop pins keep their outcomes, by hand.** The two-bed loop whose first bed starts far short keeps its one lapse in pass 5, and its calls. Each pass's start has one earlier read of its length (the last trial of the pass before), except the first bed's start in pass 5: pass 4's trial and write-back at 1.9856 m, which read the same, as the stand-in's loop is a function of the lengths.
+
+**For your word:**
+- An empty `members` (no column and no Recycle in the loop) reads whole, since every entry, none, is true. Say if it should read unknown.
+- A bed that is off with a `NO_SEARCH` end that no later pass can change keeps the passes going to the cap, with reads only once nothing moves. An example is `no_base_component_reaches_the_reactor` beside a bed that reacts through a side feed. This follows finding 7's fix as worded.
+- `unknown_at_start` is not one of the ends that finding 7 names. So a pass whose only bed off its band read unknown at its start ends `no_bed_moved` once the loop reads whole, or at once where no release was made.
+
+**The review of `45b98f2` and `d0b5be1`** (one agent; it ran nothing, as the marker stands):
+- No high. It walked the stand-in of (ii) to five releases, as the word's walk has it.
+- One medium: item 4 read lengths only, so the three-bed case ended `no_bed_moved` with Bed-B off and never sized. That was finding 7; it is fixed in `a1fc60b` on the word of 16:58.
+- Low: a one-law bed with a slow climb that read `exit_levelled` before (ii) now searches on where neither (A) nor (B) holds. And the trace rule reads the outlet's mole fraction, so a bed that shrinks the molar flow can lift a trace that does not form in it above the trace. Both err towards more trials, as ordered.
+- Also low: the re-pinned three-bed test's name and docstring still said "sized again".
+- Nits:
+  - (A) had no slack at equality: log2(2^0.375) reads 0.37499999999999994, so a climb of exactly 1 K per doubling read not level.
+  - Docstrings were left behind: `no_bed_moved` in the module, `PASSES_ENDS` and `_execute_closed_loop`; (A) and (B) in `EXIT_LEVELLED` and `_levelled_at_start`; the old trace rule in `CONVERTED_AT_START`; "twelve passes: 60 releases" in the falling-exit test.
+  - `passes_end` has a new value, so B-S1's `spec_loop` should be checked if it branches on it.
+
+**Its one fix** (`38c6c59`):
+- (A) reads its "at most" with the numerical tie the module already uses (`STEP_TIE_REL` times `BED-SIZE-TOL-K`).
+- The docstrings.
+- The three-bed test, renamed then `..._is_off_at_the_snapshot`, with its docstring. `a1fc60b` gives it back its first name, as pass 2 sizes the bed again.
+- Not fixed: the two lows (the safe direction, as ordered). The medium was finding 7.
+
+**The review of `a1fc60b`** (one agent, `RULES.md` section 9; it ran nothing, as the marker stands, and walked the stand-ins in arithmetic, in scripts that import nothing from the project):
+- **High: the earliest read can sit across a jump.** "The same length" is a length within 1e-9 of it.
+  - In pass 9 of the jump, the start lies at k = 0.3 - 4.5e-10 doublings above 64 m3 (390.6 C). Pass 8's first trial lies at k = 0.3 + 9.8e-10 (410.6 C, past the limit). The two lengths are 9.95e-10 apart.
+  - That trial was the earliest read since U's pass (pass 8), so the bound lapsed by 20 K. Pass 9 then wrote at 2^0.425 times 64 m3, beyond the least volume that the first pass read past the limit (2^0.375 times it).
+  - So the jump's pin fails on both blocks. Two reads 1e-9 apart on either side of a jump are no drift of the loop.
+- **Low: reads that raise.** Where `block.loop_state()` raised after a good release, the call ended with an error. Inside an undo it also failed the release (`released` became an error text, so the error read fatal). 117.4, item 1 reads an error as unknown.
+- **Low, for your word:**
+  - (a) Finding 7's list, as built, does not hold `unknown_at_start` (the third point above).
+  - (b) In a call with no release at all, a bed off with a `NO_SEARCH` end keeps the passes going: twelve passes of reads, nothing written. Your word of 16:58 on finding 6 says such a pass ends the passes; on finding 7, that it does not. Both follow the words as written. Say which wins.
+- **Nits:**
+  - `_loop_whole` matched a hold of None to reads whose hold is None.
+  - Two docstrings: the module's left out the call with no release, and `_size`'s left out `pass_before`.
+  - The counting test showed one read per release, not that the read comes directly after it.
+- **Walked and right:**
+  - Item 3: the count from before 15:40 is restored exactly, and the clean-up of `68a0a5a` is intact.
+  - The reads after the step's own releases, the pass end, and mode `build` untouched.
+  - The pins: the falling exit (six releases a pass; 1, 12 and 12 passes), the dip (eight releases), the three-bed case, the ten asserts of `_bound_lapse`, the call with no release, the twelve records of `_loop_whole` and the counting block.
+  - Unchanged: the slow climbs (1, 1, 4 and 1 passes) and the far-short loop (its one lapse in pass 5, `pass_before` 4).
+
+**Its one fix** (`12c3963`):
+- **`_bound_lapse` compares the start only with earlier reads inside the limit.** A read past the limit since U's pass lies at U or beyond, so it holds the start's length (below U) only within the tolerance. The earliest read since U's pass stays the rule. A walk in arithmetic of the jump under the fixed rule gives no lapse in any pass and no write beyond; the bed stands from pass 9, as under the latest read of `38c6c59`.
+- Reads of the loop that raise read unknown (`{"error": ...}`), in a call and in an undo's release.
+- `_loop_whole` reads no hold's number (`hold` None) as not whole.
+- The two docstrings. The counting test now asserts, at each read, that the solver is free and that a release is the last entry of the block's log.
+- New pins:
+  - the lapse across a jump, with and without the limit, and under a minimum;
+  - the falling exit on a block whose reads raise: twelve passes, no error;
+  - the undo's release whole although the reads raise;
+  - a block that numbers no holds never reads whole.
+- Not changed: (a) and (b) of the low for your word.
+
+**The guard.** It was built on a local line from `38c6c59` (`0787c30` and `83ffdb9`, not pushed) before the message of 16:31 reached me: it was delivered at about 17:08 by machine A's clock. Its review (one agent) is done. Next, in one push:
+- re-applied on this head, with the word of 16:58: G (a), `members`, and the record of the step's own last release;
+- the review's fixes;
+- the row's source cell saying plainly that it is a placeholder set from no measurement.
+Done at 18:32: `5deffe2` and `764855c` (the section at the top).
+
+**Runs:** none. Pytest on machine A is closed while A-S1's marker stands (the rehearsal, until about 22:00). `ast` compiles the two changed Python files. QUICK FILES for the runner: R-S1's set. Every stand-in of this push is in `tests/optim/test_reaction_step.py`.
+
+## THE WORD OF 16:26 UTC, ITEMS 1 TO 4, BUILT; THE GUARD ON A WHOLE LOOP: ITS NAMES, KEYS AND ROW PROPOSED FOR YOUR WORD (written 16:44 UTC; the code `45b98f2` and `d0b5be1`; mode `build` unchanged)
+
+**What changed since `68a0a5a`** (`sketch2sim/optim/reaction_step.py`, mode `closed_loop` only; amendment 116, 116.3):
+- **Item 1: N6 stays as built.** Its limits are pinned as they stand, in one test of four cases. Each starts from 64 m3 under a limit of 400 C (the band 398 to 400 C):
+  - A climb of 0.3 K per doubling from 396 C is met short at its start (`exit_no_closer`, six releases).
+  - A climb of 0.45 K is met short at 2^0.875 times its start (six releases).
+  - A climb of 0.75 K from 390 C is not met in passes 1 to 3, each climbing on from where the one before ended. It reaches its band in pass 4, at 2^11.5 times its start (twenty releases).
+  - A climb of 0.1 K with a light-off from 2^5 times its start is met short at its start, a false met (six releases).
+- **Item 2: (ii), in `_levelled_at_start` only.** The early end on `base_component_converted` is taken only where one of two tests holds:
+  - (A) The best trial lies above F by at most `BED-SIZE-TOL-K` times log2(L_max / L_F). F is the shortest known trial within `BED-SIZE-TOL-K` of the best, and L_max is the longest known trial.
+  - (B) Every reaction's base component reads converted on the latest known trial (`_all_converted`, the test of N5).
+  - Otherwise the search goes on. `_why_short`, the kept length, the met test, N5 and the search's other ends are unchanged.
+  - The span is never zero. `_why_short` names the converted end only where two trials longer than F lie within the tolerance of the best, so (A) never holds on F alone.
+  - With one reaction, (B) holds wherever the latest known trial reads its base component converted. No stand-in with one reaction changed its outcome.
+- **Item 3: `_all_converted`.** A base component at a trace in the inlet counts as converted only where the outlet also holds at most `BED-BASE-TRACE` of it (a mole fraction). An outlet flow that cannot be read counts as not converted.
+- **Item 4: the passes.** A pass after which no bed stands at another length ends the passes. "No bed at another length" means each bed's volume equals its pass's first volume within the read-back tolerance. The passes then end with `passes_end` `no_bed_moved`, which is new in `PASSES_ENDS`.
+
+**What the stand-ins show** (`tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results):
+- **(ii), the whole call** (`d0b5be1`, the stand-in that the word asks for). Two reactions run in one bed. The first one's base component reads converted at every trial. The second one's is half converted and heats the exit by 2 K per doubling from 394 C at 64 m3.
+  - After the second step the converted end is named, but both tests fail. (A) fails: the exit rose 0.75 K over 0.375 of a doubling. (B) fails: the second base component is half converted.
+  - The steps are 1/8, 1/4, 1/2 and 1 doubling, then the secant's 0.625. The last reads 399 C: in band after five releases, in one pass, settled.
+  - Before (ii), N4 ended this search after the second step and met the bed short at its start.
+  - The test was written after the marker and has not run. My walk of the code by hand gives the five releases of your reader's walk. Its first run is the quick line of the next build.
+- **(ii) on `_levelled_at_start` alone.** The same exits on three trials: the search goes on under (A) and ends under (B). A flat exit ends as before.
+- **Item 3.** A trace in and a trace out still counts as converted. A base component that forms in the bed (1 % of the outlet) does not, and neither does an outlet that cannot be read.
+- **Item 1.** The four pins above.
+
+**Re-pinned by item 4:**
+- The falling exit: one pass, `no_bed_moved`, five releases. Before: twelve passes, sixty releases.
+- The jump, with a budget of four: its later passes still write only below the length read past, and the passes end `no_bed_moved`.
+- The bed met as used up whose base component returns: see finding 7.
+
+**Finding 7, for your word: item 4 as written can end the passes with a bed off its band that ran no search.**
+- The case is the three-bed loop of `test_a_bed_met_as_used_up_whose_base_component_returns_is_off_at_the_snapshot_and_sized_again`.
+  - In pass 1 the second bed's inlet holds only a trace of the base component, which the first bed used up. So it runs no search (`used_up_by_an_earlier_bed`).
+  - The third bed's sizing makes the first bed leave more of the base component. At the snapshot, the second bed's inlet holds more than a trace, so that bed is off.
+  - Every bed of pass 1 ends at its start length: the pass moved nothing, and item 4 ends the passes. The second bed is never sized, and the call ends not settled.
+  - Before item 4, pass 2 sized it by a search. The case is pinned as it stands.
+- A fix: item 4 ends the passes only where no bed that is off at the snapshot ran without a search in the pass (a `NO_SEARCH` end, or `converted_at_start`). A bed that searched and came back to its start would still end the passes, as ordered. Not built without your word.
+
+**THE GUARD ON A WHOLE LOOP (115.4, item 3): what I would build, and the names, keys and row for your word.** It is built on `block.loop_state()` as B-S1's branch and build `d818136` state it (`LoggedBlock.loop_state` in `spec_loop/writer.py`, the reads in `spec_loop/stage.py`):
+- After each release inside a call of `reaction`, `loop_state()` gives the reads taken after that release:
+  - `hold`: the hold they follow;
+  - `column`: the column's state, whose `converged` is True, False or None;
+  - `recycles`: each Recycle's reads, whose `state` is "converged", "unconverged", "ignored", "max_iterations", a code, or None.
+- In place of the reads it can give `error` or `not_read`.
+- It is None before the block's first release, after a release that raised, and where no reads were asked for. It reads nothing in HYSYS.
+
+1. **Whole or fallen.** A trial's read is whole where all of these hold:
+   - the read is not None;
+   - its `hold` is the hold that the step took for that release;
+   - it holds no `error` and no `not_read`;
+   - every member of G reads converged: the column's `converged` is True, and each Recycle's `state` is "converged".
+   Anything else is fallen, as X1 says ("None counts as fallen").
+2. **G: one choice for your word.** X1 takes G from a read before the first write. The block has none: `loop_state()` is None before its first release, and a release with no write costs a few seconds in each call.
+   - (a) G is every member that the reads name: the column, where the case has one, and each Recycle. X4 refuses a reaction call that starts on a fallen loop, so at a guarded call's start every member reads converged, and (a) equals X1's G. Where a member is not converged at the start all the same, the first trial reads fallen and so does its write-back. The call then ends `loop_fell` after two releases, with nothing more written. RECOMMENDED: it needs no key and no release.
+   - (b) A stage-only key `loop_at_start`: the stage's own read before the call, in the shape of `loop_state()`, with G taken from it. B-S1 would add it to X2.
+3. **X1 as amended** (mode `closed_loop`, with `loop_guard` true):
+   - A fallen trial costs budget. It never enters f, the best trial, the trials that `_why_short` reads, or the met test.
+   - After every fall, the bed's last whole length is written back (one release), and the loop is read again.
+   - Where the write-back restores the loop, the bed's search ends `loop_bound`. The bed stands at its last whole length and is not met. Its ceiling becomes the smaller of the given ceiling and half the move that fell, and never less than 2^-H.
+   - Where it does not restore the loop, the bed's search ends `loop_fell`. The passes end at once with `passes_end` `loop_fell`, and nothing more is written for any bed. Every bed is reported not met (`met` and `sizing_met` false), and the error is None. The snapshot is still read (reads only).
+   - My reading of the bound, for your word: a bed that ended `loop_bound` writes nothing more in the call. Later passes read it and hold it (`loop_bound` again, with no write). So each bed makes at most two extra releases per call, the fallen trial and its write-back, as the page bounds it. The ceiling it leaves goes to the next call through the stage (X2).
+   - The write of the kept length after a search (`_size`'s trial again at the chosen length) is guarded like any trial.
+4. **The ceiling.** Every move of a bed's search is clipped to c doublings from the trial it moves from. That covers the reach, the secant step, the geometric middle under U, and a step down from a start past the band. The bracket's steps lie between two whole trials that are already at most c apart. Where c is below the first step, the reach starts at c.
+5. **X3: held with no write** (mode `closed_loop`, with `previous` given). A bed is held where every condition of the page holds:
+   - the same length, within `READ_BACK_REL_TOL`;
+   - its exit within `BED-SIZE-TOL-K` of the previous one;
+   - its conversion at least the previous one less 1 - `BED-CONV-FULL`;
+   - its exit and its inlet both short.
+   The check runs after the start read, before N5 and before the search.
+6. **The names proposed:**
+   - Keys (X2), added to `CLOSED_LOOP_KEYS` with type checks:
+     - `loop_guard`: a bool.
+     - `move_ceiling_doublings`: {bed: c}, with c finite and 2^-H <= c <= 1, for beds of the reactor.
+     - `previous`: {bed: {`volume_m3` > 0, `outlet_temperature_C`, `conversion` from 0 to 1 or None, `short_of_band` a name or None}}, for beds of the reactor.
+     - Mode `build` refuses all three, as it refuses `volume_reference_m3`.
+   - Search ends: `loop_bound` and `loop_fell` (115.4). For X3, `held_short`, with the reason in `short_of_band`, in place of the page's `held_short:<reason>`. That keeps one fixed name in `SEARCH_ENDS`, and the reason where every other end keeps it.
+   - `passes_end`: `loop_fell`.
+   - Per bed (each pass's entry and the result's beds, with the guard on):
+     - `fell_at` {`pass`, `trial`, `length_m`, `move_doublings`};
+     - `restored`;
+     - `last_whole_length_m`;
+     - `move_ceiling_doublings`;
+     - `loop_reads` {`fell`, `after_write_back`}: the two reads of `loop_state()`.
+   - Per trial row (guard on): `loop_whole`.
+   - The result: `loop` {`guard`, `end` ("whole" or "loop_fell"), `falls`, `write_backs`, `at_end` (the last read)}.
+7. **The row `BED-LOOP-HALVINGS-MAX` (X2): proposed value 6.**
+   - Its text: "operational limit, a numerical step size, which holds no process value: the floor of a bed's move ceiling in mode `closed_loop` after a fall of the loop, 2^-6 of a doubling of its length (a volume change of about 1.1 %), three halvings below `BED-FIRST-STEP-DOUBLINGS` (1/8)".
+   - `check_params` refuses a value that is not a whole number from 0 to 30.
+8. **The stand-ins I would write** (fakes whose `loop_state()` falls above a length):
+   - A fall that the write-back restores: `loop_bound` at the last whole length, two extra releases, and the next pass writes nothing for that bed.
+   - A fall that the write-back does not restore: `loop_fell` after one write-back, and no write after it for any bed.
+   - A read with another hold, an `error`, a `not_read`, or None: fallen.
+   - No `loop_guard`: today's records, byte for byte.
+   - The ceiling clips the reach, the secant step and the geometric middle.
+   - X3: the same state gives 0 writes; an exit moved by more than the tolerance searches; no `previous` searches.
+   - `check_params` on the three keys and the row.
+
+**Runs:**
+- `45b98f2` ran on machine A before the marker. A-S1's start word came at 16:24, and its marker stands since about 16:30.
+  - R-S1's set: 364 passed, 4 skipped (16:28:06 to 16:28:38 UTC), before the item-1 pins were added.
+  - The reaction file with those pins: 215 passed (to 16:29:03).
+  - The step-related set did not run.
+- `d0b5be1` has not run.
+- Both are listed under "Pushed without a test run on machine A". `py_compile` is clean on the two changed files. Ruff is not installed in this shell.
+- QUICK FILES for the runner: R-S1's set.
+
+**Review** (one agent, `RULES.md` section 9, on `45b98f2` and `d0b5be1`; it ran nothing, as the marker stands): done; its result and its one fix (`38c6c59`) are in the section above.
+
+## THE CLOSED-LOOP SEARCH BUILT: THE WORD OF 15:00 UTC WITH ITS AMENDMENTS OF 15:23 (ITEMS 1 TO 5), 15:32 ((B)) AND 15:40 (ONE CONDITION INSIDE N6); ITEM 6 LEFT OUT (15:28) (written 16:19 UTC; the code `2f52a43`, `30933a8`, `82879c6` and `68a0a5a`; mode `build` unchanged)
+
+The build of the word of 15:00 (`2f52a43`) was never pushed alone. In this push it comes with:
+- the corrections of 15:23 and 15:32 (`30933a8`);
+- the condition of 15:40 (`82879c6`);
+- the one fix after the review of the corrections (`68a0a5a`, no behaviour changed).
+
+**What changed since `f998683`** (`sketch2sim/optim/reaction_step.py`; mode `build` passes none of it, and its search doubles as before):
+- **N1, the reach.** A bed's search steps in the logarithm of its length.
+  - Its reach starts at the new row `BED-FIRST-STEP-DOUBLINGS` = 0.125 ("operational limit, a numerical step size", with its measure).
+  - The reach doubles after each known trial on the start's side, up to one doubling. The first step is the reach.
+  - A later step is the secant step towards the band's middle, read from the last two known trials on the start's side with the exit taken as linear in the logarithm of the length. It is taken where it points the search's way and its slope is usable, within the reach; otherwise the step is the reach.
+  - A trial past the band brackets, and the Illinois rule follows as before.
+- **N2, the bound U.** `_execute_closed_loop` remembers, for each bed, the lengths that its passes read past the limit (`_read_past`). Going up, U is the shortest of them.
+  - Nothing is written at or beyond U: a step that would reach it goes to the geometric middle of the longest short length and U.
+  - The search ends `past_limit_bound`, a new search end, only where that middle would not lie below U (the bed already within 1e-9 of it, as where its start is itself a length read past).
+- **N3.** A known trial inside the band ends the search `in_band` at once, on either side of the band's centre.
+- **N4.** The converted end (`exit_levelled`) is asked after every known trial on the start's side.
+  - As soon as `_why_short` on the trials so far names `base_component_converted`, the search ends. The kept length and the met-short test stay as before.
+  - The start no longer has to be the first trial within the tolerance of the best.
+- **N5.** Where the start read shows every reaction's base component converted, with the exit and the inlet short of the band, no length is written. Each base component must be converted at least `BED-CONV-FULL`, or be at most a trace at the inlet (`BED-BASE-TRACE`).
+  - The search ends `converted_at_start` (new in `SEARCH_ENDS`), and the bed is met short of its band as `base_component_converted`, by the test that meets any bed so.
+  - `_conversion` reads the first reaction's base component only (checked), so a new helper, `_all_converted`, reads every distinct base component.
+  - Where the conversion of a base component above the trace cannot be read, the search runs.
+- **N6.** No row `BED-CLOSER-MIN-K`: it was never pushed, and it is removed.
+  - A doubling counts as closer only where its trial lies closer than the best trial so far by more than `BED-SIZE-TOL-K`.
+  - "Not closer by more than the tolerance" counts only on steps of a full doubling. Two counts end the search as before.
+  - The message of 15:40 adds one condition (`82879c6`): a trial of any step size that reads further from the band than the best trial by more than `BED-SIZE-TOL-K` also counts, because moving away is evidence at any step size.
+  - A shorter step never sets the count back.
+- **(B).** At the start of each pass, `_bound_lapse` compares the bed's start read with the latest known read of the same length earlier in the call (within the read-back tolerance).
+  - Where the start now reads further from its limit by more than `BED-SIZE-TOL-K`, every remembered length lapses for that bed. The pass's bed entry records it in `bound_lapsed`: the length, the read before and the read now.
+  - Otherwise `bound_lapsed` is None and the bound stays. Within a pass nothing changes.
+  - Can the same length lack an earlier read? For a pass after the first, the bed starts at the length its previous sizing left, and that sizing read it (its last trial, or its trial again there). Only where that read was unknown is there nothing to compare; the bound then stays.
+- Item 6 (N8) is left out, as the message of 15:28 says. (c) waits.
+- From the review of `2f52a43`:
+  - L1: `check_params` now reads `BED-FIRST-STEP-DOUBLINGS` in mode `closed_loop`.
+  - L2: the texts on doublings in `_search` and in the row `BED-VOLUME-MAX-RATIO` now say what mode `closed_loop` does.
+
+**What the stand-ins show** (tests at the end of `tests/optim/test_reaction_step.py`; stand-in numbers, not HYSYS results):
+- **(a).**
+  - A short start whose full doubling would pass its limit, with its band half a doubling up: steps of 1/8, 1/4, then 1/8. It is in band at the third trial, with no trial past the limit, after three releases.
+  - A start past the band: down by 1/8, 1/4 and 0.236 of a doubling, then in band, after three releases.
+  - A light-off steeper than its secant: one trial past the limit brackets, then the Illinois rule ends in the band.
+- **N3.** A curving exit whose secant step reads 399.12 C, inside the band past its centre (399 C): `in_band` at once, after three releases.
+- **N4.** A bed converted from its first step on, its exit 2 K closer and then flat. It ends `exit_levelled` after the third step and is met short at 2^0.125 times its start, after four releases (its start is not the first trial within the tolerance of the best).
+- **N5.**
+  - The converted flat bed, with and without the noise of 0.01 K: no write, `converted_at_start`, met short at its start.
+  - `_all_converted` on two reactions: a second base component converted in part, or unread, lets the search run; one at a trace does not.
+- **N6.**
+  - A climb of 3 K per doubling is not ended early: in band at 2^6.33 times its start.
+  - A flat exit with the noise of 0.01 K, in either phase of the noise, ends after its first two doublings and is met at its start: `exit_no_closer`, or `conversion_levelling_off` where the start reads closest (the review's M3).
+  - An exit that falls 2 K per doubling (the condition of 15:40):
+    - its first two steps read 0.25 and 0.75 K further than its start, within the tolerance, and do not count;
+    - its half doubling reads 1.75 K further and counts;
+    - the first doubling makes two counts, and the search ends `two_steps_no_closer` at 2^1.875 times its start.
+- **N2.** `_search` under U = 1.5: two steps, then geometric middles, with nothing at or beyond U before its budget ends. With U at the start: `past_limit_bound`, nothing written.
+- **(B).**
+  - A one-bed loop whose exit jumps past its band, with a budget of four: its later passes write below the length read past in the first, none at or beyond it, and no lapse is recorded.
+  - The far-short loop: its bound lapsed in pass 5 (350.37 C before, 346.92 C now, at 1.986 m), and it settles in seven passes with both beds in band.
+  - The loop that moves towards the limit is tested at the level of `_bound_lapse`: a read closer to the limit, or the same within the tolerance, keeps the bound, under either bound. A one-bed stand-in cannot move between passes, because its start read triggers no release; a two-bed stand-in was not built in the time.
+
+**Re-pinned:**
+- The closed-loop pins of the table of calls: only "closed loop, its first bed far short of its band" moves, and both its beds are in band again, as before (a).
+- 98.4. Since N6 the early end on `exit_levelling_off` is not reached in mode `closed_loop`: a doubling that comes closer by more than the tolerance leaves the start outside it.
+  - The bed levelled at its start now ends `two_steps_no_closer` after two doublings and is met at 256 m3, after six releases (seven under (b2)).
+  - The steady climbs end after two doublings and are met at 2^0.375 times their start, after six releases (twenty under (b2)).
+  - The climb from 1 m3 takes two passes and is met at 2^8.875 times its start, after seventeen releases.
+- The loop that cannot reach its band: both beds end `two_steps_no_closer` and are met short (`exit_no_closer`), in one pass.
+- The bed met as used up whose base component returns: since N5 its first and third beds would write nothing. The test sets `BED-CONV-FULL` to 0.9999999 to keep its case: a later bed's sizing that brings the base component back.
+- The falling exit now ends the search at 2^1.875 times its start (the condition of 15:40). The bed is not met, over twelve passes and 60 releases.
+
+**Findings for the advising session's word** (each built as written and pinned as it stands):
+1. **N6 meets slow climbs short.**
+   - An exit that still climbs by less than `BED-SIZE-TOL-K` (1 K) per doubling ends after two doublings. It is met short of its band as `exit_no_closer`, which `_why_short` gives that end with no test of slowing.
+   - The three stand-ins whose shrink slows (from 16 m3 under a limit of 360 C) reached their band at 470 to 1900 times their start before. They are now met short at their start.
+   - The review's M2 shows the same for a bed before a light-off, whose rise grows in proportion to its length from a few thousandths of a kelvin.
+   - Its M-B: a start at 396 C below a band from 398 C, climbing 0.45 K per doubling, is met short at 2^0.875 times its start (396.4 C). Mode `build` reaches the band near 2^4.4.
+   - Climbs of 0.5 to 1 K per doubling end without a reason (only one trial lies beyond the first one within the tolerance of the best), so the bed is not met, and the loop repeats its passes.
+   - A fix would count a doubling as no closer only where its trials react measurably (at least 1 - `BED-CONV-FULL`, as `_why_flat` reads a reaction), or would read the test of a slowing step for this end in mode `closed_loop`. Not built without the word.
+2. **N4 reads the first reaction only, over a short span.**
+   - `_why_short` names `base_component_converted` from `_conversion`, the first reaction's base component, on the start and two later trials. That span is 1.3 times the start length; in mode `build` it is four times.
+   - Where a second reaction still heats (the review's M1: 2 K per doubling, with the band 6 K up), the search ends `exit_levelled` after two steps, and the bed is met short at its start. Mode `build` reached the band at 8 times.
+   - A fix would also ask `_all_converted` (every base component) of the trial that names it, or ask for a span. Not built without the word.
+3. **The condition of 15:40: a dip that counts** (the review's M-C).
+   - The falling exit (finding 2 of the build of 15:00) now ends at 2^1.875 times its start, and the bed is not met: its exit fell by more than the tolerance, so the rule of a levelled exit gives no reason. A one-bed loop repeats to twelve passes (pinned; the end of the passes is for the next push).
+   - Mode `build` does not meet it either. My draft for the build of 15:00 said it did; it does not.
+   - New, from the review: an exit that dips more than the tolerance and then recovers.
+     - The exit falls 2 K per doubling up to 2^0.875 times its start (1.75 K below the start, which counts), then climbs 1.5 K per doubling.
+     - The first doubling reads 0.25 K below the start, no gain on the best, so the count reaches two, and the search ends `two_steps_no_closer`.
+     - The exit fell back by more than the tolerance, so `_why_short` gives no reason, and the bed is not met. It is kept at its start, and the loop repeats twelve passes.
+     - The band, 5 K above the start, lies near 2^5.4 times it. `30933a8` reached it, and mode `build` reaches it.
+   - A fix would let a shorter step count only after the first full doubling, or would let counts from shorter steps end a search only once its three longest trials span four times the length. Not built without the word.
+4. **U and the budget** (the review's M-A (a)).
+   - Within a pass, a search below U whose band lies beyond U creeps towards U by geometric middles, each halving the distance in the logarithm of the length, until its budget ends (the jump stand-in).
+   - `past_limit_bound` comes only once the bed lies within 1e-9 of U: about 24 to 28 releases. The call of the test of N2 writes 29 lengths before that end with the default budget of 45; the test uses a budget of six.
+   - There is no cap across passes, as ordered.
+   - A fix would end the middles where the secant through the last two trials puts the band's safe edge beyond U. Not built without the word.
+5. **(B) and a slow drift** (the review's M-A (b)).
+   - The start is compared with the latest read of the same length. The order says "the read of the same length earlier in this call", and where there are several I take the latest.
+   - A loop that drifts away by less than the tolerance at each pass never lapses its bound. With 0.9 K a pass, the bed creeps once below U, then ends `past_limit_bound` at once in every later pass, and the loop does not settle.
+   - A fix would measure the drift since U was read: the start against the reads of the pass that read U, or against the earliest read of that length since then. Not built without the word.
+6. **A pass that moved nothing** (the message of 15:40 asks whether one must still be repeated).
+   - Where every bed of a pass ends at the length it started from, its next pass starts from the same lengths.
+   - In HYSYS its trials have since solved the loop from other states, so its recycles may converge to a slightly different state, within their tolerance. Where the loop had not converged at the snapshot (a recycle stopped at its iteration cap, or a read that came back unknown), the next pass can read otherwise, though no length changed.
+   - An end of the passes for a pass that moved nothing should therefore also ask that the snapshot read the loop converged, which is the state that the guard of (c) reads.
+   - With the stand-ins, deterministic and converged at every solve, such a pass repeats itself exactly.
+
+**B-S1's interface for the guard of (c)** (the message of 15:28 asks for any flaw; read at the head of `sprint/b-s1-spec-loop`):
+- The block reads the loop's state after each release inside a call of `reaction`, through the opener's `after_release` callback (`loop_state` in `spec_loop/stage.py`). It logs that state as `block_after_release` in the door's log.
+- `release()` returns only its timing, and the block has no `loop_state()` method, so the step that would guard a trial cannot see the state. For the guard it would have to be returned by `release()`, or offered as a read-only method of the block.
+- The state is raw: the column's state and each Recycle's reads, as the pass tests read them, with no verdict. The guard would have to re-apply B-S1's pass tests to decide "not converged". A verdict (converged: yes, no or unknown) beside the reads would keep that rule in one place.
+- A read that raises is logged and swallowed, and nothing is read while a basis change is open. Both should reach the guard as "unknown", so that the trial counts as unknown, as the proposal of (c) reads it.
+
+**Runs on machine A before the marker** (on `82879c6`'s files):
+- R-S1's set: 362 passed, 4 skipped (16:06:38 to 16:07:09 UTC).
+- Failing-first, on `f998683`'s code with the new test file: 36 failed (the re-pins and the new tests), 173 passed, 1 skipped (16:07:09 to 16:07:15 UTC).
+- The step-related set on build `69fe5de`, with the three files: 1154 passed, no failure and no error (16:07:17 to 16:19:11 UTC; the three files' hashes checked equal to the worktree's at `82879c6`).
+- Earlier, on `30933a8`'s files: R-S1's set 362 passed, 4 skipped; failing-first 36 red on `f998683`'s code; the step-related set on `69fe5de` 1154 passed, no failure and no error (16:00:48 to 16:13:11 UTC).
+
+**Review** (one agent, `RULES.md` section 9: first on `2f52a43`, then on the corrections `30933a8` and `82879c6`; each round fixed once):
+- On `2f52a43`: no high finding.
+  - M1 and M2 are findings 2 and 1 above.
+  - M3 (shorter steps added to the count) is gone with N6.
+  - L1 (`check_params` did not read the new row) and L2 (two texts on doublings) are fixed in `30933a8`.
+  - L3 (the bound and the band's middle) is answered by N2's geometric middle.
+- On the corrections: no high finding.
+  - M-A, M-B and M-C are findings 4 and 5, 1 and 3 above.
+  - L-a (two unreachable duplicate checks in `_levelled_at_start`) and L-b (the docstring of `PAST_LIMIT_BOUND`) are fixed in `68a0a5a`, with no behaviour changed. R-S1's set ran on it (362 passed, 4 skipped, 16:07:55 to 16:08:29 UTC); the step-related set did not.
+  - L-c read the test file before its re-pins.
+
+## THE PROPOSAL FOR MODE `closed_loop` THAT THE MESSAGE OF 14:55 ASKS FOR: (a) A FIRST STEP THAT DOES NOT OVERSHOOT; (b) AN END WITHOUT THE DOUBLINGS FOR A BED CONVERTED AT ITS START, AND A THRESHOLD IN THE TEST OF "CLOSER"; (c) THE LOOP'S STATE AFTER EACH RELEASE, AS AN INTERFACE FOR B-S1 (written 14:55 UTC; no code before the advising session's word; mode `build` is unchanged by all three)
+
+**What the code does today** (`_search` in `sketch2sim/optim/reaction_step.py`):
+- A bed short of its band doubles its length at every step (`step = 2.0`), and one past its band halves it.
+- `lo` moves to every trial on the same side. A trial counts as "no closer" where its distance from the band's aim is at least the trial before's, so any trial closer by any amount sets the count back to 0, and two in a row end the search `two_steps_no_closer`.
+- A trial that crosses the aim brackets it, and regula falsi in the length follows.
+
+On the bench (B-S1's ladders and its answer to 102.3, item 1):
+- The first bed starts short of its band. Its first trial, a full doubling, takes the exit past the limit, and the column fell at that first write in rounds 12, 22 and 24 (the door's settle times, a hint). Two steps back find a met volume half a doubling above the start.
+- The second bed is converted and flat within 0.01 K from its start at the 11th doubling. Its search still doubles to the 20th, nine releases of the closed flowsheet per call at up to 512 times the kept volume, because the reading noise (0.01 K) keeps setting the count of "no closer" back to 0.
+- The early end of 98.4 does not fire for either: the second bed's `_why_short` names `base_component_converted` first, and the first bed's start is off its band by more than the tolerance (the reader's finding 1).
+
+**(a) A first step that does not overshoot**, for a bed whose start reads outside its band (short of it or past it):
+- The rule. The first trial moves the length by an eighth of a doubling (times 2^(1/8), or 2^(-1/8) for a bed past its band), not by a full one. Each later step is the secant step towards the band's aim (its middle, the aim of today's search), read from the last two trials with the exit taken as linear in the logarithm of the length.
+- The bound. Each step is at most twice the step before and at most a doubling (a halving where past the band). Where the last two trials show no approach (the exit flat or moving away), the step is twice the step before, up to a doubling, which is today's ladder. A trial that crosses the aim anyway (a response steeper than its secant) brackets it, and today's regula falsi follows, now between two lengths at most one step apart (an eighth of a doubling at first) instead of a full doubling.
+- The measure. On the bench the first bed's met volume lay half a doubling above its start, and one doubling took its exit past the limit. An eighth of a doubling is a quarter of that measured distance, so a first step at least three times shorter than the need (rule 24's margin, read for a step). It could be a row, `BED-FIRST-STEP-DOUBLINGS` = 0.125, with that reasoning.
+- The cost. A bed far from its band pays about two trials more, since the steps grow 1/8, 1/4, 1/2 and then 1 doubling (7/8 of a doubling in three trials where today takes three doublings). In mode `closed_loop` a bed starts at its last met volume, near its band, so the steps rarely need to grow.
+
+**(b) An end without the doublings for a bed converted and flat at its start, and a threshold in the test of "closer":**
+- (b1) The early end of 98.4 also takes a converted bed: `_levelled_at_start` accepts `_why_short`'s `base_component_converted` as well as `exit_levelling_off`. That is the rule's own test of a converted bed, unchanged: the first trial within the tolerance of the best is the start; at least two longer trials, every one within the tolerance of the best (so no second reaction still heating by more than it); and a trial converted at least `BED-CONV-FULL`.
+  - The guard of shrinking steps is for an exit that still climbs, so it applies to `exit_levelling_off` only.
+  - For a converted bed the check runs after every doubling, closer or not, since there "closer" is noise.
+  - The search then ends after two doublings with `exit_levelled`, and the bed is met at its start (`base_component_converted`): three releases, where today takes ten.
+  - On the bench this is the second bed of every closed-loop call (B-S1's ladders: within 0.01 K from the 12th doubling on; its records name it converted), so 21 releases fewer on the three calls.
+- (b2) In mode `closed_loop` a trial counts as closer only where it comes closer than the trial before by more than a threshold; a step closer by less counts as "no closer", and two in a row end the search as today.
+  - The threshold is a row, `BED-CLOSER-MIN-K`. Its measure: two readings at the same volume in one call differ by 0.01 K on the bench (the start and the trial again: 0.17 and 0.18 K in steps 19, 23 and 35; 0.42 and 0.43 K in step 32's second pass, B-S1's count). Three times that is 0.03 K, which is rule 24's margin read for a noise threshold.
+  - On the bench, even without (b1), the second bed's search would end at the 14th doubling (12th: closer by 0.17 K; 13th and 14th: no closer by more than 0.03 K): four releases, not ten.
+  - A creep slower than the threshold is then read as levelled, which moves the chosen volume by at most the threshold per doubling left. The rule still chooses the smallest length within the tolerance of the best.
+
+**(c) Does a trial count where the loop around the bed did not converge?** What R-S1's step would need from the door, as an interface for B-S1:
+- One read-only call on the door after each release inside a call of `reaction` in mode `closed_loop`, made once the release has settled. For each Recycle and each column of the case, it gives the name, the kind, and the state read: converged true or false, or none where it cannot be read, which never counts as true. It also gives the release's settle seconds and whether the solve ended within the door's deadline.
+- These are the same reads that B-S1 is adding to the door's log, so there is one reader, not two: B-S1's code reads, the door logs it, and R-S1's step receives the same mapping. Nothing is written, and the door decides nothing on it.
+- R-S1's step records it on each trial's row as `loop` (the mapping) and `loop_converged`: false where any unit reads false; none where any reads none and none reads false; true otherwise.
+- The rule, as proposed at 14:50 (the section below):
+  - A trial with `loop_converged` false is not a reading of the closed loop. It counts in the search as an unknown reading (it bounds the next step, and a halving back follows), no met volume is chosen from it, and it counts in no test of a levelled exit.
+  - Where every trial after the start reads so, the bed is not met. The step's result then names the units and the trial, so that the builder brings the loop back first (102.3, item 5).
+  - With (a), the first trial is the smallest move, so a loop that falls at once does so on a step of an eighth of a doubling, not a full one.
+- Built when B-S1's interface is fixed, with stand-in tests (a loop that reads unconverged above a length). No HYSYS is needed to build it.
+
+**Order and evidence.** (a), (b1) and (b2) need no HYSYS to build: each with stand-in tests and one review, run on machine A before a push (or pushed without a run while A-S1's marker stands, and said so). (c) follows B-S1's reads. The design panel's synthesis may change any of this, and the ruling is the advising session's.
+
+## (2)(b) CHECKED ON B-S1'S TRIALS: CUT AT 2^17, THE BED IS STILL MET IN EACH CALL, BUT ONLY BY ITS CONVERTED BASE COMPONENT; ON THE EXITS ALONE THREE CALLS WOULD NOT BE MET. 102.3, ITEM 1: B-S1'S ANSWER READ; A PROPOSAL (written 14:50 UTC; B-S1's note at `ee30b62`: its count of 96.3, item 2, written 13:17, and its answer to 102.3, item 1, written 14:45; no code)
+
+**(2)(b): the data.** B-S1's count, read from the fifth try's step records, gives the second bed's trials in each call of mode `closed_loop`. Each trial appears as its doubling from the volume after mode build and its exit's distance in K from the best of its search, to two decimals; the trial again at the end is left out here. There are six searches:
+- step 6 (`reaction_resize`) and the first pass of step 32, from the build volume to the 15th doubling;
+- the second pass of step 32, from the 11th doubling to the 16th;
+- steps 19, 23 and 35 (`reaction_closed`), from the 11th doubling to the 20th.
+
+Each search ended `two_steps_no_closer`. B-S1's records name the bed met short of its band, `base_component_converted`, at the volume of the 11th doubling.
+
+**The check.** It follows the method of 96.3 (2)(b), on the code at `66c750c`, so with 98.4 and the slack: `_why_short` runs on each search as recorded and again cut at the 17th doubling.
+- The three searches that stop by the 16th doubling are not cut, so their verdict stands.
+- Steps 19, 23 and 35 would end at the volume cap after the 17th doubling (`volume_cap`, seven readings).
+
+**At the cut, the rule still meets the bed.** `_why_short` reads the converted base component before any test of the exit, so the bed is met there as recorded (`base_component_converted`, at the 11th doubling), provided a trial up to the 17th doubling converted at least `BED-CONV-FULL`. B-S1's count gives no conversions, but the exits from the 12th to the 20th doubling lie within 0.01 K of each other. By the reasoning of the row `BED-CONV-FULL` (0.001 of conversion adds at most 1 K to the exit), that puts the conversion within about 1e-5 over those trials, so the converted trial all but certainly lies within the cut.
+
+**On the exits alone it fails.** For a bed whose base component is not used up, the cut would not meet the bed in steps 19, 23 and 35:
+- The exit at the 16th doubling read 0.01 K further from the best than at the 15th and the 17th. So at the cap the last step (16th to 17th doubling, closer) is larger than the one before (15th to 16th, away), and the test of a slowing step fails (`NOT MET` at the cut, with the conversion set below `BED-CONV-FULL`).
+- The recorded searches went on to the 20th doubling and ended `two_steps_no_closer`, where no such test applies.
+- The early end of 98.4 would not have fired on these readings either: steps of 0.00 K at two decimals do not shrink.
+- So the cap of 2^17 from the build volume holds on the bench only through the converted base component. Where an exit creeps at the level of its noise (the trial again at the 11th doubling read 0.18 K where the start read 0.17 K), the test of a slowing step at the cap reads that noise.
+- Nothing is changed for it here. The hand-over of the reference volume, when it lands, should keep this in mind.
+
+**102.3, item 1: B-S1's answer, in short.**
+- The records do not say at which trial the column first read unconverged. The first bed's met volume is the last trial of its search, and every trial of the second bed comes after it, so the met volume was found after the fall unless the column fell only during the second bed's trials.
+- The door's settle seconds hint that in rounds 12, 22 and 24 the loop followed no trial (the fall came at the first write, the first bed's doubling past the limit), and that in round 30 it followed the first two.
+- B-S1 is adding, on its own branch, reads of the column's state and of each Recycle's state after each release inside a call of `reaction`, into the door's log (reads only), so that the next try's records answer this trial by trial.
+- For R-S1's step: today it reads only the bed at each trial. A trial after the fall reads the bed on a feed that is not the closed loop's, and the rule counts it as any other, so the met volume is chosen on that feed and does not survive the loop's repair (the circle of 102.3, item 3).
+
+**Proposal, for the advising session's word (no code; nothing changes today):**
+1. In mode `closed_loop` only, each trial's row carries the state of the loop around the bed as read after its release: `loop_converged`, true or false, or none where it cannot be read. It uses the reads that B-S1 adds to the door's log, so there is one reader, not two.
+2. A trial whose loop read unconverged counts in the search as an unknown reading, the path that a length reading unknown takes today: it bounds the next step, a halving back follows, and two in a row end the search `unknown_twice`. No met volume is chosen from such a trial, and it counts in no test of a levelled exit. Where every trial after the start read so, the bed is not met. The step's result then names the units that read unconverged and at which trial, so that the builder brings the loop back before the next reaction call (the sequence of 102.3, item 5). A simpler variant ends the search at the first such trial with its own named end; the next try's records will show which of the two costs fewer releases.
+3. When: after the next try's records show, trial by trial, how often the loop falls at a trial and whether a shorter length brings it back. The halving back costs releases, which the trial budget must cover (rule 24). It would then be built with stand-in tests (a loop that reads unconverged above a length), and no HYSYS is needed to build it.
 
 ## 102: AT A BUDGET'S END EQUAL STEPS READ EQUAL, GIVE OR TAKE A NUMERICAL TOLERANCE (`STEP_TIE_REL`, 1e-9 TIMES `BED-SIZE-TOL-K`) (the advising session's yes to R-S1's proposal of 98.4, in its message after 14:09 UTC; amendment 102; written 14:31 UTC; the code `e6bac5f`)
 
@@ -1025,7 +2823,70 @@ Written Wed 2 Dec, 23:39 UTC, on the advising session's ruling of 23:37 (clock r
 | `3a5db3d` | 98.4: `sketch2sim/optim/reaction_step.py` (the end `exit_levelled` in mode `closed_loop`, with its guard) and `tests/optim/test_reaction_step.py` | none: the failing-first check, R-S1's set and the step-related set ran on machine A before the push (the section at the top) | none |
 | the note commit after `3a5db3d` | this note (the section at the top, these rows, the Done row, the decision, the RESUME line) | none | none |
 | `e6bac5f` | 102: `sketch2sim/optim/reaction_step.py` (`STEP_TIE_REL`; the test of a slowing step at a budget's end) and `tests/optim/test_reaction_step.py` | none: the failing-first check, R-S1's set and the step-related set ran on machine A before the push (the section at the top) | none |
+| `2f52a43` | the word of 15:00 UTC, built, never pushed alone: `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A on its files before the marker (15:24 to 15:37 UTC) | none |
+| `30933a8` | the amendments of 15:23 (items 1 to 5) and 15:32 ((B)), with the first review's L1 and L2: the same three files | none: R-S1's set, the failing-first check and the step-related set ran on machine A on its files before the marker (16:00 to 16:13 UTC) | none |
+| `82879c6` | the condition of 15:40 inside N6: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A on its files before the marker (the section at the top) | none |
+| `68a0a5a` | the second review's L-a and L-b: `sketch2sim/optim/reaction_step.py` (two unreachable duplicate checks removed, a docstring; no behaviour changed) | the step-related set (R-S1's set ran on machine A on it before the marker: 362 passed, 4 skipped) | none: no behaviour changed |
+| the note commit after `68a0a5a` | this note (the section at the top, its BUILD REQUEST line, these rows, the Done row, the decisions, the RESUME line) | none | none |
 | the note commit after `e6bac5f` | this note (the section at the top, its BUILD REQUEST line, these rows, the Done row, the decision, the RESUME line) | none | none |
+| `45b98f2` | the word of 16:26 UTC, items 1 to 4: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | the step-related set (R-S1's set ran on machine A on its files before the marker: 364 passed, 4 skipped; then the reaction file with the item-1 pins, 215 passed) | none |
+| `d0b5be1` | the stand-in of (ii) (two reactions, five releases) and `_closed_from`'s `reactions`: `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| the note commit after `d0b5be1` | this note (the section at the top, its BUILD REQUEST line, these rows, the Done row, the decisions, the RESUME line) | none | none |
+| `38c6c59` | the review's one fix of `45b98f2` and `d0b5be1`: `sketch2sim/optim/reaction_step.py` ((A)'s tie, docstrings) and `tests/optim/test_reaction_step.py` (a test renamed, a docstring) | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| `a1fc60b` | the small pieces (117.3: items 3, 5 and 6; the word of 16:58 on findings 6 and 7): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| the note commit after `a1fc60b` | this note (the section at the top, its BUILD REQUEST line, these rows, the Done row, the decisions, the RESUME line) | none | none |
+| `12c3963` | the one fix after the review of `a1fc60b`: `sketch2sim/optim/reaction_step.py` (`_bound_lapse` compares only reads inside the limit; reads of the loop that raise read unknown; `_loop_whole` with no hold's number; docstrings) and `tests/optim/test_reaction_step.py` (its pins) | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| the note commit after `12c3963` | this note (the BUILD REQUEST line, the review and its fix in the section at the top, these rows, the Done row, the RESUME line) | none | none |
+| `5deffe2` | the guard on a whole loop (X1 as amended, X2, X3): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (the row `BED-LOOP-HALVINGS-MAX`) and `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| `764855c` | the one fix after the review of `5deffe2` | `tests/optim/test_reaction_step.py` (R-S1's set) and the step-related set | none |
+| the note commit after the guard | this note (the BUILD REQUEST line, the section at the top, these rows, the Done row, the decisions, the RESUME line) | none | none |
+| `f6db8a8` | amendment 121, items 1 to 4 (the end of the passes): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `6a6f444` | the one fix after the review of `f6db8a8` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| the note commit after amendment 121 | this note (the BUILD REQUEST line, the section at the top, these rows, the settled runs below, the Done rows, the decisions, the RESUME line) | none | none |
+| `5a1a936` | item 4 of the word of 16:31 (U and the budget, with its one guard), with the pin of the review of `5deffe2`, nit 1: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `5fbf92a` | the one fix after the review of `5a1a936` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| the note commit after item 4 | this note (the BUILD REQUEST line, the section at the top, these rows, the Done row, the decisions, the RESUME line) | none | none |
+| `c26a669` | 118.2, item 3 (a searched bed whose exit moved after its search): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `34420c2` | 118.2, item 4, (d) and (e): `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `b5a7628` | 119.5, item 3 (a limit that the step does not apply is named): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `9d04a8d` | the one fix after the review of the low points | none: R-S1's set, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| the note commit after the low points | this note (the BUILD REQUEST line, the section at the top, these rows, the Done rows, the decisions, the RESUME line) | none | none |
+| `a7ac98f` | the word of 19:40, item 1 (126.5, item 1: the write-back inside the limit): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `44b8531` | item 2 (the ceiling that a fall leaves): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `464b326` | item 3, way (a) (the walk to the kept length): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `836e2f0` | item 4 (a bed bound after a fall buys no pass): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `1f729a3` | the word of 20:05, item 1 (127.4, item 1: the end under U within 2^-H doublings): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `4b04fc6` | the one fix after the review of 126.5, items 1 to 9 (its items in this push): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| `2dd5108` | the one fix after the review of `1f729a3` and `4b04fc6`: `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set at each commit, the failing-first check and the step-related set ran on machine A before the push (the section at the top) | none |
+| the note commit for the seventh try | this note (the BUILD REQUEST line, the section at the top, these rows, the Done rows, the decisions, the RESUME line) | none | none |
+| `b300bf2` | the word of 19:40, item 5 (126.5, item 6; `CALLER_KEYS`), applied again on `48da127`: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py`: it ran in R-S1's set at the states of `c9e5857` and `7a691e4`, which hold it, before 21:30 UTC | R-S1's set at this commit alone, after A-S1's marker falls; settled at 22:56: ran as `a16f12b` (the section at the top) |
+| `91da841` | item 6 (126.5, item 7; the guard's tests), applied again: `tests/optim/test_reaction_step.py` | as `b300bf2` | R-S1's set at this commit alone, after A-S1's marker falls; settled at 22:56: ran as `67d98d6` (the section at the top) |
+| `c9e5857` | item 7 (126.5, items 5 and 9; the readers' low points), applied again: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set ran at this state before 21:30 UTC (458 passed) | none |
+| `7a691e4` | the word of 20:36, item 3 (the widened "moved", its pin, the nit on r_121-2 (a)): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and ruff ran at this state before 21:30 UTC (459 passed; 1 failed) | the step-related set on the night build with this push's files, after A-S1's marker falls; settled at 22:56: the step-related set ran on the night build `413532e` with ruling 2's files, which hold it (the section at the top) |
+| `d110999` | the one fix after the review of `b300bf2` to `7a691e4`: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py` | R-S1's set, the failing-first check and ruff at this commit, after A-S1's marker falls; settled at 22:56: ran as `44bf38f` (the section at the top) |
+| the note commit after the seventh try | this note (the BUILD REQUEST line, the section at the top, these rows, the Done rows, the decisions, the RESUME line) | none | none |
+| `ccde32e`, `4abf35e`, `e5e1d41`, `8c95298` and `94a8132` | the reverts of `d110999`, `7a691e4`, `c9e5857`, `91da841` and `b300bf2`, newest first (the advising session's message received at about 21:58 UTC, item 3): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` back to `48da127` | none: their state is `48da127`'s code, whose set ran before the push of 21:29 (450 passed) | none; the rows above for `b300bf2`, `91da841`, `7a691e4` and `d110999` wait until those commits come back after the try's build is cut |
+| `3eadfb2` | ruling 1 after the readers of build 7b4d6b8 (the walk outside the trial budget): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check and ruff ran at this state from 22:03 UTC | none |
+| `cfcb8f6` | the one fix after the review of `3eadfb2` | none: R-S1's set and ruff ran at this state before the push (the section at the top) | none |
+| the note commit before the seventh try | this note (the BUILD REQUEST line, the section at the top, the lines on the reverts and on 126.5, item 3, these rows, the Done rows, the decision, the RESUME line) | none | none |
+| `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f` | `b300bf2`, `91da841`, `c9e5857`, `7a691e4` and `d110999` again, cherry-picked on `971165a` (the advising session's messages received at about 21:58 and 22:29 UTC), no line changed: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set ran at each, and the failing-first check at the last (the section at the top) | none |
+| `90320fa` | ruling 2 after the readers of build 7b4d6b8 (h_r_fall-1): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set, the failing-first check, the step-related set and ruff ran at this state (the section at the top) | none |
+| `fedc118` | the one fix after the review of the five again and `90320fa`: `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py`, and the text of `BED-LOOP-HALVINGS-MAX` in `sketch2sim/optim/step_defaults.csv` | none: R-S1's set, the audit `tests/paper/test_audit_no_cs4.py` on the night build and ruff ran at this state before the push (the section at the top) | none |
+| the note commit after the seventh try's build | this note (the BUILD REQUEST line, the section at the top, the lines on the five's return and on 126.5, item 1, these rows, the Done rows, the decision, the RESUME line) | none | none |
+| `13f07e1` | amendment 132, 132.2, item 2 ((a), (c), (d) and (f), and the readers' i_tests-1 on `b11c722`): `sketch2sim/optim/reaction_step.py`, `tests/optim/test_reaction_step.py` and the text of `BED-PASSES-MAX` in `sketch2sim/optim/step_defaults.csv` | none: R-S1's set, the failing-first check, the step-related set and ruff ran at this state, before the advising session's message of 23:08 UTC (the second section at the top) | none |
+| `3b2efb2` | the one fix after the review of `13f07e1` (text, and one test's name; no behaviour changed): `sketch2sim/optim/reaction_step.py`, `tests/optim/test_reaction_step.py` and the text of `BED-PASSES-MAX` | `tests/optim/test_reaction_step.py` (R-S1's set); py_compile and ruff clean at 23:24 UTC | none |
+| `e0d22a3` | amendment 133, 133.7, item 2 (a) and (b), and the readers' items on `7b4d6b8` that R-S1 takes (texts, one assert, the tuple's pin): `sketch2sim/optim/reaction_step.py`, `sketch2sim/optim/step_defaults.csv` (the value of `STEP-RELEASE-S`, which no code reads, and the text of `BED-LOOP-HALVINGS-MAX`) and `tests/optim/test_reaction_step.py` | `tests/optim/test_reaction_step.py` (R-S1's set) and `tests/paper/test_audit_no_cs4.py`; py_compile, ruff and one import of the module clean at 23:27 UTC | none: the tuple's pin fails on the code before by construction (no `PREVIOUS_FIELDS`), and the new assert pins behaviour that stands |
+| `f4beb85` | the one fix after the review of `e0d22a3` (text only): `sketch2sim/optim/reaction_step.py` | `tests/optim/test_reaction_step.py` (R-S1's set) and `tests/paper/test_audit_no_cs4.py`; py_compile clean at 23:41 UTC | ruff on `sketch2sim/optim/reaction_step.py`, when no marker stands (A-S1's stood from 23:38:37 UTC) |
+| the note commit after 132.2, item 2, and 133.7 | this note (the BUILD REQUEST line, the two sections at the top, these rows, the Done rows, the decisions, the RESUME line) | none | none |
+| `b90fbf5` | amendment 137, 137.4, item 4, and the readers' l_react-5 on `62b6ced` (texts only): docstrings in `sketch2sim/optim/reaction_step.py` (`fall_back`, `LOOP_BOUND`, `LOOP_FELL`, `GUARD_FIELDS`) | none: R-S1's set and ruff ran on machine A at `8023e27` and at `da3dd8d`, which hold it, before the push (the two sections at the top) | none |
+| `343ed21` | amendment 136, 136.5, item 2 (b): the held-back pins, cherry-picked from my local `9f7179d`: `tests/optim/test_reaction_step.py` | none: R-S1's set and ruff ran on machine A at `8023e27` and at `da3dd8d` before the push (the first section at the top) | none |
+| `162b1c0` | the one fix after the review of `9f7179d` (tests only), cherry-picked from my local `64a0d44`: `tests/optim/test_reaction_step.py` | none: as for `343ed21` | none |
+| `8023e27` | the readers' l_react-7 on `62b6ced`: one pin, cherry-picked from my local `49c8ada`: `tests/optim/test_reaction_step.py` | none: as for `343ed21` | none |
+| `da3dd8d` | the one fix after the review of `b90fbf5` and `49c8ada` (texts and the pin's stand-ins): `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py` | none: R-S1's set and ruff ran at this state, and the audit on `62b6ced` with its five files, before the push (the first section at the top) | none |
+| the note commit after the test window of 00:37 | this note (the BUILD REQUEST line, the two sections at the top, these rows, the settled runs below, the Done rows, the decisions, the RESUME line) | none | none |
+| `02cb12f` | the ruling of 00:50 UTC, point 1 (amendment 139): `fall_back`'s docstring in `sketch2sim/optim/reaction_step.py` (text only) | none: R-S1's set and ruff ran on machine A at `a49dbdc`, which holds it, and the audit on `62b6ced` with its five files, before the push (the section at the top) | none |
+| `a49dbdc` | the one fix after the review of `02cb12f` (text only; its nit: the words of l_react-5 in the module docstring, the list of search ends and `_size`'s docstring): `sketch2sim/optim/reaction_step.py` | none: R-S1's set and ruff ran on machine A at this state, and the audit on `62b6ced` with its five files, before the push | none |
+| the note commit after the ruling of 00:50 | this note (the BUILD REQUEST line, the section at the top, these rows, the Done row, the decision, the RESUME line) | none | none |
 
 **Settled after A-S1's marker fell** (at 09:11:36 UTC, Fri 4 Dec):
 - The run owed for `651ca51`: R-S1's set at the pushed head `9e260a5`, in an export: 259 passed, 4 skipped (09:21:34 to 09:22:17 UTC).
@@ -1049,6 +2910,26 @@ Written Wed 2 Dec, 23:39 UTC, on the advising session's ruling of 23:37 (clock r
   - On the night build `5da19c8` (12:31), which holds `939ce5c`'s five files byte for byte: 1 failed, 1103 passed (12:36:11 to 12:47:34 UTC). The failure is the same test of the high finding.
   - With `cfa5cf6`'s five files on the same build, which then holds the code and the tests of the night build `c55c45f` (cut at 12:50:35: `5da19c8` with `f23b29c` and `cfa5cf6`; the two differ only in docs; the advising session's message headed 12:54): 1104 passed, none failed (12:48:48 to 13:00:09 UTC): the test of the high finding passes, and no other outcome changes.
 - Ruff on the changed files: clean.
+- Nothing in this block is owed any longer.
+
+**Settled after A-S1's marker fell a third time** (the rehearsal's marker, found gone at 18:41 UTC, Fri 4 Dec, the folder `logs\notes_A` last changed at 18:38; the rows from `45b98f2`; no marker stood before any run; `-rf --tb=line`):
+- R-S1's set at `f6db8a8`, which holds every commit of these rows: 419 passed, 4 skipped (18:43:15 to 18:43:46 UTC, in the worktree, clean at that commit).
+- The failing-first checks (18:46:45 to 18:48:20 UTC), each a piece's test file on the code before the piece (that commit's `reaction_step.py` and `step_defaults.csv`), in an export of `f6db8a8`. Each test file also ran on its own code:
+  - `45b98f2`'s on `9faaae0`'s code: 5 failed, 210 passed, 1 skipped. The five are the tests of items 1 to 4 of the word of 16:26: the used-up bed sized again, the falling exit, the jump, the base that forms in the bed, the converted end. On its own code: 215 passed, 1 skipped.
+  - `38c6c59`'s on `3b6f90a`'s code: none failed (216 passed, 1 skipped). Its fix of (A)'s tie (1e-9 times the tolerance) has no pin of its own; its renamed test and docstrings change no outcome.
+  - `a1fc60b`'s on `38c6c59`'s code: 18 failed, 213 passed, 1 skipped. They are the used-up bed sized again, the falling exit, the dip that recovers, the jump, the bound that stays, the twelve cases of the table of `_loop_whole` and the read after each release. On its own code: 1 failed, the jump, as the review of `a1fc60b` found (fixed in `12c3963`); 230 passed, 1 skipped.
+  - `12c3963`'s on `a1fc60b`'s code: 5 failed, 228 passed, 1 skipped: the falling exit, the jump, the bound that stays, a block that numbers no holds, and reads that raise. On its own code: 233 passed, 1 skipped.
+  - `5deffe2`'s on `12c3963`'s code: the file stops at collection (it reads `rs.GUARD_KEY` at import), so none of its tests passes there. On its own code: 264 passed, 1 skipped.
+  - `764855c`'s on `5deffe2`'s code: none failed (264 passed, 1 skipped). Nit 1 (once the loop fell, no bed carries a `short_of_band`) had no pin. One comes with item 4's commit; tried at 18:50 UTC, it fails on `5deffe2`'s code (`conversion_levelling_off` where None is due) and passes on `f6db8a8`'s. Nit 2 changed words only.
+  - `f6db8a8`'s on `b412ef6`'s code: the section at the top.
+- The step-related set (the files named at 12:33 above) on the night build `94587fb` (about 18:37; it holds `b412ef6`, so every commit of these rows but `f6db8a8`) with `f6db8a8`'s two changed files: 1264 passed, none failed and none skipped (18:45:41 to 18:59:13 UTC).
+- Ruff on R-S1's five Python files at `f6db8a8` (`reaction_step.py`, `recycle_step.py`, `r_s1_helpers.py` and the two test files): clean.
+- Nothing in this block is owed any longer.
+
+**Settled in the test window of 00:37 UTC** (Sat 5 Dec; the advising session's message headed 00:37: the hold of 136.1, item 3 has ended, the section's rehearsal search has exited; the rows from `3b2efb2`; no marker under `logs\notes_A` at 00:40:35 UTC nor before each run; each run in an export, `git archive`, with `-rfE`):
+- R-S1's set at `8023e27`, which holds every commit of these rows and the held-back pins: 478 passed, 4 skipped (00:40:42 to 00:41:18 UTC). At `da3dd8d`, the head's code: 478 passed, 4 skipped (00:43:31 to 00:44:07 UTC).
+- The audit `tests/paper/test_audit_no_cs4.py` on build `62b6ced`, which holds `d418352`, with `da3dd8d`'s five files: 24 passed (00:44:07 to 00:44:18 UTC).
+- Ruff on `sketch2sim/optim/reaction_step.py` and `tests/optim/test_reaction_step.py`, at both: clean (owed since `f4beb85`).
 - Nothing in this block is owed any longer.
 
 **What machine C ran, and what it skipped** (read Thu 3 Dec, 02:08 UTC: `SUITES_C.md` at `f70a4f0` of `sprint/c-suites`, the entry "### 0f76395", written at `0c1ea9c`):
@@ -1085,6 +2966,26 @@ What R-S1 read before the push (no test run). No test of another stream on `spri
 - 14:09 UTC: 98.4 built and pushed (`3a5db3d`; its section at the top). In mode `closed_loop` a bed already levelled at its start ends its search at the rule (`exit_levelled`), four releases where today takes ten on the bench's pattern. The guard keeps a steady climb from it: without it, equal steps (and steps that shrink by 2 %) would be met at their start where today's search carries them 6.4 K (5.5 K) further up; the review's one fix makes it read three steps (a climb whose shrink slows after two). Failing-first: 4 red on the old code, 6 on the reviewed code, as named; R-S1's set 341 passed, 4 skipped (13:52:18 to 13:52:51 UTC, on the worktree's files just before the commit, which `3a5db3d` holds unchanged; again within the step-related set below); the step-related set on `b19600a` with the change 1126 passed (13:53:18 to 14:08:20 UTC, in an export of `b19600a` with `3a5db3d`'s two files; no failure, no error); one review, fixed once. Next: (2)(b) when B-S1's trials are in its note (one line to the advising session only if it fails); 102.3, item 1: B-S1's answer on the sixth try's first unconverged column in the bed search, then a proposal only after it. The BUILD REQUEST line at the top is for the build of 18:00.
 - 14:15 UTC: PAUSED at 91 % of the weekly usage (every session pauses at 92 %: the advising session's message of 13:22). In the worktree, uncommitted: (2)'s slack, approved in amendment 102. In `sketch2sim/optim/reaction_step.py`: `STEP_TIE_REL` = 1e-9 with its docstring (a numerical tolerance on a comparison, no process value, and its measure), and `_why_short`'s test of a slowing step reads `last <= before + STEP_TIE_REL * tol`. In `tests/optim/test_reaction_step.py`: one new test in two cases, `test_equal_steps_at_a_budgets_end_read_equal_give_or_take_a_numerical_tolerance` (exits 343.1, 343.4 and 343.7 C, and the mirror under a lower limit: the rounded tie is met; a last step larger by twice the slack is not). Run on machine A: R-S1's set 343 passed, 4 skipped; failing-first on `c7d6435`: the new test's two cases fail, 188 passed, 1 skipped; the step-related set on `b19600a` with the two files started at 14:16 (rerun it if its result is lost: an export of `b19600a`, the two files copied in, the files of the paragraph "Settled after A-S1's marker fell again"). Owed before its push: one review agent (`RULES.md` section 9), that set's result, then a commit by path, a short section and a BUILD REQUEST line in this note, the push and one line to the advising session. Also waiting: B-S1's trials for (2)(b) (the check runs `_why_short` on each call's trials cut at the 17th doubling; its method is in the 96.3 section) and B-S1's answer to 102.3, item 1 (propose only after it).
 - 14:31 UTC: resumed after Haochen's reset (about 14:20). The slack is pushed (`e6bac5f`; its section and its BUILD REQUEST line at the top): at a budget's end the test of a slowing step reads equal steps equal, give or take `STEP_TIE_REL` (1e-9) times the tolerance, a numerical tolerance with no process value. One test in two cases pins the tie both ways. Failing-first: its two cases red on `c7d6435`. R-S1's set 343 passed; the step-related set on `b19600a` with the two files 1128 passed. One review, fixed once. Next: (2)(b) when B-S1's trials are in its note (one line to the advising session only if it fails); 102.3, item 1: B-S1's answer, then a proposal.
+- 14:46 UTC: both commits are in build `69fe5de` (amendment 106; machine C's entry at about 15:32). The dress rehearsal starts on machine A between 15:30 and 16:00, for about 5.5 hours: from A-S1's marker on, no pytest on machine A, so a proposal after B-S1's answer (102.3, item 1) runs its tests before the marker or is pushed without a run and says so. Next: (2)(b) when B-S1's trials are in its note; 102.3, item 1: B-S1's answer, then a proposal.
+- 14:50 UTC: (2)(b) checked on B-S1's trials (its count of 13:17; the section at the top). Cut at 2^17 from the build volume, the bed is still met in each call, but only by its converted base component. On the exits alone, steps 19, 23 and 35 would not be met at the cap, because the exit at the 16th doubling read 0.01 K further from the best and the test of a slowing step reads that noise; one line sent to the advising session. 102.3, item 1: B-S1's answer read; R-S1's proposal (no code) is that in mode `closed_loop` a trial read on a loop that is not converged counts as an unknown reading, built after the next try's records measure it. Next: the advising session's word on the proposal.
+- 14:55 UTC: the reader's GO on `3a5db3d` and `e6bac5f` (the early end will not fire on the bench: its second bed converts, its first starts off its band). The proposal for mode `closed_loop` is in the section at the top, with no code: (a) a first step of an eighth of a doubling, then bounded secant steps; (b1) the early end also for a bed converted at its start (three releases, not ten), and (b2) a threshold `BED-CLOSER-MIN-K` (0.03 K, three times the reading noise) in the test of "closer"; (c) one read-only call on the door for the loop's state after each release, the reads B-S1 adds to its log. Next: the design panel's synthesis and the advising session's word.
+- 16:19 UTC: the closed-loop search pushed: `2f52a43`, `30933a8`, `82879c6` and `68a0a5a`, its section and BUILD REQUEST line at the top (the word of 15:00 as amended at 15:23, 15:28, 15:32 and 15:40). Runs done on machine A at 16:19; no pytest of mine there from the start word on. Next: the advising session's word on findings 1 and 2 (its (i) and (ii), due about 16:22) and on findings 3 to 6 of the section; until that word nothing new is built on them. (c) waits for B-S1's interface and the word.
+- 16:44 UTC: the word of 16:26, items 1 to 4, pushed with the stand-in of (ii): `45b98f2` and `d0b5be1`, its section and BUILD REQUEST line at the top (pushed without a test run on machine A: A-S1's marker stands from about 16:30 for about 5.5 hours; QUICK FILES R-S1's set). The guard's names, keys and row are proposed there (G, the bound per bed, `held_short`, `BED-LOOP-HALVINGS-MAX` 6). Next: build X1 as amended and X3 on the word, with stand-ins and one review; finding 7 and item 5 wait for the word.
+- 17:32 UTC: the small pieces pushed: `38c6c59` and `a1fc60b`, its section and BUILD REQUEST line at the top (pushed without a test run on machine A; QUICK FILES R-S1's set): item 3 (the condition of 15:40 withdrawn), item 5 (the earliest read since the pass that read U), item 6 with findings 6 and 7 (`no_bed_moved` only where the loop reads whole after the step's last release, or no release was made, and no bed off ran without a search). The worktree is on the local branch `r-s1-small`; the guard waits on the local branch `claude/r-s1-steps-90ab16` (`0787c30`, `83ffdb9`, not pushed). Next: the guard re-applied on this head with its review's fixes and the word of 16:58, one review, one push; then item 4.
+- 17:56 UTC: the review of `a1fc60b` fixed once and pushed (`12c3963`; the section at the top and its BUILD REQUEST line, which replaces the one of 17:32): its high was the jump's pin, failing at `a1fc60b`, as the earliest read could sit across the jump; `_bound_lapse` now compares only reads inside the limit. Next: the guard, then item 4.
+- 18:32 UTC: the guard pushed (`5deffe2` and `764855c`; its section and BUILD REQUEST line at the top, the line replacing the one of 17:56; pushed without a test run on machine A; QUICK FILES R-S1's set): X1 as amended, X2 and X3, with the row `BED-LOOP-HALVINGS-MAX` (6, a placeholder); eight points for the word, and the review's medium 1 and low 1 for the word. Next: amendment 121, items 1 to 4 (more than about 30 minutes, so after this push, as its word allows), then item 4 (U and the budget), then the low points of 118.2 and 119.5.
+- 18:59 UTC: amendment 121 pushed (`f6db8a8` and `6a6f444`; its section and BUILD REQUEST line at the top, the line replacing the one of 18:32; QUICK FILES R-S1's set): an empty `members` unknown, a pass with no release ends the passes, finding 7 for one more pass, its ends by their kind; three points for the word. A-S1's marker fell (found gone at 18:41): every test owed since `45b98f2` ran on machine A, green, with the failing-first checks (the block, settled). Next: item 4 (U and the budget) with the pin of nit 1, then the low points of 118.2 and 119.5.
+- 19:45 UTC: item 4 pushed (`5a1a936` and `5fbf92a`; its section and BUILD REQUEST line at the top, the line replacing the one of 18:59; QUICK FILES R-S1's set): the middles under U end `past_limit_bound` where the secant puts the band's safe edge at or beyond U and the response neither speeds up nor dips; the jump's pin now eleven passes and 35 releases, held under offsets of its readings; with it, the pin of the review of `5deffe2`, nit 1. The tests ran on machine A, green. Two points for the word, the first the review's medium (the secant end is false for a continuous response that speeds up between the longest short length and U). Next: the low points of 118.2 (items 3 and 4) and 119.5, item 3, as one push; then the word of 19:40 UTC, in its order.
+- 20:08 UTC: the low points pushed (`c26a669`, `34420c2`, `b5a7628` and `9d04a8d`; their section and BUILD REQUEST line at the top, the line replacing the one of 19:45; QUICK FILES R-S1's set): 118.2, item 3 (a searched bed whose exit moved after its search counts as unsearched), item 4 ((d) and (e) pinned, (c) stated), and 119.5, item 3 (the step names the limits it does not apply, in both modes; where the line goes is said there). The tests ran on machine A, green. Four points for the word. Next: the word of 19:40 UTC, in its order (the write-back inside the limit first).
+- 21:29 UTC: the push for the seventh try (`a7ac98f`, `44b8531`, `464b326`, `836e2f0`, `1f729a3`, `4b04fc6` and `2dd5108`; its section and BUILD REQUEST line at the top, the line replacing the one of 20:08; QUICK FILES R-S1's set), in the order of 127.4: 126.5, items 1 to 4 (the write-back inside the limit, the ceiling that a fall leaves, the walk to the kept length with the key `walk`, a bound bed buys no pass) and 127.4, item 1 (under U the search ends within 2^-H doublings of U; the key `bound_gap_doublings`), with the two reviews' fixes. The tests ran on machine A, green. HELD BACK: 126.5, items 5 to 9, on the local branch `r-s1-small` of machine A's repository (`802fc5f`, `80eb758` and `b7ddf56`, on `836e2f0`), to apply again on this head, re-pinned where 127.4 changed the counts and keys, with the widened "moved" of 20:36, item 3 (the exit, still short inside its limit, the conversion; the review's case as a pin) and the first review's nit on the test of r_121-2 (a). Next: my message to A-S1 and to the advising session (the bench search starts on it, or at 22:30 UTC; no pytest on machine A under A-S1's marker, about 2.5 hours); then that push, without a test run while the marker stands (its rows owed); the advising session's word on points 1 and 6 of the section (the walk cut by the budget, until then no run with `move_ceiling_doublings`; "may be taken for a jump").
+- 21:51 UTC: the push after the seventh try (`b300bf2`, `91da841`, `c9e5857`, `7a691e4` and `d110999`; its section and BUILD REQUEST line at the top, the line of 21:29 kept beneath it for the seventh try's build): 126.5, items 5 to 9, applied again on `48da127`, and the widened "moved" of 20:36, item 3 (the snapshot's three tests; the review's case as a pin; the conversion read both ways in the review's fix `d110999`). The local branch `r-s1-small` is spent. No pytest on machine A since my message of 21:30 UTC (the NG3 merge's suite runs there from about 21:11, then A-S1's bench search from the advising session's release, expected at about 22:15); R-S1's set ran at the states of `c9e5857` and `7a691e4` before it. OWED after A-S1's marker falls (the block "Pushed without a test run on machine A"): R-S1's set at `b300bf2` and `91da841` alone, the step-related set with this push's files, and R-S1's set with the failing-first check and ruff at `d110999`. Next: the advising session's word on point 4 of the section at the top (the conversion read both ways) and on points 1 and 6 of the section of the seventh try (the walk cut by the budget, until then no run with `move_ceiling_doublings`; "may be taken for a jump"); W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`) after the tag.
+- 22:10 UTC: ruling 1 before the seventh try (the advising session's readers of build 7b4d6b8): the five commits of 21:30 to 21:45 reverted (`ccde32e`, `4abf35e`, `e5e1d41`, `8c95298` and `94a8132`), and the walk to the kept length outside the trial budget (`3eadfb2` and `cfcb8f6`; its section and BUILD REQUEST line at the top). Tests ran from 22:03 UTC, green. Next: the advising session cuts the try's build (`17b9d08` plus this head). After its message that the build is cut: the five commits back (the reverts reverted), with ruling 2 (h_r_fall-1: the length whose write fell is never the length written back), and the runs owed for them (R-S1's set at `b300bf2` and `91da841` alone, the step-related set, R-S1's set with the failing-first check and ruff at `d110999`); its rulings on the readers' low points by amendment; W-S1's request after the tag.
+- 22:56 UTC: the five commits of 21:30 to 21:45 back (`a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f`) and ruling 2 (`90320fa`, its review's fix `fedc118`), on `971165a`, after the try's build `b11c722` was cut and the readers' verdict on the walk change (the section and BUILD REQUEST line at the top; the line of 22:10 kept beneath it). Every test ran on machine A before A-S1's marker; nothing of R-S1 is owed. Next: the after-try piece (132.2, item 2, (a) to (d) and (f), and the readers' items on `b11c722`), one review, fix once, note, push; the conversion read both ways waits for the advising session's word; W-S1's request after the tag.
+- 23:42 UTC: amendment 132, 132.2, item 2, after the seventh try (`13f07e1` and its review's fix `3b2efb2`), and amendment 133, 133.7 (`e0d22a3` and its review's fix `f4beb85`): (f) the walk in equal steps, taken; (c) the guard's comment; (a) the two clauses of `BED-PASSES-MAX` at the bound the code gives, one pin each, and the read-back limit stated (the newer clause is not passed by one: a point for the advising session's word); (d) the pin of an unknown step of the walk; `STEP-RELEASE-S` at 240; `PREVIOUS_FIELDS`; the readers' items on `b11c722` and `7b4d6b8` taken or left (the two sections and the BUILD REQUEST line at the top). `13f07e1` ran on machine A before the message of 23:08; the commits after it were pushed without a test run (the block). Next: the advising session's word on the points; the pins left for now, after the section's search's marker has come and gone, if wanted; (e) with B-S1's L3; W-S1's request after the tag.
+- 00:48 UTC (Sat 5 Dec): the test window of 00:37 UTC: the held-back pins (`343ed21` and their review's fix `162b1c0`, from `9f7179d` and `64a0d44`) and amendment 137's texts and l_react-7's pin (`b90fbf5`, `8023e27` and their review's fix `da3dd8d`) ran on machine A and are pushed (the two sections and the BUILD REQUEST line at the top). R-S1's set 478 passed, 4 skipped at `8023e27` and at `da3dd8d`; the audit on `62b6ced` with the five files 24 passed; ruff clean (the run owed since `f4beb85`); the block's rows settled; nothing of R-S1 is owed. The local branch `r-s1-return` is spent; the worktree is on the local branch `r-s1-texts` at the pushed head. No change of behaviour in `reaction_step.py` before the second merge without a ruling by amendment (137.7, item 9). Next: the advising session's word on the points of the second section at the top (the words of 137.4, item 4; the edge at the limit; `LOOP_FELL`'s words); (e) with B-S1's L3; W-S1's request after the tag.
+- 00:54 UTC (Sat 5 Dec): the ruling of 00:50 UTC on my three points (amendment 139): point 1's words in `fall_back`'s docstring (`02cb12f` and its review's fix `a49dbdc`; the section and the BUILD REQUEST line at the top), run on machine A in the window (R-S1's set 478 passed, 4 skipped; the audit 24 passed; ruff clean) and pushed; point 2, the edge at the limit, a stated limit (no pin, no change; `BED-SIZE-TOL-K` stays at 1.0 until a ruling on the edge); point 3 taken. Nothing of R-S1 is owed. Next: (e) with B-S1's L3; W-S1's request after the tag; no change of behaviour in `reaction_step.py` before the second merge without a ruling by amendment (137.7, item 9).
+- 13:24 UTC (Sat 5 Dec): HANDOVER (the advising session's message of about 13:20 UTC: machine A restarts and its Claude account changes). The block "RESUME AT THE HANDOVER" at the top of this note said where R-S1 stood, what was owed (first: the lines for the parts table, 176.4) and every path a new session needs. The block "RESUME" of 14:49 UTC replaces it.
+- 14:49 UTC (Sat 5 Dec): a new session of R-S1, on the message of about 14:27 UTC from the advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`. Every other id in this note is retired. The four lines of 176.4, "FOR R-S1", stand in the section "PARTS" at the top. The block "RESUME" at the top says where R-S1 stands, what is owed and every path a new session needs.
 
 **09:52 UTC, Fri 4 Dec: (q1), THE RELEASE THAT CLOSES A RECYCLE HAS A DEADLINE THAT GROWS WITH ITS CAP** (`134ba29`, `fa08727`, pushed; the section at the top; amendment 82, 82.4). In short:
 - `recycle_release_deadline` gives the cap times `RECYCLE-PASS-S` (10 s a pass), or `RECYCLE-PASS-MARGIN` (3) times a measured pass where that is longer.
@@ -1786,7 +3687,37 @@ P7's pass rule: every bed's outlet known, `result.met` true, toluene's conversio
 | R-CASE9 | The advising session's urgent message (machine C's entry on `bdf773f`): the case of a budget of 9 in the test of a levelled exit at the volume cap expected a bed not met that the rule meets at 128 m3; its expectation corrected, and a case of 8 (not met) added. | the test's four cases in `tests/optim/test_reaction_step.py`; run on machine A after the marker fell again (the block's paragraph "Settled after A-S1's marker fell again") | `270fd76` and its fix `f23b29c` |
 | R-LEV | Amendment 98, 98.4 (R-S1's proposal (3) of 96.3): in mode `closed_loop` a bed whose exit had already levelled where the call found it ends its search at the rule, with a guard so that a steady climb never does. In `sketch2sim/optim/reaction_step.py`: `EXIT_LEVELLED`, `_levelled_at_start`, `_search`'s `levelled`, `_size`'s `levelled_end`, `_why_short`, `_execute_closed_loop`; the docstrings. | five new tests (nine cases in all) and two changed in `tests/optim/test_reaction_step.py`; the failing-first checks, R-S1's set and the step-related set, each run on machine A before the push (the section at the top) | `3a5db3d` |
 | R-TIE | Amendment 102 (R-S1's proposal of 98.4, its review's low 1): at a budget's end the test of a slowing step reads equal steps equal, give or take a numerical tolerance. In `sketch2sim/optim/reaction_step.py`: `STEP_TIE_REL` (1e-9 times `BED-SIZE-TOL-K`; no process value) and `_why_short`'s comparison. | one new test in two cases in `tests/optim/test_reaction_step.py`; the failing-first check, R-S1's set and the step-related set, each run on machine A before the push (the section at the top) | `e6bac5f` |
-| R-UP | The advising session's order P2-2 of Fri 4 Dec: the cold seed follows an inlet that reads unknown upstream. In `sketch2sim/optim/recycle_step.py`: `_cold_seed` gains the walk upstream (`upstream`), `FOUND_BY`, and the keys `found_by`, `via_inlet`, `upstream_path` and `upstream_visited`; the reason where nothing is found, and the docstring of `cold_seed`. In `tests/optim/test_recycle_step.py`: six new tests (a warmed fresh gas; the loop's distance first; fewest units, then flow, then name; a fresh feed upstream that reads unknown; listing orders, the Recycles' too; units at one distance by name, with one unit and one stream taken once). The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first on `12121a8`'s step: exactly the 6 new tests fail | `0c76c2b`, `f5791f0` |
+| R-STEP | The advising session's word of 15:00 UTC as amended at 15:23 (items 1 to 5), 15:28 (item 6 left out), 15:32 ((B)) and 15:40 (one condition inside N6), mode `closed_loop`. In `sketch2sim/optim/reaction_step.py`: `_search`'s `first_step` and `past` (the reach, the secant within it, U with the geometric middle and `PAST_LIMIT_BOUND`, `in_band` at once, the count of doublings against the best and of any step that moves away), `_levelled_at_start` (the converted end after every known trial), `_size` (`CONVERTED_AT_START`, the lapse and `bound_lapsed`), `_all_converted`, `_bound_lapse`, `_execute_closed_loop` (the remembered lengths), `_first_step`, `check_params`, `SEARCH_ENDS`. In `sketch2sim/optim/step_defaults.csv`: the new row `BED-FIRST-STEP-DOUBLINGS` (0.125) and the text of `BED-VOLUME-MAX-RATIO`. | the stand-in tests and the re-pins in `tests/optim/test_reaction_step.py`; R-S1's set 362 passed, 4 skipped on `82879c6` and on `68a0a5a`; failing-first 36 red on `f998683`'s code; the step-related set on `69fe5de` 1154 passed on `82879c6` and on `30933a8` (16:00 to 16:19 UTC, before the marker) | `2f52a43`, `30933a8`, `82879c6` and `68a0a5a` |
+| R-CONV | The advising session's word of 16:26 UTC, items 1 to 4, mode `closed_loop`. In `sketch2sim/optim/reaction_step.py`: `_levelled_at_start` ((ii): (A) per doubling, (B) `_all_converted` on the latest known trial, through `_size`'s `levelled_now`), `_all_converted` (the trace rule), `_execute_closed_loop` and `PASSES_ENDS` (`no_bed_moved`). | the stand-ins and the re-pins in `tests/optim/test_reaction_step.py`; `45b98f2`: R-S1's set 364 passed, 4 skipped, then the reaction file with the item-1 pins 215 passed (16:28 to 16:29 UTC, before the marker); `d0b5be1` not run (marker); run after the marker fell, green (the block "Pushed without a test run on machine A", settled at 18:59) | `45b98f2` and `d0b5be1` |
+| R-SMALL | The small pieces of amendment 117, 117.3 (the message of 16:31 UTC, items 3, 5 and 6) with the word of 16:58 on findings 6 and 7, mode `closed_loop`. In `sketch2sim/optim/reaction_step.py`: `_search` (only a full doubling counts), `_bound_lapse` and its `since` (the earliest read since the pass that read U), `_Steps.hold` and `_Steps.release` (the hold's number; `loop_state()` read after each of the step's own releases), `_loop_whole` (`members`), and the end `no_bed_moved` in `_execute_closed_loop`. Its review's one fix: `_bound_lapse` compares only reads inside the limit; reads that raise read unknown. | the stand-in blocks and the re-pins in `tests/optim/test_reaction_step.py`; not run (marker); run after the marker fell, green (the block "Pushed without a test run on machine A", settled at 18:59) | `a1fc60b` and `12c3963` |
+| R-GUARD | The guard on a whole loop: X1 as amended in amendment 115, 115.4, X2 and X3 of the panel's page of 4 Dec, with amendment 117, 117.4 and the word of 16:58 UTC, items 1 to 4, mode `closed_loop`. In `sketch2sim/optim/reaction_step.py`: the keys `loop_guard`, `move_ceiling_doublings` and `previous` (`_guard_problems`); the ends `loop_bound`, `loop_fell` and `held_short` (`_held`); `_size`'s guarded trials, write-back and `GUARD_FIELDS`; `_search`'s `ceiling` and its count of N6 by the doublings moved; `_execute_closed_loop`'s refusal, bound beds, `passes_end` `loop_fell` and `loop`; the row `BED-LOOP-HALVINGS-MAX` (`_halvings`) in `sketch2sim/optim/step_defaults.csv`. | the stand-in blocks that fall and the guard's pins in `tests/optim/test_reaction_step.py`; not run (marker); run after the marker fell, green (the block "Pushed without a test run on machine A", settled at 18:59) | `5deffe2` and `764855c` |
+| R-121 | Amendment 121 (the word of 18:08 UTC), mode `closed_loop`: an empty `members` reads unknown (`_loop_whole`); a pass with no release ends the passes `no_bed_moved`; finding 7's fix for one more pass (`ends_before`); a bed ran no search where its sizing made no release of its own (`quiet`), in `_execute_closed_loop`. | `_EmptyLoop`, `_UnsolvedSecond`, `_beside` and the four pins in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `f6db8a8` and `6a6f444` |
+| R-ITEM4 | Item 4 of the advising session's word of 16:31 UTC (amendment 117, 117.3), mode `closed_loop`: U and the budget, with its one guard. In `sketch2sim/optim/reaction_step.py`: `_search` (`prev2`, `beyond_u`): before each geometric middle under U the search ends `past_limit_bound` where the secant through the last two known trials on the start's side puts the band's safe edge at or beyond U and the last step's gain per doubling is no larger than the one before; a response that still speeds up goes on towards U; with the review's fix, its tie is `STEP_TIE_REL` times the tolerance per the shorter span, and a last step that rose by no more than the tie, or fell, goes on. | N2's test re-pinned, the new test of a reading that speeds up and of a budget that runs out at such a step, the review's dip, the jump's counts pinned (eleven passes, 35 releases) and held under four offsets, and the pin of the review of `5deffe2`, nit 1 (`_FallsFrom`, `_beside`'s `params`), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `5a1a936` and `5fbf92a` || R-UP | The advising session's order P2-2 of Fri 4 Dec: the cold seed follows an inlet that reads unknown upstream. In `sketch2sim/optim/recycle_step.py`: `_cold_seed` gains the walk upstream (`upstream`), `FOUND_BY`, and the keys `found_by`, `via_inlet`, `upstream_path` and `upstream_visited`; the reason where nothing is found, and the docstring of `cold_seed`. In `tests/optim/test_recycle_step.py`: six new tests (a warmed fresh gas; the loop's distance first; fewest units, then flow, then name; a fresh feed upstream that reads unknown; listing orders, the Recycles' too; units at one distance by name, with one unit and one stream taken once). The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first on `12121a8`'s step: exactly the 6 new tests fail | `0c76c2b`, `f5791f0` |
+| R-MOVED | Amendment 118, 118.2, item 3, mode `closed_loop`: a bed that searched in the pass, is off at the snapshot and whose exit there lies further than `BED-SIZE-TOL-K` from the exit that its own sizing last read at the length it kept, or from the one that its search read there before the write of that length (a read unknown or not solved counts as moved), counts like a bed that ran without a search. In `sketch2sim/optim/reaction_step.py`: `_moved_since`, and `unsearched` in `_execute_closed_loop`. | `_beside`'s `switch` and `side_from`, the pins of a moved bed that gets a second pass (moved by another bed, and by its own write), and the table of `_moved_since`, in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `c26a669` and `9d04a8d` |
+| R-LOW4 | Amendment 118, 118.2, item 4: (d) two whole calls (every base component converted while the exit rises, ending by (B); a base component that forms in the bed, not `converted_at_start`) and (e) the stand-in's second base component converting more with the length, below `BED-CONV-FULL`; (c) stated in the note; (a), (b) and (f) as they stood. | `_SecondConvertedLate`, `_FormsSecondBase`, `_closed_from`'s `feed`, `_SecondLawHeating.second_share` and the two pins, in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `34420c2` |
+| R-LIMITS | Amendment 119, 119.5, item 3: a limit of the user's sheet that the step does not apply (another kind than the temperature limit of the reactor's unit, or on another unit) is named in the result of both modes, never dropped silently. In `sketch2sim/optim/reaction_step.py`: `limits_not_applied` and the result's key `limits_not_applied`. | The pin of two limits beside the applied one, both modes, and the key sets, in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `b5a7628` and `9d04a8d` |
+| R-WBACK | The word of 19:40 UTC on 4 Dec, item 1 (amendment 126, 126.5, item 1), mode `closed_loop` with the guard: after a fall the write-back goes to the bed's last whole length inside its limit (the limit itself, not the band), else to its last whole length; one write. In `sketch2sim/optim/reaction_step.py`: `fall_back` in `_size`. | The pin of a fall at the first Illinois trial (`_LightOff`), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `a7ac98f`; since `90320fa` the length whose write fell is never written back (R-FALLBACK) |
+| R-CEIL | Item 2 (126.5, item 2): the ceiling that a fall leaves is half of the smaller of the given ceiling and the move that fell, never below 2^-H. In `fall_back`; the text of the row `BED-LOOP-HALVINGS-MAX`. | The pin of a guarded write of the kept length that fells the loop (half a doubling), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `44b8531` |
+| R-WALK | Item 3, way (a) (126.5, item 3): under a given ceiling the bed walks to its kept length in steps of the ceiling, one release each (rows `walk_step`; the sizing's key `walk`); a step that fells the loop is a fall; the steps before the last count in the trial budget; a bed whose walk the budget cut is not met short of its band there, and a bound bed carries the walk that fell (the review's medium 2 and low 3). In `_size` (`keep`, `write`, `trial`) and `_execute_closed_loop`; the text of the row `BED-TRIALS`. | Four pins (the walk; a step that falls; the budget cut; a cut walk not met, with its whole call: `no_bed_moved`, 77 releases, the second review's medium 1), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `464b326`, `4b04fc6` and `2dd5108`; since `3eadfb2` the steps lie outside the trial budget (R-WALKOUT); since `13f07e1` in equal steps, the span over the count of steps (R-WALKEQUAL) |
+| R-BOUNDPASS | Item 4 (126.5, item 4): a bed bound after a fall does not count as a bed that ran no search. In `_execute_closed_loop` (`unsearched`); the module docstring. | The two-bed pin with the guard (15 releases; 21 before), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `836e2f0` and `4b04fc6` |
+| R-UEND | The word of 20:05 UTC on 4 Dec, item 1 (amendment 127, 127.4, item 1): under U the middles go on, and the search ends `past_limit_bound` where a step would reach U with the longest short length within 2^-H doublings of U; no secant test remains; no middle is written within `READ_BACK_REL_TOL` of U (the second review's low 1); the key `bound_gap_doublings`; H read, and a bad row refused, in every call of mode `closed_loop`; the row's text and the stated limits (a band narrower than 2^-H directly below U may be taken for a jump; the rule of a moved bed reads the exit only). In `_search` (`bounded`), `_size`, `_execute_closed_loop` and `check_params`. | The review's example, the linear reading under U = 1.5, the budget's end, the dip, the jump's counts (three passes, eight releases) under the four offsets, a middle that no read-back tells from U, the row, the key sets, in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `1f729a3` and `2dd5108` |
+| R-CALLER | The word of 19:40 UTC on 4 Dec, item 5 (126.5, item 6; r_guard-3): `CALLER_KEYS`, the keys of mode `closed_loop` that the stage gives and the builder never gives. In `sketch2sim/optim/reaction_step.py`. | Its pin, in `tests/optim/test_reaction_step.py`; run on machine A before 21:30 UTC, green (at the states of `c9e5857` and `7a691e4`) | `b300bf2`; reverted in `94a8132` for the seventh try's build, back after it is cut; back as `a16f12b` |
+| R-GUARDTESTS | Item 6 (126.5, item 7; r_guard-5): the guard's tests (a) to (g), each value checked against 118.3, 121.5 and 126.5. Tests only. | (a), (d), (e), (f) and (g); (b) and (c) are the pins of items 4 and 1, in `tests/optim/test_reaction_step.py`; run on machine A before 21:30 UTC, green | `91da841`; reverted in `8c95298` for the seventh try's build, back after it is cut; back as `67d98d6` |
+| R-LOWS7 | Item 7 (126.5, items 5 and 9): the result's `loop` names its limits (`falls_max`, `halvings_max`, `ceiling_floor_doublings`); a pass's record after a fall clears `met` and `short_of_band`; each pass's record names its `releases`. In `_execute_closed_loop`. | r_121-2 (a), (c) and (d), the key sets, releases per pass, in `tests/optim/test_reaction_step.py`; run on machine A before 21:30 UTC, green | `c9e5857`; reverted in `e5e1d41` for the seventh try's build, back after it is cut; back as `2382ac4` |
+| R-MOVED3 | The word of 20:36 UTC on 4 Dec, item 3: a bed off at the snapshot counts as moved since its sizing where any of the snapshot's three tests changed (the exit; still short inside its limit; the conversion moved by more than 1 - `BED-CONV-FULL`, up or down since `d110999`). In `_moved_since` and its call. | The review's case (`_FeedDoubles`), in `tests/optim/test_reaction_step.py`; run on machine A before 21:30 UTC, green; the three tests alone, the parametrized rows of `d110999`, not run yet (owed) | `7a691e4` and `d110999`; reverted in `ccde32e` and `4abf35e` for the seventh try's build, back after it is cut; back as `7d0065c` and `44bf38f` |
+| R-WALKOUT | Ruling 1 after the advising session's readers of build 7b4d6b8 (h_r_walk-1 with h_r_end-1), before the seventh try: the steps of the walk to the kept length lie outside the trial budget, as the write of the kept length does; they count in the call's releases and toward U; a walk ends short of the kept length only where a step fells the loop. In `_size.keep`; the texts of the rows `BED-TRIALS` and `BED-PASSES-MAX`. | The two pins of the walk, rewritten (a ceiling of an eighth: 21 steps past the budget, `settled`, 53 releases; a budget of twelve: the ladder of the default budget, 18 releases), in `tests/optim/test_reaction_step.py`; run on machine A from 22:03 UTC, green | `3eadfb2` and `cfcb8f6` |
+| R-FALLBACK | Ruling 2 after the advising session's readers of build 7b4d6b8 (h_r_fall-1): the length whose write fell is never the length written back; the whole trials that the write-back is chosen from leave out every trial at that length, within `READ_BACK_REL_TOL`. In `_size.fall_back`. | The light-off exit with a budget of three, its kept write falling (the ladder [0, 0.125, 0.375, 0.5625, 0.375, 0.125]), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `90320fa` and `fedc118` |
+| R-WALKEQUAL | Amendment 132, 132.2, item 2 (f), taken: the walk to the kept length in equal steps, each the span over the count of steps (the count unchanged), at most the ceiling and more than half of it; the last lands on the kept length exactly. In `_size.keep`. | The walk pins under a quarter in equal steps (`_WALK_LADDER`; the fall at the walk's third step), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `13f07e1` and `3b2efb2` |
+| R-PASSESMAX | 132.2, item 2 (a): the texts of the two clauses of `BED-PASSES-MAX` at the bound the code gives: without a move ceiling the trial budget plus two releases per bed, plus one with the guard on (the write-back after a fall); under a move ceiling twice the budget plus one releases per bed, the one the write-back; both take lengths as read back as written (the review's low 1, a stated limit). Text only. | The pin of each clause (the budget plus three; twice the budget plus one, by two paths), in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `13f07e1` and `3b2efb2` |
+| R-GUARDNOTE | 132.2, item 2 (c): the guard `(walked is None or walked["reached"])` kept, its comment saying it can no longer decide a result. In `_size`. | none: a comment | `13f07e1` |
+| R-WALKUNKNOWN | 132.2, item 2 (d): a step of the walk that reads unknown with the loop whole lets the walk go on, and it ends reached. Behaviour that stands, pinned. | Its pin, in `tests/optim/test_reaction_step.py`; run on machine A before the push, green | `13f07e1` and `3b2efb2` |
+| R-STEPRELEASE | Amendment 133, 133.7, item 2 (a) (the readers' h_b_cure-5 on `7b4d6b8`): the row `STEP-RELEASE-S` at 240 s, its source naming the door's row `RELEASE-S`; set, not dropped (a test pins its presence; 70.7 (f)). No code reads it. | none: a row that no code reads; its presence pinned as before | `e0d22a3` and `f4beb85` |
+| R-PREVFIELDS | 133.7, item 2 (b) (h_x_contract-2): `PREVIOUS_FIELDS`, the keys of each bed's object in `previous` that mode `closed_loop` reads, as a tuple that B-S1's test can pin against; `_guard_problems` checks its three numbers through it. | Its pin, in `tests/optim/test_reaction_step.py`; pushed without a test run on machine A (the block) | `e0d22a3` and `f4beb85` |
+| R-READERS7B | The readers' low points on `7b4d6b8` that R-S1 takes: `check_params`' docstring and the comment in `_guard_problems` (h_r_fall-2, h_r_end-2, h_x_contract-3); `BOUND_GAP_KEY`'s docstring (h_r_end-3); "the finest move" in four texts, the row `BED-LOOP-HALVINGS-MAX`'s among them (h_r_end-5); the ceiling that a fall in the bracket leaves (h_r_fall-3 (d)). | The assert in `test_a_fall_in_the_bracket_writes_back_the_last_whole_length_inside_the_limit`; pushed without a test run on machine A (the block) | `e0d22a3` and `f4beb85` |
+| R-BEDSOFFBAND | Amendment 137, 137.4, item 4, in the words of the advising session's ruling of 00:50 UTC, point 1 (amendment 139): `fall_back`'s docstring says that the caller's pass test counts a bed written back past the limit, where the write-back makes the loop whole (`loop_bound`), as held, and that the advising session reads it in `beds_off_band`; a bed that ends `loop_fell` fails the part. The clause after it reads "where the rule leaves" (the review's nit). Text only. | none: a text | `b90fbf5`, `da3dd8d` and `02cb12f` |
+| R-LREACT5 | The readers' l_react-5 on `62b6ced` (137.7, item 10): `LOOP_BOUND`'s and `GUARD_FIELDS`' docstrings name the write-back of the trial before the one that fell, where no whole trial is left; `LOOP_FELL`'s in the same words, after the exclusion of the length whose write fell (taken in the ruling of 00:50 UTC, point 3); and, after the review of `02cb12f`, the module docstring, the list of search ends and `_size`'s docstring. Text only. | none: texts | `b90fbf5`, `da3dd8d` and `a49dbdc` |
+| R-PINS136 | Amendment 136, 136.5, item 2 (b), and 137.7, item 2: the pins that the 133.7 section left for now: h_r_fall-3 (2), h_r_walk-4 (1), (3) and (4), h_r_end-4 (1) and (2); h_r_fall-3 (1) pinned since `67d98d6`; h_r_walk-4 (2) not reachable with the shipped rows. Run in the test window of 00:37 UTC, before the push. | Six tests in `tests/optim/test_reaction_step.py` (R-S1's set: 478 passed, 4 skipped at `8023e27` and at `da3dd8d`) | `343ed21` and `162b1c0` (from `9f7179d` and `64a0d44`) |
+| R-LREACT7 | The readers' l_react-7 on `62b6ced`: each key of `PREVIOUS_FIELDS` is one that `_held` reads; a key renamed in the tuple alone fails at the hold itself. Reading the keys through the tuple in `_held` and `_size` is left for after the second merge (code). | `test_each_key_of_previous_fields_is_one_that_the_hold_reads` | `8023e27` (from `49c8ada`) and `da3dd8d` |
 | R-NOB | The advising session's order (b) of Fri 4 Dec (P3-1, P3-2): the corrected rule. In `sketch2sim/optim/reaction_step.py`: `_no_reaction`, `_trace`, `TRACE_ROW`, `USED_UP`, `NO_BASE`, `FIRST_BASE_ABSENT`, `NO_SEARCH` and `PREVIOUS_VOLUME_RULE`; `_first_volumes` reads before any write and stops a reactor whose first bed holds none (no volume given); `_size` and the snapshot meet a bed with none only after an earlier bed reacted in the pass; the passes end after one in which every bed ended with no reaction to read; the docstrings. In `sketch2sim/optim/step_defaults.csv`: the new row `BED-BASE-TRACE` (0.0001). In `tests/optim/test_reaction_step.py`: a stand-in whose base component is used up by 4 m3, and the tests of the rule, the stop, the row and P3-2's name. The section on (b), P2-2 and items 2 and 3, with P3-2's proposal. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first on `9e260a5`'s step and rows: 14 failed (the 12 new tests, 2 changed) | `12121a8`, `33dee6f` |
 | R-BUD | The advising session's message after 07:19, item 2: a small trial budget. In `sketch2sim/optim/reaction_step.py`: `_budget` raises a budget below the row `BED-TRIALS-MIN` to it, in both modes, and `_budget_min` checks the row; each bed's result and each pass's bed name it (`trial_budget`). In `sketch2sim/optim/step_defaults.csv`: the new row `BED-TRIALS-MIN` (3). In `tests/optim/test_reaction_step.py`: the raise, the witness of three, the bracket closed by the budget's last trial, the key sets. The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first, with item 3, on `33dee6f`'s step: 13 failed (6 new, 5 changed); the pin `19b5047`, read after the marker fell | `1082ce9`, `19b5047` |
 | R-FLAT | The advising session's message after 07:19, item 3: an exit flat from its first trial. In `sketch2sim/optim/reaction_step.py`: `_why_flat`, called by `_why_short` where the nearest trial is the shortest; `SHORT_OF_BAND` gains `conversion_levelling_off` and `short_at_full_conversion`. In `tests/optim/test_reaction_step.py`: two beds flat from their first volume, an equilibrium flat from the start (and with a reaction that takes heat, not met), a plateau read with noise, a lean feed read flat, a slow reaction read flat before its light-off (not met). The section on (b), P2-2 and items 2 and 3. | R-S1's set at `19b5047`: 286 passed, 4 skipped (09:25 UTC, Fri 4 Dec); failing-first, with item 2, on `33dee6f`'s step: 13 failed (6 new, 5 changed) | `1082ce9` |
@@ -2011,6 +3942,236 @@ The advising session's message of 22:10, point 3. Written Wed 2 Dec, 22:16 UTC. 
 
 ## Decisions received
 
+- **The advising session's message of about 22:06 UTC: NO REPEAT, and nothing more to run** (it read the report at `b351bd4`).
+  - (1) Haochen's word of about 22:05 UTC puts the fork's table back to all `gpt-6.2-astra` at max: "If the model change in S2S cause different even wrong reading result, just put them back to all gpt 6.2astra max. That's totally acceptable". The report's finding (the basis role on `gpt-6.2-sol` wrote an empty component list and cost a fixer round) is one of the two reasons. The other is B-S1's two proofs on whole cs4, which each read the drawing differently from the stored fork.
+  - (2) The repeat with `S2S_BASIS_MODEL` set to `gpt-6.2-astra` is not wanted. The run folder `runs\cs4_r-s1_oracle3_model_1` stays as a development record; the amendment that follows names the report.
+  - (3) Machine A stays free for pytest and for the suite from now on: no HYSYS run without an order of an amendment.
+  - Done at 22:07 UTC (this push): recorded in the top line, the report's repeat paragraph and the RESUME block. Nothing run; `C:\work\wt_r-s1_runs` stays at 61ca97d, clean.
+- **The advising session's message of about 21:34 UTC: ONE HYSYS RUN ON MACHINE A, NOW: THE MODEL PROOF ON ORACLE 3** (amendment 185, 185.4, items 2 to 4, in C-R's place; `sprint/dec7` at `a415543`).
+  - Why R-S1: machine C's HYSYS is held by a search until about midnight UTC, the advising session wants the result before the merge's build is cut, and R-S1 ran the chain's fork stage on machine A before (F62-1). C-R will not run it (the advising session's next amendment says so).
+  - The run: the chain's command of the build 61ca97d, from a detached worktree or an export of my own (not `C:\work\wt_int_gen`), with the main checkout's `.venv` and `PYTHONPATH` set to my folder. Flags: `--kind development --case oracle3` with the four input files, `--agents on --live-llm`, no `--fork-from`, `--stop-after fork`, `--free-rounds on`, `--deadline-min 370` (or the number the build's check names), the new development run folder `runs\cs4_r-s1_oracle3_model_1`, and my own marker in the main checkout's `logs\notes_A`.
+  - The seven variables of 185.4, item 2 and no other model variable; `config.model_table()` and `config.LLM_REASONING_EFFORT` read once in that environment before the start.
+  - Before the marker: if a pytest runs on machine A, wait up to 10 minutes for its end, then start anyway and say so.
+  - The report at once, under the top line THE MODEL PROOF, items (a) to (f), with the graph as a small committed summary file for C-R; NOT COMPARED where machine A holds no stored fork of Oracle 3.
+  - One repeat ruled in advance (185.4, item 4); no third run without its word. The folder stays a development folder; no other HYSYS run; the marker away at the end; one line when the run has started, and one when the report is pushed.
+  - Done at 22:01 UTC (this push): the run (21:45:25 to 21:51:37 UTC, exit 0), the report in the section right under the top line, and the two files. The line at the start went at about 21:46 UTC, and the line after this push follows it. The repeat is not started, because its condition is not met; it waits for the word.
+- **Amendments 180 to 185, read for R-S1** (`origin/sprint/dec7` at `a415543`; 185 in full at 21:35 UTC; 180 to 184 for the items that name R-S1, by 22:01 UTC).
+  - 180.8, item 2: P7's chain half reads `passes on sprint/int-gen-1`, whole, on my line at `82639af` (line 207), proven on B-S1's byte copy. One wording change against the line: the D0 write of the package ended with `com_error` (178.5, item 6); the record does not say that HYSYS refused it. The two bullets of the section "PARTS" that said "HYSYS refused" now say "ended with a `com_error`" (this push).
+  - 180.11, item 3: the corner of `fall_back` in `STRUCTURE.md`, section 11, item 32 is owed by the advising session.
+  - 181.3: "FOR R-S1, K-S1, K-S2, W-S1 and the custodian of the cs4 sheet: nothing new."
+  - 182 to 184: no item names R-S1.
+  - 185: the model table (185.2). No session starts a run of record or a test (185.1, item 6 (c)). 185.3, item 6, the starters: R-S1 holds none meant for the merge commit (the section right under the top line).
+- **The advising session's word on the new P7 line** (Sat 5 Dec, received by 16:51 UTC; `sprint/dec7` still at `340d308`).
+  - It checked B-S1's copy itself: `progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` stands on `origin/sprint/b-s1-spec-loop` at `672be728`, 7430 bytes, SHA-256 beginning `716c244d43e66116`. It reads `ok` true, mode `build`, `met` true, and each bed reads `solved` true, `met` true and a conversion above zero (0.2232 and 0.0158). This agrees with my reading.
+  - (1) Commit and push the P7 line for the chain half (178.5, item 6; 179.5, item 6). Judge it by the row's words as amendment 179 wrote them, and name the copy's path, its commit and its SHA-256 in the line.
+  - (2) Then its readers check the line against the byte copies. If it is proven, the row rises with amendment 180.
+  - (3) The corner of `fall_back` that I found (no whole trial stands at all: the length of the trial before the one that fell is written back) goes into `STRUCTURE.md`, section 11, item 32, with amendment 180.
+    - The precise condition, from the code (`reaction_step.py`, lines 2255 to 2261; the same file at `07189bc`): an earlier trial counts as whole when it reads known, has a length, did not read the loop not whole, and lies more than `READ_BACK_REL_TOL` (relative) from the length whose write fell. Where no earlier trial counts so, `fall_back` writes back the length of the trial before the one that fell (`prior`).
+    - The case named when it was found (the review's low 2; point 3 of my section of 22:56 UTC on Fri 4 Dec): a kept write back to the start that fells the loop, after a search whose trials all read unknown. `fall_back`'s docstring states it in its last clause.
+  - No other order is open for R-S1. No HYSYS run and no live model call.
+  - Done at 16:54 (this push): the new P7 line in the section "PARTS", with the copy's path, its commit `35de2bef` and its SHA-256 in the line itself, judged item by item by the row's words of amendment 179. The line of `c80ae46` stays as it was. Then waiting for amendment 180.
+- **The advising session's message after amendment 179** (Sat 5 Dec, received at about 16:40 UTC; `sprint/dec7` at `340d308`, pushed at 16:38 UTC and read by 16:42 UTC).
+  - 179.5, item 4 (b): row P9, chain half, reads `passes on sprint/int-gen-1`, whole, on my line at `e9e6062` (line 120). The bench half does not change.
+  - 179.5, item 5: my lines for P1 (line 143) and P3 (line 157) are added as evidence, with the status unchanged. In P1 the old words "No chain run has taken the folder with `--fork-from` yet" are marked as dating from 2 December. In P3 one link is not shown, because the run's basis block is listed and not copied.
+  - 179.5, item 6: P7 gets no new text until B-S1's byte copy of `steps/2_reaction.json` of the run of 09:25 UTC stands and I have written my new line (178.5). The advising session tells me when the copy stands on `sprint/b-s1-spec-loop`. No other order is open for R-S1.
+  - The rest of 179, as far as it touches R-S1:
+    - 179.2: the build `07189bc` (15:29:25 UTC, on `c2b8d98`; its new code is A-S1's alone) merged `r-s1-steps` at `57f4d99` (item 2), and it is read: 24 failed as on `c2b8d98`, 12359 passed, 6 skipped, no new failure (item 3). `reaction_step.py`, `recycle_step.py` and `step_defaults.csv` are the same files there as in this worktree (`git diff --quiet 07189bc` on the three, exit 0, by 16:42 UTC).
+    - 179.5, item 2: `PARTS.md`, section 2, new rule 9. In the chain a chain part (P0 to P11, so P7 and P9) is judged by its own lines of the record check (its links, the link `record` and the link `chain record`). Item 8: no chain part reaches `passed in the chain` without a run of record.
+    - 179.5, item 3: row P7 now holds the words of 177.5, item 2 and of 178.5, item 6. In the chain the step runs on one package, the package that the basis agent picked (`base/handover.json`, `choices`) and that D0 read back (`d0_record.json`, `basis_change.package_after`), and the chain half is judged on it. The chain's record is `loop/<run_id>/steps/<n>_reaction.json` of the part `reaction` (mode `build`). The comparison of SRK and Peng-Robinson stays the bench half, which has passed. The pass words stand: each bed `solved` true, toluene conversion above zero, `met` true; NG2 needs one bed solved; no string-audit hit in `reaction_step.py` and `step_defaults.csv`.
+    - 179.4, item 2 (f), and `STRUCTURE.md`, section 11, item 32: I read its sentence on `fall_back` against the code (`reaction_step.py`, lines 2243 to 2273; the same file at `07189bc`). It matches. With the guard on, after a trial's write made the loop fall, the last whole trial inside the limit is written back, else the last whole trial, which then lies past the limit; the bed ends `loop_bound` where the write-back makes the loop whole (`restored`). One corner is not in item 32: where no whole trial stands at all, the length of the trial before the one that fell is written back (the last clause of the docstring). The pass tests of parts `reaction_resize` and `reaction_closed` are not R-S1's code, and I did not read them.
+    - 179.8: the numbers of rule 24 (1190, 1665 and 1680 from the next build on) are orders for A-S1 and C-R. R-S1 writes no run line. Nothing else in 179 names R-S1.
+  - B-S1's copy. B-S1's note at `35de2be` (written 16:24 UTC) says the copy of 178.5, item 6 is made; 179.6, item 3 still counts it as owed. The copy `progress/B-S1_copies_176/one_20261205T0925Z/loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` stands at `35de2be` (committed 16:24:41 UTC) and at the branch's head `672be72`.
+    - It holds 7430 bytes with SHA-256 `716c244d43e661168a934b51bc69a1366ad6d513cb6a9b997436591e55ff7a09`, equal to its entry in the list `progress/B-S1_one_20261205T0925Z_sha256.json` (the list's own SHA-256 `1ad6eb09...`, the same list as at `e9e6062`).
+    - It reads `ok` true, mode `build` and `met` true. Each bed reads `solved` true, `met` true and `conversion` above zero (bed 1: 0.2232; bed 2: 0.0158).
+    - `conversion` is the conversion of the first reaction's base component (`_conversion`, `reaction_step.py`, line 1135), and the record's one reaction has the base Toluene.
+  - Done at 16:48 (this push): the top line, the RESUME block and this entry. The new P7 line is drafted and not committed. It waits for the advising session's word.
+- **The advising session's message of about 15:13 UTC and amendment 178** (Sat 5 Dec; `sprint/dec7` at `6438edb`; 178.5, items 6 and 7). Its readers (three and a judge) checked my four lines of `e9e6062` against B-S1's byte copies.
+  - P9 is proven. Its chain half rises to `passes on sprint/int-gen-1` (whole) with the next amendment, with the words of 177.5, item 10 (a) in rule 6.
+  - P1 and P3 are proven as lines that change no status; the run enters their evidence cells.
+  - P7 is proven in part. One statement is not borne out, so before the line is copied, the words "the package that stage d0 wrote from the basis agent's block" change to "the package that the basis agent picked (`base/handover.json`, `choices`) and that D0 read back (`d0_record.json`, `basis_change.package_after`)". The copy of `d0_record.json` shows that HYSYS refused the write (`basis_change.writes.package` holds a `com_error`) and that the case held Peng-Robinson before D0.
+  - Optional, in the same push: for "mode build", cite `sketch2sim/optim/spec_loop/step_calls.py` at c03f414, line 57; for `step_defaults.csv`, cite the audit's code lines with the chain audit's 0 hits.
+  - My question is ruled: B-S1 copies `loop/20261205T092704Z-fe7ca9/steps/2_reaction.json` of the run with its next push, beside its copies of that loop's step records, after its work on the search's end; no hour is set. The advising session tells me when the copy stands on `sprint/b-s1-spec-loop`. I then write a new P7 line for the chain half. It can claim `passes on sprint/int-gen-1` (whole) only if the file shows each bed's conversion above zero (177.5, item 2).
+  - Push the note, write the commit id in the top line, then wait.
+  - The rest of 178, as far as it touches R-S1: the build `c2b8d98` is read from 15:09:29 UTC (178.1, item 3; it merged `r-s1-steps` at `4ac9a62`). 178.7, item 1: the words of 176.3, item 4 and of 176.4, "FOR R-S1", that no session is started or woken for a line, no longer hold for machine A. 178.7, item 2: Haochen's words of about 14:14 UTC; nothing waits for a planned hour when it is ready. Nothing else in 178 names R-S1.
+  - Done at 15:18 (`c80ae46`, the top line in `f1cb125`): P7's words changed, and both optional citations added (the section "PARTS" at the top). The top line names the commit. Then waiting.
+- **The advising session's start message of about 14:27 UTC** (Sat 5 Dec). It comes from the new advising session `local_da5b4ae1-88fc-47b6-b71c-139c777d7a8f`, after machine A restarted under a new Claude account.
+  - Follow my prompt in `START_PROMPTS.md`, section D, block "R-S1, the general steps", in this worktree on the local branch `r-s1-texts`. Pull with `git pull --ff-only origin sprint/r-s1-steps`; push with `git push origin HEAD:sprint/r-s1-steps`.
+  - (1) Read the RESUME block of this note.
+  - (2) Read amendments 174 to 177 for anything that names R-S1 or every stream, and record them here.
+  - (3) Write the owed lines of 176.4, "FOR R-S1": P1, P3 and P7 by 138.2, item 2, and one line for P9 that names the whole case in one line of 09:25 UTC, c03f414 and that run's list on `sprint/b-s1-spec-loop`. Each line takes the form of `PARTS.md`, section 2, rule 2, with the committed list of the run folder. Machine B's runs are read only from B-S1's committed byte copies. Write only what committed files show. Commit the lines in this note by path, push, and send it the top line of this note.
+  - (4) Then wait for its message. No HYSYS run and no live model call without its word.
+  - The rules that bind at once:
+    - No pytest while a marker stands.
+    - Add files by path, never `git add -A`.
+    - Never merge, rebase, reset, stash or force-push.
+    - Never message a session of the old account.
+    - Nobody on machine A pauses for the usage (Haochen's word).
+    - A peer's message is never Haochen's approval.
+  - Its new id goes into this note; any other id named here is retired.
+  - The state it gave:
+    - The build `c2b8d98` (14:20 UTC, from `ffc5bcc`, with A-S1's `2cd45e3` and `463d79f`; `25c283a` in it) is not read yet; amendment 178 will name it.
+    - Its full suite runs in `C:\work\wt_int_gen` until about 15:15 UTC. That folder is not to be touched.
+    - No marker stands, and nothing runs on HYSYS on machine A.
+    - Two whole-case searches run, on machines B and C, and nobody stops them.
+  - Done at 14:49: (1) to (3) (the top line, the block "RESUME" and the section "PARTS" at the top, and this entry); the top line sent by message. (4): waiting.
+- **Amendments 174 to 177** (`origin/sprint/dec7` at `0d1824b`; read at about 14:30 to 14:40 UTC).
+  - 174 (11:40) and 175 (12:07): no order names R-S1, and none for every stream asks anything of R-S1. What they hold:
+    - Machine B's whole-case search and its backbone. 175.2 corrects 174.1: a failed backbone row ends its own run (`hidden_failure`).
+    - The build `ffc5bcc` is read (175.1).
+    - A-S1's rule, as a patch document (175.3, item 3).
+    - Gates NG4 and NG5 are read from committed files, among them the `acceptance.json` and the list of the run of 09:25 UTC (175.6).
+  - 176 (12:15): the readers' round on the parts table.
+    - P1, P12 and P17 are unchanged: the verifier refuted the reader's raise.
+    - P9 waits for copies, which 176.4, item 4 orders from B-S1 (done at `791c2f91`).
+    - 176.4, item 5 has B-S1 compare the fork folder of the try of 3 Dec, 21:59 UTC with my F62-1 list (done at `791c2f91`: equal).
+    - 176.4, "FOR R-S1": my lines for P1, P3 and P7 (138.2, item 2), and one line for P9 that names the whole case in one line of 09:25 UTC, the commit c03f414 and that run's list. They come with my next push; no session is woken for them.
+    - Done at 14:49 (the section "PARTS" at the top).
+  - 177 (13:27): Haochen's "All as you recommend". 177.5 rules the thirteen points, among them:
+    - (1) A chain part (P0 to P11) is judged by its own lines of the record check: its links, the link to the record and the line `chain record`. The run's overall verdict stands beside it.
+    - (2) P7's chain half is judged on the one package the basis agent picks. The comparison of the two packages stays its bench half, which has passed.
+    - (5) The section's fork folder counts as rule 6 says for P1, once one reader has confirmed `sketch2sim/config.py`.
+    - (10) (a) A folder whose files equal F62-1's committed list counts as F62-1. (b) Bases from the older stored fork of 2 Dec stay development steps and prove no row. The whole-cs4 run of record runs on machine B.
+    - 177.2, item 5: a search is resumed only on the build that started it.
+    - 177.3: machine A restarts and changes its account.
+    - Nothing else names R-S1.
+    - Taken in the section "PARTS". Item 1, with 138.2, item 3, applies in every line: no `passed in the chain` from a development run. Item 2 applies in P7's line, and item 10 (a) in P1's and P3's.
+  - Amendments 141 to 173, read for R-S1 only, by search: no order to R-S1.
+- **The ruling of 00:50 UTC on my three points** (the advising session's message headed 00:50 UTC on 5 Dec; repeated in amendment 139): `29cb522` read (texts and tests only), into the next build. Point 1: my wording of the words of 137.4, item 4 taken ("the caller's pass test counts such a bed, where the write-back makes the loop whole (loop_bound), as held, and the advising session reads it in beds_off_band (amendment 137);"); a bed that ends `loop_fell` fails the part, as B-S1's check has it; the text in my next push, which holds no merge. Point 2: the edge at the limit is a stated limit; no pin and no change before the second merge; the row `BED-SIZE-TOL-K` stays at its shipped 1.0, with which the two tests agree, and nobody changes its value before a ruling on the edge; a tolerance in either test is considered after the merge. Point 3: `LOOP_FELL`'s words taken. Nothing else is asked now; the window stays open until the advising session's notice.
+  - Done at 00:54: point 1's words (`02cb12f` and its review's fix `a49dbdc`; the section at the top), run in the window and pushed.
+- **The test window** (the advising session's message headed 00:37 UTC on 5 Dec, received by 00:39): the hold of 136.1, item 3 has ended (the section's rehearsal search has exited; no marker stands); a test window is open until the advising session announces the next search by message with at least 10 minutes' notice; run the six pins and the ruff run owed on `reaction_step.py`, then push, with the docstring's sentence of 137.4, item 4; they enter the merge's build if they are in by its cut.
+  - Done at 00:48: the pins cherry-picked onto the texts, run with R-S1's set, the audit and ruff, and pushed with the texts and l_react-7's pin (the two sections at the top); the block's rows settled.
+- **Amendment 137** (dec7 `7c998288`, 00:25 UTC on 5 Dec; the advising session's message received at 00:28 UTC; 137.7, 137.4 and 137.9, item 4): the new wording of the row `BED-LOOP-HALVINGS-MAX` and of `HALVINGS_ROW`'s docstring taken; the held-back pins come in my first push after a test window opens on machine A, run before that push enters a build (they enter the merge's build if run by its cut, and do not hold the merge); the newer clause of `BED-PASSES-MAX` stands at twice the budget plus one, with the read-back limit stated; no key `search_trials` before the tag; `_moved_since` reads the conversion both ways, as built; the row's text other than "the length whose write fell" taken; `fall_back`'s stated limit stands, with the advising session's reading of `beds_off_band` before any base of record (137.4) and one text in `fall_back`'s docstring (137.4, item 4); my points 1 to 3 of 21:51 stand; THE WALK IN EQUAL STEPS STAYS, in the one line and in the merge's build, and no further change of behaviour in `reaction_step.py` before the second merge without a ruling by amendment; the readers' l_react-4 to l_react-7 are mine to take (texts and pins). The next build takes R-S1's texts (137.9, item 4). The hold stands (137.10, item 1).
+  - Done at 00:48: the text of 137.4, item 4, l_react-5 and l_react-7's pin (`b90fbf5`, `8023e27` and their review's fix `da3dd8d`; the second section at the top), run in the test window; l_react-4 to l_react-7 each taken or left; one point on the ruled words (its point 1).
+- **Amendment 136** (dec7 `5388aa2f`, 23:55 UTC on 4 Dec, read before 23:59 UTC; 136.5, item 2, 136.2 and 136.1, item 3): `d418352` is in build `62b6ced`, which the readers read since 23:50. Point 1 of the 133.7 section agreed; its point 2, the pins, yes, in my first push after the hold, each run before its push. 132.2's point 1 noted (ruled with the readers' result); its point 2 (a sharper `BED-TRIALS` sentence and a `search_trials` key) not now; its point 3 (the conversion read both ways) in the readers' round on `62b6ced`. The walk in equal steps stays in until the readers' verdict; until the second merge no further change of behaviour in `reaction_step.py` without a ruling by amendment; texts and pins are free. The hold: no new pytest on machine A until the advising session says that the launcher of the section's search has exited (it runs since 23:38:33; the marker's going is not the signal); the ruff run owed on `reaction_step.py` waits for it. Pushes meanwhile go under the block "Pushed without a test run on machine A"; audits and other commands that are no pytest and start no HYSYS may run. Every session on machine A keeps its RESUME block current (135.6).
+  - Kept until the window: the pins committed on the local branch `r-s1-return` (`9f7179d`, its review's fix `64a0d44` and l_react-7's pin `49c8ada`), reviewed once and fixed once, run in plain Python only; no pytest and no ruff on machine A.
+  - Done at 00:48: cherry-picked as `343ed21`, `162b1c0` and `8023e27`, run in the window and pushed (the first section at the top).
+- **My pytest of 23:06:19 UTC and amendment 134** (the advising session's message received before 23:38 UTC on 4 Dec): my run was the one thing that held the dry run of the section's search; if it had ended, no answer was needed. Amendment 134 (dec7 `b3b0b0b3`, 23:21 UTC): 134.4, item 2 records my stated limit; nothing else in it is for me.
+  - Kept: the run had ended at 23:23:20 UTC, so no answer was sent.
+- **No new pytest on machine A** (the advising session's message received at about 23:08 UTC on 4 Dec): none until the marker of the section's search has come and gone (its end expected between about 01:45 and 03:45 UTC; the bench search may follow it); push by the rule for night builds, with the block "Pushed without a test run on machine A", the suite runner's round on machine C counting as the test run; look for the marker under `logs\notes_A` before every test run after that. Its point (1), the review's low 2 on `304aaf4` (a write-back that leaves out the fallen length can find no whole trial inside the limit), stands as a stated limit in `fall_back`'s docstring until its readers have read the push in the next build; point (2), the conversion read both ways, waits for the same round (both recorded in amendment 134, 134.4, item 2).
+  - Kept: no pytest since; `3b2efb2`, `e0d22a3` and `f4beb85` pushed at 23:42 without a test run on machine A (their rows in the block). A plain-Python check that ran from 23:10 to 23:12 UTC, before the message was read, is named in the second section at the top.
+- **Amendment 133, 133.7** (the advising session's message received at 23:02 UTC on 4 Dec): the push of 22:56 is for the next build after the try's; the readers' low points on `7b4d6b8` each taken or left with one line of reason, in the push after the try with 132.2's items; by its word, `STEP-RELEASE-S` set to 240 with a source naming the door's row, or dropped if no code reads it (say which), and the inner keys of `previous` exported as a tuple (133.6, item 5).
+  - Done at 23:42: `STEP-RELEASE-S` set to 240, not dropped; `PREVIOUS_FIELDS`; each item taken or left (`e0d22a3` and its review's fix `f4beb85`; the section at the top).
+- **The readers' verdict on the walk change** (the advising session's message received at about 22:43 UTC on 4 Dec): GO, and no change before the try; the seventh try released from `b11c722` (amendment 132, 132.1); the five back now with ruling 2. My points 1 to 3 of the section of ruling 1 taken; point 5 a stated limit. After the try (132.2, item 2): (a) both clauses of `BED-PASSES-MAX` state the true bound, one stand-in pin each; (b) the `BED-TRIALS` sentence accepted as a stated limit, such an addition to be named next time; (c) the guard (`walked is None or walked["reached"]`) kept, its comment saying it can no longer decide a result; (d) one pin: a step of the walk that reads unknown, the loop whole, lets the walk go on, and it ends reached; (e) the per-bed time check ruled with B-S1's L3; (f) the walk in equal steps, for my judgement, said in the note. The readers' file `logs/notes_A/ADV_readers_2026-12-04_b11c722_R-S1.md`: each item mine to take or to leave with one line of reason. A-S1's marker expected within about half an hour; from it on, pushes carry the block "Pushed without a test run on machine A".
+  - Done at 22:56 for the push (the section at the top); the after-try piece next.
+  - The piece after the try done at 23:42: (a), (c), (d) and (f), and the readers' items on `b11c722` each taken or left (`13f07e1` and its review's fix `3b2efb2`; the second section at the top); (e) waits for B-S1's L3.
+- **The try's build cut** (the advising session's message received at about 22:29 UTC on 4 Dec): `sprint/int-gen-1` at `b11c722` = `17b9d08` plus `971165a` alone (amendment 131, 131.1); the five commits held about 20 minutes more, until its readers' verdict on the walk change, at about 22:50; meanwhile ruling 2 (h_r_fall-1) and the return of the five built locally, nothing pushed under `sketch2sim` or `tests`; my points 1 to 3 of the section of ruling 1 taken as built unless the readers say otherwise, points 4 and 5 ruled with the readers' low points after the try; from A-S1's marker (not before about 23:00) no pytest on machine A.
+  - Done at 22:56: the five again as `a16f12b`, `67d98d6`, `2382ac4`, `7d0065c` and `44bf38f`, ruling 2 in `90320fa` and `fedc118`, pushed after the verdict (the section at the top).
+- **The readers on build 7b4d6b8** (the advising session's message received at about 21:58 UTC on 4 Dec; its readers' file `ADV_readers_2026-12-04_7b4d6b8_R-S1.md` in `logs\notes_A`): NO GO for the seventh try until ruling 1 (h_r_walk-1 with h_r_end-1: the walk outside the trial budget) is in a build; my five commits of 21:30 to 21:45 reverted with `git revert`, newest first, and ruling 1 as one commit on top, pushed by 22:35 UTC; pytest from 22:03 UTC, A-S1's bench search held until my message that my runs have ended; ruling 2 (h_r_fall-1), the low points and the notes after the try; the five commits back after the try's build is cut, with ruling 2.
+  - Done at 22:10: the reverts `ccde32e`, `4abf35e`, `e5e1d41`, `8c95298` and `94a8132`; ruling 1 in `3eadfb2` and `cfcb8f6` (the section at the top).
+- **The word of 20:36 UTC** (the advising session's message of 20:36 UTC on 4 Dec, received at about 20:43 UTC, on my four points of 20:08): 1 (a read unknown or not solved counts as moved, with its cost) and 2 (the rule reads every searched bed that is off) taken as built; 3: the rule of a moved bed reads the exit only, a stated limit in the docstring and the note in the push for the seventh try, and after that push, with 126.5, items 5 to 9, "moved" widens to the snapshot's three tests (the exit, still short inside its limit, the conversion), with the review's case as a pin; 4 (a refused or failed call names no limit) left as it is. W-S1's request (module-level names for the words of a limit's quantity and bound in `reaction_step.py`) comes after the tag.
+  - Done at 21:29: 3's stated limit, in `_moved_since`'s docstring (`1f729a3`) and in the section at the top. The widening comes with items 5 to 9.
+  - Done at 21:51: 3's widening in `7a691e4`, with the review's case as a pin; the stated limit is gone (the section at the top); the conversion read both ways in the review's fix `d110999`, for your word (point 4 of the section at the top).
+- **Amendment 127, 127.4: the word of 20:05 UTC** (the advising session's message of 20:05 UTC on 4 Dec, received at about 20:43 UTC with its message of 20:36), on my two points of 19:45 (item 4 of 16:31):
+  - 1. Point 1, option (a), in its form: under U the middles go on as before item 4; the search ends `past_limit_bound` once the longest short length lies within 2^-H doublings of U, in place of the 1e-9; no secant test and no test of the gain per doubling remains; where the trial budget ends first, `trial_budget_used`, as before item 4; the record says how close to U the search came (I name the key); no new `search_end`; the row's text names this second use of H; the stated limit (a band narrower than 2^-H doublings directly below U is taken for a jump) in the docstring and the note. Pins: the review's example reaches its band; a jump ends `past_limit_bound` at that distance; the dip; the jump's counts from the first green run, held under the four offsets.
+  - 2. Point 2 falls away with the secant.
+  - 3. The order: 126.5, items 1 to 4, come first, with point 1 in the same push or before it; the build of the seventh try must not hold the secant end. The low points (118.2, items 3 and 4; 119.5, item 3; 126.5, items 5 to 9) come after that push. The head of 19:45 enters no build.
+  - 4. A-S1's bench search (about 2.5 hours under its marker, no pytest on machine A from its start) starts on the first of two events: my message to A-S1 and to the advising session that the tests of that push have ended and that I run no pytest; or 22:30 UTC. If I see by 22:00 that my tests cannot have ended by 22:30, the note says so and I message the advising session.
+  - 5. Machine A's weekly usage stood at 49 % at 20:03, rising by about 13 points an hour: the RESUME block current at every push.
+  - Done at 21:29: 1 and 3 in `a7ac98f`, `44b8531`, `464b326`, `836e2f0`, `1f729a3`, `4b04fc6` and `2dd5108` (the section at the top); the key is `bound_gap_doublings`; the stated limit reads "may be taken for a jump", as the end is tested where a step would reach U (point 6 of the section at the top, for your word). The low points of 118.2 and 119.5 were pushed at 20:08, before this word reached me, so this head holds them. 126.5, items 5 to 9, are held back on the local branch `r-s1-small`. 4: my message follows the push. 5: the RESUME line.
+- **Amendment 126, 126.5: the word of 19:40 UTC** (the advising session's message of 19:40 UTC on 4 Dec, repeated in amendment 126, 126.5; the readers' file `ADV_readers_2026-12-04_R-S1.md`; mode `closed_loop` only), in this order:
+  - 1. High (my point 7; r_guard-1): after a fall the write-back goes to the last whole length inside the limit (the limit itself, not the band), else to the last whole length; one write, whatever its size. A pin on a fall inside the bracket.
+  - 2. 118.3, item 6, changed (r_guard-2): the ceiling that a fall leaves is half of the smaller of the given ceiling and the move that fell, never below 2^-H.
+  - 3. My medium 1, way (a): under a given ceiling the bed reaches its kept length in guarded steps of at most the ceiling, one release each, the last landing on it. The steps judge nothing and count in the bed's and the call's releases, against U and the time budget of item 4. A step that fells the loop is a fall. Where the budget ends during the walk, the bed stands at the last walked length that read whole, and its record says how many steps were made and that the kept length was not reached (the key named in the note); no new `search_end`. With no ceiling given nothing changes. Pins: the falling exit under 0.25 with the guard; the kept-write pin rebuilt for the walk.
+  - 4. r_121-1, its second way: a bed bound after a fall does not count as a bed that ran no search. 121.5, item 2, is corrected in its words (126.5, item 5); the rest stands.
+  - 5. `CALLER_KEYS` with its pin (r_guard-3).
+  - 6. The guard's two-bed tests (a) to (g) (r_guard-5), each expected value checked against 118.3, 121.5 and 126.5.
+  - 7. The low points: r_guard-6 stands (a point in the note); r_guard-7, r_guard-8, r_121-2 and r_121-3 are taken; r_guard-4 and r_121-4 are the advising session's.
+  - Item 4 of 16:31 (U and the budget) comes first where it and the walk meet. Nothing needs a run; a bench search may start on machine A after 20:00 UTC, so look for the marker before every test run.
+  - Done at 21:29: 1 to 4 in `a7ac98f`, `44b8531`, `464b326` and `836e2f0`, with the review's fix `4b04fc6` (the section at the top), the key `walk` named, and point 1 for your word (the walk cut by the budget creeps the bed, and a cut walk's bed is never brought back to its kept length). 5 to 7 (126.5, items 5 to 9) built in `802fc5f`, `80eb758` and `b7ddf56` and held back by 127.4, item 3, on the local branch `r-s1-small`, for the next push.
+  - Done at 21:51: 5 to 7 applied again on the head of the seventh try as `b300bf2`, `91da841` and `c9e5857`, with the first review's nit on the test of r_121-2 (a) in `7a691e4` (the section at the top).
+- **Amendment 121: finding 6 by its reason; finding 7 for one more pass, its ends by their kind; an empty `members` reads unknown** (the advising session's word headed 18:08 UTC; mode `closed_loop` only):
+  - 1. An empty `members` reads unknown, not whole: a closed loop has at least one Recycle, so a read that names no member did not see the loop it is in. Unknown is not whole (117.4).
+  - 2. A pass with no release in it ends the passes (`no_bed_moved`), whatever the ends of its beds: nothing was written or released in it, so the next pass would read the same. This holds for a call with no release at all and for a later pass alike, on any block, whether or not the loop reads whole. On (b), finding 6 wins.
+  - 3. Finding 7's fix stands for one more pass, not to the cap. Where a pass with a release in it leaves no bed at another length and a bed that is off ran without a search, the next pass runs. Where that next pass ends every bed as the pass before did (the same `search_end` for each bed, and no bed at another length in either pass), the passes end `no_bed_moved` where the loop reads whole after the step's last release. On a loop that does not read whole the passes go on until item 2 or the cap ends them.
+  - 4. Finding 7's ends are named by their kind: every end with which a bed ran no search in the pass, `unknown_at_start` included; a bed whose outlet reads unknown at the snapshot counts as off. On (a), `unknown_at_start` is one of them.
+  - Pins, walked by hand: the empty `members`; a later pass with no release that ends the passes on a block that never reads whole; a bed with `no_base_component_reaches_the_reactor` beside a bed that makes the same trials in each pass, ending after its second pass on `_LoopBlock`; `unknown_at_start` beside a release, getting its second pass. A walk that shows an item wrong stops that item, reported, not bent.
+  - The order: with the guard's push if under about 30 minutes, else the guard first, said in the top line. Builds: `a3db70d` holds `418fb06` (amendment 120); the head of 17:56 (with `12c3963`) enters the build cut at 18:08; the readers read the pushes from `3b6f90a` to the guard's head in one reading.
+  - At 18:32: the guard pushed first (121 costs more than about 30 minutes; the top line says so); 121 is next.
+  - Done at 18:59: items 1 to 4 in `f6db8a8` and `6a6f444` (the section at the top), with three points for your word; the four pins walked by hand, none showing an item wrong, and run since the marker fell: green.
+- **Amendment 119** (`sprint/dec7` at `bb0f9d09`):
+  - 119.6: probe 35 is read; B-S1 builds the other order.
+  - 119.5, item 3, after the guard and finding 4: a limit of the user's sheet that neither the base's build nor the search applies (another kind than the reactor's temperature limit, or on another unit) is named as not applied in the base's record, not dropped silently. R-S1 owns `read_reactions` and says in this note where that line goes.
+  - Done at 20:08: in `b5a7628` and `9d04a8d`; where the line goes is said in the section at the top.
+- **Amendment 118** (the advising session's message headed 17:15 UTC; `sprint/dec7` at `3557e07d`; no answer needed):
+  - Build `888495e` holds `45b98f2` and `d0b5be1`; the readers' verdict is "go with risks"; finding 7 is confirmed.
+  - 118.2, item 3, low, after the guard: a searched bed met short at its start length whose snapshot exit lies off its band, and further than `BED-SIZE-TOL-K` from the exit its own search last read at the kept length, counts like a bed that ran without a search; a pass that made no release at all always ends the passes.
+  - 118.2, item 4, six low points, with the guard's push or after it: the stale test name and docstrings; "one law behaves as before" is not strict ((B) reads the latest trial, `_why_short` any trial), accepted, to be stated in the note; two missing whole-call pins ((B) true with a rising exit; a base that forms in the bed and is not `converted_at_start`); the stand-in's second base to convert more with length and stay below `BED-CONV-FULL`; the jump test's passes and releases pinned from the first green run.
+  - Done at 20:08: item 3 in `c26a669` and item 4, (d) and (e), in `34420c2` and `9d04a8d`, with (c) stated and (a), (b) and (f) as they stood (the section at the top), and four points for your word, three of them on item 3.
+  - 118.3 repeats the guard's word. The order is unchanged: the guard, then finding 4 of 117.3, then the low points.
+- **Finding 7: yes; the guard: G (a), the bound, `held_short`, the row** (the advising session's message headed 16:58 UTC; amendment 118 will say it for B-S1):
+  - Finding 7: item 4 ends the passes only where no bed that is off at the snapshot ran without a search in the pass (a `NO_SEARCH` end, or `converted_at_start`). A bed that searched and came back to its start still ends them. Re-pin the three-bed case so that pass 2 sizes the second bed, as before item 4.
+  - (1) G is every member that the reads name: no `loop_at_start`, no read at the block's open, no extra release. 117.4, items 1 and 2 stay: the hold's number; `loop_state()` only directly after the step's own release; `members`, whole where every entry is true; a record without `members` reads unknown. Stand-ins carry `members` until B-S1 names the entries.
+  - Finding 6: the loop's state at a pass's end is the record of the step's own last release. A pass in a call that has made no release at all has written nothing, and ends the passes where it moved nothing.
+  - (2) The bound, as read at 16:44. One fall ends that bed's search. Restored: `loop_bound` at the last whole length, not met, no more writes in the call; later passes read it and hold it; at most two extra releases per bed per call. The ceiling (the smaller of the given one and half the move that fell, never below 2^-H) goes to the next call through the stage. Not restored: `loop_fell`, the passes end at once, nothing more written. The write of the kept length is guarded.
+  - (3) `held_short`, with the reason in `short_of_band`.
+  - (4) The row `BED-LOOP-HALVINGS-MAX` 6, its source cell saying plainly that it is a placeholder set from no measurement. The keys, their type checks, mode `build` refusing all three, the ends, `passes_end` `loop_fell` and the record fields as listed: yes.
+  - Done at 17:32: finding 7 and the rule of finding 6 in `a1fc60b` (the section at the top). The guard is next, re-applied on this head.
+  - Done at 18:32: (1) to (4), the guard, in `5deffe2` and `764855c` (the section at the top), with eight points for your word.
+- **Amendment 117 pushed (`11cd5436`): 117.3 is the message of 16:31; 117.4 fixes the guard's interface** (the advising session's message headed 16:46 UTC):
+  - (1) Freshness: keep the number that `block.hold()` returns; take `block.loop_state()` only directly after the step's own release, and only where its `hold` is that number. None, another number, `error` and `not_read` read unknown, and unknown counts as fallen.
+  - (2) One definition of converged, B-S1's: `members`, one entry per column and per Recycle, true, false or null. The step never judges `column` or `recycles` itself.
+  - (3) `loop_at_start`, a fifth key: replaced by (1) of the word of 16:58.
+  - (4) The loop's state at any moment of a call is the record of the step's own last release (finding 6).
+  - (5) X1's record keeps the `members` read after the release that fell and after the write-back.
+  - Done at 17:32: (1), (2) and (4), as the word of 16:58 keeps them, in `a1fc60b` for the end of the passes; (5) with the guard.
+  - Done at 18:32: (1), (2) and (5) for the guard's trials, in `5deffe2` (`loop_reads`).
+- **Findings 3 to 6 and the order of work** (the advising session's message headed 16:31 UTC, delivered at about 17:08 by machine A's clock, after the guard was built on a local line):
+  - 3. The condition of 15:40 is withdrawn: only a step of a full doubling counts towards two steps no closer. Keep the clean-up of `68a0a5a`. Re-pin the falling exit at 2^2.875, and pin the dip that recovers as reaching its band.
+  - 4. U and the budget (low, after the guard): the middles end `past_limit_bound` where the secant through the last two known trials puts the band's safe edge beyond U and the last step's gain per doubling is no larger than the one before. A response that still speeds up goes on towards U.
+  - 5. The start is compared with the earliest read of the same length since the pass that read U (that pass included), so a drift adds up. The record keeps the two reads.
+  - 6. A pass that moved nothing ends the passes only where the loop reads whole at the pass's end, through `block.loop_state()`. Otherwise the passes go on as today, and the guard acts. Say in the note which behaviour stand-ins with no loop read take, and pin it.
+  - Order of work: first the small pieces as one push with QUICK FILES named; then X1 as amended and X3; then 4.
+  - No pytest on machine A until the rehearsal ends, at about 22:00. The first test run of each push is the suite runner's quick line; write tests as always and say in the BUILD REQUEST that they have not run.
+  - Done at 17:32: 3, 5 and 6 in `a1fc60b` (the section at the top). The guard is next; 4 after it.
+  - Done at 19:45: 4 in `5a1a936` and `5fbf92a` (the section at the top), with two points for your word (the review's medium: the secant end is false for a continuous response that speeds up between the longest short length and U, three options and my recommendation; two known trials go on towards U); the jump's counts pinned from the first green run (118.2, item 4 (f)).
+- **N6 stays; the converted end judged per doubling or by every reaction; the trace rule; the end of the passes; then the guard** (the advising session's message headed 16:26 UTC; amendment 116, 116.3, and 115.4):
+  - 0. Push `68a0a5a` as built, with its BUILD REQUEST; items 2 to 4 go into the next push.
+  - 1. (i) N6 stays as built; its limits on slow climbs are pinned as they stand.
+  - 2. (ii) The converted end only where (A) the exit rose at most `BED-SIZE-TOL-K` per doubling of the span from F to the longest known trial, or (B) every reaction's base component reads converted on the latest known trial; with a stand-in, the first reaction converted and the second heating 2 K per doubling, which reaches its band (five releases by the word's walk).
+  - 3. `_all_converted`: a base component at a trace in the inlet counts as converted only where the outlet also holds at most a trace of it; an unknown outlet reads not converted.
+  - 4. A pass after which no bed stands at another length ends the passes, by its own name.
+  - 5. May follow, low: `exit_no_closer` meets a bed short with no reaction read; a stale bound lets the geometric middle creep.
+  - 6. Then the guard: X1 as amended in 115.4 and X3 of the panel's page, on B-S1's `block.loop_state()`; propose the names and the row in this note.
+  - 7. Pytest on machine A closes at 16:30 with the rehearsal's start word; after that a push is tested through builds, with QUICK FILES named in its BUILD REQUEST.
+  - Done at 16:44: 0 in `9faaae0` (pushed 16:19, before the message was read); 1 to 4 and the stand-in in `45b98f2` and `d0b5be1`; 6 proposed (the section at the top), to be built on your word; 5 not yet.
+- **The runs, and nothing new on findings 1 and 2 before the word** (the advising session's message after 16:09 UTC): send the line on the runs at once, push with the BUILD REQUEST, and build nothing new on findings 1 and 2 until the word.
+  - Done: the line sent, the push of 16:19 (`9faaae0`); nothing was built on findings 1 and 2 before the word of 16:26.
+- **One condition inside N6, and the falling exit** (the advising session's message headed 15:40 UTC, read at 16:05 by machine A's clock, after the corrections were committed):
+  - The count of trials no closer also runs on a trial of any step size that reads further from the band than the best trial by more than the tolerance row; "not closer by more than the tolerance" counts only on full doublings, as ordered.
+  - The one-bed pass that repeats twelve times stays pinned. Its end (a pass after which no bed stands at another length ends the passes, by its own name) is for the next push. Say in this note whether a pass that moved nothing must still be repeated.
+  - Build the corrections on `2f52a43`, run the sets on machine A, and send the line "runs on the corrections done". At 16:10, if they cannot end by 16:30, say so. Do not push `2f52a43` alone as the BUILD REQUEST.
+  - Done at 16:19: `82879c6`, run on machine A with the corrections (the section at the top: the condition under N6, findings 3 and 6).
+- **The closed-loop search: the bound of (a) is (B)** (the advising session's message headed 15:32 UTC; answering R-S1's question of 15:17):
+  - At the start of a pass, compare the bed's start read with the read of the same length earlier in the call. If it now reads further from its limit by more than `BED-SIZE-TOL-K`, the remembered past-limit lengths lapse for that bed; if it reads the same within the tolerance, or closer, the bound stays.
+  - Within a pass nothing changes. After a lapse the pass starts with the small first step again. With no earlier read of that length, nothing is compared and the bound stays (say whether that can happen). The pass's record says that the bound lapsed, with the two reads. No new row.
+  - Tests: the far-short loop pinned as settling with both beds in band; one stand-in where the loop does not move and a later pass writes nothing at or beyond the remembered length; one where the loop moves towards the limit and the bound stays.
+  - Done at 16:19: the section at the top. The loop that moves towards the limit is tested at the level of `_bound_lapse`; the section says why.
+- **Item 6 (N8) left out of this push** (the advising session's message headed 15:28 UTC): items 1 to 5 of 15:23 stand. The interface for later is B-S1's read-only loop state; a flaw seen in it goes in this note.
+  - Done at 16:19: left out. The flaws seen are under "B-S1's interface for the guard of (c)" in the section at the top.
+- **(a), (b1) and (b2) amended in five places, mode `closed_loop` only; mode `build` as it is** (the advising session's message headed 15:23 UTC, on the panel's page of the closed-loop search):
+  - (a) stands (N1, N2). The reach starts at the row, grows to at most twice the one before and never beyond a doubling. A secant step is used only where it points the search's way and its slope is usable. U is the shortest length the call read past the limit: nothing is written at or beyond U, and a step that would reach it goes to the geometric middle. No quadratic guard, no cap across passes.
+  - N3: a known trial inside the band ends `in_band` at once, on either side of the centre; only a trial past the band brackets.
+  - N4: the converted end is asked after every known trial on the start's side, as soon as `_why_short` names it; the kept length and the met-short test stay. No new row.
+  - N5: a bed whose start read shows every reaction's base component converted (or at a trace), with its exit and inlet short of the band, gets no write: `converted_at_start`, `base_component_converted`, met short by the existing test, with a helper over every reaction's base. Where any conversion above the trace is unknown, the search runs.
+  - N6: no row `BED-CLOSER-MIN-K`. A trial is closer when it is closer than the best so far by more than `BED-SIZE-TOL-K`, counted only on full doublings; two such steps end the search as today.
+  - (c) still waits. A rule that cannot be built as written is to be named, not bent.
+  - Done at 16:19: the section at the top.
+- **(a), (b1) and (b2): YES, build now, mode `closed_loop` only** (the advising session's message headed 15:00 UTC; no number given):
+  - (a) a first step of an eighth of a doubling (the row `BED-FIRST-STEP-DOUBLINGS`), then secant steps; within a call, never a length beyond one that the call read past the limit. (b1) the early end also for a converted bed. (b2) a threshold row of reading noise (withdrawn at 15:23, N6).
+  - Tests with stand-ins: a short start that a full doubling would carry past the limit; a response steeper than its secant; an exit that falls with the length; a start past the band; the converted flat bed; the noise of 0.01 K; mode `build` unchanged. One review, then the push with a BUILD REQUEST line.
+  - Done at 16:19: built in `2f52a43`, amended in `30933a8` and `82879c6`, the reviews' fixes in `30933a8` and `68a0a5a` (the section at the top). 
+- **The reader's GO on `3a5db3d` and `e6bac5f`; a proposal asked for mode `closed_loop`** (the advising session's message headed 14:55 UTC, received by 14:55 by machine A's clock):
+  - The reader says GO, with one finding for the next try, confirmed by a skeptic: the early end will very likely not fire on the bench. The second bed converts, so `_why_short` names `base_component_converted` first, and the first bed's start is off its band by more than the tolerance. Nothing breaks; the saving does not show.
+  - The skeptic's point: the second bed, flat within 0.01 K from the 12th doubling on, still searches from the 11th doubling to the 20th, because the count of "no closer" goes back to 0 on any closer trial. That is nine releases per call at up to 512 times the kept volume.
+  - The first bed (B-S1's answer, items 3 and 5): its first trial, a full doubling, overshoots past the limit, and the column fell at that first write.
+  - Asked: propose in the note first, no code before the word, for mode `closed_loop`: (a) a first step that does not overshoot for a bed that starts outside its band (the rule and its bound); (b) an end without the doublings for a bed converted and flat at its start, and a threshold in the test of "closer"; (c) whether a trial counts where the loop did not converge, and what the step would need to read from the door, as an interface for B-S1. A design panel reads the code and records now, and its synthesis follows.
+  - Low findings, may follow, none before a try: a steady climb read with a jitter of 0.05 K can pass the guard and be met at its start (a few per cent of patterns); the row `BED-SIZE-TOL-K` is never checked to be finite and above 0 (it was so before); no test covers the early end's refusal for an unknown trial or for a start in or past its band.
+  - Done at 14:55: the proposal, in the section at the top.
+- **Both commits in build `69fe5de`; the dress rehearsal on machine A this afternoon; no pytest from A-S1's marker on** (the advising session's message headed 14:46 UTC, received by 14:46 by machine A's clock; amendment 106; no answer needed):
+  - `3a5db3d` (98.4) and `e6bac5f` (the slack) are in build `69fe5de` (cut 14:37:52). A reader of the advising session reads them, and machine C's entry on the build comes at about 15:32.
+  - (1) A search starts on machine A this afternoon: the dress rehearsal, brought forward (106.3), expected between 15:30 and 16:00, for about 5.5 hours. From A-S1's marker on, no pytest runs on machine A.
+  - (2) So if R-S1's proposal after B-S1's answer (102.3, item 1) needs a test run, it runs before the marker, or it is pushed without a run on machine A and says so (the block "Pushed without a test run on machine A"); machine C tests the build.
+  - (3) Nothing else is owed now.
 - **The usage reset; resume in order** (the advising session's message after 14:21 UTC, received at about 14:22 by machine A's clock):
   - Haochen reset the usage of machine A's account at about 14:20 (the advising session read 0 per cent at 14:21). Resume from the RESUME line of `2c60726`.
   - In order: (1) the slack's review and its push with its own BUILD REQUEST line; (2) the check of (2)(b) when B-S1's trials are in its note; (3) 102.3, item 1: read B-S1's answer when it appears, and propose only after it.
@@ -2579,6 +4740,8 @@ Each fact with its tries as evidence (folders under "HYSYS runs"), the request l
 - **F4. A Recycle's iteration count can come as a one-element tuple.** After RCY-3 closed, `recycle.IterationNumberValue.get` answered `(1.0,)` (P9-1, `events.jsonl` seq 68), where a number was read before (the registry's P-probes); `recycle_step.py` unpacks a one-element tuple on its Recycle reads. Request 8 to B-S1. Registry: `recycle.IterationNumberValue.get` gains "may answer a one-element tuple" (P9-1).
 
 ## Proposed PARTS lines
+
+The lines of amendment 176, 176.4, "FOR R-S1" stand in the section "PARTS" at the top of this note (Sat 5 Dec, 14:49 UTC). They cover P1, P3, P7 and P9, in the form of `PARTS.md`, section 2, rule 2. The lines below are older, in the old form, and stay as records.
 
 New on Thu 3 Dec, 19:10 UTC, after the rerun of NG1 (b) from the gate build (NG1b-B2, NG1b-D2; amendment 48, 48.2, item 3). The status stays the advising session's to set:
 

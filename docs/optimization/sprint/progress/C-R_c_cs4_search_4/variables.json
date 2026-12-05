@@ -1,0 +1,350 @@
+{
+  "variables": [
+    {
+      "id": "Toluene_Feed_Pumps_P_out",
+      "equipment": "Toluene Feed Pumps",
+      "kind": "continuous",
+      "unit": "kPa",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "P-101A/B outlet to tee",
+        "member": "Pressure",
+        "setter": "SetValue"
+      },
+      "lower": 2500.0,
+      "upper": 2600.0,
+      "initial": 2550.0,
+      "provenance": "derived:a1 Toluene_Feed_Pumps_P_out",
+      "confidence": 0.86,
+      "class": "guess",
+      "justification": "Hold discharge pressure at 2550 kPa: extra pump head costs power, and no downstream benefit is identified. The narrow bounds reflect the unknown pressure margin at the feed mixer.",
+      "opposed_by": []
+    },
+    {
+      "id": "Feed_Preheater_T_out",
+      "equipment": "Feed Preheater",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Preheated combined feed",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "lower": 225.0,
+      "upper": 275.0,
+      "initial": 250.0,
+      "provenance": "default:UT-04",
+      "confidence": 0.76,
+      "class": "heuristic",
+      "justification": "At a 10 K approach, 252 °C steam could reach about 242 °C; the range tests both sides of that utility threshold without assuming steam can deliver the 250 °C base outlet. More preheating can require extra exchanger area but reduce the cost and emissions of final heating if a suitable heat source is available.",
+      "opposed_by": [
+        "capex_MUSD",
+        "opex_MUSD_y",
+        "co2e_kg_t"
+      ]
+    },
+    {
+      "id": "Tee_from_C-101AB_split",
+      "equipment": "Tee from C-101AB",
+      "kind": "continuous",
+      "unit": "-",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "Tee from C-101AB",
+        "member": "SplitsValue",
+        "index": 0
+      },
+      "lower": 0.93,
+      "upper": 0.97,
+      "initial": 0.95,
+      "provenance": "derived:a1 Tee_from_C-101AB_split",
+      "confidence": 0.84,
+      "class": "guess",
+      "justification": "The bounds keep the minor branch near its 5% base share, at 3–7% of compressor discharge. Hold the split because the branch services are unspecified and there is no clear cost or yield benefit to redirecting this gas.",
+      "opposed_by": []
+    },
+    {
+      "id": "Reactor_Effluent_Cooler_T_out",
+      "equipment": "Reactor Effluent Cooler",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Cooled reactor effluent",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "lower": 34.0,
+      "upper": 43.0,
+      "initial": 35.0,
+      "provenance": "default:UT-05",
+      "confidence": 0.73,
+      "class": "heuristic",
+      "justification": "The 34 °C lower edge allows a 7 K approach with 27 °C supply water but would be tight with 32 °C water. Colder effluent can require more cooler area while recovering more aromatics as liquid, potentially lowering emissions per tonne of product.",
+      "opposed_by": [
+        "capex_MUSD",
+        "co2e_kg_t"
+      ]
+    },
+    {
+      "id": "Tee_from_V-102_overhead_split",
+      "equipment": "Tee from V-102 (overhead)",
+      "kind": "continuous",
+      "unit": "-",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "Tee from V-102 (overhead)",
+        "member": "SplitsValue",
+        "index": 0
+      },
+      "lower": 0.73,
+      "upper": 0.86,
+      "initial": 0.8,
+      "provenance": "derived:a1 Tee_from_V-102_overhead_split",
+      "confidence": 0.68,
+      "class": "guess",
+      "justification": "The range leaves 14–27% of the overhead in the complementary branch, avoiding a nearly closed branch. If this is the recycle/purge split, more recycle can save fresh reactant purchases but requires capacity to compress the additional gas.",
+      "opposed_by": [
+        "capex_MUSD",
+        "opex_MUSD_y"
+      ]
+    },
+    {
+      "id": "Tower_Feed_Heater_T_out",
+      "equipment": "Tower Feed Heater",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Heated benzene-column feed",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "lower": 95.0,
+      "upper": 105.0,
+      "initial": 100.0,
+      "provenance": "default:UT-01",
+      "confidence": 0.82,
+      "class": "heuristic",
+      "justification": "Keep the outlet within 5 °C of base to limit changes in feed vapor fraction; even the upper edge leaves 16 K of approach to 121 °C steam. Additional feed-heater area may pay for itself in operating costs if low-pressure steam displaces hotter reboiler duty.",
+      "opposed_by": [
+        "capex_MUSD",
+        "opex_MUSD_y"
+      ]
+    },
+    {
+      "id": "Benzene_Column_P_top",
+      "equipment": "Benzene Column",
+      "kind": "continuous",
+      "unit": "kPa",
+      "hysys_handle": {
+        "object": "tray_section",
+        "name": "Benzene Column/Main Tower",
+        "member": "TopStagePressure",
+        "setter": "SetValue"
+      },
+      "lower": 125.0,
+      "upper": 175.0,
+      "initial": 150.0,
+      "provenance": "derived:a1 Benzene_Column_P_top",
+      "confidence": 0.81,
+      "class": "guess",
+      "justification": "Keep the top above atmospheric pressure and within 25 kPa of base; tray pressure drop alone does not set the top pressure. Lower pressure can reduce the steam temperature needed at the reboiler, but the larger vapor volume can require a wider column.",
+      "opposed_by": [
+        "capex_MUSD",
+        "opex_MUSD_y"
+      ]
+    },
+    {
+      "id": "Product_Cooler_T_out",
+      "equipment": "Product Cooler",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Benzene product",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "lower": 34.0,
+      "upper": 40.0,
+      "initial": 35.0,
+      "provenance": "default:UT-05",
+      "confidence": 0.88,
+      "class": "heuristic",
+      "justification": "The 34–40 °C interval allows a 7–13 K approach to 27 °C supply water. Hold the product at 35 °C: a warmer delivery temperature would save duty and cooler area, but no product-temperature objective rewards the additional cooling.",
+      "opposed_by": []
+    },
+    {
+      "id": "Feed_Heater_T_out",
+      "equipment": "Feed Heater",
+      "kind": "continuous",
+      "unit": "C",
+      "hysys_handle": {
+        "object": "stream",
+        "name": "Heated reactor feed",
+        "member": "Temperature",
+        "setter": "SetValue"
+      },
+      "lower": 605.0,
+      "upper": 635.0,
+      "initial": 620.0,
+      "provenance": "derived:a1 Feed_Heater_T_out",
+      "confidence": 0.68,
+      "class": "guess",
+      "justification": "The 620 °C base already exceeds the listed heat-transfer-fluid temperatures, so use a local ±15 °C trial rather than treating a utility maximum as the reactor inlet limit. A hotter inlet costs heating energy but can increase conversion enough to reduce emissions per tonne of benzene.",
+      "opposed_by": [
+        "opex_MUSD_y",
+        "co2e_kg_t"
+      ]
+    },
+    {
+      "id": "R-101_bed_1_V",
+      "equipment": "R-101 bed 1",
+      "kind": "continuous",
+      "unit": "m3",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "R-101 bed 1",
+        "member": "TubeLengthValue",
+        "written_as": "the bed volume in m3 divided by the bed's flow area (area_m2 of physical.json) gives TubeLengthValue in m"
+      },
+      "lower": 165.0,
+      "upper": 245.0,
+      "initial": 204.33408718903937,
+      "provenance": "derived:a1 R-101_bed_1_V",
+      "confidence": 0.75,
+      "class": "guess",
+      "justification": "At fixed flow area, 165–245 m³ varies tube length by about ±20% rather than changing reactor diameter. A longer first bed costs capital but can increase conversion and spread the feed-heating emissions over more product.",
+      "opposed_by": [
+        "capex_MUSD",
+        "co2e_kg_t"
+      ]
+    },
+    {
+      "id": "R-101_bed_2_V",
+      "equipment": "R-101 bed 2",
+      "kind": "continuous",
+      "unit": "m3",
+      "hysys_handle": {
+        "object": "operation",
+        "name": "R-101 bed 2",
+        "member": "TubeLengthValue",
+        "written_as": "the bed volume in m3 divided by the bed's flow area (area_m2 of physical.json) gives TubeLengthValue in m"
+      },
+      "lower": 0.08,
+      "upper": 0.12,
+      "initial": 0.09986026565459409,
+      "provenance": "derived:a1 R-101_bed_2_V",
+      "confidence": 0.86,
+      "class": "guess",
+      "justification": "The bounds correspond to tube lengths of about 0.10–0.15 m at the stated area, versus about 260 m for the first bed. Hold this small section near its rule-derived size because no material conversion benefit from varying it on that scale is established.",
+      "opposed_by": []
+    }
+  ],
+  "structural_tier": [
+    {
+      "id": "Benzene_Column_N",
+      "equipment": "Benzene Column",
+      "kind": "integer",
+      "unit": "stages",
+      "hysys_handle": {
+        "object": "tray_section",
+        "name": "Benzene Column/Main Tower",
+        "member": "NumberOfTrays"
+      },
+      "lower": 19.0,
+      "upper": 25.0,
+      "initial": 22.0
+    }
+  ],
+  "constraints": [
+    {
+      "id": "outlet_V-101_vapour",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "V-101 Vent",
+        "member": "MolarFlow",
+        "unit": "kgmole/h"
+      },
+      "limit": {
+        "value": 0.0007629386903330327,
+        "unit": "kgmole/h",
+        "note": "tau = 1e-06 x |762.9386903330327| kgmole/h: the factor and the base-case MolarFlow of Toluene feed-pump suction are those of the term V-101:VapourProduct:no_flow of d0_record.json"
+      },
+      "source": "W16.1: an outlet that D0 adds carries no flow (constraints_outlet_brief.md, approved on 2026-11-27); written by code from d0_record.json, completion.add_outlets.V-101:VapourProduct",
+      "slack_scale": {
+        "value": 0.0007629386903330327,
+        "unit": "kgmole/h",
+        "from": "the limit itself, tau (constraints_outlet_brief.md, point 3)"
+      }
+    },
+    {
+      "id": "sheet_limit_lim01_R-101 bed 1",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "R-101 bed 1 Outlet",
+        "member": "Temperature",
+        "unit": "C"
+      },
+      "limit": {
+        "value": 655.0,
+        "unit": "C",
+        "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 1 (amendment 119, 119.5)"
+      },
+      "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+      "slack_scale": {
+        "value": 10.0,
+        "unit": "K",
+        "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+      }
+    },
+    {
+      "id": "sheet_limit_lim01_R-101 bed 2",
+      "kind": "outcome",
+      "type": "upper_limit",
+      "class": "measurable",
+      "read": {
+        "object": "stream",
+        "name": "Reactor effluent",
+        "member": "Temperature",
+        "unit": "C"
+      },
+      "limit": {
+        "value": 655.0,
+        "unit": "C",
+        "note": "the user sheet's limit lim01: temperature max 655 C at the unit R-101, judged at the outlet of its bed R-101 bed 2 (amendment 119, 119.5)"
+      },
+      "source": "user sheet reactions.json (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658), limits[0], id lim01: written by code (amendment 119, 119.5)",
+      "slack_scale": {
+        "value": 10.0,
+        "unit": "K",
+        "from": "settings sizing.dT_min_C: the scale of a temperature margin is the minimum approach temperature (plan section 7.1)"
+      }
+    }
+  ],
+  "objectives": [
+    {
+      "id": "capex_MUSD",
+      "direction": "min",
+      "unit": "MUSD (CapEx, study estimate)"
+    },
+    {
+      "id": "opex_MUSD_y",
+      "direction": "min",
+      "unit": "MUSD/y"
+    },
+    {
+      "id": "co2e_kg_t",
+      "direction": "min",
+      "unit": "kg CO2e per tonne of product"
+    }
+  ]
+}

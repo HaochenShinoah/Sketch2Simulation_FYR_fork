@@ -10,8 +10,10 @@ freeze page, and the bench list comes from a stand-in page.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -52,7 +54,7 @@ class Setup:
             "--source-sheet", str(self.case["source"]),
             "--run-folder", str(self.run),
             "--marker", str(self.marker),
-            "--deadline-min", "700",  # above 615, the least deadline through search (22.4, item 13)
+            "--deadline-min", "2200",  # above 2160, the least deadline through search (22.4, item 13; 100.2, item 2; 181.2, item 11)
         ]
         if "reactions" in self.case:
             argv += ["--reactions", str(self.case["reactions"])]
@@ -340,7 +342,7 @@ def test_the_fork_has_95_minutes_and_d0_50_for_every_case(tmp_path):
         (("--stop-after", "basis"), 150.0),
         (("--stop-after", "d0"), 205.0),
         (("--stop-after", "accept"), 350.0),  # the reviewer's 15 from here on
-        (("--stop-after", "search"), 615.0),
+        (("--stop-after", "search"), 2160.0),  # the search's cap of 1785 (amendment 100, 100.2, item 2; 181.2, item 11)
     ],
 )
 def test_the_least_deadline_of_a_development_command_is_the_sum_of_item_13(tmp_path, extra, least):
@@ -387,7 +389,7 @@ def test_basis_the_reviewer_and_a_live_search_get_the_client_limit_from_the_harn
     assert set(limits) == {"checks", "loader_ask", "loader", "fork", "d0", "loop", "accept", "export", "dry_run", "audit"}
     assert set(limits.values()) == {"3600"}
     assert asked[:2] == [(["basis"], 1800.0), (["reviewer"], 900.0)]  # each read within its stage's deadline
-    assert len(asked) == 3 and asked[2][0] == ["*"] and 0 < asked[2][1] <= 240 * 60
+    assert len(asked) == 3 and asked[2][0] == ["*"] and asked[2][1] == 1785 * 60  # the search stage's cap
     logged = [(e["child"], e["agent"], e["value_s"]) for e in setup.log() if e["event"] == "client_timeout"]
     assert logged == [("basis", "basis", 432.0), ("reviewer", "reviewer", 123.0), ("search", "*", 777.0)]
 
@@ -554,6 +556,42 @@ def test_the_child_commands_are_those_of_structure_3_1(tmp_path):
                         ("--agents", "on"), ("--seed", "1"), ("--solve-budget", "80"), ("--morris-r", "4"), ("--backbone-evals", "15")):
         assert s[s.index(flag) + 1] == value, flag
     assert a("audit")[1:] == [str(run_case.REPO / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run]
+    assert s[s.index("--reactions") + 1] == reactions  # amendment 121, 121.3, item 3
+
+
+def test_the_search_child_gets_the_reactions_sheet_when_the_case_has_one_and_nothing_when_not(tmp_path):
+    """Amendment 121, 121.3, item 3: the chain passes its own --reactions path on to the search
+    child as --reactions PATH when the case has a reactions sheet (the launcher forms one
+    constraint entry per bed of each reactor unit that a temperature limit of the sheet names,
+    and checks the file's SHA-256 against the handover's), and passes nothing when it has
+    none. The recorded command holds the path and its SHA-256: run_case_command.json for the
+    attempt, run_case_command_search.json for a --search-only line, whose search child gets
+    the same file. A stopped search's stop_record.json holds the child's line, with the
+    flag."""
+    setup = Setup(tmp_path / "sheet", reactions=True)
+    assert setup.main("--stop-after", "search") == 0
+    reactions = setup.case["reactions"].resolve()
+    search = setup.argv_of("search")
+    assert search.count("--reactions") == 1 and search[search.index("--reactions") + 1] == str(reactions)
+    recorded = setup.json("run_case_command.json")
+    assert recorded["inputs"]["reactions"] == {"path": str(reactions), "sha256": run_case.sha256_file(reactions)}
+    assert recorded["argv"][recorded["argv"].index("--reactions") + 1] == str(setup.case["reactions"])
+
+    none = Setup(tmp_path / "none")
+    assert none.main("--stop-after", "search") == 0
+    assert "--reactions" not in none.argv_of("search") and "reactions" not in none.json("run_case_command.json")["inputs"]
+
+    attempt = _attempt(tmp_path / "attempt", reactions=True)
+    assert _search_only(attempt) == 0
+    sheet = attempt.case["reactions"].resolve()
+    child = attempt.argv_of("search")
+    assert child[child.index("--reactions") + 1] == str(sheet)
+    assert attempt.json(run_case.SEARCH_RECORD)["inputs"]["reactions"]["sha256"] == run_case.sha256_file(sheet)
+
+    stopped = Setup(tmp_path / "stopped", {"search": {"exit": 9}}, reactions=True)
+    assert stopped.main("--stop-after", "search") == run_case.EXIT["stopped"]
+    command = stopped.json("stop_record.json")["command"]  # the search child's line as the chain records it
+    assert command[command.index("--reactions") + 1] == str(stopped.case["reactions"].resolve())
 
 
 def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_rule_off(tmp_path):
@@ -562,7 +600,7 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
     setup = Setup(tmp_path)
     assert setup.main("--agents", "on", "--live-llm", "--stop-after", "search", "--backbone-evals", "5") == 0
     s = setup.argv_of("search")
-    assert s.count("--optimizer") == 1
+    assert s.count("--optimizer") == 2
     assert s[s.index("--optimizer") + 1] == "stopping.hv_window=1000"
     assert s[s.index("--backbone-evals") + 1] == "5"
     others = {c["child"] for c in setup.children()} - {"search"}
@@ -572,11 +610,12 @@ def test_the_search_and_only_it_carries_the_fixed_pair_that_keeps_the_plateau_ru
 def test_each_flag_reaches_only_the_children_structure_names(tmp_path):
     setup = Setup(tmp_path, reactions=True)
     assert setup.main("--agents", "on", "--live-llm", "--free-rounds", "on", "--web", "--web-block-case", str(setup.case_part()),
-                      "--drawing-to-builder") == 0
+                      "--drawing-to-builder", "--cards", "basis,a1,reviewer") == 0
     names = {c["child"]: c["argv"] for c in setup.children()}
     reach = {
-        "--reactions": {"basis", "loop", "export"},
+        "--reactions": {"basis", "loop", "export"},  # and search (121.3, item 3), which a run without --stop-after search skips
         "--live-llm": {"basis", "loop", "reviewer"},
+        "--cards": {"basis", "reviewer"},  # a1's name goes to the search, which a development run without --stop-after search skips
         "--free-rounds": {"loop"},
         "--web": {"loop"},
         "--web-block-case": {"loop"},
@@ -803,6 +842,7 @@ def test_fork_from_copies_the_fork_folder(tmp_path):
     assert setup.main("--fork-from", str(source)) == 0
     fork = next(line for line in setup.status() if line["stage"] == "fork")
     assert fork["mode"] == "copied" and fork["exit_code"] == 0 and fork["source"] == str(source.resolve())
+    assert fork["child_started"] is False  # a copy: no child (96.6, item 2)
     assert "fork" not in [c["child"] for c in setup.children()]
     assert (setup.run / "fork" / "fork_input.json").read_bytes() == (source / "fork_input.json").read_bytes()
     command = setup.json("run_case_command.json")
@@ -1433,13 +1473,31 @@ def test_the_prompt_audit_finds_nothing_in_clean_records(tmp_path):
     assert "result: no hit" in text
 
 
+NO_CARD_BLOCKS = "card blocks: not read (sketch2sim/optim/agents/handbook.py is not in this tree), so no part is taken as a card block"
+"""The audit's line on the card blocks in a tree without the handbook tool's module."""
+
+
+def _tree_without_cards(tmp_path: Path) -> Path:
+    """A made-up tree with neither the handbook tool's module nor a card file: the ``root`` of
+    the older audits below (amendment 133, 133.3, item 3 (c), j_chain_t-5), so that their
+    result rests on their own made-up files, not on K-S2's card files of this tree, which
+    change again (133.5). Each of their helpers hands its tests the whole output, so each
+    asserts the line that says that the card blocks were not read (NO_CARD_BLOCKS)."""
+    root = tmp_path / "tree"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
 def _audit_one(tmp_path: Path, value, unit: str, prompt: str) -> str:
-    """The audit's text for one made-up line classed comparison only and one logged prompt."""
+    """The audit's text for one made-up line classed comparison only and one logged prompt,
+    in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     (folder / "agents").mkdir(parents=True, exist_ok=True)
     (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
     source = {"values": [{"id": "z1", "quantity": "other", "class": "comparison only", "value": value, "unit": unit}]}
-    return "\n".join(run_case.prompt_audit(source, folder, {}))
+    lines = run_case.prompt_audit(source, folder, {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in lines
+    return "\n".join(lines)
 
 
 def _hit(text: str) -> bool:
@@ -1500,11 +1558,14 @@ def _line(line_id: str, klass: str, value, unit: str) -> dict:
 
 
 def _audit_sheet(tmp_path: Path, lines: list[dict], prompt: str) -> list[str]:
-    """The audit's lines for made-up source lines and one logged prompt (no value of a case)."""
+    """The audit's lines for made-up source lines and one logged prompt (no value of a case),
+    in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     (folder / "agents").mkdir(parents=True, exist_ok=True)
     (folder / "agents" / "llm_calls.jsonl").write_text(json.dumps({"prompt": prompt}) + "\n", encoding="utf-8")
-    return run_case.prompt_audit({"values": lines}, folder, {})
+    audit = run_case.prompt_audit({"values": lines}, folder, {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in audit
+    return audit
 
 
 def _hit_lines(lines: list[str], line_id: str) -> list[str]:
@@ -1669,12 +1730,16 @@ def _drawn_sheet(*extra: dict, printed: dict | None = PRINTED) -> dict:
 
 
 def _audit_files(tmp_path: Path, sheet: dict, files: dict[str, str], sheet_files: dict | None = None) -> list[str]:
+    """The audit's lines for a made-up sheet and the made-up run files ``files`` (by their
+    path in the run folder), in a tree without the handbook's cards (133.3, item 3 (c))."""
     folder = tmp_path / "run"
     for rel, text in files.items():
         path = folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    return run_case.prompt_audit(sheet, folder, sheet_files or {})
+    lines = run_case.prompt_audit(sheet, folder, sheet_files or {}, root=_tree_without_cards(tmp_path))
+    assert NO_CARD_BLOCKS in lines
+    return lines
 
 
 def _reader(answer: str, prompt: str = "list every value printed on the made-up drawing") -> str:
@@ -1766,6 +1831,86 @@ def test_the_problems_of_the_readers_tries_in_llm_calls_jsonl_are_part_of_its_an
     assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1"]
     assert _block(lines, APART) == ["  x_flow: agents/llm_calls.jsonl, the reader's problems: 1 (printed on the drawing)"]
     assert _result(lines) == "result: HITS, listed above"
+
+
+CAUSES = "hits in the errors' causes, which are no prompt, listed apart and not counted: "
+VECTOR = "hits in the vector cache, which is no prompt, listed apart and not counted: "
+
+
+def test_the_cause_of_an_error_in_llm_calls_jsonl_is_read_apart_from_the_prompts(tmp_path):
+    """Amendment 146, 146.4, item 4, and amendment 150, 150.4, item 1: the key error_cause of a
+    try's line in agents/llm_calls.jsonl (the class and the shortened text of an error's cause,
+    as the harness writes it on a try that ended llm_error, or null) never reaches the model, so
+    it is read apart from the prompts, for every agent, the reader too: a hit there is listed
+    under a heading of its own, marked "in an error's cause", and never counts (150.4, item 1
+    (a)). Every other string of the line stays a prompt, also an entry of validation_errors that
+    holds a number on the A3 llm_error line, which the next try's feedback carries (148.2, item
+    6; 150.4, item 1 (b)): a change that took the whole error line out of the prompts fails here.
+    error_cause null adds nothing. The lines of all hits and of the hits not marked rest on the
+    hits in a prompt, inside a card block and reported apart, as P-S1's table reads them."""
+    tries = [
+        {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+         "validation_errors": ["made-up error of the service, code 77"],
+         "error_cause": {"class": "ConnectError", "text": "made-up refusal at port 41"}},
+        {"call_id": "c1", "agent": "A3", "try": 2, "outcome": "llm_error", "wait_before_s": 120.0, "error_class": "APIConnectionError", "error_cause": None},
+        {"call_id": "r1", "agent": "reader", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+         "error_cause": {"class": "ReadTimeout", "text": "a made-up wait of 3500 ms"}},
+        {"call_id": "b1", "agent": "builder", "try": 1, "outcome": "rejected", "validation_errors": ["p9: the value 3500 does not equal answer 'a1'"]},
+    ]
+    sheet = _drawn_sheet(_line("z9", "comparison only", 41, "kW"), _line("z8", "comparison only", 77, "kW"))
+    lines = _audit_files(tmp_path, sheet, {"agents/llm_calls.jsonl": "".join(json.dumps(one) + "\n" for one in tries)})
+    assert _block(lines, PROMPTS) == ["  x_flow: agents/llm_calls.jsonl: 1", "  z8: agents/llm_calls.jsonl: 1"]
+    assert f"{APART}0" in lines
+    assert _block(lines, CAUSES) == [
+        "  x_flow: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
+        "  z9: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
+    ]
+    assert f"{VECTOR}0" in lines
+    assert "hits: 2" in lines
+    assert "hits not also a value of the sheet and not printed on the drawing: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_hit_that_lies_only_in_an_errors_cause_does_not_count(tmp_path):
+    """Amendment 150, 150.4, item 1 (a): a hit that lies only in an error's cause does not count
+    toward the result: marked "in an error's cause" under its heading, it leaves "result: no hit
+    that is not ..."."""
+    try_line = {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+                "error_cause": {"class": "ConnectError", "text": "made-up refusal at port 41"}}
+    lines = _audit_files(tmp_path, _drawn_sheet(_line("z9", "comparison only", 41, "kW")), {"agents/llm_calls.jsonl": json.dumps(try_line) + "\n"})
+    assert _block(lines, CAUSES) == ["  z9: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)"]
+    assert f"{PROMPTS}0" in lines and f"{APART}0" in lines and "hits: 0" in lines
+    assert "hits not also a value of the sheet and not printed on the drawing: 0" in lines
+    assert _result(lines) == "result: no hit that is not in an error's cause"
+
+
+def test_the_vector_cache_is_read_apart_and_its_hits_do_not_count(tmp_path):
+    """Amendment 151, 151.1: agents/handbook_vectors.json, the run's vector cache, holds no prompt
+    (the card file's SHA-256, the embedding model's name, the label of the text form; its queries
+    stand as keys): its strings are read apart from the prompts, a hit there is marked "in the
+    vector cache" under a heading of its own, and none counts. Its keys are not read, nor a
+    string that is only a hash, nor its numbers."""
+    cache = {"cards_sha256": "ab" * 32, "model": "made-up-embedding-77", "text_form": "made-up form 41",
+             "vectors": {"a made-up query of 3500 kg/h": [0.25, 1.2]}}
+    sheet = _drawn_sheet(_line("z9", "comparison only", 41, "kW"), _line("z8", "comparison only", 77, "kW"))
+    lines = _audit_files(tmp_path, sheet, {"agents/handbook_vectors.json": json.dumps(cache)})
+    assert _block(lines, VECTOR) == [
+        "  z8: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+        "  z9: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+    ]
+    assert f"{PROMPTS}0" in lines and f"{CAUSES}0" in lines and "hits: 0" in lines
+    assert _result(lines) == "result: no hit that is not in the vector cache"
+
+
+def test_the_audit_names_the_errors_causes_among_the_parts_read_apart(tmp_path):
+    """The preamble says how the errors' causes and the vector cache are read (amendment 146,
+    146.4, item 4; amendment 150, 150.4, item 1 (a); amendment 151, 151.1), and both headings
+    stand also with no hit."""
+    lines = _audit_files(tmp_path, _drawn_sheet(), {"agents/llm_calls.jsonl": json.dumps({"call_id": "c1", "agent": "A3", "try": 1}) + "\n"})
+    said = [line for line in lines if line.startswith("Amendment 146, 146.4, item 4, and amendment 150, 150.4, item 1 (a): ")]
+    text = " ".join(lines)
+    assert said and "error_cause" in text and "Amendment 151, 151.1: " in text and "agents/handbook_vectors.json" in text
+    assert f"{APART}0" in lines and f"{CAUSES}0" in lines and f"{VECTOR}0" in lines
 
 
 def test_a_number_that_the_drawing_prints_for_another_line_marks_the_hit_too(tmp_path):
@@ -2148,7 +2293,7 @@ def test_one_ctrl_c_in_a_hysys_stage_ends_its_child_and_its_new_hysys_records_th
     last = json.loads(captured.out.strip().splitlines()[-1])
     assert last["exit"] is None and last["interrupted"] == "loop" and last["run_folder"] == str(setup.run)
     assert "new --run-folder" in last["note"] and "exit_before" not in last and "hysys_left" not in last
-    assert "Ctrl+C: the chain ends its child loop" in captured.err and "do not close this window" in captured.err
+    assert "Ctrl+C: the chain ends what still runs of its child loop" in captured.err and "do not close this window" in captured.err
 
 
 def test_one_ctrl_c_whose_second_census_leaves_a_hysys_says_so_in_the_last_line(tmp_path, monkeypatch, capsys):
@@ -2166,9 +2311,10 @@ def test_one_ctrl_c_whose_second_census_leaves_a_hysys_says_so_in_the_last_line(
 
 
 def test_one_ctrl_c_in_a_search_only_command_says_that_the_attempts_search_is_spent(tmp_path, monkeypatch, capsys):
-    """81.2, item 1, the reader's addition: once the search's record is written, the folder
-    refuses every retry; where the process still runs, the stop record and a last line say
-    so. The search's new HYSYS is ended as at a deadline."""
+    """81.2, item 1, the reader's addition: an interrupted search is spent, its folder
+    refuses every retry (96.6, item 2: an interrupt is no stop before the child); where the
+    process still runs, the stop record and a last line say so. The search's new HYSYS is
+    ended as at a deadline."""
     setup = _attempt(tmp_path, {"search": {"sleep_s": 30}})
     setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
     hit = _one_ctrl_c(monkeypatch, "search")
@@ -2307,7 +2453,7 @@ def test_one_ctrl_c_in_a_hysys_stages_second_census_counts_as_a_failed_census(tm
     assert setup.json("stop_record_public.json")["error_class"] == "interrupted"
     record = setup.json("stop_record.json")  # the re-review's point 1: no tree was ended
     assert "may be left" in record["note"] and "second census, after its child had exited on its own (exit 0)" in record["note"]
-    assert "its tree was ended" not in record["note"] and record["killed_tree"] is None
+    assert "ended what still ran of its tree" not in record["note"] and record["killed_tree"] is None
     last = _last_line(capsys)
     assert last["interrupted"] == "d0" and last["hysys_left"] is True and "ask Haochen" in last["note"]
 
@@ -2431,6 +2577,284 @@ def test_a_further_ctrl_c_in_a_stages_records_leaves_the_stop_the_stages(tmp_pat
     assert last["interrupted"] == "loop" and "new --run-folder" in last["note"]
 
 
+@pytest.mark.parametrize("after_wait", [False, True])
+def test_a_further_ctrl_c_between_a_stages_end_and_its_records_is_the_same_request(tmp_path, monkeypatch, capsys, after_wait):
+    """94.3, item 1: a further Ctrl+C after the stage's wait has ended and before its records
+    (here while the chain reads the stage's run ids) is the same request: it is logged, and
+    the stage's stop record and line follow as the stage's. The note says that on Windows the
+    child may have ended by itself (item 3). Amendment 133, 133.3, item 3 (b) (j_chain_t-3):
+    in both forms of the one Ctrl+C (_one_ctrl_c): while the child still runs, as on POSIX,
+    so that its tree is ended; and, with ``after_wait``, once the child has ended by itself,
+    as on Windows, where the runs of record are: the stage's line then holds the child's own
+    exit 0."""
+    setup = Setup(tmp_path, {} if after_wait else {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop", after_wait=after_wait)
+    real = run_case.Chain.run_ids
+    fired: list[bool] = []
+
+    def run_ids(self, stage):
+        if hit and stage == "loop" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, stage)
+
+    monkeypatch.setattr(run_case.Chain, "run_ids", run_ids)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["run_id"]
+    assert setup.json("stop_record_public.json") == {"stage": "loop", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    assert "may have ended by itself" in setup.json("stop_record.json")["note"]
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True and (line["exit_code"] == 0) is after_wait  # its own exit 0, or its ended tree's
+    assert _last_line(capsys)["interrupted"] == "loop"
+
+
+def test_a_further_ctrl_c_while_the_chain_writes_its_own_stop_record_is_the_same_request(tmp_path, monkeypatch, capsys):
+    """94.3, item 1: one Ctrl+C outside a stage's child (in a child of the checks) and a further
+    one while the chain writes its own stop record: logged, the stop record written once
+    more, and the audit, the records and the last line still follow."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.Chain.note_interrupt
+    fired: list[bool] = []
+
+    def note_interrupt(self, error):
+        if not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, error)
+
+    monkeypatch.setattr(run_case.Chain, "note_interrupt", note_interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["stop_record"]
+    assert setup.json("stop_record_public.json") == {"stage": "chain", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    assert any(e["event"] == "interrupted" for e in setup.log())
+    assert _last_line(capsys)["interrupted"] == "chain"
+    assert (setup.run / "level.json").is_file()
+
+
+def test_the_public_stop_record_is_written_first(tmp_path, monkeypatch):
+    """94.3, item 2: stop_record_public.json comes before stop_record.json, in a stage's stop
+    and in the chain's own after one Ctrl+C, so that a Ctrl+C between the two writes leaves
+    the public class (tools/paper/results_index.py reads it alone); either file counts as a
+    stop record."""
+    real = run_case.write_json
+    order: list[str] = []
+
+    def write_json(path, data):
+        if Path(path).name.startswith("stop_record"):
+            order.append(Path(path).name)
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    stage = Setup(tmp_path / "stage", {"loop": {"exit": 1}})
+    assert stage.main() == run_case.EXIT["stopped"]
+    assert order == ["stop_record_public.json", "stop_record.json"]
+    order.clear()
+    chain = Setup(tmp_path / "chain")
+    _one_ctrl_c(monkeypatch, "loader")
+    with pytest.raises(KeyboardInterrupt):
+        chain.main()
+    assert order == ["stop_record_public.json", "stop_record.json"]
+    (chain.run / "stop_record.json").unlink()
+    assert run_case.stop_recorded(chain.run)
+    (chain.run / "stop_record_public.json").unlink()
+    assert not run_case.stop_recorded(chain.run)
+    order.clear()
+    error = Setup(tmp_path / "error")
+
+    def after(child):
+        if child == "basis":
+            raise RuntimeError("a made-up error of the chain")
+
+    error.hooks.after_child = after
+    assert error.main() == run_case.EXIT["error"]
+    assert order == ["stop_record_public.json", "stop_record.json"]
+
+
+def test_a_further_ctrl_c_right_after_the_chains_stop_record_still_names_the_chain(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C raised right after the chain's full stop
+    record was written, before note_interrupt named the place. The record stands whole, so
+    it is not written again; the log line, the notice and the last line name the chain."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.write_json
+    fired: list[bool] = []
+
+    def write_json(path, data):
+        real(path, data)
+        if Path(path).name == "stop_record.json" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["stop_record"]
+    assert setup.json("stop_record.json")["stage"] == "chain"
+    assert [e["at"] for e in setup.log() if e["event"] == "interrupted"] == ["chain"]
+    captured = capsys.readouterr()
+    assert "interrupted at chain:" in captured.err
+    assert json.loads(captured.out.strip().splitlines()[-1])["interrupted"] == "chain"
+
+
+def test_a_further_ctrl_c_that_cuts_the_chains_stop_record_has_it_written_again(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C in the write of stop_record.json leaves it
+    cut. The second try writes it whole, because it asks whether the file parses, not only
+    whether it exists."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.write_json
+    fired: list[bool] = []
+
+    def write_json(path, data):
+        if Path(path).name == "stop_record.json" and not fired:
+            fired.append(True)
+            Path(path).write_text('{"stage": "ch', encoding="utf-8")
+            raise KeyboardInterrupt
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", write_json)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "chain" and record["error_class"] == "interrupted"
+    assert setup.json("stop_record_public.json")["stage"] == "chain"
+    assert _last_line(capsys)["interrupted"] == "chain"
+
+
+def test_a_further_ctrl_c_in_the_chains_log_line_is_the_same_request(tmp_path, monkeypatch, capsys):
+    """94.3, item 1 (the review): a further Ctrl+C while the chain logs its interrupt: it is
+    logged as record_interrupted, and the notice and the last line still follow."""
+    setup = Setup(tmp_path)
+    _one_ctrl_c(monkeypatch, "loader")
+    real = run_case.Chain.log
+    fired: list[bool] = []
+
+    def log(self, event, *args, **kwargs):
+        if event == "interrupted" and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, event, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "log", log)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["log"]
+    captured = capsys.readouterr()
+    assert "interrupted at chain:" in captured.err
+    assert json.loads(captured.out.strip().splitlines()[-1])["interrupted"] == "chain"
+
+
+@pytest.mark.parametrize("after_wait", [False, True])
+def test_a_further_ctrl_c_in_a_stages_note_leaves_the_short_note(tmp_path, monkeypatch, after_wait):
+    """94.3, item 1: a further Ctrl+C while the stage's stop record reads the folder for its
+    note: logged as record_interrupted ("note"), and a short note says that the attempt is
+    spent. Amendment 133, 133.3, item 3 (b) (j_chain_t-3): in both forms of the one Ctrl+C,
+    as in the test of a further Ctrl+C between a stage's end and its records; the note keeps
+    the words of the Windows form (94.3, item 3), and with ``after_wait`` the stage's line
+    holds the child's own exit 0."""
+    setup = Setup(tmp_path, {} if after_wait else {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop", after_wait=after_wait)
+    real = run_case.Chain.folder_note
+    fired: list[bool] = []
+
+    def folder_note(self, *args, **kwargs):
+        if hit and not fired:
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "folder_note", folder_note)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["note"]
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "loop"
+    assert "A stop record stands: this attempt is spent, and a new attempt needs a new --run-folder." in record["note"]
+    assert "may have ended by itself" in record["note"]
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True and (line["exit_code"] == 0) is after_wait  # its own exit 0, or its ended tree's
+
+
+@pytest.mark.parametrize("where", ["note", "line"])
+def test_the_last_line_keeps_a_hysys_left_through_a_further_ctrl_c(tmp_path, monkeypatch, capsys, where):
+    """94.3, item 1 (the review): a further Ctrl+C while the last line is made, in the
+    folder's note ("note") or anywhere in it ("line"), keeps what needs no file: the place,
+    that a HYSYS may be left, and the words to ask Haochen."""
+    setup = Setup(tmp_path)
+    setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "d0" else None
+    real_census = run_case.Chain.census
+
+    def census(self, when, stage):
+        if (when, stage) == ("after", "d0"):
+            raise KeyboardInterrupt
+        return real_census(self, when, stage)
+
+    monkeypatch.setattr(run_case.Chain, "census", census)
+    real_line, real_note = run_case.Chain.interrupt_line, run_case.Chain.folder_note
+    state = {"in_line": False, "fired": False}
+
+    def interrupt_line(self, code):
+        if where == "line" and not state["fired"]:
+            state["fired"] = True
+            raise KeyboardInterrupt
+        state["in_line"] = True
+        return real_line(self, code)
+
+    def folder_note(self, *args, **kwargs):
+        if where == "note" and state["in_line"] and not state["fired"]:
+            state["fired"] = True
+            raise KeyboardInterrupt
+        return real_note(self, *args, **kwargs)
+
+    monkeypatch.setattr(run_case.Chain, "interrupt_line", interrupt_line)
+    monkeypatch.setattr(run_case.Chain, "folder_note", folder_note)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert state["fired"]
+    last = _last_line(capsys)
+    assert last["interrupted"] == "d0" and last["hysys_left"] is True
+    assert last["note"].startswith("An AspenHysys.exe may be left: ask Haochen.")
+    if where == "note":
+        assert "this attempt is spent" in last["note"]
+        assert [e["record"] for e in setup.log() if e["event"] == "record_interrupted"] == ["last_line_note"]
+
+
+def test_a_further_ctrl_c_while_an_interrupted_childs_output_is_read_keeps_its_result(tmp_path, monkeypatch):
+    """94.3, item 1 (the review): a further Ctrl+C after the interrupted child's tree was
+    ended, while the chain reads the child's output: the same request. The child's result
+    is kept, without the output's tails, so the second census takes the child as started,
+    and the stage's line and stop record hold its exit code and what was ended."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    hit = _one_ctrl_c(monkeypatch, "loop")
+    real = run_case._tail
+    fired: list[bool] = []
+
+    def tail(path, *args, **kwargs):
+        if hit and not fired and Path(path).name.startswith("stage_loop."):
+            fired.append(True)
+            raise KeyboardInterrupt
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(run_case, "_tail", tail)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert fired
+    line = next(line for line in setup.status() if line["stage"] == "loop")
+    assert line["interrupted"] is True and line["exit_code"] is not None
+    record = setup.json("stop_record.json")
+    assert record["stage"] == "loop" and record["killed_tree"] is not None
+    assert "while the chain waited for the stage's child; the chain ended what still ran of its tree" in record["note"]
+
+
 def test_when_the_further_ctrl_c_run_out_the_childs_own_exit_code_is_still_read(monkeypatch, capsys):
     """The re-review's point 4: after INTERRUPT_REPEATS further presses the ending stops, and
     the exit code is read from the child itself, so that a refusal before HYSYS still counts."""
@@ -2450,7 +2874,7 @@ def test_when_the_further_ctrl_c_run_out_the_childs_own_exit_code_is_still_read(
     monkeypatch.setattr(run_case, "end_child_tree", end)
     assert run_case._end_interrupted(Exited(), "d0") == (None, 3)
     assert len(calls) == 1 + run_case.INTERRUPT_REPEATS
-    assert capsys.readouterr().err.count("Ctrl+C: the chain ends its child d0") == 1
+    assert capsys.readouterr().err.count("Ctrl+C: the chain ends what still runs of its child d0") == 1
 
 
 def test_a_test_run_with_a_hash_mismatch_never_starts_a_stage(tmp_path):
@@ -2544,7 +2968,7 @@ def test_help_lists_every_stage_flag_file_and_exit_code():
     for stage in run_case.STAGES:
         assert re.search(rf"^  {stage}\b", text, re.MULTILINE), stage
     for flag in ("--kind", "--case", "--image", "--workbook", "--answers", "--source-sheet", "--reactions", "--run-folder",
-                 "--marker", "--deadline-min", "--agents", "--live-llm", "--fork-from", "--remark", "--account", "--free-rounds",
+                 "--marker", "--deadline-min", "--agents", "--live-llm", "--cards", "--fork-from", "--remark", "--account", "--free-rounds",
                  "--drawing-to-builder", "--web", "--web-block-case", "--stop-after", "--search-only", "--solve-budget", "--morris-r",
                  "--backbone-evals", "--seed", "--variables", "--fake"):
         assert flag in text, flag
@@ -2575,16 +2999,34 @@ def test_the_chain_holds_no_case_and_imports_only_the_process_table():
 # ---------------------------------------------------------------- the search of a test as its own command
 
 
+STAND_IN_STATUS = ""
+"""The git status (git status --porcelain) that the commands after an attempt read: a retry
+compares its own with the stopped command's record (amendment 117, 117.6, item 2 (b)), which
+must not rest on a checkout that another process may change meanwhile."""
+
+
 def _attempt(tmp_path, stages=None, **kwargs) -> Setup:
-    """A finished base-case attempt of a made-up test (--stop-after dry_run)."""
+    """A finished base-case attempt of a made-up test (--stop-after dry_run); the commands
+    after it read STAND_IN_STATUS as git status, the rest of git as it is."""
     setup = Setup(tmp_path, stages, **kwargs)
     setup.test_kind()
     assert setup.main("--stop-after", "dry_run", kind="test") == 0
+    real = run_case.git
+    setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
     return setup
 
 
-def _search_only(setup: Setup, *extra: str) -> int:
-    return setup.main("--search-only", *extra, kind="test")
+def _search_only(setup: Setup, *extra: str, deadline_min: str = "1800") -> int:
+    """A test's --search-only line, at --deadline-min 1800 unless ``deadline_min`` gives
+    another (amendment 117, 117.6, item 2 (c): a test's search line takes 1800 alone; 181.2, item 11)."""
+    argv = setup.argv("--search-only", *extra, kind="test")
+    argv[argv.index("--deadline-min") + 1] = deadline_min
+    return run_case.main(argv, hooks=setup.hooks)
+
+
+def _tree_bytes(root: Path) -> dict[str, bytes]:
+    """Every file under ``root``, by its relative path, with its bytes."""
+    return {str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
 
 
 def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
@@ -2606,12 +3048,158 @@ def test_a_search_only_run_goes_on_from_a_finished_base_case_attempt(tmp_path):
 
 
 def test_a_search_only_run_gets_all_of_its_deadline_but_the_audit(tmp_path):
-    setup = _attempt(tmp_path)
-    argv = setup.argv("--search-only", kind="test")
-    argv[argv.index("--deadline-min") + 1] = "600"
+    """A development attempt's search line, which takes any deadline (a test's takes 1800
+    alone: amendment 117, 117.6, item 2 (c); 181.2, item 11): at 1900, above the stage's cap of
+    1785 and the reserve, its search gets more than 1884, so the cap does not cut it (179.8,
+    item 8 (2); 184.1, item 6 (5))."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    argv = setup.argv("--search-only")
+    argv[argv.index("--deadline-min") + 1] = "1900"
     assert run_case.main(argv, hooks=setup.hooks) == 0
     search = setup.argv_of("search")
-    assert float(search[search.index("--deadline-min") + 1]) > 584  # not cut to the stage's 240
+    assert float(search[search.index("--deadline-min") + 1]) > 1884  # not cut to the stage's 1785
+
+
+def test_a_tests_search_line_at_1800_gives_its_search_the_stages_1785(tmp_path):
+    """Amendment 100, 100.2, item 2 (Haochen's word on the set of 98.5, item 1), with the numbers
+    of amendment 181, 181.2, item 11: the search stage's cap is 1785 and a test's search line
+    takes --deadline-min 1800, so that its search gets the cap's 1785 after the audit's reserve
+    of 15, and the audit its own 15."""
+    assert run_case.STAGE_CAP_MIN["search"] == 1785.0 and run_case.RESERVE_MIN == 15.0
+    setup = _attempt(tmp_path)
+    argv = setup.argv("--search-only", kind="test")
+    argv[argv.index("--deadline-min") + 1] = "1800"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert 1784.0 < float(search[search.index("--deadline-min") + 1]) <= 1785.0
+    assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]  # the audit after the search
+
+
+@pytest.mark.parametrize("search_only", [False, True])
+def test_every_search_carries_the_limit_of_one_evaluation_beside_the_plateau_pair(tmp_path, search_only):
+    """Amendment 100, 100.2, item 2 (98.5, item 2): 120 s for one evaluation, in place of the
+    placeholder 60 s, is a fixed flag of the profile: on a development search (a rehearsal)
+    and on a test's search alike, after the plateau pair and before the profile's flags."""
+    if search_only:
+        setup = _attempt(tmp_path)
+        assert _search_only(setup, "--solve-budget", "7") == 0
+    else:
+        setup = Setup(tmp_path)
+        assert setup.main("--stop-after", "search", "--solve-budget", "7") == 0
+        search = setup.argv_of("search")
+        assert search[search.index("--deadline-min") + 1] == "1785"  # a rehearsal's search: the stage's cap
+    s = setup.argv_of("search")
+    assert [s[i + 1] for i, flag in enumerate(s) if flag == "--optimizer"] == ["stopping.hv_window=1000", "eval_timeout_s=120"]
+    assert max(i for i, flag in enumerate(s) if flag == "--optimizer") < s.index("--solve-budget")
+    assert s[s.index("--solve-budget") + 1] == "7"
+    assert run_case.SEARCH_FIXED == ("--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120")
+
+
+# ---------------------------------------------------------------- amendment 130, 130.3, item 2: A4's caps on a test's search line
+
+A4_CAP_FLAGS = ("--a4-max-calls", "--a4-wall-cap-s")
+
+
+def _a4_caps(line: list[str]) -> list[str]:
+    """The flags of A4's caps in a child's line, each with its value, in their order."""
+    return [item for i, flag in enumerate(line) if flag in A4_CAP_FLAGS for item in line[i : i + 2]]
+
+
+def test_a_tests_search_line_carries_a4s_caps(tmp_path):
+    """Amendment 130, 130.3, item 2: the search of every held-out test takes A4's caps, 30
+    calls and 1000 s of A4's time per run. The chain's line of the search child carries
+    them once, after the fixed flags, beside --agents on and --live-llm (A4's observer,
+    which the launcher needs for them); no other child's line carries them."""
+    assert run_case.TEST_A4_CAPS == ("--a4-max-calls", "30", "--a4-wall-cap-s", "1000")
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    assert setup.main(kind="test") == 0
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == list(run_case.TEST_A4_CAPS)
+    assert s.index("--a4-max-calls") > max(i for i, flag in enumerate(s) if flag == "--optimizer")
+    assert s[s.index("--agents") + 1] == "on" and "--live-llm" in s
+    others = {c["child"] for c in setup.children()} - {"search"}
+    assert others and not any(_a4_caps(setup.argv_of(child)) for child in others)
+
+
+RESTART_FLAGS = ("--restart-limit", "--restart-wait-step-s")
+
+
+def _restart_flags(line: list[str]) -> list[str]:
+    """The restart flags in a child's line, each with its value, in their order."""
+    return [item for i, flag in enumerate(line) if flag in RESTART_FLAGS for item in line[i : i + 2]]
+
+
+def test_a_tests_search_line_carries_the_restart_pair(tmp_path):
+    """Amendment 180, 180.5, item 4 (180.3, items 3 and 4): the chain's line of a test's search
+    child carries the restart limit and the wait step of SEARCH_RESTART once, after the fixed
+    flags and A4's caps; no other child's line carries them; a development line's search
+    child carries neither and runs at the session's defaults."""
+    assert run_case.SEARCH_RESTART == ("--restart-limit", "42", "--restart-wait-step-s", "30")
+    assert (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S) == (42, 30.0)
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    assert setup.main(kind="test") == 0
+    s = setup.argv_of("search")
+    assert _restart_flags(s) == list(run_case.SEARCH_RESTART)
+    assert s.index("--restart-limit") > s.index("--a4-wall-cap-s") > max(i for i, flag in enumerate(s) if flag == "--optimizer")
+    others = {c["child"] for c in setup.children()} - {"search"}
+    assert others and not any(_restart_flags(setup.argv_of(child)) for child in others)
+    assert run_case.search_restart(run_case.parse(setup.argv(kind="test"))) == (42, 30.0)
+    assert run_case.search_restart(run_case.parse(setup.argv())) is None
+    development = run_case.child_command(run_case.parse(setup.argv()), "search", 10.0, tmp_path / "d")
+    assert not _restart_flags(development)
+
+
+def test_a_tests_search_only_line_and_its_stop_record_carry_the_a4_caps(tmp_path):
+    """130.3, item 2: a test's --search-only command gives its search child the caps too,
+    before the profile's flags, and a search that stops keeps that line in its stop record."""
+    setup = _attempt(tmp_path, {"search": {"exit": 9}})
+    assert _search_only(setup, "--solve-budget", "7") == run_case.EXIT["stopped"]
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == list(run_case.TEST_A4_CAPS)
+    assert s.index("--a4-wall-cap-s") < s.index("--solve-budget")
+    assert _a4_caps(setup.json("stop_record.json")["command"]) == list(run_case.TEST_A4_CAPS)
+    assert _restart_flags(s) == list(run_case.SEARCH_RESTART)  # 180.5, item 4
+    assert _restart_flags(setup.json("stop_record.json")["command"]) == list(run_case.SEARCH_RESTART)
+
+
+def test_a_retry_of_a_tests_stopped_search_carries_the_a4_caps(tmp_path):
+    """130.3, item 2, with 117.6, item 2 (b): the caps come from --kind test, not from a flag
+    of the chain's own line, so a retry of a test's search that stopped before its child
+    started has the stopped command's line and gives its child the same caps."""
+    setup = _attempt(tmp_path)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other.write_text("in use", encoding="utf-8")
+    assert _search_only(setup) == run_case.EXIT["hysys_start"]  # stopped before its child
+    assert "search" not in {c["child"] for c in setup.children()}
+    other.unlink()
+    assert _search_only(setup) == 0
+    assert (setup.run / "search_stopped_1" / run_case.SEARCH_RECORD).is_file()  # a retry
+    assert _a4_caps(setup.argv_of("search")) == list(run_case.TEST_A4_CAPS)
+    assert _restart_flags(setup.argv_of("search")) == list(run_case.SEARCH_RESTART)  # 180.5, item 4
+
+
+@pytest.mark.parametrize("how", ["agents off", "agents on", "search only"])
+def test_no_development_search_line_carries_the_a4_caps(tmp_path, how):
+    """130.3, item 2: on any case but a test A4 keeps its own cap (6 calls per run): the
+    search line of a development case carries neither flag, in a rehearsal (--stop-after
+    search) with its agents off (no A4 observer: the launcher would refuse the caps) or on,
+    and on a --search-only command after a development attempt; nor does it carry the restart
+    pair (180.5, item 4; 184.1, item 8 (a))."""
+    setup = Setup(tmp_path)
+    if how == "search only":
+        assert setup.main() == 0
+        real = run_case.git
+        setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
+        assert setup.main("--search-only") == 0
+    else:
+        assert setup.main("--stop-after", "search", agents=(how == "agents on")) == 0
+    s = setup.argv_of("search")
+    assert _a4_caps(s) == [] and s[s.index("--agents") + 1] == ("on" if how == "agents on" else "off")
+    assert not _restart_flags(s)
 
 
 @pytest.mark.parametrize("flags", [("--stop-after", "dry_run"), ("--stop-after", "search")])
@@ -2671,39 +3259,241 @@ def test_a_search_only_command_whose_search_stopped_leaves_the_folder_unsearchab
     """F4 and E3 (amendment 70, 70.6, item 3): a --search-only command whose search child
     stops (exit 2, the launcher refused its inputs; exit 6, its wall deadline, which the
     launcher itself could resume) ends with exit 4 and a stop record. A second --search-only
-    on the same folder is refused before any child, at its first test: the search's
-    command record is already written."""
+    on the same folder is refused before any child: the search's child had started, so it
+    is no retry of 96.6, item 2; the last line says that the search is spent."""
     setup = _attempt(tmp_path, {"search": {"exit": search_exit}})
+    capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["stopped"]
+    assert "every --search-only retry of it is refused" in _last_line(capsys)["note"]
     assert setup.json("stop_record_public.json")["error_class"] == error_class
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [True]
     assert (setup.run / run_case.SEARCH_RECORD).is_file()
     children = len(setup.children())
-    capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
-    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "refused: --search-only: the run folder already holds a search command" in err
+    assert f"(stage search, class {error_class}) is no stop of the search before its child" in err
     assert len(setup.children()) == children
 
 
-def test_a_search_only_command_stopped_by_a_marker_leaves_the_folder_unsearchable(tmp_path, capsys):
-    """F4 and E3 (amendment 70, 70.6, item 3): a marker in the marker's folder stops a
-    --search-only command with exit 5, before the search child and before any HYSYS. The
-    search's command record is already written, so a second --search-only is refused even
-    after the marker is gone."""
+# ---------------------------------------------------------------- amendment 96, 96.6, item 2: the retry
+
+
+def _stop_before_the_search_child(setup: Setup, how: str) -> int:
+    """One --search-only command of the attempt in ``setup`` whose search stops before its
+    child process starts: ``marker`` (a marker in the marker's folder), ``census`` (an
+    AspenHysys.exe runs), ``census_failed`` (the process table cannot be listed), ``pin``
+    (the harness's pin cannot be read, so the child is not started), ``left`` (as ``pin``,
+    while an AspenHysys.exe that is not the stage's own starts, so the second census leaves
+    it: exit 6), ``figures`` (the launcher's figures for the chain's wait cannot be read, so
+    the child is not started; amendment 117, 117.6, item 2 (a)) or ``deadline`` (no time
+    left for the stage). The cause is taken away again before the return; returns the
+    command's exit code."""
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    wait = setup.hooks.verify_wait_s
+    if how == "marker":
+        setup.marker_dir.mkdir(parents=True, exist_ok=True)
+        other.write_text("in use", encoding="utf-8")
+    elif how == "census":
+        setup.table.start_hysys(555, started=42)
+    elif how == "census_failed":
+        setup.table.listing_fails = True
+    elif how in ("pin", "left"):
+
+        def pin(agents, timeout_s):
+            if list(agents) == ["*"]:
+                raise run_case.ChainError("the harness's pin could not be read (exit 1, ImportError)")
+            return helpers.stand_in_pin(agents, timeout_s)
+
+        setup.hooks.pin_reader = pin
+        if how == "left":
+            setup.hooks.after_child = lambda child: setup.table.start_hysys(777, started=4242) if child == "search" else None
+    elif how == "figures":
+
+        def figures(eval_timeout_s, timeout_s, restart=None):
+            raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
+
+        setup.hooks.verify_wait_s, setup.hooks.launcher_reader = None, figures
+    else:
+        setup.hooks.stage_caps_s = {"search": 0.0}
+    try:
+        return _search_only(setup)
+    finally:
+        other.unlink(missing_ok=True)
+        setup.table.processes.pop(555, None)
+        setup.table.processes.pop(777, None)
+        setup.table.listing_fails = False
+        setup.hooks.pin_reader = helpers.stand_in_pin
+        setup.hooks.after_child = lambda child: None
+        setup.hooks.stage_caps_s = {}
+        setup.hooks.verify_wait_s, setup.hooks.launcher_reader = wait, None
+
+
+@pytest.mark.parametrize(
+    ("how", "code", "klass"),
+    [
+        ("marker", 5, "marker_present"),
+        ("census", 5, "hysys_running"),
+        ("census_failed", 5, "census_failed"),
+        ("pin", 4, "child_not_started"),
+        ("left", 6, "child_not_started"),
+        ("figures", 4, "child_not_started"),
+        ("deadline", 4, "deadline"),
+    ],
+)
+def test_a_search_stopped_before_its_child_starts_again_in_the_same_folder(tmp_path, capsys, how, code, klass):
+    """96.6, item 2: a --search-only command whose search stopped before its child process
+    started (a marker, an AspenHysys.exe running, a census that failed, a child that could
+    not start, also with a new AspenHysys.exe left that was not its own (exit 6), launcher's
+    figures that could not be read (117.6, item 2 (a)), no time
+    left) may be followed by a retry in the same folder, and its last line says so (after
+    the words on a HYSYS left, where one was). The retry moves the stopped command's records
+    into search_stopped_1 under their own names; the attempt's records and exit codes stay
+    as they are; the stop's line of search says that its child did not start, the retry's
+    that it did."""
+    setup = _attempt(tmp_path)
+    before = len(setup.children())
+    capsys.readouterr()
+    assert _stop_before_the_search_child(setup, how) == code
+    note = _last_line(capsys)["note"]
+    assert "may follow in this run folder" in note
+    assert note.startswith("An AspenHysys.exe may be left: ask Haochen. ") is (how == "left")
+    public = setup.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", klass)
+    assert [c["child"] for c in setup.children()[before:]] == ["audit"]
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["child_started"] is False and search[0]["exit_code"] is None
+    attempt = {name: (setup.run / name).read_bytes() for name in run_case.KEPT_AS.values()}
+    stopped = {name: (setup.run / name).read_bytes() for name in run_case.STOPPED_SEARCH_FILES if (setup.run / name).is_file()}
+    assert {run_case.SEARCH_RECORD, "stop_record.json", "stop_record_public.json", "level.json", run_case.USE_FILE, "prompt_audit.txt", "audit/no_cs4_audit.json"} <= set(stopped)
+
+    assert _search_only(setup) == 0
+    kept = setup.run / "search_stopped_1"
+    assert {name: (kept / name).read_bytes() for name in stopped} == stopped
+    assert {name: (setup.run / name).read_bytes() for name in run_case.KEPT_AS.values()} == attempt
+    assert not (setup.run / "stop_record.json").exists() and not (setup.run / "stop_record_public.json").exists()
+    assert setup.json(run_case.SEARCH_RECORD)["search_only"] is True  # the retry's own record
+    assert (setup.run / run_case.SEARCH_RECORD).read_bytes() != stopped[run_case.SEARCH_RECORD]
+    assert [c["child"] for c in setup.children()[before:]] == ["audit", "search", "audit"]
+    lines = setup.status()
+    assert [line["stage"] for line in lines][-4:] == ["search", "audit", "search", "audit"]
+    assert [line["child_started"] for line in lines if line["stage"] == "search"] == [False, True]
+    retry = [e for e in setup.log() if e["event"] == "search_retry"]
+    assert len(retry) == 1 and retry[0]["folder"] == "search_stopped_1" and retry[0]["moved"][-1] == run_case.SEARCH_RECORD
+    resumed = [e["attempt_exit_codes"] for e in setup.log() if e["event"] == "search_only"]
+    assert len(resumed) == 2 and resumed[1] == resumed[0]  # the attempt's codes, not the stopped command's
+    level = setup.json("level.json")
+    assert level["evidence"]["run_ids"]["search"] is not None and level["attempt"]["counts"] is True
+
+
+def test_each_stop_before_the_child_keeps_its_records_in_a_folder_of_its_own(tmp_path):
+    """Two stops before the child in a row (a marker, then the census), then the search: each
+    stopped command's records lie in its own folder, numbered in order; the attempt's
+    records are still its own, byte for byte; the use file holds each stopped command's own
+    entries, marked with its folder's name, and no "what" twice."""
+    setup = _attempt(tmp_path)
+    attempt_level = (setup.run / "level.json").read_bytes()
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    assert _stop_before_the_search_child(setup, "census") == run_case.EXIT["hysys_start"]
+    assert _search_only(setup) == 0
+    kept = run_case.kept_search_commands(setup.run)
+    assert [path.name for path in kept] == ["search_stopped_1", "search_stopped_2"]
+    classes = [json.loads((path / "stop_record_public.json").read_text(encoding="utf-8"))["error_class"] for path in kept]
+    assert classes == ["marker_present", "hysys_running"]
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [False, False, True]
+    assert (setup.run / "attempt_level.json").read_bytes() == attempt_level
+    assert setup.json("attempt_level.json")["level"] == "L2"
+    assert setup.json("level.json")["evidence"]["run_ids"]["search"] is not None
+    whats = [use["what"] for use in setup.json(run_case.USE_FILE)]
+    assert len(whats) == len(set(whats))
+    own = ["search", "audit", "chain_search_only"]
+    assert [w for w in whats if w.startswith(run_case.STOPPED_SEARCH)] == [f"search_stopped_{n} {w}" for n in (1, 2) for w in own]
+    assert whats[-3:] == own and whats[:-9] and all(w.startswith(run_case.ATTEMPT_MARK) for w in whats[:-9])
+
+
+def test_a_ctrl_c_in_the_audit_after_a_stop_before_the_child_leaves_the_retry_open(tmp_path, monkeypatch, capsys):
+    """The search stopped at a marker, then one Ctrl+C came in its audit: the search's child
+    never started, an interrupted audit writes no stop record, and the end line was written,
+    so the last line says that a retry may follow, and it runs."""
     setup = _attempt(tmp_path)
     setup.marker_dir.mkdir(parents=True, exist_ok=True)
     other = setup.marker_dir / "HYSYS_IN_USE_other.md"
     other.write_text("in use", encoding="utf-8")
-    before = len(setup.children())
-    assert _search_only(setup) == run_case.EXIT["hysys_start"]
-    assert setup.json("stop_record_public.json")["error_class"] == "marker_present"
-    assert [c["child"] for c in setup.children()[before:]].count("search") == 0
-    assert (setup.run / run_case.SEARCH_RECORD).is_file()
+    hit = _one_ctrl_c(monkeypatch, "audit")
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    assert len(hit) == 1
+    last = _last_line(capsys)
+    assert last["interrupted"] == "audit" and "may follow in this run folder" in last["note"]
     other.unlink()
+    assert _search_only(setup) == 0
+    assert (setup.run / "search_stopped_1" / "stop_record_public.json").is_file()
+
+
+def test_a_ctrl_c_before_the_search_child_is_no_stop_before_the_child(tmp_path, capsys):
+    """One Ctrl+C in the search stage outside the chain's wait (here while the harness's pin
+    is read): the chain holds no result and cannot tell whether the child had started, so
+    the line of search says null, the stop record's class is interrupted, and a retry is
+    refused."""
+    setup = _attempt(tmp_path)
+
+    def pin(agents, timeout_s):
+        if list(agents) == ["*"]:
+            raise KeyboardInterrupt
+        return helpers.stand_in_pin(agents, timeout_s)
+
+    setup.hooks.pin_reader = pin
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    assert "every --search-only retry of it is refused" in _last_line(capsys)["note"]
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["child_started"] is None and search[0]["interrupted"] is True
+    setup.hooks.pin_reader = helpers.stand_in_pin
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "(stage search, class interrupted) is no stop of the search before its child" in capsys.readouterr().err
+
+
+def _rewrite_lines(path: Path, change) -> None:
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    path.write_text("".join(json.dumps(line) + "\n" for line in change(lines)), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ("no_end_line", "has no end line after its start line"),
+        ("a_childs_result", "its stop record holds a child's result"),
+        ("an_unknown_start", "does not say that its child did not start"),
+        ("a_lost_line", "status.jsonl holds 0 lines of search for 1 search commands"),
+    ],
+)
+def test_a_retry_is_refused_unless_the_records_show_that_the_child_never_started(tmp_path, capsys, change, why):
+    """The retry rests on the stopped command's own records; each of these, made by hand
+    after a stop at a marker, refuses it before any child: no end line after the last start
+    line (the command may still run, or it was ended from outside); a stop record with a
+    child's result (a child ended at its deadline is of class deadline too); a line of search
+    whose child may have started; a search command without its line."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    if change == "no_end_line":
+        _rewrite_lines(setup.run / "run_case_log.jsonl", lambda lines: lines[:-1] if lines[-1]["event"] == "end" else pytest.fail("no end line"))
+    elif change == "a_childs_result":
+        (setup.run / "stop_record_public.json").write_text(json.dumps({**setup.json("stop_record_public.json"), "error_class": "deadline"}), encoding="utf-8")
+        (setup.run / "stop_record.json").write_text(json.dumps({**setup.json("stop_record.json"), "error_class": "deadline", "started": "2026-12-04T15:00:00Z"}), encoding="utf-8")
+    elif change == "an_unknown_start":
+        _rewrite_lines(setup.run / "status.jsonl", lambda lines: [{**line, "child_started": None} if line["stage"] == "search" else line for line in lines])
+    else:
+        _rewrite_lines(setup.run / "status.jsonl", lambda lines: [line for line in lines if line["stage"] != "search"])
     children = len(setup.children())
     capsys.readouterr()
     assert _search_only(setup) == run_case.EXIT["refused"]
-    assert "refused: --search-only: the run folder already holds a search command" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "refused: --search-only: the run folder already holds a search command, and its search may not start again" in err
+    assert why in err
     assert len(setup.children()) == children
+    assert not (setup.run / "search_stopped_1").exists()
 
 
 # ---------------------------------------------------------------- amendment 22, 22.6: the web block list
@@ -2829,7 +3619,7 @@ def test_the_record_holds_each_stage_s_minutes_beside_its_cap(tmp_path):
     assert setup.main() == 0
     uses = _uses(setup)
     assert [use["what"] for use in uses] == ["checks", "loader", *DEVELOPMENT[1:6], "reviewer", *DEVELOPMENT[6:], "chain"]
-    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 700.0}
+    caps = {**run_case.STAGE_CAP_MIN, "loader": run_case.STAGE_CAP_MIN["checks"], "reviewer": run_case.REVIEWER_CAP_MIN, "chain": 2200.0}
     for use in uses:
         assert list(use) == ["what", "use", "limit", "unit", "given"], use
         if use["what"] == "loader":  # what is left of the deadline of checks (amendment 26, 26.8, item 6)
@@ -2931,7 +3721,7 @@ def test_a_search_only_command_adds_its_entries_to_the_attempt_s(tmp_path):
     assert [use["what"] for use in uses[len(whats):]] == ["search", "audit", "chain_search_only"]
     assert len({use["what"] for use in uses}) == len(uses)  # "audit" and "attempt audit"
     search = uses[len(whats)]
-    assert search["limit"] == 700.0 and 600.0 < search["given"] < 700.0
+    assert search["limit"] == 1800.0 and 1784.0 < search["given"] <= 1785.0  # a test's search line (117.6, item 2 (c))
 
 
 # ---------------------------------------------------------------- amendment 26, 26.8: B-S1's loader at stage checks
@@ -3228,13 +4018,16 @@ SEAM_CHILDREN = tuple(child for child in run_case.CHILD_MODULE if child != "load
 def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path, child):
     """STRUCTURE.md 3.1, point 7, held against the real children of this tree, which the
     stand-ins cannot show: the chain's command line of the child, in its fullest form (every
-    optional flag of the chain set) and in its leanest, is one that the child's own argparse
+    optional flag of the chain set) and in its leanest (a test's, whose search line alone
+    carries A4's caps: amendment 130, 130.3, item 2), is one that the child's own argparse
     parser takes: its subcommand and positional arguments, every flag (with the chain's value
     among the choices, where the parser names them), no flag twice that the parser keeps
     once, and every option that the parser requires. The parser is read from the module's
     text (``c_r_helpers.read_parser``); nothing of the child runs. Skipped where the module is
     not in this tree (this branch) or no parser can be read from its text; each build's suite
-    runs it. A tree from before 41e88dd fails here (spec_loop without --web-block-case)."""
+    runs it. A tree from before 41e88dd fails here (spec_loop without --web-block-case), and
+    one from before de072c6 (basis_agent, reviewer and run_search without --cards: the
+    handbook page, section 4, item 1; amendment 121, 121.4, item 8)."""
     relative = run_case.CHILD_MODULE[child]
     path = helpers.ROOT / relative
     if not path.is_file():
@@ -3246,7 +4039,7 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     fullest = run_case.parse(setup.argv(
         "--account", "made-up", "--free-rounds", "on", "--drawing-to-builder", "--web",
         "--web-block-case", str(tmp_path / "web_block.txt"), "--solve-budget", "10", "--morris-r", "2",
-        "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"), agents=True,
+        "--backbone-evals", "3", "--variables", str(tmp_path / "variables.json"), "--cards", ",".join(run_case.CARDS_CHILD), agents=True,
     ))
     lean_argv = setup.argv(kind="test", agents=False)
     at = lean_argv.index("--reactions")
@@ -3255,6 +4048,1110 @@ def test_each_real_child_takes_the_command_line_that_the_chain_gives_it(tmp_path
     search_run = setup.run / "search" / "20261203T000000Z-madeup"
     most = run_case.child_command(fullest, child, 10.0, search_run)
     least = run_case.child_command(leanest, child, 10.0, search_run)
+    assert ("--cards" in most) is (child in run_case.CARDS_CHILD.values()) and "--cards" not in least
+    assert ("--a4-max-calls" in least) is (child == "search") and "--a4-max-calls" not in most
     for command in (most, least):
         problems = helpers.command_problems(parser, command, least)
         assert not problems, f"{relative}: {'; '.join(problems)} (the chain's line: {' '.join(command[1:])})"
+
+
+# ---------------------------------------------------------------- amendment 133, 133.3, item 3 (a): each child's whole line without cards and without a sheet
+
+
+def test_without_cards_and_without_a_sheet_each_child_line_of_a_test_is_the_one_written_here(tmp_path):
+    """Amendment 133, 133.3, item 3 (a) (j_chain_t-1): with --cards and the reactions sheet both
+    left out, the whole line of each child that the chain names (CHILD_MODULE), as
+    child_command gives it on a test's line: a flag more or less, or two flags in another
+    order, fail here, and so does a changed module, fixed flag or value of run_case.py, since
+    every flag and fixed value is written out and only the interpreter and the paths come from
+    the setup (and the two audit scripts' paths from the checkout, helpers.ROOT). The search
+    line holds A4's caps after the two --optimizer pairs (amendment 130,
+    130.3, item 2). A test never runs the open-book audit (its book is closed: --web and
+    --drawing-to-builder are for a development case only); its line here is the one that
+    child_command gives it on any line without --web."""
+    setup = Setup(tmp_path)
+    args = run_case.parse(setup.argv(kind="test"))
+    assert args.cards is None and args.reactions is None
+    py, run, marker = sys.executable, str(setup.run), str(setup.marker)
+    image, answers, workbook = (str(setup.case[name]) for name in ("image", "answers", "workbook"))
+    s_run = setup.run / "search" / "20261203T000000Z-madeup"
+    want = {
+        "checks": [py, "-m", "sketch2sim.optim.settings", "check", workbook],
+        "loader": [py, "-m", "sketch2sim.optim.spec_loop.answers", "check", answers],
+        "loader_ask": [py, "-m", "sketch2sim.optim.spec_loop.answers", "check", "--help"],
+        "fork": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "fork",
+        ],
+        "basis": [py, "-m", "sketch2sim.optim.agents.basis_agent", "--run-folder", run, "--answers", answers, "--live-llm"],
+        "d0": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "d0",
+        ],
+        "loop": [
+            py, "-m", "sketch2sim.optim.spec_loop", "--case", "madeup", "--image", image, "--answers", answers,
+            "--settings", workbook, "--run-folder", run, "--marker", marker, "--deadline-min", "10", "--stage", "loop",
+            "--agents", "on", "--live-llm",
+        ],
+        "accept": [py, "-m", "sketch2sim.optim.acceptance", "--run-folder", run, "--answers", answers, "--marker", marker, "--deadline-min", "10"],
+        "reviewer": [py, "-m", "sketch2sim.optim.agents.reviewer", "--run-folder", run, "--live-llm"],
+        "export": [
+            py, "-m", "sketch2sim.optim.plain_base", "export-chain", "--run-folder", run, "--case", "madeup", "--kind", "test",
+            "--image", image, "--answers", answers, "--workbook", workbook,
+        ],
+        "dry_run": [py, "-m", "sketch2sim.optim.plain_base", "check", str(setup.run / "base")],
+        "search": [
+            py, "-m", "sketch2sim.optim.run_search", "--base", str(setup.run / "base"), "--workbook", workbook,
+            "--run-folder", str(s_run), "--arm", "engine", "--seed", "1", "--deadline-min", "10", "--verify-front",
+            "--marker", marker, "--stream", "C-R", "--agents", "on", "--live-llm",
+            "--optimizer", "stopping.hv_window=1000", "--optimizer", "eval_timeout_s=120",
+            "--a4-max-calls", "30", "--a4-wall-cap-s", "1000",
+            "--restart-limit", "42", "--restart-wait-step-s", "30",
+        ],
+        "audit": [py, str(helpers.ROOT / "tools" / "paper" / "audit_no_cs4.py"), "--run-folder", run],
+        "audit_open_book": [py, str(helpers.ROOT / "tools" / "paper" / "audit_open_book.py"), "--run-folder", run],
+    }
+    assert set(want) == set(run_case.CHILD_MODULE)  # every child that the chain names: a new one fails here until written out
+    for child, line in want.items():
+        assert run_case.child_command(args, child, 10.0, s_run) == line, child
+
+
+# ---------------------------------------------------------------- amendment 96, 96.6, item 1: the count of attempts
+
+
+def _attempt_of(setup: Setup) -> dict:
+    return setup.json("level.json")["attempt"]
+
+
+def test_a_run_writes_its_start_line_first_and_its_folder_counts_as_an_attempt(tmp_path):
+    """96.6, item 1: the first line of run_case_log.jsonl is the start line, written before
+    anything that can fail with exit 1; level.json's key attempt says that the folder counts,
+    with the chain's exit and the HYSYS stages whose child ran."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    log = setup.log()
+    assert log[0]["event"] == "start" and log[0]["pid"] == os.getpid()
+    assert (log[0]["kind"], log[0]["case"], log[0]["search_only"]) == ("development", "madeup", False)
+    assert log[-1]["event"] == "end" and log[-1]["exit"] == 0
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and attempt["exit"] == 0 and attempt["interrupted"] is None
+    assert attempt["hysys_stages"] == ["fork", "d0", "loop", "accept"]
+    assert log[-1]["attempt"] == attempt  # the end line's verdict, made again from the final state
+
+
+@pytest.mark.parametrize("fails", ["level", "use"])
+def test_the_end_line_holds_the_verdict_where_level_json_could_not(tmp_path, monkeypatch, fails):
+    """The review of 96.6, item 1: the verdict stands in the end line too, made from the
+    final state: where level.json could not be written (an error in its evidence), and where
+    one Ctrl+C came after it (in the use file), which counts though level.json, written
+    before it, gives the exit."""
+    setup = Setup(tmp_path, {"checks": {"exit": 2}})  # the checks fail: exit 3
+    if fails == "level":
+
+        def broken_level(*args, **kwargs):
+            raise AttributeError("a made-up error in the evidence")
+
+        monkeypatch.setattr(run_case, "level_record", broken_level)
+        assert setup.main() == run_case.EXIT["checks"]
+        assert not (setup.run / "level.json").exists()
+        end = setup.log()[-1]
+        assert end["event"] == "end" and end["exit"] == 3
+        assert end["attempt"]["counts"] is True and end["attempt"]["exit"] == 3
+        return
+    real = run_case.write_json
+
+    def broken_write(path, data):
+        if Path(path).name == run_case.USE_FILE:
+            raise KeyboardInterrupt
+        return real(path, data)
+
+    monkeypatch.setattr(run_case, "write_json", broken_write)
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    assert setup.json("level.json")["attempt"]["exit"] == 3  # written before the interrupt
+    end = setup.log()[-1]
+    assert end["event"] == "end" and end["exit"] is None and end["interrupted"] == "records"
+    assert end["attempt"]["counts"] is True and end["attempt"]["interrupted"] == "records"
+
+
+def test_an_exit_1_before_the_chains_try_leaves_its_start_line_and_uses_up_the_folder(tmp_path, monkeypatch, capsys):
+    """96.6, item 1: an error between the folder and the chain's try (here in Chain itself)
+    ends the command with exit 1 and no level.json; the start line is in the folder already,
+    with no end line after it, and the same --run-folder is refused again."""
+    setup = Setup(tmp_path)
+
+    def broken(self, args, hooks):
+        raise RuntimeError("a made-up error before the chain's try")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(run_case.Chain, "__init__", broken)
+        with pytest.raises(RuntimeError):
+            setup.main()
+    assert [line["event"] for line in setup.log()] == ["start"]
+    assert not (setup.run / "level.json").exists()
+    capsys.readouterr()
+    assert setup.main() == run_case.EXIT["refused"]  # the folder is not empty: a new attempt needs a new one
+    assert "the run folder exists and is not empty" in capsys.readouterr().err
+
+
+def test_one_ctrl_c_counts_as_an_attempt(tmp_path, monkeypatch):
+    """96.6, item 1: an interrupt counts, wherever it came; level.json says where, with no exit."""
+    setup = Setup(tmp_path, {"loop": {"sleep_s": 30}})
+    _one_ctrl_c(monkeypatch, "loop")
+    with pytest.raises(KeyboardInterrupt):
+        setup.main()
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and attempt["exit"] is None and attempt["interrupted"] == "loop"
+    assert attempt["hysys_stages"][:2] == ["fork", "d0"] and "interrupt" in attempt["why"]
+
+
+@pytest.mark.parametrize("where", ["checks", "loop"])
+def test_a_refusal_counts_only_after_hysys_stages(tmp_path, monkeypatch, where):
+    """96.6, item 1, with F12: a refusal of the chain (exit 2) after HYSYS stages counts as an
+    attempt; one before any HYSYS stage had started HYSYS does not. Stand-ins: the refusal is
+    raised in stage checks, or at the start of loop after fork and d0 have run."""
+    setup = Setup(tmp_path)
+
+    def refuse(*_args, **_kwargs):
+        raise run_case.Refused("a made-up input that changed after the argument checks")
+
+    if where == "checks":
+        monkeypatch.setattr(run_case, "run_checks", refuse)
+    else:
+        real = run_case.Chain.run_stage
+
+        def run_stage(self, stage):
+            return refuse() if stage == where else real(self, stage)
+
+        monkeypatch.setattr(run_case.Chain, "run_stage", run_stage)
+    assert setup.main() == run_case.EXIT["refused"]
+    attempt = _attempt_of(setup)
+    assert attempt["exit"] == run_case.EXIT["refused"] and attempt["interrupted"] is None
+    if where == "checks":
+        assert attempt["counts"] is False and attempt["hysys_stages"] == [] and "F12" in attempt["why"]
+    else:
+        assert attempt["counts"] is True and attempt["hysys_stages"] == ["fork", "d0"]
+        assert "after the HYSYS stages fork, d0" in attempt["why"]
+
+
+def test_a_hysys_start_refusal_counts_before_and_after_hysys_stages(tmp_path):
+    """96.6, item 1, with F12 (exit 3 and later): exit 5 counts at the first HYSYS stage (an
+    AspenHysys.exe that runs before the chain) and after HYSYS stages (a marker that d0's
+    stand-in left behind, seen at loop)."""
+    before = Setup(tmp_path / "before")
+    before.table.start_hysys(555, started=42)
+    assert before.main() == run_case.EXIT["hysys_start"]
+    attempt = _attempt_of(before)
+    assert attempt["counts"] is True and attempt["hysys_stages"] == [] and "F12" in attempt["why"]
+
+    after = Setup(tmp_path / "after")
+
+    def marker(child):
+        if child == "d0":
+            after.marker_dir.mkdir(parents=True, exist_ok=True)
+            after.marker.write_text("in use", encoding="utf-8")
+
+    after.hooks.after_child = marker
+    assert after.main() == run_case.EXIT["hysys_start"]
+    attempt = _attempt_of(after)
+    assert attempt["counts"] is True and attempt["hysys_stages"] == ["fork", "d0"]
+    assert "after the HYSYS stages fork, d0" in attempt["why"]
+
+
+def test_a_checks_failure_and_a_copied_fork_count_without_a_hysys_stage(tmp_path):
+    """F12: exit 3 counts as an attempt; a fork copied with --fork-from is no HYSYS stage."""
+    failed = Setup(tmp_path / "failed", {"checks": {"exit": 2}})
+    assert failed.main() == run_case.EXIT["checks"]
+    attempt = _attempt_of(failed)
+    assert attempt["counts"] is True and attempt["exit"] == run_case.EXIT["checks"] and attempt["hysys_stages"] == []
+    assert failed.json("level.json")["level"] is None  # the level stays apart from the count
+    assert run_case.hysys_stages_started(tmp_path / "nowhere") == []
+    copied = tmp_path / "copied"
+    copied.mkdir()
+    (copied / "status.jsonl").write_text(
+        json.dumps({"stage": "fork", "exit_code": 0, "mode": "copied"}) + "\n"
+        + json.dumps({"stage": "d0", "exit_code": 3}) + "\n"
+        + json.dumps({"stage": "loop", "exit_code": None, "timed_out": True}) + "\n"
+        + json.dumps({"stage": "accept", "exit_code": None}) + "\n",
+        encoding="utf-8",
+    )
+    assert run_case.hysys_stages_started(copied) == ["loop"]  # d0 refused before HYSYS; accept never started
+
+
+def test_a_search_only_command_keeps_its_folder_as_its_attempts(tmp_path):
+    """96.6, item 1: the search of a finished base-case attempt is that attempt's second
+    command (amendment 18, K6): its own start line, and its level.json says the folder counts
+    as the attempt's, beside the attempt's own verdict in attempt_level.json."""
+    setup = _attempt(tmp_path)
+    assert setup.json("level.json")["attempt"]["counts"] is True
+    assert _search_only(setup) == 0
+    assert setup.json("attempt_level.json")["attempt"]["counts"] is True
+    attempt = _attempt_of(setup)
+    assert attempt["counts"] is True and "second command" in attempt["why"]
+    assert [line["search_only"] for line in setup.log() if line["event"] == "start"] == [False, True]
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (a): the wait for the search
+
+
+def test_the_chain_waits_for_the_searchs_cold_verification_beyond_its_deadline(tmp_path):
+    """117.6, item 2 (a): the launcher may start its cold verification F1 at any time before
+    its own deadline and arms it for WATCH_F1_MIN and one evaluation's overrun, so the chain
+    waits for the search child its deadline, that wait and the grace. Stand-ins: a deadline of
+    1 s, a wait of 8 s for F1, a grace of 0.5 s; the child ends after about 2 s, inside the
+    wait. The wait stands in the log ("search_wait") and on the search's line
+    ("verify_wait_s"; "deadline_s" the whole wait). Without it the same child is ended at its
+    deadline and grace: a stop of class deadline."""
+    stages = {"search": {"sleep_s": 2.0}}
+    setup = _attempt(tmp_path / "waits", stages, stage_caps_s={"search": 1.0}, verify_wait_s=8.0)
+    assert _search_only(setup) == 0
+    search = [line for line in setup.status() if line["stage"] == "search"]
+    assert len(search) == 1 and search[0]["timed_out"] is False and search[0]["exit_code"] == 0
+    assert search[0]["verify_wait_s"] == 8.0 and search[0]["deadline_s"] == 9.5
+    wait = [e for e in setup.log() if e["event"] == "search_wait"]
+    assert len(wait) == 1
+    assert (wait[0]["deadline_s"], wait[0]["verify_s"], wait[0]["grace_s"], wait[0]["wait_s"]) == (1.0, 8.0, 0.5, 9.5)
+    assert wait[0]["source"] == "a stand-in (Hooks.verify_wait_s)"
+    assert not run_case.stop_recorded(setup.run)
+
+    cut = _attempt(tmp_path / "cut", stages, stage_caps_s={"search": 1.0}, verify_wait_s=0.0)
+    assert _search_only(cut) == run_case.EXIT["stopped"]
+    line = [line for line in cut.status() if line["stage"] == "search"][-1]
+    assert line["timed_out"] is True and line["deadline_s"] == 1.5 and line["verify_wait_s"] == 0.0
+    assert cut.json("stop_record_public.json")["error_class"] == "deadline"
+
+
+def test_a_search_that_ends_past_the_chains_deadline_within_its_wait_is_no_stop(tmp_path, monkeypatch):
+    """117.6, item 2 (a): a search (and its F1) that ends after the chain's own --deadline-min
+    but within the chain's wait for it is no stop. No time left is asked only before a stage
+    starts (Chain.run_stage), search is the last stage before the audit (planned_stages),
+    and the audit always gets its own 15 minutes (Chain.stage_deadline_s): the audit runs, no
+    stop record is written, and the command ends with exit 0. Stand-in: the chain's time
+    left turns to less than nothing while the search child runs."""
+    setup = _attempt(tmp_path)
+    clock = {"left_s": run_case.TEST_SEARCH_DEADLINE_MIN * 60.0}
+    monkeypatch.setattr(run_case.Chain, "left_s", lambda self: clock["left_s"])
+    setup.hooks.after_child = lambda child: clock.update(left_s=-600.0) if child == "search" else None
+    assert _search_only(setup) == 0
+    assert not run_case.stop_recorded(setup.run)
+    audit = [e for e in setup.log() if e["event"] == "stage_deadline" and e["stage"] == "audit"][-1]
+    assert audit["deadline_s"] == 900.0 and audit["rule"] == "the audit's own deadline (15 min), always"
+    assert [c["child"] for c in setup.children()][-2:] == ["search", "audit"]
+    assert setup.log()[-1]["event"] == "end" and setup.log()[-1]["exit"] == 0
+
+
+def test_the_searchs_wait_rests_on_the_launchers_figures(tmp_path):
+    """117.6, item 2 (a): without a stand-in wait the chain asks for the launcher's figures,
+    at the fixed limit of one evaluation (120 s) and within at most the cap of checks, and
+    waits WATCH_F1_MIN plus the overrun beyond the search's deadline (made-up figures of 0.05
+    and 0.025 min here: 4.5 s); the log names the figures and their source. A test's line
+    passes the restart pair, and the figures are asked at it (180.5, item 4)."""
+    asked = []
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        asked.append((eval_timeout_s, timeout_s, restart))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [42, 30.0, 120.0]}
+
+    setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    assert _search_only(setup) == 0
+    assert len(asked) == 1 and asked[0][0] == 120.0 and 0.0 < asked[0][1] <= run_case.STAGE_CAP_MIN["checks"] * 60.0
+    assert asked[0][2] == (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S)
+    wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
+    assert wait["verify_s"] == pytest.approx(4.5) and (wait["watch_f1_min"], wait["overrun_min"]) == (0.05, 0.025)
+    assert wait["eval_timeout_s"] == 120.0 and wait["restart"] == [42, 30.0, 120.0] and "run_search.py" in wait["source"]
+    assert "SEARCH_RESTART" in wait["source"]
+    search = [line for line in setup.status() if line["stage"] == "search"][-1]
+    assert search["verify_wait_s"] == pytest.approx(4.5)
+    assert search["deadline_s"] == pytest.approx(wait["deadline_s"] + 4.5 + 0.5, abs=1e-3)
+
+
+def test_a_development_searchs_wait_is_asked_at_the_sessions_defaults(tmp_path):
+    """180.5, item 4 (amendment 184, 184.1, item 8 (b)): a development command with
+    --stop-after search passes no restart flag to its search, so the chain asks the launcher's
+    figures once with restart=None, and the search_wait entry's source names the session's
+    defaults and not SEARCH_RESTART."""
+    asked = []
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        asked.append((eval_timeout_s, timeout_s, restart))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = Setup(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    assert setup.main("--stop-after", "search") == 0
+    assert len(asked) == 1 and asked[0][0] == 120.0 and asked[0][2] is None
+    assert not _restart_flags(setup.argv_of("search"))
+    wait = [e for e in setup.log() if e["event"] == "search_wait"][-1]
+    assert wait["restart"] == [3, 0.0, 120.0] and wait["verify_s"] == pytest.approx(4.5)
+    assert "session_restart_defaults" in wait["source"] and "SEARCH_RESTART" not in wait["source"]
+
+
+def _search_events(setup: Setup) -> list[dict]:
+    """The log's entries from the last command's start line on."""
+    log = setup.log()
+    start = max(i for i, entry in enumerate(log) if entry["event"] == "start")
+    return log[start:]
+
+
+def test_the_launchers_figures_are_read_before_the_search_stages_marker_check_and_census(tmp_path):
+    """117.6, item 2 (a), the review's finding 1: the figures are read when the search stage
+    begins, before its marker check and its first census, so that the read (a child process)
+    does not widen the time between the census and the launcher's start. A read that fails
+    while a marker stands is the read's stop (child_not_started, exit 4), and no census of
+    the stage ran."""
+    seen: list[list[dict]] = []
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        seen.append(_search_events(setup))
+        return {"watch_f1_min": 0.05, "overrun_min": 0.025, "eval_timeout_s": eval_timeout_s, "restart": [3, 0.0, 120.0]}
+
+    setup = _attempt(tmp_path / "read", verify_wait_s=None, launcher_reader=figures)
+    assert _search_only(setup) == 0
+    assert len(seen) == 1 and not [e for e in seen[0] if e["event"] == "census"]
+    after = _search_events(setup)
+    assert [e["when"] for e in after if e["event"] == "census" and e["stage"] == "search"] == ["before", "after"]
+
+    def fails(eval_timeout_s, timeout_s, restart=None):
+        raise run_case.ChainError("the launcher's figures could not be read (exit 1, ImportError)")
+
+    failing = _attempt(tmp_path / "fails", verify_wait_s=None, launcher_reader=fails)
+    failing.marker_dir.mkdir(parents=True, exist_ok=True)
+    (failing.marker_dir / "HYSYS_IN_USE_other.md").write_text("in use", encoding="utf-8")
+    assert _search_only(failing) == run_case.EXIT["stopped"]
+    public = failing.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", "child_not_started")
+    assert not [e for e in _search_events(failing) if e["event"] == "census"]
+    assert "search" not in [c["child"] for c in failing.children()]
+
+
+def test_one_ctrl_c_in_the_read_of_the_launchers_figures_names_the_search_and_ends_nothing(tmp_path, capsys):
+    """117.6, item 2 (a), with the review's finding 1: one Ctrl+C in the read of the
+    figures, before the stage's marker check and census, is one outside the child's wait:
+    the stop record and the last line name the search, its line says interrupted, nothing is
+    ended, and no census of the stage ran."""
+
+    def figures(eval_timeout_s, timeout_s, restart=None):
+        raise KeyboardInterrupt
+
+    setup = _attempt(tmp_path, verify_wait_s=None, launcher_reader=figures)
+    capsys.readouterr()
+    with pytest.raises(KeyboardInterrupt):
+        _search_only(setup)
+    public = setup.json("stop_record_public.json")
+    assert (public["stage"], public["error_class"]) == ("search", "interrupted")
+    assert setup.table.killed == []
+    assert not [e for e in _search_events(setup) if e["event"] == "census"]
+    line = [line for line in setup.status() if line["stage"] == "search"][-1]
+    assert line["interrupted"] is True and line["exit_code"] is None
+    last = _last_line(capsys)
+    assert last["interrupted"] == "search" and "hysys_left" not in last  # the line names hysys_left only when true
+
+
+def _stand_in_launcher(root: Path, body: str) -> Path:
+    """A made-up tree that holds only sketch2sim/optim/run_search.py."""
+    optim = root / "sketch2sim" / "optim"
+    optim.mkdir(parents=True)
+    for folder in (root / "sketch2sim", optim):
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+    (optim / "run_search.py").write_text(body, encoding="utf-8")
+    return root
+
+
+STAND_IN_LAUNCHER = (
+    "SESSION_LIMITS_S = (300, 120, 90, 30)\n"
+    "WATCH_F1_MIN = 17.0\n"
+    "def session_restart_defaults():\n"
+    "    return True, 2, 10.0, 60.0\n"
+    "def overrun_s(timeout_s, restart_limit, wait_step_s, wait_max_s):\n"
+    "    waits = sum(min(wait_step_s * (n - 1), wait_max_s) for n in range(2, restart_limit + 1))\n"
+    "    return 2.0 * timeout_s + restart_limit * sum(SESSION_LIMITS_S) + waits\n"
+    "print('a line the reader skips')\n"
+)
+"""A made-up launcher: its own F1 limit, restart defaults and overrun rule (the form of
+run_search.py's overrun_s)."""
+
+
+def test_the_launchers_figures_are_read_from_its_own_code_in_a_child_process(tmp_path):
+    """117.6, item 2 (a): WATCH_F1_MIN, and overrun_s at the limit of one evaluation and the
+    session's restart defaults, are the launcher's own, read in a child process (the chain
+    imports nothing of the pipeline), at the 120 s of the search's fixed flag; a development
+    line passes no restart flag, so its launcher runs at those defaults; a test's line passes
+    the restart pair, and the overrun is read at it with the session's longest wait (180.5,
+    item 4)."""
+    assert run_case.fixed_eval_timeout_s() == 120.0
+    root = _stand_in_launcher(tmp_path / "tree", STAND_IN_LAUNCHER)
+    figures = run_case.read_launcher_wait(120.0, 120.0, root=root)
+    assert figures["watch_f1_min"] == 17.0 and figures["eval_timeout_s"] == 120.0
+    assert figures["overrun_min"] == pytest.approx((2 * 120.0 + 2 * 540 + 10.0) / 60.0)
+    assert figures["restart"] == [2, 10.0, 60.0] and figures["takes_restarts"] is True
+    at_pair = run_case.read_launcher_wait(120.0, 120.0, restart=(42, 30.0), root=root)
+    waits = sum(min(30.0 * (n - 1), 60.0) for n in range(2, 43))
+    assert at_pair["overrun_min"] == pytest.approx((2 * 120.0 + 42 * 540 + waits) / 60.0)
+    assert at_pair["restart"] == [42, 30.0, 60.0] and at_pair["watch_f1_min"] == 17.0
+    setup = Setup(tmp_path / "setup")
+    search = run_case.child_command(run_case.parse(setup.argv(kind="test")), "search", 10.0, tmp_path / "s")
+    assert _restart_flags(search) == list(run_case.SEARCH_RESTART)
+    development = run_case.child_command(run_case.parse(setup.argv()), "search", 10.0, tmp_path / "d")
+    assert not [flag for flag in development if flag.startswith("--restart")]
+
+
+@pytest.mark.parametrize(
+    ("body", "klass"),
+    [
+        ("raise RuntimeError('a text the chain never quotes')\n", "RuntimeError"),
+        ("WATCH_F1_MIN = 17.0\n", "ImportError"),  # no overrun_s
+        (STAND_IN_LAUNCHER.replace("return True, 2, 10.0, 60.0", "return None"), "TypeError"),
+    ],
+)
+@pytest.mark.parametrize("restart", [None, (42, 30.0)])  # 184.1, item 8 (c)
+def test_launcher_figures_that_cannot_be_read_are_a_chain_error_that_quotes_no_output(tmp_path, body, klass, restart):
+    root = _stand_in_launcher(tmp_path / "tree", body)
+    with pytest.raises(run_case.ChainError) as caught:
+        run_case.read_launcher_wait(120.0, 120.0, restart=restart, root=root)
+    message = str(caught.value)
+    assert message.startswith("the launcher's figures could not be read") and klass in message
+    assert "a text the chain never quotes" not in message
+
+
+@pytest.mark.parametrize("figures", [{}, {"watch_f1_min": -1.0}, {"watch_f1_min": float("nan")}, {"watch_f1_min": float("inf")},
+                                     {"watch_f1_min": True}, {"watch_f1_min": "255"}, {"watch_f1_min": None}, None, [255.0]])
+def test_a_launcher_figure_that_is_no_number_of_minutes_is_a_chain_error(figures):
+    with pytest.raises(run_case.ChainError, match="the launcher's figures give no watch_f1_min"):
+        run_case.launcher_minutes(figures, "watch_f1_min")
+    assert run_case.launcher_minutes({"watch_f1_min": 255}, "watch_f1_min") == 255.0
+
+
+RUN_SEARCH = helpers.ROOT / "sketch2sim" / "optim" / "run_search.py"
+
+
+@pytest.mark.skipif(
+    not RUN_SEARCH.is_file(),
+    reason="the launcher sketch2sim/optim/run_search.py is not in this tree; each build's suite runs this seam (117.6, item 2 (a))",
+)
+def test_the_launcher_of_this_tree_gives_the_figures_of_its_f1_watch():
+    """117.6, item 2 (a), held against the launcher of this tree: its figures are read in a
+    child process at the fixed limit of one evaluation, and it arms F1 for WATCH_F1_MIN plus
+    the overrun at its restart figures, as the chain's wait reads them. A launcher that arms
+    F1 otherwise fails here, and the chain's wait must follow it."""
+    figures = run_case.read_launcher_wait(run_case.fixed_eval_timeout_s(), 300.0)
+    assert figures["eval_timeout_s"] == 120.0
+    assert run_case.launcher_minutes(figures, "watch_f1_min") > 0 and run_case.launcher_minutes(figures, "overrun_min") > 0
+    text = RUN_SEARCH.read_text(encoding="utf-8")
+    assert re.search(r"watch\.arm\(\s*60\.0 \* \(WATCH_F1_MIN \+ overrun_min\)", text)
+    assert re.search(r"overrun_min = overrun_s\(timeout_s, restart_n, restart_step_s, restart_most_s\) / 60\.0", text)
+    pair = (run_case.SEARCH_RESTART_LIMIT, run_case.SEARCH_RESTART_WAIT_STEP_S)  # 180.5, item 4
+    at_pair = run_case.read_launcher_wait(run_case.fixed_eval_timeout_s(), 300.0, restart=pair)
+    assert at_pair["takes_restarts"] is True and at_pair["restart"][:2] == list(pair)
+    assert run_case.launcher_minutes(at_pair, "overrun_min") > run_case.launcher_minutes(figures, "overrun_min")
+    for flag in run_case.SEARCH_RESTART[::2]:
+        assert f'"{flag}"' in text  # the launcher's parser takes the flag
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (b): the retry's line
+
+
+def test_a_retry_whose_line_differs_from_the_stopped_commands_is_refused(tmp_path, capsys):
+    """117.6, item 2 (b): a retry takes up the stopped search command's line: its flags but
+    --deadline-min, and git status, as run_case_command_search.json holds them. Else it is
+    refused (exit 2) before it writes anything, and the refusal names each key that differs."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    assert _search_only(setup, "--seed", "2", "--solve-budget", "9") == run_case.EXIT["refused"]
+    assert (
+        "refused: --search-only: the retry's line differs from the stopped search command's record "
+        "(run_case_command_search.json) in --solve-budget, --seed: only --deadline-min may differ "
+        "(amendment 117, 117.6, item 2 (b))"
+    ) in capsys.readouterr().err
+    real = run_case.git
+    setup.hooks.git = lambda args: " M made_up.py" if list(args)[:1] == ["status"] else real(args)
+    assert _search_only(setup) == run_case.EXIT["refused"]
+    assert "(run_case_command_search.json) in git_status: only --deadline-min may differ" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == before
+
+
+def test_a_retry_compares_its_line_like_with_like(tmp_path, monkeypatch):
+    """117.6, item 2 (b), like with like: the stopped command's line is parsed as the retry's
+    is, so the flags in another order, "--flag=value", a default given (--seed 1) and a
+    relative --run-folder make the same line, and the retry runs."""
+    setup = _attempt(tmp_path)
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    monkeypatch.chdir(tmp_path)
+    case = setup.case
+    argv = [
+        "--deadline-min=1800", "--search-only", "--seed", "1", "--live-llm", "--agents=on",
+        f"--run-folder={os.path.relpath(setup.run, tmp_path)}", "--marker", str(setup.marker),
+        "--source-sheet", str(case["source"]), "--answers", str(case["answers"]),
+        "--workbook", str(case["workbook"]), "--image", str(case["image"]),
+        "--case", "madeup", "--kind", "test",
+    ]
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    assert [line["child_started"] for line in setup.status() if line["stage"] == "search"] == [False, True]
+
+
+def test_a_retry_may_change_its_deadline_alone(tmp_path):
+    """117.6, item 2 (b): --deadline-min is the one flag that a retry may change (here the
+    search line of a development attempt, which takes any deadline; a test's takes 1800)."""
+    setup = Setup(tmp_path)
+    assert setup.main() == 0
+    real = run_case.git
+    setup.hooks.git = lambda args: STAND_IN_STATUS if list(args)[:1] == ["status"] else real(args)
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    other.write_text("in use", encoding="utf-8")
+    assert setup.main("--search-only") == run_case.EXIT["hysys_start"]
+    other.unlink()
+    argv = setup.argv("--search-only")
+    argv[argv.index("--deadline-min") + 1] = "2000"
+    assert run_case.main(argv, hooks=setup.hooks) == 0
+    search = setup.argv_of("search")
+    assert float(search[search.index("--deadline-min") + 1]) > 1980  # the retry's own deadline, less the reserve
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (c): a test's search line
+
+
+def test_a_tests_search_line_is_refused_without_its_deadline_of_1800(tmp_path, capsys):
+    """117.6, item 2 (c): a test's --search-only line takes --deadline-min 1800 (100.2, item
+    2, with the numbers of 181.2, item 11: the stage's cap of 1785 and the audit's reserve of
+    15), a retry included; with any other, the old 1680 among them, it is refused (exit 2)
+    before it writes anything."""
+    assert run_case.TEST_SEARCH_DEADLINE_MIN == run_case.STAGE_CAP_MIN["search"] + run_case.RESERVE_MIN == 1800.0
+    setup = _attempt(tmp_path)
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    for deadline in ("1500", "1680", "1799", "1800.5"):
+        assert _search_only(setup, deadline_min=deadline) == run_case.EXIT["refused"]
+        err = capsys.readouterr().err
+        assert "refused: a test's --search-only line takes --deadline-min 1800 " in err
+        assert f"not {deadline} (amendment 117, 117.6, item 2 (c))" in err
+    assert _tree_bytes(setup.run) == before
+    assert _stop_before_the_search_child(setup, "marker") == run_case.EXIT["hysys_start"]
+    capsys.readouterr()
+    assert _search_only(setup, deadline_min="1200") == run_case.EXIT["refused"]  # a retry too
+    assert "not 1200 (amendment 117, 117.6, item 2 (c))" in capsys.readouterr().err
+    assert _search_only(setup) == 0
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 2 (d): one command per folder
+
+
+@pytest.mark.parametrize("folder", ["new", "empty"])
+def test_of_two_commands_started_into_one_new_folder_exactly_one_goes_on(tmp_path, monkeypatch, capsys, folder):
+    """117.6, item 2 (d), the race stood in for without a second process: both commands pass
+    their argument checks while the folder is still new (or empty); the other one (run here
+    inside this one's checks) creates run_case_log.jsonl first and runs to its end; this one
+    is refused (exit 2) before it writes anything, and starts no child."""
+    setup = Setup(tmp_path)
+    if folder == "empty":
+        setup.run.mkdir(parents=True)
+    real = run_case.check_arguments
+    other: list[int] = []
+    after_other: dict[str, bytes] = {}
+
+    def checks(args, hooks):
+        real(args, hooks)
+        if not other:  # the command started at the same moment takes the folder first
+            other.append(-1)
+            other[0] = run_case.main(setup.argv(), hooks=setup.hooks)
+            after_other.update(_tree_bytes(setup.run))
+
+    monkeypatch.setattr(run_case, "check_arguments", checks)
+    capsys.readouterr()
+    assert setup.main() == run_case.EXIT["refused"]
+    assert other == [0]
+    assert "refused: another command took this run folder first" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == after_other
+    assert [line["event"] for line in setup.log()].count("start") == 1
+    assert [c["child"] for c in setup.children()].count("checks") == 1
+
+
+def test_of_two_search_only_lines_started_into_one_folder_exactly_one_goes_on(tmp_path, monkeypatch, capsys):
+    """117.6, item 2 (d): a --search-only line takes its folder's lock before it reads the
+    folder; the other line, started at the same moment (run here inside this one's checks,
+    after this one took the lock), is refused (exit 2) before it writes anything; this one
+    goes on, and the search runs once."""
+    setup = _attempt(tmp_path)
+    real = run_case.check_arguments
+    other: list[int] = []
+    trees: list[dict[str, bytes]] = []
+
+    def checks(args, hooks):
+        real(args, hooks)
+        if not other:
+            other.append(-1)
+            trees.append(_tree_bytes(setup.run))
+            other[0] = _search_only(setup)
+            trees.append(_tree_bytes(setup.run))
+
+    monkeypatch.setattr(run_case, "check_arguments", checks)
+    capsys.readouterr()
+    assert _search_only(setup) == 0
+    assert other == [run_case.EXIT["refused"]] and trees[0] == trees[1]
+    assert "refused: --search-only: another command of this run folder still runs" in capsys.readouterr().err
+    assert [c["child"] for c in setup.children()].count("search") == 1
+    assert [line["search_only"] for line in setup.log() if line["event"] == "start"] == [False, True]
+
+
+def test_a_search_only_line_is_refused_while_another_command_holds_its_folder(tmp_path, capsys):
+    """117.6, item 2 (d): while another command of the folder holds its lock (stood in for by
+    run_case's own hold, which a --search-only line that still runs keeps), a --search-only
+    line is refused (exit 2) before it writes anything. The lock is the operating system's: it
+    goes with its holder, a crash included (stood in for by its release), and blocks no later
+    line."""
+    setup = _attempt(tmp_path)
+    holder = argparse.Namespace(run_folder=setup.run)
+    run_case.hold_run_folder(holder)
+    try:
+        assert getattr(holder, "folder_hold", None) is not None  # the file system takes the lock
+        before = _tree_bytes(setup.run)
+        capsys.readouterr()
+        assert _search_only(setup) == run_case.EXIT["refused"]
+        assert "another command of this run folder still runs" in capsys.readouterr().err
+        assert _tree_bytes(setup.run) == before
+    finally:
+        run_case.release_run_folder(holder)  # as the end of its process does
+    assert holder.folder_hold is None
+    assert _search_only(setup) == 0
+
+
+def test_a_search_only_line_is_refused_while_its_attempt_still_runs(tmp_path, capsys):
+    """117.6, item 2 (d): a command holds its folder's lock from the moment it creates
+    run_case_log.jsonl to its end. A --search-only line started while the attempt still runs,
+    here in its audit, after its dry_run ended with exit 0 (so every record that the line
+    reads would let it go on), is refused; after the attempt's end it goes on."""
+    setup = Setup(tmp_path)
+    setup.test_kind()
+    early: list[int] = []
+    setup.hooks.after_child = lambda child: early.append(_search_only(setup)) if child == "audit" else None
+    assert setup.main("--stop-after", "dry_run", kind="test") == 0
+    assert early == [run_case.EXIT["refused"]]
+    assert "refused: --search-only: another command of this run folder still runs" in capsys.readouterr().err
+    setup.hooks.after_child = lambda child: None
+    assert _search_only(setup) == 0
+
+
+# ---------------------------------------------------------------- amendment 117, 117.6, item 3 (i): the verdict's words
+
+
+def test_a_folder_lock_that_the_file_system_does_not_take_is_logged_and_the_command_goes_on(tmp_path, monkeypatch):
+    """117.6, item 2 (d), the review's finding 4: where the file system takes no lock (_lock
+    gives None), a command and a --search-only line of its folder go on, and each one's log
+    says, after its start line, that it held its folder without the lock."""
+    monkeypatch.setattr(run_case, "_lock", lambda fd: None)
+    setup = _attempt(tmp_path)
+    assert _search_only(setup) == 0
+    events = [e["event"] for e in setup.log() if e["event"] in ("start", "folder_lock_unavailable")]
+    assert events == ["start", "folder_lock_unavailable", "start", "folder_lock_unavailable"]
+
+
+def test_a_ctrl_c_while_the_folder_is_let_go_after_the_last_line_keeps_the_exit_code(tmp_path, monkeypatch, capsys):
+    """117.6, item 2 (d), the review's finding 6: a Ctrl+C while the command lets its
+    folder's lock go, after its last line, does not take the place of its exit code (the end
+    of the process lets the lock go as well)."""
+    setup = Setup(tmp_path)
+    real = run_case.release_run_folder
+
+    def release(args):
+        real(args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(run_case, "release_run_folder", release)
+    capsys.readouterr()
+    assert setup.main() == 0
+    assert _last_line(capsys)["exit"] == 0
+
+
+def test_the_verdict_of_a_search_only_line_says_the_folder_counts_as_one_attempt(tmp_path):
+    """117.6, item 3 (i): the verdict of a --search-only line, in level.json and in its end
+    line, says that the folder counts as one attempt (a search command adds none: 111.5,
+    item 1)."""
+    setup = _attempt(tmp_path)
+    assert "counts as one attempt" not in setup.json("level.json")["attempt"]["why"]
+    assert _search_only(setup) == 0
+    for attempt in (setup.json("level.json")["attempt"], setup.log()[-1]["attempt"]):
+        assert attempt["counts"] is True and "the folder counts as one attempt" in attempt["why"]
+
+
+# ---------------------------------------------------------------- the handbook's switch --cards (briefs/HANDBOOK_RAG_2026-12-04.md, section 4)
+
+
+@pytest.mark.parametrize(
+    ("cards", "reach"),
+    [
+        ("basis,a1,reviewer", {"basis": "basis", "reviewer": "reviewer", "search": "a1"}),
+        (" reviewer , basis", {"basis": "basis", "reviewer": "reviewer"}),
+        ("a1", {"search": "a1"}),
+    ],
+)
+def test_each_name_of_cards_reaches_its_own_child_only(tmp_path, cards, reach):
+    """The page, section 4, item 1; amendment 121, 121.4, item 8; 122.2: the chain forwards
+    --cards child by child, each child with its own name only: basis to the basis agent,
+    reviewer to the reviewer, a1 to the search. No other child gets the flag, and no child
+    gets it without one of its own names."""
+    setup = Setup(tmp_path, reactions=True)
+    assert setup.main("--cards", cards, "--stop-after", "search", agents=True) == 0
+    given = {c["child"]: c["argv"] for c in setup.children() if "--cards" in c["argv"]}
+    assert {child: argv[argv.index("--cards") + 1] for child, argv in given.items()} == reach
+    assert all(argv.count("--cards") == 1 for argv in given.values())
+
+
+def test_without_cards_no_child_gets_the_switch_and_the_command_record_holds_null(tmp_path):
+    """The page, section 4, item 2: left out, the switch names no agent, so every child's
+    command line is today's, and run_case_command.json holds "cards": null (121.4, item 1)."""
+    setup = Setup(tmp_path, reactions=True)
+    assert setup.main("--stop-after", "search", agents=True) == 0
+    assert [c["child"] for c in setup.children() if "--cards" in c["argv"]] == []
+    assert setup.json("run_case_command.json")["cards"] is None
+
+
+def test_the_command_record_holds_the_names_of_cards_in_the_switchs_order(tmp_path):
+    """121.4, items 1 and 4: run_case_command.json holds the names of --cards in the switch's
+    order (basis, a1, reviewer, builder), whatever the order of the line, which it keeps as
+    given."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", "reviewer,a1,basis", agents=True) == 0
+    record = setup.json("run_case_command.json")
+    assert record["cards"] == ["basis", "a1", "reviewer"]
+    assert record["argv"][record["argv"].index("--cards") + 1] == "reviewer,a1,basis"
+
+
+@pytest.mark.parametrize(("extra", "recorded"), [((), None), (("--cards", "reviewer,a1,basis"), ["basis", "a1", "reviewer"])])
+def test_a_search_only_line_passes_only_a1_and_its_record_holds_its_cards(tmp_path, extra, recorded):
+    """A --search-only line may carry --cards and, by the chain's own rule (no ruling names
+    it), name the other agents too; only a1 reaches a child, the search (the page, section 4,
+    item 1: each child gets its own names only). run_case_command_search.json holds the line's
+    names as run_case_command.json holds the attempt's (121.4, item 1), null without."""
+    setup = _attempt(tmp_path)
+    before = len(setup.children())
+    assert _search_only(setup, *extra) == 0
+    children = setup.children()[before:]
+    assert [c["child"] for c in children] == ["search", "audit"]
+    search, audit = (c["argv"] for c in children)
+    assert (search[search.index("--cards") + 1] if "--cards" in search else None) == ("a1" if recorded else None)
+    assert "--cards" not in audit
+    assert setup.json(run_case.SEARCH_RECORD)["cards"] == recorded
+    assert setup.json("run_case_command.json")["cards"] is None  # the attempt's own record
+
+
+@pytest.mark.parametrize(
+    ("cards", "reason"),
+    [
+        ("builder", "refused: --cards builder: the chain does not forward this name yet"),
+        ("basis,builder", "refused: --cards builder: the chain does not forward this name yet"),
+        ("basis,made-up-agent", "refused: --cards names no agent of the switch: made-up-agent;"),
+        ("a1,basis,a1", "refused: --cards names a1 twice"),
+        ("", "refused: --cards holds an empty name"),
+        ("basis,,reviewer", "refused: --cards holds an empty name"),
+        ("reviewer,", "refused: --cards holds an empty name"),
+    ],
+)
+def test_the_refusals_of_cards_come_before_anything_is_written(tmp_path, capsys, cards, reason):
+    """The page, section 4, item 1: the chain refuses (exit 2), before it writes anything, a
+    name that is not one of the four, a name given twice, an empty list or name; and builder,
+    which it does not forward yet (122.2: B-S1's flag on stage loop is in no build), with a
+    refusal that says why."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", cards, agents=True) == run_case.EXIT["refused"]
+    err = capsys.readouterr().err
+    assert reason in err
+    assert ("B-S1's flag on python -m sketch2sim.optim.spec_loop" in err) is cards.endswith("builder")
+    assert not setup.run.exists()
+
+
+@pytest.mark.parametrize("flags", [(), ("--live-llm",), ("--agents", "off", "--live-llm")])
+def test_cards_without_the_agents_on_and_the_live_switch_is_refused_before_anything_is_written(tmp_path, capsys, flags):
+    """As the open-book switches are refused without --agents on: the cards go to the agents'
+    live calls, so --cards needs --agents on --live-llm (exit 2, nothing written)."""
+    setup = Setup(tmp_path)
+    assert setup.main("--cards", "basis", *flags) == run_case.EXIT["refused"]
+    assert "refused: --cards needs --agents on --live-llm" in capsys.readouterr().err
+    assert not setup.run.exists()
+
+
+def test_a_retry_takes_up_the_cards_of_the_stopped_search_command(tmp_path, capsys):
+    """117.6, item 2 (b): --cards is one of the flags that a retry takes up from the stopped
+    search command's record, compared as parsed: the same names in another order make the
+    same line; other names, or none, are refused (exit 2) before anything is written."""
+    setup = _attempt(tmp_path)
+    other = setup.marker_dir / "HYSYS_IN_USE_other.md"
+    setup.marker_dir.mkdir(parents=True, exist_ok=True)
+    other.write_text("in use", encoding="utf-8")
+    assert _search_only(setup, "--cards", "reviewer,a1") == run_case.EXIT["hysys_start"]  # stopped before its child
+    other.unlink()
+    before = _tree_bytes(setup.run)
+    capsys.readouterr()
+    for extra in (("--cards", "a1"), ()):
+        assert _search_only(setup, *extra) == run_case.EXIT["refused"]
+        assert "(run_case_command_search.json) in --cards: only --deadline-min may differ" in capsys.readouterr().err
+    assert _tree_bytes(setup.run) == before
+    assert _search_only(setup, "--cards", "a1, reviewer") == 0
+    search = setup.argv_of("search")
+    assert search[search.index("--cards") + 1] == "a1"
+
+
+# ---------------------------------------------------------------- the handbook's cards in prompt_audit.txt (the page, section 6, item 5; 121.4, item 5)
+
+
+STAND_IN_HANDBOOK = (
+    "raise RuntimeError('the chain reads this module as text and never runs it')\n"
+    "BLOCK_HEADING = (\n"
+    "    'Made-up cards (general rules in plain words, each named by its card_id;'\n"
+    "    ' no value of this case):'\n"
+    ")\n"
+    "RELATED_HEADING: str = 'Related made-up cards, for context only:'\n"
+    "BLOCK_END = 'End of the made-up cards.'\n"
+)
+"""A made-up handbook tool module: the three lines of a card block, under the names of K-S1's
+module (one an implicit concatenation, one annotated), after a line that fails if it runs."""
+CARD_HEADING = "Made-up cards (general rules in plain words, each named by its card_id; no value of this case):"
+CARD_RELATED = "Related made-up cards, for context only:"
+CARD_END = "End of the made-up cards."
+
+STAND_IN_CARD_FILES = {
+    "handbook_sources.csv": (
+        "source,locator_prefix,rules_in_the_book,cards,left_out,note\n"
+        "A Made-Up Handbook of Design (1999),Table 9.9,3,2,1,made up\n"
+    ),
+    "handbook_cards.csv": (
+        "card_id,unit_kind,topic,text,quantity,unit,low,high,typical,source,locator,marker\n"
+        'k07,vessel,hold-up,a made-up rule,time,min,5,10,,Another Made-Up Book (2001),"Fig. 8.8, note 3",DEFAULT\n'
+    ),
+    "handbook_left_out.csv": (
+        "source,locator,reason\n"
+        'A Made-Up Handbook of Design (1999),"Table 9.9, rule 7, p. 98",a made-up reason\n'
+    ),
+    "handbook_heuristics.csv": (
+        "row_id,unit_kind,slot,quantity,unit,low,high,typical,source,locator,marker\n"
+        'h01,column,stages,count,,10,20,15,A Made-Up Handbook of Design (1999),"Table 9.9, rule 2, p. 99",DEFAULT\n'
+    ),
+}
+"""Made-up card files: made-up book titles and locators, in the columns of K-S2's files and
+of A1's rows."""
+
+CARDS = "hits inside a card block, listed apart: "
+
+
+def _stand_in_cards(root: Path, module: str | None = STAND_IN_HANDBOOK, files: dict[str, str | bytes] | None = None) -> Path:
+    """A made-up tree that holds only what the prompt audit reads of the handbook's cards:
+    sketch2sim/optim/agents/handbook.py (``module``; none when None) and the card files
+    ``files`` (STAND_IN_CARD_FILES when None)."""
+    agents = root / "sketch2sim" / "optim" / "agents"
+    agents.mkdir(parents=True)
+    if module is not None:
+        (agents / "handbook.py").write_text(module, encoding="utf-8")
+    for name, body in (STAND_IN_CARD_FILES if files is None else files).items():
+        if isinstance(body, bytes):
+            (agents / name).write_bytes(body)
+        else:
+            (agents / name).write_text(body, encoding="utf-8")
+    return root
+
+
+def _audit_cards(tmp_path: Path, root: Path, prompt: str | None, *lines: dict, files: dict[str, str] | None = None) -> list[str]:
+    """The audit's lines for made-up source lines, one logged prompt (a line of
+    agents/llm_calls.jsonl; none when None) and the made-up run files ``files`` (by their path
+    in the run folder), with the handbook's cards of the made-up tree at ``root``."""
+    folder = tmp_path / "run"
+    written = dict(files or {})
+    if prompt is not None:
+        written["agents/llm_calls.jsonl"] = json.dumps({"prompt": prompt}) + "\n"
+    for rel, text in written.items():
+        (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+        (folder / rel).write_text(text, encoding="utf-8")
+    return run_case.prompt_audit({"values": list(lines)}, folder, {}, root=root)
+
+
+def test_hits_inside_a_card_block_are_listed_apart_keep_their_marks_and_count(tmp_path):
+    """The page, section 6, item 5; 121.4, item 5: a card block runs from BLOCK_HEADING or
+    RELATED_HEADING to the next BLOCK_END of the handbook tool's module, read from its text
+    (which never runs: its first line would fail). A sheet's value inside a block is listed
+    apart from the prompt's other hits, keeps its mark and counts toward the result; a
+    heading with no last line after it starts no block."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    prompt = "\n".join([
+        "the made-up cooler takes 41 kW",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up duty of 41 kW, at a feed of 47 C"}',
+        CARD_END,
+        CARD_RELATED,
+        '{"card_id": "k08", "text": "41 kW again, in a related card"}',
+        CARD_END,
+        CARD_HEADING,
+        "a heading with no last line after it: 41 kW here is prompt text",
+    ])
+    lines = _audit_cards(tmp_path, root, prompt, _line("z1", "comparison only", 41, "kW"),
+                         _line("z2", "comparison only", 47, "kW"), _line("s1", "specification", 47, "C"))
+    assert ("card blocks: 2, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/llm_calls.jsonl: 2"]
+    assert _block(lines, CARDS) == ["  z1: agents/llm_calls.jsonl: 2", "  z2: agents/llm_calls.jsonl: 1 (also a value of the sheet)"]
+    assert f"{CARDS}2" in lines and "hits: 3" in lines and "hits not also a value of the sheet: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_card_block_in_a_harness_records_prompt_is_found_in_the_form_that_the_harness_writes(tmp_path):
+    """The review of the cards' build, L4a: the harness writes a call's prompt into its record
+    agents/<agent>_<call_id>.json, under transcript.tries[].user_prompt, and into
+    agents/llm_calls.jsonl only its SHA-256. A card block in that prompt is found as in any
+    prompt: a value inside it is listed apart from the prompt's other hits."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    prompt = "\n".join([
+        "the units and streams of the made-up case: a cooler of 41 kW",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up duty of 41 kW"}',
+        CARD_END,
+    ])
+    record = helpers.harness_record("basis", "c9", prompt, '{"package": "made-up"}')
+    logged = {"call_id": "c9", "agent": "basis", "try": 1, "outcome": "accepted", "user_prompt_sha256": record["prompt_sha256"]}
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/basis_c9.json": json.dumps(record),
+        "agents/llm_calls.jsonl": json.dumps(logged) + "\n",
+    })
+    assert ("card blocks: 1, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/basis_c9.json: 1"]
+    assert _block(lines, CARDS) == ["  z1: agents/basis_c9.json: 1"]
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_hit_inside_a_card_block_of_the_readers_answer_or_the_forks_script_stays_apart(tmp_path):
+    """The page's "listed apart from other prompt text" (section 6, item 5) splits a prompt's
+    hits only, and amendment 21A, 21A.6, item 8 keeps the drawing reader's answer and the
+    fork's script apart (the review of the cards' build, L2): a hit there stays with the hits
+    reported apart, on one line with the part's other hits, inside a card block too."""
+    root = _stand_in_cards(tmp_path / "tree", files={})
+    block = [CARD_HEADING, "a made-up card: 41 kW", CARD_END]
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/reader_r1.json": _reader("\n".join(["41 kW", *block])),
+        "fork/outputs/build.py": "\n".join(["e9.Duty.SetValue(41, 'kW')", *(f"# {line}" for line in block)]) + "\n",
+    })
+    assert ("card blocks: 2, each from BLOCK_HEADING or RELATED_HEADING to the next BLOCK_END of "
+            "sketch2sim/optim/agents/handbook.py") in lines
+    assert _block(lines, APART) == ["  z1: agents/reader_r1.json, answer: 2", "  z1: fork/outputs/build.py: 2"]
+    assert f"{PROMPTS}0" in lines and f"{CARDS}0" in lines and "hits: 2" in lines
+    assert _result(lines) == "result: HITS, listed above"
+
+
+def test_a_book_title_or_a_locator_of_the_card_files_is_a_hit_named_by_file_column_and_row(tmp_path):
+    """The page, section 6, item 5: a book title or a locator found in a prompt is a hit. Each
+    text of the columns source, locator and locator_prefix of the card files is searched as
+    plain text; a hit is named by the file, the column and the row where the text stands first
+    (its card_id or row_id, else the row's number), never by its text; it takes no mark,
+    counts, and inside a card block is listed with that block's hits. The whole locator
+    counts, not its table's prefix as well (the review of the cards' build, L3)."""
+    root = _stand_in_cards(tmp_path / "tree")
+    prompt = "\n".join([
+        "as A Made-Up Handbook of Design (1999) puts it in Table 9.9, rule 2, p. 99",
+        CARD_HEADING,
+        '{"card_id": "k07", "text": "a made-up rule, after Fig. 8.8, note 3"}',
+        CARD_END,
+    ])
+    lines = _audit_cards(tmp_path, root, prompt)
+    assert "book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 6" in lines
+    for name in STAND_IN_CARD_FILES:
+        assert f"  {name}: rows 1, book titles 1, locators 1" in lines
+    assert _block(lines, PROMPTS) == [
+        "  handbook_heuristics.csv:locator of row_id h01: agents/llm_calls.jsonl: 1",
+        "  handbook_sources.csv:source of row 1: agents/llm_calls.jsonl: 1",
+    ]
+    assert _block(lines, CARDS) == ["  handbook_cards.csv:locator of card_id k07: agents/llm_calls.jsonl: 1"]
+    assert "hits: 3" in lines and "hits not also a value of the sheet and not printed on the drawing: 3" in lines
+    assert _result(lines) == "result: HITS, listed above"
+    text = "\n".join(lines)
+    for words in ("Made-Up Handbook", "Made-Up Book", "Table 9.9", "Fig. 8.8", "p. 99", "p. 98"):
+        assert words not in text, words
+
+
+def test_a_locator_counts_once_where_a_longer_one_begins_and_never_inside_a_longer_number(tmp_path):
+    """The review of the cards' build, L3: a text that ends in a digit is found only where no
+    digit, and no dot or comma before a digit, follows it, so a table's number inside a longer
+    number is no hit; and where a longer listed text begins at the same place, only it counts
+    there, so a whole locator gives one hit line, not a second one for its table's prefix."""
+    root = _stand_in_cards(tmp_path / "tree")
+    whole = _audit_cards(tmp_path / "whole", root, "the made-up rule of Table 9.9, rule 2, p. 99, and no other")
+    assert _block(whole, PROMPTS) == ["  handbook_heuristics.csv:locator of row_id h01: agents/llm_calls.jsonl: 1"]
+    longer = _audit_cards(tmp_path / "longer", root, "Table 9.95 and Table 9.9.4 are other made-up tables; Table 9.9 is ours")
+    assert _block(longer, PROMPTS) == ["  handbook_sources.csv:locator_prefix of row 1: agents/llm_calls.jsonl: 1"]
+    assert "hits: 1" in whole and "hits: 1" in longer
+
+
+def test_a_book_title_or_a_locator_outside_a_harness_records_transcript_is_a_hit(tmp_path):
+    """Amendment 121, 121.4, item 5 (the review of the cards' build, M1): K-S1's
+    Retrieval.record holds no book and no locator because the prompt audit reads every
+    agents/*.json, so the book titles and locators are searched in every string of a harness
+    record, also outside its transcript (its retrievals, value, errors): a part of its own,
+    "<file>, outside the transcript", which no other search reads, so a sheet's value there is
+    no hit. That part of the drawing reader's record is apart: its answer stands there too."""
+    root = _stand_in_cards(tmp_path / "tree")
+    record = helpers.harness_record(
+        "basis", "c9", "a made-up prompt that shows no card", "{}", cards=["basis"],
+        retrievals={"column.stage_count": {"mode": "exact_only", "ids": ["k07"], "note": "after Fig. 8.8, note 3"}},
+        value={"duty": "41 kW"},
+    )
+    reader = helpers.harness_record("reader", "r1", "list every value printed on the made-up drawing", "{}",
+                                    value={"note": "see A Made-Up Handbook of Design (1999)"})
+    lines = _audit_cards(tmp_path, root, None, _line("z1", "comparison only", 41, "kW"), files={
+        "agents/basis_c9.json": json.dumps(record),
+        "agents/reader_r1.json": json.dumps(reader),
+    })
+    assert _block(lines, PROMPTS) == ["  handbook_cards.csv:locator of card_id k07: agents/basis_c9.json, outside the transcript: 1"]
+    assert _block(lines, APART) == ["  handbook_sources.csv:source of row 1: agents/reader_r1.json, outside the transcript: 1"]
+    assert not [line for line in lines if line.startswith("  z1: ")]  # a sheet's value is searched in the transcript alone
+    assert "hits: 2" in lines and _result(lines) == "result: HITS, listed above"
+
+
+def test_a_locator_in_an_errors_cause_or_in_the_vector_cache_takes_the_records_mark_and_does_not_count(tmp_path):
+    """Amendment 160, 160.2, item 3 (c), on amendment 150, 150.4, item 1 (a) and amendment 151,
+    151.1: a locator of the card files found in an error's cause (key error_cause of a line of
+    llm_calls.jsonl) or in the vector cache (agents/handbook_vectors.json) is a hit of that
+    record, as any hit there: it takes the record's mark, stands under the record's heading,
+    named by file, column and row, never by its text, and does not count, so the result is "no
+    hit that is not" and the two records' marks."""
+    root = _stand_in_cards(tmp_path / "tree")
+    try_line = {"call_id": "c1", "agent": "A3", "try": 1, "outcome": "llm_error", "error_class": "APIConnectionError",
+                "error_cause": {"class": "ConnectError", "text": "made-up refusal after Fig. 8.8, note 3"}}
+    cache = {"cards_sha256": "ab" * 32, "model": "made-up model", "text_form": "made-up form after Fig. 8.8, note 3"}
+    lines = _audit_cards(tmp_path, root, None, files={
+        "agents/llm_calls.jsonl": json.dumps(try_line) + "\n",
+        "agents/handbook_vectors.json": json.dumps(cache),
+    })
+    assert _block(lines, CAUSES) == [
+        "  handbook_cards.csv:locator of card_id k07: agents/llm_calls.jsonl, the errors' causes: 1 (in an error's cause)",
+    ]
+    assert _block(lines, VECTOR) == [
+        "  handbook_cards.csv:locator of card_id k07: agents/handbook_vectors.json, the vector cache: 1 (in the vector cache)",
+    ]
+    assert f"{PROMPTS}0" in lines and f"{CARDS}0" in lines and f"{APART}0" in lines and "hits: 0" in lines
+    assert "hits not also a value of the sheet and not printed on the drawing: 0" in lines
+    assert _result(lines) == "result: no hit that is not in an error's cause or in the vector cache"
+    assert "Fig. 8.8" not in "\n".join(lines)
+
+
+@pytest.mark.parametrize(
+    ("module", "why"),
+    [
+        (None, "sketch2sim/optim/agents/handbook.py is not in this tree"),
+        (
+            "BLOCK_HEADING = 'a'\nRELATED_HEADING = 'b'\nBLOCK_END = ' '.join(['made', 'up'])\n",
+            "BLOCK_END of sketch2sim/optim/agents/handbook.py: no literal string that is not empty at the module's top level",
+        ),
+        ("def made_up(:\n", "sketch2sim/optim/agents/handbook.py cannot be read (SyntaxError)"),
+    ],
+)
+def test_a_tree_without_the_tool_or_the_card_files_says_so_and_audits_as_before(tmp_path, module, why):
+    """The page, section 6, item 5: where the module is missing, or a line of a card block
+    cannot be read from its text, one line says so and no part is taken as a card block; a
+    card file that is missing or cannot be read is said so and skipped; the hits and the
+    result are those of an audit without the cards."""
+    root = _stand_in_cards(tmp_path / "tree", module, files={"handbook_heuristics.csv": b"\xff\xfe not a text of UTF-8\n"})
+    prompt = "\n".join(["the made-up cooler takes 41 kW", CARD_HEADING, "a made-up card: 41 kW", CARD_END])
+    lines = _audit_cards(tmp_path, root, prompt, _line("z1", "comparison only", 41, "kW"))
+    assert f"card blocks: not read ({why}), so no part is taken as a card block" in lines
+    assert "book titles and locators of the card files under sketch2sim/optim/agents/, searched as plain text: 0" in lines
+    for name in ("handbook_sources.csv", "handbook_cards.csv", "handbook_left_out.csv"):
+        assert f"  {name}: not in this tree, skipped" in lines
+    assert "  handbook_heuristics.csv: cannot be read (UnicodeDecodeError), skipped" in lines
+    assert _block(lines, PROMPTS) == ["  z1: agents/llm_calls.jsonl: 2"]
+    assert f"{CARDS}0" in lines and "hits: 1" in lines
+    assert _result(lines) == "result: HITS, listed above"

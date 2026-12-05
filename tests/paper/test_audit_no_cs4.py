@@ -650,6 +650,123 @@ def test_the_extract_of_verified_calls_is_an_agents_text(tree, tmp_path, capsys)
     assert not any(h["file"].endswith("verified_calls.csv") and h["line"] == 2 for h in result["string_hits"])
 
 
+# -- amendment 119: the handbook's card files and its new files -----------------------------------
+
+CARD_FILES = ("handbook_cards.csv", "handbook_sources.csv", "handbook_left_out.csv")
+CARD_HEADER = "card_id,unit_kind,topic,text,quantity,unit,low,high,typical,source,locator,marker\n"
+HANDBOOK_NEW_FILES = (
+    "sketch2sim/optim/agents/handbook.py",
+    "sketch2sim/optim/agents/handbook_cards.csv",
+    "sketch2sim/optim/agents/handbook_sources.csv",
+    "sketch2sim/optim/agents/handbook_left_out.csv",
+    "sketch2sim/optim/agents/instructions/basis_cards.md",
+    "sketch2sim/optim/agents/instructions/reviewer_cards.md",
+    "sketch2sim/optim/agents/instructions/a1_cards.md",
+    "sketch2sim/optim/spec_loop/instructions/builder_cards.md",
+    "tools/sprint/check_handbook_cards.py",
+)
+
+
+def test_the_three_card_files_are_agents_texts(tree, tmp_path, capsys):
+    """The page of amendment 119 (section 6, items 5 and 6a): the three card files are agents'
+    texts, so a token in any column of any of them is a hit of the string audit, named by file
+    and line, by which its card or row is found; a reason that names a token is a hit too, one
+    of the audit's own names included (an agent's text gets no own-name exception). A file of that name
+    outside ``sketch2sim`` is not read. Every row here is made up."""
+    assert set(CARD_FILES) <= set(ac.AGENT_TEXT_NAMES)
+    root, tokens = tree
+    folder = "sketch2sim/optim/agents"
+    _write(
+        root,
+        f"{folder}/handbook_cards.csv",
+        CARD_HEADER
+        + "XX-01,column,stage_count,A made-up general rule.,stages,-,1,2,1.5,Book A,Table 1 rule 1; p. 1,DEFAULT\n"
+        + "XX-02,column,feed_stage,A made-up rule that names Unobtainium.,stage,-,,,,Book A,Table 1 rule 2; p. 1,DEFAULT\n"
+        + 'XX-03,any,property_package,"A made-up rule, quoted.",ratio,-,,,12.34567,Book A,Table 1 rule 3; p. 2,DEFAULT\n',
+    )
+    _write(
+        root,
+        f"{folder}/handbook_sources.csv",
+        "source,locator_prefix,rules_in_the_book,cards,left_out,note\nBook A,Table 1,4,3,1,QX-901 made up\n",
+    )
+    _write(root, f"{folder}/handbook_left_out.csv", "source,locator,reason\nBook A,Table 1 rule 4; p. 2,zork7 made up\n")
+    _write(root, "tests/optim/fixtures/handbook_cards.csv", CARD_HEADER + "XX-09,any,review,zork7,,,,,,,,DEFAULT\n")
+    assert {f"{folder}/{name}" for name in CARD_FILES} <= set(ac.agent_texts(root))
+    result = _result(capsys, root, tokens, tmp_path)
+    strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
+    assert {
+        (f"{folder}/handbook_cards.csv", 3, LINE["species"], "agent text"),  # card XX-02
+        (f"{folder}/handbook_cards.csv", 4, LINE["number"], "agent text"),  # card XX-03
+        (f"{folder}/handbook_sources.csv", 2, LINE["QX-901"], "agent text"),
+        (f"{folder}/handbook_left_out.csv", 2, LINE["zork7"], "agent text"),
+    } <= strings
+    assert not any(h["file"] == f"{folder}/handbook_cards.csv" and h["line"] in (1, 2) for h in result["string_hits"])
+    assert not any(h["file"].startswith("tests/") for h in result["string_hits"])
+    # a reason that names one of the audit's own names: a hit, never "allowed: the audit's own
+    # name" (in a module the same name is allowed); the two reasons of amendment 121 that took
+    # the place of the two wordings that held the case name are no hit
+    _write(
+        root,
+        f"{folder}/handbook_left_out.csv",
+        "source,locator,reason\n"
+        "Book A,Table 1 rule 4; p. 2,a made-up reason that names no_cs4_audit.json\n"
+        "Book A,Table 1 rule 5; p. 2,stated for the process of the development bench\n"
+        "Book A,Table 1 rule 6; p. 3,hit of the audit of the bench names\n",
+    )
+    code, own = _own_result(root, tmp_path)
+    assert code == ac.EXIT_HITS
+    left_out = {
+        (h["line"], h["token"], h["place"]) for h in own["string_hits"] if h["file"] == f"{folder}/handbook_left_out.csv"
+    }
+    assert left_out == {(2, OWN_LINE, "agent text")}
+    assert not any(h["file"] == f"{folder}/handbook_left_out.csv" for h in own["allowed"])
+
+
+def test_the_handbook_module_reached_inside_a_function_is_a_new_file(tree, tmp_path, capsys):
+    """The new files of amendment 119 (the page's section 9, item 2) join ``NEW_FILES``. The tool
+    ``agents/handbook.py``, which a wired agent imports inside a function only (the page's
+    section 3, item 11), is reached by the walk, and a token in its comments and docstrings is a
+    hit, where an older module's is a mention. The card instruction files are agents' texts by
+    the globs. The checker ``tools/sprint/check_handbook_cards.py`` is no entry point and no
+    module imports it, so on this tree, which holds no audit of its own, the walk does not reach
+    it; in a real build the audit's own ``NEW_FILES`` names the checker's path, a whole
+    ``tools/....py`` string that the walk follows as a script, so the audit reads it there (first
+    in build 122d5cc). Every name here is made up."""
+    assert set(HANDBOOK_NEW_FILES) <= set(ac.NEW_FILES)
+    root, tokens = tree
+    _write(
+        root,
+        "sketch2sim/optim/agents/basis_agent.py",
+        "def cards_for(ctx):\n"
+        "    from sketch2sim.optim.agents import handbook  # only when the agent is on\n"
+        "    from sketch2sim.optim.agents import old_notes\n"
+        "    return handbook.K, old_notes.X\n",
+    )
+    _write(root, "sketch2sim/optim/agents/handbook.py", '"""A made-up tool whose docstring names QX-901."""\nK = 3  # a comment that names zork7\n')
+    _write(root, "sketch2sim/optim/agents/old_notes.py", '"""An older module whose docstring names QX-901."""\nX = 1  # a comment that names zork7\n')
+    _write(root, "sketch2sim/optim/agents/instructions/basis_cards.md", "# Cards\nA card may name Unobtainium.\n")
+    _write(root, "sketch2sim/optim/spec_loop/instructions/builder_cards.md", "# Cards\nzork7\n")
+    _write(root, "tools/sprint/check_handbook_cards.py", '"""A made-up checker whose docstring names zork7."""\n')
+    result = _result(capsys, root, tokens, tmp_path)
+    assert {"sketch2sim/optim/agents/handbook.py", "sketch2sim/optim/agents/old_notes.py"} <= set(result["modules"])
+    strings = {(h["file"], h["line"], h["token"], h["place"]) for h in result["string_hits"]}
+    assert {
+        ("sketch2sim/optim/agents/handbook.py", 1, LINE["QX-901"], "docstring"),
+        ("sketch2sim/optim/agents/handbook.py", 2, LINE["zork7"], "comment"),
+        ("sketch2sim/optim/agents/instructions/basis_cards.md", 2, LINE["species"], "agent text"),
+        ("sketch2sim/optim/spec_loop/instructions/builder_cards.md", 2, LINE["zork7"], "agent text"),
+    } <= strings
+    mentions = {(h["file"], h["line"], h["token"], h["place"]) for h in result["comment_mentions"]}
+    assert {
+        ("sketch2sim/optim/agents/old_notes.py", 1, LINE["QX-901"], "docstring"),
+        ("sketch2sim/optim/agents/old_notes.py", 2, LINE["zork7"], "comment"),
+    } <= mentions
+    assert not any(h["file"] == "sketch2sim/optim/agents/old_notes.py" for h in result["string_hits"])
+    assert "tools/sprint/check_handbook_cards.py" not in result["modules"]
+    for kind in ("string_hits", "comment_mentions"):
+        assert not any(h["file"] == "tools/sprint/check_handbook_cards.py" for h in result[kind])
+
+
 def _git(repo: Path, *args: str) -> str:
     """git in a made-up repository: a stand-in author, no signing, no change of line ends."""
     done = subprocess.run(

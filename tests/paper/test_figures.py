@@ -50,7 +50,7 @@ def test_every_figure_and_its_data_is_written(four_runs, tmp_path, capsys):
     # the CapEx bars: A3's choice on the run with the agents, the recommended id on the other
     bars = sorted(p.name for p in out.glob("capex_by_unit_*.svg"))
     assert len(bars) == 2 and all("cs_engine" in b for b in bars)
-    assert "no verified front and no --point" in printed  # the random runs
+    assert "no delivered epsilon-front and no --point" in printed  # the random runs (amendment 162, 162.3, item 5)
     manifest = json.loads((out / "figures_manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["inputs"]) == 4 and manifest["frame_sha256"]
     assert manifest["outputs"]["hv_curves.png"]
@@ -89,6 +89,18 @@ def test_capital_cost_is_labelled_as_a_study_estimate(four_runs, tmp_path):
         assert "plant cost" not in text.lower()
 
 
+def test_the_front_is_named_an_epsilon_front(four_runs, tmp_path):
+    """Amendment 157, 157.4, item 5 (``STRUCTURE.md``, 4.10): the delivered set is an
+    epsilon-front, and the front's title and legend say so."""
+    runs, folders = four_runs
+    out = tmp_path / "figures"
+    assert fg.main([str(folders[0]), "--out", str(out), "--formats", "svg"]) == 0
+    text = (out / "front_cs_engine_1.svg").read_text(encoding="utf-8")
+    n = lr.load_run(folders[0]).facts["front_points"]
+    assert f"Epsilon-front of cs_engine_1: {n} points" in text and "epsilon-front (F1)" in text
+    assert "verified front" not in text.lower()
+
+
 def test_the_capex_bars_add_up_to_the_points_capex_and_mark_flagged_units(four_runs, tmp_path):
     runs, folders = four_runs
     t = lr.load_run(folders[0])
@@ -116,7 +128,9 @@ def test_the_agent_table_counts_calls_tries_and_fallbacks(four_runs, tmp_path):
     assert rows["A4"]["fallbacks"] == "1" and rows["A4"]["calls"] == "2"
     assert rows["A1"]["acted_from_model"] == "model"
     md = (out / "agent_calls.md").read_text(encoding="utf-8")
-    assert "| cs_engine_1 | model at the crash | 1 | 0 | 0 |" in md
+    # amendment 155, 155.3, item 4: A4's ends not from the model at other crashes in a column of their own
+    assert "| run | A4 at the crash trigger | A4 not from the model at other crashes | A4 fallbacks at other kinds of " in md
+    assert "| cs_engine_1 | model at the crash | 0 | 1 | 0 | 0 |" in md
 
 
 def test_runs_in_different_frames_are_refused(tmp_path, capsys):
@@ -177,3 +191,17 @@ def test_a_recorded_frame_whose_file_is_lost_is_still_checked_against_frame(tmp_
     s.write_frame(other, {"capex_MUSD": 9.0, "opex_MUSD_y": 9.0, "co2e_kg_t": 9.0})
     assert fg.main([str(a), "--out", str(tmp_path / "f3"), "--frame", str(other)]) == 2
     assert "cannot share this figure" in capsys.readouterr().err
+
+
+def test_a_front_file_that_the_run_does_not_vouch_for_draws_no_front(tmp_path, capsys):
+    """Amendment 165, 165.6, item 2: no front figure from a ``pareto_front.json`` that the
+    summary does not vouch for; one line says that it stands in the folder and why."""
+    folder = s.without_delivery(s.write_run(tmp_path, "cs_engine_9"))
+    out = tmp_path / "figures"
+    assert fg.main([str(folder), "--out", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "no point of a delivered epsilon-front; no front views" in printed
+    shown = [line for line in printed.splitlines() if "stands in the folder" in line]
+    assert len(shown) == 1 and "pareto_front.json stands in the folder and is not read, shown or counted" in shown[0]
+    assert not list(out.glob("front_*"))
+

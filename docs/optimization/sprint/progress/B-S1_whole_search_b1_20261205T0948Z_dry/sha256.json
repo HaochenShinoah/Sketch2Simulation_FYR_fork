@@ -1,0 +1,25 @@
+{
+ "run": "new_whole_search_b1_20261205T0948Z",
+ "copies": [
+  {
+   "path": "new_whole_search_b1_20261205T0948Z_logs/checks.txt",
+   "bytes": 8506,
+   "sha256": "91e45994c6f36da2a5045dc28f9bbb8ffe4608de326a99d3ea7565533f652bfc"
+  },
+  {
+   "path": "new_whole_search_b1_20261205T0948Z_logs/dryrun.txt",
+   "bytes": 2962,
+   "sha256": "21852189c1035319e4aecd90a33b441c522f6cfabc78e5751f1efd78d4afdd67"
+  },
+  {
+   "path": "new_whole_search_b1_20261205T0948Z_logs/line.json",
+   "bytes": 2581,
+   "sha256": "126699f1b083069a5bdc8bba342ba8f46e0a99b23638639c6bae591e12d85642"
+  },
+  {
+   "path": "new_whole_search_b1_20261205T0948Z/agents/a1_outcome.json",
+   "bytes": 3129,
+   "sha256": "ae6761337f27ee2a345400ace66e25ede3b57bd3192e5b69c4da657644637c22"
+  }
+ ]
+}

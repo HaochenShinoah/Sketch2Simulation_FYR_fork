@@ -33,15 +33,18 @@ What it does:
    ``run_manifest.json`` of a search run; the ``chain`` block of ``base/handover.json``) is
    listed with its key, and one at or under a bench path is an import hit.
 2. The string audit. Every token of the token list is searched in each line of the code of
-   every module reached and of every text an agent reads (``agents/instructions/*.md``,
+   every module reached, of every text an agent reads (``agents/instructions/*.md``,
    ``spec_loop/instructions/*.md``, ``defaults.csv``, ``step_defaults.csv``,
-   ``handbook_heuristics.csv``, ``verified_calls.csv``); in the value of every string of
+   ``handbook_heuristics.csv``, ``verified_calls.csv``) and of the handbook's three card
+   files (``handbook_cards.csv``, ``handbook_sources.csv``, ``handbook_left_out.csv``;
+   amendment 119), which the audit reads as agents' texts; in the value of every string of
    code (so an escaped ``\\`` or two strings written side by side hide nothing); and in
    every path or text that
    code joins from parts (``a / "b"``, ``Path("a", "b")``, ``os.path.join``, ``joinpath``,
    ``"/".join([...])``, ``"a" + "b"``; a part that is not a written string reads ``*``). A
    token in code (a string of code included: system prompts and schema texts stand there)
-   or in an agent's text is a hit. In a new file of STRUCTURE.md section 2 a token in a
+   or in an agent's text is a hit. In a new file of STRUCTURE.md section 2 (and in a file of
+   the handbook work that amendment 119 names until that section does) a token in a
    comment or a docstring is a hit too; in an older module it is a ``comment_mention``. A
    string that stands alone as a statement (a docstring, also after an assignment) counts
    as a docstring; a comment that names a token hides no hit of the code on its line. The
@@ -164,8 +167,22 @@ NEW_FILES: tuple[str, ...] = (
     "sketch2sim/optim/web_wrapper.py",
     "tools/paper/audit_no_cs4.py",
     "tools/paper/audit_open_book.py",
+    # the handbook work: named by amendment 119 (the page briefs/HANDBOOK_RAG_2026-12-04.md,
+    # section 9, item 2) until STRUCTURE.md section 2 names them
+    "sketch2sim/optim/agents/handbook.py",
+    "sketch2sim/optim/agents/handbook_cards.csv",
+    "sketch2sim/optim/agents/handbook_sources.csv",
+    "sketch2sim/optim/agents/handbook_left_out.csv",
+    "sketch2sim/optim/agents/instructions/basis_cards.md",
+    "sketch2sim/optim/agents/instructions/reviewer_cards.md",
+    "sketch2sim/optim/agents/instructions/a1_cards.md",
+    "sketch2sim/optim/spec_loop/instructions/builder_cards.md",
+    "tools/sprint/check_handbook_cards.py",
 )
-"""The new files of STRUCTURE.md section 2: a token in their comments and docstrings is a hit."""
+"""The new files of STRUCTURE.md section 2 (and, until that section names them, the files of the
+handbook work that amendment 119 names): a token in their comments and docstrings is a hit. A
+text that is no module (a card file, a card instruction file) is an agent's text, where every
+token is a hit already; a module is read only when the walk reaches it."""
 AGENT_TEXT_GLOBS: tuple[str, ...] = (
     "sketch2sim/optim/agents/instructions/*.md",
     "sketch2sim/optim/spec_loop/instructions/*.md",
@@ -175,6 +192,10 @@ AGENT_TEXT_NAMES: tuple[str, ...] = (
     "step_defaults.csv",
     "handbook_heuristics.csv",
     "verified_calls.csv",  # B-S1's extract of verified calls (the advising session, 3 Dec)
+    # the handbook's three card files (amendment 119; the page's section 6, items 5 and 6a)
+    "handbook_cards.csv",
+    "handbook_sources.csv",
+    "handbook_left_out.csv",
 )
 RECORD_FILES: tuple[str, ...] = ("run_case_command.json", "run_manifest.json", "base/handover.json")
 """The run's records whose path-like strings are checked (``--run-folder``): the chain's
@@ -215,11 +236,13 @@ METHOD = (
     "base/handover.json) listed with its key and checked against the bench path tokens. "
     "string audit: every token, by kind (name, path, hash-only and species: case-insensitive "
     "at boundaries; number: equal at the smaller count of significant digits, at least 4), "
-    "in each line of the source of every reached module and of the agents' texts, in the "
+    "in each line of the source of every reached module, of the agents' texts and of the "
+    "handbook's three card files (read as agents' texts, amendment 119), in the "
     "value of every string of code, and in every path or text that code joins from parts "
     "(a / 'b', Path(...), os.path.join, joinpath, '/'.join, +); a comment or docstring hit "
     "(a string standing alone as a statement is a docstring) in an older module is a "
-    "comment_mention, in a new file of STRUCTURE.md section 2 a hit; a hash-only name is "
+    "comment_mention, in a new file of STRUCTURE.md section 2 (or of the handbook work that "
+    "amendment 119 names) a hit; a hash-only name is "
     "allowed only as a string of code that is exactly that name, and a token inside it "
     "counts once with it; a token inside one of the audit's own names (audit_no_cs4, "
     "no_cs4_tokens, no_cs4_audit, the format id; case-insensitive, no letter or digit beside "

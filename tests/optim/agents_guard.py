@@ -2,8 +2,10 @@
 
 ``no_live_llm`` replaces ``llm.complete``, ``llm.chat`` and ``llm.get_client`` with a
 function that raises ``AssertionError("live LLM call in a test")``, sets
-``OPENAI_API_KEY`` to a dummy and removes the live flag ``S2S_OPTIM_LIVE_LLM``. Every
-agent test module imports it and marks itself::
+``OPENAI_API_KEY`` to a dummy and removes the live flag ``S2S_OPTIM_LIVE_LLM``. It also
+replaces the harness's sleep with one that refuses a real wait (A1, A2 and A3 wait 120 s and
+240 s after a connection error; a test of the waits replaces the sleep again with a fake
+clock). Every agent test module imports it and marks itself::
 
     from tests.optim.agents_guard import no_live_llm  # noqa: F401
     pytestmark = pytest.mark.usefixtures("no_live_llm")
@@ -23,6 +25,7 @@ from typing import Any
 import pytest
 
 from sketch2sim import llm
+from sketch2sim.optim.agents import _harness
 
 DUMMY_KEY = "sk-test-offline-agents"
 
@@ -31,11 +34,16 @@ def refuse_live_llm(*args: Any, **kwargs: Any) -> Any:
     raise AssertionError("live LLM call in a test")
 
 
+def refuse_real_wait(seconds: float) -> None:
+    raise AssertionError(f"a real wait of {seconds:g} s in a test: replace _harness._sleep")
+
+
 @pytest.fixture
 def no_live_llm(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(llm, "complete", refuse_live_llm)
     monkeypatch.setattr(llm, "chat", refuse_live_llm)
     monkeypatch.setattr(llm, "get_client", refuse_live_llm)
+    monkeypatch.setattr(_harness, "_sleep", refuse_real_wait)
     monkeypatch.setenv("OPENAI_API_KEY", DUMMY_KEY)
     monkeypatch.delenv("S2S_OPTIM_LIVE_LLM", raising=False)
     yield

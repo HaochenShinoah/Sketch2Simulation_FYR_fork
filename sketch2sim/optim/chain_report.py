@@ -1525,6 +1525,41 @@ def _verification_section(v, delivery, record):
         ),
         {},
     )
+    # The front counts of the launcher's summary (STRUCTURE.md 4.10; amendment 177, 177.1,
+    # item 3): printed, never checked, so a failed count is named and stops nothing.
+    try:
+        from sketch2sim.optim.paper_log import front_counts
+
+        counts = front_counts(
+            delivery.points, v.rows, v.dispositions, v.epsilon, v.base_case_id
+        )
+        counted = (
+            "Front counts (the fields of front.counts). Delivered points: "
+            + _cell(len(delivery.points))
+            + ". Outside ε, second solve against search: "
+            + _cell(counts["outside_epsilon_points"])
+            + " in any reported metric, "
+            + _cell(counts["outside_epsilon_objective_points"])
+            + " in an objective, "
+            + _cell(counts["within_epsilon_unknown_points"])
+            + " unknown. Not plainly dominated by another delivered point: "
+            + _cell(counts["strict_front_points"])
+            + ". Distinct designs: "
+            + _cell(counts["distinct_designs"])
+            + ". Subjects that F1 solved again: "
+            + _cell(counts["resolved_subjects"])
+            + ", of which not delivered: "
+            + _cell(counts["resolved_not_delivered"])
+            + " ("
+            + _cell(counts["not_delivered_by_disposition"])
+            + ")."
+        )
+    except Exception as error:  # noqa: BLE001 - a count never stops the report
+        counted = (
+            "Front counts (the fields of front.counts): not computed ("
+            + _cell(f"{type(error).__name__}: {error}")
+            + ")."
+        )
     return _section(
         "Verification and outcomes",
         "Search identity. "
@@ -1581,6 +1616,7 @@ def _verification_section(v, delivery, record):
             summary,
             "No verified case was delivered.",
         ),
+        counted,
         "Changed front membership. " + _cell(v.membership_changed) + ".",
         _table(
             ["Search subject", "F1 disposition"],

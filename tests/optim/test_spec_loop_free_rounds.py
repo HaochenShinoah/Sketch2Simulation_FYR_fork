@@ -293,7 +293,7 @@ def test_a_write_goes_through_the_door_and_the_estimate_cites_its_call(tmp_path)
     prompt = harness.made[0]["prompt"]
     assert (
         prompt["part"] == "heater"
-        and prompt["calls_left"] == 40
+        and prompt["calls_left"] == fr.CALL_LIMIT
         and prompt["checkpoints"] == ["d0"]
     )
 
@@ -562,7 +562,11 @@ def test_with_the_agents_off_the_fixed_menu_runs(tmp_path):
 
 
 def test_the_call_limit_ends_the_build_unsolved(tmp_path):
-    world = _make(tmp_path, agent=Harness([]), calls=[f"reader-{n}" for n in range(40)])
+    world = _make(
+        tmp_path,
+        agent=Harness([]),
+        calls=[f"reader-{n}" for n in range(fr.CALL_LIMIT)],
+    )
     result = world.engine.run([_hot_part(world)])
     assert not result.solved and result.stop_reason.startswith("call limit")
 
@@ -888,6 +892,37 @@ def test_a_cap_raised_on_every_column_does_not_pass_round_0(tmp_path):
         ("stop", False),
     ]
     assert world.objects["C-1 Column"].MaximumIterations == 10000
+
+
+def test_the_fixed_menus_cap_write_is_the_parts_last_action_not_its_result(tmp_path):
+    """Amendment 88, 88.3 (b): in a part with no raise of its own, the fixed menu's cap
+    write keeps the part's last result (``last``) but is its last action (``acted``), so
+    a test that needs its own call last can tell the two apart; the part's own action,
+    again after the reset, is both."""
+    world = _make(tmp_path, agent=None)
+    record = {"step": "made up", "met": True}
+    seen = []
+
+    def passed(last):
+        seen.append((last is record, world.engine.acted is last, world.engine.acted))
+        return False, {}
+
+    result = world.engine.run([fr.Part("round0", lambda: record, passed)])
+    assert not result.solved
+    # the action, the reset and the action again, the cap write
+    assert [s[:2] for s in seen] == [(True, True), (True, True), (True, False)]
+    assert seen[-1][2] is not None and seen[-1][2] is not record
+    assert world.objects["C-1 Column"].MaximumIterations == 10000
+
+
+def test_the_builders_reset_bullet_says_that_the_answer_names_the_checkpoint():
+    """Amendment 88, 88.3 (c): the bullet of ``reset`` in ``builder.md`` says that the
+    answer names the checkpoint in ``checkpoint``, and that an answer that names none,
+    or another one, is refused."""
+    text = fr.INSTRUCTIONS.read_text(encoding="utf-8")
+    [bullet] = [line for line in text.splitlines() if line.startswith("- `reset`:")]
+    assert "your answer names it in `checkpoint`" in bullet
+    assert "an answer that names no checkpoint, or another one, is refused" in bullet
 
 
 def test_a_step_gives_its_own_error_and_sees_who_calls_it(tmp_path):
@@ -1772,3 +1807,53 @@ def test_a_free_round_composition_follows_the_case_order_and_its_answer(tmp_path
     world.engine.slots = fr.Slots(by_id)
     world.engine.ask("heater", {"outlet_temperature_set": False}, {"solved": False})
     assert "composition_values_order" not in harness.made[-1]["prompt"]
+
+
+# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ---------------------------
+
+
+def test_each_write_and_step_call_enters_the_stages_loop_deadline(
+    tmp_path, monkeypatch
+):
+    """Amendment 87, 87.3: the engine enters the stage's ``loop_deadline`` around the
+    builder's write, a ``set_cap`` (with its object and new cap), a call of a step and
+    the fixed menu's raise of the columns' caps, with what is done and the part, and
+    leaves it after; never around R-S1's close (step ``recycle``), which raises the
+    door's deadline for its own cap; and nothing where the stage gives none."""
+    world = _make(tmp_path)
+    engine, entered, written = world.engine, [], []
+
+    @contextmanager
+    def loop_deadline(what, part, cap=None):
+        entered.append((what, part, cap))
+        yield
+        entered.append(("left", what))
+
+    def write(items, **labels):
+        written.append(labels.get("by"))
+        return SimpleNamespace(lines=[], failed=[], refused=[], passed=True)
+
+    monkeypatch.setattr(engine.door, "write", write)
+    engine.apply(_answer("write", items=[]), "heater", None)  # the loop_deadline: none
+    assert entered == [] and written == ["builder"]
+    engine.loop_deadline = loop_deadline
+    engine.apply(_answer("write", items=[]), "heater", "builder-1")
+    engine.apply(
+        _answer("set_cap", object="C-1 Column", value=2000), "heater", "builder-2"
+    )
+    engine.call_step("column", {"start_pair": "a"}, "heater", by="rule", call_id=None)
+    engine.call_step(
+        "recycle", {}, "heater", by="rule", call_id=None, fn=lambda p: ({}, True)
+    )
+    engine.fixed(fr.Part("heater", None, lambda last: (False, {})), 1)
+    assert entered == [
+        ("write", "heater", None),
+        ("left", "write"),
+        ("set_cap", "heater", ("C-1 Column", 2000)),
+        ("left", "set_cap"),
+        ("column", "heater", None),
+        ("left", "column"),
+        ("write", "heater", None),  # the fixed menu's raise of the column's cap
+        ("left", "write"),
+    ]
+    assert written == ["builder", "builder", "builder", "fallback"]

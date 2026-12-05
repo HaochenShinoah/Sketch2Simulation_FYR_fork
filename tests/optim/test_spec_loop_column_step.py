@@ -5,6 +5,7 @@ is made up. No HYSYS, no model call."""
 from __future__ import annotations
 
 import json
+import math
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -484,6 +485,62 @@ def test_a_column_that_cannot_be_read_is_unread():
     )
 
 
+class _UnreadGoalSpec(_PuritySpec):
+    """A purity specification whose goal's read raises (made up: as ``GoalValue.get``
+    does while the specification is empty or the column unsolved)."""
+
+    @property
+    def GoalValue(self):  # noqa: N802 - the COM name
+        raise RuntimeError("a made-up E_FAIL on the goal's read")
+
+    @GoalValue.setter
+    def GoalValue(self, value):  # noqa: N802 - the COM name
+        self.__dict__["goal"] = value
+
+
+class _UnreadConvergence(_RampColumn):
+    """The ramp's column whose convergence read raises (made up), its other reads
+    standing."""
+
+    @property
+    def CfsConverged(self):  # noqa: N802 - the COM name
+        raise RuntimeError("a made-up E_FAIL on the convergence read")
+
+    @CfsConverged.setter
+    def CfsConverged(self, value):  # noqa: N802 - the COM name
+        self.__dict__["converged"] = value
+
+
+def test_a_read_that_fails_inside_the_column_state_is_unknown_and_the_rest_stands():
+    """114.2, item 3 (a test gap): a read that fails inside ``column_state``, where the
+    column itself is reached (the test above has the column unreachable). On the final
+    pair, a purity goal whose read raises reads as unknown (None), and so does whether
+    it is the sheet's, never as a goal that differs from it; a convergence read that
+    raises reads as unknown (None) with its error under ``read_errors``; the active pair
+    is named in both."""
+    column, lookup, case, door, events, out = _ramped()
+    _final(door, lookup, case)
+    before = cs.column_state(lookup, case, purity=0.99)
+    assert (
+        before["final_pair_active"] is True and before["purity_goal_is_sheet"] is True
+    )
+    spec = column.specs["A Purity"]
+    spec.__dict__["goal"] = spec.__dict__.pop("GoalValue")
+    spec.__class__ = _UnreadGoalSpec
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["purity_goal"] is None and state["purity_goal_is_sheet"] is None
+    assert state["converged"] is True and "read_errors" not in state
+    assert state["active_pair"] == before["active_pair"]
+    assert state["final_pair_active"] is True
+    column.__class__ = _UnreadConvergence
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["converged"] is None
+    assert "made-up E_FAIL" in state["read_errors"]["CfsConverged"]
+    assert state["degrees_of_freedom"] == before["degrees_of_freedom"]
+    assert state["active_pair"] == before["active_pair"]
+    assert state["final_pair_active"] is True
+
+
 def test_the_step_keeps_each_goals_own_origin():
     """The condenser temperature keeps its answer's origin; a start goal its rule's ref."""
     column, lookup, case, door, events, out = _setup()
@@ -919,11 +976,13 @@ def test_the_final_half_switches_at_the_purity_read_then_steps_to_the_sheets():
 
 
 def test_a_step_that_does_not_converge_stops_the_half_on_its_last_converged_state():
-    """Where a step does not converge (here the column reaches no purity above 0.975),
-    the half writes the last converged goal back, runs once more and stops as
+    """Where a step does not converge (here the column reaches no purity above 0.975)
+    and no halving is left (the row ``COLUMN-PURITY-HALVINGS`` at 0 here), the half
+    writes the last converged goal back, runs once more and stops as
     ``purity_ramp_stopped``, its words saying how far it got: the column stands
     converged on the final pair short of the sheet's purity, so its pass test fails."""
     column, lookup, case, door, events, out = _ramped(reach=0.975)
+    _no_halving(door)
     record = _final(door, lookup, case)
     g = cs.ramp_goals(0.9, 0.99, 4)
     assert record["ok"] is False
@@ -957,10 +1016,11 @@ def test_a_step_that_does_not_converge_stops_the_half_on_its_last_converged_stat
 def test_with_one_step_the_step_after_the_switch_is_the_sheets_purity():
     """With the row at 1 the switch at the purity read is followed by one step, to the
     sheet's purity; where that step does not converge, the column is set back on the
-    purity read."""
+    purity read (no halving left: the row ``COLUMN-PURITY-HALVINGS`` at 0 here)."""
     column, lookup, case, door, events, out = _ramped()
     row = door.defaults[tpl.PURITY_STEPS]
     door.defaults[tpl.PURITY_STEPS] = replace(row, value=1.0)
+    _no_halving(door)
     record = _final(door, lookup, case)
     assert record["error"]["code"] == cs.RAMP_STOPPED
     assert "0 of 1 steps" in record["error"]["problems"][0]
@@ -1169,6 +1229,28 @@ def test_the_ramp_stops_before_a_step_that_the_time_left_does_not_hold():
     assert "case_changed" not in record["error"]  # converged on the switch (85.3, (r1))
 
 
+def test_the_ramps_clock_counts_the_doors_own_deadline_while_it_is_raised():
+    """The review of 87.3, must-fix 1: while the stage raises the door's release
+    deadline (a Recycle iterates: ``stage.LoopDeadline`` keeps the door's own in
+    ``own_release_deadline_s``), each ramp step's clock check counts the door's own
+    deadline and ``RUN_S``, as the round's clock checks do: a ramp whose time left holds
+    each step at those deadlines runs to the sheet's purity, though no step would hold
+    at the raised one."""
+    column, lookup, case, door, events, out = _ramped()
+    own = door.release_deadline_s
+    need = 2 * (own + door.read_back_s + cs.RUN_S)
+    door.own_release_deadline_s = own
+    door.release_deadline_s = door.loop_deadline_s = 10 * own
+    try:
+        record = _final(door, lookup, case, time_left=lambda: need)
+    finally:
+        door.release_deadline_s, door.loop_deadline_s = own, None
+        door.own_release_deadline_s = None
+    ramp = record["result"]["ramp"]
+    assert record["ok"] is True and "out_of_time" not in ramp, ramp
+    assert need < 2 * (10 * own + door.read_back_s + 10 * own)
+
+
 def test_a_call_of_the_builder_ramps_under_its_own_call():
     """A call of the builder (half ``both``, the step in one call): the start pair,
     then the switch and the ramp; every write of the ramp names the builder's call, and
@@ -1243,13 +1325,27 @@ def test_a_purity_read_outside_0_to_1_starts_the_ramp_from_the_stream(value):
     why = f"the purity read {value!r}, no fraction inside (0, 1]"
     assert cs.read_purity(lookup, case) == (None, why)
     ramp = cs.plan_ramp(
-        lookup, case, {"converged": True}, 0.99, 4, fraction=lambda: 0.9
+        lookup,
+        case,
+        {"converged": True},
+        0.99,
+        4,
+        final=PARAMS["final_pair"],
+        fraction=lambda: 0.9,
     )
     assert (ramp["from_source"], ramp["from"], ramp["read"]) == ("stream", 0.9, None)
     assert ramp["read_why"] == why and ramp["goals"] == cs.ramp_goals(0.9, 0.99, 4)
     for fraction in (None, lambda: None, lambda: 1.5):
         with pytest.raises(LoopStop) as stop:
-            cs.plan_ramp(lookup, case, {"converged": True}, 0.99, 4, fraction=fraction)
+            cs.plan_ramp(
+                lookup,
+                case,
+                {"converged": True},
+                0.99,
+                4,
+                final=PARAMS["final_pair"],
+                fraction=fraction,
+            )
         assert stop.value.code == cs.RAMP_NO_START and why in str(stop.value)
 
 
@@ -1263,7 +1359,13 @@ def test_the_ramp_starts_from_the_read_only_where_the_stream_agrees_or_is_unknow
 
     def plan(fraction=None):
         return cs.plan_ramp(
-            lookup, case, {"converged": True}, 0.99, 4, fraction=fraction
+            lookup,
+            case,
+            {"converged": True},
+            0.99,
+            4,
+            final=PARAMS["final_pair"],
+            fraction=fraction,
         )
 
     agree = plan(lambda: 0.9 + 1e-12)
@@ -1429,3 +1531,706 @@ def test_the_builders_instructions_name_the_ramps_stop_and_its_result():
         encoding="utf-8"
     )
     assert f"`{cs.RAMP_STOPPED}`" in text and "`ramp`" in text
+
+
+# -- the halved step (amendment 89, 89.3, item 3) ----------------------------------
+
+
+def _no_halving(door):
+    """The row ``COLUMN-PURITY-HALVINGS`` at 0: a step that does not converge stops the
+    ramp at once, as before the halved step."""
+    row = door.defaults[tpl.PURITY_HALVINGS]
+    door.defaults[tpl.PURITY_HALVINGS] = replace(row, value=0.0)
+
+
+def _between(a, b, t):
+    """The purity at the share ``t`` of the way from ``a`` to ``b`` in the ramp's
+    measure (the logarithm of the impurity)."""
+    to_x, to_p = cs.ramp_measure(a, b)
+    return to_p(to_x(a) + t * (to_x(b) - to_x(a)))
+
+
+def test_the_halvings_are_a_row_of_the_defaults_that_the_fill_does_not_see():
+    """89.3, item 3: how many times the ramp may halve its step comes from a row of
+    ``defaults.csv`` (an operational limit until the bench's need is measured); it sets
+    the run, so the fill's prompt does not show it (``RUN_ROWS``). A value that is not a
+    whole number of at least 0, or no row, is refused."""
+    rows = tpl.load_defaults()
+    row = rows[tpl.PURITY_HALVINGS]
+    assert (row.label, row.value, row.unit, row.rule) == (
+        "DEFAULT",
+        3.0,
+        "halvings",
+        "value",
+    )
+    assert row.source == "operational limit" and tpl.purity_halvings(rows) == 3
+    assert "89.3, item 3" in row.note and tpl.PURITY_HALVINGS in tpl.RUN_ROWS
+    assert (
+        tpl.purity_halvings({**rows, tpl.PURITY_HALVINGS: replace(row, value=0.0)}) == 0
+    )
+    for value in (-1.0, 2.5, None):
+        bad = {**rows, tpl.PURITY_HALVINGS: replace(row, value=value)}
+        with pytest.raises(ValueError, match="whole number of at least 0"):
+            tpl.purity_halvings(bad)
+    with pytest.raises(ValueError, match="no row"):
+        tpl.purity_halvings({k: v for k, v in rows.items() if k != tpl.PURITY_HALVINGS})
+
+
+def test_the_ramps_measure_is_the_logarithm_of_the_impurity():
+    to_x, to_p = cs.ramp_measure(0.9, 0.99)
+    assert to_x(0.9) == pytest.approx(math.log(0.1))
+    assert to_p(to_x(0.95)) == pytest.approx(0.95)
+    # halfway in it is the geometric mean of the impurities
+    assert _between(0.9, 0.99, 0.5) == pytest.approx(1.0 - math.sqrt(0.1 * 0.01))
+    # an impurity outside (0, 1): the purity itself
+    to_x, to_p = cs.ramp_measure(0.0, 1.0)
+    assert (to_x(0.25), to_p(0.75)) == (0.25, 0.75)
+
+
+def test_a_halved_step_that_converges_lets_the_ramp_go_on_to_the_sheets_purity():
+    """89.3, item 3: with one planned step (the row ``COLUMN-PURITY-STEPS`` at 1) the
+    step from the purity read to the sheet's does not converge on a column that moves
+    its impurity by at most a factor 2 a run; the column is set back and the step tried
+    again at half its size, which does not converge either, then at a quarter, which
+    does; the ramp goes on in quarters to the sheet's purity, the last on the sheet's
+    goal under the sheet's reference, and the call passes. ``halved`` lists the two
+    halvings, ``done`` the four steps that converged."""
+    column, lookup, case, door, events, out = _ramped()
+    row = door.defaults[tpl.PURITY_STEPS]
+    door.defaults[tpl.PURITY_STEPS] = replace(row, value=1.0)
+    first = len(_lines(out))
+    record = _final(door, lookup, case)
+    assert record["error"] is None and record["ok"] is True
+    half, quarters = (
+        _between(0.9, 0.99, 0.5),
+        [_between(0.9, 0.99, t) for t in (0.25, 0.5, 0.75)],
+    )
+    assert column.goals_run == pytest.approx(
+        [0.9, 0.99, 0.9, half, 0.9, *quarters, 0.99]
+    )
+    assert column.purity == 0.99
+    ramp = record["result"]["ramp"]
+    assert ramp["halvings"] == 3 and len(ramp["halved"]) == 2
+    assert ramp["halved"][0] == {"failed_at": 0.99, "step": 0.5}
+    assert ramp["halved"][1]["failed_at"] == pytest.approx(half)
+    assert ramp["halved"][1]["step"] == 0.25
+    assert (ramp["done"], ramp["position"], ramp["reached"]) == (4, 1.0, 0.99)
+    assert not {"failed_at", "out_of_time", "left_on"} & set(ramp)
+    writes = _purity_writes(out, first)
+    assert [w[2] for w in writes] == [
+        f"{cs.RAMP_REF}: the purity read before the switch",
+        "product.purity",
+        f"{cs.RAMP_REF}: the purity read before the switch",
+        f"{cs.RAMP_REF}: step 0.5 of 1",
+        f"{cs.RAMP_REF}: the purity read before the switch",
+        f"{cs.RAMP_REF}: step 0.25 of 1",
+        f"{cs.RAMP_REF}: step 0.5 of 1",
+        f"{cs.RAMP_REF}: step 0.75 of 1",
+        "product.purity",
+    ]
+    assert record["result"]["purity_goal_is_sheet"] is True
+    assert pass_column(record["result"])[0] is True
+
+
+class _LinearColumn(_RampColumn):
+    """The ramp's column that moves its purity by at most ``move`` a run (made up), in
+    the purity itself, for a ramp on the linear measure; otherwise as its parent."""
+
+    def __init__(self, names, *, move, **kwargs):
+        super().__init__(names, **kwargs)
+        self.move = move
+
+    def Run(self):  # noqa: N802 - the COM name
+        self.runs += 1
+        active = [n for n, s in self.specs.items() if s.IsActive]
+        self.DegreesOfFreedom = 3 - len(active)
+        ok = len(active) == 3
+        spec = self.specs["A Purity"]
+        if ok and spec.IsActive:
+            goal = spec.GoalValue
+            self.goals_run.append(goal)
+            ok = (
+                goal is not None
+                and self.purity is not None
+                and abs(goal - self.purity) <= self.move
+            )
+            if ok:
+                self.purity = goal
+        elif ok:
+            self.purity = self.start_purity
+        self.CfsConverged = ok
+
+
+def test_a_halved_step_on_the_linear_measure_is_half_a_step_in_the_purity():
+    """114.2, item 3 (a test gap), and 89.3, item 3, on the ramp's other measure: where
+    the purity read before the switch has no impurity (made up: 1.0), the ramp's measure
+    is the purity itself (``ramp_measure``), so a halved step is half the step in the
+    purity. With one planned step from 1.0 to the sheet's 0.99, on a column that moves
+    its purity by at most 0.004 a run (made up), the step and its half do not converge,
+    the quarter does, and the ramp goes on in quarters of the purity to the sheet's
+    goal; ``halved`` lists the two halvings."""
+    made = _setup(make=lambda names: _LinearColumn(names, move=0.004, start_purity=1.0))
+    column, lookup, case, door, events, out = made
+    start = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    assert start["ok"] is True and column.purity == 1.0
+    assert cs.ramp_measure(1.0, 0.99)[0](0.995) == 0.995  # the purity itself
+    row = door.defaults[tpl.PURITY_STEPS]
+    door.defaults[tpl.PURITY_STEPS] = replace(row, value=1.0)
+    record = _final(door, lookup, case)
+    assert record["error"] is None and record["ok"] is True
+    half, quarters = 1.0 - 0.01 / 2, [1.0 - 0.01 * t for t in (0.25, 0.5, 0.75)]
+    assert column.goals_run == pytest.approx(
+        [1.0, 0.99, 1.0, half, 1.0, *quarters, 0.99]
+    )
+    assert column.purity == 0.99
+    ramp = record["result"]["ramp"]
+    assert ramp["from"] == 1.0 and len(ramp["halved"]) == 2
+    assert ramp["halved"][0] == {"failed_at": 0.99, "step": 0.5}
+    assert ramp["halved"][1]["failed_at"] == pytest.approx(half)
+    assert ramp["halved"][1]["step"] == 0.25
+    assert (ramp["done"], ramp["position"], ramp["reached"]) == (4, 1.0, 0.99)
+    assert record["result"]["purity_goal_is_sheet"] is True
+
+
+def test_the_ramp_stops_only_where_a_step_of_the_last_halved_size_fails():
+    """89.3, item 3: where the column reaches no purity above 0.975 (made up), the ramp
+    halves its step three times (the row's default), each after the column is set back
+    on the last converged goal and run; it stops as ``purity_ramp_stopped`` only where a
+    step of the last halved size does not converge, set back on the last converged
+    goal, its words naming the halvings and how far it got."""
+    column, lookup, case, door, events, out = _ramped(reach=0.975)
+    record = _final(door, lookup, case)
+    g = cs.ramp_goals(0.9, 0.99, 4)
+    assert record["ok"] is False and record["error"]["code"] == cs.RAMP_STOPPED
+    p = {t: _between(0.9, 0.99, t / 4) for t in (2.25, 2.375, 2.5)}
+    assert column.goals_run == pytest.approx(
+        [0.9, g[0], g[1], g[2], g[1], p[2.5], g[1], p[2.25], p[2.5], p[2.25]]
+        + [p[2.375], p[2.5], p[2.375]]
+    )
+    ramp = record["result"]["ramp"]
+    assert [h["step"] for h in ramp["halved"]] == [0.5, 0.25, 0.125]
+    assert [h["failed_at"] for h in ramp["halved"]] == pytest.approx(
+        [g[2], p[2.5], p[2.5]]
+    )
+    assert ramp["position"] == 2.375 and ramp["done"] == 4
+    assert ramp["failed_at"] == pytest.approx(p[2.5])
+    assert ramp["left_on"] == pytest.approx(p[2.375])
+    assert ramp["left_converged"] is True
+    [text] = record["error"]["problems"]
+    assert "converged, and 4 steps, to 2.375 of 4 planned steps" in text
+    assert "the step was halved 3 of 3 times" in text
+    assert "case_changed" not in record["error"]
+    assert pass_column(record["result"])[0] is False
+
+
+# -- the purity pairs in the brief's order (amendment 89, 89.3, item 4) --------------
+
+
+class _PairColumn(_RampColumn):
+    """:class:`_RampColumn` whose reach (the highest purity at which a run converges)
+    depends on the specification held beside the purity: ``reach_by`` maps that
+    specification's name to its reach (every number made up). With ``start_again``
+    False the start pair no longer converges once a run has held the purity."""
+
+    def __init__(self, names, *, reach_by, start_again=True, **kwargs):
+        super().__init__(names, **kwargs)
+        self.reach_by, self.start_again = reach_by, start_again
+
+    def Run(self):  # noqa: N802 - the COM name
+        held = [n for n in self.reach_by if self.specs[n].IsActive]
+        self.reach = self.reach_by[held[0]] if held else 1.0
+        on_purity = self.specs["A Purity"].IsActive
+        super().Run()
+        if not on_purity and not self.start_again and self.goals_run:
+            self.CfsConverged = False
+
+
+FLOW_HELD = {"Reflux Ratio": 0.975, "Distillate Rate": 1.0}
+"""Made up: with the reflux ratio held the column reaches no purity above 0.975, with
+the distillate rate held it reaches the sheet's."""
+
+
+def _paired(**column):
+    """The column of :class:`_PairColumn` as part ``column_start`` leaves it: on its
+    start pair, converged."""
+    made = _setup(make=lambda names: _PairColumn(names, **column))
+    col, lookup, case, door, events, out = made
+    record = cs.run(door, door.session, lookup, case, PARAMS, purity=0.99, half="start")
+    assert record["ok"] is True and col.purity == col.start_purity
+    return made
+
+
+def test_the_order_of_the_purity_pairs_is_the_briefs_with_goals_the_rule_knows():
+    """89.3, item 4: after a purity pair, the later purity pairs of
+    ``templates.SPEC_PAIRS`` whose goal beside the purity the start pair holds and
+    whose specifications the column has; purity with recovery is left out (its goal is
+    not the start pair's)."""
+    assert [p for p in tpl.SPEC_PAIRS if "purity" in p] == [
+        ("purity", "reflux_ratio"),
+        ("purity", "recovery"),
+        ("purity", "distillate_rate"),
+    ]
+    names = {
+        "reflux_ratio": "R",
+        "distillate_rate": "D",
+        "purity": "P",
+        "recovery": "Q",
+    }
+    start = ("reflux_ratio", "distillate_rate")
+    after = [("purity", "distillate_rate")]
+    assert cs.next_pairs(("purity", "reflux_ratio"), start, names) == after
+    assert cs.next_pairs(("reflux_ratio", "purity"), start, names) == after
+    assert cs.next_pairs(("purity", "recovery"), start, names) == after
+    assert cs.next_pairs(("purity", "distillate_rate"), start, names) == []
+    assert cs.next_pairs(start, start, names) == []
+    no_rate = {k: v for k, v in names.items() if k != "distillate_rate"}
+    assert cs.next_pairs(("purity", "reflux_ratio"), start, no_rate) == []
+    assert cs.next_pairs(("purity", "reflux_ratio"), ("reflux_ratio",), names) == []
+
+
+def test_a_rules_call_takes_the_next_purity_pair_where_the_ramp_stops():
+    """89.3, item 4: where the ramp on purity with the reflux ratio stops short of the
+    sheet's purity after its halvings, a rule's call (``in_order``) sets the column
+    back on its start pair, runs it, and takes the next purity pair of the brief's
+    order, purity with the distillate rate; its ramp, from the purity read on the
+    start pair, reaches the sheet's purity, the call passes, and the result names each
+    pair tried and how far its ramp got."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    record = _final(door, lookup, case, in_order=True)
+    assert record["error"] is None and record["ok"] is True
+    result = record["result"]
+    first, second = result["pairs_tried"]
+    assert first["pair"] == ["purity", "reflux_ratio"]
+    assert len(first["ramp"]["halved"]) == 3 and first["ramp"]["left_converged"]
+    assert first["start_set_back"] == {"took": True, "converged": True, "run": True}
+    assert second["pair"] == ["purity", "distillate_rate"]
+    assert second["ramp"] == result["ramp"] and result["ramp"]["reached"] == 0.99
+    assert column.goals_run[-5:] == pytest.approx([0.9, *cs.ramp_goals(0.9, 0.99, 4)])
+    assert column.purity == 0.99 and column.specs["Distillate Rate"].IsActive
+    assert not column.specs["Reflux Ratio"].IsActive
+    assert sorted(result["active_pair"]) == ["distillate_rate", "purity"]
+    assert pass_column(result)[0] is True
+
+
+def test_a_builders_call_keeps_the_pair_it_names_where_the_ramp_stops():
+    """89.3, item 4: a call without ``in_order`` (the builder's) stops as before where
+    its ramp stops: the column stays on the pair it names, and its result and words
+    name no other pair."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    record = _final(door, lookup, case)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert "on the pair" not in text and "the step was halved 3 of 3 times" in text
+    assert (
+        "pairs_tried" not in record["result"] and "case_changed" not in record["error"]
+    )
+    assert sorted(record["result"]["active_pair"]) == ["purity", "reflux_ratio"]
+    assert column.specs["Reflux Ratio"].IsActive
+
+
+def test_where_every_pair_of_the_order_stops_the_call_stops_naming_each():
+    """89.3, item 4: where the ramp stops on purity with the distillate rate as well
+    (made up: the column reaches no purity above 0.975 on either pair), the call stops
+    by the true name after the last pair, its words naming each pair, how far its ramp
+    got and the set back on the start pair between them; the column stands converged
+    on the last pair, so no reset follows."""
+    reach = {"Reflux Ratio": 0.975, "Distillate Rate": 0.975}
+    column, lookup, case, door, events, out = _paired(reach_by=reach)
+    record = _final(door, lookup, case, in_order=True)
+    error = record["error"]
+    assert (error["class"], error["code"]) == ("stop", cs.RAMP_STOPPED)
+    [text] = error["problems"]
+    assert text.startswith("on the pair purity+reflux_ratio: the switch at")
+    said = "; set back on the start pair and run: converged True; then on the pair"
+    assert f"{said} purity+distillate_rate: the switch at" in text
+    assert text.count("the step was halved 3 of 3 times") == 2
+    tried = record["result"]["pairs_tried"]
+    assert [t["pair"] for t in tried] == [
+        ["purity", "reflux_ratio"],
+        ["purity", "distillate_rate"],
+    ]
+    assert "start_set_back" not in tried[1] and "case_changed" not in error
+    assert sorted(record["result"]["active_pair"]) == ["distillate_rate", "purity"]
+
+
+def test_a_start_pair_that_does_not_converge_again_stops_with_the_case_changed():
+    """89.3, item 4: where the column does not converge back on its start pair (made
+    up: once a run has held the purity, the start pair no longer converges), the call
+    stops there by name and takes no next pair; the stop says ``case_changed``, so
+    that the free round resets the case to the part's checkpoint (85.3, (r1))."""
+    column, lookup, case, door, events, out = _paired(
+        reach_by=FLOW_HELD, start_again=False
+    )
+    record = _final(door, lookup, case, in_order=True)
+    error = record["error"]
+    assert error["code"] == cs.RAMP_STOPPED and error["case_changed"] is True
+    [tried] = record["result"]["pairs_tried"]
+    assert tried["start_set_back"] == {"took": True, "converged": False, "run": True}
+    assert "set back on the start pair and run: converged False" in error["problems"][0]
+    assert not column.specs["A Purity"].IsActive and column.CfsConverged is False
+
+
+def test_a_pair_whose_set_back_did_not_converge_still_lets_the_order_go_on():
+    """89.3, item 4: where the step that did not converge spoiled the column on purity
+    with the reflux ratio (made up: its set back does not converge either), the call
+    does not stop there: the set back on the start pair decides, converges, and purity
+    with the distillate rate reaches the sheet's purity."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD, spoil=True)
+    record = _final(door, lookup, case, in_order=True)
+    assert record["error"] is None and record["ok"] is True
+    first, second = record["result"]["pairs_tried"]
+    assert first["ramp"]["left_converged"] is False and not first["ramp"]["halved"]
+    assert first["start_set_back"] == {"took": True, "converged": True, "run": True}
+    assert second["ramp"]["reached"] == 0.99 and column.purity == 0.99
+
+
+def test_a_column_that_its_ramp_set_back_on_the_start_pair_is_not_run_again():
+    """89.3, item 4: where the switch itself did not converge (made up: no purity
+    converges on either pair), the ramp's own set back leaves the column converged on
+    its start pair, so the order writes and runs nothing more before the next pair's
+    switch; the call stops after the last pair, each pair's switch run and set back
+    run counted (four runs)."""
+    column, lookup, case, door, events, out = _paired(
+        reach_by=FLOW_HELD, step_limit=0.5
+    )
+    record = _final(door, lookup, case, in_order=True)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    [text] = record["error"]["problems"]
+    assert "it stood converged on the start pair after its own set back" in text
+    first, second = record["result"]["pairs_tried"]
+    assert first["start_set_back"] == {"took": True, "converged": True, "run": False}
+    assert second["pair"] == ["purity", "distillate_rate"]
+    assert record["result"]["runs"] == 4 and column.goals_run == [0.9, 0.9]
+    assert sorted(record["result"]["active_pair"]) == [
+        "distillate_rate",
+        "reflux_ratio",
+    ]
+
+
+def test_the_order_takes_no_next_pair_that_the_time_left_does_not_hold(monkeypatch):
+    """89.3, item 4: the set back on the start pair and the next pair's switch, each a
+    write and a run, are made only where the time left holds them (made up: the clock
+    runs short once the first pair's ramp has stopped); else the call stops on the
+    first pair, the column converged there, its words saying what the time did not
+    hold."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    asked = []
+    real = cs._goes_on
+
+    def goes_on(ramp):
+        asked.append(True)
+        return real(ramp)
+
+    monkeypatch.setattr(cs, "_goes_on", goes_on)
+    record = _final(
+        door, lookup, case, in_order=True, time_left=lambda: 1.0 if asked else 1e6
+    )
+    error = record["error"]
+    assert error["code"] == cs.RAMP_STOPPED and "case_changed" not in error
+    assert "does not hold the next pair of the order" in error["problems"][0]
+    ramp = record["result"]["ramp"]
+    assert ramp["out_of_time"]["before"] == "the next pair of the order"
+    assert sorted(record["result"]["active_pair"]) == ["purity", "reflux_ratio"]
+    assert column.CfsConverged is True
+
+
+def test_the_builders_instructions_say_a_rules_call_takes_the_next_pair():
+    text = (Path(cs.__file__).parent / "instructions" / "builder.md").read_text(
+        encoding="utf-8"
+    )
+    assert "`pairs_tried`" in text and "Your own call keeps the pair you name." in text
+
+
+# -- the ramp's skip on the call's own final pair only (amendment 99, 99.3, item 1) ----
+
+
+def _on_rate(column, lookup, case, door):
+    """The column of :func:`_paired` moved by a call of the final half to purity with
+    the distillate rate, whose ramp reaches the sheet's purity: converged there, with
+    the sheet's purity as its goal. Returns its state."""
+    on_rate = {**PARAMS, "final_pair": ["purity", "distillate_rate"]}
+    record = cs.run(
+        door,
+        door.session,
+        lookup,
+        case,
+        on_rate,
+        purity=0.99,
+        half="final",
+        time_left=lambda: 1e6,
+    )
+    assert record["error"] is None and record["ok"] is True and column.purity == 0.99
+    state = cs.column_state(lookup, case, purity=0.99)
+    assert state["active_pair"] == ["purity", "distillate_rate"]
+    assert state["final_pair_active"] is True and state["purity_goal_is_sheet"] is True
+    return state
+
+
+def test_a_final_half_from_another_purity_pair_at_the_sheets_purity_plans_its_ramp():
+    """Amendment 99, 99.3, item 1: the ramp is skipped only where the column's active
+    pair is the call's own final pair. On a column that stands converged on purity with
+    the distillate rate at the sheet's purity, a call of the final half on purity with
+    the reflux ratio plans its ramp, from that goal (the review's must-fix 1); its
+    switch does not converge
+    (made up: with the reflux ratio held the column reaches no purity above 0.975), so
+    it is set back on the specifications active before it and the column converges
+    there again; the call stops by the ramp's true name, the case not changed."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    before = _on_rate(column, lookup, case, door)
+    record = _final(door, lookup, case, time_left=lambda: 1e6)
+    ramp = record["result"]["ramp"]
+    assert "skipped" not in ramp
+    assert (ramp["from"], ramp["from_source"], ramp["goals"]) == (0.99, "goal", [])
+    assert (ramp["failed_at"], ramp["set_back"], ramp["left_converged"]) == (
+        0.99,
+        True,
+        True,
+    )
+    assert ramp["left_on"] == "the specifications active before the switch"
+    after = cs.column_state(lookup, case, purity=0.99)
+    assert after["converged"] is True and after["active"] == before["active"]
+    assert after["active_pair"] == ["purity", "distillate_rate"]
+    assert record["ok"] is False and record["error"]["code"] == cs.RAMP_STOPPED
+    assert "case_changed" not in record["error"]
+
+
+def test_a_final_half_from_another_purity_pair_whose_switch_converges_passes():
+    """Amendment 99, 99.3, item 1: where the switch from another purity pair at the
+    sheet's purity converges (made up: with either specification held the column
+    reaches the sheet's purity), the planned ramp has no step left, and the call passes
+    on its own final pair at the sheet's purity with one run and one write of the
+    purity goal."""
+    reach = {"Reflux Ratio": 1.0, "Distillate Rate": 1.0}
+    column, lookup, case, door, events, out = _paired(reach_by=reach)
+    _on_rate(column, lookup, case, door)
+    first = len(_lines(out))
+    record = _final(door, lookup, case, time_left=lambda: 1e6)
+    assert record["error"] is None and record["ok"] is True
+    ramp = record["result"]["ramp"]
+    assert "skipped" not in ramp and ramp["goals"] == [] and ramp["reached"] == 0.99
+    assert record["result"]["active_pair"] == ["purity", "reflux_ratio"]
+    assert record["result"]["runs"] == 1
+    writes = _purity_writes(out, first)
+    assert [w[:3] for w in writes] == [(0.99, "answer", "product.purity")]
+
+
+# -- the review of 88.3/89.3/96.4/99.3, item 1 (b-s1-r15 at 82b7c546) ----------------
+
+
+OFF = 1e-5
+"""Made up: how far the purity read lies below its goal, within HYSYS's tolerance of a
+specification and outside the pass test's."""
+
+
+class _OffPurity(_PuritySpec):
+    """The purity specification of :class:`_PairColumn` whose read lies :data:`OFF`
+    below the column's purity."""
+
+    @property
+    def CurrentValue(self):  # noqa: N802 - the COM name
+        return super().CurrentValue - OFF
+
+
+@pytest.mark.parametrize("in_order", [False, True])
+def test_a_failed_switch_from_another_purity_pair_keeps_the_column_passing(in_order):
+    """The review of 99.3, item 1, must-fix 1 and should-fix 3: on a column that stands
+    converged on purity with the distillate rate at the sheet's purity, whose purity
+    read lies off its goal by more than the pass test's tolerance (made up), a call of
+    the final half on purity with the reflux ratio switches at the goal that stood, not
+    at the read; its switch does not converge, the set back puts the specifications
+    that stood back on, and the column's own test holds there again. A rule's call
+    (``in_order``) ends there too and takes no next pair, so nothing moves the passing
+    column to the start pair. Either stops by the ramp's true name, the case not
+    changed."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    _on_rate(column, lookup, case, door)
+    column.specs["A Purity"].__class__ = _OffPurity
+    assert cs.read_purity(lookup, case)[0] == pytest.approx(0.99 - OFF, abs=1e-12)
+    first = len(_lines(out))
+    record = _final(door, lookup, case, in_order=in_order, time_left=lambda: 1e6)
+    error = record["error"]
+    assert error["code"] == cs.RAMP_STOPPED and "case_changed" not in error
+    ramp = record["result"]["ramp"]
+    assert (ramp["from"], ramp["from_source"], ramp["goals"]) == (0.99, "goal", [])
+    assert ramp["read"] == pytest.approx(0.99 - OFF, abs=1e-12)
+    assert (ramp["set_back"], ramp["left_converged"]) == (True, True)
+    assert [w[:3] for w in _purity_writes(out, first)] == [
+        (0.99, "answer", "product.purity")
+    ]
+    after = cs.column_state(lookup, case, purity=0.99)
+    assert after["active_pair"] == ["purity", "distillate_rate"]
+    assert (after["purity_goal"], after["purity_goal_is_sheet"]) == (0.99, True)
+    assert pass_column(after)[0] is True
+    [text] = error["problems"]
+    assert "at the purity goal that stood (0.99) did not converge" in text
+    assert "pairs_tried" not in record["result"]
+    assert ("order_ended" in ramp, cs.ORDER_AT_SHEET in text) == (in_order, in_order)
+
+
+class _Stubborn(_StepSpec):
+    """A specification whose switch HYSYS does not take (made up: the write raises):
+    with ``no_off`` it is not turned off, with ``no_on_again`` not turned on again once
+    it was turned off."""
+
+    @property
+    def IsActive(self):  # noqa: N802 - the COM name
+        return self.__dict__["on"]
+
+    @IsActive.setter
+    def IsActive(self, value):  # noqa: N802 - the COM name
+        on, held = bool(value), self.__dict__
+        if (not on and held.get("on") and held.get("no_off")) or (
+            on and held.get("was_off") and held.get("no_on_again")
+        ):
+            raise RuntimeError("a made-up E_FAIL: the switch is not taken")
+        held["was_off"] = held.get("was_off") or not on
+        held["on"] = on
+
+
+def _stubborn(column, name, **how):
+    spec = column.specs[name]
+    spec.__dict__.update(on=spec.__dict__.pop("IsActive"), **how)
+    spec.__class__ = _Stubborn
+
+
+def test_a_later_switch_that_does_not_take_after_its_writes_says_the_case_changed():
+    """The review of 89.3, item 4, should-fix 1: where the switch to the order's next
+    pair does not take (made up: the reflux ratio's specification is not turned off)
+    after its other writes went in (the purity's specification on, its goal written and
+    not run), the call stops by name and says ``case_changed``, so that the free round
+    resets the case to the part's checkpoint before another call."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    _stubborn(column, "Reflux Ratio", no_off=True)
+    record = _final(door, lookup, case, in_order=True)
+    error = record["error"]
+    assert error["code"] == "final_pair_switch" and error["case_changed"] is True
+    assert "Reflux Ratio" in error["problems"][0]
+    first, then = record["result"]["pairs_tried"]
+    assert first["start_set_back"] == {"took": True, "converged": True, "run": True}
+    assert then == {"pair": ["purity", "distillate_rate"]}
+    on = {n for n, s in column.specs.items() if s.IsActive}
+    assert {"A Purity", "Reflux Ratio", "Distillate Rate"} <= on
+
+
+class _GoalSpec(_PuritySpec):
+    """The purity specification of :class:`_PairColumn` whose goal write raises where
+    its ``takes(held, value)`` (made up) says no."""
+
+    @property
+    def GoalValue(self):  # noqa: N802 - the COM name
+        return self.__dict__.get("goal")
+
+    @GoalValue.setter
+    def GoalValue(self, value):  # noqa: N802 - the COM name
+        held, takes = self.__dict__.get("goal"), self.__dict__.get("takes")
+        if value is not None and takes is not None and not takes(held, value):
+            raise RuntimeError("a made-up E_FAIL: the goal is not taken")
+        self.__dict__["goal"] = value
+
+
+def _goal_rule(column, takes):
+    spec = column.specs["A Purity"]
+    spec.__dict__.update(goal=spec.__dict__.pop("GoalValue"), takes=takes)
+    spec.__class__ = _GoalSpec
+
+
+def _by_clock(column, monkeypatch):
+    asked = []
+
+    def time_left():
+        # made up: short at the ramp's first step only, so that the order's own count
+        # of the time would hold its next pair
+        asked.append(True)
+        return 0.0 if len(asked) == 1 else 1e6
+
+    return {"time_left": time_left}
+
+
+def _by_refusal(column, monkeypatch):
+    monkeypatch.setattr(cs, "ramp_goals", lambda a, b, n: [0.95, 1.5, 0.97, 0.99][:n])
+    return {}
+
+
+def _by_failed_write(column, monkeypatch):
+    bad = cs.ramp_goals(0.9, 0.99, 4)[0]
+    _goal_rule(column, lambda held, value: not math.isclose(value, bad))
+    return {}
+
+
+def _by_failed_set_back(column, monkeypatch):
+    # made up: once the column has run on the purity, it takes no lower goal
+    _goal_rule(
+        column,
+        lambda held, value: not column.goals_run or held is None or value >= held,
+    )
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("stop", "make"),
+    [
+        ("out_of_time", _by_clock),
+        ("write_refused", _by_refusal),
+        ("write_failed", _by_failed_write),
+        ("set_back_failed", _by_failed_set_back),
+    ],
+)
+def test_a_rules_call_takes_no_next_pair_after_a_stop_that_ends_the_order(
+    monkeypatch, stop, make
+):
+    """89.3, item 4; the review's should-fix 2: where the clock, the door's refusal or
+    a failed write of a step's goal, or a set back that did not take stopped the ramp
+    on purity with the reflux ratio (each made up), a rule's call (``in_order``) does
+    not go on: one pair tried, no set back on the start pair, the column still on that
+    pair."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    kwargs = make(column, monkeypatch)
+    record = _final(door, lookup, case, in_order=True, **kwargs)
+    assert record["error"]["code"] == cs.RAMP_STOPPED
+    assert record["result"]["ramp"][stop]
+    assert "pairs_tried" not in record["result"]
+    assert sorted(record["result"]["active_pair"]) == ["purity", "reflux_ratio"]
+    assert column.specs["Reflux Ratio"].IsActive
+    assert not column.specs["Distillate Rate"].IsActive
+
+
+def test_a_set_back_on_the_start_pair_that_does_not_take_stops_with_the_case_changed():
+    """89.3, item 4; the review's should-fix 2: where the set back on the start pair
+    does not take (made up: the distillate rate's specification is not turned on again
+    once it was turned off), the call stops there, takes no next pair, and says
+    ``case_changed``."""
+    column, lookup, case, door, events, out = _paired(reach_by=FLOW_HELD)
+    _stubborn(column, "Distillate Rate", no_on_again=True)
+    record = _final(door, lookup, case, in_order=True)
+    error = record["error"]
+    assert error["code"] == cs.RAMP_STOPPED and error["case_changed"] is True
+    [tried] = record["result"]["pairs_tried"]
+    assert tried["start_set_back"]["took"] is False
+    assert "Distillate Rate" in tried["start_set_back"]["why"]
+    assert "the set back on the start pair did not take" in error["problems"][0]
+
+
+def test_a_stop_by_the_clock_after_a_halving_says_the_column_was_set_back():
+    """89.3, item 3; the review's nit 4: where the clock stops the ramp after the set
+    back of a halving (written, run and converged; made up: the clock runs short once
+    the step has halved), ``set_back`` says that the column was set back."""
+    column, lookup, case, door, events, out = _ramped(reach=0.975)
+    g = cs.ramp_goals(0.9, 0.99, 4)
+
+    def time_left():
+        # made up: short once the step to g[2] failed and its set back to g[1] ran
+        return 1.0 if column.goals_run[3:] == [g[2], g[1]] else 1e6
+
+    record = _final(door, lookup, case, time_left=time_left)
+    error = record["error"]
+    assert error["code"] == cs.RAMP_STOPPED and "case_changed" not in error
+    ramp = record["result"]["ramp"]
+    assert ramp["halved"] == [{"failed_at": g[2], "step": 0.5}]
+    assert (
+        ramp["out_of_time"]["before"] == "step 2.5 of 4 with the set back it may need"
+    )
+    assert (ramp["left_on"], ramp["set_back"], ramp["left_converged"]) == (
+        g[1],
+        True,
+        True,
+    )

@@ -1,0 +1,107 @@
+[
+  {
+    "what": "attempt checks",
+    "use": 0.02,
+    "limit": 5.0,
+    "unit": "min",
+    "given": 5.0
+  },
+  {
+    "what": "attempt loader",
+    "use": 0.01,
+    "limit": 5.0,
+    "unit": "min",
+    "given": 4.9775
+  },
+  {
+    "what": "attempt fork",
+    "use": 0.0,
+    "limit": null,
+    "unit": "min",
+    "given": null
+  },
+  {
+    "what": "attempt basis",
+    "use": 0.6,
+    "limit": 30.0,
+    "unit": "min",
+    "given": 30.0
+  },
+  {
+    "what": "attempt d0",
+    "use": 1.55,
+    "limit": 50.0,
+    "unit": "min",
+    "given": 50.0
+  },
+  {
+    "what": "attempt loop",
+    "use": 1.77,
+    "limit": 90.0,
+    "unit": "min",
+    "given": 90.0
+  },
+  {
+    "what": "attempt accept",
+    "use": 0.69,
+    "limit": 30.0,
+    "unit": "min",
+    "given": 30.0
+  },
+  {
+    "what": "attempt reviewer",
+    "use": 0.39,
+    "limit": 15.0,
+    "unit": "min",
+    "given": 15.0
+  },
+  {
+    "what": "attempt export",
+    "use": 0.03,
+    "limit": 10.0,
+    "unit": "min",
+    "given": 10.0
+  },
+  {
+    "what": "attempt dry_run",
+    "use": 0.02,
+    "limit": 10.0,
+    "unit": "min",
+    "given": 10.0
+  },
+  {
+    "what": "attempt audit",
+    "use": 0.18,
+    "limit": 15.0,
+    "unit": "min",
+    "given": 15.0
+  },
+  {
+    "what": "attempt chain",
+    "use": 5.34,
+    "limit": 270.0,
+    "unit": "min",
+    "given": 270.0
+  },
+  {
+    "what": "search",
+    "use": 42.17,
+    "limit": 180.0,
+    "unit": "min",
+    "given": 164.9967
+  },
+  {
+    "what": "audit",
+    "use": 0.15,
+    "limit": 15.0,
+    "unit": "min",
+    "given": 15.0
+  },
+  {
+    "what": "chain_search_only",
+    "use": 42.39,
+    "limit": 180.0,
+    "unit": "min",
+    "given": 180.0
+  }
+]

@@ -14,6 +14,18 @@ closed menu (amendment 6, decision 11).
   skeleton holds (``opposed_by: []``) stays held. Before any call each slot's handle
   must be one that E1 writes (``evaluator.write_kind``) and whose write the registry of
   verified COM members holds (``REGISTRY_USE``); otherwise ``A1InputError``.
+- **The candidate list** (amendment 159, 159.2, item 1 (a)): the slots that the model is
+  shown and whose answers the check reads. A slot whose base value lies on the edge of the
+  range that the check enforces for its kind, or beyond it, is left out: no bounds can
+  contain its base value strictly and pass the check, so no try could repair a choice of it.
+  Such a slot is not among ``a1_input.json``'s ``variables``, nor in the prompt, the schema's
+  ids, the retrieval's queries or the file built from the answer, so the search leaves its base
+  value as the base
+  case has it; ``A1Result.not_offered`` names it with the reason (:func:`not_offered_reason`,
+  the check's own rule). A base whose every candidate is left out is ``A1InputError``.
+  ``a1_input.json`` names each slot left out under the key ``not_offered`` (amendment 164,
+  164.4, item 2), only when one is: its id, equipment, quantity, unit, base value and reason.
+  The prompt is not built from that key.
 - **What A1 reads** of the base folder (``STRUCTURE.md`` 4.8): ``plain_base.json``,
   ``gate_record.json``, the ``structure_operations`` of ``d0_record.json`` and its
   ``columns`` (D0's stage count of the column, a held structural entry; on a bench base
@@ -31,23 +43,45 @@ closed menu (amendment 6, decision 11).
   free text), the objectives, the handbook rows that fit each slot, and any user
   answers. Never a key ``lower``, ``upper``, ``class``, ``confidence`` or
   ``justification``, and no prose of the skeleton (a handle's ``written_as``, notes,
-  statuses, sources), which may hold numbers. No drawing, no image.
+  statuses, sources), which may hold numbers. No drawing, no image. The key ``not_offered``
+  and, when on, the two card keys are records only: no prompt reads them.
 - **The answer**, per variable: ``keep``, ``lower``, ``upper``, ``class`` (``heuristic``
   or ``guess``, never ``hard``), ``handbook_row``, ``justification``, ``confidence``,
   ``opposed_by``; per structural entry whole-number ``lower`` and ``upper``.
-- **The checks in code**: every slot answered once; ``lower < base < upper``; physical
+- **The checks in code**: every offered slot answered once; ``lower < base < upper``; physical
   sides (a pressure, flow, volume or ratio above 0; a split fraction inside (0, 1); a
   temperature above absolute zero); a held variable not kept; a kept one opposed by
   objective or outcome-constraint ids; a named handbook row that exists, fits the slot
   (unit kind, slot, unit) and contains the bounds; at least one variable kept; then the
   built file through ``parse_variables``, ``check_ready_for_search``, ``check_bounds``,
-  ``write_kind`` and the registry, with the skeleton's constraints unchanged.
-- **The fallback** (labelled, ``provenance: default:a1_fallback``): per slot the range of a
+  ``write_kind`` and the registry, with the skeleton's constraints unchanged. The problems of
+  a rejected try end with one line per variable that they name, saying that leaving it out of
+  the search (keep false) is allowed (``LEAVE_OUT_LINE``; 159.2, item 1 (b)); the system
+  prompt says the same in one sentence (``LEAVE_OUT_RULE``; item 1 (c)).
+- **The fallback** (labelled, ``provenance: default:a1_fallback``), on every slot, offered or
+  not, as before amendment 159 (159.2, item 3): per slot the range of a
   handbook row of the slot's own quantity that holds the base value strictly inside it
   and passes the physical checks; else the slot is held at its base value (amendment 18,
   K8: no span is invented around a base value); a structural entry is held with the
   neighbouring whole numbers as its bounds; ``class`` ``guess``, ``confidence``
   ``FALLBACK_CONFIDENCE``.
+- **Handbook cards** (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 5, step 2, with the
+  words of amendment 123 under its table), only when the switch names ``a1`` (``ctx.cards``;
+  the harness's own name of A1 stays ``A1``). Right before the call, code asks the harness's
+  retrieval once, with one query per pair of unit kind and slot that A1 forms and the HYSYS
+  type of the slot's equipment (K-S1's ``a1_queries``). Today's handbook rows stay as they
+  are. The tool's other cards (``block_without``: those that are not among the rows shown)
+  come after them in the user prompt, under their own heading, for context only, and
+  ``instructions/a1_cards.md`` follows the instructions in the system prompt. Where a card
+  is shown, each variable of a per-call schema carries the required field ``cards``, an enum
+  of the retrieval's ids (``retrieval.ids``) that the model is shown, in the related block or
+  as a handbook row shown. A1's cards stay in its answer (the call record), never in
+  ``variables.json``: ``handbook_row``, the checks and the fallback do not change.
+  ``a1_input.json`` gets ``handbook_cards_sha256`` and ``handbook_embedding_model``, only
+  when on. A failed retrieval, or an exception of what follows it, gives the call with no card
+  block and no field ``cards``, and its record names the error's class (with the ``seqs`` of
+  a retrieval that had returned). With the switch left out, the prompts, the schema and
+  ``a1_input.json`` are as before.
 
 Code writes ``id``, ``equipment``, ``kind``, ``unit``, ``hysys_handle`` (unchanged from
 the skeleton), ``initial`` (the base value) and ``provenance`` (``default:<row_id>``
@@ -68,7 +102,18 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from sketch2sim.optim.agents._harness import AgentContext, AgentOutcome, run_agent
+from sketch2sim.optim.agents._harness import (
+    AgentContext,
+    AgentOutcome,
+    card_inputs,
+    cards_field,
+    cards_on,
+    failed_retrieval,
+    retrieve_cards,
+    run_agent,
+    with_card_lines,
+    with_card_lines_where_read,
+)
 from sketch2sim.optim.constraints import Read
 from sketch2sim.optim.design_basis import load_json
 from sketch2sim.optim.evaluator import EvaluatorError, write_kind
@@ -85,6 +130,10 @@ AGENT = "A1"
 SCHEMA_NAME = "a1_variables"
 INPUT_FILE = "a1_input.json"
 INPUT_FORMAT = "b-s2-a1-input-1"
+CARD_SWITCH = "a1"
+"""A1's name in the handbook switch (``ctx.cards``); the harness's own name stays ``AGENT``."""
+CARD_INSTRUCTIONS = Path(__file__).with_name("instructions") / "a1_cards.md"
+"""A1's card lines, after ``SYSTEM_PROMPT`` only when its cards are on (the page, section 4, item 3)."""
 PLAIN_BASE_FORMAT = "s2s-plain-base-1"
 HANDOVER_FORMAT = "s2s-handover-1"
 HANDOVER_VALUE_KEYS = ("object_kind", "object_name", "member", "value", "unit", "source", "ref")
@@ -149,6 +198,29 @@ CLASSES = ("heuristic", "guess")
 
 RATIO_SCALE = ("pressure", "flow", "volume", "feed_ratio")
 """Quantities that are positive on a ratio scale: bounds above 0."""
+
+NOT_OFFERED_REASON = (
+    "not offered: its base value lies on the edge of the range that the check enforces for a "
+    "{quantity}, or beyond it, so no bounds can contain it strictly and pass the check; it keeps "
+    "its base value"
+)
+"""Why the candidate list leaves a slot out (amendment 159, 159.2, item 1 (a); :func:`not_offered_reason`)."""
+NOT_OFFERED_KEY = "not_offered"
+"""The key of ``a1_input.json`` that names each slot left out of the candidate list, written only
+when one is (amendment 164, 164.4, item 2; :func:`not_offered_entries`). The prompt is not built
+from it."""
+LEAVE_OUT_LINE = (
+    "{id}: leaving {id} out of the search is allowed: answer it with keep false, and it stays at "
+    "its base value; its bounds must still contain the base value strictly and pass the other checks"
+)
+"""The line that the message after a rejected try holds once for each rejected variable
+(amendment 159, 159.2, item 1 (b); :func:`leave_out_lines`)."""
+LEAVE_OUT_RULE = (
+    "Leaving a variable out of the search is allowed: answer it with keep false, and it stays at "
+    "its base value."
+)
+"""The one general sentence of A1's instruction text that says the same (159.2, item 1 (c)). The
+reason, the line and the sentence name no case, no unit's tag and no number (rule 21)."""
 
 REGISTRY_USE: Mapping[str, Callable[[Any, str], tuple[str, str, str]]] = {
     # E1's write (evaluator.Evaluator._write) -> the registry entry it needs:
@@ -817,11 +889,13 @@ For each variable in "variables" give:
 For each entry in "structural" (an integer held during this search) give whole-number lower and upper with lower < base_value < upper.
 A variable may carry base_origin (who set the base value when the base case was built: the user's sheet, a default row, a rule or an agent) and context. A reactor bed's variable is its volume in m3, written as the tube length (volume divided by the bed's flow area in context); its context also gives the void fraction.
 
-Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it.
+Choose ranges wide enough to show the trade-offs and narrow enough that the base case still converges at the edges: stay inside the phase the base case is in, respect the constraints, and prefer the handbook rows where they fit. Hold a variable when no trade-off opposes it. {LEAVE_OUT_RULE}
 Use each id exactly once. Answer with one JSON object that follows the schema."""
 
 
-def build_user_prompt(data: Mapping[str, Any]) -> str:
+def build_user_prompt(data: Mapping[str, Any], related: str = "") -> str:
+    """The user prompt; ``related``, the block of the tool's other cards (only when A1's cards
+    are on), comes right after the handbook rows. Without it the prompt is as before."""
     lines = [
         "Objectives (all minimized unless stated):",
         json.dumps(data["objectives"], ensure_ascii=False),
@@ -834,15 +908,19 @@ def build_user_prompt(data: Mapping[str, Any]) -> str:
         "Handbook rows (DEFAULT values with their sources; each slot lists the rows that fit it):",
         json.dumps(data["handbook_rows"], ensure_ascii=False, indent=1),
     ]
+    if related:
+        lines.append(related)
     if data.get("answers"):
         lines += ["User answers:", json.dumps(data["answers"], ensure_ascii=False)]
     lines.append("Give keep and bounds for every variable and bounds for every structural entry.")
     return "\n".join(lines)
 
 
-def build_schema(slots: Sequence[Slot]) -> dict[str, Any]:
+def build_schema(slots: Sequence[Slot], card_ids: Sequence[str] = ()) -> dict[str, Any]:
     """The strict schema of one call: the ids are closed lists; a case without a
-    structural entry has no ``structural`` list."""
+    structural entry has no ``structural`` list. With ``card_ids`` (the ids shown in a call
+    whose cards are on), each variable gets the required field ``cards``, an enum of them;
+    with none, the schema is as before."""
     variable_ids = [s.id for s in slots if not s.structural]
     structural_ids = [s.id for s in slots if s.structural]
     schema: dict[str, Any] = {
@@ -890,6 +968,11 @@ def build_schema(slots: Sequence[Slot]) -> dict[str, Any]:
     if not structural_ids:
         del schema["properties"]["structural"]
         schema["required"] = ["variables"]
+    field = cards_field(card_ids)
+    if field is not None:
+        item = schema["properties"]["variables"]["items"]
+        item["properties"]["cards"] = field
+        item["required"].append("cards")
     return schema
 
 
@@ -907,6 +990,95 @@ def _physical_problems(slot: Slot, lower: float, upper: float) -> list[str]:
     if slot.quantity == "reflux_ratio" and not lower > 0:
         problems.append(f"{slot.id}: a reflux ratio stays above 0")
     return problems
+
+
+def not_offered_reason(slot: Slot) -> str | None:
+    """Why the candidate list does not offer ``slot``, or None when it does (amendment 159,
+    159.2, item 1 (a)). A slot is left out when its base value lies on the edge of the range
+    that the check enforces for its kind, or beyond it: no bounds can then contain the base
+    value strictly and pass the check, so no try could repair a choice of it. The test is the
+    check's own :func:`_physical_problems` on the tightest bounds, the two numbers next to the
+    base value: each of its rules bounds the lower from below or the upper from above, so when
+    the tightest bounds fail every wider pair fails too. A base value that is not a finite
+    number is left out as well, since no bounds contain it strictly. A structural entry, held
+    during the search, is never left out here."""
+    if slot.structural:
+        return None
+    base = float(slot.base_value)
+    if math.isfinite(base) and not _physical_problems(
+        slot, math.nextafter(base, -math.inf), math.nextafter(base, math.inf)
+    ):
+        return None
+    return NOT_OFFERED_REASON.format(quantity=slot.quantity)
+
+
+def offered_slots(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
+    """The candidate list that A1 shows the model, and the texts ``"<id>: <reason>"`` of the
+    slots that it leaves out (:func:`not_offered_reason`), each in the slots' order."""
+    offered: list[Slot] = []
+    left_out: list[str] = []
+    for slot in slots:
+        reason = not_offered_reason(slot)
+        if reason is None:
+            offered.append(slot)
+        else:
+            left_out.append(f"{slot.id}: {reason}")
+    return offered, tuple(left_out)
+
+
+def candidate_list(slots: Sequence[Slot]) -> tuple[list[Slot], tuple[str, ...]]:
+    """:func:`offered_slots`, refused with ``A1InputError`` when no variable slot is offered."""
+    offered, left_out = offered_slots(slots)
+    if not any(not s.structural for s in offered):
+        raise A1InputError("no candidate slot is offered: " + "; ".join(left_out))
+    return offered, left_out
+
+
+def not_offered_entries(slots: Sequence[Slot]) -> list[dict[str, Any]]:
+    """The entries of :data:`NOT_OFFERED_KEY`: for each slot that the candidate list leaves out
+    (:func:`not_offered_reason`), in the slots' order, its ``id``, ``equipment``, ``quantity``,
+    ``unit``, ``base_value`` and ``reason`` (amendment 164, 164.4, item 2)."""
+    entries: list[dict[str, Any]] = []
+    for slot in slots:
+        reason = not_offered_reason(slot)
+        if reason is not None:
+            entries.append(
+                {
+                    "id": slot.id,
+                    "equipment": slot.equipment,
+                    "quantity": slot.quantity,
+                    "unit": slot.unit,
+                    "base_value": slot.base_value,
+                    "reason": reason,
+                }
+            )
+    return entries
+
+
+NO_ANSWER = "no answer for "
+"""The start of the check's problem that lists the variables with no answer."""
+
+
+def _rejects(problem: str, variable_id: str) -> bool:
+    """Whether ``problem`` is about the variable: it starts with the id (``"<id>: ..."``,
+    ``"<id> is ..."``), or it lists the id after :data:`NO_ANSWER`. An id named later in a
+    problem of another variable (an ``opposed_by`` entry, say) is not that variable's."""
+    if problem.startswith((f"{variable_id}: ", f"{variable_id} ")):
+        return True
+    if problem.startswith(NO_ANSWER):
+        return variable_id in [part.strip() for part in problem[len(NO_ANSWER):].split(",")]
+    return False
+
+
+def leave_out_lines(problems: Sequence[str], slots: Sequence[Slot]) -> list[str]:
+    """For each variable of ``slots`` that a problem is about (:func:`_rejects`), in the slots'
+    order, the line that leaving it out of the search is allowed (amendment 159, 159.2, item 1
+    (b)). A structural entry gets none; the problems themselves are not changed."""
+    return [
+        LEAVE_OUT_LINE.format(id=slot.id)
+        for slot in slots
+        if not slot.structural and any(_rejects(problem, slot.id) for problem in problems)
+    ]
 
 
 def _entry_for(slot: Slot, lower: float, upper: float, *, keep: bool, klass: str, confidence: float,
@@ -988,7 +1160,7 @@ def check_answer(
         problems.append(f"{v} is answered more than once")
     missing = [v for v in wanted if v not in ids]
     if missing:
-        problems.append(f"no answer for {', '.join(missing)}")
+        problems.append(f"{NO_ANSWER}{', '.join(missing)}")
     entries: dict[str, dict[str, Any]] = {}
     for item in given:
         slot = by_id.get(item.get("id"))
@@ -1063,7 +1235,7 @@ def check_answer(
             problems.append(f"{slot.id}: whole-number bounds with 1 <= lower < {slot.base_value:g} < upper")
         structural_entries[slot.id] = _structural_entry(slot, int(lower), int(upper))
     if problems:
-        return None, problems
+        return None, [*problems, *leave_out_lines(problems, slots)]
     data = {
         "variables": [entries[s.id] for s in slots if not s.structural],
         "structural_tier": [structural_entries[s.id] for s in slots if s.structural],
@@ -1071,7 +1243,7 @@ def check_answer(
     }
     problems = check_file(data, inputs, registry)
     if problems:
-        return None, problems
+        return None, [*problems, *leave_out_lines(problems, slots)]
     return data, []
 
 
@@ -1135,12 +1307,69 @@ def _fallback_bounds(slot: Slot, rows: Sequence[HandbookRow]) -> tuple[float | N
 
 
 @dataclass(frozen=True)
+class A1Call:
+    """What one A1 call sends: ``a1_input.json``'s data, the prompts and the schema, with the
+    retrieval's record (the call record's ``retrievals``) only when A1's cards are on."""
+
+    data: dict[str, Any]
+    system_prompt: str
+    user_prompt: str
+    schema: dict[str, Any]
+    retrievals: dict[str, Any] | None = None
+
+
+def _on_call(
+    data: Mapping[str, Any], slots: Sequence[Slot], retrieval: Any, related: str, ids: Sequence[str], system: str
+) -> A1Call:
+    on = {**data, **card_inputs(retrieval)}
+    return A1Call(on, system, build_user_prompt(on, related), build_schema(slots, ids), dict(retrieval.record))
+
+
+def card_call(
+    ctx: AgentContext, inputs: A1Inputs, slots: Sequence[Slot], rows: Sequence[HandbookRow], data: Mapping[str, Any]
+) -> A1Call:
+    """The call of A1 with its cards on (the page, section 5, step 2, with the words of amendment
+    123): one query per pair of unit kind and slot, with the HYSYS type of the slot's equipment;
+    the tool's other cards as the related block; the enum of a variable's cards is the
+    retrieval's ids (``retrieval.ids``) that the model is shown: those of the related block and
+    those that stand as a handbook row shown, so that no enum names a card that the model was not
+    shown (the readers' e_a1cards-1, as the basis agent's site since c9d74ab5).
+
+    K-S1's tool is imported here, only when on. Everything after the card lines is in this
+    function's own try (amendment 123, 123.3, item (b)): on any exception the call runs with no
+    card block and no field ``cards``, and its record is the failed retrieval's, with the
+    ``seqs`` of a retrieval that had returned (the readers' e_a1cards-3). The card lines are read
+    first, because a build may hold the file out (the page, section 6, item 6; 127.8, item 1)."""
+    queries: list[Any] = []
+    retrieval = None
+    try:
+        system = with_card_lines(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
+        from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - only when on (the page, section 3, item 11)
+
+        queries = list(
+            handbook.a1_queries(
+                (s.unit_kind, getattr(inputs.operations.get(s.equipment), "type", None), s.slot) for s in slots
+            )
+        )
+        retrieval = retrieve_cards(ctx, CARD_SWITCH, queries)
+        rows_shown = {row.row_id for s in slots for row in _rows_for(s, rows)}
+        related, related_ids = handbook.block_without(retrieval, rows_shown)
+        shown = rows_shown | (set(related_ids) if related else set())
+        ids = tuple(card_id for card_id in retrieval.ids if card_id in shown)
+        return _on_call(data, slots, retrieval, related, ids, system)
+    except Exception as error:  # noqa: BLE001 - a retrieval never fails a run (the page, section 3, item 5)
+        system = with_card_lines_where_read(SYSTEM_PROMPT, CARD_INSTRUCTIONS)
+        return _on_call(data, slots, failed_retrieval(error, len(queries), retrieval), "", (), system)
+
+
+@dataclass(frozen=True)
 class A1Result:
     variables_json: dict
     outcome: AgentOutcome
     no_slot: tuple[str, ...] = ()
     held_by_fallback: tuple[str, ...] = ()
     fallback_problems: tuple[str, ...] = ()
+    not_offered: tuple[str, ...] = ()  # "<id>: <reason>" of each slot left out of the candidate list
 
 
 def propose(
@@ -1154,7 +1383,12 @@ def propose(
 ) -> A1Result:
     """One A1 call: the slots, ``a1_input.json``, the model's answer checked in code, or
     the labelled fallback. Refuses a second call into a folder that holds
-    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file)."""
+    ``a1_input.json`` (A1 runs once per run folder; a resume reuses the stored file). With
+    A1's cards on (``ctx.cards`` names ``a1``), the call is :func:`card_call`'s.
+
+    The model is shown the candidate list of :func:`offered_slots`, and its answer is checked
+    against it; the fallback reads every slot, as before (amendment 159, 159.2, items 1 and
+    3). A base whose every candidate is left out is refused before any call."""
     rows = tuple(load_handbook() if handbook is None else handbook)
     registry = registry or load_registry()
     if inputs.skeleton is None:
@@ -1163,21 +1397,30 @@ def propose(
         slots, no_slot = a1_slots.slots_for(inputs, reader, registry)
     else:
         slots, no_slot = skeleton_slots(inputs, reader, registry), ()
+    offered, not_offered = candidate_list(slots)
     log_dir = Path(ctx.log_dir)
     input_path = log_dir / INPUT_FILE
     if input_path.exists():
         raise A1InputError(f"{input_path} exists: A1 ran in this folder already; reuse its variables.json")
-    data = build_input(inputs, slots, rows, answers)
-    for forbidden in DROPPED_FROM_SKELETON:
+    data = build_input(inputs, offered, rows, answers)
+    left_out = not_offered_entries(slots)
+    if left_out:  # a record of the slots left out; no prompt reads it (164.4, item 2)
+        data[NOT_OFFERED_KEY] = left_out
+    for forbidden in DROPPED_FROM_SKELETON:  # before any retrieval: a refused input asks none
         if _has_key(data, forbidden):
             raise A1InputError(f"the prompt input holds the key {forbidden!r}")
+    if cards_on(ctx, CARD_SWITCH):
+        call = card_call(ctx, inputs, offered, rows, data)
+    else:
+        call = A1Call(data, SYSTEM_PROMPT, build_user_prompt(data), build_schema(offered))
+    data = call.data  # the two card keys, only when on (none of them is refused)
     log_dir.mkdir(parents=True, exist_ok=True)
     input_path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     held_by_fallback: list[str] = []
     fallback_problems: list[str] = []
 
     def fallback(reason: str) -> dict[str, Any]:
-        file, held = fallback_file(inputs, slots, rows, registry)
+        file, held = fallback_file(inputs, slots, rows, registry)  # every slot, as before (159.2, item 3)
         held_by_fallback.extend(held)
         fallback_problems.extend(check_file(file, inputs, registry))
         return file
@@ -1185,12 +1428,13 @@ def propose(
     outcome = run_agent(
         agent=AGENT,
         ctx=ctx,
-        system_prompt=SYSTEM_PROMPT,
-        user_prompt=build_user_prompt(data),
-        schema=build_schema(slots),
+        system_prompt=call.system_prompt,
+        user_prompt=call.user_prompt,
+        schema=call.schema,
         schema_name=SCHEMA_NAME,
-        validate=lambda answer: check_answer(answer, inputs, slots, rows, registry),
+        validate=lambda answer: check_answer(answer, inputs, offered, rows, registry),
         fallback=fallback,
+        retrievals=call.retrievals,
     )
     return A1Result(
         variables_json=outcome.value,
@@ -1198,6 +1442,7 @@ def propose(
         no_slot=tuple(no_slot),
         held_by_fallback=tuple(held_by_fallback),
         fallback_problems=tuple(fallback_problems),
+        not_offered=not_offered,
     )
 
 
@@ -1210,12 +1455,15 @@ def _has_key(value: Any, key: str) -> bool:
 
 
 __all__ = [
+    "A1Call",
     "A1InputError",
     "A1Inputs",
     "A1Result",
     "AGENT",
     "BENCH_NOTE",
     "Bed",
+    "CARD_INSTRUCTIONS",
+    "CARD_SWITCH",
     "DROPPED_FROM_SKELETON",
     "HANDOVER_FORMAT",
     "HandOverNote",
@@ -1228,18 +1476,28 @@ __all__ = [
     "HANDBOOK_CSV",
     "HandbookRow",
     "INPUT_FILE",
+    "LEAVE_OUT_LINE",
+    "LEAVE_OUT_RULE",
+    "NOT_OFFERED_KEY",
+    "NOT_OFFERED_REASON",
     "REGISTRY_USE",
     "SYSTEM_PROMPT",
     "Slot",
     "build_input",
     "build_schema",
     "build_user_prompt",
+    "candidate_list",
+    "card_call",
     "check_answer",
     "check_file",
     "fallback_file",
     "held_bounds",
+    "leave_out_lines",
     "load_base_inputs",
     "load_handbook",
+    "not_offered_entries",
+    "not_offered_reason",
+    "offered_slots",
     "operations_of",
     "propose",
     "skeleton_slots",

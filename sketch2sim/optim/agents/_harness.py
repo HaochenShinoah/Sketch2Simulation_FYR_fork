@@ -21,9 +21,13 @@ The fallback reason is the outcome of the last try: ``rejected_3``, ``llm_error`
 ``deadline`` or ``pin_not_kept``; ``llm_disabled`` when no call was made at all (live
 calls not switched on).
 
+After a try that ended ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, an agent of
+``CONNECTION_WAITS_S`` (A1, A2 and A3) waits before its next try, and that try sends the same
+message again (amendment 146).
+
 Files in ``ctx.log_dir`` (``<run folder>/agents``):
 
-- ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``);
+- ``llm_calls.jsonl``: one line per try (``TRY_FIELDS``, then ``LINE_EXTRA_FIELDS`` where they apply);
 - ``llm_answers.jsonl``: one line per live try (``ANSWER_FIELDS``): the model name and the
   response id that the API answered with (amendment 57, 57.5). They are in a file of their
   own because the prompt audit searches ``llm_calls.jsonl`` and the ``*.json`` files of this
@@ -62,10 +66,27 @@ the call.
 
 The log holds no key and no request header: prompts are the agents' own texts, and an
 error text is cut short and has anything shaped like a key or a bearer token removed.
+
+The handbook hook (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, items 7, 8 and 11;
+amendment 119). ``AgentContext.cards`` names the agents whose handbook cards are on (by
+their switch names, ``CARD_AGENTS``; empty by default), and ``AgentContext.handbook`` is the
+retrieval callable ``retrieve(ctx, agent, queries)`` or None. A wired agent asks
+:func:`retrieve_cards`, which returns None and calls nothing while the switch does not name
+the agent; with ``handbook`` None it imports ``agents.handbook`` inside the function (no
+module imports it at module level). Once the agent is on it never raises: a failure of the
+import or of the callable gives :func:`failed_retrieval` (amendment 123, 123.3). ``run_agent``
+and :func:`record_agent_error` take ``retrievals`` only when the agent is on; the call record
+then gets the keys ``cards`` (the switch) and ``retrievals`` beside ``book``, and only then.
+A context without the two fields reads as off. :func:`keep_embedding_pin` writes the
+folder's embedding model as the top-level key ``embedding`` of ``model_pin.json`` (never
+under ``agents``) at the first
+retrieval and refuses another model later (``PinMismatch``). With the switch left out, every
+prompt, record and pin file is what it was before the hook.
 """
 
 from __future__ import annotations
 
+import argparse
 import functools
 import hashlib
 import json
@@ -178,6 +199,28 @@ first returns ``(response, stripped params)``, the second the polled final respo
 PIN_KEYS = ("model", "effort", "max_output_tokens", "deadline_s", "harness_version", "live")
 """The pin entry's fields that a later call of the same agent must repeat."""
 
+CARD_AGENTS = ("basis", "a1", "reviewer", "builder")
+"""The agents that may get handbook cards, by the switch's names, in the profile's order
+(``briefs/HANDBOOK_RAG_2026-12-04.md``, sections 1, 4 and 8, item 4; amendment 119). A2, A3,
+A4 and the reader get none. The harness calls A1 ``A1``; the switch calls it ``a1``."""
+
+WIRED_CARD_AGENTS = ("basis", "a1", "reviewer")
+"""The agents whose call site is in this build; each step's push adds its name (amendment
+126; the readers' flags-1 and flags-2): the basis agent with step 1, A1 with step 2 and the
+reviewer with step 3, in the order of ``CARD_AGENTS``; the builder comes with step 4
+(B-S1). A command refuses ``--cards`` for an agent that this tuple does not hold, with exit
+2 and nothing written; A-S1's search command reads it for ``--cards a1``."""
+
+EMBEDDING_KEY = "embedding"
+"""The top-level key of ``model_pin.json`` that holds the folder's embedding model
+(``model``, ``fixed_at_utc``); written only when some agent is on (the page, section 3, item 8)."""
+
+CARD_INPUT_KEYS = ("handbook_cards_sha256", "handbook_embedding_model")
+"""The two keys that the ``inputs`` of a wired agent's output get when the agent is on (the
+page, section 3, item 8): the card file's SHA-256 and the embedding model, None when no
+embedding was used. K-S1's ``inputs_of`` names them so; :func:`card_inputs` reads them from the
+retrieval's ``record`` (its keys ``card_file_sha256`` and ``embedding_model``)."""
+
 _AGENT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
 _MAX_ECHO = 20000  # characters of a rejected answer quoted back to the model (amendment 22, 22.4, item 15)
 _MAX_ERROR = 500  # characters of an error text kept in the log
@@ -191,6 +234,34 @@ _write_lock = threading.Lock()
 
 _clock = time.monotonic
 """The clock of a call's wall budget (``run_agent``'s ``budget_s``); tests replace it."""
+
+_sleep = time.sleep
+"""The sleep of a wait before a try (``run_agent``'s ``connection_waits_s``); tests replace it."""
+
+CONNECTION_ERROR_CLASS = "APIConnectionError"
+"""The recorded class (``error_class``) of a try after which ``connection_waits_s`` waits: the
+SDK's error for a transport failure that was not a timeout (amendment 140, 140.6, item 2; the
+advising session's message of about 01:42 UTC on Sat 5 Dec). The name is matched, so its
+subclass ``APITimeoutError`` is not it."""
+LINE_EXTRA_FIELDS = ("wait_before_s", "error_cause")
+"""Keys that a line of ``llm_calls.jsonl`` holds after ``TRY_FIELDS``, each only where it applies:
+``wait_before_s`` on a try made after a wait of ``connection_waits_s``, ``error_cause`` on a try
+that ended ``llm_error``. A line without them is what it was before the waits."""
+CONNECTION_WAITS_S: Mapping[str, tuple[float, ...]] = {
+    "A1": (120.0, 240.0),
+    "A2": (120.0, 240.0),
+    "A3": (120.0, 240.0),
+}
+"""Each agent's waits after a connection error, keyed by the agent's name as the harness takes it
+(Haochen's approval of about 02:07 UTC on Sat 5 Dec; amendment 146): A1, A2 and A3 wait 120 s
+before the first try after such an error and 240 s before the second. An agent without an entry
+(A4, the basis agent, the reviewer, the builder, the reader) never waits. ``run_agent`` takes its
+schedule from here when the caller gives none."""
+_URL_QUERY = re.compile(r"(?i)\b((?:https?|wss?)://[^\s?#'\"<>]+)\?[^\s'\"<>]*")
+_SENSITIVE_HEADER = re.compile(
+    r"(?i)\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|openai-organization|openai-project)"
+    r"(['\"]?\s*[:=]\s*['\"]?)[^'\",;}\r\n]+"
+)
 
 
 class LiveCallRefused(RuntimeError):
@@ -271,7 +342,13 @@ class AgentContext:
     the fork's configuration's model and the agent's own ``AGENT_PIN`` entry, so one
     context serves every agent of a run. ``call`` is a fake ``llm.complete`` for tests.
     ``book`` is ``"open"`` only in an open-book run (``STRUCTURE.md`` section 9): then,
-    and only then, the ``builder`` may send the drawing as an image."""
+    and only then, the ``builder`` may send the drawing as an image.
+
+    ``cards`` names the agents whose handbook cards are on (a frozenset of names of
+    ``CARD_AGENTS``; empty by default: no agent), and ``handbook`` is the retrieval callable
+    ``retrieve(ctx, agent, queries)``, or None for the tool of ``agents.handbook``
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 11). The search sets ``cards``
+    with ``dataclasses.replace`` on the context it builds."""
 
     log_dir: Path
     live: bool = False
@@ -281,6 +358,17 @@ class AgentContext:
     deadline_s: float | None = None
     call: Callable[..., llm.LLMResult] | None = None
     book: str | None = None
+    cards: frozenset[str] = frozenset()
+    handbook: Callable[..., Any] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.cards, frozenset) or not all(isinstance(name, str) for name in self.cards):
+            raise HarnessError(f"cards must be a frozenset of agent names, not {self.cards!r}")
+        unknown = sorted(self.cards - frozenset(CARD_AGENTS))
+        if unknown:
+            raise HarnessError(f"cards names no wired agent: {unknown}; the switch takes {list(CARD_AGENTS)}")
+        if self.handbook is not None and not callable(self.handbook):
+            raise HarnessError(f"handbook must be a callable or None, not {type(self.handbook).__name__}")
 
     def settings_for(self, agent: str, *, live: bool) -> dict[str, Any]:
         """The model, effort, output cap and deadline of one agent's call."""
@@ -569,6 +657,240 @@ def _keep_pin(log_dir: Path, agent: str, entry: Mapping[str, Any]) -> None:
             raise PinMismatch(f"{agent}: the call does not keep the folder's pin ({shown})")
 
 
+def keep_embedding_pin(log_dir: Path, model: str) -> dict[str, Any]:
+    """The folder's embedding model (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 8).
+
+    At the folder's first retrieval, ``model`` (as the tool resolved it for the call) is written
+    into ``model_pin.json`` as the top-level key ``EMBEDDING_KEY``, ``{"model", "fixed_at_utc"}``,
+    under the write lock and beside the agents' entries, never under ``agents``. A later
+    retrieval with the same model gets the kept entry back; one with another model is refused
+    with ``PinMismatch``, before any embedding call (the tool then ends ``exact_only``). The
+    tool calls it only when some agent is on, so a run without cards has no such key."""
+    if not isinstance(model, str) or not model.strip():
+        raise HarnessError(f"the embedding model must be a non-empty string, not {model!r}")
+    with _write_lock:
+        pin = read_pin(log_dir)
+        old = pin.get(EMBEDDING_KEY)
+        if old is None:
+            entry = {"model": model, "fixed_at_utc": _utc_now()}
+            pin[EMBEDDING_KEY] = entry
+            _write_json(Path(log_dir) / PIN_FILE, pin)
+            return dict(entry)
+        if not isinstance(old, dict) or old.get("model") != model:
+            pinned = old.get("model") if isinstance(old, dict) else old
+            raise PinMismatch(
+                f"embedding: the retrieval does not keep the folder's pin (model: pinned {pinned!r}, asked {model!r})"
+            )
+        return dict(old)
+
+
+# -- the handbook hook (briefs/HANDBOOK_RAG_2026-12-04.md, section 3, item 11) -------------
+
+
+def card_switch(text: str, accepted: Sequence[str]) -> frozenset[str]:
+    """The value of a command's ``--cards`` (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 4,
+    item 1): a comma-separated list of the agents whose cards are on, each one of ``accepted``
+    (the command's own agents, names of ``CARD_AGENTS``), each once, none empty. Anything else
+    is an ``argparse.ArgumentTypeError``, so the command's parser refuses it. The flag left out
+    means no agent; a command gives ``frozenset()`` as its default."""
+    if not set(accepted) <= set(CARD_AGENTS):
+        raise HarnessError(f"accepted names no wired agent: {sorted(set(accepted) - set(CARD_AGENTS))}")
+    names = [part.strip() for part in str(text).split(",")]
+    if any(not name for name in names):
+        raise argparse.ArgumentTypeError(f"{text!r} holds an empty name; give a comma-separated list of {list(accepted)}")
+    unknown = [name for name in names if name not in accepted]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"this command takes only {list(accepted)}, not {unknown}")
+    if len(set(names)) != len(names):
+        raise argparse.ArgumentTypeError(f"{text!r} names an agent twice")
+    return frozenset(names)
+
+
+def _switch(ctx: Any) -> frozenset[str] | tuple[()]:
+    """The agents that the switch names: none for a context without the field (None, or a
+    stand-in namespace; amendment 123, 123.3, item (b))."""
+    return getattr(ctx, "cards", None) or ()
+
+
+def cards_on(ctx: Any, agent: str) -> bool:
+    """Whether the switch names ``agent`` (one of ``CARD_AGENTS``); off for a context without
+    the field. A name that is no wired agent is refused."""
+    if agent not in CARD_AGENTS:
+        raise HarnessError(f"{agent!r} is no wired agent of the handbook; the switch takes {list(CARD_AGENTS)}")
+    return agent in _switch(ctx)
+
+
+EXACT_ONLY = "exact_only"
+"""The ``mode`` of a retrieval whose stage 2 did not run, and of a failed one (K-S1's name)."""
+
+
+@dataclass(frozen=True)
+class FailedRetrieval:
+    """A failed retrieval (the page, section 3, item 11, as amended at 123): the attributes of a
+    retrieval with no card, so that the call runs with no card block and no field ``cards``. Its
+    ``record``, the call record's ``retrievals``, has the keys of a retrieval's record, the mode
+    ``exact_only`` and the error's class (``error_class``, as :func:`record_agent_error` names
+    it), never its text. Its ``seqs`` are those of a retrieval that had returned before the
+    exception at the call site, so that the tool's log lines and the call's record can be tied
+    (the readers' e_a1cards-3, amendment 128), and none otherwise. A retrieval never fails a run
+    (the page, section 3, item 5)."""
+
+    error_class: str
+    by_query: tuple[tuple[str, ...], ...]
+    cards: tuple[Mapping[str, Any], ...] = ()
+    ids: tuple[str, ...] = ()
+    block: str = ""
+    mode: str = EXACT_ONLY
+    seqs: tuple[int, ...] = ()
+
+    @property
+    def record(self) -> dict[str, Any]:
+        return {
+            "seqs": list(self.seqs),
+            "ids": [],
+            "mode": self.mode,
+            "card_file_sha256": None,
+            "embedding_model": None,
+            "error_class": self.error_class,
+        }
+
+
+def _returned_seqs(returned: Any) -> tuple[int, ...]:
+    """The ``seqs`` of a retrieval that had returned, or () when there was none or when they are
+    not a list or tuple of ints. It never raises: it runs in a call site's except branch."""
+    if returned is None:
+        return ()
+    try:
+        seqs = returned.seqs
+        if isinstance(seqs, (list, tuple)) and all(type(seq) is int for seq in seqs):
+            return tuple(seqs)
+    except Exception:  # noqa: BLE001 - a retrieval of another shape keeps no seqs
+        pass
+    return ()
+
+
+def failed_retrieval(error: BaseException | str, n_queries: int, returned: Any = None) -> FailedRetrieval:
+    """The shape of a failed retrieval for a call of ``n_queries`` queries (amendment 123, 123.3,
+    item (a)): it lives here, not in the tool, because the import of the tool may be the very
+    thing that failed. ``error`` is the exception, or its class's name. ``returned`` is the
+    retrieval that had returned before the exception at the call site, if any: the failed record
+    keeps its ``seqs`` (the readers' e_a1cards-3, amendment 128)."""
+    name = error if isinstance(error, str) else type(error).__name__
+    return FailedRetrieval(name, tuple(() for _ in range(max(0, int(n_queries)))), seqs=_returned_seqs(returned))
+
+
+def retrieve_cards(
+    ctx: Any,
+    agent: str,
+    queries: Sequence[tuple[str | None, str | None, str | None]],
+) -> Any | None:
+    """The agent's retrieval when its cards are on, else None (and nothing is called).
+
+    ``queries`` are tuples ``(unit_kind, hysys_type, decision)`` that the agent's code built
+    from closed fields. The callable is the context's ``handbook`` (read as the switch is: None
+    for a context without the field); when that is None the tool of ``agents.handbook`` is
+    imported here, inside the function, so that no wired module imports it at module level. The
+    returned ``Retrieval`` carries ``cards``, ``ids``, ``by_query``, ``block``, ``mode``,
+    ``seqs`` and ``record`` (the mapping for ``run_agent``'s ``retrievals``).
+
+    Once the agent is on, this function never raises (the page, section 3, item 11, as amended
+    at 123): every exception of the lazy import and of the callable gives
+    :func:`failed_retrieval` instead. A name that is no wired agent still raises. It checks no
+    shape of what the callable returns: each wired call site wraps what follows in its own try."""
+    if not cards_on(ctx, agent):
+        return None
+    queries = list(queries)
+    try:
+        retrieve = getattr(ctx, "handbook", None)
+        if retrieve is None:
+            from sketch2sim.optim.agents import handbook  # noqa: PLC0415 - imported only when on
+
+            retrieve = handbook.retrieve
+        return retrieve(ctx, agent, queries)
+    except Exception as error:  # noqa: BLE001 - every exception of a retrieval (the page, section 3, item 11)
+        return failed_retrieval(error, len(queries))
+
+
+# What a wired agent does with a retrieval: its attributes only (the page, section 3, item 11),
+# so that a stand-in of the tests drives an agent as the tool does. K-S1's module holds helpers of
+# the same meaning (``ids_for``, ``cards_schema``, ``inputs_of``); B-S2's tests pin these against
+# them wherever that module is in the tree.
+
+
+def card_ids(retrieval: Any, indexes: Sequence[int] | None = None) -> tuple[str, ...]:
+    """The ids shown for the queries ``indexes`` (every query when None), in query order, each
+    once, from the retrieval's ``by_query``."""
+    by_query = retrieval.by_query
+    picked = range(len(by_query)) if indexes is None else indexes
+    return tuple(dict.fromkeys(card_id for index in picked for card_id in by_query[index]))
+
+
+def cards_field(ids: Sequence[str]) -> dict[str, Any] | None:
+    """The strict schema fragment of an answer's field ``cards``: an array whose items are an
+    enum of ``ids``, each once. None when ``ids`` is empty: the field is then left out (an enum
+    is never empty), so a schema with no card shown is the off schema. An id that is not a text
+    raises TypeError, inside the call site's try, so that the call runs as for a failed retrieval
+    and the provider never sees a schema that it would refuse on every try (the readers'
+    e_a1cards-2)."""
+    if not ids:
+        return None
+    if not all(isinstance(card_id, str) for card_id in ids):
+        raise TypeError("card ids must be texts")
+    return {"type": "array", "items": {"type": "string", "enum": list(dict.fromkeys(ids))}}
+
+
+def named_cards(given: Any, shown: Sequence[str]) -> list[str]:
+    """The card ids that an answer names in a field ``cards``: those of ``shown``, each once, in
+    the answer's order. Nothing is refused because of cards (the page, section 5): another value
+    is left out, as the strict schema's enum already leaves it out of a live answer."""
+    if not isinstance(given, list):
+        return []
+    allowed = set(shown)
+    return list(dict.fromkeys(item for item in given if isinstance(item, str) and item in allowed))
+
+
+def card_inputs(retrieval: Any) -> dict[str, Any]:
+    """The keys :data:`CARD_INPUT_KEYS` for the ``inputs`` of an output whose agent is on: the
+    card file's SHA-256 and the embedding model, from the retrieval's ``record``. Each is a text
+    or None; any other value raises TypeError, inside the call site's try, so that the call runs
+    as for a failed retrieval and nothing that JSON cannot write reaches the agent's output (the
+    readers' e_a1cards-2)."""
+    record = retrieval.record
+    out = {
+        CARD_INPUT_KEYS[0]: record.get("card_file_sha256"),
+        CARD_INPUT_KEYS[1]: record.get("embedding_model"),
+    }
+    if not all(value is None or isinstance(value, str) for value in out.values()):
+        raise TypeError("the card file's SHA-256 and the embedding model must be texts or None")
+    return out
+
+
+def with_card_lines(system_prompt: str, path: Path) -> str:
+    """The system prompt of an agent whose cards are on: its instruction text, a blank line, then
+    the card lines of its own file (the page, section 4, item 3). An agent that is off gets its
+    instruction text alone, byte for byte as before."""
+    return system_prompt.rstrip("\n") + "\n\n" + Path(path).read_text(encoding="utf-8")
+
+
+def with_card_lines_where_read(system_prompt: str, path: Path) -> str:
+    """The system prompt of an on call that ends as a failed retrieval: with the card lines where
+    their file reads, else the instruction text alone. A build may hold a card instruction file
+    out after an audit hit (the page, section 6, item 6), and a retrieval never fails a run: a
+    file that is missing or cannot be read (``OSError``), or that is not UTF-8
+    (``UnicodeDecodeError``, a ``ValueError``), gives the instruction text alone."""
+    try:
+        return with_card_lines(system_prompt, path)
+    except (OSError, ValueError):
+        return system_prompt
+
+
+def wall_clock() -> float:
+    """The clock of the calls' wall budgets, as :func:`run_agent` reads it: a call site that
+    spends time before the call (a retrieval of handbook cards) takes it out of the budget that
+    it passes, so that the fallback is still recorded before its command's cap."""
+    return _clock()
+
+
 # -- the answered model and the response id (amendment 57, 57.5) ----------------------
 
 _ANSWER_RETURNS_PAIR = {"_invoke_with_param_fallback": True, "_wait_for_background_response": False}
@@ -671,6 +993,46 @@ def _invoke(fn: Callable[[], llm.LLMResult], deadline_s: float) -> tuple[str, An
     return "ok", box.get("result")
 
 
+def _connection_waits(value: Any) -> tuple[float, ...]:
+    """``connection_waits_s`` as a tuple of seconds, each finite and at least 0; refused otherwise."""
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise HarnessError(f"connection_waits_s must be a sequence of seconds, not {value!r}")
+    waits = []
+    for wait in value:
+        if isinstance(wait, bool) or not isinstance(wait, (int, float)) or not math.isfinite(wait) or wait < 0:
+            raise HarnessError(f"connection_waits_s holds finite seconds of at least 0, not {wait!r}")
+        waits.append(float(wait))
+    return tuple(waits)
+
+
+def _cause_text(cause: BaseException) -> str:
+    """The text of an error's cause for a log line: no query of a URL, no value of a header that
+    carries a key or an identity, and nothing shaped like a key (``redact``)."""
+    text = _URL_QUERY.sub(lambda m: f"{m.group(1)}?<redacted>", str(cause))
+    text = _SENSITIVE_HEADER.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", text)
+    return redact(text)
+
+
+def _error_cause(error: BaseException) -> dict[str, str] | None:
+    """The cause of a try's error (``__cause__``, else the context that Python kept), as its class
+    and its redacted text; None for an error that has none. For the SDK's ``APIConnectionError``
+    the cause is the httpx exception, whose text is the transport's own (for example a failed
+    name lookup)."""
+    cause = error.__cause__
+    if cause is None and not error.__suppress_context__:
+        cause = error.__context__
+    if cause is None:
+        return None
+    return {"class": type(cause).__name__, "text": _cause_text(cause)}
+
+
+def _line(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """A try's line of ``llm_calls.jsonl``: ``TRY_FIELDS``, then each of ``LINE_EXTRA_FIELDS`` that the try has."""
+    line = {key: entry[key] for key in TRY_FIELDS}
+    line.update({key: entry[key] for key in LINE_EXTRA_FIELDS if key in entry})
+    return line
+
+
 def _feedback(attempt: int, outcome: str, problems: Sequence[str], answer_text: str | None, deadline_s: float) -> str:
     lines = ["", "", f"--- Your previous answer (try {attempt} of {MAX_TRIES}) was not accepted. ---"]
     if outcome == DEADLINE:
@@ -714,6 +1076,8 @@ def run_agent(
     fallback: Callable[[str], Any],
     images_b64: tuple[str, ...] = (),
     budget_s: float | None = None,
+    retrievals: Mapping[str, Any] | None = None,
+    connection_waits_s: Sequence[float] | None = None,
 ) -> AgentOutcome:
     """One agent call: up to ``MAX_TRIES`` tries, then the labelled fallback.
 
@@ -726,13 +1090,35 @@ def run_agent(
     does not, the call ends at once in its labelled fallback with the reason ``deadline``,
     and its record is written (with ``budget``). A command whose process has a cap of its
     own passes a budget below that cap, so that the fallback is recorded before the cap
-    ends the process. Without it, the tries run as before."""
+    ends the process. Without it, the tries run as before.
+
+    ``retrievals`` (optional) is the handbook retrieval's ``record`` (its ``seq`` values and the
+    card ids shown), passed only when the switch names the agent
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 7): the call record then gets the
+    keys ``cards`` (the switch, in ``CARD_AGENTS``'s order) and ``retrievals`` beside ``book``.
+    Without it the record is what it was before the hook; the record's format name is the same.
+
+    ``connection_waits_s`` (optional) is the call's schedule of waits after a connection error
+    (amendment 140, 140.6, item 2; amendment 146). Left out or None, it is the agent's entry of
+    ``CONNECTION_WAITS_S`` (no wait for an agent without one); an empty sequence means no wait,
+    which is the behaviour before the waits. Only before a try that follows a try that ended
+    ``llm_error`` with the class ``CONNECTION_ERROR_CLASS``, the harness waits the schedule's next
+    number of seconds (past its end, its last again), and that try sends the message of the try
+    before it, with no feedback block, since the model never saw that try. The wait is no part of
+    the try's ``duration_s``; it is written in that try's line as ``wait_before_s`` and counted in
+    the check against ``budget_s``: a try whose wait and deadline do not fit is not started (no
+    wait is made) and the call ends in its fallback with the reason ``deadline``. Every other
+    outcome takes the path it took before. With or without a schedule, a try's line that ends
+    ``llm_error`` holds ``error_cause``: the error's cause as its class and its redacted text (no
+    key, no header value and no query of a URL), or None."""
+    on = _card_switch(agent, ctx, retrievals)
     if budget_s is not None and (
         isinstance(budget_s, bool) or not isinstance(budget_s, (int, float)) or not budget_s > 0
     ):
         raise HarnessError(f"budget_s must be a positive number of seconds or None, not {budget_s!r}")
     if not isinstance(agent, str) or not _AGENT_NAME.match(agent):
         raise HarnessError(f"agent name {agent!r}: letters, digits, '_' and '-', at most 32")
+    waits = _connection_waits(CONNECTION_WAITS_S.get(agent, ()) if connection_waits_s is None else connection_waits_s)
     schema_issues = strict_schema_problems(schema)
     if schema_issues:
         raise HarnessError(f"{agent}: the schema is not strict: {'; '.join(schema_issues)}")
@@ -763,7 +1149,7 @@ def run_agent(
             settings=None, schema=schema, schema_name=schema_name, schema_sha=schema_sha,
             inputs_sha=inputs_sha, system_prompt=system_prompt, user_prompt=user_prompt,
             n_images=len(images), source="fallback", reason=LLM_DISABLED, tries=[],
-            value=value, answer=None, book=ctx.book,
+            value=value, answer=None, book=ctx.book, cards=on,
         )
         _write_json(log_dir / f"{agent}_{call_id}.json", record)
         return AgentOutcome(agent, call_id, value, "fallback", LLM_DISABLED, 0, ())
@@ -789,14 +1175,21 @@ def run_agent(
     prompt = user_prompt
     budget_start = _clock()
     budget_stop = False
+    after_connection_error = False  # the try before ended with CONNECTION_ERROR_CLASS, and a schedule is set
+    waits_made = 0
     for attempt in range(1, MAX_TRIES + 1):
+        wait = waits[min(waits_made, len(waits) - 1)] if after_connection_error else None
         if (
             attempt > 1
             and budget_s is not None
-            and _clock() - budget_start + settings["deadline_s"] > budget_s
+            and _clock() - budget_start + (wait or 0.0) + settings["deadline_s"] > budget_s
         ):
-            budget_stop = True  # this try could not end inside the call's budget
+            budget_stop = True  # this try (with its wait) could not end inside the call's budget
             break
+        if wait is not None:
+            if wait > 0:
+                _sleep(wait)
+            waits_made += 1
         answer_slot: dict[str, Any] | None = {} if live else None  # each try opens its slot empty
         if live:
             _ensure_answer_wrappers()
@@ -822,9 +1215,10 @@ def run_agent(
 
         kind, payload = _invoke(call_once, settings["deadline_s"])
         duration = round(time.monotonic() - clock, 3)
-        result: llm.LLMResult | None = payload if kind == "ok" else None
+        result: llm.LLMResult | None = payload if kind == "ok" and isinstance(payload, llm.LLMResult) else None
         answer_text: str | None = None
         error_class: str | None = None
+        error_cause: dict[str, str] | None = None
         problems: list[str] = []
         if kind == "deadline":
             outcome = DEADLINE
@@ -832,10 +1226,11 @@ def run_agent(
         elif kind == "error":
             outcome = LLM_ERROR
             error_class = type(payload).__name__
+            error_cause = _error_cause(payload)
             problems = [f"{error_class}: {redact(payload)}"]
-        elif not isinstance(result, llm.LLMResult):
+        elif result is None:  # a value that is not an LLMResult (None among them): a try with no answer
             outcome = LLM_ERROR
-            error_class = type(result).__name__
+            error_class = type(payload).__name__
             problems = [f"the model layer returned {error_class}, not an LLMResult"]
         else:
             answer_text = result.text
@@ -877,13 +1272,19 @@ def run_agent(
                 "_answer_text": answer_text,
             }
         )
+        if wait is not None:
+            tries[-1]["wait_before_s"] = wait
+        if outcome == LLM_ERROR:
+            tries[-1]["error_cause"] = error_cause
         with _write_lock:
-            _append_line(log_dir / LOG_FILE, {key: tries[-1][key] for key in TRY_FIELDS})
+            _append_line(log_dir / LOG_FILE, _line(tries[-1]))
             if answer_slot is not None:  # after the line of llm_calls.jsonl, under the same lock
                 _write_answer(log_dir, call_id, attempt, answer_slot)
         if outcome == ACCEPTED:
             break
-        prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
+        after_connection_error = bool(waits) and outcome == LLM_ERROR and error_class == CONNECTION_ERROR_CLASS
+        if not after_connection_error:  # after a connection error the next try sends this try's message again
+            prompt = user_prompt + _feedback(attempt, outcome, problems, answer_text, settings["deadline_s"])
 
     last = tries[-1]["outcome"]
     if last == ACCEPTED:
@@ -903,6 +1304,7 @@ def run_agent(
             if budget_s is not None
             else None
         ),
+        cards=on,
     )
     _write_json(log_dir / f"{agent}_{call_id}.json", record)
     errors = tuple(tuple(t["validation_errors"]) for t in tries)
@@ -954,6 +1356,7 @@ def _record(
     answer: Any,
     book: str | None = None,
     budget: Mapping[str, Any] | None = None,
+    cards: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     record = _record_fields(
         agent=agent, call_id=call_id, started=started, commit=commit, mode=mode,
@@ -962,9 +1365,47 @@ def _record(
         n_images=n_images, source=source, reason=reason, tries=tries, value=value,
         answer=answer, book=book,
     )
+    record = _after_book(record, cards)  # only a call whose agent's cards are on: ``cards`` and ``retrievals``
     if budget is not None:
         record["budget"] = dict(budget)  # only a call with a wall budget has the field
     return record
+
+
+_SWITCH_NAME = {"basis": "basis", "A1": "a1", "reviewer": "reviewer", "builder": "builder"}
+"""The harness's name of each wired agent -> its name in the switch (``CARD_AGENTS``)."""
+
+
+def _card_switch(agent: str, ctx: AgentContext, retrievals: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The record's two keys of a call whose agent's cards are on, or None without
+    ``retrievals``. ``retrievals`` for an agent that the switch does not name is refused
+    before any try: an off call's record stays what it was before the hook."""
+    if retrievals is None:
+        return None
+    if not isinstance(retrievals, Mapping):
+        raise HarnessError(f"{agent}: retrievals must be a mapping (the retrieval's record), not {type(retrievals).__name__}")
+    switch = _switch(ctx)
+    name = _SWITCH_NAME.get(agent)
+    if name is None or name not in switch:
+        raise HarnessError(
+            f"{agent}: retrievals are passed only when the switch names the agent "
+            f"(cards: {[n for n in CARD_AGENTS if n in switch]})"
+        )
+    return {
+        "cards": [n for n in CARD_AGENTS if n in switch],
+        "retrievals": to_jsonable(dict(retrievals)),
+    }
+
+
+def _after_book(record: dict[str, Any], keys: Mapping[str, Any] | None) -> dict[str, Any]:
+    """``record`` with ``keys`` (a call's ``cards`` and ``retrievals``) right after ``book``."""
+    if keys is None:
+        return record
+    ordered: dict[str, Any] = {}
+    for key, item in record.items():
+        ordered[key] = item
+        if key == "book":
+            ordered.update(keys)
+    return ordered
 
 
 def _record_fields(
@@ -1046,11 +1487,23 @@ def find_record(log_dir: Path, call_id: str) -> Path:
     return matches[0]
 
 
-def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, value: Any) -> str:
+def record_agent_error(
+    ctx: AgentContext,
+    agent: str,
+    error: BaseException,
+    value: Any,
+    retrievals: Mapping[str, Any] | None = None,
+) -> str:
     """Record an agent call that ended in its labelled fallback because the agent's own
     code failed around the call (a refused pin, a fault in building a prompt): source
     ``fallback``, reason ``agent_error``, no try, the error's class and short text.
-    Returns the record's call id. For an agent that must never raise (A2 inside a run)."""
+    Returns the record's call id. For an agent that must never raise (A2 inside a run).
+
+    ``retrievals``, which a call site passes only when its agent's cards are on, gives the
+    record the same two keys as :func:`run_agent` right after ``book`` (``cards`` and
+    ``retrievals``), so an on call that ends in an exception keeps its retrieval (amendment
+    123, 123.3, item (d)). Without it the record is as before."""
+    keys = _card_switch(agent, ctx, retrievals)
     call_id = new_call_id()
     now = _utc_now()
     record = {
@@ -1078,7 +1531,7 @@ def record_agent_error(ctx: AgentContext, agent: str, error: BaseException, valu
         "error": redact(error),
         "transcript": {"system_prompt": None, "tries": []},
     }
-    _write_json(Path(ctx.log_dir) / f"{agent}_{call_id}.json", record)
+    _write_json(Path(ctx.log_dir) / f"{agent}_{call_id}.json", _after_book(record, keys))
     return call_id
 
 
@@ -1219,14 +1672,18 @@ __all__ = [
     "AgentContext",
     "AgentOutcome",
     "BOOKS",
+    "CONNECTION_ERROR_CLASS",
+    "CONNECTION_WAITS_S",
     "DEADLINE",
     "DEFAULT_DEADLINE_S",
     "DEFAULT_EFFORT",
     "DEFAULT_MAX_OUTPUT_TOKENS",
     "FALLBACK_REASONS",
+    "FailedRetrieval",
     "HARNESS_VERSION",
     "HarnessError",
     "IMAGE_AGENTS",
+    "LINE_EXTRA_FIELDS",
     "LIVE_ENV",
     "LLM_DISABLED",
     "LLM_ERROR",
@@ -1241,9 +1698,11 @@ __all__ = [
     "PinMismatch",
     "REJECTED",
     "TRY_FIELDS",
+    "WIRED_CARD_AGENTS",
     "answer_wrappers_in_place",
     "code_commit",
     "configured_model",
+    "failed_retrieval",
     "find_record",
     "pin_entry_for",
     "read_pin",

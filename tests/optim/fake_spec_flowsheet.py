@@ -405,6 +405,17 @@ class ColumnSpec(_Com):
             raise hysys_error(E_FAIL)
         return self._got("GoalValue", float(goal))
 
+    @property
+    def CurrentValue(self) -> float:  # noqa: N802
+        """The specification's value on the solved column
+        (``column_specification.CurrentValue.get``), in HYSYS's internal unit (a draw
+        rate in kgmole/s); E_FAIL while the column is unsolved
+        (``CurrentValue.get.2``)."""
+        self._enter("CurrentValue")
+        if not self._backend.column["converged"]:
+            raise hysys_error(E_FAIL)
+        return self._got("CurrentValue", float(self._backend.spec_current(self._name)))
+
     def _put_GoalValue(self, value: Any) -> None:  # noqa: N802
         self._backend.spec_put(self._name, "goal", float(value))
 
@@ -1034,6 +1045,19 @@ class FakeSpecFlowsheet:
                     unit["puts"].pop("DutyValue", None)
         self._forget()  # an erased specification frees what depended on it at once
         self._after_write()
+
+    def spec_current(self, name: str) -> float:
+        """A specification's value on the solved column: the reflux ratio and the top
+        draw that the column stands at (a draw in kgmole/s, HYSYS's internal unit), any
+        other specification at its goal."""
+        spec = self.specs[name]
+        if spec["type"] == "clmrefluxspec":
+            return float(self.column["reflux"])
+        if spec["type"] == "clmdrawspec":
+            return float(self.column["top"]) / 3600.0
+        if spec.get("goal") is None:
+            raise hysys_error(E_FAIL)
+        return float(spec["goal"])
 
     def spec_put(self, name: str, field: str, value: Any) -> None:
         self.specs[name][field] = value

@@ -1,0 +1,162 @@
+{
+  "format": "b-s2-summary-1",
+  "harness_version": "b-s2-1",
+  "log_dir": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\new_sec_search_b3_20261205T1628Z\\agents",
+  "unreadable_lines": 0,
+  "agents": {
+    "A1": {
+      "calls": 1,
+      "records": 1,
+      "tries": 1,
+      "live_tries": 1,
+      "accepted_on_try": {
+        "1": 1,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 1,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 1,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 11651,
+        "output": 2471,
+        "reasoning": 1401,
+        "total": 14122
+      },
+      "latency_s": {
+        "median": 67.191,
+        "max": 67.191
+      }
+    },
+    "A2": {
+      "calls": 1,
+      "records": 1,
+      "tries": 1,
+      "live_tries": 1,
+      "accepted_on_try": {
+        "1": 1,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 1,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 1,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 930,
+        "output": 82,
+        "reasoning": 0,
+        "total": 1012
+      },
+      "latency_s": {
+        "median": 13.335,
+        "max": 13.335
+      }
+    },
+    "A3": {
+      "calls": 1,
+      "records": 1,
+      "tries": 1,
+      "live_tries": 1,
+      "accepted_on_try": {
+        "1": 1,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 1,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 1,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 23460,
+        "output": 2205,
+        "reasoning": 614,
+        "total": 25665
+      },
+      "latency_s": {
+        "median": 53.025,
+        "max": 53.025
+      }
+    },
+    "A4": {
+      "calls": 5,
+      "records": 5,
+      "tries": 5,
+      "live_tries": 5,
+      "accepted_on_try": {
+        "1": 5,
+        "2": 0,
+        "3": 0
+      },
+      "outcomes": {
+        "accepted": 5,
+        "rejected": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0
+      },
+      "source_llm": 5,
+      "fallbacks": {
+        "rejected_3": 0,
+        "llm_error": 0,
+        "deadline": 0,
+        "pin_not_kept": 0,
+        "llm_disabled": 0,
+        "agent_error": 0
+      },
+      "tokens": {
+        "input": 12301,
+        "output": 522,
+        "reasoning": 0,
+        "total": 12823
+      },
+      "latency_s": {
+        "median": 13.405,
+        "max": 15.198
+      }
+    }
+  },
+  "totals": {
+    "calls": 8,
+    "tries": 8,
+    "fallbacks": 0,
+    "tokens": 53622
+  }
+}

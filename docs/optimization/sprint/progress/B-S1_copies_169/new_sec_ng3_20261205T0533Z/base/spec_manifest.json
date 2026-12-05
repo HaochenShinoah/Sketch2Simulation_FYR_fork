@@ -1,0 +1,97 @@
+{
+ "format": "b-s1-spec-manifest-1",
+ "units": {
+  "E-102": {
+   "type": "coolerop",
+   "energy_stream": {
+    "hysys_name": "Q-E-102",
+    "utility": "Refrigeration",
+    "rule": "DEFAULT utility_by_temperature: cooling water cannot reach the outlet; on the solved outlet",
+    "d0_tag": {
+     "utility": "Refrigeration",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "V-102": {
+   "type": "flashtank"
+  },
+  "TEE_FROM_V-102_OVERHEAD": {
+   "type": "teeop"
+  },
+  "C-101A/B": {
+   "type": "compressor",
+   "energy_stream": {
+    "hysys_name": "Q-C-101AB",
+    "utility": "Electricity"
+   }
+  },
+  "V-103": {
+   "type": "flashtank"
+  },
+  "E-103": {
+   "type": "heaterop",
+   "energy_stream": {
+    "hysys_name": "Q-E-103",
+    "utility": "LP Steam",
+    "rule": "DEFAULT utility_by_temperature: the lowest steam supply (160.0 C) at least dT_min 10.0 K above the outlet 100.0 C; on the solved outlet",
+    "d0_tag": {
+     "utility": "Fired Heat",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  },
+  "T-101": {
+   "type": "distillation",
+   "energy_streams": {
+    "condenser": {
+     "hysys_name": "Q-Condenser",
+     "utility": "Cooling Water",
+     "rule": "DEFAULT utility_by_temperature: the outlet 89.99997689241548 C lies at least dT_min 10.0 K above the cooling water's supply 30.0 C"
+    },
+    "reboiler": {
+     "hysys_name": "Q-Reboiler",
+     "utility": "LP Steam",
+     "rule": "DEFAULT utility_by_temperature: the lowest steam supply (160.0 C) at least dT_min 10.0 K above the outlet 128.50332627535647 C"
+    }
+   },
+   "stages": {
+    "value": 22
+   }
+  },
+  "E-105": {
+   "type": "coolerop",
+   "energy_stream": {
+    "hysys_name": "Q-E-105",
+    "utility": "Refrigeration",
+    "rule": "DEFAULT utility_by_temperature: cooling water cannot reach the outlet; on the solved outlet",
+    "d0_tag": {
+     "utility": "Refrigeration",
+     "rule": "utility_without_outlet",
+     "provisional": true
+    }
+   }
+  }
+ },
+ "streams": {
+  "9": {
+   "hysys_name": "Incoming process feed",
+   "molar_flow": {
+    "value": 1247.0,
+    "unit": "kgmole/h"
+   },
+   "composition": {
+    "Hydrogen": 0.5233779999999999,
+    "Methane": 0.35471969999999997,
+    "Benzene": 0.09303069999999998,
+    "Toluene": 0.028871599999999994
+   }
+  },
+  "S15": {
+   "hysys_name": "Benzene"
+  }
+ },
+ "manifest_sha256": "c12ca3feee9b8d3a543114fd62606a4e49117b18ef7d60afb5f6605a08ba0794"
+}

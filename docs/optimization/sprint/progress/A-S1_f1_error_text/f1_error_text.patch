@@ -1,0 +1,72 @@
+diff --git a/sketch2sim/optim/run_search.py b/sketch2sim/optim/run_search.py
+index 6d191e6..37e9d0a 100644
+--- a/sketch2sim/optim/run_search.py
++++ b/sketch2sim/optim/run_search.py
+@@ -4323,6 +4323,13 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
+             code = EXIT_F1
+             message = f"the search is stored; F1/F2 did not finish: {f1_error}"
+             folder.update_invocation(ended=f"stop: F1/F2 failed: {f1_error}")
++        elif f1_error is not None:
++            # exit 5 and the guard's ended stay; F1's own failure is kept beside them, in the
++            # front and in the message, so that a front of null keeps meaning that F1 was not
++            # called (the readers' note (iii) on c7d1719b; the advising session's message of
++            # 5 Dec, about 21:37 UTC)
++            state["front"] = {"verification": None, "error": str(f1_error)}
++            message = f"{message}; F1's own failure before it: {f1_error}"
+         # A3 after F1, once per search folder (also when the same command runs again
+         # on a finished folder that holds no A3 record), with no HYSYS running
+         if hooks is not None and outcome is not None and code == EXIT_DONE:
+diff --git a/tests/optim/test_run_search.py b/tests/optim/test_run_search.py
+index 919dadf..c8e49ac 100644
+--- a/tests/optim/test_run_search.py
++++ b/tests/optim/test_run_search.py
+@@ -3021,6 +3021,49 @@ def test_an_error_exit_of_f1s_guard_stands_over_its_f1_failure(tmp_path, monkeyp
+     assert "could not be closed" in ended
+ 
+ 
++def test_f1s_own_failure_is_kept_beside_the_error_exit_of_its_guard(
++    tmp_path, monkeypatch
++):
++    """The readers' note (iii) on c7d1719b (the advising session's message of 5 Dec, about
++    21:37 UTC, item 1): F1 fails with its own error and the guard's cleanup then cannot close
++    F1's Evaluator. The run still ends 5 with the ended that the guard wrote, and F1's own
++    error is kept beside it: the JSON line's front and paper_summary.json's front hold it
++    as their error (verification null, as at exit 9), and the printed message names it, so
++    that a front of null keeps meaning that F1 was not called. Failing first: the front is
++    null, and F1's error is written nowhere."""
++    from sketch2sim.optim import evaluator as e1
++    from sketch2sim.optim import pareto_run
++    from sketch2sim.optim.pareto_verification import VerificationError
++
++    in_f1 = []
++
++    def broken(*args, **kwargs):
++        in_f1.append(True)
++        raise VerificationError("a synthetic F1 stop")
++
++    real_close = e1.Evaluator.close
++
++    def close(self, *args, **kwargs):
++        real_close(self, *args, **kwargs)
++        if in_f1:
++            raise RuntimeError("a synthetic failure to close F1's Evaluator")
++
++    monkeypatch.setattr(pareto_run, "finish_nominal_search", broken)
++    monkeypatch.setattr(e1.Evaluator, "close", close)
++    case = Case(tmp_path, budget=10)
++    assert case.run(arm="engine", verify_front=True) == 5, case.output
++    line = case.line()
++    assert in_f1 and line["exit"] == 5
++    assert line["front"] == {"verification": None, "error": "a synthetic F1 stop"}
++    assert case.summary()["front"] == line["front"]
++    assert any(
++        "F1's own failure before it: a synthetic F1 stop" in out for out in case.output
++    )
++    ended = case.manifest()["invocations"][-1]["ended"]
++    assert ended.startswith("error exit"), ended
++    assert "could not be closed" in ended
++
++
+ def test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing(
+     short_tmp_path, monkeypatch
+ ):

@@ -1,0 +1,17 @@
+﻿== B-S1 143.2: the start of new_sec_search_b1_20261205T0230Z, 2026-12-05 02:32:39 UTC; build c21c332edc0037ed13bd810795b2b86c733d7d39, status empty; the stored line 274f6eff24244fa8cf006c34f9ab8880f1cb6850f4fe9fbcff98b7cc5575ded3; the dry run exit 0, A1 from the model; 144.1, item 2 (b): a first folder, M = 17 below 19, K = 18; drill after row 18 (the crash row 19); the dry run's launcher record agrees
+launcher started at 02:32:39 UTC, process id 6780
+launcher exit 0 at 04:48:11 UTC
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+markers after: 0
+git status --porcelain of C:\work\wt_b_runs: 0 lines (git exit 0); HEAD c21c332edc0037ed13bd810795b2b86c733d7d39

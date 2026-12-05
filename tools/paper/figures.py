@@ -19,8 +19,9 @@ only read; ``--out`` must lie outside them.
    the engine's exact ``hypervolume``, and compared with the run's own
    ``hv_curve.csv``; a difference is noted. A run that stopped before the longest run
    of its arm keeps its last value in the median.
-2. ``front_<run>``: the three pairwise views of the verified front (F1's
-   ``pareto_front.json``, the verified values), the other feasible converged search
+2. ``front_<run>``: the three pairwise views of the delivered epsilon-front (F1's
+   ``pareto_front.json``, the verified values; amendment 157, ``STRUCTURE.md`` 4.10),
+   the other feasible converged search
    rows in gray behind, A3's recommended point (else the front's recommended id)
    ringed and named.
 3. ``capex_by_unit_<run>_<eval_id>``: the screening CapEx of one point by unit (each
@@ -28,11 +29,19 @@ only read; ``--out`` must lie outside them.
    to the point's CapEx), units with an item priced at a cost curve's edge or as
    parallel units marked. The point: ``--point``, else A3's recommended point, else the
    front's recommended id, else its first knee, else its first point (a run without a
-   verified front gets bars only with ``--point``). For a front point the costs are
+   delivered epsilon-front gets bars only with ``--point``). For a front point the costs are
    read from its verify row (the values the front reports), else from the search row.
 4. ``agent_calls``: a table (CSV and Markdown) of the agents' calls, tries, accepted
-   tries and fallbacks per run, with which agents acted from the model and A4's
-   fallbacks and errors at triggers other than the crash.
+   tries and fallbacks per run, with which agents acted from the model; beside A4 at
+   the drill's crash trigger, A4's ends not from the model at the other crashes (a
+   column of its own, amendment 155, 155.3, item 4: such a crash fails no run) and its
+   fallbacks, errors and triggers not asked at the other kinds of trigger.
+
+Runs set side by side (the curves of item 1, the fronts and bars of several runs) may be
+searches on different bases, since two chain runs from the same inputs give two different
+accepted bases (amendment 140, 140.1, item 5), and on different versions of the sheets,
+whose OpEx of the whole case differs by one feed (140.2, item 7; 46.5, item 4). The figures
+show neither; a caption of the paper that sets such runs side by side says so.
 
 Every label that shows capital cost says "CapEx, study estimate" (amendment 1). The
 colors are the first three categorical slots of the reference palette of the
@@ -367,7 +376,9 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
     name = tables.facts["run_name"]
     verified = [p for p in tables.front if p["verified"] and _complete(p)]
     if not verified:
-        output.notes.append(f"{name}: no verified front point; no front views")
+        output.notes.append(f"{name}: no point of a delivered epsilon-front; no front views")
+        if tables.facts.get("front_not_shown"):  # amendment 165, 165.6, item 2
+            output.notes.append(f"{name}: {tables.facts['front_not_shown']}")
         return
     ids = {p["eval_id"] for p in verified}
     context = [
@@ -386,7 +397,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
             ax.scatter([e[a] for e in context], [e[b] for e in context], s=10, color=CONTEXT_COLOR,
                        alpha=0.55, linewidths=0, label="other feasible search rows", zorder=2)
         ax.scatter([p[a] for p in verified], [p[b] for p in verified], s=30, color=PLAIN_COLOR,
-                   edgecolors=SURFACE, linewidths=1.0, label="verified front (F1)", zorder=3)
+                   edgecolors=SURFACE, linewidths=1.0, label="epsilon-front (F1)", zorder=3)
         if chosen is not None:
             p = next(p for p in verified if p["eval_id"] == chosen)
             ax.scatter([p[a]], [p[b]], s=110, facecolors="none", edgecolors=INK, linewidths=1.0, zorder=4)
@@ -396,7 +407,7 @@ def draw_front(tables: lr.RunTables, out: Path, formats: Sequence[str], dpi: int
         ax.set_ylabel(lr.OBJECTIVE_LABELS[b])
     if context:  # two sets: a legend; the front alone is named by the title
         axes[0].legend(loc="best", fontsize=7.5)
-    fig.suptitle(f"Verified front of {name}: {len(verified)} points (all objectives minimized)", color=INK, fontsize=10)
+    fig.suptitle(f"Epsilon-front of {name}: {len(verified)} points (all objectives minimized)", color=INK, fontsize=10)
     fig.tight_layout()
     output.files += _save(fig, out / stem, formats, dpi)
     output.files.append(out / f"{stem}.csv")
@@ -432,7 +443,7 @@ def draw_capex(
     if eval_id is None:
         eval_id, _ = _choice(tables)
     if eval_id is None:
-        output.notes.append(f"{name}: no verified front and no --point; no CapEx bars")
+        output.notes.append(f"{name}: no delivered epsilon-front and no --point; no CapEx bars")
         return
     row, source = _point_row(tables, eval_id)
     try:
@@ -522,16 +533,23 @@ def agent_table(runs: Sequence[lr.RunTables], out: Path, output: Output) -> None
             )
     md += [
         "",
-        "| run | A4 at the crash trigger | A4 fallbacks at other triggers | A4 errors at other triggers | not asked at other triggers |",
-        "|---|---|---|---|---|",
+        "| run | A4 at the crash trigger | A4 not from the model at other crashes | A4 fallbacks at other kinds of "
+        "trigger | A4 errors at other kinds of trigger | not asked at other kinds of trigger |",
+        "|---|---|---|---|---|---|",
     ]
     for t in with_agents:
         f = t.facts
         md.append(
             f"| {f['run_name']} | {(f.get('acted_from_model') or {}).get('A4', '')} | "
+            f"{f.get('a4_not_from_model_other_crashes', 0)} | "
             f"{f.get('a4_fallbacks_other', 0)} | {f.get('a4_errors_other', 0)} | {f.get('a4_not_asked_other', 0)} |"
         )
-    md += ["", "A rejected try is the harness correcting the model; a fallback is the agent's labelled default."]
+    md += [
+        "",
+        "A rejected try is the harness correcting the model; a fallback is the agent's labelled default. "
+        "A crash other than the drill's (one that HYSYS suffered by itself) fails no run, whatever A4's end "
+        "there (amendment 155, 155.3, item 4); the other kinds of trigger are every kind but a crash.",
+    ]
     _write_csv(out / "agent_calls.csv", columns, [[("" if v is None else v) for v in r] for r in rows])
     (out / "agent_calls.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     output.files += [out / "agent_calls.csv", out / "agent_calls.md"]

@@ -1,0 +1,2 @@
+# B-S1: amendments 169 (169.1, item 4; 169.4, item 2 (a) to (d)) and 172 (172.3, item 2: the 05:33 base's d0_record.json and spec_manifest.json): byte copies, kept byte for byte (three with CRLF line ends, the rest LF); each source path, its list entry and its SHA-256 are in the note's lines of 169 and 172
+* -text

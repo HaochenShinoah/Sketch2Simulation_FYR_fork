@@ -1,0 +1,18 @@
+﻿== B-S1 167.3, item 1, 164.3, item 2 and 156.2, item 3: the start of new_whole_search_b1_20261205T0948Z, 2026-12-05 09:50:10 UTC; build ced449faa9a047cd9fede9d525a5c8b185b66126, status empty; the stored line 126699f1b083069a5bdc8bba342ba8f46e0a99b23638639c6bae591e12d85642; the dry run exit 0, A1 from the model; 147.2, item 2: --crash-drill-after init2, worked out as N = 34 = M + 1 (M = 33); drill after row 34 (the crash row 35); the dry run's launcher record agrees
+156.2, item 3: sobol_factor 5 by the launcher's initial design rule for 7 searched variables (the workbook gives 2), pair subjects 43 of 42; guard 2's line and no warning; the line names no sobol_factor (the dry run's lines and launcher record)
+launcher started at 09:50:11 UTC, process id 27592
+launcher exit 9 at 16:08:13 UTC
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+  C:\work\Sketch2Simulation_FYR_fork\.venv\Lib\site-packages\linear_operator\utils\cholesky.py:41: NumericalWarning: A not p.d., added jitter of 1.0e-08 to the diagonal
+    warnings.warn(
+markers after: 0
+git status --porcelain of C:\work\wt_b_runs: 0 lines (git exit 0); HEAD ced449faa9a047cd9fede9d525a5c8b185b66126

@@ -103,6 +103,7 @@ def seams(**changes):
         summarize=summarize,
         configured_model=lambda: MODEL,
         pins=PINS,
+        a1_table_ids=frozenset,  # a stand-in table with no row
     )
     values.update(changes)
     return rc.Seams(**values)
@@ -125,7 +126,7 @@ class Record:
             "agents": True,
             "live_llm": True,
             "try_of_record": True,
-            "deadline_min": 730.0,  # RECORD_DEADLINE_MIN (amendment 100)
+            "deadline_min": 1190.0,  # RECORD_DEADLINE_MIN (amendment 179, 179.8)
             "costing": "screening",
             "verify_front": True,
             "plain_base_sha256": "p" * 64,
@@ -135,17 +136,19 @@ class Record:
             "overrides": [
                 {"path": "run.run_name", "provenance": "launcher:--run-folder"},
                 {"path": "optimizer.seed", "provenance": "launcher:--seed"},
-                # the initial design rule (amendment 77): 2 searched variables (x1, x2) at the
-                # workbook's 2 guarantee 3 + 2 x 3 = 9 pair subjects (the base row with one
-                # Morris trajectory, at least 3, and the Sobol points), so the rule gives 7 (24)
-                {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 7,
+                # the initial design rule (amendments 77 and 152): 2 searched variables (x1, x2)
+                # at the workbook's 2 guarantee 3 + 2 x 3 = 9 pair subjects (the base row with
+                # one Morris trajectory, at least 3, and the Sobol points), so the rule gives 13
+                # (42: F1's 20 pairs kept when half give none and the drill takes one more)
+                {"path": "optimizer.sobol_factor", "workbook": 2, "launcher": 13,
                  "provenance": rc.INIT_RULE_PROVENANCE},
             ],
             rc.INIT_RULE_KEY: {
-                "searched": 2, "start": 2, "value": 7, "by": "rule", "stored": False,
-                "pairs_needed": 23, "pairs_floor": 24,
+                "searched": 2, "start": 2, "value": 13, "by": "rule", "stored": False,
+                "pairs_needed": 42, "pairs_floor": 42,
             },
-            "crash_drill": {"after_rows": CRASH_ROW - 1, "budget": 150},
+            # --crash-drill-after init2 (146.2, item 2; 150.4, item 3)
+            "crash_drill": {"after_rows": CRASH_ROW - 1, "given": "init2", "budget": 150},
         }
 
     def write(self):
@@ -179,7 +182,7 @@ class Record:
                 "optimizer": {
                     "solve_budget": {"value": 150, "provenance": "workbook:optimizer.solve_budget"},
                     "morris_r": {"value": 4, "provenance": "workbook:optimizer.morris_r"},
-                    "sobol_factor": {"value": 7, "provenance": rc.INIT_RULE_PROVENANCE},
+                    "sobol_factor": {"value": 13, "provenance": rc.INIT_RULE_PROVENANCE},
                     "seed": {"value": 1, "provenance": "launcher:--seed"},
                 },
             },
@@ -317,6 +320,8 @@ class Record:
     def check(self, **kwargs):
         kwargs.setdefault("seams", seams())
         kwargs.setdefault("git", Git())
+        # the chain's inputs at its commit, where the stand-in git holds them (136.1, item 5)
+        kwargs.setdefault("git_bytes", getattr(kwargs["git"], "blob", None))
         return rc.check(self.run, **kwargs)
 
 
@@ -361,6 +366,23 @@ ITEM_DAMAGES = {
     "seed 2": (1, *manifest_change(lambda e: e["launcher"].update(seed=2)), "seed is 2"),
     "agents off": (1, *manifest_change(lambda e: e["launcher"].update(agents=False)), "agents is False"),
     "no drill": (1, *manifest_change(lambda e: e["launcher"].update(crash_drill=None)), "no --crash-drill-after"),
+    # 150.4, item 3: a run of record carries --crash-drill-after init2 (146.2, item 2) and
+    # --try-of-record (TIMELINE.md, section 6, point 4)
+    "a drill row given as a number": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].update(given=CRASH_ROW - 1)),
+        "invocation 1: crash_drill.given is 29, not 'init2'",
+    ),
+    "a drill planned by a launcher before init2": (
+        1,
+        *manifest_change(lambda e: e["launcher"]["crash_drill"].pop("given")),
+        "invocation 1: crash_drill.given is None, not 'init2'",
+    ),
+    "not a try of record": (
+        1,
+        *manifest_change(lambda e: e["launcher"].update(try_of_record=False)),
+        "invocation 1: try_of_record is False, not True",
+    ),
     "a budget override": (
         1,
         *manifest_change(lambda e: e["launcher"]["overrides"].append({"provenance": "launcher:--solve-budget"})),
@@ -461,6 +483,16 @@ def test_each_damage_fails_its_item(tmp_path, damage):
     assert result["passed"] is False
 
 
+def test_item_1_asks_the_drill_for_the_launcher_s_own_word():
+    """The word that item 1 asks of the plan's ``crash_drill.given`` is the one that the
+    launcher records for ``--crash-drill-after init2`` (150.4, item 3). Failing first: item 1
+    had no such word."""
+    from . import a_s1_helpers as h
+
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3; 153.1, item 6)
+    assert rc.RECORD_DRILL == rs.DRILL_INIT2 == "init2"
+
+
 def test_the_call_log_and_its_links(tmp_path):
     record = Record(tmp_path)
     record.edit_lines("agents/llm_calls.jsonl", lambda lines: lines[0].update(live=False))
@@ -521,6 +553,260 @@ def test_a4s_lines_and_its_decision_at_the_crash(tmp_path):
     )
     result = record.check()
     assert statuses(result)[8] == "fail" and "a fallback (llm_error)" in details(result, 8)
+
+
+def test_the_crash_decision_is_the_trigger_at_the_drill_s_row(tmp_path):
+    """147.3, item 2: items 2 and 8 take A4's decision at the crash trigger whose ``at_eval_id``
+    is the drill line's ``before_eval_id``, as A-S3's ``check_a4`` takes it, and no longer the
+    first crash trigger whose window holds the drill's row: the window of a later crash's trigger
+    can hold that row too. Failing first: the first trigger whose window held the row was taken."""
+    events = "search/" + "s" * 64 + "/a4_events.jsonl"
+    late = CRASH_ROW + 2
+    window = [CRASH_ROW, CRASH_ROW + 1, late]
+
+    # (a) no trigger at the drill's own row; a natural crash two rows later has a trigger whose
+    # window holds it: its decision is not taken as the drill's
+    record = Record(tmp_path / "a")
+    record.edit_lines(events, lambda lines: lines[1].update(eval_ids=window, at_eval_id=late))
+    result = record.check()
+    assert statuses(result)[8] == "fail", result
+    assert f"no crash trigger at the drill's row {CRASH_ROW}" in details(result, 8), result
+
+    # (b) that later trigger listed first and decided by a fallback, the drill's own after it and
+    # decided by the model: the drill's own is taken
+    record = Record(tmp_path / "b")
+    natural = [
+        {"event": "trigger", "trigger_id": "t0", "kind": "crash", "eval_ids": window, "at_eval_id": late},
+        {"event": "decision", "trigger_id": "t0", "kind": "crash", "call_id": "a4-t0", "source": "fallback",
+         "fallback_reason": "llm_error", "action": "continue"},
+    ]
+
+    def natural_first(lines):
+        lines[1:1] = natural
+
+    record.edit_lines(events, natural_first)
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert "A4 at the crash trigger" not in details(result, 8), result
+
+    # (c) a drill line whose before_eval_id is no whole number matches no trigger (True would
+    # match row 1)
+    record = Record(tmp_path / "c")
+
+    def at_row_one(lines):
+        lines[0]["before_eval_id"] = True
+        lines[1].update(eval_ids=[1], at_eval_id=1)
+
+    record.edit_lines(events, at_row_one)
+    result = record.check()
+    assert statuses(result)[8] == "fail", result
+    assert "before_eval_id is True, not a whole number" in details(result, 8), result
+
+def test_item_8_prints_the_search_runs_handbook_retrievals_beside_the_fallbacks(tmp_path):
+    """Section 3, item 8: item 8 prints the retrievals of the search run's
+    agents/handbook_log.jsonl per agent and by mode as a note line; an exact_only retrieval
+    never fails the item. A run with no switch and no log prints no such line (today's
+    output); a run with the switch and no log says so."""
+    record = Record(tmp_path)
+    assert "handbook retrievals" not in details(record.check(), 8)
+    lines = [
+        {"seq": 1, "agent": "a1", "mode": "exact_only"},
+        {"seq": 2, "agent": "a1", "mode": "exact_only"},
+        {"seq": 3, "agent": "a1", "mode": "embedding"},
+    ]
+    (record.agents / "handbook_log.jsonl").write_text(
+        "".join(json.dumps(x) + "\n" for x in lines) + "{\n", encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert (
+        "handbook retrievals of the search run (agents/handbook_log.jsonl): "
+        "a1 3 (embedding 1, exact_only 2); 1 line(s) not readable"
+    ) in details(result, 8)
+
+    record = Record(tmp_path / "switched")
+    record.edit("run_manifest.json", lambda data: data["invocations"][0]["launcher"].update(cards=["a1"]))
+    result = record.check()
+    assert statuses(result)[8] == "pass", result
+    assert (
+        "handbook retrievals of the search run (agents/handbook_log.jsonl): none, no log"
+    ) in details(result, 8)
+
+
+def test_item_8_counts_the_on_calls_without_a_retrieval_and_the_shown_ids_in_a_justification(
+    tmp_path,
+):
+    """The readers' e_a1cards-7 and e_a1cards-4, two note lines of item 8, never a problem:
+    per agent, the calls with cards on whose record holds retrievals.seqs [] and an
+    error_class (a retrieval that failed before the tool wrote a line of its log, so the log's
+    counts miss it); and how many of the card ids shown to A1 a justification of
+    variables.json names. A run whose call records hold no retrievals prints neither line
+    (today's output)."""
+    record = Record(tmp_path)
+    text = details(record.check(), 8)
+    assert "with cards on" not in text and "card ids shown to A1" not in text
+    head = (
+        "calls with cards on whose record holds no retrieval (retrievals.seqs [] and an "
+        "error_class)"
+    )
+    shown = "card ids shown to A1 that a justification of variables.json names"
+
+    def a1_retrievals(**retrievals):
+        record.edit(
+            "agents/A1_a1-call.json",
+            lambda d: d.update(cards=["a1"], retrievals={"mode": "exact_only", **retrievals}),
+        )
+
+    a1_retrievals(seqs=[], ids=[], error_class="FileNotFoundError")
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{head}: A1 1 (FileNotFoundError 1); 1 call(s) with cards on in all" in details(result, 8)
+    assert f"{shown}: 0 of 0" in details(result, 8)
+
+    a1_retrievals(seqs=[1, 2], ids=["hb-0001", "hb-0002", "hb-0001"], mode="embedding")
+
+    def justified(data):
+        data["variables"][0]["justification"] = "the bed's limit, as hb-0002 gives it"
+
+    record.edit("variables.json", justified)
+    record.edit("agents/A1_a1-call.json", lambda d: justified(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{head}: none of 1" in details(result, 8)
+    assert f"{shown}: 1 of 2 (hb-0002)" in details(result, 8)
+
+    # the judge's j_launch-5 (133.4, item 4 (b)): whole ids only, so a justification that names
+    # hb-12 does not name hb-1. Failing first: 1 of 1 (hb-1), by substring
+    a1_retrievals(seqs=[3], ids=["hb-1"], mode="embedding")
+
+    def justified_12(data):
+        data["variables"][0]["justification"] = "the bed's limit, as hb-12 gives it"
+
+    record.edit("variables.json", justified_12)
+    record.edit("agents/A1_a1-call.json", lambda d: justified_12(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check()
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert f"{shown}: 0 of 1" in details(result, 8), details(result, 8)
+
+
+def test_item_8_leaves_the_tables_rows_out_of_the_shown_ids_and_says_where_it_cannot_read_it(
+    tmp_path,
+):
+    """Amendment 134, 134.4, item 1: the note line counts as B-S2's in_justification of
+    live_check does, with the ids of the table's rows left out (they are cards too, with the
+    same ids). Where the table cannot be read, the line says so and gives no figure, and item 8
+    still passes. Failing first: at 022f29f4 the line counts TW-01 too (2 of 3)."""
+    record = Record(tmp_path)
+    shown = "card ids shown to A1 that a justification of variables.json names"
+
+    def justified(data):
+        data["variables"][0]["justification"] = "TW-01 and hb-0002 give the bed's limit"
+
+    record.edit(
+        "agents/A1_a1-call.json",
+        lambda d: d.update(
+            cards=["a1"],
+            retrievals={"mode": "embedding", "seqs": [1], "ids": ["hb-0001", "TW-01", "hb-0002"]},
+        ),
+    )
+    record.edit("variables.json", justified)
+    record.edit("agents/A1_a1-call.json", lambda d: justified(d["value"]))
+    digest = hashlib.sha256((record.run / "variables.json").read_bytes()).hexdigest()
+    record.edit_lines(
+        f"search/{'s' * 64}/{paper_log.PAPER_LEDGER}",
+        lambda lines: [line.update(variables_sha256=digest) for line in lines],
+    )
+    result = record.check(seams=seams(a1_table_ids=lambda: frozenset({"TW-01", "VL-01"})))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    assert (
+        f"{shown}: 1 of 2 (hb-0002); the table's rows left out: 1 of the 3 shown"
+        in details(result, 8)
+    ), details(result, 8)
+
+    def unreadable():
+        raise FileNotFoundError("no handbook_heuristics.csv on this tree")
+
+    result = record.check(seams=seams(a1_table_ids=unreadable))
+    assert statuses(result)[8] == "pass", details(result, 8)
+    text = details(result, 8)
+    assert (
+        f"{shown}: no figure, as the table of A1's rows cannot be read (FileNotFoundError: no "
+        "handbook_heuristics.csv on this tree; 134.4, item 1)"
+    ) in text, text
+    assert f"{shown}: 1 of" not in text
+
+
+WHOLE_ID_CASES = [
+    ("as MU-S1 gives it", True),
+    ("(MU-S1), as given", True),
+    ("as given by MU-S1.", True),
+    ("as MU-S10 gives it", False),
+    ("as MU-S1-b gives it", False),
+    ("as XMU-S1 gives it", False),
+    ("as x-MU-S1 gives it", False),
+    ("as MU-S1a gives it", False),
+    ("as MU-S1_x gives it", False),
+]
+
+
+@pytest.mark.parametrize(("text", "named"), WHOLE_ID_CASES)
+def test_a_whole_id_has_neither_a_word_character_nor_a_hyphen_beside_it(text, named):
+    """134.4, item 1: one meaning of "names a card id" in record_check and in live_check's
+    in_justification (whole ids, the judge's j_launch-5). Failing first: at 022f29f4 MU-S1-b,
+    x-MU-S1, MU-S1a and MU-S1_x were taken as naming MU-S1."""
+    assert rc.names_whole_id(text, "MU-S1") is named
+
+
+def test_the_whole_id_rule_is_live_checks_where_its_module_is_on_the_tree():
+    """The same cases through B-S2's in_justification, where the build holds it."""
+    live_check = pytest.importorskip("sketch2sim.optim.agents.live_check")
+    for text, named in WHOLE_ID_CASES:
+        written = {"variables": [{"justification": text}]}
+        assert live_check.in_justification(["MU-S1"], written) == int(named), text
+
+
+def test_the_tables_row_ids_are_read_through_a1s_loader_from_the_table_the_build_ships(
+    tmp_path, monkeypatch
+):
+    """134.4, item 1: "the rows read from the table that the build ships", as B-S2's
+    live_check reads them (a1_variables.load_handbook). A missing file raises, so the note
+    line gives no figure, never a count with the rows in it."""
+    a1_variables = pytest.importorskip("sketch2sim.optim.agents.a1_variables")
+    ids = rc.shipped_a1_table_ids()
+    assert ids and ids == frozenset(row.row_id for row in a1_variables.load_handbook())
+    assert rc.default_seams().a1_table_ids is rc.shipped_a1_table_ids
+    monkeypatch.setattr(a1_variables, "HANDBOOK_CSV", tmp_path / "missing.csv")
+    with pytest.raises(FileNotFoundError, match="no missing.csv on this tree"):
+        rc.shipped_a1_table_ids()
+
+
+def test_without_a1s_module_the_table_cannot_be_read(monkeypatch):
+    """The readers' l_launch-1 (137.6, item 1): the test before this one imports A1's module,
+    which sets the package's attribute, and a ``from`` import takes that attribute without a
+    look at sys.modules; so the attribute is deleted first. Failing first: in a round of the
+    whole file this test failed with DID NOT RAISE, and alone it passed."""
+    import importlib
+    import sys
+
+    try:
+        agents_package = importlib.import_module("sketch2sim.optim.agents")
+    except ImportError:  # a tree without the agents' package: the import fails all the same
+        agents_package = None
+    if agents_package is not None:
+        monkeypatch.delattr(agents_package, "a1_variables", raising=False)
+    monkeypatch.setitem(sys.modules, "sketch2sim.optim.agents.a1_variables", None)
+    with pytest.raises(ImportError):
+        rc.shipped_a1_table_ids()
 
 
 def test_the_search_rows_and_the_session_log(tmp_path):
@@ -628,27 +914,126 @@ def test_a_resume_must_keep_a4_s_caps_and_the_restart_limits(tmp_path):
         assert f"invocation 2 is not the same command: {key} differ" in details(result, 1)
 
 
+def test_a_resume_with_another_handbook_switch_is_not_the_same_command(tmp_path):
+    """briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 2: ``cards`` is in item 1's ``same``
+    tuple, so a resume with another switch is not the same command; a switch left out (None)
+    differs from one given."""
+
+    def resumed(name, first, second):
+        record = Record(tmp_path / name)
+
+        def resume(data):
+            head = data["invocations"][0]
+            launcher = {**head["launcher"], "cards": first}
+            data["invocations"][0] = {
+                **head, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**head, "launcher": {**launcher, "cards": second}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    assert "not the same command" not in details(resumed("same", ["a1"], ["a1"]), 1)
+    for name, first, second in (("given_then_not", ["a1"], None), ("not_then_given", None, ["a1"])):
+        result = resumed(name, first, second)
+        assert statuses(result)[1] == "fail", name
+        assert "invocation 2 is not the same command: cards differ" in details(result, 1)
+
+
+def test_an_older_folder_without_the_keys_cards_and_sheet_limits_is_the_same_command(tmp_path):
+    """The readers' flags-7 (d): launcher records written before the keys cards and
+    sheet_limits (an older run, as the stand-in record is) read both as null. A resume whose
+    first record lacks them and whose second holds them null is the same command, and item 8
+    prints no handbook line."""
+    record = Record(tmp_path)
+    assert {"cards", "sheet_limits"}.isdisjoint(record.launcher())
+
+    def resume(data):
+        first = data["invocations"][0]
+        data["invocations"][0] = {
+            **first, "run_id": "r0", "ended": "stop: wall deadline reached (240.0 min); resumable",
+        }
+        data["invocations"].append(
+            {**first, "launcher": {**first["launcher"], "cards": None, "sheet_limits": None}}
+        )
+
+    record.edit("run_manifest.json", resume)
+    result = record.check()
+    assert "not the same command" not in details(result, 1)
+    assert "handbook retrievals" not in details(result, 8)
+
+
+def test_a_resume_with_another_sheet_is_not_the_same_command(tmp_path):
+    """Amendment 119, 119.5, point 6: the SHA-256 of the user sheet (the launcher record's
+    sheet_limits) joins item 1's comparison, so a resume with another sheet, or with none,
+    is not the same command; a run that gave none twice is."""
+
+    def resumed(name, first, second):
+        record = Record(tmp_path / name)
+
+        def sheet(digest):
+            return None if digest is None else {"sha256": digest, "applied": [], "not_applied": []}
+
+        def resume(data):
+            head = data["invocations"][0]
+            launcher = {**head["launcher"], "sheet_limits": sheet(first)}
+            data["invocations"][0] = {
+                **head, "run_id": "r0", "launcher": launcher,
+                "ended": "stop: wall deadline reached (240.0 min); resumable",
+            }
+            data["invocations"].append({**head, "launcher": {**launcher, "sheet_limits": sheet(second)}})
+
+        record.edit("run_manifest.json", resume)
+        return record.check()
+
+    for name, first, second in (("same", "a" * 64, "a" * 64), ("none", None, None)):
+        assert "not the same command" not in details(resumed(name, first, second), 1), name
+    for name, first, second in (
+        ("other", "a" * 64, "b" * 64), ("given_then_not", "a" * 64, None), ("not_then_given", None, "a" * 64)
+    ):
+        result = resumed(name, first, second)
+        assert statuses(result)[1] == "fail", name
+        assert "invocation 2 is not the same command: sheet_limits.sha256 differ" in details(result, 1)
+
+
 # -- item 1 and the launcher's initial design rule (amendment 77) ----------------------------
 
 
 def test_the_initial_design_rule_is_a_function_of_the_searched_count_only():
-    """Condition (a) of amendment 77: the least sobol_factor at or above the workbook's whose
-    design guarantees F1's 20 usable eps pairs and 3 more (the base row with one Morris
-    trajectory, at least n + 1 distinct rows as the base can repeat one of its points, and
-    sobol_factor x (min(n, 6) + 1) Sobol points); the workbook's value stands where it already
-    gives them, and is never lowered."""
+    """Condition (a) of amendment 77, with the aim of amendment 152 (152.3, item 1): the least
+    sobol_factor at or above the workbook's whose design guarantees the pair subjects that keep
+    F1's 20 usable eps pairs when half of them give no pair and the drill takes one more: 42
+    (the base row with one Morris trajectory, at least n + 1 distinct rows as the base can
+    repeat one of its points, and sobol_factor x (min(n, 6) + 1) Sobol points); the workbook's
+    value stands where it already gives them, and is never lowered. Failing first: the rule
+    kept 3 pairs above the 20 (23), as if every row converged."""
+    import math
+    from fractions import Fraction
+
     from sketch2sim.optim import pareto_verification
 
-    assert rc.F1_MIN_PAIRS == pareto_verification._MIN_PAIRS == 20 and rc.INIT_RULE_MARGIN == 3
-    at_two = {n: rc.initial_design_factor(n, 2) for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 20)}
-    assert at_two == {1: 11, 2: 7, 3: 5, 4: 4, 5: 3, 6: 3, 7: 3, 8: 2, 10: 2, 20: 2}
-    assert [rc.initial_design_factor(n, 1) for n in (7, 14, 15)] == [3, 2, 1]
-    assert rc.initial_design_factor(1, 12) == 12  # never lowered
-    for n in range(1, 30):
+    assert rc.F1_MIN_PAIRS == pareto_verification._MIN_PAIRS == 20
+    assert (rc.INIT_RULE_LOSS, rc.INIT_RULE_DRILL_ROWS) == (Fraction(1, 2), 1)
+    assert rc.INIT_RULE_PAIRS_NEEDED == rc.initial_design_rows_needed() == 42
+    # two thirds give no pair (152.3, item 2): 63; with no loss: the 20 and the drill's row
+    assert rc.initial_design_rows_needed(Fraction(2, 3), 1) == 63
+    assert rc.initial_design_rows_needed(Fraction(0), 1) == 21
+    for loss in (Fraction(0), Fraction(1, 3), Fraction(1, 2), Fraction(2, 3), Fraction(3, 4)):
+        for drill in (0, 1, 2):
+            need = rc.initial_design_rows_needed(loss, drill)
+            assert need - math.ceil(need * loss) - drill >= 20, (loss, drill)  # the 20 kept
+            assert (need - 1) - math.ceil((need - 1) * loss) - drill < 20, (loss, drill)  # least
+    at_two = {n: rc.initial_design_factor(n, 2) for n in (1, 2, 3, 4, 5, 6, 7, 8, 10, 20, 26, 27)}
+    assert at_two == {1: 20, 2: 13, 3: 10, 4: 8, 5: 6, 6: 5, 7: 5, 8: 5, 10: 5, 20: 3, 26: 3, 27: 2}
+    assert [rc.initial_design_factor(n, 1) for n in (27, 33, 34)] == [2, 2, 1]
+    assert rc.initial_design_factor(1, 20) == 20  # the workbooks' maximum, for one variable
+    assert rc.initial_design_factor(3, 12) == 12  # never lowered
+    for n in range(1, 40):
         for start in (1, 2, 3):
             value = rc.initial_design_factor(n, start)
-            assert rc.initial_design_floor(n, value) >= 23
-            assert value == start or rc.initial_design_floor(n, value - 1) < 23
+            assert rc.initial_design_floor(n, value) >= 42
+            assert value == start or rc.initial_design_floor(n, value - 1) < 42
     pairs = ((1, 11), (2, 7), (6, 3), (7, 2), (7, 3), (8, 2), (10, 2))
     assert [rc.initial_design_floor(n, f) for n, f in pairs] == [24, 24, 28, 22, 29, 23, 25]
     for bad in (0, -1, 2.0, True, None, "2"):
@@ -656,6 +1041,12 @@ def test_the_initial_design_rule_is_a_function_of_the_searched_count_only():
             rc.initial_design_factor(bad, 2)
         with pytest.raises(ValueError, match="initial design rule"):
             rc.initial_design_factor(2, bad)
+    for loss, drill in (  # a share of 1 or more, below 0 or not exact; a drill count not whole
+        (Fraction(1), 1), (Fraction(-1, 2), 1), (0.5, 1),
+        (Fraction(1, 2), -1), (Fraction(1, 2), True),
+    ):
+        with pytest.raises(ValueError, match="initial design rule"):
+            rc.initial_design_rows_needed(loss, drill)
 
 
 def _searched(count):
@@ -680,10 +1071,11 @@ def _sobol(value, provenance):
 
 def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
     """Condition (c) of amendment 77: the fixture's run (2 searched variables, the workbook's
-    2, the rule's 7 in the record, the overrides and the frozen settings) passes item 1; a
+    2, the rule's 13 in the record, the overrides and the frozen settings) passes item 1; a
     count that needs no more, the record from before the rule, an override by another value
-    or by --optimizer, a record made with other constants of the rule, the rule's provenance
-    on another setting, and frozen settings that differ each fail it."""
+    or by --optimizer, a record made with other constants of the rule (the record of the rule
+    before amendment 152 among them), the rule's provenance on another setting, and frozen
+    settings that differ each fail it."""
     assert statuses(Record(tmp_path / "fixture").check())[1] == "tag pending"
 
     def item1(name, *edits):
@@ -693,39 +1085,59 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         result = record.check()
         return statuses(result)[1], details(result, 1)
 
-    status, text = item1("eight", ("variables.json", _searched(8)))  # the rule gives 2 for 8
+    status, text = item1("eight", ("variables.json", _searched(8)))  # the rule gives 5 for 8
     assert status == "fail"
     assert (
-        "initial_design holds sobol_factor 7 for 2 searched variables (by 'rule'; pairs 24 of 23); "
-        "the rule gives 2 for the 8 of variables.json and the start 2 (pairs 23 of 23)"
+        "initial_design holds sobol_factor 13 for 2 searched variables (by 'rule'; pairs 42 of 42); "
+        "the rule gives 5 for the 8 of variables.json and the start 2 (pairs 44 of 42)"
     ) in text
     assert "the overrides of optimizer.sobol_factor are" in text and "settings_resolved.json" in text
 
-    eight = {"searched": 8, "start": 2, "value": 2, "by": "rule", "stored": False,
-             "pairs_needed": 23, "pairs_floor": 23}  # fmt: skip
+    # the workbook's 2 stands from 27 searched variables up: 28 + 2 x 7 = 42
+    many = {"searched": 27, "start": 2, "value": 2, "by": "rule", "stored": False,
+            "pairs_needed": 42, "pairs_floor": 42}  # fmt: skip
 
-    def as_eight(launcher):
-        launcher[rc.INIT_RULE_KEY] = eight
+    def as_many(launcher):
+        launcher[rc.INIT_RULE_KEY] = many
         launcher["overrides"] = [o for o in launcher["overrides"] if o["path"] != "optimizer.sobol_factor"]
 
     status, text = item1(
-        "eight stands",
-        ("variables.json", _searched(8)),
-        ("run_manifest.json", _launcher_edit(as_eight)),
+        "twenty-seven stand",
+        ("variables.json", _searched(27)),
+        ("run_manifest.json", _launcher_edit(as_many)),
         ("settings_resolved.json", _sobol(2, "workbook:optimizer.sobol_factor")),
     )
-    assert (status, text) == ("tag pending", "the tag sprint-freeze does not exist yet")
+    assert (status, text) == (  # the note line of the readers' l_launch-2 follows the tag's line
+        "tag pending",
+        "the tag sprint-freeze does not exist yet | the handbook switch of this run: cards None (133.3, item 2)",
+    )
 
-    # seven searched variables at the workbook's 2 guarantee 8 + 2 x 7 = 22: the rule gives 3
-    status, text = item1("seven", ("variables.json", _searched(7)))
-    assert status == "fail" and "the rule gives 3 for the 7 of variables.json" in text
+    # twenty-six searched variables at the workbook's 2 guarantee 27 + 2 x 7 = 41: the rule gives 3
+    status, text = item1("twenty-six", ("variables.json", _searched(26)))
+    assert status == "fail" and "the rule gives 3 for the 26 of variables.json" in text
 
     def other_constants(launcher):
-        launcher[rc.INIT_RULE_KEY]["pairs_needed"] = 20
+        launcher[rc.INIT_RULE_KEY]["pairs_needed"] = 23
 
     status, text = item1("needed", ("run_manifest.json", _launcher_edit(other_constants)))
     assert status == "fail"
-    assert "(by 'rule'; pairs 24 of 20); the rule gives 7 for the 2 of variables.json" in text
+    assert "(by 'rule'; pairs 42 of 23); the rule gives 13 for the 2 of variables.json" in text
+
+    def before_152(launcher):  # the record of the rule before amendment 152: 3 pairs above the 20
+        launcher["overrides"][-1]["launcher"] = 7
+        launcher[rc.INIT_RULE_KEY].update(value=7, pairs_needed=23, pairs_floor=24)
+
+    status, text = item1(
+        "before 152",
+        ("run_manifest.json", _launcher_edit(before_152)),
+        ("settings_resolved.json", _sobol(7, rc.INIT_RULE_PROVENANCE)),
+    )
+    assert status == "fail"
+    assert (
+        "initial_design holds sobol_factor 7 for 2 searched variables (by 'rule'; pairs 24 of 23); "
+        "the rule gives 13 for the 2 of variables.json and the start 2 (pairs 42 of 42)"
+    ) in text
+    assert "settings_resolved.json: optimizer.sobol_factor is 7" in text
 
     def elsewhere(launcher):
         launcher["overrides"].append({"path": "optimizer.morris_r", "workbook": 4, "launcher": 5,
@@ -753,7 +1165,7 @@ def test_item_1_accepts_exactly_the_rule_s_value_for_the_run_s_count(tmp_path):
         ("run_manifest.json", _launcher_edit(another_value)),
         ("settings_resolved.json", _sobol(6, rc.INIT_RULE_PROVENANCE)),
     )
-    assert status == "fail" and "the rule gives 7" in text
+    assert status == "fail" and "the rule gives 13" in text
     assert "the overrides of optimizer.sobol_factor are" in text
     assert "settings_resolved.json: optimizer.sobol_factor is 6" in text
 
@@ -779,7 +1191,9 @@ def test_the_command_line_writes_record_check_json(tmp_path, monkeypatch, capsys
     record = Record(tmp_path)
     chain = chain_for(record, tmp_path)
     monkeypatch.setattr(rc, "default_seams", seams)
-    monkeypatch.setattr(rc, "git_runner", lambda root: ChainGit(chain, tag="holds"))
+    fake = ChainGit(chain, tag="holds")
+    monkeypatch.setattr(rc, "git_runner", lambda root: fake)
+    monkeypatch.setattr(rc, "git_bytes_runner", lambda root: fake.blob)  # the chain's bytes (136.1, item 5)
     assert rc.main([str(record.run), "--chain-run", str(chain.run), "--fork-root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert "item 1 (one command, one folder, one commit): PASS" in out
@@ -846,11 +1260,26 @@ def freeze_text(*paths):
     )
 
 
+def chain_blobs(chain):
+    """The stand-in chain's commit as git holds it (136.1, item 5): each recorded input that
+    lies in the stand-in's code folder (``chain.root``), by its path there, with the bytes
+    that it has now."""
+    command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+    blobs = {}
+    for entry in (command.get("inputs") or {}).values():
+        path = Path(str((entry or {}).get("path") or ""))
+        if path.is_file() and path.is_relative_to(chain.root):
+            blobs[path.relative_to(chain.root).as_posix()] = path.read_bytes()
+    return blobs
+
+
 class ChainGit(Git):
     """git's answers for the hash chain as well: the first-parent history of
-    ``origin/sprint/dec7`` and three files at a commit."""
+    ``origin/sprint/dec7``, three files at a commit, and the chain's commit as the local
+    repository holds it (136.1, item 5): the commits in ``held`` and the recorded inputs' bytes
+    of :func:`chain_blobs` (as they stand when this stand-in is made), in their stored form."""
 
-    def __init__(self, chain, *, dec7=None, freeze=None, structure=STRUCTURE_TEXT, **kwargs):
+    def __init__(self, chain, *, dec7=None, freeze=None, structure=STRUCTURE_TEXT, held=None, blobs=None, **kwargs):
         super().__init__(**kwargs)
         self.dec7 = dec7 if dec7 is not None else {COMMIT, CHAIN_COMMIT}
         self.files = {
@@ -858,6 +1287,8 @@ class ChainGit(Git):
             rc.STRUCTURE_FILE: structure,
             TOKEN_PATH: TOKENS,
         }
+        self.held = {CHAIN_COMMIT} if held is None else set(held)
+        self.blobs = chain_blobs(chain) if blobs is None else dict(blobs)
 
     def __call__(self, args):
         args = list(args)
@@ -870,13 +1301,34 @@ class ChainGit(Git):
             self.asked.append(args)
             commit, path = args[1].split(":", 1)
             return (0, self.files[path]) if path in self.files and commit else (128, "")
+        if args[:2] == ["cat-file", "-e"]:
+            self.asked.append(args)
+            return (0, "") if args[2].removesuffix("^{commit}") in self.held else (128, "")
+        if args[:2] == ["cat-file", "-t"]:
+            self.asked.append(args)
+            commit, path = args[2].split(":", 1)
+            return (0, "blob\n") if commit in self.held and path in self.blobs else (128, "")
         return super().__call__(args)
+
+    def blob(self, args):
+        """``git cat-file blob <commit>:<path>``, its output as bytes."""
+        args = list(args)
+        self.asked.append(args)
+        assert args[:2] == ["cat-file", "blob"], args
+        commit, path = args[2].split(":", 1)
+        return (0, self.blobs[path]) if commit in self.held and path in self.blobs else (128, b"")
 
 
 def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit_name="Q-7"):
     """A chain run folder made with test_plain_base's stand-in, every link of which holds,
     exported with export-chain; the search record points at its base folder."""
-    from .test_plain_base import Chain, _lines as chain_lines, _w
+    import shutil
+
+    from sketch2sim.optim.settings import TEMPLATE_PATH
+
+    from .conftest import fill_run
+    from .test_plain_base import Chain, _w
+    from .test_plain_base import _lines as chain_lines
 
     chain = Chain(tmp_path / "chainfx")
     run = chain.run
@@ -894,9 +1346,16 @@ def chain_for(record, tmp_path, *, keep_fallback=False, before_export=None, unit
     acceptance["inputs"]["d0_record_sha256"] = _sha(chain.d0)
     _w(chain.acceptance, acceptance)
     chain.source = _w(tmp_path / "chainfx" / "sheet" / "source.json", {"format": "standin-source"})
+    # a workbook that the settings loader reads (135.3, item 4: an unreadable one fails the
+    # record line): the shipped template, its run sheet filled
+    shutil.copyfile(TEMPLATE_PATH, chain.workbook)
+    fill_run(chain.workbook)
     command = json.loads((run / "run_case_command.json").read_text(encoding="utf-8"))
     command.update(agents="on", live_llm=True, kind="development", case="standin", free_rounds="on")
     command["inputs"]["source sheet"] = {"path": str(chain.source), "sha256": _sha(chain.source)}
+    command["inputs"]["workbook"] = {"path": str(chain.workbook), "sha256": _sha(chain.workbook)}
+    # the chain's code folder is the stand-in's root (136.1, item 5): its inputs lie in it
+    command[rc.CODE_PACKAGE_KEY] = str(chain.root / "sketch2sim" / "__init__.py")
     _w(run / "run_case_command.json", command)
     chain_lines(run / "status.jsonl", [
         {"stage": "fork", "run_id": None, "exit_code": 0},
@@ -928,6 +1387,19 @@ def links(result):
 
 def link_text(result, link_id):
     return " | ".join(links(result)[link_id]["details"])
+
+
+def where_lines(result, link_id):
+    """The lines of a link that say where an input's bytes came from (136.1, item 5)."""
+    return [
+        d for d in links(result)[link_id]["details"] if ": read from git at " in d or ": the file at the recorded path " in d
+    ]
+
+
+def problem_lines(result, link_id):
+    """The lines of a link other than :func:`where_lines`."""
+    shown = where_lines(result, link_id)
+    return [d for d in links(result)[link_id]["details"] if d not in shown]
 
 
 def test_the_chain_info_names_the_answers_of_the_sheet_that_the_build_did_not_use(tmp_path):
@@ -1143,6 +1615,41 @@ def test_a_fallback_of_the_builder_fails_and_one_of_the_reviewer_is_printed(tmp_
     chain = chain_for(record, tmp_path / "second", keep_fallback=True, before_export=reviewer)
     result = record.check(git=ChainGit(chain))
     assert links(result)["chain record"]["status"] == "pass", result["links"]
+
+
+def test_the_chain_record_line_prints_the_chain_runs_handbook_retrievals(tmp_path):
+    """Section 3, item 8: the chain record line prints the retrievals of the chain run's
+    agents/handbook_log.jsonl per agent and by mode, beside its fallbacks; an exact_only
+    retrieval never fails the line."""
+    from .test_plain_base import _lines as chain_lines
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+
+    def log(chain):
+        chain_lines(chain.run / "agents" / "handbook_log.jsonl", [
+            {"seq": 1, "agent": "basis", "mode": "embedding"},
+            {"seq": 2, "agent": "reviewer", "mode": "exact_only"},
+            {"seq": 3, "agent": "basis", "mode": "exact_only"},
+        ])
+        # the fallback that the line prints beside the retrievals (as in the test above)
+        _w(
+            chain.run / "agents" / "reviewer_call-8.json",
+            {
+                "agent": "reviewer",
+                "call_id": "call-8",
+                "source": "fallback",
+                "fallback_reason": "timeout",
+            },
+        )
+
+    chain = chain_for(record, tmp_path, before_export=log)
+    result = record.check(git=ChainGit(chain))
+    assert links(result)["chain record"]["status"] == "pass", result["links"]
+    assert (
+        "handbook retrievals of the chain run (agents/handbook_log.jsonl): "
+        "basis 2 (embedding 1, exact_only 1); reviewer 1 (exact_only 1)"
+    ) in link_text(result, "chain record")
     assert "a fallback of the reviewer agent (timeout)" in link_text(result, "chain record")
 
 
@@ -1171,9 +1678,14 @@ def test_the_users_sheet_is_checked_against_freeze_md_at_the_runs_commit(tmp_pat
     chain = chain_for(record, tmp_path)
     git = ChainGit(chain, freeze=freeze_text(chain.answers, chain.source))
     result = record.check(git=git)
-    assert link_text(result, "record") == (
+    assert problem_lines(result, "record") == [
         f"workbook: {chain.workbook.name} is in no row of FREEZE.md's table of the custodian's inputs at {CHAIN_COMMIT[:12]}"
-    )
+    ]
+    # each input's line says where its bytes came from, and whether their stored form matches
+    # (136.1, item 5; 137.6, item 7)
+    assert [line.split(";")[-1].strip() for line in where_lines(result, "record")] == [
+        "the stored form matches", "the stored form matches", "the stored form does not match"
+    ]
     assert ["show", f"{CHAIN_COMMIT}:{rc.FREEZE_FILE}"] in git.asked
 
 
@@ -1215,8 +1727,8 @@ def test_a_search_input_on_the_bench_list_fails(tmp_path):
     anchor = "| `docs/made_up/hand_sheet/answers.json`"
     assert STRUCTURE_TEXT.count(anchor) == 1
     structure = STRUCTURE_TEXT.replace(anchor, row + anchor)
-    text = link_text(record.check(git=ChainGit(chain, structure=structure)), "record")
-    assert text == f"search --workbook (invocation 1): {bench_book} lies under the bench path tools/bench/cs4_settings/"
+    lines = problem_lines(record.check(git=ChainGit(chain, structure=structure)), "record")
+    assert lines == [f"search --workbook (invocation 1): {bench_book} lies under the bench path tools/bench/cs4_settings/"]
     # read from the table, never from a path of the code: today's stand-in table has no such row
     assert "search --workbook" not in link_text(record.check(git=ChainGit(chain)), "record")
 
@@ -1379,6 +1891,110 @@ def test_item_7_prints_the_use_beside_limits_on_one_line(tmp_path):
     ) in details(result, 7)
     plain = Record(tmp_path / "plain").check()
     assert "use beside limits: paper_summary.json has no key use_beside_limits" in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
+def test_item_7_lists_each_set_aside_of_f1_as_information(tmp_path):
+    """Amendment 113, 113.3, point (a): item 7 lists each line of F1's record of set-asides
+    (``verified_unclaimed.jsonl``) as information, and names a line that cannot be read; no
+    status changes by it. A search folder without the record prints nothing of it. Failing
+    first: record_check said nothing of a set-aside."""
+    assert rc.UNCLAIMED_RECORD == "verified_unclaimed.jsonl"
+    record = Record(tmp_path)
+    moved = {
+        "event": "unclaimed_case_set_aside",
+        "subject": 41,
+        "case": "verified/41.hsc",
+        "moved_to": "verified_unclaimed/41.1.hsc",
+        "bytes": 12,
+        "sha256": "ab" * 32,
+        "verifying_run_id": "r-2",
+        "at_utc": "2026-12-04T17:00:00+00:00",
+        "why": "no ledger row claims it",
+    }
+    held = {k: moved[k] for k in ("subject", "case", "moved_to", "verifying_run_id", "at_utc")}
+    held.update(event="unclaimed_case_not_moved", error="held")
+    torn = '{"event": "unclaimed_case_set'
+    (record.search / rc.UNCLAIMED_RECORD).write_text(
+        json.dumps(moved) + "\n" + json.dumps(held) + "\n" + torn, encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    text = details(result, 7)
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 1): unclaimed_case_set_aside, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, 12 bytes, sha256 " + "ab" * 32 + ", "
+        "verifying run r-2, at 2026-12-04T17:00:00+00:00"
+    ) in text
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 2): unclaimed_case_not_moved, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, verifying run r-2, "
+        "at 2026-12-04T17:00:00+00:00, error: held"
+    ) in text
+    assert "F1 set aside (verified_unclaimed.jsonl line 3): not a readable line" in text
+    plain = Record(tmp_path / "plain").check()
+    assert "F1 set aside" not in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
+def test_item_7_names_the_verifying_run_of_a_set_aside_line_written_before_the_key(tmp_path):
+    """The readers' a1_limits-6: a line of F1's record written by a build before the key
+    verifying_run_id names the verifying run run_id, and item 7 prints it as for the newer
+    key. Failing first: item 7 printed 'verifying run None'."""
+    record = Record(tmp_path)
+    older = {
+        "event": "unclaimed_case_set_aside",
+        "subject": 41,
+        "case": "verified/41.hsc",
+        "moved_to": "verified_unclaimed/41.1.hsc",
+        "run_id": "r-1",
+        "at_utc": "2026-12-04T15:00:00+00:00",
+    }
+    (record.search / rc.UNCLAIMED_RECORD).write_text(json.dumps(older) + "\n", encoding="utf-8")
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "F1 set aside (verified_unclaimed.jsonl line 1): unclaimed_case_set_aside, subject 41, "
+        "verified/41.hsc to verified_unclaimed/41.1.hsc, verifying run r-1, "
+        "at 2026-12-04T15:00:00+00:00"
+    ) in details(result, 7)
+    assert "verifying run None" not in details(result, 7)
+
+
+def test_item_7_lists_each_unsaved_case_of_f1_as_information(tmp_path):
+    """Amendment 180, 180.5, item 1 (b): item 7 lists each line of F1's record of verify
+    solves whose case was not written (``verified_unsaved.jsonl``) beside its set-asides, as
+    information, and names a line that cannot be read; no status changes by it. A search
+    folder without the record prints nothing of it. Failing first: record_check said nothing
+    of an unsaved case."""
+    assert rc.UNSAVED_RECORD == "verified_unsaved.jsonl"
+    record = Record(tmp_path)
+    unsaved = {
+        "event": "verified_case_missing",
+        "subject": 41,
+        "verify_eval_id": 44,
+        "case": "verified/41.hsc",
+        "verifying_run_id": "r-2",
+        "at_utc": "2026-12-05T16:08:00+00:00",
+        "why": "its case was not written",
+    }
+    torn = '{"event": "verified_case_mis'
+    (record.search / rc.UNSAVED_RECORD).write_text(
+        json.dumps(unsaved) + "\n" + torn, encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    text = details(result, 7)
+    assert (
+        "F1 set aside as not verified (verified_unsaved.jsonl line 1): verified_case_missing, "
+        "subject 41, verify row 44, verified/41.hsc, verifying run r-2, "
+        "at 2026-12-05T16:08:00+00:00"
+    ) in text
+    assert (
+        "F1 set aside as not verified (verified_unsaved.jsonl line 2): not a readable line"
+    ) in text
+    plain = Record(tmp_path / "plain").check()
+    assert "verified_unsaved.jsonl" not in details(plain, 7)
     assert statuses(plain)[7] == "pass"
 
 
@@ -1805,6 +2421,160 @@ def test_item_3_names_the_launchers_files_and_keys():
     assert rc.OUTLET_PREFIX == variables.OUTLET_PREFIX
 
 
+# -- the user sheet's limits at the beds (amendment 119, 119.5; push 1 of amendment 121) -------
+# The launcher adds one entry per bed of a reactor unit that a temperature limit of the user
+# sheet names, after the outlet entries, and lists them in agents/a1_outcome.json under
+# sheet_entries; its launcher record holds sheet_limits, applied and not applied.
+
+SHEET_ENTRY = {
+    "id": "sheet_limit_lim01_R-101 Bed 1",
+    "kind": "outcome",
+    "type": "upper_limit",
+    "class": "measurable",
+    "read": {"object": "stream", "name": "R-101 Bed 1 Outlet", "member": "Temperature", "unit": "C"},
+    "limit": {"value": 655.0, "unit": "C", "note": "a stand-in limit"},
+    "source": "a stand-in sheet",
+    "slack_scale": {"value": 10.0, "unit": "K", "from": "a stand-in"},
+}
+
+
+def test_item_3_takes_a1s_answer_with_the_outlet_entries_and_then_the_sheets_entries(tmp_path):
+    """Failing first: item 3 took only the outlet entries beyond A1's answer, so a run whose
+    launcher added the entries of the user sheet's limits failed item 3."""
+    record = outlet_record(tmp_path, listed=[OUTLET_ENTRY], in_file=[OUTLET_ENTRY, SHEET_ENTRY])
+    outcome = {"source": "llm", "call_id": "a1-call", "outlet_entries": [OUTLET_ENTRY]}
+    write_json(record.agents / "a1_outcome.json", {**outcome, "sheet_entries": [SHEET_ENTRY]})
+    result = record.check()
+    assert statuses(result)[3] == "pass", details(result, 3)
+    assert (
+        f"1 entries of the user sheet's limits added by the launcher: [{SHEET_ENTRY['id']!r}]"
+        in details(result, 3)
+    )
+    write_json(record.agents / "a1_outcome.json", outcome)  # the sheet's entry not listed
+    result = record.check()
+    assert statuses(result)[3] == "fail"
+    assert "variables.json is not the output of the A1 record with the 1 outlet entries" in details(result, 3)
+    write_json(record.agents / "a1_outcome.json", {**outcome, "sheet_entries": [OUTLET_ENTRY]})
+    assert "sheet_entries is not a list of the sheet's entries" in details(record.check(), 3)
+
+
+def test_item_7_prints_the_sheets_limits_and_those_not_applied_without_failing(tmp_path):
+    """119.5, point 6: item 7 prints one line of the last launcher's sheet_limits, the limits
+    applied and those not applied with why; it never fails the item. A run with no sheet
+    prints no such line (today's output)."""
+    record = Record(tmp_path)
+    assert "the user sheet's limits" not in details(record.check(), 7)
+    sheet = {
+        "file": "reactions.json",
+        "sha256": "c" * 64,
+        "against": "not checked: a bench base holds no handover.json",
+        "applied": [{"limit": "lim01", "beds": {"R-101 Bed 1": ["e1"], "R-101 Bed 2": ["e2"]}}],
+        "not_applied": [{"limit": "lim02", "why": "a pressure limit: the search judges the temperature limits only"}],
+        "not_judged": "the beds' inlets",
+    }
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(sheet_limits=sheet))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        f"the user sheet's limits (SHA-256 {'c' * 64}): applied lim01 at 2 bed outlet(s); not "
+        "applied: lim02 (a pressure limit: the search judges the temperature limits only)"
+    ) in details(result, 7)
+
+
+def test_item_7_says_where_no_sheet_was_given_to_the_search(tmp_path):
+    """The judge's j_launch-4 (133.4, item 4 (a); 121.2, item 5): where the last launcher record
+    holds sheet_limits null (no sheet given to the search), item 7 prints one line that says
+    so, and the item passes; a launcher record from before the key prints none (the test
+    above). Failing first: no line, so a bench search with no limit looked like one before the
+    fix."""
+    record = Record(tmp_path)
+    record.edit("run_manifest.json", lambda d: d["invocations"][-1]["launcher"].update(sheet_limits=None))
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    assert (
+        "the user sheet: none given to the search (where the plain base holds no handover.json, "
+        "this check cannot tell whether the case's sheet gives a limit; 121.2, item 5)"
+    ) in details(result, 7)
+
+
+def test_link_2_holds_the_searchs_sheet_to_the_hand_over_note(tmp_path):
+    """Amendment 126, item 1 (a1_limits-2): link 2 compares each launcher's
+    sheet_limits.sha256 with handover.json's chain.user_sheet.reactions_sha256, never with a
+    constant of the profile. A note that names no reactions sheet passes with sheet_limits null;
+    a note that names one fails where the search ran without it, and passes where it ran with
+    that sheet."""
+    from .test_plain_base import _w
+
+    record = Record(tmp_path / "none")
+    chain = chain_for(record, tmp_path / "none")  # the stand-in chain names no reactions sheet
+    result = record.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "pass", link_text(result, 2)
+
+    named = Record(tmp_path / "named")
+
+    def with_reactions(chain):
+        reactions = _w(chain.root / "sheet" / "reactions.json", {"format": "s2s-reactions-1", "limits": []})
+        chain.reactions_sha256 = _sha(reactions)
+        command = json.loads((chain.run / "run_case_command.json").read_text(encoding="utf-8"))
+        command["inputs"]["reactions"] = {"path": str(reactions), "sha256": chain.reactions_sha256}
+        _w(chain.run / "run_case_command.json", command)
+        block = json.loads(chain.basis.read_text(encoding="utf-8"))
+        block["inputs"]["reactions_sha256"] = chain.reactions_sha256
+        _w(chain.basis, block)
+        acceptance = json.loads(chain.acceptance.read_text(encoding="utf-8"))
+        acceptance["inputs"]["basis_block_sha256"] = _sha(chain.basis)
+        _w(chain.acceptance, acceptance)
+        export = chain.export
+        chain.export = lambda **changes: export(reactions=reactions, **changes)
+
+    chain = chain_for(named, tmp_path / "named", before_export=with_reactions)
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "fail"
+    # the readers' e_launch-5: a launcher record without the key is named as one
+    assert problem_lines(result, 2) == [
+        "invocation 1: the search's user sheet (run_manifest.json holds no sheet_limits: a "
+        "launcher record from before the key) is not handover.json's "
+        f"chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+    ]
+    named.edit("run_manifest.json", lambda d: d["invocations"][0]["launcher"].update(sheet_limits=None))
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "fail"
+    assert problem_lines(result, 2) == [
+        "invocation 1: the search's user sheet (run_manifest.json sheet_limits.sha256 None) is not "
+        f"handover.json's chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+    ]
+    named.edit(
+        "run_manifest.json",
+        lambda d: d["invocations"][0]["launcher"].update(sheet_limits={"sha256": chain.reactions_sha256}),
+    )
+    result = named.check(git=ChainGit(chain))
+    assert links(result)[2]["status"] == "pass", link_text(result, 2)
+    # the readers' e_launch-4: of two invocations, only the one whose sheet differs is named,
+    # whether its sheet is null or another SHA-256
+    for second, shown in ((None, "None"), ({"sha256": "f" * 64}, "f" * 64)):
+
+        def resumed(d, second=second):
+            first = d["invocations"][0]
+            launcher = {**first["launcher"], "sheet_limits": second}
+            d["invocations"][1:] = [{**first, "run_id": "r2", "launcher": launcher}]
+
+        named.edit("run_manifest.json", resumed)
+        result = named.check(git=ChainGit(chain))
+        assert links(result)[2]["status"] == "fail"
+        assert problem_lines(result, 2) == [
+            f"invocation 2: the search's user sheet (run_manifest.json sheet_limits.sha256 {shown}) "
+            f"is not handover.json's chain.user_sheet.reactions_sha256 {chain.reactions_sha256}"
+        ]
+
+
+def test_the_sheets_names_are_the_launchers():
+    from . import a_s1_helpers as h
+
+    rs = h.launcher()  # skips where the tree has no A-S2's cost_engine.py (D3)
+    assert rc.SHEET_ENTRIES == rs.SHEET_ENTRIES_KEY and rc.SHEET_PREFIX == rs.SHEET_PREFIX
+    assert rc.SHEET_LIMITS == rs.SHEET_LIMITS_KEY
+
+
 # -- the profile's fixed flags of the run of record ------------------------------------------------
 # (The advising session's message of 4 Dec, 13:22, item 1; amendment 98; the profile of amendment 96.)
 # Each flag as the launcher records it: in each invocation's overrides and in settings_resolved.json.
@@ -1880,7 +2650,503 @@ def test_item_1_fails_any_other_flag_or_value(tmp_path, flag, words):
     assert f"settings: {flag['path']} was set by the launcher ({flag['provenance']})" in text, text
 
 
-def test_the_run_of_records_deadline_is_three_times_the_measured_search():
-    """Pins RECORD_DEADLINE_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 730 min,
-    three times the search's 243 min on cs4's bench search of 4 Dec; item 1 fails another."""
-    assert rc.RECORD_DEADLINE_MIN == 730.0 >= 3 * 243
+@pytest.mark.parametrize("other", [1189.0, 1191.0, 785.0, 730.0])
+def test_the_run_of_records_deadline_is_three_times_the_measured_search_and_no_other(tmp_path, other):
+    """Pins RECORD_DEADLINE_MIN (Haochen's rule of 177.1, item 2, as amendment 179, 179.8,
+    item 5, rules it; rule 24; provisional): 1190 min, at least three times T = 396.5 min,
+    the search's time up to F1's start in the longer whole-case search, machine B's, as A-S1's
+    note counts it (its section "178.6, item 2"), rounded up to 5. Item 1 fails another value:
+    the earlier 785 (amendment 177) and 730 (amendment 100), and a longer one too (107.1,
+    item 3 (e): the test pinned only the constant)."""
+    assert rc.RECORD_DEADLINE_MIN == 1190.0 >= 3 * 396.5
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].update(deadline_min=other)))
+    result = record.check()
+    assert statuses(result)[1] == "fail" and "deadline_min" in details(result, 1)
+
+
+@pytest.mark.parametrize(
+    ("value", "accepted"),
+    [(None, True), (["a1"], True), ([], False), (["b1"], False)],
+    ids=["cards_off", "a1_on", "an_empty_list", "another_agent"],
+)
+def test_item_1_accepts_the_two_values_of_cards_and_fails_another(tmp_path, value, accepted):
+    """The readers' l_launch-2 (137.6, item 6, in place of 133.3, item 2): item 1 accepts exactly
+    the values of RECORD_CARDS, null (cards off) and ["a1"] (cards on), as the advising session
+    proposes until the stop time's amendment, fails any other with the words "not one of", and
+    prints the run's value. Failing first: RECORD_CARDS was null alone, so a run with the cards
+    on failed item 1 although the profile names it for a run of record."""
+    assert rc.RECORD_CARDS == (None, ["a1"])
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].update(cards=value)))
+    result = record.check()
+    text = details(result, 1)
+    if accepted:
+        assert statuses(result)[1] in ("pass", "tag pending"), text
+        assert f"the handbook switch of this run: cards {value!r} (133.3, item 2)" in text, text
+    else:
+        assert statuses(result)[1] == "fail", text
+        assert f"invocation 1: cards is {value!r}, not one of [None, ['a1']]" in text, text
+
+
+def test_item_1_reads_a_launcher_record_without_cards_as_null(tmp_path):
+    """133.3, item 2: an older launcher record without the key reads as null, one of the values
+    that RECORD_CARDS accepts, and the note line prints it so."""
+    record = Record(tmp_path)
+    record.edit(*manifest_change(lambda e: e["launcher"].pop("cards", None)))
+    result = record.check()
+    assert statuses(result)[1] in ("pass", "tag pending"), details(result, 1)
+    assert "the handbook switch of this run: cards None (133.3, item 2)" in details(result, 1)
+    assert "not one of" not in details(result, 1), details(result, 1)
+
+
+# == the chain's inputs, read from git at the chain's commit (amendment 136, 136.1, item 5) ======
+
+
+def _bytes_sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_a_development_chains_inputs_are_read_from_git_at_its_commit_and_each_line_says_where(tmp_path):
+    """136.1, item 5 (a): for a chain run of kind development, links 1 and 2 and the record line
+    read each recorded input from git at the chain's commit, at its path inside the chain's
+    code folder, as bytes, and say the commit, the path and whether the stored form matches; no
+    file at a recorded path is read. Failing first: the links hashed the files at the recorded
+    absolute paths, so on another machine they failed for want of the chain machine's
+    worktree."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    git = ChainGit(chain)  # the chain's commit holds the inputs as they are now
+    bare_git = ChainGit(chain)
+    for path in (chain.image, chain.answers, chain.workbook, chain.source):
+        path.unlink()  # no file at any recorded path: the bytes come from git alone
+    result = record.check(git=git)
+    failed = {k: v["details"] for k, v in links(result).items() if v["status"] != "pass"}
+    assert failed == {}, failed
+    head = CHAIN_COMMIT[:12]
+    assert where_lines(result, 1) == [f"image: read from git at {head}:images/drawing.png; the stored form matches"]
+    assert where_lines(result, 2) == [
+        f"answers: read from git at {head}:sheet/answers.json; the stored form matches",
+        f"workbook: read from git at {head}:sheet/setting.xlsx; the stored form matches",
+    ]
+    assert [line.split(":", 1)[0] for line in where_lines(result, "record")] == ["answers", "source sheet", "workbook"]
+    assert ["cat-file", "blob", f"{CHAIN_COMMIT}:sheet/answers.json"] in git.asked
+    # given git without a bytes reader, the inputs cannot be read, and their links fail
+    bare = rc.check(record.run, seams=seams(), git=bare_git)
+    assert links(bare)[1]["status"] == "fail"
+    assert f"image: git gave no bytes of images/drawing.png at {head} (exit 127)" in problem_lines(bare, 1)
+
+
+@pytest.mark.parametrize(
+    ("change", "link_id", "words"),
+    [
+        ("outside", 1, "lies outside the chain's code folder"),
+        ("no_commit", 2, f"the local repository does not hold the chain's commit {CHAIN_COMMIT}"),
+        ("no_path", 2, f"the chain's commit {CHAIN_COMMIT[:12]} holds no file sheet/answers.json"),
+        ("no_package", 1, f"run_case_command.json records no {rc.CODE_PACKAGE_KEY}"),
+    ],
+)
+def test_an_input_that_git_cannot_give_fails_its_link_and_nothing_is_read_in_its_place(tmp_path, change, link_id, words):
+    """136.1, item 5 (b): an input outside the chain's code folder, a commit that the local
+    repository does not hold, or a path that the commit does not hold gives a problem line
+    and fails its link; no other file is hashed in its place (the drawing outside the folder
+    has the right bytes, and the link fails all the same)."""
+    from .test_plain_base import _w
+
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    command_path = chain.run / "run_case_command.json"
+    command = json.loads(command_path.read_text(encoding="utf-8"))
+    if change == "outside":
+        elsewhere = _w(tmp_path / "elsewhere" / "drawing.png", chain.image.read_bytes())
+        command["inputs"]["image"]["path"] = str(elsewhere)
+    if change == "no_package":
+        del command[rc.CODE_PACKAGE_KEY]
+    command_path.write_text(json.dumps(command), encoding="utf-8")
+    git = ChainGit(chain, held=set() if change == "no_commit" else None)
+    if change == "no_path":
+        del git.blobs["sheet/answers.json"]
+    result = record.check(git=git)
+    lines = problem_lines(result, link_id)
+    assert links(result)[link_id]["status"] == "fail" and result["passed"] is False
+    assert any(words in line and line.endswith("nothing is read in its place (136.1, item 5)") for line in lines), lines
+    assert not any("elsewhere" in " ".join(asked) for asked in git.asked)
+
+
+def test_only_the_stored_form_counts_and_a_hash_of_another_form_matches_nothing(tmp_path):
+    """137.6, item 7 (in place of 136.1, item 5 (c)): only the stored form counts, for every
+    input, and git is asked nothing of attributes. A recorded SHA-256 of the same text with
+    CRLF line ends matches nothing: the line says that the stored form does not match, and the
+    link that holds it fails with its problem line. Failing first: the CRLF form of a text file
+    counted as a second form."""
+    root = tmp_path / "code"
+    stored = b'{\n "a": 1\n}\n'
+    run = tmp_path / "runs" / "chain_1"
+    write_json(run / "run_case_command.json", {
+        "kind": "development",
+        "commit": CHAIN_COMMIT,
+        rc.CODE_PACKAGE_KEY: str(root / "sketch2sim" / "__init__.py"),
+        "inputs": {"answers": {"path": str(root / "sheet" / "answers.json"), "sha256": "x"}},
+    })
+    git = ChainGit(None, freeze="", blobs={"sheet/answers.json": stored})
+    inputs = rc.ChainInputs(rc.ChainRun(run), git, git.blob)
+    lf, crlf = _bytes_sha(stored), _bytes_sha(stored.replace(b"\n", b"\r\n"))
+    where = f"answers: read from git at {CHAIN_COMMIT[:12]}:sheet/answers.json; the stored form"
+    assert inputs.held("answers", {crlf}) == (lf, [f"{where} does not match"], [])
+    assert inputs.held("answers", {lf}) == (lf, [f"{where} matches"], [])
+    assert inputs.get("answers").data == stored  # the bytes as git gives them, never decoded
+    assert not any(args[0] == "check-attr" for args in git.asked)
+
+
+def _workbook_record_line(tmp_path, change, *, kind="development", blob=None):
+    """The record line of a stand-in chain whose workbook ``change`` alters (the readers'
+    l_launch-3), with ``blob`` as git's bytes of the workbook at the chain's commit."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    git = ChainGit(chain)
+    if blob is not None:
+        git.blobs["sheet/setting.xlsx"] = blob
+    command_path = chain.run / "run_case_command.json"
+    command = json.loads(command_path.read_text(encoding="utf-8"))
+    command["kind"] = kind
+    change(chain, command)
+    command_path.write_text(json.dumps(command), encoding="utf-8")
+    result = record.check(git=git)
+    return chain, links(result)["record"]
+
+
+def test_a_chain_run_that_names_no_workbook_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3 (137.6, item 2): no workbook path is a problem of the record
+    line, in _workbook_unread's words. Failing first: _workbook_keys gave no key, and the line
+    passed with no row read."""
+    assert rc._workbook_keys(None) == [] and rc._workbook_unread(None) == "workbook: run_case_command.json names no workbook"
+    _, line = _workbook_record_line(tmp_path, lambda chain, command: command["inputs"].pop("workbook"))
+    assert line["status"] == "fail" and "workbook: run_case_command.json names no workbook" in line["details"], line
+
+
+def test_a_workbook_path_with_no_file_on_this_machine_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3: a recorded workbook path that is no file on this machine (a chain
+    run of kind test, which keeps its recorded paths) fails the record line, and _workbook_keys
+    keeps its signature (an empty list). Failing first: the line passed with no row read."""
+    missing = tmp_path / "none.xlsx"
+    assert rc._workbook_keys(missing) == []
+    words = f"workbook: {missing} is not a file on this machine: its rows were not checked"
+    assert rc._workbook_unread(missing) == words
+    chain, line = _workbook_record_line(tmp_path / "run", lambda chain, command: chain.workbook.unlink(), kind="test")
+    expected = f"workbook: {chain.workbook} is not a file on this machine: its rows were not checked"
+    assert line["status"] == "fail" and expected in line["details"], line
+
+
+def test_a_workbook_that_the_settings_loader_refuses_fails_the_record_line(tmp_path):
+    """The readers' l_launch-3: a workbook that load_settings refuses fails the record line with
+    the loader's reason. Read from git (136.1, item 5), the line names the commit and the path
+    in place of the temporary copy. Failing first: the line passed with no row read."""
+    refused = tmp_path / "refused.xlsx"
+    refused.write_bytes(b"SYNTHETIC workbook")
+    assert rc._workbook_keys(refused) == []
+    words = rc._workbook_unread(refused)
+    assert words.startswith(f"workbook: {refused} cannot be read (SettingsError: ") and words.endswith(
+        "): its rows were not checked"
+    ), words
+    _, line = _workbook_record_line(tmp_path / "run", lambda chain, command: None, blob=b"SYNTHETIC workbook")
+    shown = f"workbook: {CHAIN_COMMIT[:12]}:sheet/setting.xlsx cannot be read (SettingsError: "
+    assert line["status"] == "fail" and any(d.startswith(shown) for d in line["details"]), line
+    assert not any("record_check_" in d for d in line["details"]), line  # no temporary path is shown
+
+
+def _git_version():
+    import re
+    import subprocess
+
+    try:
+        out = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r"(\d+)\.(\d+)", out)
+    return (int(found.group(1)), int(found.group(2))) if found else None
+
+
+def test_the_git_questions_hold_on_a_real_repository(tmp_path):
+    """136.1, item 5, as 137.6, item 7, changes it, asked of git itself: a commit with the
+    build's .gitattributes, a text file written with CRLF line ends and a binary file. The text
+    file is stored with LF line ends, and only that stored form counts: the hash of the working
+    tree's CRLF file matches nothing. The binary file's bytes come as git stores them, never
+    decoded, and a path that the commit does not hold is a problem."""
+    import subprocess
+
+    if _git_version() is None:
+        pytest.skip("no git on this machine")
+    repo = tmp_path / "code"
+    (repo / "sheet").mkdir(parents=True)
+    (repo / ".gitattributes").write_bytes(b"* text=auto eol=lf\n*.png binary\n*.xlsx binary\n")
+    written = b'{\r\n "a": 1\r\n}\r\n'
+    (repo / "sheet" / "answers.json").write_bytes(written)
+    picture = b"\x89PNG\r\n\x1a\n\x00\x01\r\n"
+    (repo / "sheet" / "drawing.png").write_bytes(picture)
+
+    def git(*args):
+        done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+
+    git("init", "-q")
+    git("add", "-A")
+    tree = git("write-tree")
+    commit = git(
+        "-c", "user.name=stand-in", "-c", "user.email=stand-in@example.invalid", "-c", "commit.gpgSign=false",
+        "commit-tree", tree, "-m", "inputs",
+    )
+    run = tmp_path / "runs" / "chain_1"
+    write_json(run / "run_case_command.json", {
+        "kind": "development",
+        "commit": commit,
+        rc.CODE_PACKAGE_KEY: str(repo / "sketch2sim" / "__init__.py"),
+        "inputs": {
+            "answers": {"path": str(repo / "sheet" / "answers.json"), "sha256": _bytes_sha(written)},
+            "image": {"path": str(repo / "sheet" / "drawing.png"), "sha256": _bytes_sha(picture)},
+            "workbook": {"path": str(repo / "sheet" / "missing.xlsx"), "sha256": "x"},
+        },
+    })
+    inputs = rc.ChainInputs(rc.ChainRun(run), rc.git_runner(repo), rc.git_bytes_runner(repo))
+    stored = written.replace(b"\r\n", b"\n")
+    assert inputs.get("answers").data == stored  # the stored form, as git stores it
+    where = f"answers: read from git at {commit[:12]}:sheet/answers.json; the stored form"
+    assert inputs.held("answers", {_bytes_sha(written)}) == (_bytes_sha(stored), [f"{where} does not match"], [])
+    assert inputs.held("answers", {_bytes_sha(stored)}) == (_bytes_sha(stored), [f"{where} matches"], [])
+    assert inputs.get("image").data == picture  # every byte as stored: CR, LF, ^Z and NUL kept
+    digest, where, problems = inputs.held("image", {_bytes_sha(picture)})
+    assert (digest, problems) == (_bytes_sha(picture), [])
+    assert where == [f"image: read from git at {commit[:12]}:sheet/drawing.png; the stored form matches"]
+    assert inputs.held("workbook", {"x"})[2] == [
+        f"workbook: the chain's commit {commit[:12]} holds no file sheet/missing.xlsx: nothing is read in its "
+        "place (136.1, item 5)"
+    ]
+
+
+# == the readers' round on 62b6ced for A-S1 (amendment 137, 137.6) ================================
+
+
+@pytest.mark.parametrize(
+    ("lines", "fails"),
+    [
+        (["result: HITS, listed above"], True),
+        (["result: PASS (SYNTHETIC: no hit)", "result: HITS, listed above"], True),
+        (["result: HITS, listed above", "result: PASS (SYNTHETIC: no hit)"], False),
+    ],
+    ids=["hits", "hits_last", "hits_before_the_last"],
+)
+def test_a_prompt_audit_whose_last_result_line_reads_hits_fails_the_link(tmp_path, lines, fails):
+    """The readers' l_launch-4 (137.6, item 3): the link takes the last result line, and one that
+    begins "result: HITS" fails it with these words, as a chain run whose prompt audit reads
+    HITS is of record only after an amendment has read its hit lines. Failing first: any result
+    line passed the link."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    (chain.run / rc.PROMPT_AUDIT).write_text("prompt audit (SYNTHETIC)\nhits: 2\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    line = links(record.check(git=ChainGit(chain)))["prompt audit"]
+    if fails:
+        assert line == {
+            "link": "prompt audit",
+            "name": "the chain run's prompt audit",
+            "status": "fail",
+            "details": [
+                "prompt_audit.txt: result: HITS, listed above: a run of record needs 'result: no hit' or 'result: "
+                "no hit that is not ...', or an amendment that has read its hit lines (133.4, "
+                "item 5 (b)), named by --prompt-audit-read <amendment>:<sha256> (155.2, item 2)"
+            ],
+        }
+    else:
+        assert line["status"] == "pass" and line["details"] == ["result: PASS (SYNTHETIC: no hit)"], line
+
+
+# == amendment 155, 155.2, item 2: the flag --prompt-audit-read ===================================
+
+AUDIT_HITS = "prompt audit (SYNTHETIC)\nhits: 2\nresult: HITS, listed above\n"
+AUDIT_NO_HIT = "prompt audit (SYNTHETIC)\nhits: 0\nresult: PASS (SYNTHETIC: no hit)\n"
+
+
+def _audit_chain(tmp_path, text):
+    """A run folder and its chain run whose prompt_audit.txt holds ``text`` (None: no file),
+    with the file's SHA-256 (64 zeros where there is no file)."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    audit = chain.run / rc.PROMPT_AUDIT
+    if text is None:
+        audit.unlink()
+    else:
+        audit.write_text(text, encoding="utf-8")
+    digest = hashlib.sha256(audit.read_bytes()).hexdigest() if audit.is_file() else "0" * 64
+    return record, chain, digest
+
+
+def _audit_link(record, chain, read=None):
+    kwargs = {} if read is None else {"prompt_audit_read": read}
+    return links(record.check(git=ChainGit(chain), **kwargs))["prompt audit"]
+
+
+@pytest.mark.parametrize(
+    ("value", "read"),
+    [("155:" + "ab" * 32, (155, "ab" * 32)), ("7:" + "AB" * 32, (7, "ab" * 32))],
+    ids=["lower", "upper"],
+)
+def test_the_flag_s_value_is_an_amendment_number_and_a_sha256(value, read):
+    """155.2, item 2 (a): a whole amendment number, a colon and 64 hex digits; upper case is
+    read as lower case. Failing first: there was no such flag."""
+    assert rc.prompt_audit_read_value(value) == read
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "155",
+        "155:",
+        "155:" + "ab" * 31,
+        "155:" + "ab" * 33,
+        "155:" + "g" * 64,
+        "0:" + "ab" * 32,
+        "16A:" + "ab" * 32,
+        "155 :" + "ab" * 32,
+        "155:" + "ab" * 32 + " ",
+    ],
+)
+def test_any_other_value_of_the_flag_is_a_usage_error(tmp_path, capsys, value):
+    """155.2, item 2 (a): anything else is a usage error of the parser (exit 2), before any
+    folder is read. Failing first: the parser knew no such flag (exit 2 for that reason, so the
+    test also asks for the flag's own words)."""
+    with pytest.raises(SystemExit) as stop:
+        rc.main([str(tmp_path / "no such folder"), "--prompt-audit-read", value])
+    assert stop.value.code == 2
+    assert "takes N:SHA256, a whole amendment number" in capsys.readouterr().err
+
+
+def test_the_command_line_gives_the_reading_to_the_check(tmp_path, monkeypatch):
+    """155.2, item 2 (a): the command line's value reaches check() as the amendment and the
+    SHA-256 in lower case, and without the flag as None. Failing first: no such flag."""
+    seen = []
+
+    def check(run_folder, **kwargs):
+        seen.append(kwargs.get("prompt_audit_read", "not given"))
+        raise rc.RecordCheckError("stand-in")
+
+    monkeypatch.setattr(rc, "check", check)
+    assert rc.main([str(tmp_path), "--prompt-audit-read", "157:" + "AB" * 32]) == 2
+    assert rc.main([str(tmp_path)]) == 2
+    assert seen == [(157, "ab" * 32), None]
+
+
+@pytest.mark.parametrize(
+    ("text", "detail"),
+    [
+        (None, "prompt_audit.txt: missing"),
+        ("prompt audit (SYNTHETIC)\nhits: 0\n", "prompt_audit.txt: no result line"),
+    ],
+    ids=["missing", "no_result_line"],
+)
+def test_with_the_flag_a_missing_or_empty_audit_fails_as_today(tmp_path, text, detail):
+    """155.2, item 2 (b): the flag changes nothing where there is no file or no result line.
+    Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, text)
+    line = _audit_link(record, chain, (157, digest))
+    assert (line["status"], line["details"]) == ("fail", [detail])
+
+
+@pytest.mark.parametrize("text", [AUDIT_HITS, AUDIT_NO_HIT], ids=["hits", "no_hit"])
+def test_with_the_flag_an_audit_whose_sha256_differs_fails_whatever_it_reads(tmp_path, text):
+    """155.2, item 2 (b): where the SHA-256 of the chain run's prompt_audit.txt is not the
+    flag's, the link fails, even for a result line with no hit, and its line names both values
+    by their first 12 hex digits. Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, text)
+    line = _audit_link(record, chain, (157, "f" * 64))
+    assert (line["status"], line["details"]) == (
+        "fail",
+        [
+            f"prompt_audit.txt: SHA-256 {digest[:12]}, where --prompt-audit-read names "
+            f"{'f' * 12} as read by amendment 157"
+        ],
+    )
+
+
+def test_with_the_flag_an_audit_that_reads_hits_passes_as_read_by_the_amendment(tmp_path):
+    """155.2, item 2 (b) and (d): the file that the amendment read, whose last result line reads
+    HITS, passes the link; the line carries the result line and the amendment's number, and the
+    entry holds the reading. Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_HITS)
+    assert _audit_link(record, chain, (157, digest)) == {
+        "link": "prompt audit",
+        "name": "the chain run's prompt audit",
+        "status": "pass",
+        "details": ["result: HITS, listed above (read by amendment 157)"],
+        "prompt_audit_read": {"amendment": 157, "sha256": digest},
+    }
+
+
+def test_with_the_flag_an_audit_with_no_hit_passes_as_today(tmp_path):
+    """155.2, item 2 (b): the file that the amendment read, with no hit, passes as today.
+    Failing first: check() took no reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_NO_HIT)
+    line = _audit_link(record, chain, (157, digest))
+    assert (line["status"], line["details"]) == ("pass", ["result: PASS (SYNTHETIC: no hit)"])
+
+
+def test_the_link_s_entry_holds_the_reading_only_when_the_flag_is_given(tmp_path):
+    """155.2, item 2 (d): with the flag the entry holds ``prompt_audit_read`` (the amendment, a
+    whole number, and the SHA-256), whether the link passes or fails; without it the key is
+    absent, never null, and record_check.json holds the same. Failing first: check() took no
+    reading."""
+    record, chain, digest = _audit_chain(tmp_path, AUDIT_HITS)
+    passing = _audit_link(record, chain, (157, digest))
+    failing = _audit_link(record, chain, (158, "e" * 64))
+    without = _audit_link(record, chain)
+    assert passing["prompt_audit_read"] == {"amendment": 157, "sha256": digest}
+    assert failing["status"] == "fail"
+    assert failing["prompt_audit_read"] == {"amendment": 158, "sha256": "e" * 64}
+    assert without["status"] == "fail" and "prompt_audit_read" not in without
+    result = record.check(git=ChainGit(chain), prompt_audit_read=(157, digest))
+    written = json.loads(rc.write(tmp_path, result).read_text(encoding="utf-8"))
+    [entry] = [e for e in written["links"] if e["link"] == "prompt audit"]
+    assert entry["prompt_audit_read"] == {"amendment": 157, "sha256": digest}
+
+
+def test_a_configured_model_that_cannot_be_read_fails_item_2_and_the_result_is_returned(tmp_path):
+    """The readers' l_launch-5 (137.6, item 4): where the configured model cannot be read (a
+    PinMismatch is a RuntimeError), item 2 fails with its reason, and check() gives every item
+    and link a line whatever it raises. Failing first: the error left check() as a traceback,
+    and no record_check.json was written."""
+    record = Record(tmp_path)
+
+    def unreadable():
+        raise RuntimeError("SYNTHETIC: no model configured")
+
+    def broken_check(search, run_folder=None):
+        raise RuntimeError("SYNTHETIC: A4's check broke")
+
+    result = record.check(seams=seams(configured_model=unreadable, check_a4=broken_check))
+    assert statuses(result)[2] == "fail" and details(result, 2) == (
+        "the configured model cannot be read (RuntimeError: SYNTHETIC: no model configured): run record_check "
+        "in the run line's own shell (135.3, item 2 (b))"
+    )
+    assert statuses(result)[6] == "fail" and details(result, 6) == "cannot be checked: RuntimeError: SYNTHETIC: A4's check broke"
+    assert len(result["items"]) == 8 and result["passed"] is False
+
+
+def test_a_recorded_path_with_no_file_on_this_machine_is_named_as_such(tmp_path):
+    """The readers' l_launch-6 (137.6, item 5): where a recorded input's path is no file on this
+    machine (a chain run of kind test keeps its recorded paths), links 1 and 2 and the record
+    line say so, in place of the words of a hash difference. Failing first: the link said that
+    the file does not hash to the recorded SHA-256."""
+    record = Record(tmp_path)
+    chain = chain_for(record, tmp_path)
+    command_path = chain.run / "run_case_command.json"
+    command = json.loads(command_path.read_text(encoding="utf-8"))
+    command["kind"] = "test"
+    command_path.write_text(json.dumps(command), encoding="utf-8")
+    git = ChainGit(chain)  # its FREEZE.md rows hash the inputs, so it is made before they go
+    chain.image.unlink()
+    chain.answers.unlink()
+    result = record.check(git=git)
+    assert problem_lines(result, 1) == [f"image: {chain.image} is not a file on this machine: not hashed (135.3, item 3)"]
+    assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(result, 2)
+    assert f"answers: {chain.answers} is not a file on this machine: not hashed (135.3, item 3)" in problem_lines(
+        result, "record"
+    )
+    assert not any("does not hash" in d for d in links(result)[1]["details"] + links(result)[2]["details"])

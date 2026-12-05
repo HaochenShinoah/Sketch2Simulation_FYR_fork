@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -23,8 +24,15 @@ from sketch2sim.optim.evaluator import (
     Request,
     search_identity,
 )
+from sketch2sim.optim.hysys import (
+    RestartLimit,
+    SessionError,
+    SessionTimeout,
+    StartRefused,
+)
 from sketch2sim.optim.run_folder import RunFolder, sha256_bytes
 from sketch2sim.optim.search_evidence import (
+    SearchEvidenceError,
     terminal_generation_sha256,
     terminal_invocation_settings,
 )
@@ -556,6 +564,143 @@ def test_converged_verify_requires_the_file_its_evaluation_saved(case):
     with pytest.raises(ValueError, match="saved case"):
         case.run()
     assert not case.calls
+
+
+def _lose_the_save(case, monkeypatch, subject_id, mode):
+    """E1 appends the converged verify row of ``subject_id``, but its save wrote no file:
+    nothing under the case's name (``missing``), an empty file (``empty``), or no ordinary
+    file (``folder``; ``second_name``: an empty file with a second name)."""
+    real = case.evaluate
+
+    def lossy(request):
+        result = real(request)
+        if request.origin == "verify" and request.verifies == subject_id:
+            saved = case.folder / "verified" / f"{subject_id}.hsc"
+            saved.unlink()
+            if mode == "empty":
+                saved.write_bytes(b"")
+            elif mode == "folder":
+                saved.mkdir()
+            elif mode == "second_name":
+                saved.write_bytes(b"")
+                os.link(saved, case.folder / "second_name.hsc")
+        return result
+
+    monkeypatch.setattr(case, "evaluate", lossy)
+
+
+@pytest.mark.parametrize("mode", ["missing", "empty"])
+def test_a_verify_whose_case_was_not_written_is_set_aside_in_place_of_a_stop(
+    case, monkeypatch, mode
+):
+    """Failing first (B-S1's request (10), 5 Dec): a verify solve converged and E1 appended
+    its row, but the save had returned without an error and written no file, and F1 stopped
+    (exit 9) with the whole front lost. Now one synced line of the record of unsaved cases
+    names the row, the subject is set aside as not verified, as after a failed verify, and
+    the points it hid are verified; the publisher's check of the evidence passes, and a later
+    verification keeps the front, solves nothing again and writes no second line. Without
+    the record the missing case stops both again."""
+    case.design()
+    a = case.row("backbone", (-4, -4, -4), 0)
+    b = case.row("backbone", (1, 2, 3), 0)
+    c = case.row("densify", (3, 2, 1), 0)
+    _lose_the_save(case, monkeypatch, a["eval_id"], mode)
+    result = case.run()
+    ids = [a["eval_id"], b["eval_id"], c["eval_id"]]
+    assert case.calls == ids and result.status == "verified_front"
+    assert list(result.membership_changed) == ids
+    assert result.dispositions[ids[0]] == "verify_unsaved"
+    assert [p.subject["eval_id"] for p in result.front] == ids[1:]
+    [verify] = [
+        r
+        for r in case.ledger.rows
+        if r["origin"] == "verify" and r["verifies"] == ids[0]
+    ]
+    record = case.folder / "verified_unsaved.jsonl"
+    lines = record.read_text(encoding="utf-8").splitlines()
+    [line] = [json.loads(text) for text in lines]
+    assert line["event"] == "verified_case_missing"
+    assert (line["subject"], line["verify_eval_id"]) == (ids[0], verify["eval_id"])
+    assert line["case"] == f"verified/{ids[0]}.hsc"
+    assert line["verifying_run_id"] == case.run_id
+    f1.assert_verification_current(case.folder, result)
+    assert case.run().front == result.front and case.calls == ids
+    assert case.run(port=False).front == result.front
+    assert record.read_text(encoding="utf-8").splitlines() == lines
+    record.unlink()
+    with pytest.raises(ValueError):
+        f1.assert_verification_current(case.folder, result)
+    with pytest.raises(ValueError, match="saved case"):
+        case.run(port=False)
+    assert case.calls == ids
+
+
+@pytest.mark.parametrize("named", ["another_verify", "another_subject", "a_torn_line"])
+def test_a_missing_case_that_no_record_line_names_still_stops(case, named):
+    """Passing before and after (B-S1's request (10)): a later verification accepts a
+    missing case only where a line of the record of unsaved cases names its row, by subject
+    and eval id; a line for another row, or a line cut short, names nothing, and the
+    verification stops as before, with no solve."""
+    case.design()
+    subject = case.row("backbone", (1, 2, 3), 2)
+    verify = case.row("verify", (1, 2, 3), 2, subject=subject)
+    (case.folder / "verified" / f"{subject['eval_id']}.hsc").unlink()
+    line = {
+        "event": "verified_case_missing",
+        "subject": subject["eval_id"],
+        "verify_eval_id": verify["eval_id"],
+    }
+    if named == "another_verify":
+        text = json.dumps({**line, "verify_eval_id": verify["eval_id"] + 1}) + "\n"
+    elif named == "another_subject":
+        text = json.dumps({**line, "subject": subject["eval_id"] - 1}) + "\n"
+    else:
+        text = json.dumps(line)[:-2]
+    (case.folder / "verified_unsaved.jsonl").write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="saved case"):
+        case.run()
+    assert not case.calls
+
+
+@pytest.mark.parametrize("mode", ["folder", "second_name"])
+def test_a_fresh_verify_whose_case_is_no_ordinary_file_still_stops(
+    case, monkeypatch, mode
+):
+    """Passing before and after (B-S1's request (10)): only nothing under the case's name,
+    or one ordinary empty file, is a save that wrote no file; a folder there, or an empty
+    file with a second name, stops the verification as before, and no record line is
+    written."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    _lose_the_save(case, monkeypatch, a["eval_id"], mode)
+    with pytest.raises(ValueError, match="saved case"):
+        case.run()
+    assert case.calls == [a["eval_id"]]
+    assert not (case.folder / "verified_unsaved.jsonl").exists()
+
+
+def test_a_record_line_whose_row_has_a_case_that_stands_stops_f1(case):
+    """Amendment 180, 180.5, item 1 (a): a line of the record of unsaved cases names a
+    converged verify row whose case stands and is not empty, so the record and the folder
+    disagree; F1 stops at its start check, with or without a port, solves nothing and writes
+    nothing to the record. Failing first: F1 verified on, and set the subject aside on the
+    record's word though its case stood."""
+    case.design()
+    subject = case.row("backbone", (1, 2, 3), 2)
+    verify = case.row("verify", (1, 2, 3), 2, subject=subject)
+    assert (case.folder / "verified" / f"{subject['eval_id']}.hsc").stat().st_size > 0
+    line = {
+        "event": "verified_case_missing",
+        "subject": subject["eval_id"],
+        "verify_eval_id": verify["eval_id"],
+    }
+    record = case.folder / "verified_unsaved.jsonl"
+    record.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    for port in (True, False):
+        with pytest.raises(f1.VerificationError, match="not an unwritten case"):
+            case.run(port=port)
+    assert not case.calls
+    assert record.read_text(encoding="utf-8") == json.dumps(line) + "\n"
 
 
 @pytest.mark.parametrize(
@@ -1143,15 +1288,194 @@ def test_refuse_aliased_inputs_and_write_destination_before_publication(
     assert target.read_bytes() == original and not case.calls
 
 
-def test_orphan_case_cannot_be_overwritten_by_verification(case):
+def test_an_unclaimed_case_is_set_aside_recorded_and_solved_again(case):
+    """Failing first (the advising session's order of 4 Dec, 98.3, item 2): a verify solve
+    saves its case before E1 appends the ledger row, so a kill between the two left a case
+    that no row claims, and every later verification refused it. Now the file is moved,
+    unchanged, under a name not yet taken (here the second, after an earlier move), one
+    record line says so, and the point is solved again; the case is never overwritten."""
+    import hashlib
+
     case.design()
     a = case.row("backbone", (1, 2, 3), 0)
     target = case.folder / "verified" / f"{a['eval_id']}.hsc"
     target.parent.mkdir()
     target.write_bytes(b"unclaimed previous evidence")
-    with pytest.raises(f1.VerificationError, match="unclaimed case"):
+    earlier = case.folder / f1.UNCLAIMED_DIR / f"{a['eval_id']}.1.hsc"
+    earlier.parent.mkdir()
+    earlier.write_bytes(b"an earlier move")
+    result = case.run()
+    assert case.calls == [a["eval_id"]] and result.status == "verified_front"
+    moved = case.folder / f1.UNCLAIMED_DIR / f"{a['eval_id']}.2.hsc"
+    assert moved.read_bytes() == b"unclaimed previous evidence"
+    assert earlier.read_bytes() == b"an earlier move"
+    assert target.read_bytes() == f"synthetic verified subject {a['eval_id']}".encode()
+    lines = (case.folder / f1.UNCLAIMED_RECORD).read_text(encoding="utf-8").splitlines()
+    [line] = [json.loads(text) for text in lines]
+    assert line["event"] == "unclaimed_case_set_aside"
+    assert line["subject"] == a["eval_id"]
+    assert line["case"] == f"verified/{a['eval_id']}.hsc"
+    assert line["moved_to"] == f"{f1.UNCLAIMED_DIR}/{a['eval_id']}.2.hsc"
+    assert line["sha256"] == hashlib.sha256(b"unclaimed previous evidence").hexdigest()
+    assert line["bytes"] == len(b"unclaimed previous evidence")
+    # the invocation that verifies, not the unknown one that saved the case (113.3, point (c))
+    assert line["verifying_run_id"] == case.run_id and "run_id" not in line
+
+
+def test_a_case_that_a_ledger_row_claims_is_never_set_aside(tmp_path):
+    """The rule moves only an unclaimed case: one that a verify row claims is refused, and an
+    entry that is not one ordinary file is refused as aliased; nothing is moved."""
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"claimed evidence")
+    rows = [{"eval_id": 9, "origin": "verify", "verifies": 7}]
+    with pytest.raises(f1.VerificationError, match="a ledger row claims it"):
+        f1._set_aside_unclaimed(folder, case, 7, rows, "r1")
+    folder_case = folder / "verified" / "8.hsc"
+    folder_case.mkdir()
+    with pytest.raises(f1.VerificationError, match="aliased"):
+        f1._set_aside_unclaimed(folder, folder_case, 8, [], "r1")
+    assert case.read_bytes() == b"claimed evidence"
+    assert not (folder / f1.UNCLAIMED_DIR).exists()
+    assert not (folder / f1.UNCLAIMED_RECORD).exists()
+
+
+def test_an_unmovable_case_or_an_aliased_record_moves_nothing(tmp_path, monkeypatch):
+    """A record file that is linked elsewhere, or an aliased folder for the moves, is refused
+    before anything is written; a case that another process holds cannot be read or moved: the
+    verification stops with its own error, and a failed move adds a line that says so."""
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"unclaimed evidence")
+    record = folder / f1.UNCLAIMED_RECORD
+    record.write_text("", encoding="utf-8")
+    os.link(record, tmp_path / "elsewhere.jsonl")
+    with pytest.raises(SearchEvidenceError, match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not (folder / f1.UNCLAIMED_DIR).exists()
+    record.unlink()
+    (folder / f1.UNCLAIMED_DIR).write_bytes(b"a file where the folder goes")
+    with pytest.raises((SearchEvidenceError, f1.VerificationError), match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence" and not record.exists()
+    (folder / f1.UNCLAIMED_DIR).unlink()
+
+    def held(self, *args):
+        raise PermissionError(13, "the file is held by another process")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", held)
+        with pytest.raises(f1.VerificationError, match="could not be read"):
+            f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert not record.exists() and not (folder / f1.UNCLAIMED_DIR).exists()
+    monkeypatch.setattr(Path, "rename", held)
+    with pytest.raises(f1.VerificationError, match="could not be moved aside"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not any((folder / f1.UNCLAIMED_DIR).iterdir())
+    lines = [json.loads(t) for t in record.read_text(encoding="utf-8").splitlines()]
+    assert [line["event"] for line in lines] == [
+        "unclaimed_case_set_aside",
+        "unclaimed_case_not_moved",
+    ]
+    assert lines[1]["moved_to"] == lines[0]["moved_to"] == f"{f1.UNCLAIMED_DIR}/7.1.hsc"
+
+
+def test_a_torn_last_record_line_stays_apart_from_the_next(tmp_path):
+    """A stop in the middle of a record line leaves a torn last line: the next line is
+    written on a line of its own, so it stays readable."""
+    record = tmp_path / f1.UNCLAIMED_RECORD
+    record.write_bytes(b'{"event": "unclaimed_case_set_aside", "subj')
+    f1._append_record_line(record, {"event": "next"})
+    torn, whole = record.read_bytes().split(b"\n")[:2]
+    assert torn == b'{"event": "unclaimed_case_set_aside", "subj'
+    assert json.loads(whole) == {"event": "next"}
+    assert record.read_bytes().endswith(b"\n")
+
+
+def test_a_refusal_before_the_solve_moves_no_unclaimed_case(case, monkeypatch):
+    """The case is moved only after every check of the verification's side, just before the
+    solve: a refusal before it (here E1's request for another subject) leaves the case where it
+    was and writes no line (the review of 4 Dec, finding 2)."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    target = case.folder / "verified" / f"{a['eval_id']}.hsc"
+    target.parent.mkdir()
+    target.write_bytes(b"unclaimed previous evidence")
+    monkeypatch.setattr(
+        case,
+        "check_request",
+        lambda origin, verifies: Request(dict(a["x"]), origin, verifies + 1000),
+    )
+    with pytest.raises(f1.VerificationError, match="a request for a different subject"):
         case.run()
-    assert not case.calls and target.read_bytes() == b"unclaimed previous evidence"
+    assert target.read_bytes() == b"unclaimed previous evidence" and not case.calls
+    assert not (case.folder / f1.UNCLAIMED_DIR).exists()
+    assert not (case.folder / f1.UNCLAIMED_RECORD).exists()
+
+
+class _Stop(BaseException):
+    """A stop of the process (a kill) between two steps of the verification."""
+
+
+def test_a_stop_between_the_line_and_the_move_leaves_the_case_for_the_next_run(
+    case, monkeypatch
+):
+    """113.3, point (b): a stop after the record line is synced and before the move leaves the
+    case in place, unsolved. The next verification writes a second line for the same move,
+    makes it and solves the point; the case is moved once and never overwritten."""
+    case.design()
+    a = case.row("backbone", (1, 2, 3), 0)
+    target = case.folder / "verified" / f"{a['eval_id']}.hsc"
+    target.parent.mkdir()
+    target.write_bytes(b"unclaimed previous evidence")
+    write_line = f1._append_record_line
+
+    def line_then_stop(record_file, line):
+        write_line(record_file, line)
+        raise _Stop
+
+    with monkeypatch.context() as patch:
+        patch.setattr(f1, "_append_record_line", line_then_stop)
+        with pytest.raises(_Stop):
+            case.run()
+    assert target.read_bytes() == b"unclaimed previous evidence" and not case.calls
+    assert not any((case.folder / f1.UNCLAIMED_DIR).iterdir())
+    result = case.run()
+    assert case.calls == [a["eval_id"]] and result.status == "verified_front"
+    record = (case.folder / f1.UNCLAIMED_RECORD).read_text(encoding="utf-8")
+    lines = [json.loads(text) for text in record.splitlines()]
+    assert [line["event"] for line in lines] == ["unclaimed_case_set_aside"] * 2
+    name = f"{a['eval_id']}.1.hsc"
+    assert lines[0]["moved_to"] == lines[1]["moved_to"] == f"{f1.UNCLAIMED_DIR}/{name}"
+    assert lines[0]["sha256"] == lines[1]["sha256"]
+    moved = case.folder / f1.UNCLAIMED_DIR / name
+    assert moved.read_bytes() == b"unclaimed previous evidence"
+    assert [p.name for p in (case.folder / f1.UNCLAIMED_DIR).iterdir()] == [name]
+    assert target.read_bytes() == f"synthetic verified subject {a['eval_id']}".encode()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a junction is a reparse point of Windows")
+def test_a_junction_in_place_of_the_folder_for_the_moves_is_refused(tmp_path):
+    """113.3, point (b): a junction where the folder ``verified_unclaimed`` goes, which would
+    send the case elsewhere, is refused before anything is written or moved."""
+    import _winapi
+
+    folder = tmp_path / "search"
+    (folder / "verified").mkdir(parents=True)
+    case = folder / "verified" / "7.hsc"
+    case.write_bytes(b"unclaimed evidence")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _winapi.CreateJunction(str(elsewhere), str(folder / f1.UNCLAIMED_DIR))
+    with pytest.raises(SearchEvidenceError, match="aliased"):
+        f1._set_aside_unclaimed(folder, case, 7, [], "r1")
+    assert case.read_bytes() == b"unclaimed evidence"
+    assert not any(elsewhere.iterdir())
+    assert not (folder / f1.UNCLAIMED_RECORD).exists()
 
 
 def test_incomplete_ledger_tail_is_preserved(case):
@@ -2923,3 +3247,66 @@ def test_a_retained_budget_label_cannot_clear_a_native_or_mixed_unfinished_run(
     case.run_folder.update_invocation(m2={**last, "incomplete_subproblems": partial})
     with pytest.raises(ValueError, match="no producing C0"):
         case.run(port=False)
+
+
+def _refuse_during_the_verify(case, monkeypatch, subject_id, error):
+    """E1 meets ``error`` during the verify of ``subject_id`` (machine C, 5 Dec: the session's
+    refusal of a restart after a row of timed-out cold verifies); every other request is
+    served as before. Returns E1's own ``evaluate``."""
+    real = case.evaluate
+
+    def refusing(request):
+        if request.origin == "verify" and request.verifies == subject_id:
+            raise error
+        return real(request)
+
+    monkeypatch.setattr(case, "evaluate", refusing)
+    return real
+
+
+def test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_error(
+    case, monkeypatch
+):
+    """Failing first (the advising session's order of 5 Dec, about 17:45 UTC): on machine C's
+    search the session refused the restart for the second try of the seventh cold verify in
+    a row that ran into the solve limit, the ``RestartLimit`` left F1 as a HYSYS error and
+    the run ended by its error exit, which no later invocation can turn into a run of record.
+    Now F1 stops with its own error, which names the limit, the subject and the verify rows
+    written before it; that row stays; the same verification with a session that solves
+    again verifies only the subjects still pending and delivers the front."""
+    case.design()
+    subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(3)]
+    ids = [s["eval_id"] for s in subjects]
+    refusal = RestartLimit("12 consecutive restarts with no completed solve")
+    real = _refuse_during_the_verify(case, monkeypatch, ids[1], refusal)
+    with pytest.raises(f1.VerificationError, match="restart limit") as stop:
+        case.run()
+    assert stop.value.__cause__ is refusal
+    assert f"subject {ids[1]}" in str(stop.value)
+    assert "12 consecutive restarts with no completed solve" in str(stop.value)
+    assert "(1, 1 of them converged)" in str(stop.value)
+    assert case.calls == ids[:1]
+    written = [r["verifies"] for r in case.ledger.rows if r["origin"] == "verify"]
+    assert written == ids[:1]
+    monkeypatch.setattr(case, "evaluate", real)
+    result = case.run()
+    assert result.status == "verified_front"
+    assert [p.subject["eval_id"] for p in result.front] == ids
+    assert case.calls == ids
+
+
+@pytest.mark.parametrize("kind", [SessionError, StartRefused, SessionTimeout])
+def test_any_other_hysys_error_during_a_verify_leaves_f1_as_before(
+    case, monkeypatch, kind
+):
+    """Passing before and after (the same order): only the session's refusal of a restart
+    becomes F1's own stop; any other HYSYS error during a verify leaves F1 unchanged, for the
+    run's error exit, and no verify row is written."""
+    case.design()
+    subjects = [case.row("backbone", (1 + i, -2 - i, 2.0), 0) for i in range(2)]
+    error = kind("a synthetic HYSYS error")
+    _refuse_during_the_verify(case, monkeypatch, subjects[0]["eval_id"], error)
+    with pytest.raises(kind) as raised:
+        case.run()
+    assert raised.value is error
+    assert not [r for r in case.ledger.rows if r["origin"] == "verify"]

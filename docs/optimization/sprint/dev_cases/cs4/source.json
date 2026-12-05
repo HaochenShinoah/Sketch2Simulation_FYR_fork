@@ -5561,6 +5561,251 @@
       },
       "unit": "kmol/h",
       "basis": "mole"
+    },
+    {
+      "id": "c-s23.5.1-inlet-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 588,
+      "unit": "C (inlet temperature of the catalytic reactor, used for the noncatalytic one)"
+    },
+    {
+      "id": "c-s23.5.1-h2-ratio-catalytic",
+      "quantity": "other",
+      "place": {
+        "kind": "unit",
+        "label": "R-101",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 5,
+      "unit": "hydrogen-to-toluene ratio (catalytic system; printed 5:1)"
+    },
+    {
+      "id": "c-f23.5-feed-T",
+      "quantity": "temperature",
+      "place": {
+        "kind": "unit",
+        "label": "R-101",
+        "port": "inlet"
+      },
+      "class": "comparison only",
+      "value": 585,
+      "unit": "C (original feed temperature, as the caption of Figure 23.5 prints it)"
+    },
+    {
+      "id": "c-te8.2-compressors-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "compressors (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-compressors-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "compressors (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-exchangers-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 7,
+      "unit": "exchangers (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-exchangers-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 7,
+      "unit": "exchangers (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-heaters-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "heaters/furnaces (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-heaters-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "heaters/furnaces (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-pumps-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 2,
+      "unit": "pumps (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-reactors-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "reactors (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-reactors-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "reactors (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-towers-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "towers (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-towers-nnp",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 1,
+      "unit": "towers (counted in Nnp, the nonparticulate processing steps)"
+    },
+    {
+      "id": "c-te8.2-vessels-number",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 4,
+      "unit": "vessels (number of equipment)"
+    },
+    {
+      "id": "c-te8.2-nnp-total",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 11,
+      "unit": "nonparticulate processing steps (Nnp, total)"
+    },
+    {
+      "id": "c-e8.2-nol-squared",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 8.82,
+      "unit": "operators per shift, squared (the bracket of the equation for NOL, Equation (8.3))"
+    },
+    {
+      "id": "c-e8.2-operators-per-shift",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 2.97,
+      "unit": "operators per shift"
+    },
+    {
+      "id": "c-e8.2-operating-labor",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 13.4,
+      "unit": "operators (operating labor before rounding up)"
+    },
+    {
+      "id": "c-e8.2-labor-cost",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 834100,
+      "unit": "USD/y (operating labor, cost of 2010)"
+    },
+    {
+      "id": "c-f30.1-benzene-price-low",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 0.21,
+      "unit": "USD/kg (benzene: the low end of the price range of the last fifteen years that the assignment memorandum gives)"
+    },
+    {
+      "id": "c-f30.1-benzene-price-high",
+      "quantity": "other",
+      "place": {
+        "kind": "case",
+        "label": "cs4"
+      },
+      "class": "comparison only",
+      "value": 0.67,
+      "unit": "USD/kg (benzene: the high end of the price range of the last fifteen years that the assignment memorandum gives; printed as nearly this)"
     }
   ],
   "not_given": [

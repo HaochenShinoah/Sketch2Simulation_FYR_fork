@@ -421,6 +421,20 @@ class Door:
             book,
         )
         self.release_deadline_s, self.read_back_s = release_deadline_s, read_back_s
+        self.loop_deadline_s: float | None = None
+        """The release deadline that the stage has raised while a Recycle iterates
+        (amendment 87, 87.3; ``stage.LoopDeadline``), while it stands; None otherwise.
+        The column step's own fixed deadlines (a run, a reset) stand at least this long
+        then (``column_step.own_deadline_s``)."""
+        self.own_release_deadline_s: float | None = None
+        """The door's own release deadline while the stage raises it
+        (``stage.LoopDeadline``); None otherwise. The column step's own clock checks count
+        it, not the raised one (the review of 87.3, must-fix 1:
+        ``column_step.clock_write_run_s``)."""
+        self.time_source: Callable[[], float] | None = None
+        """The seconds left before the deadline of the door's caller: the stage gives the
+        free rounds' (the wall less the end reserve) once they exist (:meth:`time_left`).
+        None: no caller's deadline is known."""
         self.sleep, self.clock = sleep, clock
         self.seq = 0
         self.holds = 0
@@ -431,6 +445,21 @@ class Door:
         """The block now open: while it is, no other write or block goes through the
         door, since its lines wait for their read-back and the seqs keep their order."""
         self.out_dir.mkdir(parents=True, exist_ok=True)
+
+    def time_left(self) -> float:
+        """The seconds left before the deadline of the door's caller (amendment 87, 87.3):
+        what :attr:`time_source` gives, as a number, a negative one past the deadline;
+        nan where the door has no source, or where the source gives no number or raises.
+        It never raises: R-S1's step reads it before each further pass of its mode
+        ``closed_loop`` (``reaction_step._time_left``), where nan holds no pass back, and
+        the stage reads it before a close (``stage.close_guard``)."""
+        source = self.time_source
+        if source is None:
+            return math.nan
+        try:
+            return float(source())
+        except Exception:  # noqa: BLE001 - it never raises (87.3): no number, nan
+            return math.nan
 
     def _no_open_block(self, what: str) -> None:
         if self.open_block is not None:
@@ -1041,6 +1070,7 @@ class Door:
         by: str,
         call_id: str | None = None,
         held: bool = False,
+        after_release: Callable[[], Mapping[str, Any]] | None = None,
     ) -> Iterator[LoggedBlock]:
         """``logged_block``: a step's verified sequence of calls (for example a reaction
         set built inside one basis change). Each ``block.call(label, fn, record)`` is
@@ -1051,10 +1081,20 @@ class Door:
         ``read_back_ok`` (amendment 12, 12.2, item 1); the lines go into the write log in
         their order. A block that ends by an error releases a held solver and writes its
         lines without a read-back. While a block is open, the door takes no other write
-        and no other block (:class:`SessionError`); after its end the block takes no call."""
+        and no other block (:class:`SessionError`); after its end the block takes no
+        call. ``after_release``: reads that the opener asks for after each release of
+        the block, logged as ``block_after_release`` (:meth:`LoggedBlock.release`;
+        amendment 107, 107.2, item 5); reads only."""
         self._no_open_block("a block")
         block = LoggedBlock(
-            self, label, part=part, round_=round_, by=by, call_id=call_id, hold=0
+            self,
+            label,
+            part=part,
+            round_=round_,
+            by=by,
+            call_id=call_id,
+            hold=0,
+            after_release=after_release,
         )
         self.open_block = block
         try:
@@ -1151,6 +1191,7 @@ class LoggedBlock:
         by: str,
         call_id: str | None,
         hold: int,
+        after_release: Callable[[], Mapping[str, Any]] | None = None,
     ) -> None:
         self.door, self.label, self.part, self.round_, self.by = (
             door,
@@ -1160,6 +1201,17 @@ class LoggedBlock:
             by,
         )
         self.call_id, self.hold_no, self.calls = call_id, hold, 0
+        self.after_release = after_release
+        """The reads made after each release (:meth:`release`); None: none."""
+        self._last_loop: dict[str, Any] | None = None
+        """What the door logged as ``block_after_release`` for the block's last release,
+        as the log holds it (:meth:`loop_state`); None before the first release, after
+        a release whose settle or read-back raised and after the door's release at an
+        error end, none of which logs reads, and after reads that ended in an error of
+        the session (:class:`SessionError`, the end of the read-back deadline among
+        them), which the door logs and then raises out of the release (amendment 114,
+        114.2, item 3). Reads that raised another error are kept as the door logged
+        them, by their ``error``."""
         self.pending: list[dict[str, Any]] = []
         """The block's write-log lines not yet in the log, in seq order: each with the
         ``proposal`` to read back (None when the line needs none) and its ``obj`` and
@@ -1198,13 +1250,77 @@ class LoggedBlock:
         idle (``solver.IsSolving`` False); then read back the values written before it
         (``read`` False only when the block ends by an error). Returns ``seconds`` and
         ``settle_reads``. :class:`SessionTimeout` when the solve has not settled; the
-        lines are then written without a read-back."""
+        lines are then written without a read-back. Where the block's opener asked for
+        reads after a release (``after_release``), they follow the read-back, except
+        where the block ends by an error (:meth:`_read_after_release`); an error of the
+        session in them (the end of the read-back deadline among them) is logged and
+        then raised from here (amendment 114, 114.2, item 3)."""
         if not self.hold_no:
             raise SessionError(f"block {self.label!r} holds no solver to release")
         hold, self.hold_no = self.hold_no, 0
-        return self._settle_and_flush(
+        self._last_loop = None  # a release that raises leaves no earlier state behind
+        timing = self._settle_and_flush(
             release=True, event="block_release", hold=hold, read=read
         )
+        if read and self.after_release is not None:
+            self._read_after_release(hold, self.after_release)
+        return timing
+
+    def _read_after_release(
+        self, hold: int, reads: Callable[[], Mapping[str, Any]]
+    ) -> None:
+        """The reads that the block's opener asked for after a release
+        (``after_release``; amendment 107, 107.2, item 5: the column's and each
+        Recycle's state after each release inside a call of ``reaction``), logged as
+        ``block_after_release`` with the label, the hold whose release they follow (the
+        hold that the write-log lines written under it carry) and the seconds they took.
+        Reads only: a read that raises is logged by its error and the block goes on. The
+        reads stand under the door's read-back deadline (``read_back_s``), as the
+        read-back does (amendment 114, 114.2, item 3; 117.4, item 8): a read that hangs
+        ends there, not at the command's watchdog. The end of that deadline, or any
+        other error of the session (:class:`SessionError`), is logged the same way and
+        then raised, since the session is gone; the block then keeps no reads, as after
+        a release whose settle raised. Nothing is read while a basis change of the block
+        is open."""
+        door = self.door
+        record: dict[str, Any] = {"label": self.label, "hold": hold}
+        gone: SessionError | None = None
+        if self.basis_open:
+            record["not_read"] = "a basis change is open"
+        else:
+            begun = door.clock()
+            try:
+                with door.session.deadline(door.read_back_s):
+                    record.update(reads())
+            # the deadline's end among them: HYSYS is gone
+            except SessionError as error:
+                record["error"] = f"{type(error).__name__}: {error}"
+                gone = error
+            except Exception as error:  # noqa: BLE001 - reads only, logged
+                record["error"] = f"{type(error).__name__}: {error}"
+            record["seconds"] = round(door.clock() - begun, 3)
+        door.log("block_after_release", record)
+        if gone is not None:
+            raise gone
+        self._last_loop = json.loads(json.dumps(record, default=str))
+
+    def loop_state(self) -> dict[str, Any] | None:
+        """The reads after the block's last release (amendment 110, 110.2, item 2), as
+        the door logged them in ``block_after_release``: the hold whose release they
+        follow (``hold``), the column's state (``column``), each Recycle's
+        (``recycles``), each member's verdict (``members``, where the opener reads it)
+        and the seconds of the reads (``seconds``); reads that raised an error other than
+        the session's give ``error`` in their place (with ``hold`` and ``seconds``), a
+        release under an open basis change ``not_read``. None where the block's opener
+        asked for no reads, before the block's first release, after a release whose
+        settle or read-back raised, after reads that ended in an error of the session
+        (logged, then raised out of the release: amendment 114, 114.2, item 3), and
+        after the door's release at an error end. A later hold, a
+        wait or a solve with the solver free leaves it as it is: ``hold`` says which
+        release it follows. It reads nothing in HYSYS, and it gives a copy: a step's
+        change of it leaves the door's record as it was."""
+        kept = self._last_loop
+        return None if kept is None else json.loads(json.dumps(kept))
 
     def wait_idle(self) -> dict[str, Any]:
         """Wait, under the door's release deadline, until a solve that a write with the

@@ -1,9 +1,9 @@
 {
   "format": "s2s-answers-1",
   "case": "cs4_separation",
-  "version": 2,
-  "status": "draft",
-  "source_sheet_sha256": "81a934cfb8434f9cb7911bba4f721a8924d1811a12a3283cf40333e902300f63",
+  "version": 3,
+  "status": "confirmed",
+  "source_sheet_sha256": "19cf5bcff326758ee1c9260efbe347e2f081ed0efee9c563f140fcc563f0d18a",
   "property_package": "not given",
   "components": [
     {

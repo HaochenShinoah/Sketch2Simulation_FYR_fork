@@ -51,6 +51,7 @@ from .a_s3_helpers import (
     at_fraction,
     decision,
     e1,
+    kill_own,
     killing,
     opens,
     request,
@@ -511,6 +512,36 @@ def test_a_session_error_inside_an_applied_action_passes_through(tmp_path):
     assert len(evaluator.calls) == 1  # the next point was never solved
 
 
+class _LineDrill:
+    """The drill's line alone, written as ``CrashDrill`` writes it: once per search
+    folder, when ``after_rows`` search rows are stored, before the call of the next row,
+    with that row's eval_id as ``before_eval_id``. It ends no process: the stand-in's next
+    scripted row is the crash. When the model gives no decision at a crash, only the
+    drill's own crash, the crash trigger whose ``at_eval_id`` is that eval_id, ends a try
+    of record (amendment 155, 155.3, item 2); the action ``stop``, where the menu offers
+    it and the model chooses it, ends one as before."""
+
+    def __init__(self, after_rows):
+        self.after_rows = after_rows
+
+    def run_if_due(self, observer):
+        ledger = observer.evaluator.ledger
+        rows = ledger.search_row_count()
+        if observer.events.of("crash_drill") or rows < self.after_rows:
+            return False
+        observer.events.append(
+            {
+                "event": "crash_drill",
+                "pid": observer.session.own_pid,
+                "started": observer.session.own_started,
+                "before_eval_id": ledger.next_eval_id(),
+                "search_rows": rows,
+                "after_rows": self.after_rows,
+            }
+        )
+        return True
+
+
 @pytest.mark.parametrize("switch", [True, False])
 @pytest.mark.parametrize(
     "how, why",
@@ -518,43 +549,267 @@ def test_a_session_error_inside_an_applied_action_passes_through(tmp_path):
         ("fallback", "fallback: rejected_3"),
         ("error", "a4_error: RuntimeError"),
         ("off", "not asked: agents off"),
+        # the only not-asked paths that a try of record can reach (amendment 162,
+        # 162.1, item 3): a natural crash before the drill's row, which the model
+        # decides, uses up the cap, and the drill's own crash is then not asked
+        ("calls", "not asked: call cap"),
+        ("time", "not asked: time cap"),
     ],
 )
 def test_the_switch_stops_before_the_next_point_when_the_crash_is_not_decided_by_the_model(
     tmp_path, switch, how, why
 ):
-    evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
+    clock = Clock()
+    capped = how in ("calls", "time")
+    # with a cap: a natural crash (row 2) and a row after it come before the drill
+    early = [row(2, crash=True, restart_pid=33), row(3)] if capped else []
+    at = len(early) + 2  # the drill's crash row
+    evaluator = FakeEvaluator(
+        [row(1, "base")], script=[*early, row(at, crash=True), row(at + 1)]
+    )
     decide = {
         "fallback": ScriptedDecider(a4.fallback("rejected_3")),
         "error": ScriptedDecider(RuntimeError("bug")),
         "off": None,
+        # the natural crash's one call, decided by the model, uses up the cap: the
+        # one call of max_calls 1, or the 600 s of the time cap
+        "calls": ScriptedDecider(decision("continue")),
+        "time": ScriptedDecider(spending(clock, 600.0, decision("continue"))),
     }[how]
-    observer = _observer(tmp_path, evaluator, decide=decide, stop_on_fallback=switch)
+    # the drill's line at the crash row: the crash is the drill's own (amendment 155,
+    # 155.3, item 2)
+    observer = _observer(
+        tmp_path,
+        evaluator,
+        decide=decide,
+        stop_on_fallback=switch,
+        drill=_LineDrill(at - 1),
+        settings=monitor.A4Settings(max_calls=1 if how == "calls" else 6),
+        clock=clock,
+    )
     evaluate = observer.wrap(evaluator.evaluate)
-    evaluate(request())
+    for _ in range(len(early) + 1):  # up to the drill's crash row
+        evaluate(request())
+    assert observer.events.of("crash_drill")[0]["before_eval_id"] == at
+    if capped:  # the natural crash was decided by the model and applied
+        [made] = [e for e in _events(tmp_path) if e["event"] == "decision"]
+        assert made["source"] == "llm" and "applied" in _kinds(tmp_path)
     # the crash lies in the last phase (the stand-in's rows), where stop is withheld
     # from A4's menu (amendment 96, 96.5, item 3); the switch still ends a try of
-    # record at a crash that the model did not decide, whatever the menu holds (the
-    # stated limit of 96.5, item 3)
+    # record at the drill's crash when the model did not decide it, whatever the menu
+    # holds (the stated limit of 96.5, item 3)
     if switch:
         with pytest.raises(monitor.A4Stop) as stopped:
             evaluate(request())
         assert stopped.value.reason == f"crash trigger not decided by the model: {why}"
-        assert len(evaluator.calls) == 1  # no HYSYS time is spent after it
-        assert "applied" not in _kinds(tmp_path)
-        asked = how != "off"  # the menu is worked out only when A4 is asked
-        assert (a4.WITHHELD_EVENT in _kinds(tmp_path)) == asked
+        assert len(evaluator.calls) == len(early) + 1  # no HYSYS time after it
+        [tid] = [
+            e["trigger_id"]
+            for e in _events(tmp_path)
+            if e["event"] == "trigger" and e["at_eval_id"] == at
+        ]
+        own = [e["event"] for e in _events(tmp_path) if e.get("trigger_id") == tid]
+        assert "applied" not in own
+        asked = how in ("fallback", "error")  # the menu is worked out only when asked
+        assert (a4.WITHHELD_EVENT in own) == asked
+        if capped:
+            [line] = [e for e in _events(tmp_path) if e["event"] == "not_asked"]
+            assert line["trigger_id"] == tid and why.endswith(line["reason"])
     else:
         evaluate(request())
-        assert len(evaluator.calls) == 2
+        assert len(evaluator.calls) == len(early) + 2
         if how == "fallback":
             assert _kinds(tmp_path) == [
+                "crash_drill",
                 "trigger",
                 a4.WITHHELD_EVENT,
                 "decision",
                 "applied",
             ]
-            assert _events(tmp_path)[2]["source"] == "fallback"
+            assert _events(tmp_path)[3]["source"] == "fallback"
+
+
+@pytest.mark.parametrize(
+    "how, key, count",
+    [
+        ("fallback", "fallbacks_by_kind_and_reason", {"crash: rejected_3": 1}),
+        ("error", "errors_by_kind", {"crash": 1}),
+        ("calls", "not_asked", {"crash: call cap": 1}),
+        ("time", "not_asked", {"crash: time cap": 1}),
+    ],
+)
+def test_a_natural_crash_the_model_does_not_decide_lets_a_switched_run_go_on(
+    tmp_path, how, key, count
+):
+    """Amendment 155, 155.3, item 2 (failing first): in a try of record only the drill's
+    own crash ends the search when the model gives no decision. A crash that HYSYS
+    suffers of itself after the drill's, left to the fallback, ended by an ``a4_error``
+    or not asked under the caps, lets the search go on, and it is counted. The test is
+    the drill line's eval_id, never "at or above" it (``_reserve_held``'s test)."""
+    clock = Clock()
+    script = [
+        row(2, EARLY, crash=True),  # the drill's crash: its line after 1 search row
+        row(3, EARLY),
+        row(4, EARLY),
+        row(5, EARLY, crash=True, restart_pid=33),  # a natural crash after it
+        row(6, EARLY),
+        row(7, EARLY),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    # the drill's crash is decided by the model: in the time case it spends the cap
+    drill_crash = spending(clock, 600.0 if how == "time" else 1.0, decision("continue"))
+    natural = {
+        "fallback": [a4.fallback("rejected_3")],
+        "error": [RuntimeError("bug")],
+        "calls": [],  # not asked: the one call went to the drill's crash
+        "time": [],  # not asked: the drill's crash spent the 600 s
+    }[how]
+    decider = ScriptedDecider(drill_crash, *natural)
+    settings = monitor.A4Settings(max_calls=1 if how == "calls" else 6)
+    observer = _observer(
+        tmp_path,
+        evaluator,
+        decide=decider,
+        stop_on_fallback=True,
+        drill=_LineDrill(1),
+        settings=settings,
+        clock=clock,
+    )
+    _run(observer, evaluator, len(script))  # no A4Stop
+    observer.close(search_returned=True)
+    assert len(evaluator.calls) == len(script)  # the search went on to its end
+    triggers = [e for e in _events(tmp_path) if e["event"] == "trigger"]
+    assert [t["at_eval_id"] for t in triggers] == [2, 5]
+    decisions = [e for e in _events(tmp_path) if e["event"] == "decision"]
+    assert decisions[0]["trigger_id"] == triggers[0]["trigger_id"]
+    assert decisions[0]["source"] == "llm"  # the drill's crash, from the model
+    assert len(decider.asked) == (2 if natural else 1)
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["triggers"] == {"crash": 2}
+    assert summary[key] == count  # the natural crash is counted
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_the_drill_s_own_crash_still_stops_a_switched_run_after_a_natural_crash(
+    tmp_path, resume
+):
+    """Amendment 155, 155.3, item 2 (failing first): a natural crash before the drill's,
+    left to the fallback, does not end a try of record; the drill's own crash, the crash
+    trigger whose ``at_eval_id`` is the drill line's ``before_eval_id``, still does when
+    the model gives no decision: live, and on a resume, where an earlier invocation left
+    the drill's crash trigger open and the resume's first request decides it."""
+    script = [
+        row(2, EARLY, crash=True, restart_pid=33),  # a natural crash before the drill
+        row(3, EARLY),
+        row(4, EARLY),
+        row(5, EARLY, crash=True),  # the drill's crash: its line after 4 search rows
+        row(6, EARLY),
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    decider = ScriptedDecider(a4.fallback("rejected_3"), a4.fallback("rejected_3"))
+    first = _observer(
+        tmp_path, evaluator, decide=decider, stop_on_fallback=True, drill=_LineDrill(4)
+    )
+    evaluate = first.wrap(evaluator.evaluate)
+    for _ in range(4):  # rows 2 to 5; the natural crash is decided at row 3's call
+        evaluate(request(EARLY))
+    assert len(evaluator.calls) == 4 and len(decider.asked) == 1
+    assert decider.asked[0][0].at_eval_id == 2  # the natural crash: the search went on
+    assert first.events.of("crash_drill")[0]["before_eval_id"] == 5
+    if resume:
+        # a resumable stop: the drill's crash trigger stays open
+        first.close(search_returned=False)
+        evaluator.script = [1, 2, 3, 4, 5, row(6, EARLY)]  # the same command again
+        decider = ScriptedDecider(a4.fallback("rejected_3"))
+        second = _observer(
+            tmp_path,
+            evaluator,
+            decide=decider,
+            stop_on_fallback=True,
+            drill=_LineDrill(4),
+        )
+        assert second._pending is not None and second._pending.at_eval_id == 5
+        evaluate = second.wrap(evaluator.evaluate)
+    with pytest.raises(monitor.A4Stop) as stopped:
+        evaluate(request(EARLY))
+    assert stopped.value.reason == (
+        "crash trigger not decided by the model: fallback: rejected_3"
+    )
+    assert len(evaluator.calls) == 4  # nothing was solved after the drill's crash
+    assert decider.asked[-1][0].at_eval_id == 5
+    assert decider.asked[-1][1].resumed == resume
+    events = [e["event"] for e in _events(tmp_path)]
+    acted = [e for e in events if e in ("decision", "applied")]
+    assert acted == ["decision", "applied", "decision"]  # the drill's: not applied
+
+
+@pytest.mark.parametrize("before", [None, True])
+def test_with_no_drill_line_for_a_crash_no_crash_ends_a_switched_run(tmp_path, before):
+    """Amendment 155, 155.3, item 2 (failing first): with no ``crash_drill`` line the
+    switch ends a try of record at no crash that the model does not decide; a line whose
+    ``before_eval_id`` is a bool names no row (True would match eval_id 1)."""
+    if before is not None:
+        _write_lines(
+            tmp_path / a4.EVENTS_FILE,
+            [
+                {
+                    "event": "crash_drill",
+                    "pid": 11,
+                    "started": 1,
+                    "before_eval_id": before,
+                    "search_rows": 0,
+                    "after_rows": 1,
+                    "utc": "2026-12-05T07:00:00+00:00",
+                }
+            ],
+        )
+    script = [row(1, "base", crash=True), row(2), row(3)]
+    evaluator = FakeEvaluator([], script=script)
+    decider = ScriptedDecider(a4.fallback("rejected_3"))
+    observer = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=True)
+    _run(observer, evaluator, len(script))  # no A4Stop
+    observer.close(search_returned=True)
+    assert len(evaluator.calls) == len(script) and len(decider.asked) == 1
+    assert decider.asked[0][0].at_eval_id == 1
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["fallbacks_by_kind_and_reason"] == {"crash: rejected_3": 1}
+
+
+def test_a_natural_crash_left_open_by_an_earlier_invocation_does_not_end_the_resume(
+    tmp_path,
+):
+    """The review of amendment 155's change (nit 4; a guard written after the code): a
+    natural crash after the drill's that an earlier invocation left open is decided at
+    the resume's first request, with the drill's line read from the file; left to the
+    fallback there, it does not end the switched run either, and it is counted."""
+    script = [
+        row(2, EARLY, crash=True),  # the drill's crash: its line after 1 search row
+        row(3, EARLY),
+        row(4, EARLY, crash=True, restart_pid=33),  # a natural crash after it
+    ]
+    evaluator = FakeEvaluator([row(1, "base")], script=script)
+    first = _observer(
+        tmp_path,
+        evaluator,
+        decide=ScriptedDecider(decision("continue")),
+        stop_on_fallback=True,
+        drill=_LineDrill(1),
+    )
+    _run(first, evaluator, len(script))  # the drill's crash is decided by the model
+    first.close(search_returned=False)  # a resumable stop: the natural crash is open
+
+    evaluator.script = [1, 2, 3, 4, row(5, EARLY)]  # the same command again
+    again = ScriptedDecider(a4.fallback("rejected_3"))
+    second = _observer(
+        tmp_path, evaluator, decide=again, stop_on_fallback=True, drill=_LineDrill(1)
+    )
+    assert second._pending is not None and second._pending.at_eval_id == 4
+    _run(second, evaluator, len(evaluator.script))  # no A4Stop
+    second.close(search_returned=True)
+    assert len(again.asked) == 1 and again.asked[0][1].resumed
+    assert evaluator.ledger.rows[-1]["eval_id"] == 5  # the search went on
+    summary = json.loads((tmp_path / a4.SUMMARY_FILE).read_text("utf-8"))
+    assert summary["fallbacks_by_kind_and_reason"] == {"crash: rejected_3": 1}
 
 
 def test_the_action_stop_raises_a4stop_before_the_next_point(tmp_path):
@@ -1200,8 +1455,13 @@ def test_the_decider_through_the_observer_logs_its_call_and_the_switch_holds(tmp
     folder.mkdir()
     evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
     harness = FakeHarness(answer("restart"), answer("restart"), answer("restart"))
+    # the crash is the drill's own (amendment 155, 155.3, item 2)
     observer = _observer(
-        folder, evaluator, decide=_decider(harness), stop_on_fallback=True
+        folder,
+        evaluator,
+        decide=_decider(harness),
+        stop_on_fallback=True,
+        drill=_LineDrill(1),
     )
     evaluate = observer.wrap(evaluator.evaluate)
     evaluate(request())
@@ -1639,19 +1899,30 @@ def _write_lines(path, items):
     path.write_text("".join(json.dumps(i) + "\n" for i in items), encoding="utf-8")
 
 
-def _record(tmp_path, *, drill_at=60, budget=150, morris=33, after=12, cluster=False):
+def _record(
+    tmp_path, *, drill_at=18, budget=220, morris=17, init=20, after=18, cluster=False
+):
     """A stand-in run folder of an agent-driven run as the launcher lays it out:
     ``<run>/search/<id>`` with the ledger, the A4 events and summary and search.json;
     ``<run>/work/<run id>/session_log.jsonl``; ``<run>/agents`` with the pin and the
-    call log. Made-up rows: base and Morris rows, then the drill after ``drill_at``
-    search rows, the crash row, and ``after`` converged rows."""
+    call log. Made-up rows: ``morris`` base and Morris rows, then ``init`` rows of the
+    initial design and densify rows after them; the drill after ``drill_at`` search
+    rows, the crash row, and ``after`` converged rows. By default the base row, 16
+    Morris rows and 20 rows of the design (eval_ids 18 to 37) at a budget of 220: the
+    drill after 18 stored search rows, so its crash falls on the design's second row
+    (eval_id 19), as the launcher places it (amendment 146), and the design's other 18
+    rows follow it."""
     run = tmp_path / "run"
     folder = run / "search" / ("a" * 64)
+
+    def origin(i):  # the initial design's rows follow the Morris rows, then densify's
+        return "init" if i <= morris + init else "densify"
+
     rows = [row(1, "base")] + [row(i, "screening") for i in range(2, morris + 1)]
-    rows += [row(i, "densify") for i in range(morris + 1, drill_at + 1)]
+    rows += [row(i, origin(i)) for i in range(morris + 1, drill_at + 1)]
     crash_id = drill_at + 1
-    rows.append(row(crash_id, crash=True, restart_pid=22))
-    rows += [row(crash_id + i, "densify") for i in range(1, after + 1)]
+    rows.append(row(crash_id, origin(crash_id), crash=True, restart_pid=22))
+    rows += [row(crash_id + i, origin(crash_id + i)) for i in range(1, after + 1)]
     window = list(range(crash_id - 9, crash_id + 1))
     tid = a4.trigger_id("crash", window)
     events = [
@@ -1664,7 +1935,13 @@ def _record(tmp_path, *, drill_at=60, budget=150, morris=33, after=12, cluster=F
             "after_rows": drill_at,
             "utc": "2026-12-04T10:00:00+00:00",
         },
-        {"event": "trigger", "trigger_id": tid, "kind": "crash", "eval_ids": window},
+        {
+            "event": "trigger",
+            "trigger_id": tid,
+            "kind": "crash",
+            "eval_ids": window,
+            "at_eval_id": crash_id,
+        },
         {
             "event": "decision",
             "trigger_id": tid,
@@ -1742,8 +2019,10 @@ def test_a_run_folder_that_holds_every_a4_line_passes(tmp_path):
     lines = a4.check_a4(folder)
     assert [name for name, _, _ in lines][0].startswith("A4 line 1")
     assert all(ok for _, ok, _ in lines), lines
-    assert "at search row 60 of a budget of 150" in lines[0][2]
-    assert "12 converged search rows after the crash row" in lines[5][2]
+    assert "at search row 18 of a budget of 220" in lines[0][2]
+    assert "the drill's row eval_id 19: origin init" in lines[1][2]
+    assert "0 other crash rows" in lines[1][2]
+    assert "18 converged search rows after the crash row" in lines[5][2]
 
 
 def test_a_fallback_at_a_cluster_trigger_passes_and_is_counted(tmp_path):
@@ -1758,26 +2037,30 @@ def _edit_lines(path, change):
     _write_lines(path, change(items))
 
 
-def _before_morris(folder):
-    """A budget of 60 (middle third: rows 21 to 40) and the drill at search row 30,
-    before the base and Morris rows end at row 33."""
-    (folder / "search.json").write_text(
-        json.dumps({"stop_rule": "solve_budget", "stop_limits": {"solve_budget": 60}}),
-        encoding="utf-8",
-    )
+def _set_drill(folder, **fields):
+    """Change fields of the drill line; a field given as None is taken out."""
+
+    def changed(line):
+        line = {**line, **fields}
+        return {k: v for k, v in line.items() if v is not None}
+
     _edit_lines(
         folder / a4.EVENTS_FILE,
-        lambda e: [
-            {**x, "search_rows": 30} if x["event"] == "crash_drill" else x for x in e
-        ],
+        lambda e: [changed(x) if x["event"] == "crash_drill" else x for x in e],
     )
+
+
+def _crash_without_restart(eval_id):
+    """A ledger row with G1's crash and no restart after it."""
+    crashed = row(eval_id, crash=True)
+    return {**crashed, "g1_events": crashed["g1_events"][:1]}
 
 
 @pytest.mark.parametrize(
     "line, damage",
     [
-        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),  # first third
-        (1, lambda run, folder: _before_morris(folder)),  # middle third, inside Morris
+        (1, lambda run, folder: _record(run.parent / "x", drill_at=45)),  # after design
+        (1, lambda run, folder: _set_drill(folder, search_rows=10)),  # inside Morris
         (
             1,
             lambda run, folder: _edit_lines(
@@ -1785,11 +2068,37 @@ def _before_morris(folder):
                 lambda e: [e[0], *e],  # two drill lines
             ),
         ),
+        (1, lambda run, folder: _set_drill(folder, utc=None)),  # no UTC time
+        (1, lambda run, folder: _set_drill(folder, pid=True)),  # not a process id
+        (2, lambda run, folder: _set_drill(folder, before_eval_id=999)),  # no such row
+        (2, lambda run, folder: _set_drill(folder, before_eval_id=True)),  # not an id
         (
-            2,
+            2,  # the drill's row failed with a label that is not a crash's
             lambda run, folder: _edit_lines(
                 folder / "evaluations.jsonl",
-                lambda rows: [*rows, row(200, crash=True)],
+                lambda rows: [
+                    {**r, "gate": {"status": "failed", "failure_label": "column_cap"}}
+                    if r["eval_id"] == 19
+                    else r
+                    for r in rows
+                ],
+            ),
+        ),
+        (
+            2,  # another crash row, without G1's restart after it
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [*rows, _crash_without_restart(200)],
+            ),
+        ),
+        (
+            2,  # the drill's row is not a row of the initial design
+            lambda run, folder: _edit_lines(
+                folder / "evaluations.jsonl",
+                lambda rows: [
+                    {**r, "origin": "densify"} if r["eval_id"] == 19 else r
+                    for r in rows
+                ],
             ),
         ),
         (
@@ -1865,6 +2174,13 @@ def _before_morris(folder):
             ),
         ),
         (
+            4,  # A4's action at the drill's trigger was never applied
+            lambda run, folder: _edit_lines(
+                folder / a4.EVENTS_FILE,
+                lambda e: [x for x in e if x["event"] != "applied"],
+            ),
+        ),
+        (
             5,
             lambda run, folder: (folder / a4.SUMMARY_FILE).write_text(
                 json.dumps({"errors_by_kind": {"cluster": 1}}), encoding="utf-8"
@@ -1909,22 +2225,174 @@ def test_a_fallback_at_the_crash_trigger_fails_line_4_only(tmp_path):
 
 
 def test_a_baseline_arms_folder_is_read_without_the_engines_record(tmp_path):
-    """The random arm (H1) writes no ``search.json``: the budget comes from the drill's
-    plan in ``paper_summary.json``, and only line 6 needs the engine's stop rule."""
+    """The random arm (H1) writes no ``search.json``: the budget, which line 1 shows and
+    no longer judges (amendment 146), comes from the drill's plan in
+    ``paper_summary.json``, and only line 6 needs the engine's stop rule."""
     _, folder = _record(tmp_path)
     (folder / "search.json").unlink()
-    assert [ok for _, ok, _ in a4.check_a4(folder)][0] is False  # no budget known
+    lines = a4.check_a4(folder)
+    assert [ok for _, ok, _ in lines] == [True, True, True, True, True, False], lines
+    assert "a budget of None" in lines[0][2]  # no budget known
     (folder / "paper_summary.json").write_text(
-        json.dumps({"crash_drill": {"after_rows": 60, "budget": 150}}), encoding="utf-8"
+        json.dumps({"crash_drill": {"after_rows": 18, "budget": 220}}), encoding="utf-8"
     )
     lines = a4.check_a4(folder)
     assert [ok for _, ok, _ in lines] == [True, True, True, True, True, False], lines
-    assert "a budget of 150" in lines[0][2] and "stop rule None" in lines[5][2]
+    assert "a budget of 220" in lines[0][2] and "stop rule None" in lines[5][2]
 
 
 def test_an_unreadable_search_folder_fails_every_line(tmp_path):
     lines = a4.check_a4(tmp_path / "missing")
     assert len(lines) == 6 and not any(ok for _, ok, _ in lines)
+
+
+# -- the drill in the initial design, and a natural crash beside it (the advising
+# -- session's order of 5 December, about 02:04, on Haochen's word; amendment 146) ----
+
+
+def _natural_crash(folder, eval_id, *, restart, old_pid, new_pid, source="llm"):
+    """A natural crash of HYSYS at the ledger row ``eval_id`` beside the drill's: the
+    crash of process ``old_pid`` and, unless ``restart`` is None, G1's restart with that
+    outcome (``reopened``: as ``new_pid``, in the row and in the session log), and its
+    own crash trigger (window the 10 rows up to it, ``at_eval_id`` the row), decided
+    from ``source``, applied, with its outcome; the summary counts every line again."""
+    events = [{"event": "crash", "operation": "write", "pid": old_pid}]
+    if restart is not None:
+        events.append(
+            {
+                "event": "restart",
+                "trigger": "crash",
+                "outcome": restart,
+                "pid": new_pid,
+            }
+        )
+    _edit_lines(
+        folder / "evaluations.jsonl",
+        lambda rows: [
+            {
+                **r,
+                "gate": {"status": "failed", "failure_label": "com_error"},
+                "g1_events": events,
+            }
+            if r["eval_id"] == eval_id
+            else r
+            for r in rows
+        ],
+    )
+    window = list(range(eval_id - 9, eval_id + 1))
+    tid = a4.trigger_id("crash", window)
+    fallback = None if source == "llm" else "llm_error"
+    lines = [
+        {
+            "event": "trigger",
+            "trigger_id": tid,
+            "kind": "crash",
+            "eval_ids": window,
+            "at_eval_id": eval_id,
+        },
+        {
+            "event": "decision",
+            "trigger_id": tid,
+            "kind": "crash",
+            "call_id": "c3",
+            "action": "continue",
+            "source": source,
+            "fallback_reason": fallback,
+        },
+        {"event": "applied", "trigger_id": tid, "kind": "crash", "action": "continue"},
+        {"event": "outcome", "trigger_id": tid, "kind": "crash", "rows_after": 10},
+    ]
+    _edit_lines(folder / a4.EVENTS_FILE, lambda e: [*e, *lines])
+    every = [json.loads(t) for t in (folder / a4.EVENTS_FILE).read_text().splitlines()]
+    (folder / a4.SUMMARY_FILE).write_text(
+        json.dumps({"format": monitor.SUMMARY_FORMAT, **a4.event_counts(every)}),
+        encoding="utf-8",
+    )
+    if restart == "reopened":
+        log = folder.parent.parent / "work" / "r1" / "session_log.jsonl"
+        _edit_lines(
+            log,
+            lambda e: [
+                *e,
+                {"event": "restart", "pid": old_pid, "killed": False},
+                {"event": "start", "pid": new_pid},
+            ],
+        )
+
+
+@pytest.mark.parametrize(
+    "count, budget, inside",
+    [
+        (18, 220, True),  # the design's second row; the middle third (74 to 146) gone
+        (36, 220, True),  # the design's last row
+        (17, 50, False),  # the Morris rows' last count: no row of the design stored
+        (37, 60, False),  # the Morris rows and the whole design: the crash after it
+    ],
+)
+def test_line_1_wants_the_drills_count_inside_the_initial_design(
+    tmp_path, count, budget, inside
+):
+    """Line 1 reads the initial design from the ledger's origins: the stored base and
+    Morris rows (17) are fewer than the drill's count, and the count is fewer than those
+    rows plus the stored rows of the design (17 + 20 = 37). The budget is shown, no
+    longer judged: at 50 and at 60 the middle third would hold 17 and 37."""
+    _, folder = _record(tmp_path, budget=budget)
+    _set_drill(folder, search_rows=count)
+    lines = a4.check_a4(folder)
+    assert lines[0][1] is inside, lines[0]
+    assert "the initial design's 20 rows at row 37" in lines[0][2], lines[0]
+    assert [ok for _, ok, _ in lines][1:] == [True] * 5, lines
+
+
+@pytest.mark.parametrize(
+    "restart, passed", [("reopened", True), ("failed", False), (None, False)]
+)
+def test_line_2_judges_the_drills_row_and_names_another_crash_row(
+    tmp_path, restart, passed
+):
+    """A natural crash on Morris row 10, before the drill, of a process that G1 opened
+    before the drill's: its row must show G1's restart reopened too. It is named on
+    line 2 in every case; with its restart reopened it fails nothing, and with a failed
+    restart or none line 2 fails."""
+    _, folder = _record(tmp_path)
+    _natural_crash(folder, 10, restart=restart, old_pid=7, new_pid=11)
+    lines = a4.check_a4(folder)
+    assert lines[1][1] is passed, lines[1]
+    named = "1 other crash rows: eval_id 10 (screening, label com_error, restart "
+    assert named + f"{restart})" in lines[1][2], lines[1]
+    assert [ok for _, ok, _ in lines][2:] == [True] * 4, lines
+
+
+@pytest.mark.parametrize("source", ["llm", "fallback"])
+def test_line_4_takes_the_drills_trigger_by_its_row_beside_a_second_crash(
+    tmp_path, source
+):
+    """A natural crash on the design's row 22, after the drill's, of the process that
+    G1 opened after the drill's crash: its crash trigger's window (rows 13 to 22) also
+    holds the drill's row 19. Line 4 takes the trigger whose ``at_eval_id`` is the
+    drill's row; the other, decided by the model or by the fallback, is counted on line
+    5."""
+    _, folder = _record(tmp_path)
+    _natural_crash(
+        folder, 22, restart="reopened", old_pid=22, new_pid=33, source=source
+    )
+    lines = a4.check_a4(folder)
+    assert all(ok for _, ok, _ in lines), lines
+    taken = "1 crash triggers at the drill's row; decision continue from llm"
+    assert taken in lines[3][2], lines[3]
+    assert "eval_id 22 (init, label com_error, restart reopened)" in lines[1][2]
+    assert ("'crash: llm_error': 1" in lines[4][2]) is (source == "fallback")
+
+
+def test_a_trigger_line_that_stands_twice_is_one_trigger_on_line_4(tmp_path):
+    """The monitor writes a trigger's line once, also on a resume; should the drill's
+    trigger line still stand twice with its one id, it is one trigger, and line 4 takes
+    it with its decision."""
+    _, folder = _record(tmp_path)
+    _edit_lines(folder / a4.EVENTS_FILE, lambda e: [*e[:2], e[1], *e[2:]])
+    lines = a4.check_a4(folder)
+    assert all(ok for _, ok, _ in lines), lines
+    assert "1 crash triggers at the drill's row; decision continue" in lines[3][2]
 
 
 # -- the replay and the model check without HYSYS, on stand-ins (brief step 9) ----------------
@@ -2137,7 +2605,9 @@ def test_a_row_that_breaks_the_scan_on_a_resume_is_a_fault_not_a_stop(tmp_path):
 # on the integration tree and after the re-cut.
 
 
-def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
+def _through_launcher(
+    tmp_path, harness, *, budget, drill_after, failing=(), natural=None
+):
     rs = pytest.importorskip("sketch2sim.optim.run_search")
     trs = pytest.importorskip("tests.optim.test_run_search")
     s1 = pytest.importorskip("tests.optim.a_s1_helpers")
@@ -2147,8 +2617,12 @@ def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
 
     def make_observer(**kwargs):
         observer = monitor.A4Observer(**kwargs)
-        if failing:  # the stand-in's points of these search rows fail (a cluster)
+        # the stand-in's points of the search rows ``failing`` fail (a cluster); before
+        # the call of search row ``natural`` its HYSYS ends once by itself (a natural
+        # crash, beside the drill's)
+        if failing or natural is not None:
             observed = observer.wrap
+            ended = []
 
             def wrap(evaluate):
                 inner = observed(evaluate)
@@ -2157,6 +2631,8 @@ def _through_launcher(tmp_path, harness, *, budget, drill_after, failing=()):
                     n = kwargs["evaluator"].ledger.search_row_count() + 1
                     region = (fake.Region("column_cap", {}),) if n in failing else ()
                     backend.regions = region
+                    if n == natural and not ended:
+                        ended.append(kill_own(backend))
                     return inner(request)
 
                 return call
@@ -2283,10 +2759,18 @@ def test_h1_resumed_after_its_deadline_kills_nothing_more(
     assert [p for p, e in backend.table.processes.items() if e.threads >= 1] == []
 
 
+DESIGN_ROW_2 = 8
+"""The drill's count on the launcher's stand-in (budget 36: the base row, 6 Morris rows,
+3 rows of the initial design): 2 + the Morris rows, so the crash falls on the design's
+second row, as the launcher places it (amendment 146)."""
+
+
 def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):
     bad = answer("restart")  # never offered at a crash trigger: refused three times
     harness = RecordingHarness(bad, bad, bad)
-    code, case, run = _through_launcher(tmp_path, harness, budget=36, drill_after=20)
+    code, case, run = _through_launcher(
+        tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2
+    )
     assert code == 10, case.output  # A4's stop: resumable, not a run of record
     ended = case.manifest()["invocations"][-1]["ended"]
     assert ended == (
@@ -2301,14 +2785,43 @@ def test_the_switch_ends_a_run_whose_crash_the_model_did_not_decide(tmp_path):
 
 def test_a_fallback_at_a_cluster_does_not_end_a_switched_run(tmp_path):
     bad = answer("restart", reason="")
-    harness = RecordingHarness(bad, bad, bad, answer("continue"))
+    # the drill's crash on the design's second row comes first, the cluster after it
+    harness = RecordingHarness(answer("continue"), bad, bad, bad)
     code, case, run = _through_launcher(
-        tmp_path, harness, budget=36, drill_after=20, failing=(15, 16, 17)
+        tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2, failing=(15, 16, 17)
     )
     assert code == 0, case.output
     lines = a4.check_a4(case.search_dir(), run_folder=run)
     assert [ok for _, ok, _ in lines] == [True, True, True, False, True, True], lines
     assert "'cluster: rejected_3': 1" in lines[4][2]
+
+
+NATURAL_ROW = 21
+"""A natural crash on the launcher's stand-in: its HYSYS ends by itself before search row
+21, after the drill's crash (search row 9) and the 10 rows that watch its outcome."""
+
+
+def test_a_natural_crash_beside_the_drill_does_not_end_a_switched_run(tmp_path):
+    """Amendment 155, 155.3, item 2 (failing first): through the launcher's stand-in, a
+    crash that HYSYS suffers of itself after the drill's, which the model does not decide
+    (three answers refused, so the fallback), lets the try of record go on to exit 0; the
+    check names its row on line 2 and counts its fallback on line 5."""
+    bad = answer("restart")  # never offered at a crash trigger: refused three times
+    harness = RecordingHarness(answer("continue"), bad, bad, bad)
+    code, case, run = _through_launcher(
+        tmp_path, harness, budget=36, drill_after=DESIGN_ROW_2, natural=NATURAL_ROW
+    )
+    assert code == 0, case.output
+    crashed = [r for r in case.rows() if r.get("g1_events")]
+    assert len(crashed) == 2  # the drill's and the natural one, each with its restart
+    events = _events(case.search_dir())
+    [drill] = [e for e in events if e["event"] == "crash_drill"]
+    assert crashed[0]["eval_id"] == drill["before_eval_id"]
+    lines = a4.check_a4(case.search_dir(), run_folder=run)
+    assert [ok for _, ok, _ in lines] == [True, True, True, False, True, True], lines
+    assert f"1 other crash rows: eval_id {crashed[1]['eval_id']} (" in lines[1][2]
+    assert lines[1][2].endswith("restart reopened)"), lines[1][2]
+    assert "'crash: rejected_3': 1" in lines[4][2]
 
 
 # -- tier 2: the bound shrink before the Morris-to-Sobol boundary (brief step 10) ---------
@@ -4524,34 +5037,41 @@ def test_a_crash_at_a_check_request_or_a_resume_keeps_or_loses_stop_by_its_phase
 def test_a_try_of_record_ended_at_an_undecided_crash_resumes_without_asking_again(
     tmp_path,
 ):
-    """The stated limit of amendment 96, 96.5, item 3: in a try of record a crash of the
-    last phase that the model does not decide ends the search before the next point,
+    """The stated limit of amendment 96, 96.5, item 3: in a try of record the drill's
+    crash (the only crash that ends one when the model gives no decision, amendment 155,
+    155.3, item 2), here of the last phase, ends the search before the next point when
+    the model does not decide it,
     though stop is withheld from A4's menu there. The crash has its closing line, so the
     same command run again resumes: the resumed observer has nothing pending, asks
     nothing again for that crash, and the search goes on."""
     evaluator = FakeEvaluator([row(1, "base")], script=[row(2, crash=True), row(3)])
     decider = ScriptedDecider(a4.fallback("rejected_3"))
-    first = _observer(tmp_path, evaluator, decide=decider, stop_on_fallback=True)
+    first = _observer(
+        tmp_path, evaluator, decide=decider, stop_on_fallback=True, drill=_LineDrill(1)
+    )
     evaluate = first.wrap(evaluator.evaluate)
     evaluate(request())
     with pytest.raises(monitor.A4Stop, match="crash trigger not decided by the model"):
         evaluate(request())
     first.close(search_returned=False)
-    assert _kinds(tmp_path) == ["trigger", WITHHELD, "decision"]
-    assert _events(tmp_path)[1]["case"] == "last phase"
-    assert _events(tmp_path)[2]["source"] == "fallback"
+    assert _kinds(tmp_path) == ["crash_drill", "trigger", WITHHELD, "decision"]
+    assert _events(tmp_path)[0]["before_eval_id"] == 2  # the drill's line, its row
+    assert _events(tmp_path)[2]["case"] == "last phase"
+    assert _events(tmp_path)[3]["source"] == "fallback"
     assert len(evaluator.calls) == 1  # row 3 was never solved
 
     evaluator.script = [1, 2, row(3)]  # the same command again: two served rows, one new
     again = ScriptedDecider()
-    second = _observer(tmp_path, evaluator, decide=again, stop_on_fallback=True)
+    second = _observer(
+        tmp_path, evaluator, decide=again, stop_on_fallback=True, drill=_LineDrill(1)
+    )
     assert second._pending is None
     evaluate = second.wrap(evaluator.evaluate)
     for _ in range(3):
         evaluate(request())
     second.close(search_returned=True)
     assert again.asked == [] and evaluator.ledger.rows[-1]["eval_id"] == 3
-    assert _kinds(tmp_path) == ["trigger", WITHHELD, "decision"]
+    assert _kinds(tmp_path) == ["crash_drill", "trigger", WITHHELD, "decision"]
 
 
 @pytest.mark.parametrize(

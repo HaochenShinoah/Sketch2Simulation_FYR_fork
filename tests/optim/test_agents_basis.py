@@ -2257,7 +2257,7 @@ def test_every_schema_is_strict(tmp_path):
     for package in (True, False):
         for stages, feed in ((True, True), (True, False), (False, True), (False, False)):
             asks = ba.Asks(package, ("FH1", "RX1"), True, "CO1", stages, feed)
-            plan = SimpleNamespace(asks=asks, record=record, copied=copied)
+            plan = SimpleNamespace(asks=asks, record=record, copied=copied, cards=None)  # cards off
             assert strict_schema_problems(ba.answer_schema(plan)) == []
 
 

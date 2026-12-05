@@ -1,0 +1,4 @@
+audit_no_cs4 of C:/work/wt_b_runs at c2b8d98b7031a33c33ee260d675cb524c531a38f: 0 hit(s) (0 import, 0 string), 88 comment mention(s), 75 listed, 32 allowed; 122 module(s); token list sha256 5cb0f1b2964a852f6750af763a8ba235c6c7e1251e6ad70bc9072ef389ae3622
+allowed: 4 hash only, 28 the audit's own name; listed, not hits: 706 registry mention(s), 148 fork text mention(s)
+untracked code files (names ending in .py under sketch2sim/ and tools/): 0
+written: C:/work/Sketch2Simulation_FYR_fork/runs/new_sec_search_b3_20261205T1628Z/audit/no_<token 40>_audit.json

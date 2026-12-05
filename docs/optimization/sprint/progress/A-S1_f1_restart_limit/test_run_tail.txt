@@ -1,0 +1,124 @@
+A-S1: THE ADVISING SESSION'S ORDER OF ABOUT 17:45 UTC (Sat 5 Dec 2026), ITEM 3(b): F1'S OWN STOP
+AT THE SESSION'S RESTART LIMIT, AS A PATCH DOCUMENT, NOT BUILT. The last lines of each test run.
+
+THE CHANGE: in `_read_new_verify`, around F1's one solve (`port.evaluate` of a verify request), a
+`RestartLimit` from the HYSYS session becomes F1's own `VerificationError` (made by the new
+`_stopped_at_restart_limit`), which names the limit, the subject, the verify rows written before
+it (how many, and how many of them converged) and that the same command on the same build
+continues F1. The launcher's existing path for an F1 error (`run_search.py` at 07189bca: lines
+4249 to 4250, inside the guard of the error exit opened at 4240, and 4315 to 4319; its test
+`test_a_failed_f1_is_exit_9_in_both_modes`) then ends the invocation "stop: F1/F2 failed: ..."
+with exit 9, in place of the error exit `restart_limit` (exit 5).
+Every other HYSYS error is left as before. One module, `sketch2sim/optim/pareto_verification.py`
+(A-S1's column: one import, one new function, the one call put in `try`), and its test file.
+
+WHERE: fresh exports of 07189bca (`git archive` of the whole tree) in A-S1's scratchpad; each
+run's log names every file of the export that differs from 07189bca (the patch's files and no
+other):
+  `ex_rl`       the patch alone: the new tests on the build's module (run 1), then the module
+                (runs 2 and 4);
+  `ex_rlv1_ff`  variant 1 (`A-S1_f1_unsaved_case/f1_unsaved_case.patch`, SHA-256 3c0a8042, by
+                git apply) and the test half of this patch only (git apply --include) (run 3);
+  `ex_rl_v1`    variant 1 and then this patch, both by git apply (run 5): git apply puts the
+                module's hunk 3 at line 643 (offset 86 lines) and the tests' hunk 2 at line 3223
+                (offset 113 lines), no fuzz.
+The two files are the same blobs at ced449f, c2b8d98 and 07189bca (c9cbaabf95bf and
+9749f7816986) and on sprint/a-s1-launcher. No file under sketch2sim or tests changes on
+sprint/a-s1-launcher.
+HOW: the fork's .venv (Python 3.13.17, pytest 9.2.0); PYTHONPATH = the export;
+python -B -m pytest -q -p no:cacheprovider, a --basetemp in the scratchpad. No HYSYS_IN_USE_*
+marker stood at any start (checked before each). No HYSYS, no model call.
+
+SHA-256 OF THE FILES (LF line ends):
+  f1_restart_limit.patch                   f841bedee6a261c02045cf7163560e28a293e168005e016f1711ba5a61311290
+                                           (139 lines, 6844 bytes; 98 lines added, 1 removed)
+  the patch alone:
+  sketch2sim/optim/pareto_verification.py  da78190a49c80486f1fd0d996732ffb4f6322d731bea481ed0cbe2569d905b79
+                                           (29 lines added, 1 removed: the call, now in `try`)
+  tests/optim/test_pareto_verification.py  b582e3e8241e777fd29969b38f8ba277a79ad25e7a2ebe24184260481dd84daa
+                                           (69 lines added, none removed)
+  variant 1 and this patch:
+  sketch2sim/optim/pareto_verification.py  ab0a079e16770ee6e58d154ae270f42fa13e6532527c75a1469dfd3eec452f0f
+  tests/optim/test_pareto_verification.py  e44b2aa4973d3a84aa1e48c6da8d71e179c304c28e29790526bf55b69cc277f2
+  (variant 1 alone, for comparison: a048d79c27dd59aa... and 3f721ff6f7eacc77...)
+The patch, applied with git apply (core.autocrlf false) to the two files of 07189bca, gives the
+bytes of the patch alone (compared with cmp); A-S1's scripts that made it, run on variant 1's
+two files, give the bytes of `ex_rl_v1` (cmp); `git apply --check` passes on
+sprint/a-s1-launcher. The logs print the first 16 hex digits of each differing file's SHA-256
+(of its LF bytes).
+
+1. FAILING FIRST, THE PATCH ALONE: `ex_rl`, the build's pareto_verification.py with the new
+test file; the four new tests (the stop, and every other HYSYS error with three
+parameters, which passes before and after).
+  START 2026-12-05 18:20:11 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_rl); laid over now: ; files: tests/optim/test_pareto_verification.py; -k: restart_that_hysys_refuses or any_other_hysys_error_during
+  tree files 1341, compared 1341, missing from the export 0
+  DIFFER from 07189bca :
+    b582e3e8241e777f tests/optim/test_pareto_verification.py
+  NOT IN THE TREE: 0
+  E           sketch2sim.optim.hysys.session.RestartLimit: 12 consecutive restarts with no completed solve
+  FAILED tests/optim/test_pareto_verification.py::test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_error
+  1 failed, 3 passed, 181 deselected in 7.14s
+  END 2026-12-05 18:20:40 UTC exit 1
+
+2. PASSING, THE SAME TESTS: `ex_rl` with the patched pareto_verification.py.
+  START 2026-12-05 18:20:41 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_rl); laid over now: ; files: tests/optim/test_pareto_verification.py; -k: restart_that_hysys_refuses or any_other_hysys_error_during
+  tree files 1341, compared 1341, missing from the export 0
+  DIFFER from 07189bca :
+    da78190a49c80486 sketch2sim/optim/pareto_verification.py
+    b582e3e8241e777f tests/optim/test_pareto_verification.py
+  NOT IN THE TREE: 0
+  4 passed, 181 deselected in 6.37s
+  END 2026-12-05 18:20:50 UTC exit 0
+
+3. FAILING FIRST ON VARIANT 1: `ex_rlv1_ff`, variant 1's pareto_verification.py with the
+test file of variant 1 and this patch; the same four tests.
+  START 2026-12-05 18:20:54 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_rlv1_ff); laid over now: ; files: tests/optim/test_pareto_verification.py; -k: restart_that_hysys_refuses or any_other_hysys_error_during
+  tree files 1341, compared 1341, missing from the export 0
+  DIFFER from 07189bca :
+    a048d79c27dd59aa sketch2sim/optim/pareto_verification.py
+    e44b2aa4973d3a84 tests/optim/test_pareto_verification.py
+  NOT IN THE TREE: 0
+  E           sketch2sim.optim.hysys.session.RestartLimit: 12 consecutive restarts with no completed solve
+  FAILED tests/optim/test_pareto_verification.py::test_a_restart_that_hysys_refuses_during_a_verify_stops_f1_with_its_own_error
+  1 failed, 3 passed, 188 deselected in 6.52s
+  END 2026-12-05 18:21:20 UTC exit 1
+
+4. PASSING, THE WHOLE FILE AND ITS NINE READERS, THE PATCH ALONE: `ex_rl`, the same two
+files as in run 2.
+  START 2026-12-05 18:21:49 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_rl); laid over now: ; files: tests/optim/test_pareto_verification.py tests/optim/test_pareto_delivery.py tests/optim/test_pareto_run.py tests/optim/test_record_check.py tests/optim/test_chain_report.py tests/optim/test_nominal_report.py tests/optim/test_scenario_run.py tests/optim/test_scenario_evidence.py tests/optim/test_scenario_observation.py tests/optim/test_run_search.py; -k:
+  tree files 1341, compared 1341, missing from the export 0
+  DIFFER from 07189bca :
+    da78190a49c80486 sketch2sim/optim/pareto_verification.py
+    b582e3e8241e777f tests/optim/test_pareto_verification.py
+  NOT IN THE TREE: 0
+  948 passed, 2 skipped, 147 warnings in 966.05s (0:16:06)
+  END 2026-12-05 18:37:58 UTC exit 0
+
+5. PASSING, THE WHOLE FILE AND ITS NINE READERS, VARIANT 1 AND THIS PATCH: `ex_rl_v1`.
+Runs 4 and 5 ran at the same time. The ten files: test_pareto_verification.py and its
+readers test_pareto_delivery.py, test_pareto_run.py, test_record_check.py,
+test_chain_report.py, test_nominal_report.py, test_scenario_run.py,
+test_scenario_evidence.py, test_scenario_observation.py and test_run_search.py, as in
+variant 1's tail, whose run of variant 1 alone gave 951 passed, 2 skipped: the three
+counts differ by exactly the tests the patches add (948 - 4 = 951 - 7 = 955 - 11 = 944).
+  START 2026-12-05 18:21:49 UTC; export of 07189bca (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_rl_v1); laid over now: ; files: tests/optim/test_pareto_verification.py tests/optim/test_pareto_delivery.py tests/optim/test_pareto_run.py tests/optim/test_record_check.py tests/optim/test_chain_report.py tests/optim/test_nominal_report.py tests/optim/test_scenario_run.py tests/optim/test_scenario_evidence.py tests/optim/test_scenario_observation.py tests/optim/test_run_search.py; -k:
+  tree files 1341, compared 1341, missing from the export 0
+  DIFFER from 07189bca :
+    ab0a079e16770ee6 sketch2sim/optim/pareto_verification.py
+    e44b2aa4973d3a84 tests/optim/test_pareto_verification.py
+  NOT IN THE TREE: 0
+  955 passed, 2 skipped, 147 warnings in 964.77s (0:16:04)
+  END 2026-12-05 18:38:09 UTC exit 0
+
+6. RUFF (0.17.4): `ruff check` and `ruff format --diff` on the two files of the patch alone
+and on the two of variant 1 and this patch, each read as its path in the worktree
+(`--stdin-filename`): no finding, no change (exit 0 each).
+
+7. EARLIER RUNS, before the new function's docstring and the test's were made exact (the
+seventh point of machine C's last row ran into the limit once; the restart for its second
+try was refused), the error's wording changed to read for any count, and the test asserted
+the count: on a fresh export of 07189bca the new tests 1 failed, 3 passed (18:12:35 to
+18:13:06 UTC), and 4 passed on the patch (18:13:22 to 18:13:30 UTC); on variant 1, 1 failed,
+3 passed (18:16:30 to 18:16:55 UTC). The two whole runs of those bytes (started at 18:16:11
+and 18:16:12 UTC; their logs end at 18:18:26 and 18:18:22 UTC, at 22 % and 15 % of their
+tests) were stopped by A-S1, unfinished, and are not counted.

@@ -1,0 +1,66 @@
+item 1 (one command, one folder, one commit): FAIL
+  - the last invocation ended 'stop: F1/F2 failed: successful verify 179 lacks its saved case', not done
+  - paper_summary.json: exit 9, not 0
+item 2 (the pin and the call log): FAIL
+  - model_pin.json has no entry for A3
+  - llm_calls.jsonl holds 0 call ids of A3, not one
+item 3 (A1 drove): PASS
+  - 0 held variables still held
+  - 1 outlet entries added by the launcher: ['outlet_V-101_vapour']
+  - 2 entries of the user sheet's limits added by the launcher: ['sheet_limit_lim01_R-101 bed 1', 'sheet_limit_lim01_R-101 bed 2']
+item 4 (A2 drove): PASS
+item 5 (A3 drove): FAIL
+  - a3_tradeoff.json is missing
+item 6 (A4 decided at the crash, from the model): PASS
+  - 6 A4 lines pass
+item 7 (the search and the front): FAIL
+  - F1: None, not verified_front
+  - F2: report.md, basis_sheet.md, hv_history.csv missing
+  - backbone runs (search.json's backbone_runs): run 1 (min capex_MUSD (augmented)) ended on hidden_failure after 1 calls, n 6, 0 model steps; run 2 (min opex_MUSD_y (augmented)) ended on hidden_failure after 1 calls, n 6, 0 model steps; run 3 (min co2e_kg_t (augmented)) ended on hidden_failure after 1 calls, n 6, 0 model steps; run 4 (min OpEx under CapEx cap) ended on hidden_failure after 1 calls, n 6, 0 model steps; run 5 (min OpEx under CapEx and CO2e caps) ended on hidden_failure after 1 calls, n 6, 0 model steps
+  - use beside limits: search rows: base 1 rows; search rows: screening 32 rows; search rows: init 35 rows; search rows: backbone 1 rows; search rows: densify 151 rows; search rows in all 220 of 220 rows; minutes of this invocation 378.0 of 730.0 min; HYSYS restarts of this invocation 3 restarts; most HYSYS restarts in a row 2 of 12 restarts; A4 calls 6 of 30 calls; A4 seconds 85.578 of 1000.0 s; A4 restarts 0 of 2 restarts; backbone run 1: calls 1 of 24 calls; backbone run 2: calls 1 of 24 calls; backbone run 3: calls 1 of 24 calls; backbone run 4: calls 1 of 24 calls; backbone run 5: calls 1 of 24 calls
+  - the user sheet's limits (SHA-256 a48658bda947ff83fd0964da0089563e10d032d465298742c400fb7d3b497658): applied lim01 at 2 bed outlet(s); not applied: none
+item 8 (counts): FAIL
+  - summary.json has no counts for A3
+  - A4 at the other triggers: fallbacks {}, errors {}, not asked {}, not decided {}
+link 10 (the search ran on this base folder): PASS
+link 8 (the base folder's files hash to plain_base.json): PASS
+link 7 (the accepted case is the base, made by the chain): PASS
+link 1 (the drawing): PASS
+  - image: read from git at c03f4143d8fd:images/cs4.png; the stored form matches
+link 2 (the user sheet): PASS
+  - answers: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/answers.json; the stored form matches
+  - reactions: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/reactions.json; the stored form matches
+  - workbook: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/setting_cs4.xlsx; the stored form matches
+link 3 (the fork record): PASS
+link 4 (the basis block): PASS
+link 5 (D0's completed case): PASS
+link 6 (the write log): PASS
+link 12 (the chain run's call log and pin): PASS
+link 13 (the search's workbook): PASS
+link run ids (the stage results are those of status.jsonl): PASS
+link prompt audit (the chain run's prompt audit): FAIL
+  - prompt_audit.txt: result: HITS, listed above: a run of record needs 'result: no hit' or 'result: no hit that is not ...', or an amendment that has read its hit lines (133.4, item 5 (b)), named by --prompt-audit-read <amendment>:<sha256> (155.2, item 2)
+link record (link 2 against the record; the bench list; the workbook's rows): PASS
+  - answers: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/answers.json; the stored form matches
+  - reactions: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/reactions.json; the stored form matches
+  - source sheet: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/source.json; the stored form matches
+  - workbook: read from git at c03f4143d8fd:docs/optimization/sprint/dev_cases/cs4/setting_cs4.xlsx; the stored form matches
+link chain record (the chain run was a run of record): FAIL
+  - not a commit of sprint/dec7: the chain run ran at c03f4143d8fdf4071329c6415a12df61986c8b13
+  - not a commit of sprint/dec7: the search ran at ced449faa9a047cd9fede9d525a5c8b185b66126
+link audit (both audits read 0 hits): PASS
+label: case study developed with access
+remark: a published design exists
+book: closed
+free_rounds: on
+fork_written_by: stage
+fork_source_folder: C:\work\Sketch2Simulation_FYR_fork\runs\new_cs4_try_f62_20261203T2159Z\fork
+fork_code_commit: 5da8789c48f13ebcdade599a9760a40d7a324ba3
+attempts: {"accept": [{"exit": 0, "run_id": "20261205T093219Z-979c7b"}], "basis": [{"exit": 0, "run_id": "20261205T092554Z-06a972"}], "checks": [{"exit": 0, "run_id": null}], "d0": [{"exit": 0, "run_id": "20261205T092629Z-aca1d7"}], "fork": [{"exit": 0, "run_id": null}], "loop": [{"exit": 0, "run_id": "20261205T092704Z-fe7ca9"}]}
+M7 (review.json): 1 notes, 5 concerns
+values with origin user_added: 0
+answers of the sheet not used: 0: none
+FAIL: run of record: NO (a step)
+record_check.json: C:\work\Sketch2Simulation_FYR_fork\runs\new_whole_search_b1_20261205T0948Z\record_check.json (SHA-256 96e98eb52e959c197c23db6484139162f8587ec7b2430a7c7d6948011007cbd2); llm_calls.jsonl SHA-256 5ae4fa9e6357d5c1057180b9c0d4a7f440f5353530791929fed2f16d49649b74
+audit of the chain run: SHA-256 11be16fc78df2cf0136e0c35712ee2ac5f58de15be917d7789d964ae390194bc
+audit of the search: SHA-256 94a30673c6edecf62f13a5c68e4b8886f24067c272450c76cc04c8b9eeae1918

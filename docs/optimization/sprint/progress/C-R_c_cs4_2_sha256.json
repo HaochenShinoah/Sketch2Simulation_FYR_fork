@@ -1,0 +1,757 @@
+{
+ "format": "c-r-run-folder-sha256-1",
+ "machine": "C",
+ "listed_utc": "2026-12-05T07:37Z",
+ "asked_by": "amendment 146, 146.8 (for both machines: a run's byte copies and its list of SHA-256 values beside the note); amendment 138, 138.2; PARTS.md, section 2, rule 7; the practice of 30.7, item 5 (a)",
+ "names_with_the_case": "3 name(s) written with <CASE> in place of the case's name",
+ "named": {
+  "chain_logs": [
+   "run_case_log.jsonl",
+   "status.jsonl",
+   "spec_loop_log.jsonl",
+   "run_case_command.json"
+  ],
+  "level": [
+   "level.json"
+  ],
+  "basis_block": [
+   "basis/20261205T072532Z-d84232/basis_block.json"
+  ],
+  "loop_result": [
+   "loop/20261205T072648Z-628090/loop_result.json"
+  ],
+  "acceptance": [
+   "accept/20261205T073055Z-10a34a/acceptance.json",
+   "base/acceptance.json"
+  ],
+  "handover": [
+   "base/handover.json"
+  ],
+  "audits": [
+   "audit/no_cs4_audit.json",
+   "prompt_audit.txt"
+  ],
+  "model_calls": [
+   "agents/llm_calls.jsonl",
+   "agents/llm_answers.jsonl",
+   "agents/handbook_log.jsonl"
+  ],
+  "agent_records": [
+   "agents/basis_20261205T072539Z-dc69cc.json",
+   "agents/builder_20261205T072819Z-2351b3.json",
+   "agents/reader_20261205T072716Z-b5a311.json",
+   "agents/reviewer_20261205T073141Z-9441c1.json"
+  ],
+  "use_beside_limits": [
+   "use_beside_limits.json"
+  ]
+ },
+ "byte_copies": {
+  "C-R_c_cs4_2/run_case_log.jsonl": "runs\\c_cs4_2\\run_case_log.jsonl",
+  "C-R_c_cs4_2/status.jsonl": "runs\\c_cs4_2\\status.jsonl",
+  "C-R_c_cs4_2/acceptance.json": "runs\\c_cs4_2\\base\\acceptance.json",
+  "C-R_c_cs4_2/loop_result.json": "runs\\c_cs4_2\\loop\\20261205T072648Z-628090\\loop_result.json",
+  "C-R_c_cs4_2/use_beside_limits.json": "runs\\c_cs4_2\\use_beside_limits.json",
+  "C-R_c_cs4_2/hysys_census.csv": "runs\\c_census_cs4_2\\hysys_census.csv",
+  "C-R_c_cs4_2/no_cs4_audit.json": "runs\\c_cs4_2\\audit\\no_cs4_audit.json",
+  "C-R_c_cs4_2/prompt_audit.txt": "runs\\c_cs4_2\\prompt_audit.txt",
+  "C-R_c_cs4_2/review.json": "runs\\c_cs4_2\\accept\\20261205T073055Z-10a34a\\review.json",
+  "C-R_c_cs4_2/level.json": "runs\\c_cs4_2\\level.json",
+  "C-R_c_cs4_2/run_case_command.json": "runs\\c_cs4_2\\run_case_command.json",
+  "C-R_c_cs4_2/spec_manifest.json": "runs\\c_cs4_2\\base\\spec_manifest.json",
+  "C-R_c_cs4_2/d0_record.json": "runs\\c_cs4_2\\base\\d0_record.json"
+ },
+ "not_copied": {
+  "spec_loop_log.jsonl": "its bytes hold the case's name; its SHA-256 stands in the list",
+  "handover.json": "its bytes hold the case's name; its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/acceptance.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/accepted.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/gate_inputs.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/gate_record.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/gate_record_nopin.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "accept/20261205T073055Z-10a34a/work/built_copy.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "agents/basis_20261205T072539Z-dc69cc.json": "an agent's record: its transcript holds the prompts' text, with the card block where the agent had cards (card text, which C-R's notes do not quote); the prompt audit (`prompt_audit.txt`, copied) reads it in place; its SHA-256 stands in the list",
+  "agents/builder_20261205T072819Z-2351b3.json": "an agent's record: its transcript holds the prompts' text, with the card block where the agent had cards (card text, which C-R's notes do not quote); the prompt audit (`prompt_audit.txt`, copied) reads it in place; its SHA-256 stands in the list",
+  "agents/handbook_log.jsonl": "the card retrieval's log (card ids per query; C-R's notes give card ids by count only); its SHA-256 stands in the list",
+  "agents/handbook_vectors.json": "the card index's vector cache (embeddings; the prompt audit reads it in place); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "agents/llm_answers.jsonl": "the model calls' log (ids, times, settings, outcomes); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "agents/llm_calls.jsonl": "the model calls' log (ids, times, settings, outcomes); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "agents/model_pin.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "agents/reader_20261205T072716Z-b5a311.json": "an agent's record: its transcript holds the prompts' text, with the card block where the agent had cards (card text, which C-R's notes do not quote); the prompt audit (`prompt_audit.txt`, copied) reads it in place; its SHA-256 stands in the list",
+  "agents/reviewer_20261205T073141Z-9441c1.json": "an agent's record: its transcript holds the prompts' text, with the card block where the agent had cards (card text, which C-R's notes do not quote); the prompt audit (`prompt_audit.txt`, copied) reads it in place; its SHA-256 stands in the list",
+  "answer_check.txt": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/base.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/base_reads.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/gate_inputs.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/gate_record.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/lookup.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/physical.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "base/plain_base.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "basis/20261205T072532Z-d84232/basis_block.json": "the basis block (it names card ids, which C-R's notes give by count only); its SHA-256 stands in the list",
+  "command.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "d0/20261205T072610Z-c9febd/completed.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "d0/20261205T072610Z-c9febd/d0_record.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "d0_driver_20261205T072610Z-c9febd.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "dropped_drawing_values.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "fork/fork_input.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/basis_prompt_debug.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/executor_run_20261202_073820.log": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/llm_calls.jsonl": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step0_run_config.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step1_descriptor_result.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step2_description_validation.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step3_extraction.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step4A_mixing_points_normalized.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step4B_coupled_structure.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step4C_splitting_points_normalized.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step5_basis_latest_code.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step5_basis_prompt_debug.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step5_basis_raw_output.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step6_instantiation_latest_code.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step6_instantiation_prompt_debug.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step6_instantiation_raw_output.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step7_unit_view.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step8_configuration_latest_code.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step8_configuration_prompt_debug.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step8_configuration_raw_output.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step9_executor_summary.txt": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/logs/step9_topology.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/hysys_basis_20261202_073711.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/hysys_combined_latest.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/hysys_configuration_20261202_073820.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/hysys_instantiation_20261202_073745.py": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/<CASE>.hsc": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/<CASE>_attempt1.hsc": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "fork/outputs/<CASE>_attempt1_topology.json": "a file of the stored fork that the chain copied from R-S1's fork of 2 December (`runs\\cs4_r-s1_fork_20261202T072600Z\\fork`), whose files R-S1's list names; its SHA-256 stands in the list",
+  "freeze_check.txt": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/built.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/column_final.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/column_start.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/d0.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/open_loop.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/reaction.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/reaction_closed.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/reaction_resize.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-1.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-2.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-3.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/checkpoints/round0.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/export/base_reads.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/export/gate_inputs.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/export/lookup.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/export/physical.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/export/spec_manifest.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/proposals.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/rounds.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/slots.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/start_pair.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/10_reaction.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/11_column.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/12_reaction.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/1_recycle.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/2_reaction.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/3_column.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/4_recycle.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/5_recycle.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/6_reaction.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/7_column.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/8_recycle.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/steps/9_column.json": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/work.bk0": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/work.hsc": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "loop/20261205T072648Z-628090/write_log.jsonl": "not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_accept.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_accept.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_audit.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_audit.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_basis.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_basis.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_checks.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_checks.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_d0.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_d0.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_dry_run.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_dry_run.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_export.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_export.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loader.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loader.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loader_ask.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loader_ask.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loop.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_loop.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_reviewer.err.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "stage_reviewer.out.txt": "a stage's console output (the stage's exit and times stand in `status.jsonl`, copied); not among the files that C-R copies of a chain run (146.8 and the practice of 30.7, item 5 (a)); its SHA-256 stands in the list",
+  "c_census_cs4_2/stop": "the census's stop file, written by C-R to end the census"
+ },
+ "folders": {
+  "runs\\c_cs4_2": {
+   "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_cs4_2",
+   "count": 132,
+   "files": {
+    "accept/20261205T073055Z-10a34a/acceptance.json": {
+     "bytes": 8941,
+     "sha256": "cc5f7656420a9d390e1b64c8f5aa20af9badc44c17ae94925da0ef4882ed1429"
+    },
+    "accept/20261205T073055Z-10a34a/accepted.hsc": {
+     "bytes": 863068,
+     "sha256": "c3488ee547e3ad91744f998979ef71d6cad760a461953618ed6e668091b8586c"
+    },
+    "accept/20261205T073055Z-10a34a/gate_inputs.json": {
+     "bytes": 3129,
+     "sha256": "964a1836e959396f00458dc7829b94700da81a042aa9c931c6d49390c3c3ec52"
+    },
+    "accept/20261205T073055Z-10a34a/gate_record.json": {
+     "bytes": 593,
+     "sha256": "dbdf46aa2e7e2bf4073045bf3e72c059c34753746170171c82d98e94eb3dc28c"
+    },
+    "accept/20261205T073055Z-10a34a/gate_record_nopin.json": {
+     "bytes": 593,
+     "sha256": "74f3b46f44907841ba5ce89a550e82ba6ce590041f020b1deeab3c086335dd59"
+    },
+    "accept/20261205T073055Z-10a34a/review.json": {
+     "bytes": 3537,
+     "sha256": "62d24de65e84c9134b860c7fbd067b58afc553f1f1b896224e45458e2b06b0ee"
+    },
+    "accept/20261205T073055Z-10a34a/work/built_copy.hsc": {
+     "bytes": 861597,
+     "sha256": "71a25eeb52f4994168ea3e237b11b7e2d9bb3a959293710a171201bb0aa76f32"
+    },
+    "agents/basis_20261205T072539Z-dc69cc.json": {
+     "bytes": 63264,
+     "sha256": "dc5fad38ec005020edc3bb9212e6c08a4f6de77fb8a64e61354bfc7d4e4f608b"
+    },
+    "agents/builder_20261205T072819Z-2351b3.json": {
+     "bytes": 75738,
+     "sha256": "9d1e8962cb010a6206e2ff4efb9dd2746cf92d9346d9a599a6b2be505e5ce49b"
+    },
+    "agents/handbook_log.jsonl": {
+     "bytes": 128161,
+     "sha256": "a3d4f09c978e90bb21432a65776458f793d822280a408b4321ac110edf184cc0"
+    },
+    "agents/handbook_vectors.json": {
+     "bytes": 13965776,
+     "sha256": "6d5698b89976c74b7c9f6a6f3a8b8cdd1ad51be8c0702e8d1d1dea2a0bb3e2e1"
+    },
+    "agents/llm_answers.jsonl": {
+     "bytes": 790,
+     "sha256": "b3636771cf13fdc43b85c02b72c64383663eb2bb70ab5316051a3faa3b96983b"
+    },
+    "agents/llm_calls.jsonl": {
+     "bytes": 5992,
+     "sha256": "9290b2ec08e301927480c162a4039aaa2b24794ba323b20d5e89208200ebfd5a"
+    },
+    "agents/model_pin.json": {
+     "bytes": 2004,
+     "sha256": "8ac7b95fc71388c1532601b163254816ab707e257e09edc2b9cf2b05645a83f8"
+    },
+    "agents/reader_20261205T072716Z-b5a311.json": {
+     "bytes": 21717,
+     "sha256": "b0b7bf9f91f3e0824bacf097f9b5e2f294bf4f7a99b7ab1ca5f4952072c88e58"
+    },
+    "agents/reviewer_20261205T073141Z-9441c1.json": {
+     "bytes": 112661,
+     "sha256": "98b54c1f8c547dba1db41064ae338b79f7eae4473eccd1563863a6c9bb8ad145"
+    },
+    "answer_check.txt": {
+     "bytes": 337,
+     "sha256": "371a66c633a2eef2cd80b22543c397f943a1a1477413bd0c99564ef0980e04b8"
+    },
+    "audit/no_cs4_audit.json": {
+     "bytes": 169044,
+     "sha256": "a21597bf96d9f146c53d6bd677ee4935e2dff4009a0a7edfce400575f235d47d"
+    },
+    "base/acceptance.json": {
+     "bytes": 8941,
+     "sha256": "cc5f7656420a9d390e1b64c8f5aa20af9badc44c17ae94925da0ef4882ed1429"
+    },
+    "base/base.hsc": {
+     "bytes": 863068,
+     "sha256": "c3488ee547e3ad91744f998979ef71d6cad760a461953618ed6e668091b8586c"
+    },
+    "base/base_reads.json": {
+     "bytes": 1918,
+     "sha256": "914a6b3310b2429f9ef7909642f61620bab2330e326be92f970a8a32a221d68a"
+    },
+    "base/d0_record.json": {
+     "bytes": 38749,
+     "sha256": "e748c969b387d418bf11fdaa9b5ddc67c33bacc48e5a96436befc7e9307684bb"
+    },
+    "base/gate_inputs.json": {
+     "bytes": 3129,
+     "sha256": "964a1836e959396f00458dc7829b94700da81a042aa9c931c6d49390c3c3ec52"
+    },
+    "base/gate_record.json": {
+     "bytes": 593,
+     "sha256": "dbdf46aa2e7e2bf4073045bf3e72c059c34753746170171c82d98e94eb3dc28c"
+    },
+    "base/handover.json": {
+     "bytes": 23720,
+     "sha256": "d282c5042ec1f79e084bfa645e9adefa5252bfac7d0a4c04e6aadeca6cfb17fb"
+    },
+    "base/lookup.json": {
+     "bytes": 2404,
+     "sha256": "96ba187011eddb2d50848ed196d2fee345e8c65ae417a41dcd54af532a146c75"
+    },
+    "base/physical.json": {
+     "bytes": 1502,
+     "sha256": "63ec9557031e6b7a55a1213bb83ec8498319614ea37f586342dba9e9340c4ec2"
+    },
+    "base/plain_base.json": {
+     "bytes": 1951,
+     "sha256": "03921f16f46945b0a72c5a7d49c9d74c2d65d09ea62a9da40bf9c3a24e9acac2"
+    },
+    "base/spec_manifest.json": {
+     "bytes": 3916,
+     "sha256": "9e2c6dd343eef855a42db2f02054c738f160afc892e2d2cb358dc9c73a38f94e"
+    },
+    "basis/20261205T072532Z-d84232/basis_block.json": {
+     "bytes": 7426,
+     "sha256": "d7095b983f03ceacb7ca01a5648733bc265fb4e3228ddc37447d352ab089c14c"
+    },
+    "command.jsonl": {
+     "bytes": 2782,
+     "sha256": "e27122515eb8e2e04559efb4a714d89c1a61e4d4742e51d1821610680d50e341"
+    },
+    "d0/20261205T072610Z-c9febd/completed.hsc": {
+     "bytes": 572441,
+     "sha256": "2ddf5de4d8a86e17de6b2306976c4293979f5923f0d8473009d98508a5c75853"
+    },
+    "d0/20261205T072610Z-c9febd/d0_record.json": {
+     "bytes": 38749,
+     "sha256": "e748c969b387d418bf11fdaa9b5ddc67c33bacc48e5a96436befc7e9307684bb"
+    },
+    "d0_driver_20261205T072610Z-c9febd.json": {
+     "bytes": 5977,
+     "sha256": "f803f266617a49d6868f707937a63a6bfc52ae857be47531b25c6bbee2b2d595"
+    },
+    "dropped_drawing_values.json": {
+     "bytes": 6551,
+     "sha256": "c3a625f7547d2fc28ece8118266460ca8944d9f6a3d236aff25f13942e3080f5"
+    },
+    "fork/fork_input.json": {
+     "bytes": 821,
+     "sha256": "acdf54df8ace11e804bdecdb6db7d6a86209d222bd18713e58932494ad2124b9"
+    },
+    "fork/logs/basis_prompt_debug.txt": {
+     "bytes": 10667,
+     "sha256": "e934534b44fd29f63366bbeacf7311521c60f566cba0b2ba0e34ea92d528ad3d"
+    },
+    "fork/logs/executor_run_20261202_073820.log": {
+     "bytes": 7690,
+     "sha256": "777c2ffda667dfcb74a59ab777ac972e8452b050e51a565dce83d00466f49035"
+    },
+    "fork/logs/llm_calls.jsonl": {
+     "bytes": 2959,
+     "sha256": "f37585983a0027e66b6942de95e53a8b73e4b2cf21d490260bbad5ddf873b94b"
+    },
+    "fork/logs/step0_run_config.json": {
+     "bytes": 1384,
+     "sha256": "67a4fa3f6a736393e902a8cecec899cef8973e439aa33247de5081aae1f9f994"
+    },
+    "fork/logs/step1_descriptor_result.txt": {
+     "bytes": 4894,
+     "sha256": "5431b819fe7ff3e107b5a08bd3b2a6a29bf43ad12a17095d715b4d1b11298a09"
+    },
+    "fork/logs/step2_description_validation.json": {
+     "bytes": 1884,
+     "sha256": "c9c866cb16907eaf0209ed7040fae9764a0215efdf7664a2b98acd27ba825395"
+    },
+    "fork/logs/step3_extraction.json": {
+     "bytes": 7815,
+     "sha256": "6acea1430760b20bfd31b9d1524b5c7c6db04ac90f719620671cdc52370aaf4e"
+    },
+    "fork/logs/step4A_mixing_points_normalized.json": {
+     "bytes": 8148,
+     "sha256": "e49dfde488d00cc39b69471b28257dc5f20bd558a1dfdcb713a171e27a3e6010"
+    },
+    "fork/logs/step4B_coupled_structure.json": {
+     "bytes": 7103,
+     "sha256": "6ed326efc4bf13c52eaacf7a7860b9e27e804c9395d50e9bfc4cc45ec4261d49"
+    },
+    "fork/logs/step4C_splitting_points_normalized.json": {
+     "bytes": 8152,
+     "sha256": "21068ddd95c133cace3b6c844880959f6543c01693ebf8df2ae81b0bd7955861"
+    },
+    "fork/logs/step5_basis_latest_code.py": {
+     "bytes": 31060,
+     "sha256": "5af259f3cd8f66461cfbbd6c6d79f01f9e8f293932911a07ebf3264eeef540e6"
+    },
+    "fork/logs/step5_basis_prompt_debug.txt": {
+     "bytes": 10620,
+     "sha256": "53b131d02b418d63253299a78034580931fc607dc1ad1b689bf2ce9dbf90e20b"
+    },
+    "fork/logs/step5_basis_raw_output.txt": {
+     "bytes": 3888,
+     "sha256": "64f05600a8a6bf9c4184fb4364f9f84425f4b321b5fd6c40b172b03adc27db5c"
+    },
+    "fork/logs/step6_instantiation_latest_code.py": {
+     "bytes": 33341,
+     "sha256": "e98fc3ed3ce36207c4810a857c484fb011f34fd14ed7b8638a5d14fcd90bd61f"
+    },
+    "fork/logs/step6_instantiation_prompt_debug.txt": {
+     "bytes": 61398,
+     "sha256": "6b4d2f5454ba29a1397101d12b0f6ae644d7ce182379a799de2e145d6c53edb0"
+    },
+    "fork/logs/step6_instantiation_raw_output.txt": {
+     "bytes": 2789,
+     "sha256": "d6451021a20f475ee5bb1d155155b46f950dc5f6b7c582ee47ee9fe1ad631c08"
+    },
+    "fork/logs/step7_unit_view.json": {
+     "bytes": 13764,
+     "sha256": "9e80ecfbec84e1769509a2ddf25d75e1c7bdb8a747d73136a09baaf21e7a1f59"
+    },
+    "fork/logs/step8_configuration_latest_code.py": {
+     "bytes": 36169,
+     "sha256": "879a4e2bdb74418c4e59bd08ddb4817d6819ba8b9ac88f7ba3e8d479f990f852"
+    },
+    "fork/logs/step8_configuration_prompt_debug.txt": {
+     "bytes": 74733,
+     "sha256": "511b774c1740631dceb5172e36b2d37011cdbd8d3fd699132cb4a875fb887067"
+    },
+    "fork/logs/step8_configuration_raw_output.txt": {
+     "bytes": 3006,
+     "sha256": "5b3b9e58c75b3bba8e075b7dc8b07d7803cab03bfadd6816f4035e16ab51159e"
+    },
+    "fork/logs/step9_executor_summary.txt": {
+     "bytes": 306,
+     "sha256": "741d737d0599727448a4776751715b93d8ed0539e8fcd4083cad754233513e16"
+    },
+    "fork/logs/step9_topology.json": {
+     "bytes": 3706,
+     "sha256": "c3da5c95097a90f36c5de9790253f8487710dc771a7bfa88fd8201bcfc609351"
+    },
+    "fork/outputs/hysys_basis_20261202_073711.py": {
+     "bytes": 31060,
+     "sha256": "5af259f3cd8f66461cfbbd6c6d79f01f9e8f293932911a07ebf3264eeef540e6"
+    },
+    "fork/outputs/hysys_combined_latest.py": {
+     "bytes": 36169,
+     "sha256": "879a4e2bdb74418c4e59bd08ddb4817d6819ba8b9ac88f7ba3e8d479f990f852"
+    },
+    "fork/outputs/hysys_configuration_20261202_073820.py": {
+     "bytes": 36169,
+     "sha256": "879a4e2bdb74418c4e59bd08ddb4817d6819ba8b9ac88f7ba3e8d479f990f852"
+    },
+    "fork/outputs/hysys_instantiation_20261202_073745.py": {
+     "bytes": 33341,
+     "sha256": "e98fc3ed3ce36207c4810a857c484fb011f34fd14ed7b8638a5d14fcd90bd61f"
+    },
+    "fork/outputs/<CASE>.hsc": {
+     "bytes": 380230,
+     "sha256": "86af6c1ba7d30331032a9f458f7c090a8ec17610e025ee47fd84c5efeb17e2d6"
+    },
+    "fork/outputs/<CASE>_attempt1.hsc": {
+     "bytes": 380230,
+     "sha256": "86af6c1ba7d30331032a9f458f7c090a8ec17610e025ee47fd84c5efeb17e2d6"
+    },
+    "fork/outputs/<CASE>_attempt1_topology.json": {
+     "bytes": 3706,
+     "sha256": "c3da5c95097a90f36c5de9790253f8487710dc771a7bfa88fd8201bcfc609351"
+    },
+    "freeze_check.txt": {
+     "bytes": 826,
+     "sha256": "ede5c532e13e4f3d4850129e5b5f09ef5e3bcd33b4c32a8333af4d9b86ba23b7"
+    },
+    "level.json": {
+     "bytes": 1038,
+     "sha256": "b564c013763cbaf816f04a4a426cc4b5e4e69a344ea70bdb2db51b4209e75b7d"
+    },
+    "loop/20261205T072648Z-628090/built.hsc": {
+     "bytes": 861597,
+     "sha256": "71a25eeb52f4994168ea3e237b11b7e2d9bb3a959293710a171201bb0aa76f32"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/column_final.hsc": {
+     "bytes": 749850,
+     "sha256": "3960c6ace808621b4e0629bc46d0c842462f33670a46ff45e641542fd63c1e5b"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/column_start.hsc": {
+     "bytes": 705630,
+     "sha256": "66dd0b6170e30a339c3b6d982621af4679740d9be0720ff9372d56e2a79219fe"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/d0.hsc": {
+     "bytes": 572441,
+     "sha256": "2ddf5de4d8a86e17de6b2306976c4293979f5923f0d8473009d98508a5c75853"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/open_loop.hsc": {
+     "bytes": 705634,
+     "sha256": "92ed8ecb826574ccb2d7a4abb53ca90e489a8a5d913e9a3b9a25f59983ecee73"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/reaction.hsc": {
+     "bytes": 672786,
+     "sha256": "301b1f73fe98becb5c416f8743975babd3b6211b2f00f09c839e4821c34e481c"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/reaction_closed.hsc": {
+     "bytes": 861600,
+     "sha256": "156581f1401e7e56a7cfd46abfd0520769033c324e3875960f2c8511215dbc10"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/reaction_resize.hsc": {
+     "bytes": 742821,
+     "sha256": "46b968aaf531dc792aed6e3397bdf48dbe9799d57f2208335ff4eab6da2795f6"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-1.hsc": {
+     "bytes": 708135,
+     "sha256": "db46bce30c6615a36a0466301572a1700a1afa2f2e6227cdbca73cf4e66f9b8b"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-2.hsc": {
+     "bytes": 758488,
+     "sha256": "0ef3bf0b1467bb268e2e0b9b2c8188f8e8fd75095cd640300aa9fc016e17f205"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/recycle_RCY-3.hsc": {
+     "bytes": 712104,
+     "sha256": "3baa78dfef6f2bae32e9faef744ae74a3092f0c1ec4defb832eccd4442132573"
+    },
+    "loop/20261205T072648Z-628090/checkpoints/round0.hsc": {
+     "bytes": 603572,
+     "sha256": "20b31c661aabb47f6003ba3e76f2e3370e19ef0f2e5f38e3138abdfafe60b85b"
+    },
+    "loop/20261205T072648Z-628090/export/base_reads.json": {
+     "bytes": 1918,
+     "sha256": "914a6b3310b2429f9ef7909642f61620bab2330e326be92f970a8a32a221d68a"
+    },
+    "loop/20261205T072648Z-628090/export/gate_inputs.json": {
+     "bytes": 3129,
+     "sha256": "964a1836e959396f00458dc7829b94700da81a042aa9c931c6d49390c3c3ec52"
+    },
+    "loop/20261205T072648Z-628090/export/lookup.json": {
+     "bytes": 2404,
+     "sha256": "96ba187011eddb2d50848ed196d2fee345e8c65ae417a41dcd54af532a146c75"
+    },
+    "loop/20261205T072648Z-628090/export/physical.json": {
+     "bytes": 1502,
+     "sha256": "63ec9557031e6b7a55a1213bb83ec8498319614ea37f586342dba9e9340c4ec2"
+    },
+    "loop/20261205T072648Z-628090/export/spec_manifest.json": {
+     "bytes": 4368,
+     "sha256": "4e6804b6b5afb0a115ad7bc5213a8b68e5effa287c583a78f11f43ece448985c"
+    },
+    "loop/20261205T072648Z-628090/loop_result.json": {
+     "bytes": 3006,
+     "sha256": "d6a362549e45b49e6c738ea9d1274a4fc7e810c4d9cfcca394848472fba15ed7"
+    },
+    "loop/20261205T072648Z-628090/proposals.jsonl": {
+     "bytes": 55758,
+     "sha256": "63bb7386bd068b18ee4e78e3f935d64e6b9d0f34291d9eb1a3ce41da441b3690"
+    },
+    "loop/20261205T072648Z-628090/rounds.jsonl": {
+     "bytes": 80712,
+     "sha256": "8c2f441c58405540b98a51565616c830a06e3c398607d58e832f2a521be4ae91"
+    },
+    "loop/20261205T072648Z-628090/slots.json": {
+     "bytes": 1465,
+     "sha256": "e27d3d6e6f0fe7da56434dbc8bcc9477ad7b89be3f1c7d4b59bcecbb780dc39e"
+    },
+    "loop/20261205T072648Z-628090/start_pair.json": {
+     "bytes": 683,
+     "sha256": "6471b6bc0753d211e1844e28024dd4469ad2d4f66881327b302575a396de19e3"
+    },
+    "loop/20261205T072648Z-628090/steps/10_reaction.json": {
+     "bytes": 18905,
+     "sha256": "6ca3f80baa548b4fd0e5a8b50c62651a725f7e13f6f2ee8b002bef25e1779aa6"
+    },
+    "loop/20261205T072648Z-628090/steps/11_column.json": {
+     "bytes": 3987,
+     "sha256": "a1ffe56c9a3b8995e657835d68b17a0a8faace5ff8d1c66baa8c59aefff4a55d"
+    },
+    "loop/20261205T072648Z-628090/steps/12_reaction.json": {
+     "bytes": 30351,
+     "sha256": "92590a53cd3d6800e339e9a69a060c1965571e792bebdaafde3cc3f462685170"
+    },
+    "loop/20261205T072648Z-628090/steps/1_recycle.json": {
+     "bytes": 7671,
+     "sha256": "6f2e73ee7d46eafa44cfe3bd68adaff56fa5933e37e8bf9151140a37df42aec0"
+    },
+    "loop/20261205T072648Z-628090/steps/2_reaction.json": {
+     "bytes": 7413,
+     "sha256": "a6d660c34d4c2b28888cb660fa2824573ad7b3a4e069a098bfaed69608e61062"
+    },
+    "loop/20261205T072648Z-628090/steps/3_column.json": {
+     "bytes": 1165,
+     "sha256": "c56eb8d621c6a5cbd8840bc0d8661db0d1e0059527cfdca922d2bbe37dcd8f55"
+    },
+    "loop/20261205T072648Z-628090/steps/4_recycle.json": {
+     "bytes": 1858,
+     "sha256": "5f01256f296db0564daca22f89dfd1ed79370ca55b693ea9db34a0e699ccc6d8"
+    },
+    "loop/20261205T072648Z-628090/steps/5_recycle.json": {
+     "bytes": 1858,
+     "sha256": "1807dc471b8ede0be3253aaa7357c87aa63862a0e79ce954274c0f8f6bf03766"
+    },
+    "loop/20261205T072648Z-628090/steps/6_reaction.json": {
+     "bytes": 12290,
+     "sha256": "82d102bd14c381b6f987615c9ddc682a9948acf9ca4cea488d2f9527ee5aa4e9"
+    },
+    "loop/20261205T072648Z-628090/steps/7_column.json": {
+     "bytes": 3904,
+     "sha256": "47de79231de2add1da1ec8b53396db20b8b8e6a3ef267f1c520c547947786040"
+    },
+    "loop/20261205T072648Z-628090/steps/8_recycle.json": {
+     "bytes": 1860,
+     "sha256": "081e3b88501b31a825d89918c0f1dd4600e70bb22b0bd14dc9eb867f25dc5180"
+    },
+    "loop/20261205T072648Z-628090/steps/9_column.json": {
+     "bytes": 1167,
+     "sha256": "5809ff1ca3f88717918398fca1a749f4c29c9b4d2f2006a7bf8465d045af0b30"
+    },
+    "loop/20261205T072648Z-628090/work.bk0": {
+     "bytes": 758488,
+     "sha256": "0ef3bf0b1467bb268e2e0b9b2c8188f8e8fd75095cd640300aa9fc016e17f205"
+    },
+    "loop/20261205T072648Z-628090/work.hsc": {
+     "bytes": 861600,
+     "sha256": "156581f1401e7e56a7cfd46abfd0520769033c324e3875960f2c8511215dbc10"
+    },
+    "loop/20261205T072648Z-628090/write_log.jsonl": {
+     "bytes": 310406,
+     "sha256": "0b08d8452349f1ace27881fa303ef27034025c8fb2323680c07b1ba96aec2991"
+    },
+    "prompt_audit.txt": {
+     "bytes": 61024,
+     "sha256": "1f4ccfd696a5f00033f1e50cff7320ec618385e69863091c51860deac445ca68"
+    },
+    "run_case_command.json": {
+     "bytes": 3294,
+     "sha256": "d8f4c76348d5498e8320f4d6c307fc7b9efd993e09ab9335810aeb5a57f1fc11"
+    },
+    "run_case_log.jsonl": {
+     "bytes": 3870,
+     "sha256": "75af111ec9781bb438bb7a5d5884b0f8282ae1a57a8b45901216001233685e9d"
+    },
+    "spec_loop_log.jsonl": {
+     "bytes": 761113,
+     "sha256": "75ca983ee06baa761094bec8a7f3e5ca702bde299da1cb8b38015e74bf4ad390"
+    },
+    "stage_accept.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_accept.out.txt": {
+     "bytes": 945,
+     "sha256": "a462b43a70db92d13b69bfb59ae624d2537109a1edf444e0b348624c27a72470"
+    },
+    "stage_audit.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_audit.out.txt": {
+     "bytes": 560,
+     "sha256": "54d9f57d371e9af5be378ba68ce3eef35d9ed44b17bd1aa5fd0d0df56a7e4cc5"
+    },
+    "stage_basis.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_basis.out.txt": {
+     "bytes": 219,
+     "sha256": "372f9f907fb1edbe383d0b02e6bfce443389e42fbf8ed746090120d7e44234cb"
+    },
+    "stage_checks.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_checks.out.txt": {
+     "bytes": 177,
+     "sha256": "5e762d9a152f165a00e412eb17cda0993373eac912ee6fd7a4ff52854e1edda5"
+    },
+    "stage_d0.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_d0.out.txt": {
+     "bytes": 119,
+     "sha256": "b4f49351d9bc5eb6bffdf57877160a282efe35db6788c6fe4f26da1d8eb0083d"
+    },
+    "stage_dry_run.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_dry_run.out.txt": {
+     "bytes": 375,
+     "sha256": "f31956b10831e6d3d20741281c21d942490a075b0ab929a29a11efd0b1633a3a"
+    },
+    "stage_export.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_export.out.txt": {
+     "bytes": 375,
+     "sha256": "f31956b10831e6d3d20741281c21d942490a075b0ab929a29a11efd0b1633a3a"
+    },
+    "stage_loader.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_loader.out.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_loader_ask.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_loader_ask.out.txt": {
+     "bytes": 198,
+     "sha256": "c89215a1c627016adb692c42feb925778b1d610208ff3085a196f9e007abfe8f"
+    },
+    "stage_loop.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_loop.out.txt": {
+     "bytes": 119,
+     "sha256": "c50b39c18ee4079fabf0146055038402e822a93948c896100cc19edfe34a661e"
+    },
+    "stage_reviewer.err.txt": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stage_reviewer.out.txt": {
+     "bytes": 222,
+     "sha256": "e8c45ac1176fde4641354c4edc61d165416df18ae0386aa5c4166c574e5585e5"
+    },
+    "status.jsonl": {
+     "bytes": 2094,
+     "sha256": "c9bd17cb04a449414e0a52d1ed2edb69d994da7d91819c99e5cdc4cdb3aab245"
+    },
+    "use_beside_limits.json": {
+     "bytes": 1242,
+     "sha256": "5c140f8cd935ebf919cfd39417f30c5788abf2abdd9b074d5746963294ed8543"
+    }
+   }
+  },
+  "runs\\c_census_cs4_2": {
+   "run_folder": "C:\\work\\Sketch2Simulation_FYR_fork\\runs\\c_census_cs4_2",
+   "count": 2,
+   "files": {
+    "hysys_census.csv": {
+     "bytes": 2270,
+     "sha256": "d84e7f057982d58a1bea5ae09c0604ff2e591094ef80776a60c38f19376b14dd"
+    },
+    "stop": {
+     "bytes": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   }
+  }
+ },
+ "updated": {
+  "utc": "2026-12-05T08:19Z",
+  "by": "amendment 160, 160.4, item 5: three more byte copies where no order keeps the file out, and one reason under not_copied for each file of the list that has no byte copy"
+ },
+ "updated_163": {
+  "utc": "2026-12-05T08:42Z",
+  "by": "amendment 163, 163.1, item 4",
+  "added": [
+   "level.json (its bytes hold the case's name 1 time(s), the fork's flowsheet file name; copied because 163.1, item 4 names the file)",
+   "run_case_command.json"
+  ]
+ },
+ "updated_165": {
+  "utc": "2026-12-05T09:16Z",
+  "by": "amendment 165, 165.4, item 4 (b): the base's spec_manifest.json and the base's D0 record, whole if under 300 kB, for A-S1 and the advising session's readers",
+  "added": [
+   "base/spec_manifest.json as spec_manifest.json, whole (3916 bytes, under 300 kB) (no case name)",
+   "base/d0_record.json as d0_record.json, whole (38749 bytes, under 300 kB) (its bytes hold the case's name 1 time(s), the fork's flowsheet file name in inputs.case_path; copied because 165.4, item 4 (b) names the file)"
+  ]
+ }
+}

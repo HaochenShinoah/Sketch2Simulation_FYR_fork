@@ -1,0 +1,259 @@
+{
+  "step": "reaction",
+  "n": 2,
+  "round": 0,
+  "params": {},
+  "by": "rule",
+  "call_id": null,
+  "write_seq": [
+    71,
+    164
+  ],
+  "result": {
+    "step": "reaction",
+    "params": {},
+    "result": {
+      "mode": "build",
+      "set_name": "R-101 kinetic set",
+      "reactions": [
+        {
+          "reaction": "hydrodealkylation of toluene",
+          "base": "Toluene",
+          "reactants": [
+            "Toluene",
+            "Hydrogen",
+            "Benzene",
+            "Methane"
+          ],
+          "stoichiometry": [
+            -1.0,
+            -1.0,
+            1.0,
+            1.0
+          ],
+          "forward_orders": [
+            1.0,
+            0.5,
+            0.0,
+            0.0
+          ],
+          "reverse_orders": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "order_sum": 1.5,
+          "basis": "concentration",
+          "basis_code": 3,
+          "basis_units": "kgmole/m3",
+          "rate_units": "kgmole/m3-s",
+          "A": 28330000.0,
+          "E": 148113.837077052,
+          "beta": 0.0,
+          "A_reverse": 0.0,
+          "E_reverse": 148113.837077052,
+          "beta_reverse": 0.0,
+          "phase": 0
+        }
+      ],
+      "law_after_release": {
+        "hydrodealkylation of toluene": {
+          "ReactantStoichCoefValue": [
+            -1.0,
+            -1.0,
+            1.0,
+            1.0
+          ],
+          "ComponentForwardOrderValue": [
+            1.0,
+            0.5,
+            0.0,
+            0.0
+          ],
+          "ComponentReverseOrderValue": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Basis": 3,
+          "ForwardFrequencyFactor": 28330000.0,
+          "ForwardActivationEnergy": 148113.837077052,
+          "ForwardTemperatureExponent": 0.0,
+          "ReverseFrequencyFactor": 0.0,
+          "ReverseActivationEnergy": 148113.837077052,
+          "ReverseTemperatureExponent": 0.0,
+          "ReactionPhase": 0,
+          "Reactants": [
+            "Toluene",
+            "Hydrogen",
+            "Benzene",
+            "Methane"
+          ],
+          "BaseComponent": "Toluene"
+        }
+      },
+      "first_release": {
+        "seconds": 0.165,
+        "settle_reads": 1
+      },
+      "target": {
+        "id": "lim01",
+        "quantity": "temperature",
+        "unit_label": "R-101",
+        "bound": "max",
+        "value": 655.0,
+        "unit": "C"
+      },
+      "limits_not_applied": [],
+      "beds": [
+        {
+          "name": "R-101 bed 1",
+          "inlet": "Hot feed to the reactor top",
+          "outlet": "R-101 bed 1 Outlet",
+          "solved": true,
+          "met": true,
+          "volume_m3": 2.1648752122326687,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 653.0551635921611,
+          "conversion": 0.22318293785821386,
+          "first_volume_m3": 11.764541322866878,
+          "trials": [
+            {
+              "length_m": 14.979079237945033,
+              "volume_m3": 11.764541322866878,
+              "outlet_temperature_C": 767.5856803980806,
+              "known": true,
+              "conversion": 0.9957369497071814
+            },
+            {
+              "length_m": 7.4895396189725165,
+              "volume_m3": 5.882270661433439,
+              "outlet_temperature_C": 734.3023358244966,
+              "known": true,
+              "conversion": 0.7710607245130134
+            },
+            {
+              "length_m": 3.7447698094862583,
+              "volume_m3": 2.9411353307167194,
+              "outlet_temperature_C": 668.3325929026706,
+              "known": true,
+              "conversion": 0.3260966427991634
+            },
+            {
+              "length_m": 1.8723849047431291,
+              "volume_m3": 1.4705676653583597,
+              "outlet_temperature_C": 641.1805504602826,
+              "known": true,
+              "conversion": 0.1422952581725795
+            },
+            {
+              "length_m": 2.7564047296315617,
+              "volume_m3": 2.1648752122326687,
+              "outlet_temperature_C": 653.0551635921611,
+              "known": true,
+              "conversion": 0.22318293785821386
+            }
+          ],
+          "volume_cap_m3": 1542001.9602708074,
+          "hysys_read_at_start": {
+            "tubes": 1.0,
+            "void_fraction": 1.0,
+            "segments": 20.0,
+            "diameter_m": null,
+            "pressure_drop_kPa": null
+          },
+          "search_end": "in_band",
+          "short_of_band": null,
+          "trial_budget": 45
+        },
+        {
+          "name": "R-101 bed 2",
+          "inlet": "R-101 bed 2 Inlet",
+          "outlet": "Reactor effluent",
+          "solved": true,
+          "met": true,
+          "volume_m3": 0.10000777188428342,
+          "diameter_m": 1.0,
+          "tubes": 1.0,
+          "void_fraction": 1.0,
+          "outlet_temperature_C": 654.7008029928613,
+          "conversion": 0.01575333027334025,
+          "first_volume_m3": 6.400497400594139,
+          "trials": [
+            {
+              "length_m": 8.149366396411073,
+              "volume_m3": 6.400497400594139,
+              "outlet_temperature_C": 762.0337996381485,
+              "known": true,
+              "conversion": 0.9486967871700177
+            },
+            {
+              "length_m": 4.074683198205537,
+              "volume_m3": 3.2002487002970694,
+              "outlet_temperature_C": 722.3176945280825,
+              "known": true,
+              "conversion": 0.6036419996028559
+            },
+            {
+              "length_m": 2.0373415991027684,
+              "volume_m3": 1.6001243501485347,
+              "outlet_temperature_C": 685.4802377388885,
+              "known": true,
+              "conversion": 0.28363394319869595
+            },
+            {
+              "length_m": 1.0186707995513842,
+              "volume_m3": 0.8000621750742674,
+              "outlet_temperature_C": 668.3218774780483,
+              "known": true,
+              "conversion": 0.13367779536890456
+            },
+            {
+              "length_m": 0.5093353997756921,
+              "volume_m3": 0.4000310875371337,
+              "outlet_temperature_C": 660.447358500558,
+              "known": true,
+              "conversion": 0.06469794088088465
+            },
+            {
+              "length_m": 0.25466769988784604,
+              "volume_m3": 0.20001554376856684,
+              "outlet_temperature_C": 656.6247492181624,
+              "known": true,
+              "conversion": 0.03179580836087692
+            },
+            {
+              "length_m": 0.12733384994392302,
+              "volume_m3": 0.10000777188428342,
+              "outlet_temperature_C": 654.7008029928613,
+              "known": true,
+              "conversion": 0.01575333027334025
+            }
+          ],
+          "volume_cap_m3": 838925.995290675,
+          "hysys_read_at_start": {
+            "tubes": 1.0,
+            "void_fraction": 1.0,
+            "segments": 20.0,
+            "diameter_m": null,
+            "pressure_drop_kPa": null
+          },
+          "search_end": "in_band",
+          "short_of_band": null,
+          "trial_budget": 45
+        }
+      ],
+      "met": true
+    },
+    "ok": true,
+    "seconds": 4.432496,
+    "error": null
+  },
+  "ok": true,
+  "seconds": 4.435,
+  "error": null
+}

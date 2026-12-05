@@ -285,6 +285,51 @@ def test_five_subproblems_precede_densify_and_preserve_both_boundaries(
     assert bytes_in(tmp_path) == before
 
 
+def test_a_start_set_aside_in_the_backbone_still_completes_it_and_phase_3_starts(
+    experiment, monkeypatch, tmp_path
+):
+    """(f) Amendment 175: the first new backbone row fails, inside run 1's initial set.
+    Every objective rises with x, so run 1's start ranks first in the next subproblem: run
+    2 passes over it, and no later run takes it (a later run that found a lower row before
+    it needs no pass). The backbone still counts as complete, and phase 3 starts through
+    ``completed``, with no densify key in ``search.json``."""
+    failing = {}
+    problem = _Problem(
+        values=lambda x: (2 + x[0], 1 + x[0], 3 + x[0]),
+        crash=lambda x: failing.get("x") == tuple(x),
+    )
+    port = StandInEvaluator(problem, solve_budget=100)
+    names = [candidate.id for candidate in port.spec.candidates]
+
+    def evaluate(request):
+        if request.origin == "backbone" and not failing and port._find(request) is None:
+            failing["x"] = tuple(request.x[name] for name in names)
+        return port.evaluate(request)
+
+    settings = replace(
+        SETTINGS, hv_window=3, hv_plateau_pct=1e8, backbone_evals_per_run=4
+    )
+    scripted(monkeypatch, lambda i, _: {"x": 0.321 + i * 0.001})
+    result = dispatch(port, SearchRecord(tmp_path), settings, evaluate=evaluate)
+    first = result.backbone.runs[0]
+    assert first.reason == "hidden_failure"
+    assert first.objective_calls <= 2 * len(first.start_unit) + 1
+    assert tuple(first.failure_row["x"][name] for name in names) == failing["x"]
+    start = first.selected_start["eval_id"]
+    reports = [event for event in result.events if "backbone_run" in event]
+    assert [report["backbone_run"] for report in reports] == [1, 2, 3, 4, 5]
+    assert "skipped_start_eval_ids" not in reports[0]
+    assert reports[1]["skipped_start_eval_ids"] == [start]
+    for report in reports[1:]:
+        assert report["selected_start_eval_id"] != start
+        assert report.get("skipped_start_eval_ids", [start]) == [start]
+    assert result.backbone.completed and result.densify_frame is not None
+    assert result.stop_rule == loop.STOP_PLATEAU
+    assert any(row["origin"] == "densify" for row in port.rows)
+    record = json.loads((tmp_path / "search.json").read_text(encoding="utf-8"))
+    assert loop.DENSIFY_AFTER_UNRESOLVED not in record
+
+
 def test_interrupted_screening_write_can_reenter_after_identifying_config(
     experiment, monkeypatch, tmp_path
 ):

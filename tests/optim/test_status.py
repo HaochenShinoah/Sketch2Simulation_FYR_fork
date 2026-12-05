@@ -194,6 +194,52 @@ def test_run_shows_a_stage_that_one_ctrl_c_ended(status, repo, tmp_path, capsys)
     assert "accept   t1 -> t2  exit 0  deadline 1800.0 s  REVIEWER INTERRUPTED (Ctrl+C)" in out
 
 
+def test_run_shows_the_stop_record_and_an_exit_0_that_one_ctrl_c_met(status, repo, tmp_path, capsys, monkeypatch):
+    """Amendment 94, 94.3, item 3: a stage that one Ctrl+C met may show exit 0 (on Windows the
+    chain hears the interrupt only once its child has ended); the run view says that it
+    stopped, and shows the stage and class of stop_record_public.json. It never reads
+    stop_record.json, which a test's watcher may not read before Haochen's classification
+    (START_PROMPTS.md); it only names it."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    line = {"stage": "loop", "start": "t0", "end": "t1", "exit_code": 0, "deadline_s": 5400.0, "timed_out": False, "interrupted": True}
+    (run / "status.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    public = {"stage": "loop", "error_class": "interrupted", "code_file": "tools/sprint/run_case.py", "line": None}
+    (run / "stop_record_public.json").write_text(json.dumps(public), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "exit 0  deadline 5400.0 s  INTERRUPTED (Ctrl+C)  (exit 0 was the child's own as the interrupt came: the stage stopped, it did not pass)" in out
+    assert "  stop record: stage loop, class interrupted" in out.splitlines()
+    full = {"stage": "private_stage", "error_class": "private_class", "note": "private_note"}
+    (run / "stop_record.json").write_text(json.dumps(full), encoding="utf-8")
+    read: list[str] = []
+    real_read = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        read.append(self.name)
+        return real_read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "  stop record: stage loop, class interrupted" in out.splitlines()
+    assert "private_" not in out
+    (run / "stop_record_public.json").write_text("", encoding="utf-8")  # cut, or written right now
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "stop record: stop_record_public.json stands but cannot be read (written right now, or cut)" in out
+    assert "private_" not in out
+    (run / "stop_record_public.json").unlink()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "stop record: stop_record.json only, not read here (no stop_record_public.json)" in out
+    assert "private_" not in out
+    (run / "stop_record.json").unlink()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "stop record: none" in capsys.readouterr().out
+    assert "stop_record_public.json" in read and "stop_record.json" not in read
+
+
 def test_it_writes_nothing(status, repo, tmp_path, capsys):
     before = _tree(repo)
     run = tmp_path / "runs" / "c_made_up"
@@ -218,3 +264,86 @@ def test_help_names_its_flags_and_exit_codes():
     text = done.stdout.decode("utf-8", "replace")
     for item in ("--no-fetch", "--remote", "--run", "status.jsonl", "Next step", "Exit codes: 0 done; 2"):
         assert item in text, item
+
+
+def test_run_says_whether_the_folder_is_an_attempt(status, repo, tmp_path, capsys):
+    """Amendment 96, 96.6, item 1: the key attempt of level.json; and a start line with no
+    end line after it (an exit 1 before any stage, or a command still running), which needs
+    no status.jsonl."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    log = [{"utc": "t0", "event": "start", "pid": 1, "kind": "development", "case": "madeup", "search_only": False}]
+
+    def write_log():
+        (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in log), encoding="utf-8")
+
+    write_log()
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "the last start line of run_case_log.jsonl has no end line after it" in out
+    assert "which counts as an attempt" in out
+    log.append({"utc": "t1", "event": "end", "exit": 2})
+    write_log()  # an end line written before the key attempt existed: level.json's verdict
+    attempt = {"counts": False, "why": "a refusal (exit 2) before any HYSYS stage had started HYSYS (F12)"}
+    (run / "level.json").write_text(json.dumps({"format": "c-r-level-1", "level": None, "attempt": attempt}), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: does not count (a refusal (exit 2) before any HYSYS stage had started HYSYS (F12); from level.json)" in capsys.readouterr().out
+    log[-1] = {"utc": "t1", "event": "end", "exit": None, "interrupted": "records", "attempt": {"counts": True, "why": "an interrupt (Ctrl+C) at records (96.6, item 1)"}}
+    write_log()  # the end line's verdict comes first: a Ctrl+C after level.json was written
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: counts (an interrupt (Ctrl+C) at records (96.6, item 1); from the end line)" in capsys.readouterr().out
+    log.append({"utc": "t2", "event": "start", "pid": 2, "kind": "test", "case": "madeup", "search_only": True})
+    write_log()  # a second command, still running or ended without its records
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "has no end line after it" in capsys.readouterr().out
+    (run / "run_case_log.jsonl").unlink()
+    (run / "level.json").write_text(json.dumps({"format": "c-r-level-1", "level": "L2"}), encoding="utf-8")
+    (run / "status.jsonl").write_text("", encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    assert "attempt: no verdict" in capsys.readouterr().out  # a folder written before 96.6, item 1
+
+
+def test_run_says_that_a_search_only_line_leaves_the_folder_one_attempt(status, repo, tmp_path, capsys):
+    """Amendment 117, 117.6, item 3 (i): a --search-only line whose start line has no end line
+    after it (it still runs, or it ended without its records): the folder counts as one
+    attempt, the attempt's (a search command adds none: 111.5, item 1)."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    lines = [
+        {"utc": "t0", "event": "start", "pid": 1, "kind": "test", "case": "madeup", "search_only": False},
+        {"utc": "t1", "event": "end", "exit": 0, "attempt": {"counts": True, "why": "exit 0: the run ended"}},
+        {"utc": "t2", "event": "start", "pid": 2, "kind": "test", "case": "madeup", "search_only": True},
+    ]
+    (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+    out = capsys.readouterr().out
+    assert "a --search-only line, has no end line after it" in out and "the folder counts as one attempt" in out
+    assert "which counts as an attempt" not in out and "FLAG" not in out
+
+
+def test_run_flags_a_folder_where_a_later_command_is_no_search_only_line(status, repo, tmp_path, capsys):
+    """Amendment 117, 117.6, item 2 (d): one command per folder. A start line after the first
+    that is not a --search-only line is flagged, with its place among the start lines and its
+    process id; the later lines of a base-case attempt's folder, its --search-only command
+    and its retries, are not."""
+    run = tmp_path / "runs" / "c_made_up"
+    run.mkdir(parents=True)
+    start = {"utc": "t0", "event": "start", "pid": 11, "kind": "test", "case": "madeup", "search_only": False}
+    end = {"utc": "t1", "event": "end", "exit": 0}
+
+    def shown(*lines) -> str:
+        (run / "run_case_log.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+        assert status.main(["--no-fetch", "--run", str(run)], repo=repo) == 0
+        return capsys.readouterr().out
+
+    assert "FLAG" not in shown(start, end)
+    assert "FLAG" not in shown(start, end, {**start, "pid": 12, "search_only": True}, end, {**start, "pid": 13, "search_only": True}, end)
+    out = shown(start, end, {**start, "pid": 12}, end)
+    assert (
+        "  FLAG: run_case_log.jsonl holds 2 start lines, and a later one is not a --search-only line (start line 2, "
+        "process id 12): more than one command wrote into this folder (one command per folder: amendment 117, 117.6, "
+        "item 2 (d))"
+    ) in out.splitlines()
+    assert "(start line 2, process id 12)" in shown(start, {**start, "pid": 12})  # two at once, neither ended
+    out = shown(start, end, {**start, "pid": 12, "search_only": True}, end, {**start, "pid": 13, "search_only": None})
+    assert "(start line 3, process id 13)" in out

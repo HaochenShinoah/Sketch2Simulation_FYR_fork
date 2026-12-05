@@ -6,9 +6,23 @@ Run from the repository with
 
 One row per run folder, never fewer: a folder that cannot be read is listed with the
 reason. The columns: the folder, the commit (``*`` when the tree was dirty), the arm and
-seed, the budget, the level reached (RULES.md section 2.1), the size of the verified
-front, the outcome, and for an agent-driven run which agents acted from the model,
-with A4's fallbacks and errors at triggers other than the crash (amendment 6, line 10).
+seed, the budget, the level reached (RULES.md section 2.1), the size of the delivered
+epsilon-front (the points of ``pareto_front.json``) and its counts (amendment 157, 157.4,
+item 4; ``STRUCTURE.md``, 4.10), the outcome, and for an agent-driven run which agents
+acted from the model,
+with A4's fallbacks and errors at the other kinds of trigger (amendment 6, line 10), and
+in a column of its own A4's ends that did not come from the model at the crashes other
+than the drill's (amendment 155, 155.3, item 4: such a crash fails no run).
+The front's counts: the points outside epsilon in an objective and in any of the five
+reported metrics (``within_epsilon`` false), the points that no other delivered point
+plainly dominates, the distinct designs, and the rows solved again with those of them
+not delivered. They are the ``front.counts`` of ``paper_summary.json``; they are counted
+here (``load_run.front_counts``) only where ``pareto_front.json`` exists and there is no
+summary, or its count failed, or it comes from a build before amendment 157, 157.3;
+where the summary shows that F1 delivered nothing in its last invocation, or is in no
+known form, there are none (amendment 162, 162.3, item 2). One line under each table
+names, for each run, their source and why. The summary's ``front_size`` is another count (the plain front of
+the search rows on their search values, 157.1, item 5), and no column shows it.
 Below each table, for every run with the agents, the SHA-256 of
 ``agents/llm_calls.jsonl`` and of ``record_check.json`` and what the check says
 (amendment 6, line 11).
@@ -38,6 +52,12 @@ A launcher run that starts from an accepted base (the bench's runs from D1's run
 evidence of L0 to L2; its level is marked ``*`` (the search levels only). A random or
 Latin-hypercube run is a comparison arm and has no phases: its level is ``-``. When a
 ``level.json`` and the evidence read here disagree, a note says so.
+
+Below the tables a fixed paragraph says that rows of different chain runs are searches on
+different bases (two chain runs from the same inputs gave two different accepted bases,
+amendment 140, 140.1, item 5) and that from version 3 of the sheets the whole case's OpEx
+prices one more feed (140.2, item 7; 46.5, item 4): the index shows neither the base nor
+the version of a row.
 """
 
 from __future__ import annotations
@@ -95,9 +115,14 @@ class IndexRow:
     level: str = ""
     level_source: str = ""
     front: str = ""
+    front_counts: dict[str, Any] | None = None
+    front_counts_source: str = ""
+    front_counts_reason: str = ""
+    front_not_shown: str = ""
     outcome: str = ""
     agents: str = ""
     agents_on: bool = False
+    a4_not_from_model_other_crashes: str = ""
     llm_calls_sha256: str = ""
     record_check_sha256: str = ""
     record_check: str = ""
@@ -174,7 +199,7 @@ def search_level(tables: lr.RunTables) -> tuple[str, list[str]]:
     level = "L3"
     front = tables.front
     if not front:
-        why.append("no verified front")
+        why.append("no delivered epsilon-front")
     elif not all(p["verified"] for p in front):
         why.append("a front point is not verified")
     if not f.get("f2_tables"):
@@ -250,7 +275,7 @@ def _agents_text(f: Mapping[str, Any]) -> str:
     parts += others
     parts.append(f"A4 {acted.get('A4', 'unknown')}")
     parts.append(
-        f"A4 at other triggers: {f.get('a4_fallbacks_other', 0)} fallback(s), "
+        f"A4 at other kinds of trigger: {f.get('a4_fallbacks_other', 0)} fallback(s), "
         f"{f.get('a4_errors_other', 0)} error(s), {f.get('a4_not_asked_other', 0)} not asked"
     )
     return "; ".join(parts)
@@ -325,16 +350,32 @@ def _index_row(path: Path, row: IndexRow, case: str | None) -> IndexRow:
         row.arm = str(f.get("arm") or "")
         row.seed = "" if f.get("seed") is None else str(f["seed"])
         row.budget = "" if f.get("budget") is None else str(f["budget"])
-        verified = f.get("verified_front_points") or 0
-        row.front = str(verified) if tables.front or f.get("arm") == "engine" else "-"
+        # the number of points of pareto_front.json (amendment 162, 162.3, item 4); "-" where the summary is in no
+        # known form, as the number delivered is then not known (amendment 169, 169.3, item 2 (c)), and for a
+        # comparison arm without points, as F1 does not run for it (172.4, item 6 (c))
+        unknown = f.get("front_counts_source") == "none" and str(f.get("front_counts_reason") or "").startswith(
+            lr.UNKNOWN_FORM
+        )
+        row.front = (
+            "-" if unknown else str(f.get("front_points") or 0) if tables.front or f.get("arm") == "engine" else "-"
+        )
+        counts = f.get("front_counts")
+        row.front_counts = dict(counts) if isinstance(counts, Mapping) else None
+        row.front_counts_source = str(f.get("front_counts_source") or "")
+        row.front_counts_reason = str(f.get("front_counts_reason") or "")
+        row.front_not_shown = str(f.get("front_not_shown") or "")
         row.outcome = _outcome(f)
         row.agents = _agents_text(f)
         row.agents_on = bool(f.get("agents_on"))
+        row.a4_not_from_model_other_crashes = (
+            str(f.get("a4_not_from_model_other_crashes", 0)) if row.agents_on else "-"
+        )
         row.llm_calls_sha256 = f.get("llm_calls_sha256") or ""
         row.record_check_sha256 = f.get("record_check_sha256") or ""
         row.record_check = _record_check(f.get("record_check"))
         found, why = search_level(tables)
-        notes.extend(tables.notes)
+        # the line of the sources under the table says that a front file is not shown (amendment 165, 165.6)
+        notes.extend(n for n in tables.notes if n != f.get("front_not_shown"))
         if chain_level is not None:
             row.level, row.level_source = chain_level, LEVEL_FILE
             if found != "-" and found != chain_level and (chain_level in LEVELS_SEARCH or found in LEVELS_SEARCH):
@@ -359,6 +400,56 @@ def _cell(text: Any) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+COUNT_SOURCES: dict[str, str] = {
+    "summary": "from paper_summary.json (front.counts)",
+    "computed": "computed here from pareto_front.json, search.json and the ledger",
+    "none": "none",
+}
+"""What the note under each table says of the source of a run's front counts."""
+
+
+def _count_cells(r: IndexRow) -> tuple[str, str, str, str]:
+    """The four cells of the front's counts (amendment 157, 157.4, item 4): outside epsilon
+    in an objective / in any reported metric (with the points whose ``within_epsilon`` is
+    unknown), the plain Pareto points, the distinct designs, and the rows solved again /
+    not delivered; ``-`` where a count is missing."""
+    c = r.front_counts
+    if not isinstance(c, Mapping):
+        return "-", "-", "-", "-"
+
+    def n(key: str) -> str:
+        value = c.get(key)
+        return "-" if value is None else str(value)
+
+    unknown = c.get("within_epsilon_unknown_points")
+    any_cell = n("outside_epsilon_points") + (f" ({unknown} unknown)" if unknown else "")
+    return (
+        f"{n('outside_epsilon_objective_points')} / {any_cell}",
+        n("strict_front_points"),
+        n("distinct_designs"),
+        f"{n('resolved_subjects')} / {n('resolved_not_delivered')}",
+    )
+
+
+def _count_source(r: IndexRow) -> str:
+    """Where a run's front counts come from and why, for the line under its table (amendment
+    162, 162.3, item 4: also when the summary's count failed)."""
+    if not r.front_counts_source:
+        return "none (the run was not read)"
+    text = COUNT_SOURCES.get(r.front_counts_source, r.front_counts_source)
+    if r.front_counts_reason:
+        text += f" ({r.front_counts_reason})"
+    if r.front_not_shown:  # amendment 165, 165.6, item 2
+        older = " (it may be older than the run's last invocation)" if r.front_counts_reason.startswith(
+            lr.NO_DELIVERY
+        ) else ""
+        text += f"; {lr.FRONT_FILE} stands in the folder and is not shown{older}"
+    disposition = (r.front_counts or {}).get("not_delivered_by_disposition")
+    if isinstance(disposition, Mapping) and disposition:
+        text += "; not delivered, by F1's disposition: " + ", ".join(f"{k} {v}" for k, v in disposition.items())
+    return text
+
+
 def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
     lines = [f"# {title}", ""]
     stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -368,15 +459,27 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
         lines += [
             f"## Case `{case}`",
             "",
-            "| run folder | commit | arm | seed | budget | level | verified front | outcome | agents that acted from the model |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "| run folder | commit | arm | seed | budget | level | epsilon-front (delivered) | outside eps (objective / "
+            "any) | plain Pareto | distinct designs | solved again / not delivered | outcome | agents that acted from "
+            "the model | A4 not from the model at other crashes |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in mine:
             lines.append(
                 "| " + " | ".join(
-                    _cell(x) for x in (r.folder, r.commit, r.arm, r.seed, r.budget, r.level, r.front, r.outcome, r.agents or "-")
+                    _cell(x)
+                    for x in (
+                        r.folder, r.commit, r.arm, r.seed, r.budget, r.level, r.front, *_count_cells(r), r.outcome,
+                        r.agents or "-", r.a4_not_from_model_other_crashes or "-",
+                    )
                 ) + " |"
             )
+        lines += [
+            "",
+            "Front counts (`STRUCTURE.md`, 4.10): "
+            + "; ".join(f"{_cell(r.folder)}: {_cell(_count_source(r))}" for r in mine)
+            + ".",
+        ]
         agent_rows = [r for r in mine if r.agents_on]
         if agent_rows:
             lines += [
@@ -398,6 +501,37 @@ def markdown(rows: Sequence[IndexRow], *, title: str = "Results index") -> str:
     lines += [
         "Levels: RULES.md section 2.1. `*`: the search levels only (a launcher run from an "
         "accepted base has no evidence of L0 to L2). `-`: a comparison arm, which has no phases.",
+        "",
+        "Front (amendment 157; `STRUCTURE.md`, 4.10): the delivered front is an epsilon-front, not an exact "
+        "Pareto set. `epsilon-front (delivered)`: the points of `pareto_front.json` that the run vouches for; "
+        "where the summary shows that F1 delivered nothing in its last invocation (then that file may be older "
+        "than that invocation), or is in no known form, such a file is not shown, and the line under the table "
+        "says that it stands in the folder and why (amendment 165, 165.6). The cell is 0 where the summary of a "
+        "run of the engine shows that F1 delivered nothing, `-` for a comparison arm, as F1 does not run for it "
+        "(amendment 172, 172.4, item 6 (c)), and `-` where the summary is in no known form, as the number of "
+        "points delivered is then not known (amendment 169, 169.3). `outside eps (objective / "
+        "any)`: the points whose second solve differs from their search values by more than `epsilon` in one of "
+        "the three objectives / in any of the five reported metrics (`within_epsilon` false); `(N unknown)` after the "
+        "second number: N points whose `within_epsilon` is null or missing (no metric was found outside its "
+        "`epsilon`, and a value was missing or invalid, such as a purity outside 0 to 1, or an `epsilon` was "
+        "missing). `plain "
+        "Pareto`: the points with three finite objectives that no other such point plainly dominates. `distinct "
+        "designs`: the different designs among the delivered points. `solved again / not delivered`: the search "
+        "rows of the run's "
+        "base solved a second time, and those of them not delivered. `-`: no count (a run without counts; the "
+        "line under its table says why). The counts are the summary's `front.counts`; they are counted here only "
+        "where `pareto_front.json` exists and there is no `paper_summary.json`, or its count failed, or it comes "
+        "from a build before amendment 157, 157.3; where the summary shows that F1 delivered nothing in its last "
+        "invocation, or is in no known form, there are none (amendment 162, 162.3). The line under each table "
+        "names each run's source and why. The summary's `front_size` (the plain front of the "
+        "search rows on their search values) is another count and is not shown.",
+        "",
+        "Bases and sheets (amendment 140): each run searched the base that its own chain run made, and two "
+        "chain runs from the same inputs gave two different accepted bases (140.1, item 5), so rows of "
+        "different chain runs are searches on different bases; from version 3 of the sheets on, the whole "
+        "case's OpEx prices one feed that version 1 left out (140.2, item 7; 46.5, item 4), so runs on the "
+        "two versions do not share one OpEx. The index shows neither the base nor the version of a row; a "
+        "table that sets such rows side by side says so.",
         "",
     ]
     return "\n".join(lines)

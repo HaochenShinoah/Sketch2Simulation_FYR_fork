@@ -2,7 +2,7 @@
 sprint stream A-S1, step 7, part 3).
 
 ``python -m sketch2sim.optim.record_check <search run folder> [--chain-run DIR]
-[--fork-root FORK]``
+[--fork-root FORK] [--prompt-audit-read N:SHA256]``
 
 reads one launcher run folder and prints one line per item 1 to 8 of the definition of
 done: PASS, FAIL with its reasons under it, or, for item 1 only, TAG PENDING while the
@@ -20,13 +20,15 @@ The other streams' code comes through :class:`Seams` (B-S2's ``summarize``,
 by :func:`default_seams` when the command runs, so that the tests use stand-ins.
 
 The run of record's command (item 1) is fixed by the definition of done, as amendment
-10, item 4, changes it: arm engine, ``--agents on --live-llm --crash-drill-after K``,
+10, item 4, and the amendments after it change it: arm engine, ``--agents on --live-llm
+--try-of-record --crash-drill-after init2`` (the plan's ``crash_drill.given`` reads
+:data:`RECORD_DRILL`; 146.2, item 2, and 150.4, item 3),
 seed 1, the search profile that the run's own workbook gives (no override but the run
 folder, the seed and the profile's fixed flags at their values, :data:`PROFILE_FLAGS`, and
 no other setting whose provenance is the launcher's), a wall deadline of
-:data:`RECORD_DEADLINE_MIN` (amendment 100); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
+:data:`RECORD_DEADLINE_MIN` (amendments 100, 177 and 179); and, for item 7's re-solves of the front, ``--verify-front``. The one setting
 that the launcher sets itself is ``optimizer.sobol_factor`` by its initial design rule
-(:func:`initial_design_factor`, amendment 77): item 1 accepts exactly the rule's value for
+(:func:`initial_design_factor`, amendments 77 and 152): item 1 accepts exactly the rule's value for
 the run's count of searched variables and the workbook's value, and no other. A resume is
 the same command: item 1 compares the launcher's records of every invocation, A4's caps
 and the restart limits included (amendment 84, 84.4, item 5).
@@ -60,11 +62,13 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path, PureWindowsPath
+from fractions import Fraction
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from sketch2sim.optim import paper_log
@@ -72,6 +76,7 @@ from sketch2sim.optim.engine.config import KEEP_DEFAULT
 from sketch2sim.optim.engine.loop import STOP_BUDGET, STOP_COLLAPSE, STOP_PLATEAU
 from sketch2sim.optim.evaluator import SEARCH_ORIGINS
 from sketch2sim.optim.pareto_verification import _MIN_PAIRS as F1_MIN_PAIRS
+from sketch2sim.optim.pareto_verification import UNCLAIMED_RECORD, UNSAVED_RECORD
 from sketch2sim.optim.run_folder import write_json_atomic
 
 __all__ = [
@@ -85,7 +90,9 @@ __all__ = [
     "default_seams",
     "initial_design_factor",
     "initial_design_floor",
+    "initial_design_rows_needed",
     "main",
+    "prompt_audit_read_value",
     "write",
 ]
 
@@ -104,10 +111,29 @@ FREEZE_TAG = "sprint-freeze"
 # the run of record (amendment 6, "The definition of done", item 1)
 RECORD_ARM = "engine"
 RECORD_SEED = 1
-RECORD_DEADLINE_MIN = 730.0
-"""The run of record's wall deadline (Haochen's word of 4 Dec, about 13:28, amendment 100;
-rule 24): three times the search's 243 min, measured on the bench search of 4 Dec with the
-agents' waits at their caps."""
+RECORD_DEADLINE_MIN = 1190.0
+"""The run of record's wall deadline (rule 24; provisional, by Haochen's rule of 177.1, item 2,
+as amendment 179, 179.8, item 5, rules it, in place of the 785 of amendment 177 and the 730 of
+amendment 100): at least three times T = 396.5 min, the search's time up to F1's start, rounded
+up to 5. T is the longer of the two whole-case searches from ced449f, machine B's (354.5 min
+measured), with A2's and A4's own calls taken out and their caps with the waits put in (1260 s
+and 1360 s); the rest stays as measured (A-S1's note, its section "178.6, item 2"). A limit,
+not a plan: a run ends when its work is done. It stands until the stop time's amendment names
+it (179.8, item 7)."""
+RECORD_CARDS: tuple[list[str] | None, ...] = (None, ["a1"])
+"""The launcher record's values of ``cards`` that item 1 accepts in a run of record (the
+readers' l_launch-2; amendment 137, 137.6, item 6, in place of 133.3, item 2): null, A1's cards
+off, and ``["a1"]``, A1's cards on, as the advising session proposes. The two values become final
+with the stop time's amendment, on Haochen's word where the profile's fixed lines change. Item 1
+fails any other value and prints the run's value; the tuple ``same`` keeps a resume on one
+value. An older launcher record without the key reads as null, which is meant."""
+RECORD_DRILL = "init2"
+"""What the launcher's plan records as ``crash_drill.given`` when the command carries
+``--crash-drill-after init2``, the word that the definition of done asks of a run of record
+(amendment 146, 146.2, item 2): the drill's crash falls on the initial design's second row.
+Item 1 fails a plan that was given a number, and one made by a launcher before the word, which
+records no ``given`` (amendment 150, 150.4, item 3). The launcher's own name for the word is
+``run_search.DRILL_INIT2``; a test holds the two equal."""
 OWN_OVERRIDES = ("launcher:--run-folder", "launcher:--seed")
 """The launcher's two overrides of every run; any other means that the search did not run
 with the profile of its own workbook as it stands (but the initial design rule's, below, and
@@ -143,9 +169,44 @@ INIT_RULE_PATH = "optimizer.sobol_factor"
 """The one setting that the rule sets; its provenance on any other is an override."""
 INIT_RULE_BY = "rule"
 """``by`` of a value that the rule gave (the others say why the rule did not act)."""
-INIT_RULE_MARGIN = 3
-"""The pair subjects that the rule keeps above F1's minimum of usable eps pairs, for rows that
-fail and pairs that are lost."""
+INIT_RULE_LOSS = Fraction(1, 2)
+"""The share of the pair subjects (the rows of origin base, screening and init) that the rule
+allows to give no pair: a row that does not converge gives none, and a pair is lost when its
+re-solve does not converge (amendment 152, 152.3, item 1: half). Measured on the separation
+section's searches of 4 and 5 Dec: 18 of 37 rows on machine B (17 ``column_unconverged`` and
+the drill's crash), 9 of 37 on machine C, and 1 of 37 on machine A (a re-solve); 1 of 59 in
+each of machine A's four searches of the whole case. It replaces amendment 77's margin of 3
+pairs above F1's minimum, which counted as if every row converged."""
+INIT_RULE_DRILL_ROWS = 1
+"""The rows of the initial design that the crash drill takes by plan, beyond the share above:
+since amendment 146 its crash falls on the design's second row, which gives no pair. The rule
+counts it in every run, as it is a function of the number of searched variables only."""
+
+
+def initial_design_rows_needed(
+    loss: Fraction = INIT_RULE_LOSS, drill_rows: int = INIT_RULE_DRILL_ROWS
+) -> int:
+    """The least count of pair subjects that keeps F1's minimum of usable eps pairs when the
+    share ``loss`` of them, rounded up, gives no pair and the drill takes ``drill_rows`` more:
+    42 at a half with one drill row, 63 at two thirds (amendment 152, 152.3)."""
+    if not isinstance(loss, Fraction) or not 0 <= loss < 1:
+        raise ValueError(
+            f"the initial design rule takes an exact share of at least 0 and below 1, not {loss!r}"
+        )
+    if isinstance(drill_rows, bool) or not isinstance(drill_rows, int) or drill_rows < 0:
+        raise ValueError(
+            f"the initial design rule takes a whole count of drill rows, not {drill_rows!r}"
+        )
+    rows = F1_MIN_PAIRS + drill_rows
+    while rows - math.ceil(rows * loss) - drill_rows < F1_MIN_PAIRS:
+        rows += 1
+    return rows
+
+
+INIT_RULE_PAIRS_NEEDED = initial_design_rows_needed()
+"""The pair subjects that the initial design must guarantee (:func:`initial_design_floor`): 42,
+the launcher record's ``pairs_needed``. A record that holds another count was made with other
+constants of the rule, and item 1 names it so."""
 
 
 def initial_design_floor(searched: int, factor: int) -> int:
@@ -165,17 +226,20 @@ def initial_design_floor(searched: int, factor: int) -> int:
 
 def initial_design_factor(searched: int, start: int) -> int:
     """The launcher's initial design rule: the least ``sobol_factor`` at or above ``start``
-    (the workbook's value) whose design guarantees F1's minimum of usable eps pairs and
-    ``INIT_RULE_MARGIN`` more (:func:`initial_design_floor`). A function of the number of
-    searched variables only, with no case name; ``start`` stands wherever it already gives the
-    pairs (at ``start`` 2: from 8 searched variables up; at ``start`` 1: from 15 up)."""
+    (the workbook's value) whose design guarantees :data:`INIT_RULE_PAIRS_NEEDED` pair subjects
+    (:func:`initial_design_floor`), so that F1's minimum of usable eps pairs remains when the
+    share :data:`INIT_RULE_LOSS` of them gives no pair and the drill takes
+    :data:`INIT_RULE_DRILL_ROWS` more (amendment 152). A function of the number of searched
+    variables only, with no case name; ``start`` stands wherever it already gives the pairs (at
+    ``start`` 2: from 27 searched variables up; at ``start`` 1: from 34 up). For one searched
+    variable the rule gives 20, the workbooks' maximum."""
     for name, value in (("searched", searched), ("start", start)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise ValueError(
                 f"the initial design rule takes a whole {name} of at least 1, not {value!r}"
             )
     factor = start
-    while initial_design_floor(searched, factor) < F1_MIN_PAIRS + INIT_RULE_MARGIN:
+    while initial_design_floor(searched, factor) < INIT_RULE_PAIRS_NEEDED:
         factor += 1
     return factor
 
@@ -211,6 +275,15 @@ OUTLET_ENTRIES = "outlet_entries"
 """``run_search.OUTLET_ENTRIES_KEY``."""
 OUTLET_PREFIX = "outlet_"
 """``variables.OUTLET_PREFIX``: the id of an outlet's entry begins with it."""
+SHEET_ENTRIES = "sheet_entries"
+"""``run_search.SHEET_ENTRIES_KEY``: under it :data:`A1_OUTCOME` holds the entries that the
+launcher added to A1's answer from the user sheet's limits, one per bed, after the outlet
+entries (amendment 119, 119.5)."""
+SHEET_PREFIX = "sheet_limit_"
+"""``run_search.SHEET_PREFIX``: the id of an entry of the sheet's limits begins with it."""
+SHEET_LIMITS = "sheet_limits"
+"""``run_search.SHEET_LIMITS_KEY``: the launcher record's limits of the user sheet, applied
+and not applied (amendment 121 names the key until ``STRUCTURE.md`` is amended)."""
 AGENT_SUMMARY = "summary.json"
 A3_FILE = "a3_tradeoff.json"
 FRONT_FILE = "pareto_front.json"
@@ -245,6 +318,9 @@ class Seams:
     summarize: Callable[[Path], Mapping[str, Any]]
     configured_model: Callable[[], str]
     pins: Mapping[str, Mapping[str, Any]]
+    # the row ids of the table that A1 reads, as the build ships it (amendment 134, 134.4,
+    # item 1); it may raise, and then item 8's note line gives no figure
+    a1_table_ids: Callable[[], frozenset[str]]
     events_file: str = "a4_events.jsonl"
 
 
@@ -268,8 +344,22 @@ def default_seams() -> Seams:
             }
             for agent, entry in _harness.AGENT_PIN.items()
         },
+        a1_table_ids=shipped_a1_table_ids,
         events_file=a4_correction.EVENTS_FILE,
     )
+
+
+def shipped_a1_table_ids() -> frozenset[str]:
+    """The row ids of the table that A1 reads, as the build ships it: B-S2's
+    ``a1_variables.load_handbook`` on its ``HANDBOOK_CSV`` (amendment 134, 134.4, item 1). The
+    rows are cards too, with the same ids, and A1's base prompt shows them by id. Raises where
+    the table cannot be read: the module or the file absent, or the file refused."""
+    from sketch2sim.optim.agents import a1_variables
+
+    path = Path(a1_variables.HANDBOOK_CSV)
+    if not path.is_file():
+        raise FileNotFoundError(f"no {path.name} on this tree")
+    return frozenset(row.row_id for row in a1_variables.load_handbook(path))
 
 
 def git_runner(root: Path) -> Callable[[Sequence[str]], tuple[int, str]]:
@@ -287,6 +377,26 @@ def git_runner(root: Path) -> Callable[[Sequence[str]], tuple[int, str]]:
         return done.returncode, done.stdout
 
     return run
+
+
+def git_bytes_runner(root: Path) -> Callable[[Sequence[str]], tuple[int, bytes]]:
+    """git with its output as bytes, never decoded: the stored form of a file at a commit,
+    which a decoding could change (amendment 136, 136.1, item 5)."""
+
+    def run(args: Sequence[str]) -> tuple[int, bytes]:
+        try:
+            done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as error:
+            return 127, str(error).encode("utf-8", "replace")
+        return done.returncode, done.stdout
+
+    return run
+
+
+def _no_git_bytes(args: Sequence[str]) -> tuple[int, bytes]:
+    """The stand-in where no bytes-capable git was given: every read fails, and so does each
+    link that needs an input of a chain run of kind development."""
+    return 127, b"no git for bytes was given"
 
 
 # -- reading the folder ---------------------------------------------------------------------
@@ -412,22 +522,28 @@ class Folder:
         return self.cached("events", lambda: _lines(self.search / self.events_file))
 
     def crash_decision(self) -> tuple[Mapping[str, Any] | None, str]:
-        """A4's decision at the crash trigger of the drill: the trigger of kind ``crash``
-        whose rows hold the drill's next eval id, and its decision line."""
+        """A4's decision at the crash trigger of the drill: the one trigger of kind ``crash``
+        whose ``at_eval_id`` is the drill line's ``before_eval_id``, and its decision line. The
+        trigger is found by its row, as A-S3's ``check_a4`` finds it, since the window of a later
+        crash's trigger can hold the drill's row too (amendment 147, 147.3, item 2)."""
         drills = [e for e in self.events if e.get("event") == "crash_drill"]
         if len(drills) != 1:
             return None, f"{len(drills)} crash_drill lines, not one"
         row = drills[0].get("before_eval_id")
-        triggers = [
-            e
+        if isinstance(row, bool) or not isinstance(row, int):  # True would match row 1
+            return None, f"the crash_drill line's before_eval_id is {row!r}, not a whole number"
+        triggers = {
+            e.get("trigger_id")
             for e in self.events
             if e.get("event") == "trigger"
             and e.get("kind") == "crash"
-            and (row in (e.get("eval_ids") or []) or e.get("at_eval_id") == row)
-        ]
+            and e.get("at_eval_id") == row
+        }
         if not triggers:
-            return None, f"no crash trigger holds the drill's row {row}"
-        tid = triggers[0].get("trigger_id")
+            return None, f"no crash trigger at the drill's row {row}"
+        if len(triggers) != 1:
+            return None, f"{len(triggers)} crash triggers at the drill's row {row}, not one"
+        [tid] = triggers
         decisions = [
             e for e in self.events if e.get("event") == "decision" and e.get("trigger_id") == tid
         ]
@@ -457,6 +573,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "seed": RECORD_SEED,
         "agents": True,
         "live_llm": True,
+        "try_of_record": True,  # TIMELINE.md, section 6, point 4 (150.4, item 3)
         "deadline_min": RECORD_DEADLINE_MIN,
         "code_dirty": False,
     }
@@ -464,9 +581,16 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         for key, value in want.items():
             if record.get(key) != value:
                 problems.append(f"invocation {n}: {key} is {record.get(key)!r}, not {value!r}")
+        if record.get("cards") not in RECORD_CARDS:  # the readers' l_launch-2 (137.6, item 6)
+            problems.append(f"invocation {n}: cards is {record.get('cards')!r}, not one of {list(RECORD_CARDS)!r}")
         drill = record.get("crash_drill")
         if not (isinstance(drill, Mapping) and isinstance(drill.get("after_rows"), int)):
             problems.append(f"invocation {n}: no --crash-drill-after")
+        elif drill.get("given") != RECORD_DRILL:  # 146.2, item 2 (150.4, item 3)
+            problems.append(
+                f"invocation {n}: crash_drill.given is {drill.get('given')!r}, not "
+                f"{RECORD_DRILL!r}: the command did not carry --crash-drill-after {RECORD_DRILL}"
+            )
         extra = [
             _override_shown(o)
             for o in record.get("overrides") or []
@@ -478,8 +602,9 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         if extra:
             problems.append(f"invocation {n}: overrides beyond the run folder and the seed: {extra}")
     problems.extend(_initial_design_problems(f))
-    # a resume is the same command: the launcher's records as given, A4's caps and the restart
-    # limits included, where None (the code's own default) differs from a value given
+    # a resume is the same command: the launcher's records as given, A4's caps, the restart
+    # limits and the handbook's switch included, where None (the code's own default, or no
+    # switch) differs from a value given
     # (amendment 84, 84.4, item 5: a resume with A4's call cap lowered silences A4, as its
     # observer rebuilds the calls made from a4_events.jsonl)
     same = (
@@ -487,9 +612,12 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         "verify_front", "plain_base_sha256", "base_sha256", "workbook_sha256", "code_commit",
         "overrides", "crash_drill",
         "restart_limit", "restart_wait_step_s", "a4_max_calls", "a4_wall_cap_s",
+        "cards",  # briefs/HANDBOOK_RAG_2026-12-04.md, section 4, item 2
     )
     for n, record in enumerate(f.launchers[1:], 2):
         differ = [k for k in same if record.get(k) != f.launchers[0].get(k)]
+        if _sheet_sha256(record) != _sheet_sha256(f.launchers[0]):  # 119.5, point 6
+            differ.append("sheet_limits.sha256")
         if differ:
             problems.append(f"invocation {n} is not the same command: {', '.join(differ)} differ")
     for where, provenance in _launcher_settings(_json(f.run / "settings_resolved.json")):
@@ -518,6 +646,7 @@ def _item1(f: Folder, seams: Seams, git: Callable[[Sequence[str]], tuple[int, st
         problems.append(f"the last invocation ended {last.get('ended')!r}, not done")
     if f.summary.get("exit") != 0:
         problems.append(f"paper_summary.json: exit {f.summary.get('exit')!r}, not 0")
+    notes.append(f"the handbook switch of this run: cards {(f.launchers[0].get('cards') if f.launchers else None)!r} (133.3, item 2)")
     if problems:
         return FAIL, problems
     return (PENDING if pending else PASS), notes
@@ -556,8 +685,9 @@ def _initial_design_problems(f: Folder) -> list[str]:
             continue
         wants.add((start, want))
         # the record's own count of pairs too, so that a run made with other constants of the
-        # rule (F1's minimum, the margin, KEEP_DEFAULT) is named as such
-        needed, floor = F1_MIN_PAIRS + INIT_RULE_MARGIN, initial_design_floor(searched, want)
+        # rule (F1's minimum, the share without a pair, the drill's rows, KEEP_DEFAULT; the
+        # margin of 3 before amendment 152) is named as such
+        needed, floor = INIT_RULE_PAIRS_NEEDED, initial_design_floor(searched, want)
         held = tuple(design.get(k) for k in ("searched", "value", "by", "pairs_needed", "pairs_floor"))
         if held != (searched, want, INIT_RULE_BY, needed, floor):
             problems.append(
@@ -668,7 +798,13 @@ def _item2(f: Folder, seams: Seams, git: Any) -> Result:
     if pin.get("format") != PIN_FORMAT or not isinstance(pin.get("agents"), Mapping):
         return FAIL, [f"{PIN_FILE}: not a pin file of format {PIN_FORMAT}"]
     entries = pin["agents"]
-    model = seams.configured_model()
+    try:  # the readers' l_launch-5 (137.6, item 4): a line, never a traceback
+        model = seams.configured_model()
+    except Exception as error:  # noqa: BLE001
+        return FAIL, [
+            f"the configured model cannot be read ({type(error).__name__}: {error}): run record_check in the "
+            "run line's own shell (135.3, item 2 (b))"
+        ]
     for agent in AGENTS:
         entry = entries.get(agent)
         if not isinstance(entry, Mapping):
@@ -737,11 +873,29 @@ def _outlet_entries(f: Folder, problems: list[str]) -> list[Any]:
     return added
 
 
+def _sheet_entries(f: Folder, problems: list[str]) -> list[Any]:
+    """The entries that the launcher added to A1's answer from the user sheet's limits
+    (:data:`SHEET_ENTRIES` of :data:`A1_OUTCOME`; none where no sheet was given), each an
+    object whose id begins with :data:`SHEET_PREFIX`."""
+    outcome = _json_or(f.agents / A1_OUTCOME, {})
+    added = outcome.get(SHEET_ENTRIES) if isinstance(outcome, Mapping) else None
+    if added is None:
+        return []
+    wrong = not isinstance(added, list) or not all(
+        isinstance(e, Mapping) and str(e.get("id", "")).startswith(SHEET_PREFIX) for e in added
+    )
+    if wrong:
+        problems.append(f"{A1_OUTCOME}: {SHEET_ENTRIES} is not a list of the sheet's entries")
+        return []
+    return added
+
+
 def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     problems: list[str] = []
     path = f.run / "variables.json"
     data = _json(path)
     added = _outlet_entries(f, problems)
+    sheet = _sheet_entries(f, problems)
     a1 = f.records_of("A1")
     if len(a1) != 1:
         problems.append(f"{len(a1)} A1 records, not one: A1 is called once per folder")
@@ -749,15 +903,20 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
         if a1[0].get("source") != "llm":
             problems.append(f"the A1 record's source is {a1[0].get('source')!r}, not llm")
         # A1's answer, with the launcher's outlet entries at the end of its constraints
-        # (open point 16): exactly those, and nothing else, beyond A1's answer
+        # (open point 16) and after them the entries of the user sheet's limits (119.5):
+        # exactly those, and nothing else, beyond A1's answer
         expected = a1[0].get("value")
-        if added and isinstance(expected, Mapping):
+        if (added or sheet) and isinstance(expected, Mapping):
             held = expected.get("constraints")
-            expected = {**expected, "constraints": [*(held if isinstance(held, list) else []), *added]}
+            expected = {
+                **expected,
+                "constraints": [*(held if isinstance(held, list) else []), *added, *sheet],
+            }
         if expected != data:
             problems.append(
                 "variables.json is not the output of the A1 record"
                 + (f" with the {len(added)} outlet entries of {A1_OUTCOME}" if added else "")
+                + (f" and the {len(sheet)} entries of the user sheet's limits" if sheet else "")
             )
     # the file's outlet entries are those that every launcher's outlet_check judged against
     # the outlets that D0 added and B3's tau, each with its tau (A-S1's review of 4 Dec, point 3)
@@ -816,6 +975,11 @@ def _item3(f: Folder, seams: Seams, git: Any) -> Result:
     passed = [f"{len(held)} held variables still held"]
     if added:
         passed.append(f"{len(added)} outlet entries added by the launcher: {[e.get('id') for e in added]}")
+    if sheet:
+        passed.append(
+            f"{len(sheet)} entries of the user sheet's limits added by the launcher: "
+            f"{[e.get('id') for e in sheet]}"
+        )
     return (FAIL, problems) if problems else (PASS, passed)
 
 
@@ -926,7 +1090,85 @@ def _item7(f: Folder, seams: Seams, git: Any) -> Result:
         )
     always.append(_backbone_line(record))  # the ruling of 3 Dec, 02:51: information only
     always.append(_use_line(f.summary))  # R41: information, never a problem
+    always += _sheet_lines(f.launchers)  # 119.5, point 6: information, never a problem
+    always += _set_aside_lines(f.search)  # 113.3, point (a): information, never a problem
+    always += _unsaved_lines(f.search)  # 180.5, item 1 (b): information, no problem
     return (FAIL, problems + always) if problems else (PASS, notes + always)
+
+
+def _set_aside_lines(search: Path) -> list[str]:
+    """F1's set-asides (amendment 113, 113.3, point (a)): one line of information for each
+    line of ``verified_unclaimed.jsonl`` in the search folder, never a problem. A verify case
+    that no ledger row claimed was moved aside, unchanged, before its point was solved again
+    (``pareto_verification._set_aside_unclaimed``); this record and the moved file are its
+    only trace. Nothing when the record does not exist; a line that cannot be read (a stop
+    in the middle of a line) is named as such. A line written by a build before the key
+    ``verifying_run_id`` names the run ``run_id`` (the readers' a1_limits-6)."""
+    path = search / UNCLAIMED_RECORD
+    if not path.is_file():
+        return []
+    head = f"F1 set aside ({UNCLAIMED_RECORD}"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        return [f"{head}): the record could not be read: {error}"]
+    out = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            line = None
+        if not isinstance(line, Mapping):
+            out.append(f"{head} line {number}): not a readable line")
+            continue
+        out.append(
+            f"{head} line {number}): {line.get('event')}, subject {line.get('subject')}, "
+            f"{line.get('case')} to {line.get('moved_to')}"
+            + (f", {line.get('bytes')} bytes" if "bytes" in line else "")
+            + (f", sha256 {line.get('sha256')}" if "sha256" in line else "")
+            + f", verifying run {line.get('verifying_run_id', line.get('run_id'))}, "
+            f"at {line.get('at_utc')}"
+            + (f", error: {line.get('error')}" if "error" in line else "")
+        )
+    return out
+
+
+def _unsaved_lines(search: Path) -> list[str]:
+    """F1's set-asides of a save that wrote no file (amendment 180, 180.5, item 1 (b)): one
+    line of information for each line of ``verified_unsaved.jsonl`` in the search folder,
+    beside :func:`_set_aside_lines`, never a problem. A verify solve converged and E1
+    appended its row, but its case was not written (nothing under its name, or an empty
+    file), and F1 set its subject aside as not verified
+    (``pareto_verification._record_unsaved``); this record is its only trace. Nothing when
+    the record does not exist; a line that cannot be read (a stop in the middle of a line)
+    is named as such."""
+    path = search / UNSAVED_RECORD
+    if not path.is_file():
+        return []
+    head = f"F1 set aside as not verified ({UNSAVED_RECORD}"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as error:
+        return [f"{head}): the record could not be read: {error}"]
+    out = []
+    for number, raw in enumerate(text.splitlines(), 1):
+        if not raw.strip():
+            continue
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            line = None
+        if not isinstance(line, Mapping):
+            out.append(f"{head} line {number}): not a readable line")
+            continue
+        out.append(
+            f"{head} line {number}): {line.get('event')}, subject {line.get('subject')}, "
+            f"verify row {line.get('verify_eval_id')}, {line.get('case')}, "
+            f"verifying run {line.get('verifying_run_id')}, at {line.get('at_utc')}"
+        )
+    return out
 
 
 def _backbone_line(record: Any) -> str:
@@ -1033,7 +1275,165 @@ def _item8(f: Folder, seams: Seams, git: Any) -> Result:
         f"{others.get('fallbacks_by_kind_and_reason')}, errors {others.get('errors_by_kind')}, "
         f"not asked {others.get('not_asked')}, not decided {others.get('not_decided')}"
     ]
+    switched = any(record.get("cards") for record in f.launchers)
+    retrievals = _handbook_note("the search run", f.agents / paper_log.HANDBOOK_LOG, switched)
+    if retrievals is not None:  # beside the fallbacks; never a problem
+        notes.append(retrievals)
+    for line in (
+        _unretrieved_note(f.records),
+        _shown_in_justification_note(f, seams.a1_table_ids),
+    ):
+        if line is not None:  # beside the retrievals; never a problem
+            notes.append(line)
     return (FAIL, problems + notes) if problems else (PASS, notes)
+
+
+def _unretrieved_note(records: Sequence[Mapping[str, Any]]) -> str | None:
+    """Per agent, the calls with cards on whose record holds ``retrievals.seqs`` [] and an
+    ``error_class`` (the readers' e_a1cards-7): a retrieval that failed before the tool wrote a
+    line of its log, so the log's counts miss the call. Information beside the log's counts,
+    never a problem. None where no call record holds ``retrievals`` (no call had cards on)."""
+    on = [r for r in records if isinstance(r.get("retrievals"), Mapping)]
+    if not on:
+        return None
+    failed: dict[str, dict[str, int]] = {}
+    for record in on:
+        retrievals = record["retrievals"]
+        error = retrievals.get("error_class")
+        if retrievals.get("seqs") == [] and isinstance(error, str) and error:
+            by = failed.setdefault(str(record.get("agent")), {})
+            by[error] = by.get(error, 0) + 1
+    head = (
+        "calls with cards on whose record holds no retrieval (retrievals.seqs [] and an "
+        "error_class)"
+    )
+    if not failed:
+        return f"{head}: none of {len(on)}"
+    parts = [
+        f"{agent} {sum(by.values())} (" + ", ".join(f"{e} {n}" for e, n in by.items()) + ")"
+        for agent, by in failed.items()
+    ]
+    return f"{head}: {'; '.join(parts)}; {len(on)} call(s) with cards on in all"
+
+
+def _shown_in_justification_note(
+    f: Folder, table_ids: Callable[[], frozenset[str]]
+) -> str | None:
+    """The card ids shown to A1 (``retrievals.ids`` of its call records) that a variable's
+    ``justification`` in ``variables.json`` names (the readers' e_a1cards-4), counted as B-S2's
+    ``in_justification`` of ``live_check`` counts them (amendment 134, 134.4, item 1): whole
+    ids (the judge's j_launch-5), with the ids of the table's rows left out (``table_ids``, the
+    rows of the table that the build ships: they are cards too, with the same ids, and A1's
+    base prompt shows them by id). Where the table cannot be read, the line says so and gives
+    no figure. A1's card lines keep card ids out of the justification, and no answer is refused
+    because of cards, so this is a count, never a problem. None where no call of A1 had its
+    cards on."""
+    a1_on = [r for r in f.records_of("A1") if isinstance(r.get("retrievals"), Mapping)]
+    if not a1_on:
+        return None
+    head = "card ids shown to A1 that a justification of variables.json names"
+    try:
+        rows = frozenset(table_ids())
+    except Exception as error:  # noqa: BLE001 - a note line, never a problem
+        return (
+            f"{head}: no figure, as the table of A1's rows cannot be read "
+            f"({type(error).__name__}: {error}; 134.4, item 1)"
+        )
+    shown = list(
+        dict.fromkeys(
+            i
+            for r in a1_on
+            for i in (r["retrievals"].get("ids") or [])
+            if isinstance(i, str) and i
+        )
+    )
+    counted = [i for i in shown if i not in rows]
+    data = _json_or(f.run / "variables.json", {})
+    variables = data.get("variables") if isinstance(data, Mapping) else None
+    texts = [
+        v["justification"]
+        for v in (variables if isinstance(variables, list) else [])
+        if isinstance(v, Mapping) and isinstance(v.get("justification"), str)
+    ]
+    found = [i for i in counted if any(names_whole_id(text, i) for text in texts)]
+    return (
+        f"{head}: {len(found)} of {len(counted)}"
+        + (f" ({', '.join(found)})" if found else "")
+        + f"; the table's rows left out: {len(shown) - len(counted)} of the {len(shown)} shown"
+    )
+
+
+def names_whole_id(text: str, card_id: str) -> bool:
+    """Whether ``text`` names ``card_id`` as a whole id: neither a word character nor a hyphen
+    on either side, as ``live_check.in_justification`` matches (amendment 134, 134.4, item 1;
+    the judge's j_launch-5). So MU-S1 is not named inside MU-S10, MU-S1-b or XMU-S1, and TW-19
+    is not named inside TW-192."""
+    return re.search(rf"(?<![\w-]){re.escape(card_id)}(?![\w-])", text) is not None
+
+
+def _handbook_note(which: str, log: Path, switched: bool) -> str | None:
+    """The note line of the handbook's retrievals in one run folder, per agent and by mode
+    (``briefs/HANDBOOK_RAG_2026-12-04.md``, section 3, item 8; :func:`paper_log.handbook_counts`):
+    information printed beside the fallbacks. An ``exact_only`` retrieval never fails an item
+    or the chain's record line. None, so that the output is today's, where the run gave no
+    switch and holds no log."""
+    counts = paper_log.handbook_counts(log)
+    if not counts["present"] and not switched:
+        return None
+    where = f"handbook retrievals of {which} ({AGENTS_DIR}/{paper_log.HANDBOOK_LOG})"
+    if not counts["present"]:
+        return f"{where}: none, no log"
+    if "error" in counts:
+        return f"{where}: not readable ({counts['error']})"
+    parts = [
+        f"{agent} {sum(modes.values())} (" + ", ".join(f"{m} {n}" for m, n in modes.items()) + ")"
+        for agent, modes in counts["by_agent"].items()
+    ]
+    text = f"{where}: {'; '.join(parts) if parts else 'none'}"
+    if counts["unreadable"]:
+        text += f"; {counts['unreadable']} line(s) not readable"
+    return text
+
+
+def _sheet_sha256(record: Mapping[str, Any]) -> Any:
+    """The SHA-256 of the user sheet that an invocation was given (the launcher record's
+    :data:`SHEET_LIMITS`; None where none was given): a resume with another sheet, or with
+    none, is not the same command (119.5, point 6)."""
+    sheet = record.get(SHEET_LIMITS)
+    return sheet.get("sha256") if isinstance(sheet, Mapping) else None
+
+
+def _sheet_lines(launchers: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The user sheet's limits as the last invocation's launcher recorded them, those not
+    applied with why (119.5, point 6): one line, information printed whether item 7 passes
+    or fails, never a problem. Where the last launcher record holds the key with null (no sheet
+    given to the search), one line says so, as a bench base cannot tell whether its case's
+    sheet gives a limit (the judge's j_launch-4; 121.2, item 5; 133.4, item 4 (a)). No line
+    for a launcher record from before the key."""
+    last = launchers[-1] if launchers else {}
+    record = last.get(SHEET_LIMITS) if isinstance(last, Mapping) else None
+    if record is None and isinstance(last, Mapping) and SHEET_LIMITS in last:
+        return [
+            "the user sheet: none given to the search (where the plain base holds no "
+            "handover.json, this check cannot tell whether the case's sheet gives a limit; "
+            "121.2, item 5)"
+        ]
+    if not isinstance(record, Mapping):
+        return []
+    applied = [
+        f"{a.get('limit')} at {len(a.get('beds') or {})} bed outlet(s)"
+        for a in record.get("applied") or ()
+        if isinstance(a, Mapping)
+    ]
+    missing = [
+        f"{n.get('limit') or 'the sheet'} ({n.get('why')})"
+        for n in record.get("not_applied") or ()
+        if isinstance(n, Mapping)
+    ]
+    return [
+        f"the user sheet's limits (SHA-256 {record.get('sha256')}): applied "
+        f"{', '.join(applied) or 'none'}; not applied: {'; '.join(missing) or 'none'}"
+    ]
 
 
 ITEMS: tuple[tuple[int, Callable[..., Result]], ...] = (
@@ -1248,6 +1648,16 @@ class ChainRun:
     def commit(self) -> str:
         return str(self.command.get("commit") or "")
 
+    def code_folder(self) -> str | None:
+        """The chain's code folder: the parent of the folder of the package file that
+        ``run_case_command.json`` records (:data:`CODE_PACKAGE_KEY`, ``.../sketch2sim/
+        __init__.py``); None where it records none, or another file."""
+        value = self.command.get(CODE_PACKAGE_KEY)
+        parts = _parts(value) if isinstance(value, str) else []
+        if len(parts) < 3 or [p.casefold() for p in parts[-2:]] != ["sketch2sim", "__init__.py"]:
+            return None
+        return str(PureWindowsPath(value).parent.parent)
+
 
 def _link(number: Any, name: str, problems: Sequence[str], notes: Sequence[str] = ()) -> dict[str, Any]:
     return {
@@ -1263,6 +1673,153 @@ def _git_text(git: Callable[[Sequence[str]], tuple[int, str]], commit: str, path
         return None
     code, text = git(["show", f"{commit}:{path}"])
     return text if code == 0 else None
+
+
+# -- the chain's recorded inputs, read from git at the chain's commit (amendment 136, 136.1,
+# item 5) ----------------------------------------------------------------------------------
+
+CODE_PACKAGE_KEY = "sketch2sim_file"
+"""``run_case_command.json``'s key for the package file that the chain ran
+(``sketch2sim.__file__``): the parent of its folder is the chain's code folder."""
+STORED_FORM = "the stored form"
+"""The one form of an input read from git that counts (amendment 137, 137.6, item 7): its bytes
+as git stores them at the chain's commit."""
+AS_IT_IS = "the file as it is"
+NOT_A_FILE = "is not a file on this machine: not hashed (135.3, item 3)"
+"""The words for a recorded path with no file on this machine (the readers' l_launch-6; 137.6,
+item 5), in place of the words of a hash difference."""
+
+
+@dataclass(frozen=True)
+class InputBytes:
+    """The bytes of one recorded input of the chain run and where they came from: ``sha256`` is
+    the SHA-256 of ``data`` in ``form`` (the stored form, read from git, or the file as it is);
+    ``shown`` names the bytes in a line (the commit and the path in git, or the file's path);
+    ``local`` is the file at the recorded path, where the bytes are read from a file;
+    ``problem`` says why there are no bytes, and then the link that needs them fails."""
+
+    where: str
+    file_name: str
+    shown: str = ""
+    form: str = STORED_FORM
+    sha256: str | None = None
+    data: bytes | None = None
+    local: Path | None = None
+    problem: str | None = None
+
+
+class ChainInputs:
+    """The recorded inputs of a chain run, each read once (amendment 136, 136.1, item 5, as
+    amendment 137, 137.6, item 7, changes it). For a chain run of kind development, each input
+    is read from git at the chain's commit, at its path inside the chain's code folder, as bytes
+    and never through a text decoding, and never from the recorded absolute path: the line of
+    each link says the commit and the path, and an input outside that folder, a commit that the
+    local repository does not hold or a path that the commit does not hold is a problem, with
+    no other file hashed in its place. Only the stored form counts, for every input: where a
+    recorded SHA-256 differs from it, the line says so and the link fails with its problem
+    line. A chain run of any other kind (a test's) keeps the recorded paths, as its inputs are
+    no files of the repository; a path with no file there is a problem (l_launch-6)."""
+
+    def __init__(
+        self,
+        chain: ChainRun,
+        git: Callable[[Sequence[str]], tuple[int, str]],
+        git_bytes: Callable[[Sequence[str]], tuple[int, bytes]] | None = None,
+    ) -> None:
+        self.chain, self.git = chain, git
+        self.git_bytes = git_bytes or _no_git_bytes
+        self._read: dict[str, InputBytes | None] = {}
+
+    def get(self, name: str) -> InputBytes | None:
+        """The input's bytes; None where ``run_case_command.json`` records no such input."""
+        if name not in self._read:
+            entry = (self.chain.command.get("inputs") or {}).get(name)
+            path = entry.get("path") if isinstance(entry, Mapping) else None
+            if not isinstance(path, str) or not path.strip():
+                self._read[name] = None
+            elif self.chain.command.get("kind") == "development":
+                self._read[name] = self._from_git(path)
+            else:
+                self._read[name] = _from_path(path)
+        return self._read[name]
+
+    def held(self, name: str, wanted: Collection[Any]) -> tuple[str | None, list[str], list[str]]:
+        """The input's SHA-256 to hold against the record (None without bytes), the line that
+        says where its bytes came from and whether they match one of ``wanted``, and the
+        problem lines."""
+        got = self.get(name)
+        if got is None:
+            return None, [], []
+        if got.problem is not None:
+            return None, [], [f"{name}: {got.problem}"]
+        matched = "matches" if got.sha256 in wanted else "does not match"
+        return got.sha256, [f"{name}: {got.where}; {got.form} {matched}"], []
+
+    def _from_git(self, path: str) -> InputBytes:
+        chain, name = self.chain, _file_name(path)
+        commit, folder = chain.commit, chain.code_folder()
+        nothing = "nothing is read in its place (136.1, item 5)"
+        if not commit:
+            return InputBytes(path, name, problem=f"run_case_command.json records no commit: {nothing}")
+        if folder is None:
+            return InputBytes(
+                path,
+                name,
+                problem=f"run_case_command.json records no {CODE_PACKAGE_KEY} (.../sketch2sim/__init__.py), "
+                f"so the chain's code folder is not known: {nothing}",
+            )
+        rel = _inside(path, folder)
+        if rel is None:
+            return InputBytes(path, name, problem=f"{path} lies outside the chain's code folder {folder}: {nothing}")
+        where = f"read from git at {commit[:12]}:{rel}"
+        if self.git(["cat-file", "-e", f"{commit}^{{commit}}"])[0] != 0:
+            return InputBytes(where, name, problem=f"the local repository does not hold the chain's commit {commit}: {nothing}")
+        code, kind = self.git(["cat-file", "-t", f"{commit}:{rel}"])
+        if code != 0 or kind.strip() != "blob":
+            return InputBytes(where, name, problem=f"the chain's commit {commit[:12]} holds no file {rel}: {nothing}")
+        code, data = self.git_bytes(["cat-file", "blob", f"{commit}:{rel}"])
+        if code != 0 or not isinstance(data, bytes):
+            return InputBytes(where, name, problem=f"git gave no bytes of {rel} at {commit[:12]} (exit {code})")
+        return InputBytes(where, name, f"{commit[:12]}:{rel}", STORED_FORM, hashlib.sha256(data).hexdigest(), data)
+
+
+def _from_path(path: str) -> InputBytes:
+    """The bytes at the recorded path (a chain run of kind test, or of a kind that the record
+    line refuses): the file as it is. A path with no file on this machine is a problem in the
+    readers' words (l_launch-6), never the words of a hash difference."""
+    file = Path(path)
+    where = f"the file at the recorded path {path}"
+    if not file.is_file():
+        return InputBytes(where, file.name, path, AS_IT_IS, local=file, problem=f"{path} {NOT_A_FILE}")
+    data = file.read_bytes()
+    return InputBytes(where, file.name, path, AS_IT_IS, hashlib.sha256(data).hexdigest(), data, file)
+
+
+def _parts(path: str) -> list[str]:
+    return [part for part in path.replace("\\", "/").split("/") if part not in ("", ".")]
+
+
+def _absolute(path: str) -> bool:
+    return PureWindowsPath(path).is_absolute() or PurePosixPath(path.replace("\\", "/")).is_absolute()
+
+
+def _inside(path: str, folder: str) -> str | None:
+    """The part of ``path`` below ``folder``, with forward slashes and the case as recorded
+    (git's paths keep their case); None where ``path`` does not lie inside ``folder``. Both
+    are compared as Windows paths: absolute, either slash, the case of each part ignored."""
+    if not (_absolute(path) and _absolute(folder)):
+        return None
+    inner, outer = _parts(path), _parts(folder)
+    if not outer or len(inner) <= len(outer) or ".." in inner:
+        return None
+    if [p.casefold() for p in inner[: len(outer)]] != [p.casefold() for p in outer]:
+        return None
+    return "/".join(inner[len(outer) :])
+
+
+def _file_name(path: str) -> str:
+    parts = _parts(path)
+    return parts[-1] if parts else path
 
 
 # -- the fold of a drawn reflux return, worked out again (amendment 20, 20.2.2, point 10) ----
@@ -1288,6 +1845,28 @@ ATTEMPT = "_attempt"
 PROMPT_AUDIT = "prompt_audit.txt"
 """The chain run's prompt audit (C-R's ``tools/sprint/run_case.py``); its result line is
 its last line that begins with ``result: `` (amendment 21A, 21A.6, R12 (b))."""
+PROMPT_AUDIT_READ = "prompt_audit_read"
+"""The key of the link ``prompt audit`` in ``record_check.json`` when the command names the
+amendment that has read the hit lines of the chain run's prompt audit
+(``--prompt-audit-read``; amendment 155, 155.2, item 2 (d)): ``amendment``, a whole number,
+and ``sha256``, the 64 hex digits of the file that it read. Without the flag the key is
+absent, never null."""
+
+
+def prompt_audit_read_value(text: str) -> tuple[int, str]:
+    """The value of ``--prompt-audit-read`` (155.2, item 2 (a)): a whole amendment number, a
+    colon and the 64 hex digits of the SHA-256 of the ``prompt_audit.txt`` that the
+    amendment read, upper case read as lower case. Anything else is refused with
+    ``argparse.ArgumentTypeError``, which the parser turns into a usage error (exit 2)."""
+    match = re.fullmatch(r"([1-9][0-9]*):([0-9A-Fa-f]{64})", text)
+    if match is None:
+        raise argparse.ArgumentTypeError(
+            "takes N:SHA256, a whole amendment number, a colon and the 64 hex digits of the "
+            f"SHA-256 of the prompt_audit.txt that it read, not {text!r}"
+        )
+    return int(match.group(1)), match.group(2).lower()
+
+
 GATE_FILES = ("gate_inputs.json", "gate_record.json")
 """The checker's gate files, which ``base/`` holds as byte copies of the accept folder's
 (``ACCEPTANCE.md``, line 59; amendment 21A, 21A.6, R7 (3))."""
@@ -1540,12 +2119,21 @@ def fold_problems(chain: ChainRun, fold: Mapping[str, Any], run_id: str) -> list
     return problems
 
 
-def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tuple[int, str]]) -> list[dict[str, Any]]:
+def chain_links(
+    f: "Folder",
+    chain: ChainRun,
+    git: Callable[[Sequence[str]], tuple[int, str]],
+    git_bytes: Callable[[Sequence[str]], tuple[int, bytes]] | None = None,
+    prompt_audit_read: tuple[int, str] | None = None,
+) -> list[dict[str, Any]]:
     """The lines of STRUCTURE.md 3.3, points 2 to 5: one per link, then the run ids, the
-    record of the inputs, the chain run as a run of record and the two audits."""
+    record of the inputs, the chain run as a run of record and the two audits. The chain's
+    recorded inputs are read as :class:`ChainInputs` reads them (136.1, item 5).
+    ``prompt_audit_read`` is ``--prompt-audit-read``'s amendment and SHA-256 (155.2, item 2)."""
     from sketch2sim.optim import plain_base as pb
     from sketch2sim.optim.completion_run import read_block
 
+    inputs = ChainInputs(chain, git, git_bytes)
     out: list[dict[str, Any]] = []
     launcher = f.launchers[-1] if f.launchers else {}
     handover, acceptance, index = chain.handover, chain.acceptance, chain.index
@@ -1588,30 +2176,48 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
             problems.append(f"base/{name} is not a byte copy of accept/<run_id>/{name}")
     out.append(_link(7, "the accepted case is the base, made by the chain", problems))
 
-    # link 1: the drawing (point 3)
+    # link 1: the drawing (point 3); its line says where its bytes came from (136.1, item 5)
     problems = []
     image = (index.get("image") or {}).get("sha256")
     if not image or f"sha256 {image}" not in chain.freeze:
         problems.append("freeze_check.txt names another drawing than plain_base.json")
     if (chain.fork_input.get("image") or {}).get("sha256") != image:
         problems.append("fork/fork_input.json names another drawing than plain_base.json")
-    if _sha(chain.input_path("image")) != image:
+    digest, where, unread = inputs.held("image", {image})
+    problems += unread
+    if not unread and digest != image:
         problems.append("the drawing that run_case_command.json names does not hash to plain_base.json's image.sha256")
-    out.append(_link(1, "the drawing", problems))
+    out.append(_link(1, "the drawing", problems + where if problems else [], where))
 
     # link 2: the user sheet, in each record that names a file of it
-    problems = []
+    problems, notes = [], []
     block_inputs = chain.basis.get("inputs") or {}
     for name in SHEET_FILES:
-        digest = _sha(chain.input_path(name))
         recorded = sheet.get(f"{name}_sha256")
-        if digest != recorded:
+        digest, where, unread = inputs.held(name, {recorded})
+        problems += unread
+        notes += where
+        if not unread and digest != recorded:
             problems.append(f"{name}: the file does not hash to handover.json's chain.user_sheet entry")
         if name != "workbook" and block_inputs.get(f"{name}_sha256") != recorded:
             problems.append(f"{name}: basis_block.json's inputs.{name}_sha256 names another file")
         if f"{name}_sha256" in taken and taken.get(f"{name}_sha256") != recorded:
             problems.append(f"{name}: acceptance.json names another file")
-    out.append(_link(2, "the user sheet", problems))
+    # the search was given the sheet that the hand-over note names, or none where it names
+    # none (amendment 126, item 1): never a constant of the profile in item 1's want
+    named = sheet.get("reactions_sha256")
+    for n, record in enumerate(f.launchers, 1):
+        if _sheet_sha256(record) != named:
+            given = (  # the readers' e_launch-5: an older launcher named as such
+                f"run_manifest.json sheet_limits.sha256 {_sheet_sha256(record)}"
+                if SHEET_LIMITS in record
+                else "run_manifest.json holds no sheet_limits: a launcher record from before the key"
+            )
+            problems.append(
+                f"invocation {n}: the search's user sheet ({given}) is not handover.json's "
+                f"chain.user_sheet.reactions_sha256 {named}"
+            )
+    out.append(_link(2, "the user sheet", problems + notes if problems else [], notes))
 
     # links 3 to 6 and 12, in the chain run folder
     hashes = (chain.d0.get("inputs") or {}).get("hashes") or {}
@@ -1713,9 +2319,37 @@ def chain_links(f: "Folder", chain: ChainRun, git: Callable[[Sequence[str]], tup
     found = [
         line for line in audit.read_text(encoding="utf-8").splitlines() if line.startswith("result: ")
     ] if audit.is_file() else []
-    problems = [] if found else [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
-    out.append(_link("prompt audit", "the chain run's prompt audit", problems, found[-1:]))
-    out.append(_record_line(chain, git, structure, _search_inputs(f)))
+    # the readers' l_launch-4 (137.6, item 3): the last result line; one that reads HITS fails,
+    # as a chain run whose prompt audit reads HITS is of record only after an amendment has read
+    # its hit lines
+    last = found[-1] if found else None
+    notes = found[-1:]
+    # 155.2, item 2 (b): with --prompt-audit-read, the file must be the one that the named
+    # amendment read (its SHA-256), whatever its result line; then a HITS line passes
+    digest = _sha256(audit)
+    if last is None:
+        problems = [f"{PROMPT_AUDIT}: " + ("no result line" if audit.is_file() else "missing")]
+    elif prompt_audit_read is not None and digest != prompt_audit_read[1]:
+        problems = [
+            f"{PROMPT_AUDIT}: SHA-256 {str(digest)[:12]}, where --prompt-audit-read names "
+            f"{prompt_audit_read[1][:12]} as read by amendment {prompt_audit_read[0]}"
+        ]
+    elif last.startswith("result: HITS") and prompt_audit_read is None:
+        problems = [
+            f"{PROMPT_AUDIT}: {last}: a run of record needs 'result: no hit' or 'result: no hit that is not ...', "
+            "or an amendment that has read its hit lines (133.4, item 5 (b)), named by "
+            "--prompt-audit-read <amendment>:<sha256> (155.2, item 2)"
+        ]
+    elif last.startswith("result: HITS"):
+        problems, notes = [], [f"{last} (read by amendment {prompt_audit_read[0]})"]
+    else:
+        problems = []
+    entry = _link("prompt audit", "the chain run's prompt audit", problems, notes)
+    if prompt_audit_read is not None:  # 155.2, item 2 (d)
+        amendment, sha256 = prompt_audit_read
+        entry[PROMPT_AUDIT_READ] = {"amendment": amendment, "sha256": sha256}
+    out.append(entry)
+    out.append(_record_line(chain, git, structure, _search_inputs(f), inputs))
     out.append(_chain_record_line(f, chain, git))
     out.append(_audit_line(f, chain, git, structure))
     return out
@@ -1746,13 +2380,22 @@ def _search_inputs(f: Folder) -> list[tuple[str, str]]:
 
 
 def _record_line(
-    chain: ChainRun, git: Any, structure: str, search_inputs: Sequence[tuple[str, str]] = ()
+    chain: ChainRun,
+    git: Any,
+    structure: str,
+    search_inputs: Sequence[tuple[str, str]] = (),
+    inputs: ChainInputs | None = None,
 ) -> dict[str, Any]:
     """Link 2 against the record, the input paths against the bench list (the chain's, and
     the search's own: R37), and the workbook's rows (STRUCTURE.md 3.3, point 3, its last
     sentences): a row of a scope other than the general one (R50), a key that is the case
-    or a unit tag of the drawing."""
-    problems = []
+    or a unit tag of the drawing. A development chain run's inputs are read as
+    :class:`ChainInputs` reads them, and the line says where their bytes came from; a
+    workbook whose rows cannot be checked is a problem in :func:`_workbook_unread`'s words
+    (135.3, item 4; the readers' l_launch-3)."""
+    problems: list[str] = []
+    notes: list[str] = []
+    inputs = inputs if inputs is not None else ChainInputs(chain, git)
     commit, kind = chain.commit, chain.command.get("kind")
     given = [(name, chain.input_path(name)) for name in SHEET_INPUTS]
     given = [(name, path) for name, path in given if path is not None]
@@ -1761,11 +2404,16 @@ def _record_line(
         if not rows:
             problems.append(f"FREEZE.md at {commit[:12]} has no table of the custodian's inputs")
         for name, path in given:
-            if rows and _sha(path) not in rows:
+            digest, where, unread = inputs.held(name, rows)
+            problems += unread
+            notes += where
+            if rows and not unread and digest not in rows:
                 problems.append(f"{name}: {path.name} is in no row of FREEZE.md's table of the custodian's inputs at {commit[:12]}")
     elif kind == "test":  # the checks stage held them against the test's rows (FREEZE.md rule 7)
         for name, path in given:
-            if f"sha256 {_sha(path)}" not in chain.freeze:
+            digest, _, unread = inputs.held(name, ())
+            problems += unread  # a path with no file here, in the readers' words (l_launch-6)
+            if not unread and f"sha256 {digest}" not in chain.freeze:
                 problems.append(f"{name}: {path.name} is not in freeze_check.txt")
     else:
         problems.append(f"run_case_command.json: kind {kind!r} is neither development nor test")
@@ -1789,14 +2437,22 @@ def _record_line(
                 problems.append(f"{name}: {path} lies under {rule.group(1)}")
     case = str(chain.command.get("case") or "").strip().casefold()
     tags = _drawing_tags(chain)
-    keys = _workbook_keys(chain.input_path("workbook"))
+    keys, why = _chain_workbook(inputs)
+    if why:  # the readers' l_launch-3 (137.6, item 2): rows that were not checked are named
+        problems.append(why)
     problems.extend(_scope_problems(keys))
     for where, value in keys:
         key = value.strip().casefold()
         same_case = bool(case) and (key == case or any(case.startswith(key + s) or key.startswith(case + s) for s in "_- "))
         if same_case or key in tags:
             problems.append(f"workbook: the row {where} is keyed by {value!r} (the case or a unit tag of the drawing)")
-    return _link("record", "link 2 against the record; the bench list; the workbook's rows", problems)
+    problems = list(dict.fromkeys(problems))  # an input that cannot be read is named once
+    return _link(
+        "record",
+        "link 2 against the record; the bench list; the workbook's rows",
+        problems + notes if problems else [],
+        notes,
+    )
 
 
 def _drawing_tags(chain: ChainRun) -> set[str]:
@@ -1844,6 +2500,45 @@ def _scope_problems(keys: Sequence[tuple[str, str]]) -> list[str]:
         f"not the general scope {general!r} (the first: {wheres[0]})"
         for value, wheres in others.items()
     ]
+
+
+def _chain_workbook(inputs: ChainInputs) -> tuple[list[tuple[str, str]], str | None]:
+    """The keys of the chain's workbook (:func:`_workbook_keys`) and the line that says why its
+    rows were not checked (:func:`_workbook_unread`; None where they were), read where its
+    bytes came from: the file at its recorded path, or, for bytes from git (136.1, item 5), a
+    copy under the recorded file name in a temporary folder, as the settings loader reads files;
+    the line then names the commit and the path in place of the copy."""
+    got = inputs.get("workbook")
+    if got is None:
+        return [], _workbook_unread(None)
+    if got.local is not None:  # a file at its recorded path, or none there
+        return _workbook_keys(got.local), _workbook_unread(got.local)
+    if got.problem is not None:  # the same line as the input's own, so it is named once
+        return [], f"workbook: {got.problem}"
+    with tempfile.TemporaryDirectory(prefix="record_check_", ignore_cleanup_errors=True) as folder:
+        copy = Path(folder) / got.file_name
+        copy.write_bytes(got.data or b"")
+        why = _workbook_unread(copy)
+        return _workbook_keys(copy), (why.replace(str(copy), got.shown) if why else None)
+
+
+def _workbook_unread(path: Path | None) -> str | None:
+    """Why the workbook's rows were not checked (the readers' l_launch-3; 135.3, item 4): no
+    workbook path, a path that is no file on this machine, or a file that the settings loader
+    refuses (its message's lines joined into one); None where :func:`_workbook_keys` reads its
+    rows. Before, all three gave no key, and the line passed with no row read."""
+    if path is None:
+        return "workbook: run_case_command.json names no workbook"
+    if not path.is_file():
+        return f"workbook: {path} is not a file on this machine: its rows were not checked"
+    from sketch2sim.optim.settings import SettingsError, load_settings
+
+    try:
+        load_settings(path)
+    except (SettingsError, OSError, ValueError) as error:
+        reason = " ".join(line.strip() for line in str(error).splitlines() if line.strip())
+        return f"workbook: {path} cannot be read ({type(error).__name__}: {reason}): its rows were not checked"
+    return None
 
 
 def _workbook_keys(path: Path | None) -> list[tuple[str, str]]:
@@ -1911,6 +2606,11 @@ def _chain_record_line(f: "Folder", chain: ChainRun, git: Any) -> dict[str, Any]
     for entry in chain.handover.get("fallbacks") or ():
         text = f"a fallback of the {entry.get('agent')} agent ({entry.get('reason')})"
         (problems if entry.get("agent") in CHAIN_AGENTS else notes).append(text)
+    retrievals = _handbook_note(
+        "the chain run", chain.run / AGENTS_DIR / paper_log.HANDBOOK_LOG, bool(command.get("cards"))
+    )
+    if retrievals is not None:  # beside the fallbacks; never a problem
+        notes.append(retrievals)
     return _link("chain record", "the chain run was a run of record", problems, notes)
 
 
@@ -2013,15 +2713,23 @@ def check(
     chain_run: str | Path | None = None,
     seams: Seams | None = None,
     git: Callable[[Sequence[str]], tuple[int, str]] | None = None,
+    git_bytes: Callable[[Sequence[str]], tuple[int, bytes]] | None = None,
+    prompt_audit_read: tuple[int, str] | None = None,
 ) -> dict[str, Any]:
     """The eight items of one search run folder, then the hash chain to its chain run
-    folder; an item or a link whose file is missing or unreadable fails with the reason."""
+    folder; an item or a link whose file is missing or unreadable fails with the reason.
+    ``git_bytes`` gives a development chain run's inputs at its commit (136.1, item 5); by
+    default it asks the same repository as ``git``, and where only ``git`` is given, those
+    inputs cannot be read and their links fail. ``prompt_audit_read`` (the amendment and the
+    SHA-256 of ``--prompt-audit-read``, 155.2, item 2) goes to the link ``prompt audit``."""
     seams = seams or default_seams()
     folder = Folder(Path(run_folder), seams.events_file)
     if git is None:
         from sketch2sim.optim.plain_base import repo_root
 
-        git = git_runner(repo_root())
+        root = repo_root()
+        git = git_runner(root)
+        git_bytes = git_bytes or git_bytes_runner(root)
     items = []
     for number, item in ITEMS:
         try:
@@ -2029,7 +2737,7 @@ def check(
         except FileNotFoundError as error:
             missing = Path(error.filename).name if error.filename else str(error)
             status, details = FAIL, [f"{missing} is missing"]
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
             status, details = FAIL, [f"cannot be checked: {type(error).__name__}: {error}"]
         items.append({"item": number, "name": NAMES[number], "status": status, "details": details})
     if chain_run is None:
@@ -2045,10 +2753,10 @@ def check(
     else:
         try:
             chain = ChainRun(Path(chain_run))
-            links = chain_links(folder, chain, git)
+            links = chain_links(folder, chain, git, git_bytes, prompt_audit_read)
             info = chain_info(chain)
             audits = audit_hashes(folder, chain, git)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except Exception as error:  # noqa: BLE001 - every item and link gets a line (l_launch-5)
             links = [_link("chain", "the chain run folder", [f"cannot be checked: {type(error).__name__}: {error}"])]
     return {
         "format": FORMAT,
@@ -2098,12 +2806,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("run_folder", type=Path)
     parser.add_argument("--chain-run", type=Path, help="the chain run folder (default: the base folder's parent)")
     parser.add_argument("--fork-root", type=Path, help="the repository git is asked about")
+    parser.add_argument(
+        "--prompt-audit-read",
+        type=prompt_audit_read_value,
+        metavar="N:SHA256",
+        help="the amendment that has read the hit lines of the chain run's prompt audit, and the "
+        "SHA-256 of the prompt_audit.txt that it read (amendment 155, 155.2, item 2)",
+    )
     args = parser.parse_args(argv)
     try:
         result = check(
             args.run_folder,
             chain_run=args.chain_run,
             git=git_runner(args.fork_root) if args.fork_root is not None else None,
+            git_bytes=git_bytes_runner(args.fork_root) if args.fork_root is not None else None,
+            prompt_audit_read=args.prompt_audit_read,
         )
     except RecordCheckError as error:
         print(f"refused: {error}")

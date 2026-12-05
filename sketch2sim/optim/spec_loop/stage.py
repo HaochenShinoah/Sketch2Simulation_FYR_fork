@@ -91,7 +91,9 @@ Brief B-S1, steps 7, 8 and 10, with amendment 4, items 4, 7 and 10. In order:
    ``COLUMN-CAP-FINAL``; a Recycle's part: its close again from the last checkpoint at
    R-S1's RECYCLE-CAP-MAX), stop. A passed part saves ``checkpoints/<part>.hsc``
    (``recycle_<id>.hsc`` for a Recycle's part); a limit of 6.4 (the wall deadline less
-   the end reserve, 40 calls, a release past its own deadline) ends the build unsolved.
+   the end reserve, the call limit (at most ``free_rounds.CALL_LIMIT``, 55 since
+   amendment 137, 137.3, item 3) or a development try's override (amendment 96, 96.4), a
+   release past its own deadline) ends the build unsolved.
 7. When the build has solved: the export parts in ``loop/<run_id>/export/``
    (``gate_inputs.json``, ``lookup.json``, ``physical.json``, ``spec_manifest.json`` and
    ``base_reads.json``: ``STRUCTURE.md`` 4.6, the forms of ``BASE_FOLDER.md``), read from
@@ -110,17 +112,19 @@ import base64
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import time
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from ..hysys import SessionError, SessionTimeout, StartRefused
 from ..hysys.com_facts import load_registry
-from . import column_step, d0_driver, start_rule, step_calls, web_values
+from . import column_step, components, d0_driver, start_rule, step_calls, web_values
 from .accept import (
     MissingMolecularWeight,
     base_reads_key,
@@ -139,12 +143,15 @@ from .case import (
     ids_of,
 )
 from .free_rounds import (
+    CALL_LIMIT_ENV,
     FreeRounds,
     Part,
     Slots,
     StepTable,
+    Stop,
     WriteTally,
     call_limit,
+    call_limit_override,
     pass_column,
     pass_column_start,
     pass_open_loop,
@@ -165,11 +172,13 @@ from .templates import (
     calls_per_part,
     column_cap,
     load_defaults,
+    purity_halvings,
     purity_steps,
     release_deadline_s,
     slot_for,
     start_pair,
 )
+from .templates import slot as template_slot
 from .values_agent import (
     SPEC_CLASSES,
     SlotInstance,
@@ -180,9 +189,18 @@ from .values_agent import (
     instances_for,
     write_dropped,
 )
-from .writer import READ_BACK_S, Door, DoorItem, solver_free
+from .writer import READ_BACK_S, REL_TOL, Door, DoorItem, solver_free
 
 START_PAIR = ("reflux_ratio", "distillate_rate")
+SWITCH_UNREAD = "switch_unread"
+"""The stop of the cure's switch in part ``reaction_closed`` where the start pair's
+specifications read no value to keep, or the rule's parameters of the column are not
+known: the part fails on it, and the fixed menu or the free rounds take it."""
+KEPT_GOAL_REF = "kept: the specification CurrentValue read at the switch"
+"""The ref of a start goal that a rule's call writes at the value that the cure's switch
+read from its specification and kept (the switch's own call, the repair's calls on the
+switch's parameters): no rule computed it, so the start rule's formulas are not its ref
+(amendment 128, 128.12, item 5)."""
 FINAL_PAIR = ("purity", "reflux_ratio")
 LOOP_OWNED = frozenset(
     {
@@ -239,17 +257,18 @@ COLUMN_HALF_RUNS = {"both": 2, "start": 1, "final": 1}
 """The column's ``Run`` calls of one call of the column step, by half."""
 
 
-def column_call_s(half: str, write_s: float) -> float:
+def column_call_s(half: str, write_s: float, *, reset: bool = True) -> float:
     """The HYSYS deadlines of one call of the column step on ``half``: each write
     (``write_s``: its release and its read-backs), the column's reset (:data:`COLUMN_S`) in
-    a half that starts the column, and each ``Run`` (``column_step.RUN_S``). The ramp of
+    a half that starts the column (``reset`` False: the cure's switch, which keeps the
+    column's estimates), and each ``Run`` (``column_step.RUN_S``). The ramp of
     the purity goal after a switch (amendment 80, 80.3, item 3) is not counted here: the
     step makes each of its writes and runs only where the time left before the free
     rounds' deadline holds it (``column_step.run``, ``time_left``)."""
-    reset = COLUMN_S if half in ("both", "start") else 0.0
+    reset_s = COLUMN_S if half in ("both", "start") and reset else 0.0
     return (
         COLUMN_HALF_WRITES[half] * write_s
-        + reset
+        + reset_s
         + COLUMN_HALF_RUNS[half] * column_step.RUN_S
     )
 
@@ -264,16 +283,50 @@ class RoundDeadlines:
     in each part; ``actions``, each part's own action, which a part runs first (kind
     ``fixed``; amendment 76, 76.4, item 2 (d)). A free round makes one action (a
     write, a cap, a step or a reset); the fixed menu resets and runs the part's action, or
-    raises a cap (a write, or the part's own raise, which is no longer than a reset and the
-    action); a passed part then saves its checkpoint. A sum of the deadlines of single
-    calls, not a forecast; no cap and no deadline changes. Stated limits: the reads between
-    the calls have no deadline and are not counted; R-S1's steps count as one block of the
-    door each, since their own deadlines inside a step are R-S1's."""
+    raises a cap (a write, or the part's own raise: a reset and the part's ``raises``,
+    else its action); a passed part then saves its checkpoint. A sum of the deadlines of
+    single calls, not a forecast; no cap and no deadline changes. R-S1's close counts its
+    whole wait (amendment 87, 87.3; :func:`close_wait_s`): a part ``recycle:<id>``'s
+    action at the default cap, its free round's call and the fixed menu's raise at
+    RECYCLE-CAP-MAX. Stated limits: the reads between the calls are not counted, those
+    with no deadline and those that stand under the door's read-back deadline since
+    amendment 114, 114.2, item 3 alike (the reads after a release where a block's opener
+    asks for them, ``block_after_release``, and a guarded call's start digest); R-S1's
+    other steps count as one block of the door each, since their own
+    deadlines inside a step are R-S1's; a write or a block made while a Recycle iterates
+    counts the door's own deadline, not the raised one that it stands under
+    (:class:`LoopDeadline`). So part ``reaction_closed``'s action deadline holds the cure's
+    two column halves and, for each of its two calls of reaction, one settle and one
+    block; R-S1's further releases inside a call are not counted and are bounded only by
+    the wall watchdog until L3 (amendment 127, 127.3, item 5 (a)); since 87.3 that holds
+    within a pass, as between R-S1's passes its own check reads the door's time left
+    (:meth:`.writer.Door.time_left`: the free rounds' deadline less the clock) and
+    stops a further pass that the time left does not hold (the row
+    ``BED-PASS-TIME-MARGIN``; the confirmation of the 87.3 port, should-fix 1). The
+    stage's wall less its end reserve must hold round 0's fixed check before round 0
+    starts: with the row ``RELEASE-S`` at 240 s round 0's action counts 1500 s and its
+    check, with the checkpoint's save, 1620 s (the short order's part ``column``: 1560 s
+    and 1680 s), so the loop stage's wall must be at least 2520 s (42 minutes, with the
+    end reserve :data:`END_RESERVE_S`) plus the time before round 0, which the code does
+    not fix; on less, the stage stops before round 0 with "wall deadline (less the end
+    reserve)". In the same way the cure's action in part ``reaction_closed`` counts
+    2820 s and its check 2940 s (1740 s and 1860 s with ``RELEASE-S`` at 120 s). Those
+    figures, and the margin of one call of reaction that the column step's time left
+    keeps in part ``reaction_closed``, leave out the two read-back deadlines of each
+    guarded call (its start digest and the reads after its counted release): with
+    ``writer.READ_BACK_S`` at 60 s the cure may wait up to 240 s more than it counts, and
+    its last call up to 120 s more than that margin (the review of b-s1-m114b,
+    should-fix 3; counting them would change when a round starts, which waits for a
+    ruling). No line of the plan gives the loop stage less than the chain's 90 minutes
+    (amendment 129, 129.2, item 4; amendment 133, 133.6, item 2)."""
 
     write_s: float
     io_s: float
     steps: Mapping[str, float]
     actions: Mapping[str, float]
+    raises: Mapping[str, float] = field(default_factory=dict)
+    """Each part's own raise of the fixed menu where it is not its action run again: a
+    part ``recycle:<id>``'s close at RECYCLE-CAP-MAX (87.3)."""
 
     def __call__(self, part: str, kind: str) -> float:
         reset = 2 * self.io_s  # a reset's close and open
@@ -283,7 +336,7 @@ class RoundDeadlines:
         elif kind == "reset_and_run":
             work = reset + action
         elif kind == "raise_cap_once":
-            work = max(self.write_s, reset + action)
+            work = max(self.write_s, reset + self.raises.get(part, action))
         else:  # a free round
             work = max(self.write_s, reset, self.steps.get(part, 0.0))
         return work + self.io_s  # the checkpoint's save after a pass
@@ -915,7 +968,8 @@ def start_column(
     keep = [CONDENSER_TEMPERATURE] if case.partial else []
     cf = lookup("column_flowsheet", column)
     if reset:
-        with session.deadline(COLUMN_S):
+        # while a Recycle iterates, at least the door's raised deadline (87.3)
+        with session.deadline(column_step.own_deadline_s(COLUMN_S, door)):
             with door.block(
                 "reset after the pre-round",
                 part=part,
@@ -1387,17 +1441,22 @@ HALF_HELP = {
     " is not known or differs from the product stream's fraction, that fraction; where"
     f" neither is known the call stops as {column_step.RAMP_NO_START}), then in steps"
     " to the sheet's purity, each run from the last converged state; a step that"
-    " does not converge stops the call"
-    f" as {column_step.RAMP_STOPPED}, the column set back on its last converged state"
-    " and run once more; the result says whether it converged there; the final"
+    " does not converge sets the column back on its last converged state, runs it once"
+    " more and is tried again at half its size, a few times in all (the result's"
+    " ramp.halved lists each halving), and after a halved step has converged the ramp"
+    " goes on in steps of that size; a step of the last halved size that does not"
+    f" converge stops the call as {column_step.RAMP_STOPPED}, set back and run once"
+    " more; the result says whether it converged there; the final"
     " pair's other specification keeps the goal that the start half gave it; the"
     " result's ramp shows the purity it started from (from) and the goals planned for"
-    " its steps (goals), or why it made none (skipped: the column stands on a pair with"
-    " the purity at the sheet's goal already); on a column that has not converged the"
-    " call is refused as"
+    " its steps (goals), or why it made none (skipped: the column stands on the call's"
+    " final pair with the purity at the sheet's goal already; on another pair that"
+    " holds the purity at the sheet's goal the ramp starts from that goal, and a switch"
+    " that does not converge is set back on the pair and the goal that stood); on a"
+    " column that has not converged the call is refused as"
     f" {column_step.FINAL_ON_UNCONVERGED}: call both; where a step's set back does not"
-    " converge either, the stop says case_changed and the case goes back to the part's"
-    " checkpoint",
+    " converge either, or a switch did not take after some of its writes, the stop says"
+    " case_changed and the case goes back to the part's checkpoint",
     "both": "puts the column on the start pair and the start goals of this call, clears"
     " the column's estimates, runs it and, once it has converged, switches it to the"
     " final pair as final does: a way back to an easy pair that ends on the final pair;"
@@ -1892,6 +1951,389 @@ def _one(value: Any) -> Any:
     return value[0] if isinstance(value, (list, tuple)) and len(value) == 1 else value
 
 
+# -- the deadlines while a Recycle iterates (amendment 87, 87.3) ----------------------------
+
+
+def close_wait_s(
+    recycle: Any,
+    record: Mapping[str, Any],
+    cap: Any = None,
+    *,
+    door_s: float,
+    read_back_s: float,
+) -> float | None:
+    """The whole wait of one close of R-S1's mode ``close`` (amendment 87, 87.3: the
+    clock check before a close counts it, not one block of the door): the ``close_s`` of
+    R-S1's ``recycle_release_deadline``, each release, wait and column's run of the close
+    under the deadline in effect (the larger of the cap times the seconds one pass may
+    take and the door's own, ``door_s``) for each column of the D0 record (R-S1's
+    ``columns``), plus the release's read-back (``read_back_s``). ``cap`` None: R-S1's
+    row RECYCLE-CAP-DEFAULT, the cap that the close writes when its call gives none.
+    None where R-S1's module gives no such functions (a stand-in), or where they refuse
+    the cap or R-S1's rows (R-S1's close then refuses by its own check)."""
+    deadline = getattr(recycle, "recycle_release_deadline", None)
+    columns = getattr(recycle, "columns", None)
+    if not callable(deadline) or not callable(columns):
+        return None
+    try:
+        close_s = float(
+            deadline(
+                cap,
+                columns=len(columns(record)),
+                door_s=door_s,
+                read_back_s=read_back_s,
+            )["close_s"]
+        )
+    except Exception:  # noqa: BLE001 - R-S1's own check refuses the close by its name
+        return None
+    return close_s if math.isfinite(close_s) and close_s > 0 else None
+
+
+def iterating_caps(
+    lookup: Callable[[str, str], Any], places: Mapping[str, Mapping[str, Any]]
+) -> tuple[dict[str, float], dict[str, str]]:
+    """Each Recycle of ``places`` that iterates now, by id, with its cap: ``IsIgnored``
+    reads false, and ``MaximumIterationsValue`` gives the cap (registry
+    ``recycle.IsIgnored.get`` and ``recycle.MaximumIterationsValue.get``, both verified;
+    amendment 87, 87.3). A Recycle that is left out is named with what was read in the
+    second mapping: where its lookup or its ``IsIgnored`` read raises, with the error;
+    where ``IsIgnored`` reads false and its cap reads no number above 0 or its cap read
+    raises, with :data:`CAP_UNREAD` first (it iterates: the confirmation of the 87.3
+    port, nit 1)."""
+    caps: dict[str, float] = {}
+    unread: dict[str, str] = {}
+    for uid, place in places.items():
+        name = str(place.get("hysys_name") or uid)
+        try:
+            op = lookup("recycle", name)
+            if bool(_one(op.IsIgnored)):
+                continue
+        except Exception as error:  # noqa: BLE001 - unread: named, left out
+            unread[uid] = f"{type(error).__name__}: {error}"
+            continue
+        try:
+            cap = _one(op.MaximumIterationsValue)
+        except Exception as error:  # noqa: BLE001 - it iterates, its cap unread
+            unread[uid] = f"{CAP_UNREAD} an error: {type(error).__name__}: {error}"
+            continue
+        number = isinstance(cap, (int, float)) and not isinstance(cap, bool)
+        if not (number and math.isfinite(cap) and cap > 0):
+            unread[uid] = f"{CAP_UNREAD} {cap!r}"
+            continue
+        caps[uid] = float(cap)
+    return caps, unread
+
+
+CAP_UNREAD = "MaximumIterationsValue reads"
+"""How :func:`iterating_caps` names a Recycle whose ``IsIgnored`` read false and whose
+cap read no number above 0, or whose cap read raised (the confirmation of the 87.3 port,
+nit 1): it iterates, so a ``set_cap`` on it counts its new cap."""
+
+LOOP_DEADLINE = "release_deadline_raised"
+"""The event of :class:`LoopDeadline`'s entry around a write or a call of a step where
+a Recycle iterates or reads unread; not the fatal event ``loop_deadline`` of a call past
+its deadline before the parts (the review of 87.3, should-fix 2). It is logged on each
+such entry, also where nothing is raised (the confirmation of the 87.3 port, nit 2):
+with ``applied`` false (a Recycle unread and none iterating, or an error in R-S1's
+rule); with ``applied`` true where the caps times a pass fall below the door's own
+deadline, so that ``in_effect_s`` equals ``door_s``; and for a call that a check then
+refuses with no release. A raise is a record with ``applied`` true and ``in_effect_s``
+above ``door_s``."""
+
+
+@dataclass
+class LoopDeadline:
+    """The raised release deadline while a Recycle iterates (amendment 87, 87.3;
+    amendment 85, 85.4, item 3; R-S1's ``recycle_release_deadline`` and
+    ``raised_release_deadline``). A call gives the context manager that
+    :class:`.free_rounds.FreeRounds` enters around each write of the door (the
+    builder's, a cap's, the fixed menu's) and each call of a step other than R-S1's
+    close, in the parts where a Recycle may iterate (:attr:`parts`). It reads which
+    Recycles iterate and their caps (:func:`iterating_caps`); a ``set_cap`` on one of
+    them counts its new cap in place of its own. Where at least one iterates, every
+    release and wait inside stands under at least the sum of their caps times the
+    seconds one pass may take (R-S1's ``seconds`` for that sum: the loops are solved one
+    after another; a loop nested in another may need more, which the rule does not
+    bound, as R-S1's note says. R-S1's close stands outside it
+    (:meth:`.free_rounds.FreeRounds.iterating`): it raises the door's deadline for its
+    own cap only, so a later Recycle's close while an earlier one iterates counts its
+    own cap times a pass, not the sum with the caps of those that iterate: R-S1's rule,
+    a stated limit; the confirmation of the 87.3 port, nit 5), and the column step's own
+    deadlines at least as long
+    (``door.loop_deadline_s``); both are set back after, also after an error. Each raise
+    is logged (:data:`LOOP_DEADLINE`). Where none iterates, or R-S1's module gives no
+    such functions (a stand-in), nothing changes and nothing is logged."""
+
+    door: Door
+    lookup: Callable[[str, str], Any]
+    places: Mapping[str, Mapping[str, Any]]
+    recycle: Any
+    log: Callable[[str, dict], None]
+    parts: frozenset[str] = frozenset()
+    """The parts in which a Recycle may iterate: from the order's first part
+    ``recycle:<id>`` on (none in the short order)."""
+
+    @contextmanager
+    def __call__(
+        self, what: str, part: str, cap: tuple[str, int] | None = None
+    ) -> Iterator[dict[str, Any] | None]:
+        release = getattr(self.recycle, "recycle_release_deadline", None)
+        raised = getattr(self.recycle, "raised_release_deadline", None)
+        if part not in self.parts or not (callable(release) and callable(raised)):
+            yield None
+            return
+        caps, unread = iterating_caps(self.lookup, self.places)
+        if cap is not None:
+            names = {str(p.get("hysys_name") or u): u for u, p in self.places.items()}
+            uid = names.get(cap[0])
+            # a Recycle whose IsIgnored read false iterates though its cap read no
+            # number: the known new cap counts (the review of 87.3, nit 3)
+            cap_unread = str(unread.get(uid, "")).startswith(CAP_UNREAD)
+            if uid in caps or cap_unread:
+                caps[uid] = float(cap[1])
+                unread.pop(uid, None)
+        record: dict[str, Any] = {"what": what, "part": part, "caps": dict(caps)}
+        if unread:
+            record["unread"] = unread
+        if not caps:
+            if unread:
+                self.log(LOOP_DEADLINE, {**record, "applied": False})
+            yield None
+            return
+        try:
+            deadline = release(
+                sum(caps.values()),
+                door_s=self.door.release_deadline_s,
+                read_back_s=self.door.read_back_s,
+            )
+            seconds = float(deadline["seconds"])
+        except Exception as error:  # noqa: BLE001 - logged; the door's own stands
+            self.log(
+                LOOP_DEADLINE,
+                {
+                    **record,
+                    "applied": False,
+                    "error": f"{type(error).__name__}: {error}",
+                },
+            )
+            yield None
+            return
+        before = self.door.loop_deadline_s
+        before_own = getattr(self.door, "own_release_deadline_s", None)
+        with raised(self.door, seconds) as in_effect:
+            # the door's attributes are set and the raise logged inside the try, so that
+            # both are set back after, also where the log raises (the review of 87.3,
+            # nit 4)
+            try:
+                record.update(
+                    seconds=seconds,
+                    per_pass_s=deadline.get("per_pass_s"),
+                    rule=deadline.get("rule"),
+                    door_s=in_effect.get("door_s"),
+                    in_effect_s=in_effect.get("in_effect_s"),
+                    applied=bool(in_effect.get("applied")),
+                )
+                if record["applied"]:
+                    self.door.loop_deadline_s = in_effect.get("in_effect_s")
+                    self.door.own_release_deadline_s = in_effect.get("door_s")
+                self.log(LOOP_DEADLINE, record)
+                yield record
+            finally:
+                self.door.loop_deadline_s = before
+                self.door.own_release_deadline_s = before_own
+
+
+def recycle_closed(read: Mapping[str, Any]) -> bool | None:
+    """One Recycle read (:func:`recycle_reads`) by the test of part ``reaction_closed``:
+    True where its state reads converged and ``IsIgnored`` False; False where its state
+    reads another state or ``IsIgnored`` True; None where neither says False and one of
+    them is unread (the guard counts it as fallen, and the pass test fails on it)."""
+    state, ignored = read.get("state"), read.get("ignored")
+    if (state is not None and state != step_calls.CONVERGED) or ignored is True:
+        return False
+    if state is None or ignored is None:
+        return None
+    return True
+
+
+def column_converged(column: Mapping[str, Any] | None) -> bool | None:
+    """The column's ``converged`` as :func:`column_step.column_state` reads it, the test
+    of the pass tests: None where the column is unread or gives no answer."""
+    converged = (column or {}).get("converged")
+    return converged if isinstance(converged, bool) else None
+
+
+def loop_members(
+    column_name: str | None,
+    column: Mapping[str, Any] | None,
+    recycles: Sequence[Mapping[str, Any]],
+) -> dict[str, bool | None]:
+    """The loop's members as the guard compares them (amendment 117, 117.4, item 2):
+    one entry for the column of the loop under its HYSYS name (none where the case has
+    no column) and one for each Recycle of the long order under its HYSYS name (the
+    ``name`` of :func:`recycle_reads`), each True, False or None by the tests of part
+    ``reaction_closed``'s pass (:func:`column_converged`, :func:`recycle_closed`), so
+    that the stage and the step cannot disagree on a member."""
+    members: dict[str, bool | None] = {}
+    if column_name:
+        members[str(column_name)] = column_converged(column)
+    for read in recycles:
+        members[str(read.get("name") or read.get("recycle"))] = recycle_closed(read)
+    return members
+
+
+def recycles_closed(
+    reads: Sequence[Mapping[str, Any]],
+) -> tuple[bool, dict[str, Any]]:
+    """Whether every Recycle read (:func:`recycle_reads`) is converged and not ignored
+    (:func:`recycle_closed`), with what was read: the closed loop that part
+    ``reaction_closed`` needs (6.1; amendment 88, 88.3 (b): its test also reads whether
+    a Recycle is ignored, and an unread ``IsIgnored`` fails it)."""
+    states = {str(r.get("recycle")): r.get("state") for r in reads}
+    ignored = {str(r.get("recycle")): r.get("ignored") for r in reads}
+    ok = all(recycle_closed(r) is True for r in reads)
+    return ok, {"recycles": states, "recycles_ignored": ignored}
+
+
+def close_numbers(one: Any, other: Any) -> bool:
+    """Two mappings of numbers alike (X4's start digest): the same keys, and each pair
+    of values both None or within the door's read-back tolerance (``REL_TOL``)."""
+    if not isinstance(one, Mapping) or not isinstance(other, Mapping):
+        return False
+    if set(one) != set(other):
+        return False
+    for key, value in one.items():
+        twin = other[key]
+        if value is None or twin is None:
+            if value is not twin:
+                return False
+            continue
+        if not math.isclose(float(value), float(twin), rel_tol=REL_TOL, abs_tol=1e-12):
+            return False
+    return True
+
+
+LOOP_HALVINGS_ROW = "BED-LOOP-HALVINGS-MAX"
+"""R-S1's row of ``step_defaults.csv`` (H, a placeholder of 6: amendment 118, 118.3,
+item 8): the floor of a bed's move ceiling in mode ``closed_loop`` is 2^-H doublings."""
+
+
+def halvings_max(reaction: Any) -> int | None:
+    """The largest H of :data:`LOOP_HALVINGS_ROW` that R-S1's own check takes: its
+    module's ``HALVINGS_MAX``; None where it names none, and then no floor is armed (the
+    stage keeps no copy of R-S1's bound: the readers of 7f2b498, b_cure-13)."""
+    top = getattr(reaction, "HALVINGS_MAX", None)
+    if isinstance(top, int) and not isinstance(top, bool) and top >= 0:
+        return top
+    return None
+
+
+def loop_ceiling_floor(reaction: Any) -> float | None:
+    """The floor of a bed's move ceiling, 2^-H doublings with H R-S1's row
+    :data:`LOOP_HALVINGS_ROW` read through its module's ``load_defaults``; None where it
+    does not read as a whole number from 0 to :func:`halvings_max` (R-S1's own check's
+    range), or where R-S1's module names no such bound, and then X4's stop at the floor is
+    not armed (the stage says so in its log)."""
+    try:
+        value = float(reaction.load_defaults()[LOOP_HALVINGS_ROW]["value"])
+    except Exception:  # noqa: BLE001 - no row: no floor
+        return None
+    top = halvings_max(reaction)
+    if top is None:
+        return None
+    if not math.isfinite(value) or value != int(value) or not 0 <= value <= top:
+        return None
+    return 2.0 ** -int(value)
+
+
+INTERNAL_PER_H = 3600.0
+"""HYSYS's internal flow unit (kgmole/s, as ``real_variable.Value`` and a
+specification's ``CurrentValue`` read it) per hour."""
+
+
+def kept_start_goals(
+    values: Mapping[str, Any], units: Mapping[str, str]
+) -> dict[str, float] | None:
+    """The start goals of the cure's switch (amendment 115, 115.3, item 4; probe 35's
+    switch, which kept the column on every arm): each role of :data:`START_PAIR` at the
+    value that its specification reads (``CurrentValue``, ``values``), so that the
+    column's state does not move; a distillate rate read in kgmole/s is turned into its
+    slot's kgmole/h (``units``: each role's slot unit). None where a role reads no
+    finite value or its slot's unit is another than the one the reading is turned
+    into."""
+    goals: dict[str, float] = {}
+    for role in START_PAIR:
+        value = values.get(role)
+        if not isinstance(value, int | float) or not math.isfinite(value):
+            return None
+        unit = units.get(role) or ""
+        if role == "distillate_rate":
+            if unit != "kgmole/h":
+                return None
+            value = value * INTERNAL_PER_H
+        elif unit:
+            return None
+        goals[role] = float(value)
+    return goals
+
+
+def start_pair_params(*candidates: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The parameters of the repair's start-pair branch at part ``reaction_closed``
+    (amendment 130, 130.5, item 7 (b)): the first of ``candidates`` (the cure's
+    switch's, the start call's, the column's, in that order) whose ``start_pair``, a
+    list of two roles, sorted, is :data:`START_PAIR`, sorted; None where none is. A
+    recorded call's parameters hold lists (the builder's flat form passes
+    ``column_step.from_flat``), and a pair in any other form is not taken, so that a
+    later candidate is (130.5's review, nit 1). So the branch never runs the column's
+    start half on a purity pair, as a builder's start call may hold one (119.6, item
+    4)."""
+    for given in candidates:
+        if not given:
+            continue
+        pair = given.get("start_pair")
+        if isinstance(pair, list | tuple) and sorted(map(str, pair)) == sorted(
+            START_PAIR
+        ):
+            return dict(given)
+    return None
+
+
+def kept_beds_off_band(
+    last: Any, detail: Mapping[str, Any]
+) -> list[dict[str, Any]] | None:
+    """A reaction part's entry of ``beds_off_band`` (``loop_result.json``) from its pass
+    test on ``last``: the beds that the test names off their band, each with the round
+    and the step number of the call (``round``, ``n``: a part's fixed action carries the
+    round of the part before it, so the round alone does not tell two calls apart),
+    where ``last`` is a call of step ``reaction`` that ran
+    (:func:`step_calls.reaction_ran`); else None, and the part's entry stands as it
+    was, so that a later call of another step, a refused call or one that raised does
+    not write over it (amendment 99, 99.3, item 3). An empty entry is that of a call
+    that named no bed; it names no call, since a field for it would be one more of
+    ``STRUCTURE.md`` 4.6."""
+    if "beds_off_band" not in detail or not step_calls.reaction_ran(last):
+        return None
+    return [
+        {**dict(b), "round": last.get("round"), "n": last.get("n")}
+        for b in detail["beds_off_band"]
+    ]
+
+
+def run_kind(run_folder: Path) -> str | None:
+    """The kind of the run (``development`` or ``test``) as the run folder's
+    ``run_case_command.json`` names it, or None where that file is missing or does not
+    name one: only a development try takes the override of the call limit (amendment
+    96, 96.4)."""
+    try:
+        command = json.loads(
+            (run_folder / "run_case_command.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    kind = command.get("kind") if isinstance(command, Mapping) else None
+    return kind if isinstance(kind, str) else None
+
+
 def recycle_reads(
     lookup: Callable[[str, str], Any],
     places: Mapping[str, Mapping[str, Any]],
@@ -1977,14 +2419,28 @@ def _whole(value: Any) -> Any:
     return value
 
 
-def reaction_form(params: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def reaction_form(
+    params: Mapping[str, Any], *, refused: Sequence[str] | None = None
+) -> tuple[dict[str, Any], list[str]]:
     """The builder's flat parameters of step ``reaction`` in R-S1's form:
     ``trial_budget`` as it is (a whole number), and ``beds.<bed>.<key>`` (``volume_m3``,
     ``diameter_m``, ``pressure_drop_kPa``, ``segments``) gathered into ``beds``, a bed
-    name to its values. R-S1's check judges each name and value."""
+    name to its values. R-S1's check judges each name and value. A name of ``refused``,
+    the keys that the stage alone gives (the stage passes
+    :func:`step_calls.caller_keys` of R-S1's step; None: those of no step,
+    :data:`step_calls.STAGE_ONLY_KEYS`), is refused here and left out of the form
+    (amendment 126, 126.6, item 1): a builder's call that gives one opens no block."""
     out: dict[str, Any] = {}
     problems: list[str] = []
+    stage_keys = step_calls.caller_keys() if refused is None else tuple(refused)
     for name, value in params.items():
+        if name in stage_keys:
+            problems.append(
+                f"{name}: only the stage gives this key, to the calls of reaction in"
+                " the parts of mode closed_loop where it applies; the builder never"
+                " gives it"
+            )
+            continue
         if name.startswith("beds."):
             bed, sep, key = name[len("beds.") :].rpartition(".")
             if not sep or not bed or not key:
@@ -2020,7 +2476,9 @@ def reaction_help(part: str, beds: Sequence[str]) -> dict[str, Any]:
     """What the builder's prompt shows of step ``reaction``'s parameters in ``part``."""
     help_ = {
         "trial_budget": "the trials of one bed's sizing: a whole number from 1 to the"
-        " row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default)",
+        " row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default);"
+        " the write of the kept length, and under a move ceiling the walk to it, lie"
+        " outside the budget",
     }
     if step_calls.REACTION_PARTS.get(part, ("build",))[0] == "build":
         for bed in beds:
@@ -2293,9 +2751,31 @@ def run_loop_stage(
         # the calls of each part for the call limit (29.3): a bad row ends the stage
         # here, before its session
         per_part = calls_per_part(defaults)
+        # a development try's override of the call limit (amendment 96, 96.4), read
+        # only where the run folder names the kind development: there a bad value ends
+        # the stage here too. A run of another kind keeps its build's default, and its
+        # record says that the override was refused, with the value as it was given
+        # (96.4, item 2); the log says either (the review of 96.4, nit 3)
+        kind = run_kind(Path(folder.path))
+        pool: int | None = None
+        pool_refused: dict[str, Any] | None = None
+        if kind == "development":
+            pool = call_limit_override(os.environ)
+        elif str(os.environ.get(CALL_LIMIT_ENV) or "").strip():
+            pool_refused = {
+                "value": str(os.environ[CALL_LIMIT_ENV]).strip(),
+                "kind": kind,
+                "why": "a test and a run of record take their build's default",
+            }
+        if pool is not None or pool_refused is not None:
+            log(
+                "call_limit_override",
+                {"from": CALL_LIMIT_ENV, "taken": pool, "refused": pool_refused},
+            )
         # the steps of the ramp of the purity goal (80.3, item 3): a bad row ends the
         # stage here too; the column step reads the row from the door's defaults
         purity_steps(defaults)
+        purity_halvings(defaults)  # its halvings too (89.3, item 3)
         registry = load_registry()
         case_basis = deps.case_basis
         if case_basis is None:
@@ -2431,7 +2911,14 @@ def run_loop_stage(
     session = deps.session_factory(log)
     watchdog.session = session
     calls_made: list[str] = []  # this run's harness calls so far
-    limit_terms: dict[str, int] | None = None  # the run's call limit, once known
+    # the run's call limit, whose terms are known after the fill; until then the
+    # override as read (amendment 114, 114.2, item 3), so that a stop before the parts
+    # records it in loop_result.json too, not in the log's line only
+    limit_terms: dict[str, Any] | None = None
+    if pool is not None:
+        limit_terms = {"limit": pool, "override": pool, "override_from": CALL_LIMIT_ENV}
+    elif pool_refused is not None:
+        limit_terms = {"limit": None, "override_refused": dict(pool_refused)}
     # the accepted values: the fill's, and every value the door writes (26.4, item 7)
     accepted: list[Proposal] = []
     written: list[Proposal] = []
@@ -2555,9 +3042,13 @@ def run_loop_stage(
             )
             accepted.extend(i.proposal for i in web_items)
         web_slots = {i.proposal.slot for i in web_items}
-        # the run's call limit (29.3, capped at 40 by 31.5): the calls made so far (the
+        # the run's call limit (29.3, capped by 31.5 at CALL_LIMIT, 55 since 137.3, item 3): the calls made so far (the
         # fill's and the web step's) and CALLS_PER_PART for each part of the order
-        limit_terms = call_limit(len(calls_made), len(plan.parts), per_part)
+        limit_terms = call_limit(
+            len(calls_made), len(plan.parts), per_part, override=pool
+        )
+        if pool_refused is not None:
+            limit_terms["override_refused"] = pool_refused
         label = case.column_label
         # round 0 writes every value but the column's specifications (STRUCTURE.md 6.1);
         # those are the column step's first call (6.2): its condenser temperature and
@@ -2590,13 +3081,56 @@ def run_loop_stage(
         # since the last call, the column stands as this one left it (the review of the
         # 88.3/89.3 piece, should-fix 2)
         kept_call: dict[str, Any] = {}
+        # the cap that the column's last call wrote with its first write (the start
+        # half's preparation, the final half's cap) and the resets before it; and the
+        # one that the last checkpoint saved, as kept_call (column_cap_now)
+        cap_ran: dict[str, Any] = {}
+        kept_cap: dict[str, Any] = {}
+        switch_params: dict[str, Any] = {}  # the parameters of the cure's last switch
         # the column step's first named stop in each part: an unsolved run's result
         # keeps the one of the part where the run ended, though it ended on another
         # (amendment 82, 82.4, item 8; the review of (p4) to (p7), should-fix 4, note 9)
         first_column_stops: dict[str, dict[str, Any]] = {}
-        # each reaction part's beds off their band at its last pass test, for
-        # loop_result.json, so that the report states them (amendment 85, 85.3, (r4))
+        # each reaction part's beds off their band at its last call of step reaction
+        # that ran, with that call's round and n, for loop_result.json, so that the
+        # report states them (amendment 85, 85.3, (r4); 99.3, item 3:
+        # kept_beds_off_band)
         beds_off_band: dict[str, list[dict[str, Any]]] = {}
+        # each bed's volume on the record on which part reaction passed, by its name:
+        # the stage-only key volume_reference_m3 of every call of step reaction in a
+        # part of mode closed_loop (X2 of the panel of 4 Dec;
+        # step_calls.volume_reference)
+        volume_reference: dict[str, float] = {}
+        # each closed_loop part's calls of step reaction that ran, in order: the start
+        # digest that the guard read before it, the stage's keys and R-S1's record
+        # (X2, X4); and the start of the call that the guard lets run, until its
+        # record is in
+        reaction_calls: dict[str, list[dict[str, Any]]] = {}
+        starting: dict[str, dict[str, Any]] = {}
+        # the floor of a bed's move ceiling (X4's stop loop_bound); None: not armed
+        ceiling_floor = (
+            loop_ceiling_floor(reaction_mod) if reaction_mod is not None else None
+        )
+        if reaction_mod is not None:
+            # logged armed or not, the floor beside its row (rule 24; the readers of
+            # 7f2b498, b_cure-12)
+            floor_record: dict[str, Any] = {
+                "armed": ceiling_floor is not None,
+                "row": LOOP_HALVINGS_ROW,
+                "floor_doublings": ceiling_floor,
+            }
+            if ceiling_floor is None:
+                top = halvings_max(reaction_mod)
+                floor_record["why"] = (
+                    "R-S1's module names no HALVINGS_MAX"
+                    if top is None
+                    else f"the row does not read as a whole number from 0 to {top}"
+                )
+            log("loop_ceiling_floor", floor_record)
+        # the stage-only keys that R-S1's step takes (step_calls.make_steps)
+        taken_keys = set(getattr(reaction_mod, "CLOSED_LOOP_KEYS", ())) & set(
+            step_calls.STAGE_ONLY_KEYS
+        )
 
         def note_column_stop(error: Any, part: str) -> None:
             # a named stop, or a refusal by name (amendment 85, 85.3, (r1))
@@ -2873,11 +3407,34 @@ def run_loop_stage(
             rule_refs.update({k: str(v) for k, v in pair["rules"].items()})
             return rounds.call_step("column", params, part, by="rule", call_id=None)
 
+        def goal_refs_of(params: Mapping[str, Any]) -> dict[str, str]:
+            # the refs of the start goals that a rule's call writes: the start rule's
+            # formulas; where they are the goals that the cure's switch read and kept
+            # (its own call, the repair's calls on its parameters), that read
+            # (amendment 128, 128.12, item 5)
+            kept = switch_params.get("start_goals")
+            if kept is not None and params.get("start_goals") == kept:
+                return dict.fromkeys(START_PAIR, KEPT_GOAL_REF)
+            return dict(rule_refs)
+
+        def column_cap_now() -> int | None:
+            # the cap that the column runs on: the one that its last call wrote where
+            # no reset has come since that call, else the one that the last checkpoint
+            # saved (as start_params reads kept_call); None where no call has written
+            # one (amendment 128, 128.12, item 6)
+            cap = (cap_ran if cap_ran.get("resets") == rounds.resets else kept_cap).get(
+                "cap"
+            )
+            return cap if isinstance(cap, int) else None
+
         def column_call(
-            half: str = "both", part: str = "column"
+            half: str = "both", part: str = "column", *, reset: bool | None = None
         ) -> Callable[[Mapping[str, Any]], tuple[dict[str, Any], bool, Any]]:
             """Step ``column`` in ``part``: both halves in the short order; the start
-            half in ``column_start`` and the final half in ``column_final`` (6.1)."""
+            half in ``column_start`` and the final half in ``column_final`` (6.1).
+            ``reset`` False: a start half with no reset of the column's estimates (the
+            cure's switch in ``reaction_closed``, :func:`column_switch`); None: the
+            estimates cleared before a start half, as before."""
 
             def call(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool, Any]:
                 # the step's writes take the origin of who calls it: the rule (the
@@ -2913,28 +3470,41 @@ def run_loop_stage(
                         and condenser_t.source == "llm"
                         else None
                     ),
-                    goal_refs=dict(rule_refs) if by_rule else None,
+                    goal_refs=goal_refs_of(params) if by_rule else None,
                     by=str(rounds.calling.get("by") or "rule"),
                     call_id=call_id,
                     # the column's estimates from D0 cleared after round 0, as before
                     # the column step (review 3, should-fix 8 (c); P8's first run); the
                     # final half runs on the column as the start half left it
-                    reset=half != "final",
+                    reset=(half != "final") if reset is None else reset,
                     half=half,
                     part=part,
                     round_=rounds.round_,
                     log=log,
                     # the ramp of the purity goal makes each step only where the time
-                    # left before the free rounds' deadline holds it (80.3, item 3)
-                    time_left=lambda: rounds.deadline_at - rounds.clock(),
+                    # left before the free rounds' deadline holds it (80.3, item 3); in
+                    # part reaction_closed less the deadlines of one call of reaction,
+                    # so that the cure's last call has its time (amendment 127, 127.3,
+                    # item 4)
+                    time_left=lambda: column_time_left(part),
                     # where the ramp starts when the purity's read is not known or
                     # differs from the product stream's (amendment 85, 85.3, (r2))
                     product_fraction=lambda: read_feed(
                         lookup, product_stream, component, case.component_order
                     )[1],
+                    # the rule's calls take the purity pairs in the brief's order; the
+                    # builder's call keeps the pair it names (89.3, item 4)
+                    in_order=by_rule,
                 )
                 error = record.get("error")
                 refused = isinstance(error, Mapping) and error.get("class") == "refused"
+                if not refused and record.get("write_seq") is not None:
+                    # the call's first write holds its cap (column_cap_now). A stated
+                    # limit: a call whose first write failed counts too
+                    cap_ran.clear()
+                    cap_ran.update(
+                        cap=int(params["iteration_cap"]), resets=rounds.resets
+                    )
                 if half in ("start", "both") and not refused:
                     # the start half's last call (a refused one wrote nothing): what it
                     # gave, who gave it, whether its start half converged and the
@@ -3148,7 +3718,7 @@ def run_loop_stage(
             column = column_step.column_state(
                 lookup, case, purity=purity if late else None
             )
-            ok = column.get("converged") is True
+            ok = column_converged(column) is True
             detail: dict[str, Any] = {"column_converged": column.get("converged")}
             if late:
                 # the column's whole test (amendment 82, 82.4, (p1)): converged, no
@@ -3184,9 +3754,359 @@ def run_loop_stage(
             return ok and column_ok, {**detail, **column_detail}
 
         # -- R-S1's steps in their parts (step_calls; STRUCTURE.md 6.1) ---------------------
+        def part_members(part: str) -> tuple[bool, frozenset[str]]:
+            # the members of the loop that the reads in ``part`` name (amendment 118,
+            # 118.3, item 2: G is every entry of members): each Recycle whose own part
+            # comes before this one, and the column only where a Recycle whose loop
+            # runs through it (the order's ``through``) was closed before the part
+            # (amendment 127, 127.3, item 1 (a): so none in reaction_resize, which the
+            # long order puts before every such Recycle); in reaction_closed the
+            # column and every Recycle, as built. A Recycle that the order has not
+            # closed yet stands ignored by design, and an entry for it would read false
+            # at every trial
+            order = list(plan.parts)
+            before = order[: order.index(part)] if part in order else order
+            closed = frozenset(
+                p[len(step_calls.RECYCLE_PART) :]
+                for p in before
+                if p.startswith(step_calls.RECYCLE_PART)
+            )
+            column = bool(case.column) and (
+                part == "reaction_closed" or bool(closed & set(plan.through))
+            )
+            return column, closed
+
+        def guarded_part(part: str) -> bool:
+            # the stage gives loop_guard only where the part's members are not empty
+            # (127.3, item 1 (b)): a call with no member runs unguarded, as before X2,
+            # since an empty members reads fallen at every trial
+            column, closed = part_members(part)
+            return column or bool(closed & set(plan.places))
+
+        def loop_state(part: str | None = None) -> dict[str, Any]:
+            # the column's state as column_state reads it, without the purity goal (a
+            # call of reaction writes no specification), and each Recycle's as the
+            # pass tests read it, after each release inside a call of reaction, for
+            # the door's log: reads only (amendment 107, 107.2, item 5); with each
+            # member's verdict by the pass test's own tests (``members``: amendment
+            # 117, 117.4, item 2), in a part only the members that it has closed
+            # (part_members)
+            column = column_step.column_state(lookup, case) if case.column else None
+            recycles = read_recycles()
+            named_column, named = bool(case.column), list(recycles)
+            if part is not None:
+                named_column, closed = part_members(part)
+                named = [r for r in recycles if str(r.get("recycle")) in closed]
+            return {
+                "column": column,
+                "recycles": recycles,
+                "members": loop_members(
+                    case.column if named_column else None, column, named
+                ),
+            }
+
+        def spec_goals(names: Sequence[str]) -> dict[str, float | None]:
+            # each named specification's goal as HYSYS gives it (GoalValue, in its
+            # internal unit): the digest compares goals with goals, never a slot
+            out: dict[str, float | None] = {}
+            for name in names:
+                try:
+                    value = float(
+                        lookup(
+                            "column_specification", f"{case.column}/{name}"
+                        ).GoalValue
+                    )
+                except Exception:  # noqa: BLE001 - not known
+                    value = None
+                known = (
+                    value is not None
+                    and math.isfinite(value)
+                    and value != components.UNKNOWN
+                )
+                out[str(name)] = value if known else None
+            return out
+
+        def bed_lengths() -> dict[str, float | None]:
+            # each plug-flow bed's length as HYSYS reads it (pfr.TubeLengthValue)
+            out: dict[str, float | None] = {}
+            for bed in plan.beds:
+                try:
+                    value = float(lookup("operation", bed).TubeLengthValue)
+                except Exception:  # noqa: BLE001 - not known
+                    value = None
+                known = value is not None and math.isfinite(value) and value > 0
+                out[bed] = value if known else None
+            return out
+
+        def start_digest(part: str) -> dict[str, Any]:
+            # X4's start digest of a call of reaction, read after the guard's settle
+            # and before the step's block opens (reads only, no release): each bed's
+            # length, the column's active pair and the goals of its active
+            # specifications, and the loop's members
+            state = loop_state(part)
+            column = state.get("column") or {}
+            pair = column.get("active_pair")
+            return {
+                "beds": bed_lengths(),
+                "column": {
+                    "pair": sorted(pair) if pair else None,
+                    "goals": spec_goals(column.get("active") or []),
+                },
+                "members": state["members"],
+            }
+
+        def guard(part: str) -> step_calls.StageGuard:
+            # the stage's rules around a call of reaction in a part of mode
+            # closed_loop: a settle, then the start digest read and logged before the
+            # step's block opens; in reaction_closed, X4's refusals at no release
+            def rules() -> tuple[str, list[str]] | None:
+                # the settle (the review of X4 of 4 Dec, must-fix 1): a call of the
+                # column step runs the column in a block that writes no value, so that
+                # block ends with no wait and the Recycles may still iterate; the
+                # digest reads an idle solver, as probe 35 read after each column
+                # call. A settle past the door's release deadline raises, as a
+                # release does (a fatal error of the session)
+                begun = rounds.clock()
+                calling = rounds.calling or {}  # the call's own caller (call_step)
+                with door.block(
+                    "settle before the start digest",
+                    part=part,
+                    round_=rounds.round_,
+                    by=str(calling.get("by") or "rule"),
+                    call_id=calling.get("call_id"),
+                ) as block:
+                    block.wait_idle()
+                read_at = rounds.clock()
+                digest: dict[str, Any]
+                gone: SessionError | None = None
+                try:
+                    # under the door's read-back deadline, as the reads after a
+                    # release (amendment 114, 114.2, item 3): a read that hangs ends
+                    # there, not at the command's watchdog
+                    with door.session.deadline(door.read_back_s):
+                        digest = start_digest(part)
+                except SessionError as error:  # the deadline's end among them
+                    digest, gone = {"error": f"{type(error).__name__}: {error}"}, error
+                except Exception as error:  # noqa: BLE001 - reads only, logged
+                    digest = {"error": f"{type(error).__name__}: {error}"}
+                digest["settle_s"] = round(read_at - begun, 3)
+                # the deadline that the settle stood under, the door's release
+                # deadline (amendment 127, 127.3, item 5 (d))
+                digest["settle_deadline_s"] = door.release_deadline_s
+                digest["seconds"] = round(rounds.clock() - read_at, 3)
+                digest = json.loads(json.dumps(digest, default=str))
+                if gone is not None:  # logged, then raised: the session is gone
+                    log(
+                        "reaction_start",
+                        {
+                            "part": part,
+                            "round": rounds.round_,
+                            **digest,
+                            "refused": None,
+                        },
+                    )
+                    raise gone
+                refusal = (
+                    x4_refusal(part, digest) if part == "reaction_closed" else None
+                )
+                log(
+                    "reaction_start",
+                    {
+                        "part": part,
+                        "round": rounds.round_,
+                        **digest,
+                        "refused": refusal[0] if refusal else None,
+                    },
+                )
+                if refusal is None:
+                    starting[part] = {"digest": digest}
+                return refusal
+
+            return rules
+
+        def x4_refusal(
+            part: str, digest: Mapping[str, Any]
+        ) -> tuple[str, list[str]] | None:
+            # X4 of the panel of 4 Dec, before any write: a loop that the stage's read
+            # shows not whole; a start, and the move ceilings that the call is handed,
+            # equal to those of an earlier call of the part that ended loop_fell (X4,
+            # point 2, as amendment 127, 127.3, item 2, reads it: R-S1's step halves a
+            # bed's ceiling at each fall, so the retry under the smaller ceiling runs;
+            # the carried ceiling decides, not a case reset); a bed that fell in the
+            # last call with its ceiling at the floor (the stop loop_bound,
+            # reaction_passed)
+            members = digest.get("members")
+            if (
+                not isinstance(members, Mapping)
+                or not members
+                or any(value is not True for value in members.values())
+            ):
+                if "error" in digest:
+                    why = f"the stage's read before the call raised: {digest['error']}"
+                else:
+                    read = dict(members) if isinstance(members, Mapping) else members
+                    why = (
+                        "the stage's read before the call shows the loop not whole:"
+                        f" {read}"
+                    )
+                return step_calls.REACTION_ON_FALLEN_LOOP, [why]
+            calls = reaction_calls.get(part, [])
+            # the move ceilings that this call will be handed (amendment 127, 127.3,
+            # item 2): computed here, since the refusal runs before stage_keys, as
+            # stage_keys hands them (each bed's ceiling carried from the part's own
+            # records, of the keys that R-S1's step takes)
+            ceilings = handed_ceilings(calls)
+            for index, call in enumerate(calls):
+                if (
+                    step_calls.ended_loop_fell(call["record"])
+                    and same_start(call["digest"], digest)
+                    and close_numbers(fallen_ceilings(call), ceilings)
+                ):
+                    return step_calls.REPEAT_OF_FALLEN_CALL, [
+                        f"the call's start (bed lengths, active pair and goals, loop)"
+                        f" and the move ceilings that it is handed ({ceilings}) equal"
+                        f" those of call {index + 1} of part {part}, which ended"
+                        f" {step_calls.LOOP_FELL}"
+                    ]
+            beds = floored(calls[-1]) if calls else []
+            if beds:
+                return step_calls.LOOP_BOUND, [at_floor(part, beds)]
+            return None
+
+        def handed_ceilings(calls: Sequence[Mapping[str, Any]]) -> dict[str, float]:
+            # the ceilings that the next call of a part is handed: those that
+            # stage_keys gives (move_ceilings over the part's records), where R-S1's
+            # step takes the key; none where it does not
+            if "move_ceiling_doublings" not in taken_keys:
+                return {}
+            return step_calls.move_ceilings([c["record"] for c in calls])
+
+        def fallen_ceilings(call: Mapping[str, Any]) -> dict[str, Any]:
+            # the ceilings that a noted call was handed (its keys as the step took them)
+            given = call.get("keys", {}).get("move_ceiling_doublings")
+            return dict(given) if isinstance(given, Mapping) else {}
+
+        def floored(call: Mapping[str, Any]) -> list[str]:
+            # the beds of a noted call of reaction whose own search or write fell given
+            # their ceiling at the floor 2^-H (X4, fourth point); a bed that R-S1 held
+            # after another's fall did not fall, though it may stand at the floor
+            # (amendment 130, 130.5, item 7 (a): step_calls.beds_that_fell); none where
+            # the floor is not armed
+            if ceiling_floor is None:
+                return []
+            given = call.get("keys", {}).get("move_ceiling_doublings") or {}
+
+            def handed(bed: str) -> Any:
+                # a ceiling not handed (a part's first call) is 1.0, as R-S1 works
+                # with it (the readers of 7f2b498, b_x2-5)
+                value = given.get(bed)
+                return 1.0 if value is None else value
+
+            return [
+                bed
+                for bed in step_calls.beds_that_fell(call["record"])
+                if isinstance(handed(bed), int | float)
+                and handed(bed) <= ceiling_floor * (1.0 + REL_TOL)
+            ]
+
+        def at_floor(part: str, beds: Sequence[str]) -> str:
+            return (
+                f"the last call of part {part} fell at {list(beds)}, each given its"
+                f" ceiling at the floor ({ceiling_floor:g} doublings)"
+            )
+
+        def same_start(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
+            # two start digests alike: the same beds, lengths, pair, goals and members,
+            # numbers within the door's read-back tolerance
+            if "error" in one or "error" in other:
+                return False
+            return (
+                close_numbers(one.get("beds"), other.get("beds"))
+                and same_column(one.get("column"), other.get("column"))
+                and one.get("members") == other.get("members")
+            )
+
+        def same_column(one: Any, other: Any) -> bool:
+            if not isinstance(one, Mapping) or not isinstance(other, Mapping):
+                return False
+            return (
+                one.get("pair") is not None
+                and one.get("pair") == other.get("pair")
+                and close_numbers(one.get("goals"), other.get("goals"))
+            )
+
+        def stage_keys(part: str) -> Callable[[], dict[str, Any]]:
+            # the stage-only keys of a call of reaction in a part of mode closed_loop
+            # (X2; step_calls.STAGE_ONLY_KEYS; amendment 118, 118.3, item 6), made at
+            # the call's start; make_steps hands in those that R-S1's step takes (its
+            # CLOSED_LOOP_KEYS): the guard on where the part has members (127.3, item
+            # 1 (b): guarded_part), the volumes of part reaction's pass,
+            # each bed's ceiling carried from this part's records, and previous from
+            # this part's last record whose loop ended whole on the pair and goals
+            # that the column holds now
+            def keys() -> dict[str, Any]:
+                own: dict[str, Any] = {"loop_guard": True} if guarded_part(part) else {}
+                if volume_reference:
+                    own["volume_reference_m3"] = dict(volume_reference)
+                calls = reaction_calls.get(part, [])
+                ceilings = step_calls.move_ceilings([c["record"] for c in calls])
+                if ceilings:
+                    own["move_ceiling_doublings"] = ceilings
+                start = starting.get(part)
+                now = (start or {}).get("digest", {}).get("column")
+                for call in reversed(calls):
+                    if step_calls.loop_whole_at_end(call["record"]) and same_column(
+                        call["digest"].get("column"), now
+                    ):
+                        previous = step_calls.previous_beds(call["record"])
+                        if previous:
+                            own["previous"] = previous
+                        break
+                if start is not None:
+                    # the keys as the step is handed them (those that its
+                    # CLOSED_LOOP_KEYS takes: step_calls.make_steps), so that the floor
+                    # reads only ceilings that the call ran under (the review of X4)
+                    handed = {k: v for k, v in own.items() if k in taken_keys}
+                    start["keys"] = json.loads(json.dumps(handed, default=str))
+                return own
+
+            return keys
+
+        def noting(part: str, fn: Any) -> Any:
+            # each call of reaction in a part of mode closed_loop that ran, kept with
+            # the start digest that the guard read and the keys that the stage gave; a
+            # call that R-S1's check refused on the stage's own keys, after the guard
+            # logged its start, logged once more by that name (amendment 128, 128.12,
+            # item 1), so the log does not read as if the call ran
+            def step(params: Mapping[str, Any]) -> tuple[dict[str, Any], bool]:
+                try:
+                    record, ok = fn(params)
+                finally:
+                    start = starting.pop(part, None)
+                error = record.get("error") if isinstance(record, Mapping) else None
+                if isinstance(error, Mapping) and "stage_key_problems" in error:
+                    # the part and the code only (128.12, item 1): no field that no
+                    # page or amendment names (133.6, item 4)
+                    log(
+                        "reaction_start_refused",
+                        {"part": part, "code": step_calls.STAGE_KEYS_REFUSED},
+                    )
+                if start is not None and step_calls.reaction_ran(record):
+                    reaction_calls.setdefault(part, []).append(
+                        {
+                            "digest": start["digest"],
+                            "keys": start.get("keys") or {},
+                            "record": record,
+                        }
+                    )
+                return record, ok
+
+            return step
+
         def opener(part: str) -> Callable[[str], Any]:
             # one block of the door per call: by step:<name> (STRUCTURE.md 4.5), the
-            # builder's call id when a free round calls it
+            # builder's call id when a free round calls it; a call of reaction reads
+            # the loop's state after each release (107.2, item 5)
             def open_block(step: str) -> Any:
                 return door.block(
                     step,
@@ -3194,6 +4114,11 @@ def run_loop_stage(
                     round_=rounds.round_,
                     by=f"step:{step}",
                     call_id=rounds.calling.get("call_id"),
+                    after_release=(
+                        (lambda: loop_state(part))
+                        if step == step_calls.REACTION
+                        else None
+                    ),
                 )
 
             return open_block
@@ -3213,6 +4138,26 @@ def run_loop_stage(
 
         recycle_caps = recycle_cap_range(recycle_mod) if long else None
 
+        def close_guard(params: Mapping[str, Any]) -> tuple[str, list[str]] | None:
+            # no close starts where its whole wait (the cap that it writes, the door's
+            # own deadlines) outlasts the time left before the free rounds' deadline,
+            # the wall less the end reserve (amendment 87, 87.3)
+            need = close_wait_s(
+                recycle_mod,
+                record,
+                params.get("max_iterations"),
+                door_s=door.release_deadline_s,
+                read_back_s=door.read_back_s,
+            )
+            left = door.time_left()
+            if need is None or math.isnan(left) or left >= need:
+                return None
+            return step_calls.CLOSE_PAST_DEADLINE, [
+                f"the close's whole wait ({need:g} s, R-S1's close_s for the cap that it"
+                f" writes) is longer than the {left:.0f} s left before the free rounds'"
+                " deadline (the wall less the end reserve)"
+            ]
+
         def r_s1_table(part: str) -> StepTable:
             uid = (
                 part[len(step_calls.RECYCLE_PART) :]
@@ -3228,7 +4173,12 @@ def run_loop_stage(
                 recycle=recycle_mod,
                 part=part,
                 closed=plan.earlier(uid) if uid is not None else None,
+                stage_keys=stage_keys(part),
+                guard=guard(part),
+                close_guard=close_guard,
             )
+            if step_calls.REACTION in made:
+                made[step_calls.REACTION] = noting(part, made[step_calls.REACTION])
             checks = step_calls.make_checks(
                 record,
                 plan.reactions,
@@ -3237,7 +4187,14 @@ def run_loop_stage(
                 part=part,
             )
             if uid is None:
-                forms = {step_calls.REACTION: reaction_form}
+                # the builder's form refuses the keys that the stage alone gives
+                # (amendment 126, 126.6, item 1), R-S1's CALLER_KEYS among them
+                refused = step_calls.caller_keys(reaction_mod)
+                forms = {
+                    step_calls.REACTION: lambda params: reaction_form(
+                        params, refused=refused
+                    )
+                }
                 shown = {step_calls.REACTION: reaction_help(part, plan.beds)}
             else:
                 forms = {step_calls.RECYCLE: recycle_form}
@@ -3258,21 +4215,324 @@ def run_loop_stage(
         def reaction_passed(part: str) -> Callable[[Any], tuple[bool, dict[str, Any]]]:
             def passed(last: Any) -> tuple[bool, dict[str, Any]]:
                 ok, detail = pass_reaction(last, part=part)
-                if "beds_off_band" in detail:
-                    beds_off_band[part] = [dict(b) for b in detail["beds_off_band"]]
+                kept = kept_beds_off_band(last, detail)
+                if kept is not None:
+                    beds_off_band[part] = kept
+                if part == "reaction" and ok:
+                    # the volumes on which part reaction passes: the reference of every
+                    # later call in a part of mode closed_loop (X2)
+                    volume_reference.clear()
+                    volume_reference.update(step_calls.volume_reference(last))
                 if part != "reaction_closed":
                     return ok, detail
-                # part 9 also reads the column and every Recycle converged (6.1), the
-                # column on its final pair at the sheet's purity (column_holds)
-                column_ok, column_detail = column_holds(part)
-                states = {r["recycle"]: r["state"] for r in read_recycles()}
-                detail = {**detail, **column_detail, "recycles": states}
-                closed = column_ok and all(
-                    s == step_calls.CONVERGED for s in states.values()
+                error = last.get("error") if isinstance(last, Mapping) else None
+                if (
+                    isinstance(error, Mapping)
+                    and error.get("code") == step_calls.LOOP_BOUND
+                ):
+                    # X4: a bed fell with its ceiling at the floor: the stop loop_bound
+                    raise Stop(
+                        f"{step_calls.LOOP_BOUND}: "
+                        + "; ".join(str(p) for p in error.get("problems") or ())
+                    )
+                # part 9 passes only on a call of step reaction that is its last action
+                # (amendment 88, 88.3 (b)): not on an older record after the fixed
+                # menu's raise of the caps, or after any other action
+                latest = (
+                    last is rounds.acted
+                    and isinstance(last, Mapping)
+                    and last.get("step") == step_calls.REACTION
                 )
-                return ok and closed, detail
+                # it also reads the column and every Recycle converged and not ignored
+                # (6.1; 88.3 (b)), the column on its final pair at the sheet's purity
+                # (column_holds)
+                column_ok, column_detail = column_holds(part)
+                loops_ok, loops = recycles_closed(read_recycles())
+                detail = {
+                    **detail,
+                    **column_detail,
+                    **loops,
+                    "last_action_is_reaction": latest,
+                }
+                passes = ok and column_ok and loops_ok and latest
+                # X4's stop at the floor once the call that fell is in (the review of
+                # X4 of 4 Dec, should-fix 5): every later call of reaction in the part
+                # would be refused by it, so no column call writes before the stop
+                ran = (
+                    isinstance(last, Mapping)
+                    and last.get("step") == step_calls.REACTION
+                    and step_calls.reaction_ran(last)
+                )
+                calls = reaction_calls.get(part, [])
+                beds = floored(calls[-1]) if ran and calls else []
+                if beds and not passes:
+                    raise Stop(f"{step_calls.LOOP_BOUND}: {at_floor(part, beds)}")
+                return passes, detail
 
             return passed
+
+        # -- the cure at part reaction_closed (the other order of 89.3) ----------------
+        def spec_values(roles: Sequence[str]) -> dict[str, float | None]:
+            # each role's specification's CurrentValue as HYSYS gives it (in its
+            # internal unit), as probe 35 read it for its switch
+            out: dict[str, float | None] = {}
+            for role in roles:
+                name = case.spec_names.get(role)
+                try:
+                    value = float(
+                        lookup(
+                            "column_specification", f"{case.column}/{name}"
+                        ).CurrentValue
+                    )
+                except Exception:  # noqa: BLE001 - not known
+                    value = None
+                known = (
+                    value is not None
+                    and math.isfinite(value)
+                    and value != components.UNKNOWN
+                )
+                out[role] = value if known else None
+            return out
+
+        def column_switch(part: str) -> Any:
+            # the cure's first call (amendment 115, 115.3, item 4; probe 35's switch,
+            # which kept the column on every arm): the column step's start half with no
+            # reset of the column's estimates, on the rule's start pair at the values
+            # that its specifications read, so that the column's state does not move;
+            # the rule's final pair stays in the parameters for the ramp. A part that
+            # offers the builder no start half (column_halves_offered) runs it so as
+            # the rule's own call (FreeRounds.call_step's fn). The parameters are the
+            # rule's, else those of the start half's last call (a builder's call where
+            # the rule stopped: amendment 76, 76.4, item 2 (a)), so that the switch
+            # keeps a partial condenser's temperature that the column ran on; its cap
+            # the one that the column runs on (column_cap_now: a raise after
+            # column_start is kept, not written back to the start cap: amendment 128,
+            # 128.12, item 6); its pairs are the rule's (the start pair, and the first
+            # purity pair of the brief's order for the ramp) and its start goals the
+            # values kept, cited by that read (KEPT_GOAL_REF; the review of X4 of 4
+            # Dec, should-fix 2: a builder's call on another pair leaves its pairs and
+            # goals out)
+            switch_params.clear()  # a switch that reads no value leaves none behind
+            base = dict(column_params) or dict(start_call.get("params") or {})
+            base.pop("half", None)
+            units = {
+                role: template_slot(
+                    "distillation", column_step.GOAL_SLOTS["start"][role]
+                ).unit
+                for role in START_PAIR
+            }
+            goals = kept_start_goals(spec_values(START_PAIR), units)
+            if goals is None or not base:
+                why = (
+                    "the start pair's specifications read no value to keep"
+                    if base
+                    else "no parameters of the column are known (the rule's, or"
+                    " those of a call of its start half)"
+                )
+                log("column_switch_unread", {"part": part, "why": why})
+                stop = {"class": "stop", "code": SWITCH_UNREAD, "text": why}
+                note_column_stop(stop, part)
+                return rounds.note_step(
+                    "column",
+                    {},
+                    ({}, False, stop),
+                    by="rule",
+                    call_id=None,
+                    write_seq=None,
+                    seconds=0.0,
+                )
+            params = {
+                **base,
+                "start_pair": list(START_PAIR),
+                "final_pair": list(FINAL_PAIR),
+                "start_goals": dict(goals),
+            }
+            cap = column_cap_now()
+            if cap is not None:
+                params["iteration_cap"] = cap
+            switch_params.update(params)
+            return rounds.call_step(
+                "column",
+                params,
+                part,
+                by="rule",
+                call_id=None,
+                fn=column_call("start", part, reset=False),
+            )
+
+        def reaction_call(part: str, by: str = "rule") -> Any:
+            return rounds.call_step(step_calls.REACTION, {}, part, by=by, call_id=None)
+
+        def clock_before_last_call(part: str) -> None:
+            # the clock before the cure's last call of reaction (amendment 127, 127.3,
+            # item 4): the ramp may run up to the free rounds' deadline, so the last
+            # guarded call starts only where the time left holds the deadlines of one
+            # call of reaction (reaction_s); else the build stops here, unsolved with
+            # the reason and the two figures, and no block of step reaction opens
+            left = rounds.deadline_at - rounds.clock()
+            need = reaction_s(part)
+            if left < need:
+                raise Stop(
+                    "wall deadline (less the end reserve): "
+                    f"{max(left, 0.0):.0f} s left, less than the HYSYS deadlines of one"
+                    f" call of reaction in part {part} ({need:g} s)"
+                )
+
+        def ramp_then_last_call(part: str, sized: Any, by: str) -> Any:
+            # after a call of reaction on the start pair (the beds sized): the ramp to
+            # the sheet's purity by the rule's final half, which takes the purity pairs
+            # in the brief's order where a pair's ramp stops short (89.3, item 4;
+            # column_step's in_order), then a guarded call of reaction, the last
+            # action, so that the sequence ends on a pair that holds the sheet's purity
+            # (117.5, item 4). It stops at the first call that leaves no way on: a call
+            # of reaction that did not run or ended loop_fell, a call whose bed fell
+            # given its ceiling at the floor (X4's stop loop_bound, though R-S1 restored
+            # the loop: every later call of reaction in the part would be refused, so
+            # the pass test stops on this call before the ramp writes), a ramp that did
+            # not end ok (every pair of the order stopped short: a named stop, and no
+            # call of reaction on a column that holds no pair at the sheet's purity)
+            if not step_calls.reaction_ran(sized) or step_calls.ended_loop_fell(sized):
+                return sized
+            calls = reaction_calls.get(part, [])
+            if calls and floored(calls[-1]):
+                return sized
+            given = start_params() or dict(switch_params)
+            ramped = rounds.call_step(
+                "column", {**given, "half": "final"}, part, by=by, call_id=None
+            )
+            if ramped.get("ok") is not True:
+                return ramped
+            clock_before_last_call(part)
+            return reaction_call(part, by=by)
+
+        def reaction_closed_action() -> Any:
+            # THE CURE (amendment 115, 115.3, item 4; 119.6, item 2; probe 35's
+            # reading): the column on its start pair while the beds are sized (a switch
+            # that keeps its state, then a guarded call of reaction), then the ramp to
+            # the sheet's purity on the first purity pair of the brief's order (purity
+            # with the reflux ratio: 89.3, item 4), then a guarded call of reaction, the
+            # last action (ramp_then_last_call). A switch that did not end ok stops it;
+            # the part's test then fails and the fixed menu's repair (X4) or the free
+            # rounds take it
+            part = "reaction_closed"
+            switched = column_switch(part)
+            if switched.get("ok") is not True:
+                return switched
+            return ramp_then_last_call(part, reaction_call(part), "rule")
+
+        def reaction_closed_repair() -> Any:
+            # X4 in place of the fixed menu's reset and run (no case reset): after a
+            # call of reaction that ended loop_fell, the column step on the pair that
+            # the column held at that call's start, the beds standing at their last
+            # whole lengths; on the start pair too where no call of the part has sized
+            # the beds on it (127.3, item 3: after switch_unread, a switch that did not
+            # end ok, or a sizing call that X4 refused); else the rule's half by the
+            # column's state (89.3, items 1 and 5); then a call of reaction. Both on
+            # the cure's switch's parameters where it made one, else on those of the
+            # start half's last call or the rule's; on the start pair only the first of
+            # these that is on it (130.5, item 7 (b)); where none is known, or none on
+            # the start pair where that pair is wanted, the other branch with no
+            # parameters, its reason logged as column_switch_unread (a stated limit:
+            # the column step then refuses the call for its missing parameters, and the
+            # part fails). The other branch's call of reaction, the last action, starts
+            # only where the clock holds it (130.5, item 7 (c); clock_before_last_call).
+            # On the start pair the cure's order goes on from there
+            # (the ramp, then the last call: ramp_then_last_call), so that a call of
+            # reaction is the last action on a pair that holds the sheet's purity
+            # (117.5, item 4). A column call that did not end ok stops it (a named
+            # stop: the part ends with a reaction record or a named stop)
+            part = "reaction_closed"
+            calls = reaction_calls.get(part, [])
+            last = calls[-1] if calls else None
+            held = None
+            if last is not None and step_calls.ended_loop_fell(last["record"]):
+                held = (last["digest"].get("column") or {}).get("pair")
+            given = dict(switch_params) or start_params() or dict(column_params)
+            # the start-pair branch (amendment 127, 127.3, item 3; 119.6, item 4: no
+            # call sizes the beds under a purity goal before one has sized them on the
+            # start pair): where the column held the start pair at the fallen call's
+            # start, or where no call of the part has sized the beds on the start pair,
+            # the column's parameters on the start pair known (130.5, item 7 (b):
+            # start_pair_params, the first of the switch's, the start call's and the
+            # column's that are on it). The other branch only after a call that ran on
+            # the start pair, or where no parameters of the column are known. A stated
+            # limit: every noted call of the part since the stage's start counts, also
+            # across a case reset, as X4's memory of fallen calls does (the review of
+            # 127.3, nit 7)
+            on_start = any(
+                sorted((c["digest"].get("column") or {}).get("pair") or [])
+                == sorted(START_PAIR)
+                for c in calls
+            )
+            wants_start = (
+                held is not None and sorted(held) == sorted(START_PAIR)
+            ) or not on_start
+            # the start call's parameters (a read of the column) only where the
+            # switch's are not on the start pair (130.5's review, nit 2)
+            on_pair = (
+                start_pair_params(dict(switch_params))
+                or start_pair_params(start_params())
+                or start_pair_params(dict(column_params))
+            )
+            if not given:
+                # nothing known at all: 127.3's reason, which holds for the start pair
+                # too, is logged (130.5's review, nit 4)
+                why = (
+                    "no parameters of the column are known (the rule's, or those of a"
+                    " call of its start half)"
+                )
+                log("column_switch_unread", {"part": part, "why": why, "repair": True})
+            elif wants_start and on_pair is None:
+                # the start pair wanted and no parameters on it known (130.5, item 7
+                # (b)): after a switch_unread the parameters known may be a builder's
+                # start call on a purity pair. The other branch, with no parameters, as
+                # where none is known: the column step refuses the call for its missing
+                # parameters and the part fails, so no call of reaction opens on a
+                # purity goal before one has sized the beds on the start pair
+                why = "no parameters of the column on the start pair are known"
+                log("column_switch_unread", {"part": part, "why": why, "repair": True})
+                given = {}
+            elif wants_start and on_pair is not None:
+                # the start half with the reset of the column's estimates, as the
+                # rule's start call makes it: after a fall the column may read
+                # unconverged, where the switch keeps a column that stands converged
+                column = rounds.call_step(
+                    "column",
+                    on_pair,
+                    part,
+                    by="fallback",
+                    call_id=None,
+                    fn=column_call("start", part, reset=True),
+                )
+                if column.get("ok") is not True:
+                    return column
+                sized = reaction_call(part, by="fallback")
+                return ramp_then_last_call(part, sized, "fallback")
+            # where the column held another purity pair of the order at that call's
+            # start, that pair is the final pair (the review of X4 of 4 Dec, a nit)
+            pair = next(
+                (
+                    list(p)
+                    for p in column_step.SPEC_PAIRS
+                    if held is not None and "purity" in p and sorted(p) == sorted(held)
+                ),
+                None,
+            )
+            if pair is not None:
+                given = {**given, "final_pair": pair}
+            column = rounds.call_step(
+                "column",
+                {**given, "half": rule_half()},
+                part,
+                by="fallback",
+                call_id=None,
+            )
+            if column.get("ok") is not True:
+                return column
+            # the clock before this branch's call of reaction, the part's last action,
+            # as before the cure's last call (130.5, item 7 (c); 127.3, item 4)
+            clock_before_last_call(part)
+            return reaction_call(part, by="fallback")
 
         def recycle_action(uid: str, part: str) -> Callable[[], Any]:
             # the part's fixed action: the close with R-S1's cap row
@@ -3346,6 +4606,13 @@ def run_loop_stage(
         def part_of(name: str) -> Part:
             if name == "round0":
                 return Part(name, round0_action, round0_passed)
+            if name == "reaction_closed":
+                return Part(
+                    name,
+                    reaction_closed_action,
+                    reaction_passed(name),
+                    repair=reaction_closed_repair,
+                )
             if name in step_calls.REACTION_PARTS:
                 return Part(name, reaction_action(name), reaction_passed(name))
             if name == "column":
@@ -3405,12 +4672,60 @@ def run_loop_stage(
         # column has not converged (amendment 89, 89.3, item 1)
         halves = {"column_start": "start", "column_final": "both"}
 
+        # a call of reaction in a part of mode closed_loop waits first for an idle
+        # solver under the door's release deadline (the guard's settle; the review of
+        # X4 of 4 Dec, must-fix 1)
+        guarded = {
+            name
+            for name, (mode, _) in step_calls.REACTION_PARTS.items()
+            if mode == step_calls.CLOSED_LOOP
+        }
+
+        def reaction_s(name: str) -> float:
+            # one call of R-S1's step: one block of the door, after the settle. A
+            # stated limit (amendment 127, 127.3, item 5 (a)): this holds, for each
+            # call of reaction, one settle and one block; R-S1's further releases
+            # inside a call are not counted and are bounded only by the wall watchdog
+            # until L3: within a pass, as between R-S1's passes its own check on the
+            # door's time left stops a further pass (87.3; the confirmation of the
+            # 87.3 port, should-fix 1); nor are a guarded call's two read-back
+            # deadlines, its start digest and the reads after its counted release
+            # (114.2, item 3; RoundDeadlines' stated limits)
+            return write_s + (release_s if name in guarded else 0.0)
+
+        def column_time_left(part: str) -> float:
+            # the time left that a call of the column step reads (its ramp's clock):
+            # before the free rounds' deadline, in part reaction_closed less the
+            # deadlines of one call of reaction (127.3, item 4)
+            left = rounds.deadline_at - rounds.clock()
+            return left - reaction_s(part) if part == "reaction_closed" else left
+
+        def close_s(cap: int | None) -> float | None:
+            # R-S1's close counts its whole wait, not one block of the door (amendment
+            # 87, 87.3); None for a stand-in without R-S1's deadline: one block
+            if not long:
+                return None
+            return close_wait_s(
+                recycle_mod, record, cap, door_s=release_s, read_back_s=door.read_back_s
+            )
+
+        top_cap = recycle_caps[1] if recycle_caps else None
+
+        def r_s1_step_s(name: str) -> float:
+            # a free round's call of R-S1's step: in a part recycle:<id> the close at
+            # RECYCLE-CAP-MAX, the highest cap that the call may give (87.3)
+            if name.startswith(step_calls.RECYCLE_PART):
+                return close_s(top_cap) or reaction_s(name)
+            return reaction_s(name)
+
         def step_s(name: str) -> float:
             if name in offered:  # the longest half of step column it offers
                 longest = max(column_call_s(h, write_s) for h in offered[name])
-                return max(longest, write_s) if name in r_s1_parts else longest
-            if name in part_steps:  # R-S1's step: one block of the door
-                return write_s
+                return (
+                    max(longest, r_s1_step_s(name)) if name in r_s1_parts else longest
+                )
+            if name in part_steps:  # R-S1's step
+                return r_s1_step_s(name)
             return 0.0 if long else column_call_s("both", write_s)
 
         def action_s(name: str) -> float:
@@ -3422,7 +4737,38 @@ def run_loop_stage(
                 return column_call_s(halves[name], write_s)
             if name == "open_loop":
                 return 0.0
-            return write_s  # R-S1's parts: one block of the door
+            if name == "reaction_closed":  # the cure: the switch, the ramp, two calls
+                # it holds the cure's two column halves and, for each of its two
+                # calls of reaction, one settle and one block; R-S1's further releases
+                # inside a call are not counted and are bounded only by the wall
+                # watchdog until L3 (amendment 127, 127.3, item 5 (a)): within a pass,
+                # as between R-S1's passes its own check on the door's time left stops
+                # a further pass (87.3; the confirmation of the port, should-fix 1)
+                return (
+                    column_call_s("start", write_s, reset=False)
+                    + column_call_s("final", write_s)
+                    + 2 * reaction_s(name)
+                )
+            if name.startswith(step_calls.RECYCLE_PART):  # the close at the default cap
+                return close_s(None) or reaction_s(name)
+            return reaction_s(name)  # R-S1's other parts: one block of the door
+
+        # the fixed menu's raise in a part recycle:<id>: the close at RECYCLE-CAP-MAX
+        raises = {
+            name: wait
+            for name in order
+            if name.startswith(step_calls.RECYCLE_PART)
+            and (wait := close_s(top_cap)) is not None
+        }
+        # a Recycle may iterate from the order's first part recycle:<id> on (87.3)
+        first_close = next(
+            (
+                i
+                for i, name in enumerate(order)
+                if name.startswith(step_calls.RECYCLE_PART)
+            ),
+            None,
+        )
 
         rounds = FreeRounds(
             session=session,
@@ -3472,8 +4818,22 @@ def run_loop_stage(
                 io_s=OPEN_S,
                 steps={name: step_s(name) for name in order},
                 actions={name: action_s(name) for name in order},
+                raises=raises,
+            ),
+            loop_deadline=LoopDeadline(
+                door,
+                lookup,
+                plan.places,
+                recycle_mod,
+                log,
+                parts=frozenset(order[first_close:])
+                if first_close is not None
+                else frozenset(),
             ),
         )
+        # the door's clock for R-S1's passes of mode closed_loop and the stage's check
+        # before a close: the seconds left before the free rounds' deadline (87.3)
+        door.time_source = lambda: rounds.deadline_at - rounds.clock()
 
         def keeping(part: Part) -> Part:
             # each pass saves a checkpoint: where no reset has come since the start
@@ -3485,9 +4845,13 @@ def run_loop_stage(
                 if ok and start_call and start_call.get("resets") == rounds.resets:
                     kept_call.clear()
                     kept_call.update(start_call)
+                if ok and cap_ran and cap_ran.get("resets") == rounds.resets:
+                    kept_cap.clear()
+                    kept_cap.update(cap_ran)
                 return ok, detail
 
-            return Part(part.name, part.action, passed, raise_cap=part.raise_cap)
+            # every other field kept (the cap's raise, the part's own repair: X4)
+            return replace(part, passed=passed)
 
         parts = [keeping(part_of(name)) for name in order]
         looping = True
@@ -3508,8 +4872,9 @@ def run_loop_stage(
             "book": deps.book,
             "inputs": stage_inputs(folder, record_path, record, sheet, deps),
             "answers_unused": answers_unused(mapped.unmapped, [*accepted, *written]),
-            # the beds met short of their band, or out of it at reaction_resize, by
-            # part (amendment 85, 85.3, (r4))
+            # the beds met short of their band or outside it, or off it after the last
+            # pass at reaction_resize, by part, each with the round and n of its call
+            # of reaction (amendment 85, 85.3, (r4); 99.3, items 2 and 3)
             "beds_off_band": {p: list(b) for p, b in beds_off_band.items()},
         }
         if free.solved:
