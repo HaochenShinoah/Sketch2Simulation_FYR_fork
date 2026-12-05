@@ -1961,6 +1961,43 @@ def test_item_7_names_the_verifying_run_of_a_set_aside_line_written_before_the_k
     assert "verifying run None" not in details(result, 7)
 
 
+def test_item_7_lists_each_unsaved_case_of_f1_as_information(tmp_path):
+    """Amendment 180, 180.5, item 1 (b): item 7 lists each line of F1's record of verify
+    solves whose case was not written (``verified_unsaved.jsonl``) beside its set-asides, as
+    information, and names a line that cannot be read; no status changes by it. A search
+    folder without the record prints nothing of it. Failing first: record_check said nothing
+    of an unsaved case."""
+    assert rc.UNSAVED_RECORD == "verified_unsaved.jsonl"
+    record = Record(tmp_path)
+    unsaved = {
+        "event": "verified_case_missing",
+        "subject": 41,
+        "verify_eval_id": 44,
+        "case": "verified/41.hsc",
+        "verifying_run_id": "r-2",
+        "at_utc": "2026-12-05T16:08:00+00:00",
+        "why": "its case was not written",
+    }
+    torn = '{"event": "verified_case_mis'
+    (record.search / rc.UNSAVED_RECORD).write_text(
+        json.dumps(unsaved) + "\n" + torn, encoding="utf-8"
+    )
+    result = record.check()
+    assert statuses(result)[7] == "pass", details(result, 7)
+    text = details(result, 7)
+    assert (
+        "F1 set aside as not verified (verified_unsaved.jsonl line 1): verified_case_missing, "
+        "subject 41, verify row 44, verified/41.hsc, verifying run r-2, "
+        "at 2026-12-05T16:08:00+00:00"
+    ) in text
+    assert (
+        "F1 set aside as not verified (verified_unsaved.jsonl line 2): not a readable line"
+    ) in text
+    plain = Record(tmp_path / "plain").check()
+    assert "verified_unsaved.jsonl" not in details(plain, 7)
+    assert statuses(plain)[7] == "pass"
+
+
 # -- link 3 and the fold of a drawn reflux return (amendment 20, 20.2.2, point 10) ----------
 #
 # A chain run after stage d0 folded a return, laid out as B-S1's note gives it (section H5):

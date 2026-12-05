@@ -1,0 +1,101 @@
+A-S1: F1'S OWN FAILURE KEPT BESIDE AN ERROR EXIT OF ITS GUARD, THE READERS' NOTE (iii) ON
+`c7d1719b`, AS A PATCH DOCUMENT, NOT BUILT (the advising session's message of about 21:37 UTC,
+item 1: its three readers found no blocker in (c) and named seven notes; "(iii) is the one
+worth a small change (keep exit 5, put F1's error text into `message` or `front.error`), as a
+patch document only, not built"; Sat 5 Dec 2026). The last lines of each test run.
+
+THE CASE: F1 fails with its own error (a ValueError, OSError or RunFolderError inside F1's
+guard), and the guard's cleanup then fails too (say, F1's Evaluator cannot be closed): the
+guard records the error exit, and since `c7d1719b` F1's failure no longer turns it into exit 9.
+The run ends 5 with the ended that the guard wrote; but F1's own error text was written nowhere,
+and the last JSON line's `front` was null, which the paper's loader reads as "F1 was not
+called".
+
+THE CHANGE: `sketch2sim/optim/run_search.py`, 7 lines added after the branch that turns F1's
+failure into exit 9, nothing else changed: where F1 failed and the code is already 5, the
+front becomes {"verification": null, "error": <F1's error>} (the same shape as at exit 9),
+and the printed message gains "; F1's own failure before it: <F1's error>". Exit 5 and the
+guard's ended stay. `tests/optim/test_run_search.py`: one launcher test,
+`test_f1s_own_failure_is_kept_beside_the_error_exit_of_its_guard`, beside `c7d1719b`'s
+`test_an_error_exit_of_f1s_guard_stands_over_its_f1_failure` and built as it is (F1 stopped
+with a synthetic VerificationError, F1's Evaluator unable to close): exit 5; the JSON line's
+front and paper_summary.json's front are {"verification": null, "error": "a synthetic F1
+stop"}; the printed message names it; the ended starts "error exit" and names the close.
+
+WHERE: fresh exports, in A-S1's scratchpad, of the three-way merge of sprint/a-s1-launcher at
+`b4f64e84` into 61ca97d (`git merge-tree --write-tree`, clean; tree a2941ddc14c907780001239dc2b00a4cd020b52a), that is the build
+with A-S1's commits (a) `48ad5c9e`, (b) `803a3af3`, (c) `c7d1719b` and (e) `310a6487`, and
+without (d). `ex_iii_ff`: with the patched test file only (run 1). `ex_iii`: with both
+patched files (runs 2 and 3). Each run's log names every file of the export that differs from
+61ca97d. `git apply --check -v` of the patch passes without offset on sprint/a-s1-launcher at
+`b4f64e84`, on the same with (d) (`dfdfe940`), and on the trial merges of (d) into 61ca97d (trees
+794bda24 and b76b8e88, the same code).
+HOW: the fork's .venv (Python 3.13.17, pytest 9.2.0); PYTHONPATH = the export;
+python -B -m pytest -q -p no:cacheprovider, a --basetemp in the scratchpad. No HYSYS_IN_USE_*
+marker stood at any start (checked before each). No HYSYS, no model call.
+
+SHA-256 OF THE FILES (LF line ends):
+  f1_error_text.patch                      f4499a758529215383221726550fd12b9cb3f99b28a02a758d363f39c976b03d
+                                           (72 lines, 3616 bytes; 50 lines added, none removed)
+  sketch2sim/optim/run_search.py           ce401f143955a062f247c9a94b6bce3dfeceaad8dfea5f757779950732024f2e
+                                           (the patched file; at `b4f64e84` 52519dd5)
+  tests/optim/test_run_search.py           5a3ae9885d801f32ea0914abbc6874e4757d75c0cee6ea8d00bc236b71e1b998
+                                           (the patched file; at `b4f64e84` f06e1dd8)
+The logs print the first 16 hex digits of each differing file's SHA-256 (of its LF bytes).
+"NOT IN THE TREE: 8" counts the files of the export that 61ca97d does not hold: the branch's
+four earlier patch documents under docs/optimization/sprint/progress/ (two files each), no code.
+
+1. FAILING FIRST: `ex_iii_ff`, the merge's run_search.py with the patched test file; the
+new test and its neighbour: the new test fails on its front (null), the neighbour passes.
+  START 2026-12-05 21:58:35 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_iii_ff); laid over now: ; files: tests/optim/test_run_search.py; -k: test_f1 ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    12e8d1ee6f62422f docs/optimization/sprint/progress/A-S1.md
+    bca8a489f8063f94 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    52519dd51e050eb2 sketch2sim/optim/run_search.py
+    46abbe159922751a tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    5a3ae9885d801f32 tests/optim/test_run_search.py
+  NOT IN THE TREE: 8
+  E       AssertionError: assert None == {'verification': None, 'error': 'a synthetic F1 stop'}
+  FAILED tests/optim/test_run_search.py::test_f1s_own_failure_is_kept_beside_the_error_exit_of_its_guard
+  1 failed, 1 passed, 247 deselected in 5.15s
+  END 2026-12-05 21:59:03 UTC exit 1
+
+2. PASSING, THE SAME 2 TESTS: `ex_iii`, with the patched run_search.py.
+  START 2026-12-05 21:59:03 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_iii); laid over now: ; files: tests/optim/test_run_search.py; -k: test_f1s_o ...
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    12e8d1ee6f62422f docs/optimization/sprint/progress/A-S1.md
+    bca8a489f8063f94 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    ce401f143955a062 sketch2sim/optim/run_search.py
+    46abbe159922751a tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    5a3ae9885d801f32 tests/optim/test_run_search.py
+  NOT IN THE TREE: 8
+  2 passed, 247 deselected in 4.61s
+  END 2026-12-05 21:59:27 UTC exit 0
+
+3. PASSING, THE CHANGED TEST FILE ALONE: `ex_iii`, test_run_search.py whole.
+  START 2026-12-05 21:59:28 UTC; export of 61ca97d (C:\Users\haoch\AppData\Local\Temp\claude\s\422099980893\scratchpad\ex_iii); laid over now: ; files: tests/optim/test_run_search.py; -k:
+  tree files 1369, compared 1369, missing from the export 0
+  DIFFER from 61ca97d :
+    12e8d1ee6f62422f docs/optimization/sprint/progress/A-S1.md
+    bca8a489f8063f94 sketch2sim/optim/pareto_verification.py
+    093f2e6335a5ae81 sketch2sim/optim/record_check.py
+    ce401f143955a062 sketch2sim/optim/run_search.py
+    46abbe159922751a tests/optim/test_pareto_verification.py
+    531df2392d7e20e6 tests/optim/test_record_check.py
+    5a3ae9885d801f32 tests/optim/test_run_search.py
+  NOT IN THE TREE: 8
+  249 passed, 46 warnings in 348.09s (0:05:48)
+  END 2026-12-05 22:05:20 UTC exit 0
+
+4. RUFF (0.17.4), each file read as its path in the worktree (`--stdin-filename`), the
+patched file against the file at `b4f64e84` (A-S1's `ruff_compare.py`): run_search.py 0 new
+findings (3 before and after) and 0 new format lines (659 before and after);
+test_run_search.py 0 new findings (1 before and after) and 0 new format lines (2469 before
+and after). A first form of the test had two lines that ruff's format would wrap; they were
+wrapped before any run.

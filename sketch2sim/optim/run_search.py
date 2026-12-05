@@ -313,14 +313,17 @@ WATCH_TAIL_MIN = 120.0
 """The run's limit beyond the wall deadline and one evaluation's overrun, for the search;
 F1's cold verification gets its own limit from its start (:data:`WATCH_F1_MIN`), and the
 watchdog ends with the light gate, before F2's report and A3, which use no HYSYS."""
-WATCH_F1_MIN = 255.0
+WATCH_F1_MIN = 375.0
 """F1's cold verification, counted from its start: each of its re-solves is one
 evaluation under E1's own limits, and each HYSYS start under its tight bound; F1's
 session takes the run's restart limit and wait, so F1 is armed at this limit plus one
 evaluation's overrun at those values (:func:`overrun_s`; A-S1's review of 3 Dec,
 point 2), and it only ends a hang that neither bounds (review of the launcher, S2).
-255 min is three times the verification's 85 min, measured on the bench search of 4 Dec
-with the agents' waits at their caps (Haochen's word of 4 Dec, amendment 100; rule 24)."""
+375 min is three times F = 125 min, F1's time on machine B's whole-case search of 5 Dec
+taken by its one whole HYSYS process (the advising session's message of 16:52 UTC, (1)),
+on Haochen's word of 5 Dec, about 19:04 UTC (the page's point 9; amendment 181; rule 24).
+Before it: 255 min, three times the verification's 85 min on the bench search of 4 Dec
+(amendment 100)."""
 SESSION_LIMITS_S: tuple[int, ...] = (300, 120, 90, 30)
 """The session's start, open, quit and kill limits (s) that one HYSYS restart can spend:
 with eval_timeout_s and its one retry they bound one evaluation's overrun of the wall
@@ -4312,7 +4315,10 @@ def _run(**a: Any) -> int:  # noqa: C901 - one straight sequence, as the brief l
                 state["front"]["report"] = (
                     "chain" if chain_report is not None else f"chain report failed: {chain_error}"
                 )
-        if f1_error is not None:
+        # an error exit of F1's guard (say, its Evaluator could not be closed) stands over
+        # F1's own failure: exit 5 and the ended that the guard wrote stay (the advising
+        # session's ruling on F1's stop at the restart limit, 5 Dec)
+        if f1_error is not None and code != EXIT_ERROR:
             state["front"] = {"verification": None, "error": str(f1_error)}
             code = EXIT_F1
             message = f"the search is stored; F1/F2 did not finish: {f1_error}"

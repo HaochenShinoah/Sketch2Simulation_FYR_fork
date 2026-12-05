@@ -2915,6 +2915,161 @@ def test_a_failed_f1_is_exit_9_in_both_modes(tmp_path, monkeypatch, verify):
     assert case.manifest()["invocations"][-1]["ended"].startswith("stop: F1/F2 failed")
 
 
+def test_a_restart_that_hysys_refuses_in_f1_ends_9_and_the_same_command_continues(
+    short_tmp_path, monkeypatch
+):
+    """The advising session's ruling on A-S1_f1_restart_limit/ (its second order of 5 Dec,
+    about 19:17 UTC, item 2): the launcher with the real F1 and its cold verification on the
+    stand-in (the flat base, with the initial design rule; each verified save writes its
+    file, as the stand-in keeps a case in memory). The session refuses the restart for F1's
+    third verify (RestartLimit): the run ends 9 and not 5, its invocation's ended names F1's
+    own stop, the JSON line's front has no verification, and the two verify rows before it
+    stay. The same command again, with a session that solves, ends 0 with a delivered front,
+    adds no search row and solves only the subjects that had no verify row. Failing first:
+    the error exit restart_limit, exit 5."""
+    from sketch2sim.optim import evaluator as e1
+    from sketch2sim.optim.hysys import RestartLimit
+
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+            target.write_bytes(data)
+
+    real_evaluate = e1.Evaluator.evaluate
+    asked = []
+    refuse = [3]  # the verify that meets the limit; emptied for the second start
+
+    def evaluate(self, request, *args, **kwargs):
+        if request.origin == "verify":
+            asked.append(request.verifies)
+            if refuse and len(asked) == refuse[0]:
+                raise RestartLimit("12 consecutive restarts with no completed solve")
+        return real_evaluate(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(backend, "save", save)
+    monkeypatch.setattr(e1.Evaluator, "evaluate", evaluate)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 9, case.output
+    assert case.line()["front"]["verification"] is None
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith(
+        "stop: F1/F2 failed: F1 stopped at the session's restart limit"
+    ), ended
+    first = [r for r in case.rows() if r["origin"] == "verify"]
+    assert [r["verifies"] for r in first] == asked[:2] and len(asked) == 3
+    refused = asked[2]  # no row: its solve never began
+    search_rows = [r for r in case.rows() if r["origin"] != "verify"]
+    refuse.clear()
+    asked.clear()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.line()["exit"] == 0
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert isinstance(front["counts"], dict)  # the delivery was written
+    rows = case.rows()
+    assert [r for r in rows if r["origin"] != "verify"] == search_rows
+    verifies = [r for r in rows if r["origin"] == "verify"]
+    assert verifies[: len(first)] == first
+    second = verifies[len(first) :]
+    assert second and [r["verifies"] for r in second] == asked
+    assert refused in asked
+    assert not {r["verifies"] for r in second} & {r["verifies"] for r in first}
+
+
+def test_an_error_exit_of_f1s_guard_stands_over_its_f1_failure(tmp_path, monkeypatch):
+    """The advising session's ruling on A-S1_f1_restart_limit/ (its second order of 5 Dec,
+    about 19:17 UTC, item 3): F1 fails with its own error and the guard's cleanup then
+    cannot close F1's Evaluator. The guard has recorded the error exit, and F1's failure no
+    longer turns it into a stop: the run ends 5 and its invocation's ended starts with
+    "error exit". Failing first: exit 9, ended "stop: F1/F2 failed"."""
+    from sketch2sim.optim import evaluator as e1
+    from sketch2sim.optim import pareto_run
+    from sketch2sim.optim.pareto_verification import VerificationError
+
+    in_f1 = []
+
+    def broken(*args, **kwargs):
+        in_f1.append(True)
+        raise VerificationError("a synthetic F1 stop")
+
+    real_close = e1.Evaluator.close
+
+    def close(self, *args, **kwargs):
+        real_close(self, *args, **kwargs)
+        if in_f1:
+            raise RuntimeError("a synthetic failure to close F1's Evaluator")
+
+    monkeypatch.setattr(pareto_run, "finish_nominal_search", broken)
+    monkeypatch.setattr(e1.Evaluator, "close", close)
+    case = Case(tmp_path, budget=10)
+    assert case.run(arm="engine", verify_front=True) == 5, case.output
+    assert in_f1 and case.line()["exit"] == 5
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith("error exit"), ended
+    assert "could not be closed" in ended
+
+
+def test_a_save_that_wrote_no_file_in_f1_ends_0_and_a_second_start_solves_nothing(
+    short_tmp_path, monkeypatch
+):
+    """Amendment 180, 180.5, item 1 (c): the launcher with the real F1 and its cold
+    verification on the stand-in (the flat base, with the initial design rule, so that F1
+    has its 20 pairs and verifies). The stand-in keeps a case in memory and writes no file,
+    so here each verify save writes a file but the first, which returns and writes nothing
+    (machine B's save of 5 Dec). The run ends with exit 0 and a verified front, front.counts
+    names one subject as verify_unsaved, and the record of unsaved cases holds one line for
+    it; a second start of the same command ends 0, solves nothing (no new row in the ledger)
+    and writes no second line. Failing first: F1 stopped with "lacks its saved case", exit 9."""
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+    lost = []
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            if lost:
+                data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+                target.write_bytes(data)
+            else:
+                lost.append(target.name)  # the save returned and wrote no file
+
+    monkeypatch.setattr(backend, "save", save)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert front["counts"]["not_delivered_by_disposition"].get("verify_unsaved") == 1
+    record = case.search_dir() / "verified_unsaved.jsonl"
+    [line] = record.read_text(encoding="utf-8").splitlines()
+    assert json.loads(line)["case"] == f"verified/{lost[0]}"
+    rows = case.rows()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.summary()["front"]["verification"] == "verified_front"
+    assert case.rows() == rows
+    assert record.read_text(encoding="utf-8").splitlines() == [line]
+    assert len(lost) == 1
+
+
 def test_an_unexpected_error_records_its_end_and_its_line(tmp_path, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("a synthetic failure")
@@ -4137,9 +4292,12 @@ def test_a_given_file_is_held_to_the_outlets_that_d0_added(tmp_path):
 
 
 def test_f1s_watch_limit_is_three_times_the_measured_verification():
-    """Pins WATCH_F1_MIN (Haochen's word of 4 Dec, amendment 100; rule 24): 255 min, three
-    times the verification's 85 min on cs4's bench search of 4 Dec."""
-    assert rs.WATCH_F1_MIN == 255.0 == 3 * 85
+    """Pins WATCH_F1_MIN (Haochen's word of 5 Dec, about 19:04 UTC, on the page's point 9:
+    amendment 181; rule 24): 375 min, three times F = 125 min, F1's time on machine B's
+    whole-case search of 5 Dec taken by its one whole HYSYS process (the advising session's
+    message of 16:52 UTC, (1)). Before it: 255 min, three times the verification's 85 min on
+    cs4's bench search of 4 Dec (amendment 100)."""
+    assert rs.WATCH_F1_MIN == 375.0 == 3 * 125
 
 
 
@@ -5944,3 +6102,133 @@ def test_a_dry_run_whose_folded_row_reads_only_served_streams_passes(tmp_path):
     assert code == rs.EXIT_DONE, case.output
     [line] = [o for o in case.output if "fold map" in o]
     assert all(f"'{name}': 'CONVERTER'" in line for name in (*h.BEDS, "Quench mix")), line
+
+
+def test_two_saves_that_wrote_no_file_in_one_f1_are_both_set_aside(
+    short_tmp_path, monkeypatch
+):
+    """The readers' note on (a) (the advising session's message of 5 Dec, about 20:56 UTC):
+    two lost saves in one F1. The launcher with the real F1 and its cold verification on the
+    stand-in (the flat base, with the initial design rule); each verify save writes its file
+    but the first two, which return and write nothing. The run ends 0 with a verified front;
+    front.counts names two subjects as verify_unsaved; the record holds two lines, one for
+    each lost case, in their order; a second start of the same command ends 0, solves
+    nothing and writes no third line."""
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+    lost = []
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            if len(lost) >= 2:
+                data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+                target.write_bytes(data)
+            else:
+                lost.append(target.name)  # the save returned and wrote no file
+
+    monkeypatch.setattr(backend, "save", save)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert front["counts"]["not_delivered_by_disposition"].get("verify_unsaved") == 2
+    record = case.search_dir() / "verified_unsaved.jsonl"
+    lines = record.read_text(encoding="utf-8").splitlines()
+    assert len(lost) == 2
+    assert [json.loads(line)["case"] for line in lines] == [
+        f"verified/{n}" for n in lost
+    ]
+    rows = case.rows()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.summary()["front"]["verification"] == "verified_front"
+    assert case.rows() == rows
+    assert record.read_text(encoding="utf-8").splitlines() == lines
+    assert len(lost) == 2
+
+
+def test_an_f1_stopped_after_a_line_of_unsaved_cases_resumes_and_keeps_its_line(
+    short_tmp_path, monkeypatch
+):
+    """The readers' note on (a) (the advising session's message of 5 Dec, about 20:56 UTC): a
+    resume of an F1 that stopped after a line of verified_unsaved.jsonl was written. F1's
+    first verify save returns and writes nothing (its line is written, its subject set
+    aside); the session refuses the restart for F1's third verify (RestartLimit, (c)): the
+    run ends 9 with the line in place. The same command again, with a session that solves and
+    saves, ends 0 with a verified front that names the lost subject as verify_unsaved; it
+    adds no search row, keeps the first two verify rows, does not solve the lost subject
+    again, solves the refused one, and writes no second line."""
+    from sketch2sim.optim import evaluator as e1
+    from sketch2sim.optim.hysys import RestartLimit
+
+    tmp_path = short_tmp_path
+    backend = fake.FakeHysys()
+    real_save = backend.save
+    lost = []
+
+    def save(path, case_object):
+        real_save(path, case_object)
+        target = Path(path)
+        if target.parent.name == "verified":
+            if lost:
+                data = b"SYNTHETIC verified case " + target.name.encode("ascii")
+                target.write_bytes(data)
+            else:
+                lost.append(target.name)  # the save returned and wrote no file
+
+    real_evaluate = e1.Evaluator.evaluate
+    asked = []
+    refuse = [3]  # the verify that meets the limit; emptied for the second start
+
+    def evaluate(self, request, *args, **kwargs):
+        if request.origin == "verify":
+            asked.append(request.verifies)
+            if refuse and len(asked) == refuse[0]:
+                raise RestartLimit("42 consecutive restarts with no completed solve")
+        return real_evaluate(self, request, *args, **kwargs)
+
+    monkeypatch.setattr(backend, "save", save)
+    monkeypatch.setattr(e1.Evaluator, "evaluate", evaluate)
+    case = Case(tmp_path, budget=60)
+    case.base = h.write_flat_base(tmp_path)
+    case.variables = tmp_path / "flat_variables.json"
+    case.variables.write_text(
+        json.dumps(h.flat_variables_json(held=("T101_P",))), encoding="utf-8"
+    )
+    start = dict(arm="engine", verify_front=True, init_rule=True)
+    assert case.run(standin=h.StandIn(backend), **start) == 9, case.output
+    ended = case.manifest()["invocations"][-1]["ended"]
+    assert ended.startswith(
+        "stop: F1/F2 failed: F1 stopped at the session's restart limit"
+    ), ended
+    record = case.search_dir() / "verified_unsaved.jsonl"
+    [line] = record.read_text(encoding="utf-8").splitlines()
+    first = [r for r in case.rows() if r["origin"] == "verify"]
+    assert [r["verifies"] for r in first] == asked[:2] and len(asked) == 3
+    lost_subject, refused = asked[0], asked[2]
+    assert lost == [f"{lost_subject}.hsc"]
+    assert json.loads(line)["subject"] == lost_subject
+    assert json.loads(line)["case"] == f"verified/{lost[0]}"
+    search_rows = [r for r in case.rows() if r["origin"] != "verify"]
+    refuse.clear()
+    asked.clear()
+    assert case.run(standin=h.StandIn(backend), **start) == 0, case.output
+    assert case.line()["exit"] == 0
+    front = case.summary()["front"]
+    assert front["verification"] == "verified_front" and front["verified_points"] >= 1
+    assert front["counts"]["not_delivered_by_disposition"].get("verify_unsaved") == 1
+    rows = case.rows()
+    assert [r for r in rows if r["origin"] != "verify"] == search_rows
+    verifies = [r for r in rows if r["origin"] == "verify"]
+    assert verifies[: len(first)] == first
+    assert refused in asked and lost_subject not in asked
+    assert record.read_text(encoding="utf-8").splitlines() == [line]
+    assert len(lost) == 1
