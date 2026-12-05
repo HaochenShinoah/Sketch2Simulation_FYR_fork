@@ -1,4 +1,4 @@
-State: Reading 3 · commit 61ca97de · on item 20 (items 1–19 done; 15 hints so far) · 2026-12-05 20:46:05 +00:00
+State: Reading 3 · commit 61ca97de · on item 22 (items 1–20 done; 16 hints so far) · 2026-12-05 20:48:31 +00:00
 
 # Prompt reading, machine C
 
@@ -1218,6 +1218,57 @@ Looked at, not counted:
 
 Verdict: no hint found
 
+### Reading 3, item 20. The builder's help texts and the part names in sketch2sim\optim\spec_loop\stage.py (new)
+
+Last commit that changed it: 9e77a9d8
+
+Read:
+- HALF_LEFT_OUT (lines 1410–1413) and HALF_HELP (1436–1465);
+- with_column (1496–1506);
+- long_order_plan (1836–1927), with the part names it gives through OrderPlan.parts (1801–1805) and order_of_parts (1676–1699);
+- RECYCLE_CAP_ROWS (1930–1932) and recycle_cap_range (1935–1945);
+- reaction_help (2475–2493) and recycle_help (2496–2510);
+- the lines of column_after that build `shown` (3622–3627).
+
+I read lines 1–3745 to find them. The other functions in those lines are not named parts and were not judged.
+
+Hint 20.1 (one column in the order of parts; layout, weak)
+- Text (order_of_parts, lines 1686–1699, the part names that long_order_plan gives):
+```
+    bed = ["reaction"] if beds else []
+    if not without and not through:
+        return ["round0", *bed, "column", "open_loop"]
+    return [
+        "round0",
+        *bed,
+        "column_start",
+        "open_loop",
+        *(f"{step_calls.RECYCLE_PART}{uid}" for uid in without),
+        *(["reaction_resize"] if beds else []),
+        "column_final",
+        *(f"{step_calls.RECYCLE_PART}{uid}" for uid in through),
+        *(["reaction_closed"] if beds else []),
+    ]
+```
+- Why: the builder sees these names as its parts and checkpoints. The order has one column part (short order), or one pair of them (long order), for the whole flowsheet. That fits cs4, which has one column (T-101) with one recycle loop through it (the toluene recycle) and one loop without a column (the gas recycle).
+  - A drawing with a train of columns has no part for its second column.
+  - The rest of the order is general: reaction first, the column started, loops without a column closed, then the column's final pair, loops through a column, and the closed reaction. It suits any reactor–separator–recycle flowsheet with any number of loops, and the reaction parts come only with a bed.
+  - The hint is weak, and it is the same one-column layout as hints 1.3, 2.1, 3.1 and 14.7.3.
+- General wording: one pair of column parts per column (for example column_start:<column> and column_final:<column>), each loop through a column closing after its column's final part. Or state the limit in the text that the builder gets: "this build runs one column; a drawing with more stops by name".
+
+Looked at, not counted:
+- reaction_help is general:
+  - "the trials of one bed's sizing: a whole number from 1 to the row BED-TRIALS-MAX of R-S1's step_defaults.csv (left out: the row's default)";
+  - for each bed: "the bed's volume, m3, above 0 (left out: the first-volume rule)", "the tube diameter, m, above 0", "the bed's pressure drop, kPa", and "a whole number from 1 to the row PFR-SEGMENTS-MAX".
+  - It shows no value. The bed form is that of hint 1.1.
+- recycle_help is general:
+  - "the Recycle's cap: a whole number from {low} to {high} (left out: the row RECYCLE-CAP-DEFAULT)", with the range read through RECYCLE_CAP_ROWS and recycle_cap_range from the rows RECYCLE-CAP-MIN and RECYCLE-CAP-MAX of step_defaults.csv (item 9: 10 and 50);
+  - one sensitivity for all, or one by name (flow, temperature, pressure, composition, enthalpy, vapour_fraction), "a number above 0".
+- HALF_HELP and HALF_LEFT_OUT describe the halves of step column (start, final with the ramp of the purity goal, both) in general words. They name the stops RAMP_NO_START, RAMP_STOPPED and FINAL_ON_UNCONVERGED of column_step.py (item 19). column_after's `shown` is flat_help (item 19) with these texts under "half". with_column only merges two step tables.
+- Seen in passing, not judged (outside the named parts): column_after's refusal text "final_pair holds purity in part {part}: from column_final on the column ends on the pair that holds the product's purity" has the phrase "the product's purity" of hint 2.1. web_step (line 3040) gives web_values the context {"components": the case's component order}.
+
+Verdict: 1 hint (20.1, weak)
+
 ### Reading 3: Not read
 
 Files and names that a prompt of this reading refers to or puts in, that are not on the brief's list and that this reading did not open:
@@ -1231,9 +1282,13 @@ Files and names that a prompt of this reading refers to or puts in, that are not
   - seam.resolve_package and seam.hysys_stages (no path given).
   - templates.calls_per_part. sketch2sim\optim\spec_loop\templates.py is on the list only for the names of item 18.
   - The case's own files answers.json, reactions.json and acceptance.json.
-  - The `context` that the caller of web_values.py passes in.
+  - The `context` that the caller of web_values.py passes in. While reading item 20, I saw in passing in stage.py, line 3040, that this is {"components": the case's component order}.
 - Item 15: docs/HYSYS_COM_FACTS.md, named in the header as the record of the live checks; the paper's Figures 7, 9 and 10, which the examples cite.
 - Item 16: the same docs/HYSYS_COM_FACTS.md and the paper's Figures 7, 9 and 10; the template's Steps 1–3 and 7 (the helpers add_unit and add_stream), which item 40 may hold.
 - Item 17: none (PACKAGE_ALIASES is a literal).
 - Item 18: none for the named parts. The module docstring (not a named part) names the source of the column's start pair: start_pair and condenser_proposal in the same file, and case_basis.default_reflux (no path given). Those give the start reflux ratio and distillate rate and were not read.
 - Item 19: none outside the list. The pairs and ranges come from templates.py (item 18), the caps from defaults.csv (item 8), and check_proposal's texts are item 33. The function templates.slot only looks a slot up and was not read.
+- Item 20:
+  - step_calls.RECYCLE_PART, the prefix of a Recycle's part name. sketch2sim\optim\spec_loop\step_calls.py is on the list only for STAGE_KEYS_REFUSED_TEXT and REACTION_PARTS (item 30).
+  - The "first-volume rule" of R-S1's reaction step, which reaction_help names as the volume used when the builder gives none. sketch2sim\optim\reaction_step.py is on the list only for its problem texts, SEARCH_ENDS and SHORT_OF_BAND (item 31).
+  - recycle_step.load_defaults, through which recycle_cap_range reads the rows of step_defaults.csv. recycle_step.py is on the list only for its problem texts (item 32).
